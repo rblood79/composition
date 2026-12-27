@@ -51,6 +51,9 @@ const LEGEND_TYPES: FamilyChartType[] = [
   "radialColumn",
   // ADR-352 — 칸 색이 어느 항목인지.
   "waffle",
+  // ADR-352 Phase 5 — 가지 범례 (`branchLegend`).
+  "treemap",
+  "sunburst",
 ];
 
 function sceneAt(
@@ -64,6 +67,7 @@ function sceneAt(
     ...family.sampleProps(type),
     chartType: type,
     showLegend: true,
+    branchLegend: true,
     legendPosition: position,
   } as ChartProps;
   return computeChartScene(
@@ -115,6 +119,8 @@ describe("family legend follows legendPosition", () => {
     "skyline",
     "radialArea",
     "radialScatter",
+    "treemap",
+    "sunburst",
   ] as const)
     it(`${type} — the plot leaves the legend's side`, () => {
       for (const position of ["left", "right", "top", "bottom"] as const) {
@@ -267,7 +273,11 @@ describe("legend keeps 16px from the chart on every side", () => {
       CHART_DEFAULT_METRICS,
     );
   };
-  for (const type of [...SERIES, ...LEGEND_TYPES])
+  // (계층은 잰 상자가 그림의 끝이 아니다 — 칸은 묶음 안쪽 여백만큼, 원은 가운데 정렬만큼 안에 있다.)
+  const measured = LEGEND_TYPES.filter(
+    (type) => type !== "treemap" && type !== "sunburst",
+  );
+  for (const type of [...SERIES, ...measured])
     for (const position of ["top", "bottom", "left", "right"] as const)
       it(`${type} — ${position} legend is 16px from the chart`, () => {
         const scene = isSeries(type)

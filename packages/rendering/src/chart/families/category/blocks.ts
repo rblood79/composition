@@ -477,6 +477,8 @@ export function skylineLayout(o: {
   top: number;
   below: number;
   labelWidth: (max: number) => number;
+  /** 기간을 합치지 않는다 (표가 읽는 장면). */
+  whole?: boolean;
 }): SkylineLayout {
   const depth = Math.min(
     SKYLINE_DEPTH_RANGE[1],
@@ -491,7 +493,7 @@ export function skylineLayout(o: {
   let dom: [number, number] = [0, 1];
   // 눈금 폭 → 그림 폭 → 합칠 수 → 합계 → 눈금 (많아야 세 번).
   for (let pass = 0; pass < 3; pass++) {
-    const next = mergeFactor(plotWidth(labelW), o.n);
+    const next = o.whole ? 1 : mergeFactor(plotWidth(labelW), o.n);
     if (next === k) break;
     k = next;
     back = sumGroups(o.back, o.n, k);
@@ -594,6 +596,7 @@ export function skylineScene(ctx: CategoryContext) {
     wall,
     top: outer.y + fontSize * 1.8,
     below,
+    whole: props.everyTarget,
     labelWidth: (max) =>
       Math.max(
         ...ticksFor(0, max, 4).map((t) => approxTextWidth(fx(t), fontSize)),

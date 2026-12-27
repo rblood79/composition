@@ -168,6 +168,8 @@ RAC 에 Chart 가 없어 사용자 컴포넌트 Chart 의 그림 영역 요소 �
 
 7. **데이터 파일의 그림 영역** (`dataAsset` — ADR-352 Phase 4, 승인된 breakdown §4 G4c): 원행이 많아 대상을 미리 만들지 않는 차트는 `chart/source/useLargePointing.tsx` 가 `useChartTargets` 대신 같은 요소에 1 ~ 3 · 5 와 **같은 속성 · 키 · 포인터**를 준다. 더하는 것은 없다. 다른 점은 둘이다 — option 은 가리킨 하나만 내고 (고른 것은 그림 위의 점으로 보인다), `aria-posinset` · `aria-setsize` 는 부분이 아니라 원행의 자리를 센다. 멈춤 버튼 (`livePause`) 은 6 의 도구 줄에 있는 RAC `Button` 이다 — 예외가 아니다.
 
+8. **드릴다운** (`drillDown` — ADR-352 Phase 5, 사용자 답 2026-12-27 「직접 누르기 + 버튼」): treemap · sunburst 에서 선택 · 실행 · 상세 고정이 모두 꺼진 Chart 만, 표식 누르기가 그 가지로 들어간다. 새 입력이 아니라 1 ~ 3 의 **실행 길 그대로**다 — 그림 영역은 listbox 이고, 움직이지 않은 pointerup · Enter · Space 가 가리킨 option 의 key (가지의 경로) 를 실행한다 (Space 는 고를 것이 없는 이 그림에서만 실행이다 — 5 의 고정과 같다). 들어갈 수 없는 표식은 key 가 없어 `aria-disabled` 다. sunburst 의 가운데는 한 단계 위로 가는 option 하나다. 위로 가는 키 (Esc 등) 는 두지 않는다. 새 속성 · role · 키 · 포인터 handler 는 없다. 선택 · 실행 · 고정을 하나라도 켠 Chart 는 1 ~ 5 의 계약 그대로이고 버튼으로만 들어간다. 경로 표시줄 · 하위 가지 메뉴 · 가지 범례의 버튼 (`chart/explore/ChartDrill.tsx`) 은 RAC `Breadcrumbs` · `Link` · `MenuTrigger` · `Menu` · `Button`, 표 (`explore/ChartTable.tsx`) 는 RAC `Table` · `Button`, 표 전환 · 내려받기 버튼은 6 의 도구 줄에 있는 RAC `ToggleButton` · `Button` 이고 모두 listbox 밖의 형제다 — 예외가 아니다. 들어가고 나온 뒤 키보드가 설 option 은 코드가 정한다 (들어가면 첫 option, 나오면 나온 가지).
+
 그대로 두는 것: `tabIndex` · `aria-label` · 툴팁 (`role="status"`) · 범위 선택 · 확대의 키 · 포인터 · 「Show all」 Button · 창 Slider. 표식마다 DOM 요소를 만들지 않는다. 이 목록을 넘는 구현은 규칙 위반이다. RAC 가 Chart 를 내면 이 예외를 지우고 RAC 것을 쓴다.
 
 대조 게이트: `packages/shared/src/components/chart/__tests__/adr327D1List.static.test.ts` — 두 hook 의 `role` · `aria-*` · 키 · 포인터 handler 가 이 목록과 같고, 두 host 는 지켜 둔 것 (`aria-label` · `aria-hidden` · `aria-describedby` · 툴팁 `role="status"`) 밖의 속성을 쓰지 않는다.

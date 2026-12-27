@@ -141,7 +141,8 @@ export function wordCloudModel(ctx: CategoryContext): WordCloudModel | null {
     );
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const count = items.length;
-  if (count <= WORD_CLOUD_MAX_WORDS) return { items, total, count };
+  if (count <= WORD_CLOUD_MAX_WORDS || props.everyTarget)
+    return { items, total, count };
   input.warning(
     "budget.rowsTruncated",
     `showing the ${WORD_CLOUD_MAX_WORDS} largest of ${items.length} words`,
@@ -175,7 +176,20 @@ export function wordCloudScene(ctx: CategoryContext) {
     typeof props.wordPadding === "number" && Number.isFinite(props.wordPadding)
       ? Math.min(20, Math.max(0, props.wordPadding))
       : WORD_CLOUD_PADDING;
-  let placed = layoutWords(items, outer.w, outer.h, sizeOf, wordPadding);
+  // (표가 읽는 장면은 자리를 찾지 않는다 — 큰 값부터의 순서만 같다.)
+  let placed: PlacedWord[] = props.everyTarget
+    ? items
+        .map((item, index) => ({
+          ...item,
+          index,
+          x: 0,
+          y: 0,
+          size: 1,
+          w: 0,
+          h: 0,
+        }))
+        .sort((a, b) => b.value - a.value || a.index - b.index)
+    : layoutWords(items, outer.w, outer.h, sizeOf, wordPadding);
   // 빠진 낱말이 있으면 아래 구석에 「+N」 — 오른쪽 · 왼쪽 가운데 빈 곳, 둘 다 찼으면 오른쪽을 비우고 다시 놓는다.
   let more: WordBox | null = null;
   if (placed.length < count) {

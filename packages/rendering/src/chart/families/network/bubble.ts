@@ -98,7 +98,7 @@ export function bubbleScene(ctx: CategoryContext) {
   items.forEach((item, k) => {
     const c = circles[k];
     const r = c.r;
-    if (!(r >= 0.5)) {
+    if (!(r >= 0.5) && !props.everyTarget) {
       hidden++;
       return;
     }

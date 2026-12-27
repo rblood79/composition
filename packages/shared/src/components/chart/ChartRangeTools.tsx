@@ -5,10 +5,14 @@
  * 끌기는 `chartPanZoom.ts` 가 그림 영역에 직접 붙인다.
  */
 import {
+  lazy,
+  Suspense,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
 } from "react";
 import {
@@ -43,12 +47,22 @@ import type {
   ChartView,
   chartScenePoint,
 } from "./chartInteraction";
-import type { ChartHold } from "./source/chartSource";
+import type { ChartHold, ChartMoment } from "./source/chartSource";
+import type { ChartExportJob } from "./explore/ChartExport";
+import type { ChartExportFailure } from "./explore/exportSvg";
 import {
   attachChartPanZoom,
   attachChartRangeEscape,
   type ChartPanZoomInput,
 } from "./chartPanZoom";
+
+// ADR-352 Phase 5 — 표를 열 때 · 처음 내려받을 때 받는다.
+const DataTable = lazy(() =>
+  import("./explore/ChartTable").then((m) => ({ default: m.ChartTable })),
+);
+const Export = lazy(() =>
+  import("./explore/ChartExport").then((m) => ({ default: m.ChartExport })),
+);
 
 type Vars = Record<string, string | number | boolean> | undefined;
 const STRINGS = {
@@ -68,6 +82,13 @@ const STRINGS = {
     outside: "No data in the selected range",
     hold: "Pause updates",
     resume: "Follow updates",
+    table: "Show as table",
+    svg: "Download SVG",
+    png: "Download PNG",
+    empty: "Nothing to save",
+    size: "Too large to save as PNG. Use a smaller scale.",
+    font: "The fonts could not be loaded. Try again.",
+    image: "The image could not be made. Try again.",
   },
   "ko-KR": {
     tools: "차트 구간",
@@ -85,6 +106,13 @@ const STRINGS = {
     outside: "선택한 구간에 데이터가 없습니다",
     hold: "갱신 멈추기",
     resume: "최신으로",
+    table: "표로 보기",
+    svg: "SVG 내려받기",
+    png: "PNG 내려받기",
+    empty: "저장할 그림이 없습니다",
+    size: "PNG 로 저장하기에 너무 큽니다. 배율을 줄여 주세요.",
+    font: "글꼴을 읽지 못했습니다. 다시 시도해 주세요.",
+    image: "그림을 만들지 못했습니다. 다시 시도해 주세요.",
   },
 };
 
@@ -102,6 +130,8 @@ export interface ChartRangeToolsProps {
   horizontal: boolean;
   /** 멈춤 (ADR-352 Phase 4). */
   hold?: ChartHold;
+  /** 지금 보이는 것 (ADR-352 Phase 5) — 표 · 내려받기가 읽는다. */
+  moment: ChartMoment;
   /** 개요 — 그린 범주의 자리 · 이름과 지금 구간. */
   overview?: {
     centers: readonly number[];
@@ -157,6 +187,7 @@ export function ChartRangeTools({
   horizontal,
   overview,
   hold,
+  moment,
 }: ChartRangeToolsProps) {
   const strings = useLocalizedStringFormatter(
     STRINGS,
@@ -264,6 +295,24 @@ export function ChartRangeTools({
     [],
   );
 
+  const [tabled, setTabled] = useState(false);
+  const showsTable = tabled && props.tableView === true;
+  const [job, setJob] = useState<ChartExportJob | null>(null);
+  const [failure, setFailure] = useState<ChartExportFailure | null>(null);
+  const scope = `chart-tools-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  /** 화면에 적힌 상태 글자 (일부 결과 · 멈춤) — 파일에도 남긴다. */
+  const noticeNow = (): ChartExportJob["notice"] => {
+    const el = controls.current
+      ?.closest(".react-aria-Chart")
+      ?.querySelector<HTMLElement>(":scope > .react-aria-ChartNotice");
+    return el?.textContent
+      ? { text: el.textContent, x: el.offsetLeft, y: el.offsetTop }
+      : null;
+  };
+  const p = metrics.padding;
+  const pad =
+    typeof p === "number" ? { top: p, right: p, bottom: p, left: p } : p;
+
   const time = axis?.scale === "time";
   const button = (box: ChartRangeToolBox) => {
     switch (box.tool) {
@@ -298,6 +347,41 @@ export function ChartRangeTools({
             {box.text}
           </ToggleButton>
         );
+      case "table":
+        return (
+          <ToggleButton
+            key={box.tool}
+            data-chart-range-tool={box.tool}
+            aria-label={strings.format("table")}
+            isDisabled={moment.early}
+            isSelected={showsTable}
+            onChange={setTabled}
+            style={(state) => toolStyle(box, state)}
+          >
+            {box.text}
+          </ToggleButton>
+        );
+      case "svg":
+      case "png": {
+        const format = box.tool;
+        return (
+          <Button
+            key={format}
+            data-chart-range-tool={format}
+            aria-label={strings.format(format)}
+            isDisabled={moment.early}
+            onPress={() => {
+              // (저장하는 동안 끄지 않고 흘린다 — 끄면 키보드의 초점이 사라진다.)
+              if (job) return;
+              setFailure(null);
+              setJob({ format, moment, size, notice: noticeNow() });
+            }}
+            style={(state) => toolStyle(box, state)}
+          >
+            {box.text}
+          </Button>
+        );
+      }
       case "hold":
         return (
           <Button
@@ -369,7 +453,22 @@ export function ChartRangeTools({
     }
   };
   return (
-    <div ref={controls} style={{ display: "contents" }}>
+    <div
+      ref={controls}
+      data-chart-tools={scope}
+      style={{ display: "contents" }}
+    >
+      {job ? (
+        <Suspense fallback={null}>
+          <Export
+            job={job}
+            onDone={(why) => {
+              setJob(null);
+              setFailure(why);
+            }}
+          />
+        </Suspense>
+      ) : null}
       {boxes.length > 0 ? (
         <Toolbar
           aria-label={strings.format("tools")}
@@ -387,6 +486,25 @@ export function ChartRangeTools({
           {boxes.map(button)}
         </Toolbar>
       ) : null}
+      {showsTable ? (
+        <>
+          {/* (도구 줄 뒤 — 표 버튼에서 Tab 하면 표다.) 그림은 가리기만 한다 (초점 · 낭독에서도 빠진다) — 도구 줄 · 경로 표시줄은 남고, 표시줄 안의 가지 범례 버튼은
+              그림과 같이 가린다. */}
+          <style>{`:has(>[data-chart-tools="${scope}"])>:not([data-chart-tools],[data-chart-drill]),:has(>[data-chart-tools="${scope}"])>[data-chart-drill]>[data-chart-legend-key]{visibility:hidden}`}</style>
+          <Suspense fallback={null}>
+            <DataTable
+              moment={moment}
+              size={size}
+              box={{
+                x: pad.left,
+                y: pad.top,
+                w: Math.max(0, size.width - pad.left - pad.right),
+                h: Math.max(0, size.height - pad.top - pad.bottom),
+              }}
+            />
+          </Suspense>
+        </>
+      ) : null}
       {overview && overview.centers.length > 1 ? (
         <OverviewHandles
           {...overview}
@@ -398,6 +516,27 @@ export function ChartRangeTools({
       ) : null}
       {zoomed && boxes.length === 0 ? (
         <ChartZoomReset onPress={view.reset} />
+      ) : null}
+      {failure ? (
+        <div
+          role="status"
+          data-chart-export-failed={failure}
+          style={{
+            position: "absolute",
+            right: pad.right,
+            top: pad.top,
+            padding: "4px 8px",
+            fontSize: metrics.fontSize,
+            color: "var(--chart-text, currentColor)",
+            background: "var(--chart-tooltip-bg, Canvas)",
+            border: "1px solid var(--chart-grid, currentColor)",
+            borderRadius: CHART_RANGE_TOOL_RADIUS,
+            pointerEvents: "none",
+            zIndex: 5,
+          }}
+        >
+          {strings.format(failure)}
+        </div>
       ) : null}
       {view.outside ? (
         <div

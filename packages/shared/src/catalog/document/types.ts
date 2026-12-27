@@ -308,9 +308,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      그 모양 (`currentValue` · `trendColor` · `plotPattern` · 게이지 `bandColors` · 주석 구간의 `pattern`), 그리고 저장한 데이터 파일 하나
  *      (`dataAsset` — 새 값 종류 `assetRef`) 를 저장한다. 파일은 표본 행 · 연결과 함께 둘 수 없다. 옛 114 문서는 변환 없이
  *      거절한다.
+ * 116 — ADR-352 Phase 5: Chart 가 방문자의 탐색을 켜는 설정 — 계층의 드릴다운 (`drillDown` · `drillDepth` · `branchLegend`),
+ *      표로 바꾸는 버튼 (`tableView`), 그림을 내려받는 버튼 (`exportAs` · `exportScale`) — 을 저장한다. 들어간 자리는
+ *      저장하지 않는다. 옛 115 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 115 as const;
+export const LIBRARY_CONTRACT_VERSION = 116 as const;
 
 export type EntryKind =
   | "project"

@@ -3,11 +3,14 @@
  * 버튼을, Canvas 는 같은 자리에 같은 모양을 정지 상태로 그린다 (창 트랙과 같은 방식 — 빌더는 조작 표면이 아니다).
  */
 import {
+  chartDrillOn,
+  chartExportFormats,
   chartHoldOn,
   chartRangeToolsOn,
   chartToolsOn,
   chartSyncRangeRole,
   CHART_RANGE_TOOLS_ROW,
+  type ChartToolProps,
 } from "./brushKinds";
 import { roundRectPath } from "./families/shapes";
 import { r2 } from "./scales";
@@ -36,7 +39,17 @@ export function chartRangePresets(
 }
 
 export type ChartRangeTool =
-  "preset" | "all" | "in" | "out" | "pan" | "prev" | "next" | "hold";
+  | "preset"
+  | "all"
+  | "in"
+  | "out"
+  | "pan"
+  | "prev"
+  | "next"
+  | "hold"
+  | "table"
+  | "svg"
+  | "png";
 
 export interface ChartRangeToolBox extends Rect {
   tool: ChartRangeTool;
@@ -58,17 +71,8 @@ const GLYPHS: readonly (readonly [ChartRangeTool, string])[] = [
   ["pan", "↔"],
 ];
 
-type ToolProps = Pick<
-  ChartProps,
-  | "chartType"
-  | "zoomControls"
-  | "rangePresets"
-  | "liveMode"
-  | "livePause"
-  | "dimensionScale"
-  | "tooltipPin"
-  | "showTooltip"
->;
+type ToolProps = ChartToolProps &
+  Pick<ChartProps, "dimensionScale" | "tooltipPin" | "showTooltip">;
 
 /** 도구 줄의 버튼 자리 — 오른쪽 정렬. 자리가 모자라면 긴 기간 버튼부터 뺀다 (전체 · 확대 버튼은 남긴다). */
 export function chartRangeToolBoxes(
@@ -107,6 +111,14 @@ export function chartRangeToolBoxes(
       : []),
     // (글자가 아니라 그린 글리프다 — `chartHoldGlyph`.)
     ...(chartHoldOn(props) ? [{ tool: "hold" as const, text: "" }] : []),
+    // ADR-352 Phase 5 — 표 · 내려받기.
+    ...(props.tableView === true
+      ? [{ tool: "table" as const, text: "Table" }]
+      : []),
+    ...chartExportFormats(props).map((tool) => ({
+      tool,
+      text: tool.toUpperCase(),
+    })),
   ];
   const widthOf = (list: readonly { text: string }[]) =>
     list.reduce((sum, own) => sum + wide(own.text) + TOOL_GAP, -TOOL_GAP);
@@ -120,6 +132,27 @@ export function chartRangeToolBoxes(
     x += w + TOOL_GAP;
     return box;
   });
+}
+
+/**
+ * ADR-352 Phase 5 — 경로 표시줄의 자리: 도구 줄의 왼쪽, 버튼들 앞까지. 드릴다운을 켜지 않았으면 없다.
+ */
+export function chartCrumbBox(
+  props: ToolProps,
+  size: ChartSize,
+  metrics: Pick<ChartMetrics, "padding" | "fontSize">,
+): Rect | null {
+  if (!chartDrillOn(props)) return null;
+  const p = metrics.padding;
+  const { top, left, right } =
+    typeof p === "number" ? { top: p, left: p, right: p } : p;
+  const first = chartRangeToolBoxes(props, size, metrics)[0];
+  return {
+    x: left,
+    y: Math.max(0, top - CHART_RANGE_TOOLS_ROW),
+    w: Math.max(0, (first ? first.x - TOOL_GAP : size.width - right) - left),
+    h: TOOL_H,
+  };
 }
 
 /** 멈춤 (세로 둘) · 따라가기 (세모) 의 글리프 — 가운데가 (x, y). DOM 버튼도 같은 path 를 긋는다. */
@@ -196,6 +229,39 @@ export function chartRangeToolMarks(
   });
 }
 
+/** 경로 표시줄의 정지 상태 — 하위 가지 버튼과 「All」 (전체를 보고 있다). */
+function chartCrumbMarks(box: Rect | null): Mark[] {
+  if (!box) return [];
+  const { x, y, h } = box;
+  const bbox = { x, y, w: h, h };
+  const mid = r2(y + h / 2);
+  return [
+    {
+      kind: "path",
+      d: roundRectPath(x + 0.5, y + 0.5, h - 1, h - 1, CHART_RANGE_TOOL_RADIUS),
+      bbox,
+      role: "grid",
+      strokeWidth: 1,
+    },
+    {
+      kind: "path",
+      d: `M${r2(x + h / 2 - 3)},${mid - 1.5} L${r2(x + h / 2)},${mid + 1.5} L${r2(x + h / 2 + 3)},${mid - 1.5}`,
+      bbox,
+      role: "axis",
+      strokeWidth: 1,
+    },
+    {
+      kind: "text",
+      x: r2(x + h + 6),
+      y: mid,
+      text: "All",
+      anchor: "start",
+      baseline: "middle",
+      role: "tick",
+    },
+  ];
+}
+
 /** 개요 손잡이의 그린 막대 — 두께 · 길이 (px). DOM 의 RAC Slider 손잡이와 Canvas 가 같이 쓴다. */
 export const CHART_OVERVIEW_HANDLE = { thick: 6, long: 24, radius: 3 };
 
@@ -247,6 +313,7 @@ export function withRangeControlMarks(
           )
         : []),
       ...chartRangeToolMarks(chartRangeToolBoxes(props, scene.size, metrics)),
+      ...chartCrumbMarks(chartCrumbBox(props, scene.size, metrics)),
     ],
   };
 }

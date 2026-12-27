@@ -402,6 +402,8 @@ export interface ChartTargetSelection {
   onChange: (keys: Set<string>) => void;
   /** `onAction` 이 있는 Chart. */
   onAction?: (key: string) => void;
+  /** Space 도 실행이다 (드릴다운 — 고를 것이 없는 그림에서 누르기 · Enter · Space 가 같다). */
+  space?: boolean;
   /** 대상 하나 형태의 실행 key (`chartWholeActionKey`) — key 없는 option 이 실행만 받는다. */
   wholeActionKey?: string;
 }
@@ -856,6 +858,8 @@ export function useChartTargets(
           return;
         }
         setPointer(null);
+        const landed = refind?.landing?.(options) ?? -1;
+        if (landed >= 0) hold(landed, "keys");
         if (
           focusFirst &&
           event.target === event.currentTarget &&
@@ -884,7 +888,10 @@ export function useChartTargets(
           return;
         }
         if (keyed && (event.key === " " || event.key === "Enter")) {
-          if (optionIndex !== null && press(optionIndex, event.key))
+          if (
+            optionIndex !== null &&
+            press(optionIndex, select.space ? "Enter" : event.key)
+          )
             event.preventDefault();
           else if (event.key === " ") event.preventDefault();
           return;

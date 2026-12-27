@@ -507,6 +507,8 @@ export function GradientRect({
   className,
   stroke,
   strokeWidth,
+  fillOpacity,
+  stripes,
   stripesMask,
   glow,
   barMark,
@@ -520,13 +522,17 @@ export function GradientRect({
   width: number;
   height: number;
   fill: string;
-  gradient: PathFillGradient;
+  /** 없으면 단색 (`fillOpacity`). */
+  gradient?: PathFillGradient;
+  fillOpacity?: number;
   /** 모서리 반지름 (막대 `barRadius` — scene `RectMark.radius`, 같은 `barRectPath`). */
   radius?: BarCorners;
   className?: string;
   stroke?: string;
   strokeWidth?: number | string;
-  /** 빗금 mask id (`ChartStripesDefs` — `fillPattern: "stripes"`) */
+  /** 빗금 — mask 를 여기서 만든다 (scene 의 막대). */
+  stripes?: boolean;
+  /** 빗금 mask id (`ChartStripesDefs` — `fillPattern: "stripes"`) — 막대들이 하나를 같이 쓴다 (Recharts). */
   stripesMask?: string;
   /** 둘레 번짐 (`glow`) */
   glow?: boolean;
@@ -543,10 +549,14 @@ export function GradientRect({
   hot?: ChartHotAttrs;
 }): React.ReactElement {
   const id = `chart-fill-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const mask = stripes ? `${id}-mask` : stripesMask;
   return (
     <>
       <defs>
-        <AreaGradient id={id} gradient={gradient} color={fill} />
+        {gradient ? (
+          <AreaGradient id={id} gradient={gradient} color={fill} />
+        ) : null}
+        {stripes ? <ChartStripesDefs id={`${id}-mask`} /> : null}
         {glow ? (
           <ChartGlowDefs
             id={`${id}-glow`}
@@ -563,10 +573,11 @@ export function GradientRect({
       <path
         className={className}
         d={barRectPath(x, y, width, height, radius)}
-        fill={`url(#${id})`}
+        fill={gradient ? `url(#${id})` : fill}
+        fillOpacity={gradient ? undefined : fillOpacity}
         stroke={stroke}
         strokeWidth={strokeWidth}
-        mask={stripesMask ? `url(#${stripesMask})` : undefined}
+        mask={mask ? `url(#${mask})` : undefined}
         filter={glow ? `url(#${id}-glow)` : undefined}
         {...(barMark !== undefined ? { "data-chart-bar": barMark } : {})}
         {...growProps(grow)}
@@ -874,8 +885,21 @@ export function renderMark(
       ? undefined
       : chartHotAttrs(mark.brighten, active, brightenFilter);
   switch (mark.kind) {
-    case "rect":
-      if (mark.fillGradient)
+    case "rect": {
+      const fill =
+        mark.fillPaint !== undefined
+          ? paintVar(mark.fillPaint)
+          : seriesVar(mark.seriesIndex);
+      const fillOpacity =
+        // 가리킨 대상이 이 mark 의 focus 목록에 있으면 그때의 불투명도 (sankey 노드 0.9 → 1 — reaviz `SankeyNode`
+        //   `opacity(active)`, 5단계 D5d). Canvas 는 hover 가 없어 쉬는 값.
+        mark.activeFillOpacity !== undefined &&
+        active &&
+        mark.focus?.includes(active)
+          ? mark.activeFillOpacity
+          : mark.fillOpacity;
+      // 빗금 · 번짐 (`withChartEffects`) 도 여기서 — 레이어를 얹은 막대와 내려받은 파일이 이 길로 그린다.
+      if (mark.fillGradient || mark.fillPattern || mark.glow)
         return (
           <GradientRect
             key={key}
@@ -883,12 +907,11 @@ export function renderMark(
             y={mark.y}
             width={mark.w}
             height={mark.h}
-            fill={
-              mark.fillPaint !== undefined
-                ? paintVar(mark.fillPaint)
-                : seriesVar(mark.seriesIndex)
-            }
+            fill={fill}
             gradient={mark.fillGradient}
+            fillOpacity={fillOpacity}
+            stripes={mark.fillPattern === "stripes"}
+            glow={mark.glow}
             grow={mark.grow}
             focus={focus}
             hot={hot}
@@ -906,22 +929,11 @@ export function renderMark(
           width={mark.w}
           height={mark.h}
           rx={typeof mark.radius === "number" ? mark.radius : undefined}
-          fill={
-            mark.fillPaint !== undefined
-              ? paintVar(mark.fillPaint)
-              : seriesVar(mark.seriesIndex)
-          }
-          fillOpacity={
-            // 가리킨 대상이 이 mark 의 focus 목록에 있으면 그때의 불투명도 (sankey 노드 0.9 → 1 — reaviz `SankeyNode`
-            //   `opacity(active)`, 5단계 D5d). Canvas 는 hover 가 없어 쉬는 값.
-            mark.activeFillOpacity !== undefined &&
-            active &&
-            mark.focus?.includes(active)
-              ? mark.activeFillOpacity
-              : mark.fillOpacity
-          }
+          fill={fill}
+          fillOpacity={fillOpacity}
         />
       );
+    }
     case "path": {
       // 면 (gradient 채우기 · 위 경계선만 긋기 — 2026-11-29) 은 요소 둘 + gradient 정의라 컴포넌트로 그린다.
       //   색 우선순위는 아래 일반 path 와 같다. 번짐 (`glow`) 을 실은 선 (나눠 칠한 시리즈) 도 같은 컴포넌트.

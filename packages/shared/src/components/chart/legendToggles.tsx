@@ -39,7 +39,7 @@ export interface ChartLegendToggle {
 type LegendOverflow = NonNullable<LegendScene["overflow"]>;
 
 /** RAC의 기본 최소 크기가 SVG의 hit 영역을 넓히지 않게 한다. */
-function hitStyle(hit: LegendOverflow["hit"], focused: boolean) {
+export function hitStyle(hit: LegendOverflow["hit"], focused: boolean) {
   return {
     position: "absolute" as const,
     left: hit.x,
@@ -217,6 +217,6 @@ export function ChartLegendToggles({
   );
 }
 
-function noteToggle(event: PointerEvent<Element>): void {
+export function noteToggle(event: PointerEvent<Element>): void {
   noteLegendScopePointerType(event.currentTarget, event.pointerType);
 }

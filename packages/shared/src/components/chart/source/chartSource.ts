@@ -1,19 +1,26 @@
 /** ADR-352 Phase 4 — Chart 의 몸통과 그 앞의 원천 (실시간 · 데이터 파일) 사이의 약속. 타입만 있다. */
 import type {
   ComponentType,
+  CSSProperties,
   KeyboardEvent,
   PointerEvent,
   ReactNode,
 } from "react";
 import type {
   ChartActivePoint,
+  ChartDrillView,
   ChartLargeField,
   ChartLargeIndex,
+  ChartMetrics,
+  ChartPlace,
   ChartProps as ChartSceneProps,
   ChartRange,
   ChartRangeAxis,
+  ChartRow,
   ChartScene,
+  ChartSize,
   ChartTarget,
+  Rect,
   chartLargeField,
   chartOptions,
   computeChartScene,
@@ -27,10 +34,12 @@ import type {
 import type { ChartProps } from "../../Chart";
 
 export interface ChartSourceView {
+  /** 앞의 겹 (실시간 · 드릴다운) 이 도착하기 전의 그림이다 — 곧 새로 그리므로 표 · 내려받기를 아직 누를 수 없다. */
+  early?: boolean;
   /** 행의 내용을 대신하는 key — 갱신마다 행 전체를 글자로 만들지 않는다. 없으면 host 가 행에서 낸다. */
   rowsKey?: string;
-  /** 보는 구간 (확대 · 창) 이 풀리는 key — 원천이 바뀔 때만 바뀐다. */
-  viewKey: string;
+  /** 보는 구간 (확대 · 창) 이 풀리는 key — 원천이 바뀔 때만 바뀐다. 없으면 행의 내용. */
+  viewKey?: string;
   /** 가리킨 자리를 새 그림에서 다시 찾는다 (따라가는 중에만). */
   refind?: ChartRefind;
   /** 창을 자리가 아니라 범주 이름으로 붙든다 — 손대지 않은 창은 끝에 선다. */
@@ -47,16 +56,64 @@ export interface ChartSourceView {
   wait?: "loading" | "error";
   /** 대량 파일 — 줄인 그림과 원행 조회. */
   large?: ChartLargeSource;
+  /** 드릴다운 (ADR-352 Phase 5) — 보는 가지와 경로 표시줄. */
+  drill?: { view: ChartDrillView; bar: ChartDrillBar };
+}
+
+/** 경로 표시줄 · 가지 범례의 버튼 — 그림 영역 밖의 형제로 그린다. */
+export type ChartDrillBar = (input: {
+  scene: ChartScene;
+  props: ChartSceneProps;
+  size: ChartSize;
+  /** 도구 줄 자리가 든 metrics. */
+  metrics: ChartMetrics;
+  /** 범례 버튼의 모양 · 흐리기 표시 (host 의 것 — import 하면 host 의 chunk 가 나뉜다). */
+  legend: {
+    hit: (hit: Rect, focused: boolean) => CSSProperties;
+    note: (event: PointerEvent<Element>) => void;
+  };
+}) => ReactNode;
+
+/**
+ * ADR-352 Phase 5 — 지금 보이는 것. 두 host 가 같은 모양으로 내고 표 · 내려받기가 이것만 읽는다: 확대 · 숨김 · 가지 · 멈춘
+ * 판본을 지난 행이라 화면과 다른 판본이 섞일 자리가 없다.
+ */
+export interface ChartMoment {
+  label: string;
+  props: ChartSceneProps;
+  /** 보는 구간의 행. */
+  rows: readonly ChartRow[];
+  /** 도구 줄 자리를 넣기 전. */
+  metrics: ChartMetrics;
+  view: NonNullable<Parameters<typeof computeChartScene>[4]>;
+  /** 대량 파일. */
+  large?: ChartLargeSource;
+  range: ChartRange | null;
+  field?: ChartLargeField | null;
+  place?: ChartPlace;
+  early?: boolean;
+  kit: ChartExportKit;
+}
+
+/** 내려받기가 host 에서 빌리는 것 (import 하면 host 의 chunk 가 나뉜다). */
+export interface ChartExportKit {
+  Scene: ComponentType<{ scene: ChartScene }>;
+  rgbaOf: (css: string) => [number, number, number, number] | null;
+  backdropOf: (from: Element) => [number, number, number, number];
 }
 
 /** 사라진 가리킴이 옮겨 갈 option — 없으면 -1. 포인터는 멈춰 선 자리의 새 대상, 키보드는 같은 이름의 대상이다. */
-export type ChartRefind = (
-  held: { token: string; by: "pointer" | "keys" },
-  /** 포인터 자리의 option. */
-  under: () => number,
-  options: ReturnType<typeof chartOptions>,
-  targets: readonly ChartTarget[],
-) => number;
+export interface ChartRefind {
+  (
+    held: { token: string; by: "pointer" | "keys" },
+    /** 포인터 자리의 option. */
+    under: () => number,
+    options: ReturnType<typeof chartOptions>,
+    targets: readonly ChartTarget[],
+  ): number;
+  /** 초점이 들어오면 이어서 설 자리가 있다 (한 번 물으면 지운다). */
+  landing?: (options: ReturnType<typeof chartOptions>) => number;
+}
 
 export interface ChartNamedWindow {
   /** 붙든 이름의 지금 자리 — 없거나 다 사라졌으면 끝. */

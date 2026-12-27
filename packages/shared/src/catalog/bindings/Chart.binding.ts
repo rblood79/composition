@@ -129,6 +129,15 @@ const GUIDE_SHOWN = {
     },
   ],
 };
+/** 범례를 그리는 차트 — 계층은 가지 범례를 켰을 때. */
+const LEGEND_SHOWN = {
+  any: [
+    { key: "showLegend", truthy: true },
+    {
+      all: [readingIs("branchLegend"), { key: "branchLegend", truthy: true }],
+    },
+  ],
+};
 /** 손익 범례 이름이 쓰이는 차트 — 손익 색과 범례를 켠 선 · 면. */
 const SIGN_LEGEND_SHOWN = {
   all: [
@@ -1709,6 +1718,53 @@ export const chartBinding: PrimitiveBinding = {
           ],
         },
       },
+      // ADR-352 Phase 5 — 드릴다운 · 표 · 내려받기.
+      drillDown: {
+        kind: "boolean",
+        label: "Drill Down",
+        section: "interaction",
+        visibleWhen: readingIs("drillDown"),
+      },
+      drillDepth: {
+        kind: "number",
+        label: "Visible Levels",
+        section: "interaction",
+        min: 1,
+        max: 8,
+        visibleWhen: {
+          all: [readingIs("drillDepth"), { key: "drillDown", truthy: true }],
+        },
+      },
+      branchLegend: {
+        kind: "boolean",
+        label: "Branch Legend",
+        section: "appearance",
+        visibleWhen: readingIs("branchLegend"),
+      },
+      tableView: {
+        kind: "boolean",
+        label: "Table Button",
+        section: "interaction",
+      },
+      exportAs: {
+        kind: "enum",
+        label: "Download Buttons",
+        section: "interaction",
+        options: [
+          { value: "none", label: "None" },
+          { value: "svg", label: "SVG" },
+          { value: "png", label: "PNG" },
+          { value: "both", label: "SVG + PNG" },
+        ],
+      },
+      exportScale: {
+        kind: "number",
+        label: "PNG Scale",
+        section: "interaction",
+        min: 1,
+        max: 4,
+        visibleWhen: { key: "exportAs", oneOf: ["png", "both"] },
+      },
       cellWidth: {
         kind: "number",
         label: "Cell Width",
@@ -2898,7 +2954,7 @@ export const chartBinding: PrimitiveBinding = {
         label: "Legend Position",
         visibleWhen: {
           all: [
-            { key: "showLegend", truthy: true },
+            LEGEND_SHOWN,
             {
               key: "chartType",
               oneOf: [...SERIES_TYPES, ...reading("legendPosition")],
@@ -2927,7 +2983,7 @@ export const chartBinding: PrimitiveBinding = {
         ],
         defaultWhen: [{ when: readingIs("legendValues"), value: "none" }],
         visibleWhen: {
-          all: [readingIs("legendValues"), { key: "showLegend", truthy: true }],
+          all: [readingIs("legendValues"), LEGEND_SHOWN],
         },
       },
       legendBar: {

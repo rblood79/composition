@@ -155,6 +155,39 @@ describe("ADR-327 — the Chart plot area's D1 list · the hosts", () => {
     ]);
   });
 
+  it("8 · drill-down adds no input of its own — RAC Breadcrumbs · Link · Menu · Button · Table (ADR-352 Phase 5)", () => {
+    const drill = code("explore/ChartDrill.tsx");
+    for (const tag of ["<Breadcrumbs", "<Link", "<MenuTrigger", "<Button"])
+      expect(drill).toContain(tag);
+    // (The plot's press is the hook's own action path — only with selection · action · pin all off.)
+    expect(drill).toContain("{ onAction: enter }");
+    expect(drill).toMatch(/=== "none" && !onAction && tooltipPin !== true/);
+    // (Pointer handlers only note the pointer type for the legend's dimming, as in 4.)
+    expect(uniq(drill.match(/onPointer\w+=\{[^}]+\}/g))).toEqual([
+      "onPointerDown={legend.note}",
+      "onPointerEnter={legend.note}",
+      "onPointerMove={legend.note}",
+    ]);
+    const table = code("explore/ChartTable.tsx");
+    for (const tag of ["<Table", "<Column", "<Row", "<Cell", "<Button"])
+      expect(table).toContain(tag);
+    for (const [text, roles] of [
+      [drill, ['role="status"']],
+      [table, ['role="img"']],
+      [code("explore/ChartExport.tsx"), []],
+    ] as const) {
+      expect(uniq(text.match(/role="[a-z]+"/g))).toEqual(roles);
+      expect(text).not.toMatch(
+        /onKey|onClick|tabIndex|setAttribute|(event|e)\.key\b/,
+      );
+      expect(
+        uniq(text.match(/(?<![-a-z])aria-[a-z]+(?==)/g)).filter(
+          (name) => name !== "aria-hidden" && name !== "aria-label",
+        ),
+      ).toEqual([]);
+    }
+  });
+
   it("6 · the Table's link reads the pointer and the focus only", () => {
     const link = readFileSync(
       resolve(__dirname, "../../../catalog/runtime/tableChartSync.ts"),

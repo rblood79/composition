@@ -537,7 +537,8 @@ export function segmentedScene(ctx: CategoryContext) {
   const listed = props.showLegend
     ? model.parts.slice(0, over && !moreBelow ? Math.max(0, cells - 1) : cells)
     : [];
-  if (props.showLegend) truncated(ctx, listed.length, model.parts.length);
+  if (props.showLegend && !props.everyTarget)
+    truncated(ctx, listed.length, model.parts.length);
   const listMarks: Mark[] = [];
   listed.forEach((q, k) => {
     const col = k % cols;
@@ -826,8 +827,10 @@ export function waffleScene(ctx: CategoryContext) {
       });
   }
   const targets: ChartTarget[] = model.items.flatMap((r, k) => {
-    const b = boxes[k];
-    if (!Number.isFinite(b.x0)) return [];
+    // (칸을 받지 못한 작은 항목 — 표에는 있다.)
+    const drawn = Number.isFinite(boxes[k].x0);
+    if (!drawn && !props.everyTarget) return [];
+    const b = drawn ? boxes[k] : { x0: 0, y0: 0, x1: 0, y1: 0 };
     return [
       {
         id: `row-${r.row}`,

@@ -21,6 +21,8 @@ export interface TreeNode {
   index: number;
   /** 부모에서 끝난 행을 모은 잎 (`buildTree` 가 만든다 — 이름은 부모와 같다). */
   ended?: true;
+  /** 드릴다운이 보는 가지의 사본 (`drillTree`) — 전체 트리의 그 노드. */
+  from?: TreeNode;
 }
 
 export interface Box {
@@ -227,7 +229,8 @@ export function partitionAngles(
  * 빈 경로 단계는 트리가 빼므로 없다). 부모에서 끝난 행을 모은 잎 (`ended` — `buildTree`) 은 부모 경로 + `""` — 부모 가지
  * key 와 갈린다. id 의 끝 글자로 가르지 않는다 — 이름이 `/` 로 끝나는 진짜 노드 (`A/`) 가 있다.
  */
-export function treePathKey(node: TreeNode): string {
+export function treePathKey(given: TreeNode): string {
+  const node = given.from ?? given;
   const path: string[] = [];
   if (node.ended) path.push("");
   for (
@@ -238,3 +241,33 @@ export function treePathKey(node: TreeNode): string {
     path.push(n.label);
   return JSON.stringify(path.reverse());
 }
+
+/**
+ * ADR-352 Phase 5 — 드릴다운이 보는 가지. `path` 를 따라 내려간 가지를 뿌리로 하고 `levels` 단계까지만 남긴 사본이다 — 깊이는
+ * 그 가지에서 센다. 더 내려갈 수 있는데 잘린 가지는 잎 하나 (값은 그 가지의 합, 행은 그 아래 모두) 가 된다. key · 색 · 이름은
+ * `from` (전체 트리의 노드) 에서 읽어 어디서 보든 같다. 길이 끊기면 (사라진 가지 · 잎) 거기까지만 간다.
+ */
+export function drillTree(
+  root: TreeNode,
+  path: readonly string[],
+  levels = Infinity,
+): TreeNode {
+  let at = root;
+  for (const label of path) {
+    const next = at.children.find((c) => !c.ended && c.label === label);
+    if (!next?.children.length) break;
+    at = next;
+  }
+  const copy = (n: TreeNode, parent: TreeNode | null, depth: number) => {
+    const own: TreeNode = { ...n, parent, depth, from: n, children: [] };
+    if (depth < levels)
+      own.children = n.children.map((c) => copy(c, own, depth + 1));
+    else own.rows = leaves(n).flatMap((leaf) => leaf.rows);
+    return own;
+  };
+  return copy(at, null, 0);
+}
+
+/** 들어갈 수 있는 가지인가 — 하위 가지가 있다 (지금 잘려 보이지 않아도). */
+export const treeOpens = (n: TreeNode): boolean =>
+  (n.from ?? n).children.length > 0;

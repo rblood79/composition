@@ -34,6 +34,7 @@ import {
   chartPropsWantTargets,
   chartToolsOn,
   CHART_RANGE_TOOLS_ROW,
+  type ChartToolProps,
 } from "./brushKinds";
 import {
   chartJitter,
@@ -523,16 +524,7 @@ function withRoleWarnings(
  */
 export function withChartPropMetrics(
   metrics: ChartMetrics,
-  props: Pick<
-    ChartProps,
-    | "chartType"
-    | "lineWidth"
-    | "dotRadius"
-    | "zoomControls"
-    | "rangePresets"
-    | "liveMode"
-    | "livePause"
-  >,
+  props: Pick<ChartProps, "lineWidth" | "dotRadius"> & ChartToolProps,
 ): ChartMetrics {
   const num = (v: unknown, lo: number, hi: number) =>
     typeof v === "number" && Number.isFinite(v)

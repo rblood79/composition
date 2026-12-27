@@ -488,10 +488,11 @@ export function beeswarmScene(ctx: CategoryContext) {
   const groups = model.groups.slice(0, fitGroups);
   truncated(ctx, groups.length, model.groups.length);
   const total = groups.reduce((s, g) => s + g.values.length, 0);
-  if (total > BEESWARM_MAX_DOTS)
+  const most = props.everyTarget ? total : BEESWARM_MAX_DOTS;
+  if (total > most)
     input.warning(
       "budget.rowsTruncated",
-      `showing ${BEESWARM_MAX_DOTS} of ${total} dots`,
+      `showing ${most} of ${total} dots`,
       String(total),
     );
   const labelW = grouped
@@ -505,8 +506,7 @@ export function beeswarmScene(ctx: CategoryContext) {
   const x1 = outer.x + outer.w - 10;
   const x = linearScale(model.domain, [x0, x1]);
   const band = (bottom - top) / Math.max(1, groups.length);
-  const perGroup =
-    Math.min(total, BEESWARM_MAX_DOTS) / Math.max(1, groups.length);
+  const perGroup = Math.min(total, most) / Math.max(1, groups.length);
   const r = numberOption(
     props.dotRadius,
     Math.max(
@@ -535,7 +535,7 @@ export function beeswarmScene(ctx: CategoryContext) {
       Math.max(2, Math.round(outer.w / 110)),
     ),
   ];
-  let budget = BEESWARM_MAX_DOTS;
+  let budget = most;
   groups.forEach((g, gi) => {
     const take = Math.max(0, Math.min(g.values.length, budget));
     budget -= take;

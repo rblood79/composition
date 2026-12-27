@@ -225,7 +225,12 @@ import {
   ChartSpotlightPill,
 } from "./chartInteraction";
 import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
-import { ChartBand, ChartLinked, ChartRangeControls } from "./chartRangeLazy";
+import {
+  ChartBand,
+  ChartLinked,
+  ChartRangeControls,
+  CHART_EXPORT_KIT,
+} from "./chartRangeLazy";
 import type { ChartSourceView } from "./source/chartSource";
 import type { ChartSyncScope } from "./chartSync";
 import { chartWindowResetKey, useChartWindow } from "./chartWindow";
@@ -819,8 +824,7 @@ function SeriesRechartsChart({
       inputProps.chartType,
       inputProps.lineWidth,
       inputProps.dotRadius,
-      inputProps.zoomControls,
-      inputProps.rangePresets,
+      chartToolsOn(inputProps),
     ],
   );
   const reducedMotion = useSyncExternalStore(
@@ -1347,17 +1351,19 @@ function SeriesRechartsChart({
   // 선택을 끈 차트도 숨긴 값 열을 !item에서 제외할 때는 그린 표식의 key가 필요하다.
   const hiddenColumns =
     inputProps.dataMode === "columns" && !!hiddenSeries?.length;
+  // (ADR-327 Decision 4 — the source's row keys follow the rows a zoom keeps: they are parallel.)
+  const viewProps = useMemo(() => {
+    const keys = inputProps.dataKeys;
+    return viewRows === rows || !keys
+      ? inputProps
+      : {
+          ...inputProps,
+          dataKeys: viewRows.map((_, i) => keys[rowIndexOf(i)]!),
+        };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inputProps, rowsKey, zoomKey]);
   const hoverScene = useMemo(() => {
     if (!wantsTargets && !hiddenColumns) return null;
-    // (ADR-327 Decision 4 — the source's row keys follow the rows a zoom keeps: they are parallel.)
-    const keys = inputProps.dataKeys;
-    const viewProps =
-      viewRows === rows || !keys
-        ? inputProps
-        : {
-            ...inputProps,
-            dataKeys: viewRows.map((_, i) => keys[zoom.rowIndexOf(i)]!),
-          };
     const targetProps =
       hiddenColumns && !chartSelecting(viewProps)
         ? { ...viewProps, selectionMode: "single" as const }
@@ -1371,7 +1377,7 @@ function SeriesRechartsChart({
   }, [
     wantsTargets,
     hiddenColumns,
-    inputProps,
+    viewProps,
     rowsKey,
     zoomKey,
     size,
@@ -3457,6 +3463,8 @@ function SeriesRechartsChart({
   const controls =
     overview || zoom.zoomed || chartToolsOn(props) ? (
       <ChartRangeControls
+        // (그림의 짜임이 바뀌어도 — 창 · 빈 그림 — 같은 도구 줄이다: 열어 둔 표가 닫히지 않는다.)
+        key="tools"
         view={zoom}
         props={props}
         size={size}
@@ -3464,6 +3472,22 @@ function SeriesRechartsChart({
         surface={surfaceEl}
         pointOf={chartScenePoint}
         {...(source?.hold ? { hold: source.hold } : {})}
+        moment={{
+          label,
+          props: viewProps,
+          rows: viewRows,
+          metrics: inputMetrics,
+          view: {
+            windowStart,
+            ...(windowEnd !== undefined ? { windowEnd } : {}),
+            windowControl: true,
+            ...(selectedKeys ? { selectedKeys } : {}),
+            ...(hiddenSeries ? { hiddenSeries } : {}),
+          },
+          range: zoom.range,
+          kit: CHART_EXPORT_KIT,
+          early: source?.early,
+        }}
         plot={plot}
         horizontal={horizontal}
         {...(overview

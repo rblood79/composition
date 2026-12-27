@@ -961,8 +961,37 @@ export interface ChartProps {
   liveSeconds?: number;
   /** 화면을 멈추고 다시 따라가는 버튼. */
   livePause?: boolean;
+  // ── ADR-352 Phase 5 — 드릴다운 · 표 · 내보내기 (방문자의 조작을 켜는 설정, 비면 지금 그대로).
+  /** 계층 (treemap · sunburst) 의 가지를 눌러 들어가고 경로 표시줄로 돌아온다. */
+  drillDown?: boolean;
+  /** 한 번에 보이는 단계 수 — 비면 끝까지. */
+  drillDepth?: number;
+  /** 지금 보는 가지의 하위 가지마다 범례 항목 하나 (드릴다운을 켰으면 누르면 들어간다). */
+  branchLegend?: boolean;
+  /** 차트와 표를 바꿔 보는 버튼. */
+  tableView?: boolean;
+  /** 지금 보이는 차트를 파일로 내려받는 버튼. */
+  exportAs?: ChartExportAs;
+  /** PNG 의 배율 (1 ~ 4, 기본 2). */
+  exportScale?: number;
   /** 넘긴 heatmap 의 첫 열 — DOM host 의 뷰 상태 (저장하지 않는다). */
   firstColumn?: number;
+  /**
+   * 그림이 줄이는 것도 (너무 작은 칸 · 종류 자체의 상한 · 기간 묶음) 모두 대상으로 낸다 — 표가 읽는 장면만
+   * (저장하지 않는다).
+   */
+  everyTarget?: boolean;
+  /** 드릴다운의 지금 자리 — DOM host 의 뷰 상태 (저장하지 않는다). */
+  drill?: ChartDrillView;
+}
+
+export type ChartExportAs = "none" | "svg" | "png" | "both";
+
+export interface ChartDrillView {
+  /** 보는 가지 — 뿌리에서부터의 이름 (`treePathKey` 와 같은 순서). 비면 전체. */
+  path: readonly string[];
+  /** 표식을 누르면 들어간다 — 들어갈 수 있는 표식만 key 를 싣는다. */
+  press: boolean;
 }
 
 export type ChartFit = "none" | "linear";

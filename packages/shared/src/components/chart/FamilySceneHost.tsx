@@ -82,12 +82,23 @@ import {
   useChartZoom,
   ChartSpotlightPill,
 } from "./chartInteraction";
-import { chartInkKey, useChartInks, type ChartInkSpot } from "./useChartInks";
+import { chartInkKey, useChartInks } from "./useChartInks";
 import { startChartCount } from "./chartCount";
 import { useRowTween } from "./useRowTween";
 import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
-import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
-import { ChartBand, ChartLinked, ChartRangeControls } from "./chartRangeLazy";
+import {
+  ChartLegendToggles,
+  hitStyle,
+  noteToggle,
+  type ChartLegendToggle,
+} from "./legendToggles";
+import {
+  ChartBand,
+  ChartLinked,
+  ChartRangeControls,
+  chartInkSpots,
+  CHART_EXPORT_KIT,
+} from "./chartRangeLazy";
 import type { ChartSourceView } from "./source/chartSource";
 import { chartClearSelection, chartPress } from "./chartSelection";
 import type { ChartSyncScope } from "./chartSync";
@@ -204,7 +215,7 @@ function FamilySceneLayer({
 }
 
 export function FamilySceneHost({
-  props,
+  props: given,
   rows,
   size,
   metrics,
@@ -254,8 +265,14 @@ export function FamilySceneHost({
   source?: ChartSourceView;
 }) {
   // 같은 내용의 행 재전송은 같은 scene (직렬화 키 — `rowsKey` 선례).
-  const given = source?.rowsKey;
-  const rowsKey = useMemo(() => given ?? JSON.stringify(rows), [given, rows]);
+  const ownKey = source?.rowsKey;
+  const rowsKey = useMemo(() => ownKey ?? JSON.stringify(rows), [ownKey, rows]);
+  // ADR-352 Phase 5 — 들어간 가지는 그림의 입력이다 (숨김 · 구간과 같은 뷰 상태).
+  const drill = source?.drill?.view;
+  const props = useMemo(
+    () => (drill ? { ...given, drill } : given),
+    [given, drill],
+  );
   const viewKey = source?.viewKey ?? rowsKey;
   // ADR-306 Phase 6 — candlestick 의 범위 선택 확대 (고른 봉의 행만 — 뷰 상태, 데이터가 바뀌면 풀린다).
   // ADR-328 Phase 3 — 레이어가 있는 직교 종류 (bar · line · area · scatter): 창 · 선택 칠 · 범위 선택이 시리즈 host 의
@@ -299,6 +316,17 @@ export function FamilySceneHost({
   const hiddenKey = JSON.stringify(hiddenSeries ?? null);
   const pickedKey = cartesian ? JSON.stringify(selectedKeys ?? null) : "null";
   const large = source?.large;
+  const view = {
+    windowStart,
+    ...(cartesian && windowEnd !== undefined ? { windowEnd } : {}),
+    windowControl: true,
+    ...(pickedKey !== "null"
+      ? { selectedKeys: JSON.parse(pickedKey) as string[] }
+      : {}),
+    ...(hiddenKey !== "null"
+      ? { hiddenSeries: JSON.parse(hiddenKey) as string[] }
+      : {}),
+  };
   const drawn = useMemo(
     () =>
       (large?.scene ?? computeChartScene)(
@@ -306,17 +334,7 @@ export function FamilySceneHost({
         viewRows,
         size,
         metrics,
-        {
-          windowStart,
-          ...(cartesian && windowEnd !== undefined ? { windowEnd } : {}),
-          windowControl: true,
-          ...(pickedKey !== "null"
-            ? { selectedKeys: JSON.parse(pickedKey) as string[] }
-            : {}),
-          ...(hiddenKey !== "null"
-            ? { hiddenSeries: JSON.parse(hiddenKey) as string[] }
-            : {}),
-        },
+        view,
         zoom.range,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -614,16 +632,7 @@ export function FamilySceneHost({
   const animate = animation.isAnimationActive && !reducedMotion;
   const marksRef = useRef<SVGGElement | null>(null);
   // 칠 위 글자 (칸 안 이름표) — 렌더 뒤 실제 칠 · 바탕 색으로 검정 · 흰색 (`useChartInks`).
-  const inkSpots = useMemo(() => {
-    const spots = new Map<string, ChartInkSpot>();
-    for (const m of scene.marks)
-      if (m.kind === "text" && m.inkOn !== undefined)
-        spots.set(chartInkKey(m.inkOn, m.inkAlpha), {
-          index: m.inkOn,
-          alpha: m.inkAlpha,
-        });
-    return [...spots.values()];
-  }, [scene]);
+  const inkSpots = useMemo(() => chartInkSpots(scene), [scene]);
   const { inks, attach: attachInkRoot } = useChartInks(inkSpots);
   const shownFor = useRef<string | null>(null);
   const stopCount = useRef<(() => void) | null>(null);
@@ -793,6 +802,8 @@ export function FamilySceneHost({
   );
   const controls = (
     <ChartRangeControls
+      // (빈 그림이 되었다 돌아와도 같은 도구 줄이다 — 열어 둔 표가 닫히지 않는다.)
+      key="tools"
       view={zoom}
       props={props}
       size={size}
@@ -800,6 +811,20 @@ export function FamilySceneHost({
       surface={surfaceEl}
       pointOf={chartScenePoint}
       {...(source?.hold ? { hold: source.hold } : {})}
+      moment={{
+        label,
+        props: viewProps,
+        rows: viewRows,
+        metrics,
+        view: {
+          ...view,
+          ...(selectedKeys ? { selectedKeys } : {}),
+        },
+        range: zoom.range,
+        kit: CHART_EXPORT_KIT,
+        early: source?.early,
+        ...(large ? { large, field, place: drawn.place } : {}),
+      }}
       plot={band}
       horizontal={horizontal}
       {...(overview
@@ -814,6 +839,13 @@ export function FamilySceneHost({
         : {})}
     />
   );
+  const drillBar = source?.drill?.bar({
+    scene,
+    props,
+    size,
+    metrics: pointMetrics,
+    legend: { hit: hitStyle, note: noteToggle },
+  });
   // (도구 줄이 「All」 을 가진다 — 없으면 떠 있는 버튼이 모서리에 선다.)
   const resetFloats = zoom.zoomed && !chartRangeToolsOn(props);
   if (scene.empty || (targets.length === 0 && !field))
@@ -822,6 +854,7 @@ export function FamilySceneHost({
         {linked}
         {chart}
         {controls}
+        {drillBar}
         {toggles}
         {track}
       </>
@@ -862,6 +895,8 @@ export function FamilySceneHost({
         }}
         onPointerLeave={pointing.handlers.onPointerLeave}
         onBlur={pointing.handlers.onBlur}
+        // (경로 표시줄에서 온 초점 — 나온 가지에 이어서 선다.)
+        {...(source?.drill ? { onFocus: pointing.handlers.onFocus } : {})}
         onKeyDown={pointing.handlers.onKeyDown}
       >
         {chart}
@@ -989,6 +1024,7 @@ export function FamilySceneHost({
         offset={resetFloats ? 84 : 0}
       />
       {controls}
+      {drillBar}
       {toggles}
       {track}
     </>

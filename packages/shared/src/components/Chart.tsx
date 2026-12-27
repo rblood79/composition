@@ -22,6 +22,7 @@ import {
   chartFamilyNeeded,
   chartPartsMissing,
   chartKindOf,
+  chartDrillOn,
   chartLiveMode,
   loadChartFamily,
   pickChartFamilyProps,
@@ -236,6 +237,13 @@ const ChartFile = React.lazy(() =>
   sources().then((module) => ({ default: module.ChartFile })),
 );
 
+// ADR-352 Phase 5 — 드릴다운을 켠 계층 차트만 받는 chunk.
+const ChartDrill = React.lazy(() =>
+  import("./chart/explore/ChartDrill").then((module) => ({
+    default: module.ChartDrill,
+  })),
+);
+
 /** 데이터 파일 · 실시간을 켠 차트는 보이는 판본을 앞에서 고르고, 나머지는 받은 행을 그대로 그린다. */
 export function Chart(input: ChartProps): React.ReactElement {
   if (input.dataAsset)
@@ -253,10 +261,20 @@ export function Chart(input: ChartProps): React.ReactElement {
         <ChartFile View={ChartView} input={input} asset={input.dataAsset} />
       </React.Suspense>
     );
+  if (chartDrillOn(input as unknown as SpecChartProps))
+    return (
+      <React.Suspense
+        fallback={<ChartView {...input} source={{ early: true }} />}
+      >
+        <ChartDrill View={ChartView} input={input} />
+      </React.Suspense>
+    );
   if (chartLiveMode(input as unknown as SpecChartProps) === null)
     return <ChartView {...input} />;
   return (
-    <React.Suspense fallback={<ChartView {...input} />}>
+    <React.Suspense
+      fallback={<ChartView {...input} source={{ early: true }} />}
+    >
       <ChartLive View={ChartView} input={input} />
     </React.Suspense>
   );
@@ -561,6 +579,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
             onChange: (keys: Set<string>) => setSelected(keys),
             ...(onAction ? { onAction } : {}),
             ...(wholeActionKey !== undefined ? { wholeActionKey } : {}),
+            ...(source?.drill?.view.press ? { space: true } : {}),
           }
         : undefined,
     [
@@ -570,6 +589,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
       setSelected,
       onAction,
       wholeActionKey,
+      source?.drill?.view.press,
     ],
   );
   // ADR-352 Phase 3 — 이름 붙인 상태 · 규칙이 듣는 가리킨 값 · 구간 (듣는 쪽이 있을 때만 대상을 낸다).
@@ -729,7 +749,9 @@ function ChartView(input: ChartViewProps): React.ReactElement {
               내부 plot/범례에 적용하므로 CSS가 viewport를 한 번 더 밀지 않는다. */}
               <div
                 // (범례 토글의 hover 흐리기 범위 — `svgDecorations.ts` `LEGEND_SCOPE`. 첫 화면 chunk 에 그 모듈을 넣지 않게 글자로.)
-                {...(toggle ? { "data-chart-legend-scope": "" } : {})}
+                {...(toggle || source?.drill
+                  ? { "data-chart-legend-scope": "" }
+                  : {})}
                 style={{
                   position: "absolute",
                   left: -box.borderLeft,

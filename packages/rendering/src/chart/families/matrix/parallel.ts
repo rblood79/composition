@@ -83,7 +83,9 @@ export function parallelScene(ctx: CategoryContext) {
     return noDataScene(ctx);
   const { props, input } = ctx;
   const fx = input.formatValue;
-  const lines = model.lines.slice(0, PARALLEL_MAX_LINES);
+  const lines = props.everyTarget
+    ? model.lines
+    : model.lines.slice(0, PARALLEL_MAX_LINES);
   if (lines.length < model.lines.length)
     input.warning(
       "budget.rowsTruncated",

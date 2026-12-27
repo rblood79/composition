@@ -27,7 +27,7 @@ let probe: CanvasRenderingContext2D | null | undefined;
 const parsed = new Map<string, Rgba | null>();
 
 /** CSS 색 → sRGB 0 ~ 1 + 알파 (브라우저 색 해석 — oklch · color() 포함). 못 읽으면 `null`. */
-function rgbaOf(css: string): Rgba | null {
+export function rgbaOf(css: string): Rgba | null {
   const key = css.trim();
   if (!key) return null;
   const hit = parsed.get(key);
@@ -122,7 +122,7 @@ function paintOf(el: Element): Rgba {
 }
 
 /** `from` 아래 화면 바탕 — 조상 요소의 바탕을 불투명한 것을 만날 때까지 겹친다 (끝까지 없으면 흰색). */
-function backdropOf(from: Element): Rgba {
+export function backdropOf(from: Element): Rgba {
   const layers: Rgba[] = [];
   for (let el: Element | null = from; el; el = el.parentElement) {
     const c = paintOf(el);

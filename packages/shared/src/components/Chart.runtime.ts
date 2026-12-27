@@ -236,6 +236,13 @@ export interface ChartProps {
   currentValue?: SpecChartProps["currentValue"];
   trendColor?: SpecChartProps["trendColor"];
   plotPattern?: SpecChartProps["plotPattern"];
+  // ADR-352 Phase 5 — 드릴다운 · 표 · 내려받기.
+  drillDown?: SpecChartProps["drillDown"];
+  drillDepth?: SpecChartProps["drillDepth"];
+  branchLegend?: SpecChartProps["branchLegend"];
+  tableView?: SpecChartProps["tableView"];
+  exportAs?: SpecChartProps["exportAs"];
+  exportScale?: SpecChartProps["exportScale"];
   // ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 · 고정.
   guideLine?: SpecChartProps["guideLine"];
   guideWidth?: SpecChartProps["guideWidth"];

@@ -203,7 +203,7 @@ export function barListScene(ctx: CategoryContext) {
       : "none";
   const type = props.barListType === "percent" ? "percent" : "count";
   // 큰 상자 = 항목 전체를 같은 배율로 (자리 · 두께 · 글자).
-  const z = roomScale(outer);
+  const z = props.everyTarget ? 1 : roomScale(outer);
   const layout = barListItemLayout(labelPos, valuePos, outer.w / z, fontSize);
   const itemH = (layout.height + BAR_LIST_ITEM_GAP) * z;
   const fit = Math.max(

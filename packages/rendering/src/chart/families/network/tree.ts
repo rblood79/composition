@@ -9,6 +9,7 @@
  *   밀어내기), 안쪽 조각은 이름이 들어갈 때만 · 기본 정렬 데이터 순서.
  */
 import { chartArcHolePercent } from "../../arcWidth";
+import { chartDrillOn } from "../../brushKinds";
 import { chartSelecting } from "../../selection";
 import { hasHighlight, highlightIndex } from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
@@ -23,6 +24,7 @@ import {
   invalidScene,
   noDataScene,
   sceneOf,
+  seriesLegend,
   sortOf,
   type CategoryContext,
 } from "../category/common";
@@ -38,11 +40,13 @@ import { polarXY, ringArcPath } from "./flow";
 import { gradientAlphaAt, shapeFillGradient } from "../../marks/gradientStops";
 import {
   buildTree,
+  drillTree,
   leaves,
   partitionAngles,
   sortTree,
   squarify,
   treeHeight,
+  treeOpens,
   treePathKey,
   type Box,
   type TreeNode,
@@ -52,7 +56,10 @@ export const pct = (v: number) =>
   Number.isFinite(v) ? `${Math.round(v * 10) / 10}%` : "-";
 
 export interface TreeModel {
+  /** 보는 가지 (드릴다운을 켜지 않으면 전체). */
   root: TreeNode;
+  /** 전체 트리 — 색을 정한다. */
+  whole: TreeNode;
   /** 가장 큰 잎 (강조). */
   top: TreeNode | null;
 }
@@ -73,7 +80,7 @@ export function treeModel(
     input.error("role.missing", "Path fields are required", "Path");
   const valueKey = requireField(input, "Value", props.metric);
   if (!input.ok) return null;
-  const { root, excluded } = buildTree(
+  const { root: whole, excluded } = buildTree(
     rows.map((row) => keys.map((k) => readLabel(row, k))),
     rows.map((row) => readNumber(row, valueKey)),
   );
@@ -83,7 +90,14 @@ export function treeModel(
       `${excluded} rows have no value or a negative value`,
       String(excluded),
     );
-  sortTree(root, sortOf(props, fallbackSort));
+  sortTree(whole, sortOf(props, fallbackSort));
+  const root = chartDrillOn(props)
+    ? drillTree(
+        whole,
+        props.drill?.path ?? [],
+        numberOption(props.drillDepth, Infinity, 1, 8),
+      )
+    : whole;
   let top: TreeNode | null = null;
   for (const leaf of leaves(root))
     if (leaf !== root && leaf.value > 0 && (!top || leaf.value > top.value))
@@ -99,7 +113,7 @@ export function treeModel(
     );
     top = k >= 0 ? all[k] : null;
   }
-  return { root, top };
+  return { root, whole, top };
 }
 
 /**
@@ -108,7 +122,7 @@ export function treeModel(
  */
 function branchPaint(
   ctx: CategoryContext,
-  model: { root: TreeNode },
+  model: Pick<TreeModel, "whole">,
 ): {
   color: (n: TreeNode) => number;
   dim: (hot: boolean) => number;
@@ -117,19 +131,70 @@ function branchPaint(
   const picked = hasHighlight(ctx.props.highlight);
   return {
     color: (n) => {
-      let q = n;
+      let q = n.from ?? n;
       while (q.parent && q.parent.depth > 0) q = q.parent;
-      return Math.max(0, model.root.children.indexOf(q)) % palette;
+      return Math.max(0, model.whole.children.indexOf(q)) % palette;
     },
     dim: (hot) => (picked && !hot ? 0.35 : 1),
   };
 }
 
 /** 툴팁 제목 — 뿌리 아래 첫 묶음부터 이 칸까지 전체 경로 (reaviz `TreeMapRect` · `SunburstArc`, 사용자 2026-11-30). */
-const titleOf = (n: TreeNode): string =>
-  n.parent && n.parent.depth > 0
+const titleOf = (given: TreeNode): string => {
+  const n = given.from ?? given;
+  return n.parent && n.parent.depth > 0
     ? `${titleOf(n.parent)} › ${n.label}`
     : n.label;
+};
+
+/**
+ * ADR-352 Phase 5 — 가지 범례 (`branchLegend`): 보는 가지의 하위 가지마다 항목 하나, 값은 그 합 · 비율. 색이 아니라 항목으로
+ * 잇는다 (`focusKey`) — 들어간 가지 안은 모두 같은 색이다. 들어갈 수 있는 항목의 `id` 는 그 가지의 key 다.
+ */
+function withBranchLegend(ctx: CategoryContext, model: TreeModel) {
+  if (ctx.props.branchLegend !== true)
+    return { legend: null, ctx, keyOf: null };
+  const paint = branchPaint(ctx, model);
+  const placed = seriesLegend(
+    {
+      ...ctx,
+      props: {
+        ...ctx.props,
+        showLegend: true,
+        legendValues: ctx.props.legendValues ?? "both",
+      },
+    },
+    model.root.children.flatMap((n, i) =>
+      n.value > 0
+        ? [
+            {
+              label: n.label,
+              seriesIndex: paint.color(n),
+              amount: n.value,
+              focusKey: i,
+              ...(chartDrillOn(ctx.props) && treeOpens(n)
+                ? { id: treePathKey(n) }
+                : {}),
+            },
+          ]
+        : [],
+    ),
+  );
+  return {
+    legend: placed.legend,
+    ctx: placed.ctx,
+    /** 이 노드가 든 항목. */
+    keyOf: (n: TreeNode) => {
+      let q = n;
+      while (q.parent?.parent) q = q.parent;
+      return { legendKey: q.index };
+    },
+  };
+}
+
+/** 누르면 들어가는 key — 드릴다운이 누르기를 받을 때만 (선택 · 실행 key 의 자리). */
+const openKey = (n: TreeNode | null) =>
+  n?.parent && treeOpens(n) ? { selectKey: treePathKey(n) } : {};
 
 // ── treemap ─────────────────────────────────────────────────────────────
 
@@ -190,10 +255,12 @@ export function treemapLayout(
   return { cells, groups };
 }
 
-export function treemapScene(ctx: CategoryContext) {
-  const selecting = chartSelecting(ctx.props);
-  const model = treeModel(ctx, "descending");
-  if (model === null) return invalidScene(ctx);
+export function treemapScene(given: CategoryContext) {
+  const selecting = chartSelecting(given.props);
+  const model = treeModel(given, "descending");
+  if (model === null) return invalidScene(given);
+  const { legend, ctx, keyOf } = withBranchLegend(given, model);
+  const press = given.props.drill?.press === true;
   const { outer, fontSize } = ctx.frame;
   const total = model.root.value;
   if (!(total > 0) || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
@@ -224,7 +291,7 @@ export function treemapScene(ctx: CategoryContext) {
   cells.forEach((c, i) => {
     const w = c.rect.w - gap;
     const h = c.rect.h - gap;
-    if (w < 1 || h < 1) {
+    if ((w < 1 || h < 1) && !props.everyTarget) {
       if (c.node.value > 0) hidden++;
       return;
     }
@@ -237,6 +304,7 @@ export function treemapScene(ctx: CategoryContext) {
       w: r2(w),
       h: r2(h),
       seriesIndex: paint.color(c.node),
+      ...keyOf?.(c.node),
       ...(paint.dim(hot) < 1 ? { fillOpacity: paint.dim(hot) } : {}),
     };
     marks.push(rect);
@@ -275,6 +343,7 @@ export function treemapScene(ctx: CategoryContext) {
           baseline: "middle",
           role: "value",
           ...ink,
+          ...(keyOf ? { colorKey: keyOf(c.node).legendKey } : {}),
         });
       lines.forEach(line);
       if (!shareOnly && lines.length > 0 && lines.length + 1 <= fits) {
@@ -288,7 +357,13 @@ export function treemapScene(ctx: CategoryContext) {
       y: r2(c.rect.y),
       rect: { x: rect.x, y: rect.y, w: rect.w, h: rect.h },
       rows: c.node.rows,
-      ...(selecting ? { selectKey: treePathKey(c.node) } : {}),
+      // (들어갈 수 없는 칸을 누르면 그 묶음으로 — 칸이 묶음을 다 덮어 머리글만 남는다.)
+      ...(press
+        ? openKey(treeOpens(c.node) ? c.node : c.node.parent)
+        : selecting
+          ? { selectKey: treePathKey(c.node) }
+          : {}),
+      ...(keyOf ? { legendKeys: [keyOf(c.node).legendKey] } : {}),
       title: titleOf(c.node),
       entries: [
         {
@@ -308,9 +383,29 @@ export function treemapScene(ctx: CategoryContext) {
       g.rect.w - gap - 2,
       fontSize,
     );
+    if (press)
+      targets.push({
+        id: `group-${treePathKey(g.node)}`,
+        x: r2(g.rect.x + g.rect.w / 2),
+        y: r2(g.rect.y),
+        rect: {
+          x: r2(g.rect.x),
+          y: r2(g.rect.y),
+          w: r2(g.rect.w - gap),
+          h: r2(head),
+        },
+        rows: leaves(g.node).flatMap((leaf) => leaf.rows),
+        ...openKey(g.node),
+        title: titleOf(g.node),
+        entries: [
+          { label: "Value", text: fx(g.node.value), paint: "neutral" },
+          { label: "Share", text: pct((g.node.value / total) * 100) },
+        ],
+      });
     if (text)
       texts.push({
         kind: "text",
+        ...(keyOf ? { colorKey: keyOf(g.node).legendKey } : {}),
         x: r2(g.rect.x + 1),
         y: r2(g.rect.y + head / 2 - 1),
         text,
@@ -325,7 +420,7 @@ export function treemapScene(ctx: CategoryContext) {
       `${hidden} items are too small to draw`,
       String(hidden),
     );
-  return sceneOf(ctx, { marks: [...marks, ...texts], targets });
+  return sceneOf(ctx, { marks: [...marks, ...texts], targets, legend });
 }
 
 // ── sunburst ────────────────────────────────────────────────────────────
@@ -443,10 +538,12 @@ export function sectorBounds(
 /** 바깥 이름이 조각의 옆이 아니라 위 · 아래에 서는 각. */
 const nearVertical = (mid: number) => Math.abs(Math.sin(mid)) < 0.18;
 
-export function sunburstScene(ctx: CategoryContext) {
-  const selecting = chartSelecting(ctx.props);
-  const model = treeModel(ctx, "none");
-  if (model === null) return invalidScene(ctx);
+export function sunburstScene(given: CategoryContext) {
+  const selecting = chartSelecting(given.props);
+  const model = treeModel(given, "none");
+  if (model === null) return invalidScene(given);
+  const { legend, ctx, keyOf } = withBranchLegend(given, model);
+  const press = given.props.drill?.press === true;
   const { outer, fontSize } = ctx.frame;
   const total = model.root.value;
   if (!(total > 0) || outer.w <= 0 || outer.h <= 0) return noDataScene(ctx);
@@ -499,19 +596,19 @@ export function sunburstScene(ctx: CategoryContext) {
   const targets: ChartTarget[] = [];
   let hidden = 0;
   arcs.forEach((a, i) => {
-    if (!(a.a1 - a.a0 > 0)) return;
+    if (!(a.a1 - a.a0 > 0) && !props.everyTarget) return;
     const [r0, r1] = radii(a.depth);
     const rm = (r0 + r1) / 2;
     // 형제 사이 틈 — 가운데 반지름에서 1.5px (조각이 그보다 좁으면 틈 없이).
     const gap = (a.a1 - a.a0) * rm > 4 ? 0.75 / rm : 0;
     const a0 = a.a0 + gap;
     const a1 = a.a1 - gap;
-    if ((a1 - a0) * r1 < 0.5) {
+    if ((a1 - a0) * r1 < 0.5 && !props.everyTarget) {
       hidden++;
       return;
     }
     const d = ringArcPath(cx, cy, r0, r1, a0, a1);
-    if (!d) return;
+    if (!d && !props.everyTarget) return;
     const isHot = hot.has(a.node);
     // 세로 gradient (reaviz `SunburstArc` `gradient` — 5단계 D5d, 기본 꺼짐) — 조각 자기 상자 기준 (reaviz
     //   `objectBoundingBox`), 강조 밖 흐리기는 stop 에 곱한다.
@@ -532,6 +629,7 @@ export function sunburstScene(ctx: CategoryContext) {
         h: r2(r1 * 2),
       },
       fillSeries: paint.color(a.node),
+      ...keyOf?.(a.node),
       ...(fillGradient ? { fillGradient } : { fillOpacity: paint.dim(isHot) }),
       fillRule: "evenodd",
     });
@@ -551,7 +649,12 @@ export function sunburstScene(ctx: CategoryContext) {
         a1: a.a1,
       },
       rows: leaves(a.node).flatMap((l) => l.rows),
-      ...(selecting ? { selectKey: treePathKey(a.node) } : {}),
+      ...(press
+        ? openKey(a.node)
+        : selecting
+          ? { selectKey: treePathKey(a.node) }
+          : {}),
+      ...(keyOf ? { legendKeys: [keyOf(a.node).legendKey] } : {}),
       title: titleOf(a.node),
       entries: [
         {
@@ -586,6 +689,7 @@ export function sunburstScene(ctx: CategoryContext) {
       anchor: "middle",
       baseline: "middle",
       role: "value",
+      ...(keyOf ? { colorKey: keyOf(a.node).legendKey } : {}),
       ...(paint.dim(isHot) < 1 ? {} : { inkOn: paint.color(a.node) }),
       ...(paint.dim(isHot) >= 1 && fillGradient
         ? { inkAlpha: r2(gradientAlphaAt(fillGradient, tx, ty)) }
@@ -655,9 +759,40 @@ export function sunburstScene(ctx: CategoryContext) {
           anchor: nearV ? "middle" : side > 0 ? "start" : "end",
           baseline: "middle",
           role: hot.has(l.a.node) ? "value" : "tick",
+          ...(keyOf ? { colorKey: keyOf(l.a.node).legendKey } : {}),
         });
       });
     }
+  }
+  // 가운데 — 보는 가지의 이름. 누르기가 드릴인 차트는 누르면 한 단계 위로 (「‹」 는 그때만).
+  const up = model.root.from?.parent;
+  if (up && hole > 0) {
+    const text = fitText(
+      `${press ? "‹ " : ""}${model.root.label}`,
+      hole * 1.7,
+      fontSize,
+    );
+    if (text && hole > fontSize)
+      texts.push({
+        kind: "text",
+        x: r2(cx),
+        y: r2(cy),
+        text,
+        anchor: "middle",
+        baseline: "middle",
+        role: "value",
+      });
+    if (press)
+      targets.push({
+        id: "up",
+        x: r2(cx),
+        y: r2(cy),
+        arc: { cx: r2(cx), cy: r2(cy), r0: 0, r1: r2(hole), a0: 0, a1: 7 },
+        rows: [],
+        selectKey: treePathKey(up),
+        title: `‹ ${up.label}`,
+        entries: [],
+      });
   }
   if (hidden > 0)
     input.warning(
@@ -665,5 +800,5 @@ export function sunburstScene(ctx: CategoryContext) {
       `${hidden} items are too small to draw`,
       String(hidden),
     );
-  return sceneOf(ctx, { marks: [...marks, ...texts], targets });
+  return sceneOf(ctx, { marks: [...marks, ...texts], targets, legend });
 }

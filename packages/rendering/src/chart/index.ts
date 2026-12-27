@@ -60,7 +60,11 @@ export * from "./range";
 export * from "./rangeMoves";
 // ADR-352 Phase 4 — 대량 정적 파일.
 export * from "./largeRows";
+// ADR-352 Phase 5 — 드릴다운의 자리 · 표의 행.
+export * from "./drill";
+export * from "./tableRows";
 export {
+  chartCrumbBox,
   chartHoldGlyph,
   chartRangeToolBoxes,
   CHART_OVERVIEW_HANDLE,

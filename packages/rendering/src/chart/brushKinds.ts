@@ -90,13 +90,43 @@ export function chartRangeToolsOn(
   );
 }
 
-/** 그림 위 도구 줄 — 구간 도구 또는 멈춤 버튼. */
-export const chartToolsOn = (
-  props: Pick<
-    ChartProps,
-    "chartType" | "zoomControls" | "rangePresets" | "liveMode" | "livePause"
-  >,
-): boolean => chartRangeToolsOn(props) || chartHoldOn(props);
+/** ADR-352 Phase 5 — 가지로 들어가는 종류 (계층). */
+export const CHART_DRILL_TYPES: ReadonlySet<ChartType> = new Set([
+  "treemap",
+  "sunburst",
+]);
+
+export const chartDrillOn = (
+  props: Pick<ChartProps, "chartType" | "drillDown">,
+): boolean =>
+  props.drillDown === true && CHART_DRILL_TYPES.has(props.chartType);
+
+/** 내려받기 버튼의 형식 — 버튼 순서. */
+export const chartExportFormats = ({
+  exportAs: as,
+}: Pick<ChartProps, "exportAs">): readonly ("svg" | "png")[] =>
+  as === "both" ? ["svg", "png"] : as === "svg" || as === "png" ? [as] : [];
+
+/** 도구 줄이 읽는 설정. */
+export type ChartToolProps = Pick<
+  ChartProps,
+  | "chartType"
+  | "zoomControls"
+  | "rangePresets"
+  | "liveMode"
+  | "livePause"
+  | "drillDown"
+  | "tableView"
+  | "exportAs"
+>;
+
+/** 그림 위 도구 줄 — 구간 도구 · 멈춤 · 경로 표시줄 · 표 · 내려받기. */
+export const chartToolsOn = (props: ChartToolProps): boolean =>
+  chartRangeToolsOn(props) ||
+  chartHoldOn(props) ||
+  chartDrillOn(props) ||
+  props.tableView === true ||
+  chartExportFormats(props).length > 0;
 
 /**
  * ADR-327 Phase 2 (breakdown §5 「대상 생성 조건」) — scene 이 hover · 키보드 · 선택 대상 (`ChartScene.targets`) 을 내는가:
@@ -114,10 +144,12 @@ export function chartPropsWantTargets(
     | "syncId"
     | "zoomControls"
     | "rangePresets"
+    | "drillDown"
   >,
 ): boolean {
   return (
     props.showTooltip ||
+    chartDrillOn(props) ||
     chartRangeToolsOn(props) ||
     props.interactive === true ||
     props.selectionMode === "single" ||

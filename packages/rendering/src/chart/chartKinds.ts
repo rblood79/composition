@@ -8,6 +8,7 @@ import {
   CHART_HISTORY_TYPES,
   CHART_LIVE_TYPES,
   CHART_SYNC_TYPES,
+  CHART_DRILL_TYPES,
 } from "./brushKinds";
 import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
 import {
@@ -38,12 +39,15 @@ import type {
 
 export {
   chartBrushMode,
+  chartDrillOn,
+  chartExportFormats,
   chartHoldOn,
   chartLiveMode,
   chartRangeToolsOn,
   chartToolsOn,
   chartSyncGroup,
   chartSyncRangeRole,
+  CHART_RANGE_TOOLS_ROW,
 } from "./brushKinds";
 
 export interface ChartKind {
@@ -316,6 +320,19 @@ function commonOptions(
     "tooltipFields",
     "tooltipPin",
     "tooltipMotion",
+    // ADR-352 Phase 5 — 표 · 내려받기는 모든 종류, 드릴다운은 계층만.
+    "tableView",
+    "exportAs",
+    "exportScale",
+    ...(CHART_DRILL_TYPES.has(row.chartType)
+      ? ([
+          "drillDown",
+          "drillDepth",
+          "branchLegend",
+          "legendPosition",
+          "legendValues",
+        ] as const)
+      : []),
     ...(LEGEND_FAMILY.has(row.chartType)
       ? (["showLegend", "legendPosition"] as const)
       : []),
