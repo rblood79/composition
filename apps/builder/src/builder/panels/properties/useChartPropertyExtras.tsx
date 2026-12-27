@@ -258,22 +258,8 @@ export interface ChartPropertyExtras {
   rowActions?: Readonly<Record<string, ReactNode>>;
 }
 
-/**
- * The Chart editor's extra controls (ADR-210/211/215/216/217) around the generic fields — shared
- * by the old and the catalog Properties panels. Every control writes through `onPatch`; a Chart
- * control's patch keeps only what changed (arrays compared by meaning). Other types pass through.
- */
-export function useChartPropertyExtras({
-  elementId,
-  elementType,
-  contractFields: givenContract,
-  semanticFields: givenFields,
-  contentExtras,
-  onPatch,
-  isRefInstance,
-}: {
+export interface ChartPropertyExtrasInput {
   elementId: string;
-  elementType: string;
   /** The whole contract (current values of every field). */
   contractFields: readonly ResolvedField[];
   /** The semantic fields shown (before Chart options). */
@@ -282,16 +268,27 @@ export function useChartPropertyExtras({
   onPatch: (patch: Record<string, unknown>) => void;
   /** A reusable instance (the series array's explicit pin button shows). */
   isRefInstance: boolean;
-}): ChartPropertyExtras {
+}
+
+/**
+ * The Chart editor's extra controls (ADR-210/211/215/216/217) around the generic fields — shared
+ * with the Properties panel through `ChartFieldExtras`. Every control writes through `onPatch`; a
+ * control's patch keeps only what changed (arrays compared by meaning).
+ */
+export function useChartPropertyExtras({
+  elementId,
+  contractFields: givenContract,
+  semanticFields: givenFields,
+  contentExtras,
+  onPatch,
+  isRefInstance,
+}: ChartPropertyExtrasInput): ChartPropertyExtras {
   const { t } = useI18n();
   const collections = useCollections();
-  const isChart = elementType === "Chart";
   // ADR-352 Phase 4 — 파일을 연결한 Chart 의 열 · 계열 · 범례 칸은 그 파일의 행을 읽는다: 원본의 표본 자리에 앞의 몇 행을
   //   둔다 (전체를 편집마다 훑지 않는다). 표본 편집 · 표시 예산 칸은 없다.
-  const fileRef = isChart
-    ? (givenContract.find((field) => field.key === "dataAsset")
-        ?.currentValue as string | undefined)
-    : undefined;
+  const fileRef = givenContract.find((field) => field.key === "dataAsset")
+    ?.currentValue as string | undefined;
   const file = useChartFile(fileRef);
   const fileRows = file?.status === "ready" ? file.rows : undefined;
   const contractFields = useMemo(
@@ -311,7 +308,7 @@ export function useChartPropertyExtras({
   //   바뀌어도 (연결 값 `dataBinding` 은 같다) 달라지므로 그릴 때마다 읽고, 내용이 같으면 같은 배열을 쓴다.
   const workspace = useOptionalCatalogWorkspace();
   const sourceColumnsNow =
-    isChart && workspace && !fileRef
+    workspace && !fileRef
       ? chartPanelSourceColumns(workspace, elementId)
       : undefined;
   const sourceColumnsKey = JSON.stringify(sourceColumnsNow ?? null);
@@ -322,64 +319,52 @@ export function useChartPropertyExtras({
   );
   const semanticFields = useMemo(
     () =>
-      isChart
-        ? buildChartSemanticFields(
-            baseFields,
-            collections,
-            {
-              none: t("chart.none"),
-              columnQualifier: t("chart.columnQualifier"),
-            },
-            sourceColumns,
-          )
-        : baseFields,
-    [baseFields, collections, isChart, sourceColumns, t],
+      buildChartSemanticFields(
+        baseFields,
+        collections,
+        {
+          none: t("chart.none"),
+          columnQualifier: t("chart.columnQualifier"),
+        },
+        sourceColumns,
+      ),
+    [baseFields, collections, sourceColumns, t],
   );
   // 패널의 자리는 7묶음 (`chartPanelLayout`) — 계약의 분류는 그대로 두고 화면 section 만 바꾼다.
   const panelFields = useMemo(
     () =>
-      isChart
-        ? semanticFields.map((field) => {
-            const group = chartPanelGroupOf(field.key);
-            return group ? { ...field, section: group } : field;
-          })
-        : semanticFields,
-    [isChart, semanticFields],
+      semanticFields.map((field) => {
+        const group = chartPanelGroupOf(field.key);
+        return group ? { ...field, section: group } : field;
+      }),
+    [semanticFields],
   );
-  const chartValues = useMemo(
+  const chartValues: Record<string, unknown> = useMemo(
     () =>
-      isChart
-        ? Object.fromEntries(
-            contractFields.map((field) => [field.key, field.currentValue]),
-          )
-        : {},
-    [isChart, contractFields],
+      Object.fromEntries(
+        contractFields.map((field) => [field.key, field.currentValue]),
+      ),
+    [contractFields],
   );
   // ADR-210 P4 — Chart 전용 컨트롤은 **자기 입력이 바뀔 때만** 다시 그린다 (contract 는 매 편집마다
   //   새 객체다 — frame A/B 실측으로 longtask 가 2배였다).
   const dataBindingKey = JSON.stringify(chartValues.dataBinding ?? null);
-  const chartControlKey = isChart
-    ? JSON.stringify(
-        contractFields
-          .filter((field) => CHART_CONTROL_FIELD_KEYS.has(field.key))
-          .map((field) => [
-            field.key,
-            field.currentValue,
-            field.isOverridden,
-            field.options,
-          ]),
-      )
-    : "";
+  const chartControlKey = JSON.stringify(
+    contractFields
+      .filter((field) => CHART_CONTROL_FIELD_KEYS.has(field.key))
+      .map((field) => [
+        field.key,
+        field.currentValue,
+        field.isOverridden,
+        field.options,
+      ]),
+  );
   const chartControlFields = useMemo(
     () =>
-      isChart
-        ? semanticFields.filter((field) =>
-            CHART_CONTROL_FIELD_KEYS.has(field.key),
-          )
-        : EMPTY_FIELDS,
+      semanticFields.filter((field) => CHART_CONTROL_FIELD_KEYS.has(field.key)),
     // semanticFields 는 contract 마다 새 배열 — 실제 의존은 chartControlKey 다.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [chartControlKey, isChart],
+    [chartControlKey],
   );
   const chartData = Array.isArray(chartValues.data)
     ? (chartValues.data as ChartRow[])
@@ -424,20 +409,17 @@ export function useChartPropertyExtras({
   const [cornersOpen, setCornersOpen] = useOwnedState(elementId, false);
   const controls = useMemo(
     () =>
-      isChart
-        ? chartPanelControls({
-            cornersOpen,
-            onToggleCorners: setCornersOpen,
-            onPreview: previewChartProp,
-            fields: panelFields,
-            elementId,
-            onPatch: handleChartPatch,
-            term: (text) => chartTerm(t, text),
-            t,
-          })
-        : null,
+      chartPanelControls({
+        cornersOpen,
+        onToggleCorners: setCornersOpen,
+        onPreview: previewChartProp,
+        fields: panelFields,
+        elementId,
+        onPatch: handleChartPatch,
+        term: (text) => chartTerm(t, text),
+        t,
+      }),
     [
-      isChart,
       panelFields,
       elementId,
       handleChartPatch,
@@ -449,22 +431,19 @@ export function useChartPropertyExtras({
   );
   const chartColumns = useMemo(
     () =>
-      isChart
-        ? chartColumnCandidates(
-            { dataBinding: chartValues.dataBinding, data: chartData },
-            collections,
-          )
-        : null,
+      chartColumnCandidates(
+        { dataBinding: chartValues.dataBinding, data: chartData },
+        collections,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isChart, dataBindingKey, chartData, collections],
+    [dataBindingKey, chartData, collections],
   );
   // ADR-215 — 선택된 팔레트의 길이. Series 섹션 색 Select 의 순번 후보 수.
   const chartPalette =
     typeof chartValues.palette === "string" ? chartValues.palette : undefined;
-  const chartPaletteLength = isChart
-    ? resolveChartPalette(resolveComponentRule("Chart")?.chart, chartPalette)
-        .length || CHART_DEFAULT_SERIES_COUNT
-    : 0;
+  const chartPaletteLength =
+    resolveChartPalette(resolveComponentRule("Chart")?.chart, chartPalette)
+      .length || CHART_DEFAULT_SERIES_COUNT;
   const paletteChoices = useChartPaletteChoices(
     chartPalette,
     chartPaletteLength,
@@ -475,24 +454,21 @@ export function useChartPropertyExtras({
   //   family 의 항목 목록은 행 전체를 읽으므로 자기 입력이 바뀔 때만 다시 계산한다 (편집마다 아님).
   const seriesApplies = useMemo(
     () =>
-      isChart &&
       chartSeriesConfigApplies(
         chartControlFields,
         chartRows,
         chartPaletteLength,
       ),
-    [isChart, chartControlFields, chartRows, chartPaletteLength],
+    [chartControlFields, chartRows, chartPaletteLength],
   );
   // 범주가 색을 가르는 Chart 는 시리즈 표 대신 범주별 색을 낸다. 범주는 Canvas 가 그리는 행에서 읽는다 — 연결의
   //   보기 (조건 · 묶기) 를 지난 행이라 원본 collection 행과 다를 수 있다 (`chartHighlightInput` 과 같은 이유).
-  const drawnInput = isChart
-    ? chartHighlightInput(
-        fileRef ? null : workspace,
-        elementId,
-        chartValues,
-        chartRows,
-      )
-    : { props: chartValues, rows: EMPTY_ROWS };
+  const drawnInput = chartHighlightInput(
+    fileRef ? null : workspace,
+    elementId,
+    chartValues,
+    chartRows,
+  );
   const drawnRows = drawnInput.rows;
   // (종류 목록은 memo 컴포넌트 — 입력이 같으면 같은 객체를 넘긴다.)
   const typeData = useMemo(
@@ -501,19 +477,14 @@ export function useChartPropertyExtras({
   );
   const categoryItems = useMemo(
     () =>
-      isChart
-        ? chartCategoryColorItems(
-            Object.fromEntries(
-              chartControlFields.map((field) => [
-                field.key,
-                field.currentValue,
-              ]),
-            ) as unknown as ChartProps,
-            drawnRows,
-            chartPaletteLength,
-          )
-        : null,
-    [isChart, chartControlFields, drawnRows, chartPaletteLength],
+      chartCategoryColorItems(
+        Object.fromEntries(
+          chartControlFields.map((field) => [field.key, field.currentValue]),
+        ) as unknown as ChartProps,
+        drawnRows,
+        chartPaletteLength,
+      ),
+    [chartControlFields, drawnRows, chartPaletteLength],
   );
   const seriesControls = categoryItems ? (
     categoryItems.length > 0 ? (
@@ -544,15 +515,13 @@ export function useChartPropertyExtras({
   const legendRows = area ? drawnRows : chartRows;
   const legendItems = useMemo(
     () =>
-      isChart
-        ? chartLegendToggleItems(
-            (area ? drawnInput.props : chartValues) as unknown as ChartProps,
-            area ? capRows(legendRows, chartMetrics().rowCap).rows : legendRows,
-            chartPaletteLength,
-          ).map((item) => ({ value: item.id, label: item.label }))
-        : [],
+      chartLegendToggleItems(
+        (area ? drawnInput.props : chartValues) as unknown as ChartProps,
+        area ? capRows(legendRows, chartMetrics().rowCap).rows : legendRows,
+        chartPaletteLength,
+      ).map((item) => ({ value: item.id, label: item.label })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chartControlKey 가 범례를 정하는 칸들이다
-    [isChart, chartControlKey, area, legendRows, chartPaletteLength],
+    [chartControlKey, area, legendRows, chartPaletteLength],
   );
   // stackType 이 남은 line 과 단일 계열 area 는 누적하지 않는다. 설정 저장값은 보존한다.
   const stackedArea =
@@ -561,8 +530,9 @@ export function useChartPropertyExtras({
     (chartValues.stackType === "stacked" || chartValues.stackType === "expand");
   // 강조 칸 (사용자 결정 2026-12-03 「모드 선택과 항목 고르기」): 항목 = 그리는 경로가 강조 이름을 맞춰 보는 이름.
   //   scene 을 한 번 계산하므로 목록을 열 때만 잰다 (`getCandidates`).
-  const readsHighlight =
-    isChart && CHART_HIGHLIGHT_TYPES.has(String(chartValues.chartType));
+  const readsHighlight = CHART_HIGHLIGHT_TYPES.has(
+    String(chartValues.chartType),
+  );
   const highlightControl = readsHighlight ? (
     <Suspense fallback={null}>
       <ChartHighlightField
@@ -598,37 +568,36 @@ export function useChartPropertyExtras({
   //   옵션 칸이 Chart 의 지금 값을 따르므로 레이어가 있는 Chart 만 계약 전체를 넘긴다 (없으면 편집마다 다시 그리지 않는다).
   const layerValueOptions = useMemo(
     () =>
-      isChart
-        ? chartLayerValueOptions(
-            { dataBinding: chartValues.dataBinding, data: chartData },
-            collections,
-            sourceColumns,
-          )
-        : [],
+      chartLayerValueOptions(
+        { dataBinding: chartValues.dataBinding, data: chartData },
+        collections,
+        sourceColumns,
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isChart, dataBindingKey, chartData, collections, sourceColumns],
+    [dataBindingKey, chartData, collections, sourceColumns],
   );
   const hasLayers =
     Array.isArray(chartValues.layers) && chartValues.layers.length > 0;
-  const layerControl =
-    isChart && CHART_LAYER_OPEN_BASES.has(String(chartValues.chartType)) ? (
-      <Suspense fallback={null}>
-        <ChartLayerControls
-          fields={chartControlFields}
-          contract={hasLayers ? contractFields : EMPTY_FIELDS}
-          rows={chartRows}
-          valueOptions={layerValueOptions}
-          moveItem={moveItem}
-          evaluateVisibility={evaluateVisibility}
-          paletteLength={chartPaletteLength}
-          choices={paletteChoices}
-          onPatch={handleChartPatch}
-        />
-      </Suspense>
-    ) : null;
+  const layerControl = CHART_LAYER_OPEN_BASES.has(
+    String(chartValues.chartType),
+  ) ? (
+    <Suspense fallback={null}>
+      <ChartLayerControls
+        fields={chartControlFields}
+        contract={hasLayers ? contractFields : EMPTY_FIELDS}
+        rows={chartRows}
+        valueOptions={layerValueOptions}
+        moveItem={moveItem}
+        evaluateVisibility={evaluateVisibility}
+        paletteLength={chartPaletteLength}
+        choices={paletteChoices}
+        onPatch={handleChartPatch}
+      />
+    </Suspense>
+  ) : null;
   // 툴팁 상세 행의 필드 선택지 — 연결한 원천의 열, 없으면 표본 행의 열.
   const tooltipFieldOptions = useMemo(() => {
-    if (!isChart || chartValues.showTooltip !== true) return [];
+    if (chartValues.showTooltip !== true) return [];
     const columns = ownerFieldsOf(
       { dataBinding: chartValues.dataBinding, data: chartData },
       collections,
@@ -644,14 +613,12 @@ export function useChartPropertyExtras({
         );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    isChart,
     chartValues.showTooltip,
     dataBindingKey,
     chartData,
     collections,
     sourceColumns,
   ]);
-  if (!isChart) return { fields: panelFields, contentExtras };
   // ADR-306 — family 종류 (gauge · bullet · dumbbell …) 는 시리즈 격자를 지나지 않는다: 시리즈 원천 ·
   //   값 필드 · 범주 간격 · 표시 예산은 읽지 않으니 내지 않는다 (숫자 형식 · 시리즈 표만 공유). 기준선은 받는 family
   //   (radial area · scatter — 4단계 D4c) 만. 값 필드 목록 (columns 모드) 을 읽는 family (stream · slope ·
@@ -855,12 +822,10 @@ export function useChartPropertyExtras({
   ];
   return {
     fields: stackedArea
-      ? controls!.fields.filter(
-          (field) => !UNSTACKED_AREA_FIELDS.has(field.key),
-        )
-      : controls!.fields,
-    rowActions: controls!.rowActions,
-    customEditors: controls!.customEditors,
+      ? controls.fields.filter((field) => !UNSTACKED_AREA_FIELDS.has(field.key))
+      : controls.fields,
+    rowActions: controls.rowActions,
+    customEditors: controls.customEditors,
     onPreview: previewChartField,
     contentExtras,
     sectionSet: CHART_PANEL_SECTION_SET,
@@ -903,4 +868,17 @@ export function useChartPropertyExtras({
         : {}),
     },
   };
+}
+
+/**
+ * The hook as a component, so that only a Chart mounts it: called in the panel's own body it ran for
+ * every type — its memos and its data file's subscription on each selection of any element.
+ */
+export function ChartFieldExtras({
+  children,
+  ...input
+}: ChartPropertyExtrasInput & {
+  children: (extras: ChartPropertyExtras) => ReactNode;
+}): ReactNode {
+  return children(useChartPropertyExtras(input));
 }

@@ -88,7 +88,10 @@ import { catalogGlyphSize } from "../../../catalogRuntime/boxModel";
 
 import { ItemsSourceContext } from "../generic/itemsSource";
 
-import { useChartPropertyExtras } from "../useChartPropertyExtras";
+import {
+  ChartFieldExtras,
+  type ChartPropertyExtras,
+} from "../useChartPropertyExtras";
 import {
   CatalogChartAuthoringNotices,
   CatalogSideNavBreakpointNotice,
@@ -593,44 +596,36 @@ const CatalogFields = memo(function CatalogFields({
       : undefined;
     return node?.kind === "node" && !!node.binding;
   });
-  const extras = useChartPropertyExtras({
-    elementId,
-    elementType: contract.type,
-    contractFields: contract.fields,
-    semanticFields,
-    // (No 「edited on the <owner>」 notice — 사용자 2026-11-28 「content section 에 item-origin-notice 는
-    //  불필요」: the owner-decided fields are already not shown here.)
-    contentExtras: isCalendar ? (
-      <>
-        {calendarPicker ? (
-          <p
-            className="item-origin-notice"
-            data-calendar-picker-notice={calendarPicker}
-          >
-            {t("propertiesPanel.calendarPickerNotice", {
-              picker: calendarPicker,
-            })}
-          </p>
-        ) : null}
-        <CatalogCalendarHeaderField elementId={elementId} />
-      </>
-    ) : CATALOG_CONTEXTUAL_HELP_FIELDS.has(contract.type ?? "") ? (
-      <>
-        <CatalogContextualHelpField elementId={elementId} />
-        {CATALOG_PREFIX_FIELDS.has(contract.type ?? "") ? (
-          <CatalogFieldPrefixField elementId={elementId} />
-        ) : null}
-      </>
-    ) : undefined,
-    onPatch: handlePatch,
-    isRefInstance,
-  });
+  // (No 「edited on the <owner>」 notice — 사용자 2026-11-28 「content section 에 item-origin-notice 는
+  //  불필요」: the owner-decided fields are already not shown here.)
+  const contentExtras = isCalendar ? (
+    <>
+      {calendarPicker ? (
+        <p
+          className="item-origin-notice"
+          data-calendar-picker-notice={calendarPicker}
+        >
+          {t("propertiesPanel.calendarPickerNotice", {
+            picker: calendarPicker,
+          })}
+        </p>
+      ) : null}
+      <CatalogCalendarHeaderField elementId={elementId} />
+    </>
+  ) : CATALOG_CONTEXTUAL_HELP_FIELDS.has(contract.type ?? "") ? (
+    <>
+      <CatalogContextualHelpField elementId={elementId} />
+      {CATALOG_PREFIX_FIELDS.has(contract.type ?? "") ? (
+        <CatalogFieldPrefixField elementId={elementId} />
+      ) : null}
+    </>
+  ) : undefined;
   const target = targets[0];
   // The Components page: only a sample's root props and styles are its origin's project defaults
   // (user decision: root only) — no node attributes, state or slot.
   const originSample =
     target?.kind === "node" && target.id.startsWith(ORIGIN_VIEW_NODE);
-  const hasChartNotices = contract.type === "Chart";
+  const isChart = contract.type === "Chart";
   // 사용자 결정 2026-11-12: the old fixed sections' controls, by the section they stand in.
   const fixedSections: Partial<Record<string, ReactNode>> = target
     ? {
@@ -651,7 +646,7 @@ const CatalogFields = memo(function CatalogFields({
               target={target}
             />
             {/* ADR-327 Phase 6 — a Chart's key Column · rows notices (the Key field's section). */}
-            {hasChartNotices ? (
+            {isChart ? (
               <CatalogChartAuthoringNotices
                 key={`chart-notices:${elementId}`}
                 identity={elementId}
@@ -716,55 +711,71 @@ const CatalogFields = memo(function CatalogFields({
       inHeader
     />
   ) : null;
-  const sectionHeaders = insertHeader
-    ? {
-        ...extras.sectionHeaders,
-        collection: {
-          ...extras.sectionHeaders?.collection,
-          actions: (
-            <>
-              {insertHeader}
-              {extras.sectionHeaders?.collection?.actions}
-            </>
-          ),
-        },
-      }
-    : extras.sectionHeaders;
-  const renderer = (
-    <CatalogCollectionExtras
-      identity={elementId}
-      target={target}
-      type={contract.type}
-      hasNotices={hasChartNotices}
+  const renderFields = (extras: ChartPropertyExtras) => {
+    const sectionHeaders = insertHeader
+      ? {
+          ...extras.sectionHeaders,
+          collection: {
+            ...extras.sectionHeaders?.collection,
+            actions: (
+              <>
+                {insertHeader}
+                {extras.sectionHeaders?.collection?.actions}
+              </>
+            ),
+          },
+        }
+      : extras.sectionHeaders;
+    return (
+      <CatalogCollectionExtras
+        identity={elementId}
+        target={target}
+        type={contract.type}
+        hasNotices={isChart}
+      >
+        {({ hasExtras, isFilterBar, hasSlotControls }) => (
+          <GenericFieldRenderer
+            fields={extras.fields}
+            onSemanticUpdate={handleSemanticUpdate}
+            onStyleUpdate={handleStyleUpdate}
+            elementId={elementId}
+            contentExtras={extras.contentExtras}
+            sectionLeads={extras.sectionLeads}
+            sectionSet={extras.sectionSet}
+            sectionInserts={extras.sectionInserts}
+            rowActions={extras.rowActions}
+            customEditors={extras.customEditors}
+            onPreview={extras.onPreview}
+            sectionHeaders={sectionHeaders}
+            sectionExtras={withFilterSections(
+              withFixedSections(extras.sectionExtras, {
+                ...fixedSections,
+                content: hasSlotControls ? fixedSections.content : undefined,
+                collection: hasExtras ? fixedSections.collection : undefined,
+              }),
+              filterNode,
+              isBound,
+              contract.type,
+              isFilterBar,
+            )}
+          />
+        )}
+      </CatalogCollectionExtras>
+    );
+  };
+  const renderer = isChart ? (
+    <ChartFieldExtras
+      elementId={elementId}
+      contractFields={contract.fields}
+      semanticFields={semanticFields}
+      contentExtras={contentExtras}
+      onPatch={handlePatch}
+      isRefInstance={isRefInstance}
     >
-      {({ hasExtras, isFilterBar, hasSlotControls }) => (
-        <GenericFieldRenderer
-          fields={extras.fields}
-          onSemanticUpdate={handleSemanticUpdate}
-          onStyleUpdate={handleStyleUpdate}
-          elementId={elementId}
-          contentExtras={extras.contentExtras}
-          sectionLeads={extras.sectionLeads}
-          sectionSet={extras.sectionSet}
-          sectionInserts={extras.sectionInserts}
-          rowActions={extras.rowActions}
-          customEditors={extras.customEditors}
-          onPreview={extras.onPreview}
-          sectionHeaders={sectionHeaders}
-          sectionExtras={withFilterSections(
-            withFixedSections(extras.sectionExtras, {
-              ...fixedSections,
-              content: hasSlotControls ? fixedSections.content : undefined,
-              collection: hasExtras ? fixedSections.collection : undefined,
-            }),
-            filterNode,
-            isBound,
-            contract.type,
-            isFilterBar,
-          )}
-        />
-      )}
-    </CatalogCollectionExtras>
+      {renderFields}
+    </ChartFieldExtras>
+  ) : (
+    renderFields({ fields: semanticFields, contentExtras })
   );
   const fields = originSample ? (
     <CatalogItemInsertSnapshotProvider identity={elementId}>

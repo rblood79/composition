@@ -48,7 +48,6 @@ function useVisibleFields(props: ChartProps) {
   );
   const panel = useChartPropertyExtras({
     elementId: "chart",
-    elementType: "Chart",
     contractFields: fields,
     semanticFields: fields,
     onPatch: () => {},

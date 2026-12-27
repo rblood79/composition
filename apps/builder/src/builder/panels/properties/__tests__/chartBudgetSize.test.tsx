@@ -28,7 +28,6 @@ describe("useChartPropertyExtras — 예산 컨트롤의 size", () => {
       () =>
         useChartPropertyExtras({
           elementId: "el-1",
-          elementType: "Chart",
           contractFields: fields,
           semanticFields: fields,
           onPatch: () => {},
