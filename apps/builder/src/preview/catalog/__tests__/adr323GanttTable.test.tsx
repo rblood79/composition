@@ -950,7 +950,7 @@ describe("Collection에 연결한 Gantt", () => {
         const decor = [...cell.children].filter(
           (el) =>
             el.getAttribute("aria-hidden") === "true" &&
-            !el.matches("[data-gantt-today],[data-gantt-link]"),
+            !el.matches("[data-gantt-today],[data-gantt-links]"),
         );
         expect(decor).toEqual([]);
       }

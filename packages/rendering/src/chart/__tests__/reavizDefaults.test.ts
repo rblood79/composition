@@ -159,11 +159,11 @@ describe("값 라벨 · 범례", () => {
 
 describe("family 막대 — reaviz `Bar` `rx` 0 · `BarSeries` `padding` 0.1", () => {
   const corners = (s: ChartScene) =>
-    paths(s).filter((m) => m.fillGradient && /A/.test(m.d));
+    paths(s).filter((m) => m.brighten && /A/.test(m.d));
   it("pareto · waterfall — 모서리 0 · 막대 / 칸 = 0.9", () => {
     for (const type of ["pareto", "waterfall"] as const) {
       const s = familyScene(categoryFamily, type);
-      const bars = paths(s).filter((m) => m.fillGradient);
+      const bars = paths(s).filter((m) => m.brighten);
       expect(bars.length).toBeGreaterThan(1);
       expect(corners(s)).toHaveLength(0);
       const xs = bars.map((b) => b.bbox.x).sort((a, b) => a - b);
@@ -173,8 +173,9 @@ describe("family 막대 — reaviz `Bar` `rx` 0 · `BarSeries` `padding` 0.1", (
   });
   it("histogram — 모서리 0 (구간 사이 1px 은 reaviz 와 같다)", () => {
     const s = familyScene(distributionFamily, "histogram");
-    expect(paths(s).filter((m) => m.fillGradient).length).toBeGreaterThan(1);
-    expect(corners(s)).toHaveLength(0);
+    const bars = paths(s).filter((m) => m.brighten);
+    expect(bars.length).toBeGreaterThan(1);
+    expect(bars.filter((m) => /A/.test(m.d))).toHaveLength(0);
   });
 });
 
@@ -217,10 +218,10 @@ describe("새 차트 기본값", () => {
     >;
     expect(node.w).toBe(15);
   });
-  it("pie · donut — 바깥 이름표 켜짐 · 조각 이름 (프리셋 판정에는 들지 않는다)", () => {
+  it("pie · donut — 바깥 이름표 꺼짐 (참조 `pie-center`) · 켜면 조각 이름 (프리셋 판정에는 들지 않는다)", () => {
     for (const paletteId of ["chart-pie", "chart-donut"]) {
       const p = createChartInitialProps("pie", paletteId) as ChartProps;
-      expect(p.showValueLabels).toBe(true);
+      expect(p.showValueLabels).toBe(false);
       expect(p.labelKey).toBe("category");
     }
     for (const preset of getChartDescriptor("pie").presets)

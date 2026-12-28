@@ -430,6 +430,7 @@ const catalog: TranslationKeys = {
     "Contours Only": "등고선만",
     "With Points": "점과 함께",
     "No Legend": "범례 없음",
+    "No Values": "값 없음",
     "Group Legend": "그룹 범례",
     // ADR-352 Phase 7-B.
     "Fade Start (%)": "옅어지는 시작",

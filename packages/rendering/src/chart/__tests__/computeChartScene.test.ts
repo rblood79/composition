@@ -348,10 +348,16 @@ describe("computeChartScene — 데이터 해석", () => {
   });
 });
 
+// 표본을 뜬 때의 축 글자 · 점선 (기본값은 ADR-352 에서 12 · 4 4).
+const SNAP = {
+  ...CHART_DEFAULT_METRICS,
+  fontSize: 11,
+  gridDash: [2, 5] as const,
+};
 describe("computeChartScene — 스냅샷 (좌표 회귀 감시)", () => {
   it("bar / vertical / dodged", () => {
     expect(
-      computeChartScene(props(), ROWS.slice(0, 3), SIZE),
+      computeChartScene(props(), ROWS.slice(0, 3), SIZE, SNAP),
     ).toMatchSnapshot();
   });
 
@@ -366,6 +372,7 @@ describe("computeChartScene — 스냅샷 (좌표 회귀 감시)", () => {
         }),
         ROWS,
         SIZE,
+        SNAP,
       ),
     ).toMatchSnapshot();
   });
@@ -376,6 +383,7 @@ describe("computeChartScene — 스냅샷 (좌표 회귀 감시)", () => {
         props({ chartType: "area", stackType: "stacked" }),
         ROWS,
         SIZE,
+        SNAP,
       ),
     ).toMatchSnapshot();
   });
@@ -390,6 +398,7 @@ describe("computeChartScene — 스냅샷 (좌표 회귀 감시)", () => {
         }),
         ROWS,
         SIZE,
+        SNAP,
       ),
     ).toMatchSnapshot();
   });
@@ -703,7 +712,7 @@ describe("막대 · 격자의 그리기 값 (reaviz 대조 — 사용자 결정 
   });
 
   it.each(["bar", "line", "area"] as const)(
-    "%s 의 격자선은 점선 (2 5)",
+    "%s 의 격자선은 점선 (4 4)",
     (chartType) => {
       const scene = computeChartScene(
         props({ chartType, gridLine: "dashed" }),
@@ -712,7 +721,7 @@ describe("막대 · 격자의 그리기 값 (reaviz 대조 — 사용자 결정 
       );
       const grid = scene.axes.flatMap((a) => a.grid);
       expect(grid.length).toBeGreaterThan(0);
-      for (const line of grid) expect(line.dash).toEqual([2, 5]);
+      for (const line of grid) expect(line.dash).toEqual([4, 4]);
     },
   );
 });

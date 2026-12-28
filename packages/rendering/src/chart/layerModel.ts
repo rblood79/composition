@@ -250,19 +250,39 @@ export function chartFamilyNeeded(props: {
   );
 }
 
-/** 마지막 값 · 증감 색 · 구간색 · 바탕 무늬 가운데 켠 것이 있는가 (`families/look.ts`). */
+/** 주석을 그리는 종류 — `marks/annotations.ts` 의 `isAnnotatedType` 과 candlestick. */
+const CHART_NOTE_TYPES = ["line", "area", "bar", "candlestick"];
+
+/** 마지막 값 · 증감 색 · 구간색 · 바탕 무늬 · 주석 · 범위 띠 · 끝 이름표 · 추세선 · 사분면 가운데 켠 것이 있는가 (`families/look.ts`). */
 const chartLookNeeded = (
   props: Pick<
     ChartProps,
-    "currentValue" | "trendColor" | "plotPattern" | "bandColors" | "annotations"
-  >,
+    | "currentValue"
+    | "trendColor"
+    | "plotPattern"
+    | "bandColors"
+    | "annotations"
+    | "endLabels"
+    | "lowerFields"
+    | "upperFields"
+    | "fit"
+    | "quadrants"
+  > & { chartType?: unknown },
 ): boolean =>
   props.currentValue === true ||
   props.trendColor === true ||
   (props.plotPattern ?? "none") !== "none" ||
   (props.bandColors ?? "none") !== "none" ||
-  (Array.isArray(props.annotations) &&
-    props.annotations.some((item) => item?.pattern === "lines"));
+  // (이 파일은 모든 문서가 처음 받는다 — 주석을 읽는 모듈을 가져오면 차트 계산 전체가 따라온다.)
+  (CHART_NOTE_TYPES.includes(props.chartType as string) &&
+    Array.isArray(props.annotations) &&
+    props.annotations.length > 0) ||
+  ((props.chartType === "line" || props.chartType === "area") &&
+    (props.endLabels === true ||
+      (!!props.lowerFields?.length && !!props.upperFields?.length))) ||
+  (props.chartType === "scatter" &&
+    (props.fit === "linear" ||
+      (Array.isArray(props.quadrants) && props.quadrants.length > 0)));
 
 const DIAL_KEYS = [
   "needle",

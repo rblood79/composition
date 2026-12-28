@@ -34,7 +34,9 @@ describe("funnel split 글자", () => {
       const texts = scene.marks.filter((m): m is TextMark => m.kind === "text");
       const paths = scene.marks.filter((m): m is PathMark => m.kind === "path");
       const bands = paths.filter((m) => m.fillSeries !== undefined);
-      const pills = paths.filter((m) => m.fillPaint === "neutral");
+      const pills = scene.marks.filter(
+        (m) => m.kind === "line" && m.role === "reference",
+      );
       const cross = (t: TextMark) => (vertical ? t.x : t.y);
       const lo = Math.min(
         ...bands.map((m) => (vertical ? m.bbox.x : m.bbox.y)),
@@ -45,14 +47,14 @@ describe("funnel split 글자", () => {
         ),
       );
       const values = texts.filter((t) => t.role === "value");
-      const names = texts.filter((t) => t.role === "legend");
+      const names = texts.filter((t) => t.weight === 500);
       expect(values).toHaveLength(4);
       expect(names).toHaveLength(4);
       for (const t of values) expect(cross(t)).toBeLessThan(lo);
       for (const t of names) expect(cross(t)).toBeGreaterThan(hi);
       // 첫 단계는 비교 대상이 없어 알약 셋.
       expect(pills).toHaveLength(3);
-      expect(texts.filter((t) => t.inkOnPaint === "neutral")).toHaveLength(3);
+      expect(texts.filter((t) => t.paint === "on-fill")).toHaveLength(3);
     },
   );
 });

@@ -2,7 +2,7 @@
  * ADR-352 Phase 6 — Globe: 구의 정사영과 지점 표식. 처음 가운데는 `centerLongitude` · `centerLatitude`, 방문자가 돌리면
  * `visit.turn`. 뒤쪽의 표식은 그리지도 가리키지도 않는다 (표에는 있다). 남극까지 그린다.
  */
-import { circlePath } from "../../marks/dots";
+import { circleShape } from "../../marks/dots";
 import { r2 } from "../../scales";
 import type { ChartProps, ChartTarget, Mark, Rect } from "../../types";
 import {
@@ -17,7 +17,6 @@ import { worldCountries } from "../geo/world";
 import type { ChartTurn } from "../types";
 import {
   areaRadius,
-  circleBox,
   coordinate,
   largestRadius,
   readGroups,
@@ -25,6 +24,7 @@ import {
   sizeLegend,
   fewer,
   largestOf,
+  spotLift,
   spotMark,
   spotTitle,
 } from "./common";
@@ -120,8 +120,7 @@ export function globeScene(given: CategoryContext) {
     return { ...hiddenEmptyScene(ctx, []), legend: groups.legend.legend };
   const { outer, fontSize } = ctx.frame;
   const disc = {
-    d: circlePath(view.x, view.y, view.radius),
-    bbox: circleBox(view.x, view.y, view.radius),
+    ...circleShape(view.x, view.y, view.radius),
   };
   const marks: Mark[] = [
     { kind: "path", ...disc, fillSeries: 0, fillOpacity: SEA_OPACITY },
@@ -172,12 +171,18 @@ export function globeScene(given: CategoryContext) {
   const visible = drawn.filter((own) => own.depth >= 0 && own.r > 0);
   for (const { spot, x, y, r } of [...visible].sort((a, b) => b.r - a.r))
     marks.push(
-      spotMark(`spot-${spot.row}`, x, y, r, groups.color(spot.group), 1),
+      spotMark(`spot-${spot.row}`, x, y, r, groups.color(spot.group), 1, 1.5),
     );
   if (props.showValueLabels)
     marks.push(
       ...markerLabels(
-        visible.map(({ spot, x, y, r }) => ({ x, y, r, label: spot.label })),
+        visible.map(({ spot, x, y, r }) => ({
+          x,
+          y,
+          r,
+          label: spot.label,
+          stay: [`spot-${spot.row}`],
+        })),
         outer,
         fontSize,
       ),
@@ -188,6 +193,16 @@ export function globeScene(given: CategoryContext) {
       x: r2(x),
       y: r2(y),
       reach: r2(r + 4),
+      ...spotLift(
+        ctx,
+        `spot-${spot.row}`,
+        x,
+        y,
+        r,
+        groups.color(spot.group),
+        1,
+        1.5,
+      ),
       rows: [spot.row],
       title: spotTitle(spot),
       entries: [

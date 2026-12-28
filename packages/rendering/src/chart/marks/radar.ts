@@ -122,6 +122,18 @@ export function radarPath(
   return radarCurve(points, smooth).d;
 }
 
+/** 균일 채움의 불투명도 (참조 `radar-default`) — 가리킨 계열은 DOM 이 0.35 로 올린다 (`ChartShapeFocus`). */
+const RADAR_UNIFORM_FILL = 0.15;
+
+/** 꼭짓점 점의 바탕색 테두리 (참조 2px) — 도형 선과 점이 갈라져 읽힌다. */
+export const withRadarDotRing = (mark: PathMark): PathMark => ({
+  ...mark,
+  fillOpacity: 1,
+  strokePaint: "surface",
+  strokeWidth: 1.5,
+  ...(mark.fillSeries !== undefined ? { colorKey: mark.fillSeries } : {}),
+});
+
 /**
  * radar 채우기 — 중심에서 바깥으로 옅게 → 진하게 (reaviz `RadialGradient` — 0 % 0.2 · 80 % 0.7, 반지름 = 원
  * 반지름, 사용자 결정 2026-11-30). 그전에는 0.85 단색이라 격자 고리가 가려졌다.
@@ -145,9 +157,7 @@ export function radarFillGradient(
       { offset: 0.8, opacity: 0.7 },
     ],
   };
-  return uniform
-    ? uniformFillGradient(gradient, gradient.stops[0]!.opacity)
-    : gradient;
+  return uniform ? uniformFillGradient(gradient, RADAR_UNIFORM_FILL) : gradient;
 }
 
 export function buildRadarMarks(input: RadarMarkInput): RadarMarks {
@@ -221,6 +231,7 @@ export function buildRadarMarks(input: RadarMarkInput): RadarMarks {
         anchor,
         baseline,
         role: "value",
+        colorKey: series.seriesIndex,
       });
     }
   }

@@ -30,7 +30,7 @@ import {
   type TimelineTask,
 } from "../resolution/tableTimelineSource";
 
-import { timelineLineSegments } from "./tableTimelineLinks";
+import { timelineLinks } from "./tableTimelineLinks";
 import { GANTT_VIEW_ONLY } from "./ganttViewOnly";
 export type GanttEdits = Readonly<Record<string, Partial<TimelineTask>>>;
 /** The axis view a running Gantt's cells draw (its table state) over the record's. */
@@ -273,9 +273,10 @@ function layout(
         ? dateAxisX(axis, span.end)
         : bar.x + bar.width;
       const extent = [span.start, span.end];
+      const dates = extent.map((v) => format.format(new Date(v)));
       const label = [
         task.title,
-        ...new Set(extent.map((v) => format.format(new Date(v)))),
+        ...new Set(dates),
         ...(task.progress !== undefined ? [String(task.progress) + "%"] : []),
       ].join(", ");
       return [
@@ -291,6 +292,8 @@ function layout(
             width: bar.width / axis.width,
             progressWidth: bar.progressWidth / axis.width,
             label,
+            dates,
+            lasts: span.endAt - span.startAt,
             task,
           },
         ],
@@ -344,10 +347,15 @@ function layout(
       zoom,
       offset,
     },
-    lines: timelineLineSegments(
+    lines: timelineLinks(
       result.dependencies,
       tracks.map(axisRow),
       axis.width,
+      new Set(
+        result.bars.flatMap((bar) =>
+          bar?.kind === "milestone" ? [bar.key] : [],
+        ),
+      ),
     ),
     major,
     minor,

@@ -8,6 +8,7 @@ import { isChartMarkPattern } from "../../markPatterns";
 import { chartSyncGroup } from "../../brushKinds";
 import {
   chartDetailOn,
+  chartEmphasisOn,
   chartHoverPointOf,
   chartSpotlightOn,
 } from "../../hoverKinds";
@@ -18,7 +19,7 @@ import {
   uniformFillGradient,
 } from "../../marks/gradientStops";
 import { chartItemLooks } from "../../marks/itemLook";
-import { chartSignIdentity } from "../../presentation";
+import { chartSignIdentity, seriesIdentity } from "../../presentation";
 import { chartActiveForm } from "../../roles";
 import {
   hasHighlight,
@@ -26,8 +27,9 @@ import {
   highlightIndex,
   highlightSet,
 } from "../../highlight";
-import { curveCommands } from "../../curves";
-import { circlePath } from "../../marks/dots";
+import { curveCommands, monotoneTangents } from "../../curves";
+import type { AxialPoint } from "../../curves";
+import { circleShape } from "../../marks/dots";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import {
   buildSeriesGrid,
@@ -71,6 +73,7 @@ import {
   noDataScene,
   sceneOf,
   seriesLegend,
+  stayFor,
   truncated,
   type CategoryContext,
   type FamilyLegendItem,
@@ -97,6 +100,13 @@ const SPARKLINE_FADE_STOPS = [
   { offset: 0, opacity: 0 },
   { offset: 1, opacity: 0.35 },
 ] as const;
+
+/** 선 굵기 — 참조 `sparkline-area` 1.5. */
+const SPARKLINE_WIDTH = 1.5;
+/** sparkline 의 색 자리 — 계열이 하나다. */
+const FIRST_SERIES = 0;
+/** 점의 바탕색 테두리 (참조 `bump-default` · `slope-default` 2px) — 선이 점에 닿기 전에 끊겨 보인다. */
+const DOT_RING = { strokePaint: "surface", strokeWidth: 2 } as const;
 
 const CURVES: readonly ChartCurve[] = ["linear", "monotone", "step"];
 
@@ -164,23 +174,22 @@ export function sparklineScene(ctx: CategoryContext) {
   const signed = (v: number): ChartPaintRole =>
     v > 0 ? "positive" : v < 0 ? "negative" : "neutral";
   // (줄어드는 쪽이 좋은 값 — `betterWhen` — 은 추세의 뜻만 뒤집는다. 값의 부호는 그대로다.)
-  const accent: ChartPaintRole =
+  const trend: ChartPaintRole | undefined =
     props.trendColor === true
       ? signed(
           (vals[model.last]! - first) * (props.betterWhen === "lower" ? -1 : 1),
         )
-      : "accent";
+      : undefined;
+  const fill = trend
+    ? { fillPaint: trend }
+    : { fillSeries: FIRST_SERIES, fillOpacity: 1 };
   /** 채움의 명암 — 끄면 (`shapeGradient: false`) 고른 불투명도. */
   const shade = (gradient: PathFillGradient, opacity: number) =>
     props.shapeGradient === false
       ? uniformFillGradient(gradient, opacity)
       : gradient;
   const valPaint =
-    props.signColors === true
-      ? signed(vals[model.last]!)
-      : props.trendColor === true
-        ? accent
-        : null;
+    props.signColors === true ? signed(vals[model.last]!) : trend;
   const valScale = 1.2;
   const valW = valText ? approxTextWidth(valText, fontSize * valScale) + 10 : 0;
   const x0 = outer.x + 2;
@@ -225,6 +234,8 @@ export function sparklineScene(ctx: CategoryContext) {
     idx = out;
   }
   const marks: Mark[] = [];
+  /** 선 표식의 자리 — 가리킴 강조가 읽는다. */
+  let lineAt = -1;
   const bbox = { x: r2(x0), y: outer.y, w: r2(x1 - x0), h: outer.h };
   if (shape === "bar") {
     const y0 = y(0);
@@ -252,12 +263,12 @@ export function sparklineScene(ctx: CategoryContext) {
           w: r2(bw),
           h: r2(Math.abs(y0 - yy)),
         },
-        fillPaint:
-          props.signColors === true
-            ? signed(vals[k])
-            : k === model.mark
-              ? accent
-              : "neutral",
+        // (강조를 정한 막대만 갈린다 — 나머지는 neutral.)
+        ...(props.signColors === true
+          ? { fillPaint: signed(vals[k]) }
+          : hasHighlight(props.highlight) && k !== model.mark
+            ? { fillPaint: "neutral" as const }
+            : fill),
         ...(pattern ? { fillPattern: pattern } : {}),
         ...(glow ? { glow: true } : {}),
         // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient).
@@ -291,7 +302,7 @@ export function sparklineScene(ctx: CategoryContext) {
         bbox,
         // (ADR-327 Phase 2-e — 면 · 선은 모든 점을 잇는다: 점 하나라도 고르면 제 색.)
         ...markSelectTargets(props, pointIds),
-        fillPaint: accent,
+        ...fill,
         ...(pattern ? { fillPattern: pattern } : {}),
         fillGradient: shade(
           {
@@ -307,14 +318,14 @@ export function sparklineScene(ctx: CategoryContext) {
         ),
       });
     }
+    lineAt = marks.length;
     marks.push({
       kind: "path",
       d: line,
       bbox,
       ...markSelectTargets(props, pointIds),
-      strokePaint: accent,
-      // 선 두께 — reaviz `SparklineChart` `Line strokeWidth={2}` · `AreaSparklineChart` 3 (2026-12-01, 그전 1.8).
-      strokeWidth: shape === "area" ? 3 : 2,
+      ...(trend ? { strokePaint: trend } : { strokeSeries: FIRST_SERIES }),
+      strokeWidth: SPARKLINE_WIDTH,
       ...(glow ? { glow: true } : {}),
     });
   }
@@ -325,21 +336,25 @@ export function sparklineScene(ctx: CategoryContext) {
       const cy = r2(y(vals[k]));
       marks.push({
         kind: "path",
-        d: circlePath(cx, cy, 2.4),
-        bbox: { x: r2(cx - 2.4), y: r2(cy - 2.4), w: 4.8, h: 4.8 },
+        ...circleShape(cx, cy, 2.4),
         role: "axis",
         strokeWidth: 1.3,
       });
     }
-  if (shape !== "bar" && model.mark >= 0 && Number.isFinite(vals[model.mark])) {
+  // (끝 점은 끝 값 글자와 한 쌍이다 — 값을 끄면 고른 점만.)
+  if (
+    shape !== "bar" &&
+    (valText || hasHighlight(props.highlight)) &&
+    model.mark >= 0 &&
+    Number.isFinite(vals[model.mark])
+  ) {
     const cx = r2(xs(model.mark));
     const cy = r2(y(vals[model.mark]));
     marks.push({
       kind: "path",
-      d: circlePath(cx, cy, 3.2),
-      bbox: { x: r2(cx - 3.2), y: r2(cy - 3.2), w: 6.4, h: 6.4 },
+      ...circleShape(cx, cy, 3.2),
       ...markSelectTargets(props, [`point-${model.mark}`]),
-      fillPaint: accent,
+      ...fill,
     });
   }
   if (valText)
@@ -372,9 +387,9 @@ export function sparklineScene(ctx: CategoryContext) {
             {
               x: r2(xs(k)),
               y: r2(y(vals[k])),
-              series: 0,
+              series: FIRST_SERIES,
               si: 0,
-              paint: accent,
+              ...(trend ? { paint: trend } : {}),
             },
           ],
         }
@@ -401,10 +416,11 @@ export function sparklineScene(ctx: CategoryContext) {
         label: "Value",
         text: input.formatValue(vals[k]),
         // (색 띠 = 그 점의 그림 색 — 추세 · 부호 색을 켜면 그 색이다.)
-        paint:
-          shape === "bar" && props.signColors === true
-            ? signed(vals[k]!)
-            : accent,
+        ...(shape === "bar" && props.signColors === true
+          ? { paint: signed(vals[k]!) }
+          : trend
+            ? { paint: trend }
+            : { series: FIRST_SERIES }),
         ...(detail ? { raw: vals[k], si: 0 } : {}),
       },
     ],
@@ -412,16 +428,13 @@ export function sparklineScene(ctx: CategoryContext) {
   const scene = sceneOf(ctx, { marks, targets });
   if (!spotlight || shape === "bar") return scene;
   // ADR-352 Phase 2 — 가리킴 강조: 선 · 면을 흐리고 가리킨 구간만 다시 긋는다 (직교 선과 같은 표시, DOM 전용).
-  const at = marks.findIndex(
-    (m) => m.kind === "path" && m.strokePaint === accent,
-  );
-  const mark = hoverStrokeMark(marks[at] as PathMark);
+  const mark = hoverStrokeMark(marks[lineAt] as PathMark);
   return {
     ...scene,
     ...(mark ? { hoverLines: [{ si: 0, mark }] } : {}),
-    hoverDim: marks.slice(0, at + 1).map((_, i) => ({
+    hoverDim: marks.slice(0, lineAt + 1).map((_, i) => ({
       mark: i,
-      kind: i === at ? ("line" as const) : ("area" as const),
+      kind: i === lineAt ? ("line" as const) : ("area" as const),
     })),
   };
 }
@@ -676,6 +689,39 @@ export function streamModel(
   return { table, order, y0: st.y0, y1: st.y1 };
 }
 
+/**
+ * 띠 안의 계열 이름 (참조 `stream-default`) — 글자 폭 전체에서 띠가 가장 두꺼운 자리의 가운데. 글자가 띠를 벗어나면 없다.
+ */
+function bandName(
+  text: string,
+  fontSize: number,
+  xs: readonly number[],
+  /** 띠의 위 · 아래 변 (화면 y). */
+  upper: readonly number[],
+  lower: readonly number[],
+): Pick<TextMark, "text" | "x" | "y"> | null {
+  const half = approxTextWidth(text, fontSize) / 2 + 6;
+  let best = fontSize * 1.4;
+  let found: Pick<TextMark, "text" | "x" | "y"> | null = null;
+  xs.forEach((x, k) => {
+    if (x - half < xs[0]! || x + half > xs[xs.length - 1]!) return;
+    let top = upper[k]!;
+    let bottom = lower[k]!;
+    // (글자 폭에 걸친 구간의 바깥 점까지 — 점 사이의 경계는 두 점 사이에 있다.)
+    for (const step of [-1, 1])
+      for (let j = k; xs[j] !== undefined; j += step) {
+        top = Math.max(top, upper[j]!);
+        bottom = Math.min(bottom, lower[j]!);
+        if (Math.abs(xs[j]! - x) >= half) break;
+      }
+    if (bottom - top > best) {
+      best = bottom - top;
+      found = { text, x: r2(x), y: r2((top + bottom) / 2) };
+    }
+  });
+  return found;
+}
+
 export function streamScene(ctx: CategoryContext) {
   const { fontSize } = ctx.frame;
   let { outer } = ctx.frame;
@@ -709,7 +755,32 @@ export function streamScene(ctx: CategoryContext) {
     outer.x + outer.w - edgeIn("right", table.categories[nk - 1]),
   );
   const curve = CURVES.includes(props.curve) ? props.curve : "monotone";
+  // 가리킨 띠는 DOM 이 색 번호로 고른다 (`ChartShapeFocus`) — 범례가 없으면 계열 자리로 (색이 겹쳐도 띠 하나).
+  const keyed = (s: number) => ({
+    colorKey: table.colors[s]!,
+    ...(chartEmphasisOn(props) && !legend ? { legendKey: s } : {}),
+  });
+  const centers = table.categories.map((_, k) => xs(k));
+  const names: TextMark[] = [];
   const marks: PathMark[] = model.order.map((s, li) => {
+    const label = bandName(
+      table.names[s]!,
+      fontSize,
+      centers,
+      model.y1[li]!.map(y),
+      model.y0[li]!.map(y),
+    );
+    if (label)
+      names.push({
+        kind: "text",
+        ...label,
+        anchor: "middle",
+        baseline: "middle",
+        role: "value",
+        weight: 600,
+        inkOn: table.colors[s]!,
+        ...keyed(s),
+      });
     const topPts = model.y1[li].map((v, k) => ({ along: xs(k), across: y(v) }));
     const botPts = model.y0[li]
       .map((v, k) => ({ along: xs(k), across: y(v) }))
@@ -725,6 +796,10 @@ export function streamScene(ctx: CategoryContext) {
       ),
       fillSeries: table.colors[s],
       fillOpacity: 1,
+      // 띠 사이의 바탕색 선 (참조 1px).
+      strokePaint: "surface",
+      strokeWidth: 1,
+      ...keyed(s),
     };
   });
   const step = nk > 1 ? (xs(nk - 1) - xs(0)) / (nk - 1) : outer.w;
@@ -779,7 +854,7 @@ export function streamScene(ctx: CategoryContext) {
       bottom + fontSize * 0.5 + 6,
     ),
   ];
-  return sceneOf(ctx, { marks, axes, legend, targets });
+  return sceneOf(ctx, { marks: [...marks, ...names], axes, legend, targets });
 }
 
 // ── bump ───────────────────────────────────────────────────────────────────
@@ -790,9 +865,13 @@ export interface BumpModel {
     name: string;
     ranks: number[];
     hi: boolean;
-    /** 시리즈 표에서 색을 정했으면 그 색 자리 (ADR-352 Phase 7-B). */
+    /** 색 자리 — 강조를 정한 차트는 항목의 색을 정한 것만 (나머지는 역할 칠). */
     color?: number;
     lineWidth?: number;
+    /** 시점마다의 값 (순위 열을 적은 형태는 없다). */
+    values?: number[];
+    /** 그 항목의 원본 행 (모든 시점). */
+    rows: number[];
   }[];
   maxRank: number;
   /** ADR-327 Phase 2 — 시점 `k` 의 항목 선 `s` 의 선택 key (선택을 켠 Chart 만 — `SeriesTable.keyOf`). */
@@ -835,26 +914,30 @@ export function bumpModel(ctx: CategoryContext): BumpModel | null {
   const looks = chartItemLooks(props, ctx.metrics.seriesCount);
   // (범례에는 숨긴 계열도 남는다 — 그린 것만 세야 이름 · 값과 자리가 맞다.)
   const drawn = table.legend.filter((item) => !item.hidden);
-  const hi = highlightIndex(
-    ctx.props.highlight,
-    table.names,
-    improve,
-    // (항목의 색을 정한 차트는 저절로 강조하지 않는다.)
-    [...looks.values()].some((look) => look.paletteIndex !== undefined)
-      ? -1
-      : argMax(improve),
-  );
+  const hi = highlightIndex(ctx.props.highlight, table.names, improve, -1);
+  const picked = hasHighlight(props.highlight);
+  const field = fieldKey(props.color);
+  const rowsById = new Map<string, number[]>();
+  ctx.rows.forEach((row, i) => {
+    const id = seriesIdentity("group", readLabel(row, field));
+    const own = rowsById.get(id);
+    if (own) own.push(i);
+    else rowsById.set(id, [i]);
+  });
   return {
     categories: table.categories,
     lines: table.names.map((name, s) => {
-      const look = looks.get(drawn[s]?.id ?? "");
+      const id = drawn[s]?.id ?? "";
+      const look = looks.get(id);
+      const color =
+        look?.paletteIndex ?? (picked ? undefined : table.colors[s]);
       return {
         name,
         ranks: rk[s],
         hi: s === hi,
-        ...(look?.paletteIndex !== undefined
-          ? { color: look.paletteIndex }
-          : {}),
+        rows: rowsById.get(id) ?? [],
+        ...(byRank ? {} : { values: table.values[s] }),
+        ...(color !== undefined ? { color } : {}),
         ...(look?.lineWidth ? { lineWidth: look.lineWidth } : {}),
       };
     }),
@@ -867,6 +950,33 @@ export function bumpModel(ctx: CategoryContext): BumpModel | null {
 /** bump 의 맨 아래 순위 줄과 기간 글자 윗변 사이. */
 const BUMP_AXIS_GAP = 12;
 
+/** 선 하나의 툴팁에 적는 시점 수 — 넘으면 마지막 시점부터. */
+const BUMP_ENTRIES_MAX = 12;
+
+/** monotone 곡선을 잘게 자른 꺾은선 — 선 대상의 히트 (`ChartTarget.path` + `stroke`) 는 `M` · `L` 만 읽는다. */
+function curveHitPath(points: readonly AxialPoint[]): string {
+  const slope = monotoneTangents(
+    points.map((p) => p.along),
+    points.map((p) => p.across),
+  );
+  let d = `M${r2(points[0]!.along)},${r2(points[0]!.across)}`;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]!;
+    const b = points[i]!;
+    const dx = b.along - a.along;
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 8;
+      const u = 1 - t;
+      const across =
+        u * u * (1 + 2 * t) * a.across +
+        t * t * (3 - 2 * t) * b.across +
+        t * u * dx * (u * slope[i - 1]! - t * slope[i]!);
+      d += `L${r2(a.along + dx * t)},${r2(across)}`;
+    }
+  }
+  return d;
+}
+
 export function bumpScene(ctx: CategoryContext) {
   const model = bumpModel(ctx);
   if (model === null) return invalidScene(ctx);
@@ -877,17 +987,13 @@ export function bumpScene(ctx: CategoryContext) {
   const { props } = ctx;
   const lastRank = (r: readonly number[]) =>
     [...r].reverse().find(Number.isFinite);
-  const lw = Math.min(
-    outer.w * 0.24,
-    Math.max(...model.lines.map((l) => approxTextWidth(l.name, fontSize)), 20) +
-      16,
-  );
+  // 왼쪽은 시작 순위, 오른쪽은 이름 (참조 `bump-default`).
+  const lw = approxTextWidth(`#${model.maxRank}`, fontSize) + 16;
   const rw = Math.min(
     outer.w * 0.26,
+    // (굵은 글자 — 근사 폭에 여유.)
     Math.max(
-      ...model.lines.map((l) =>
-        approxTextWidth(`#${lastRank(l.ranks) ?? ""} ${l.name}`, fontSize),
-      ),
+      ...model.lines.map((l) => approxTextWidth(l.name, fontSize) * 1.08),
       20,
     ) + 16,
   );
@@ -902,19 +1008,22 @@ export function bumpScene(ctx: CategoryContext) {
   const marks: Mark[] = [];
   const labels: TextMark[] = [];
   const ordered = [...model.lines].sort((a, b) => Number(a.hi) - Number(b.hi));
+  // 가리킴 강조는 선 하나가 대상이다 (참조 `bump-default` — slope 와 같은 규칙), 아니면 시점의 열.
+  const byLine = chartEmphasisOn(props);
+  const lineWidth = (l: BumpModel["lines"][number]) =>
+    l.lineWidth ?? (l.hi ? 3.4 : 2);
+  const dotRadius = (l: BumpModel["lines"][number]) => (l.hi ? 4.6 : 4);
+  const pointsOf = (l: BumpModel["lines"][number]) =>
+    l.ranks
+      .map((r, k) => ({ along: xs(k), across: yr(r), k }))
+      .filter((p) => Number.isFinite(p.across));
   for (const l of ordered) {
     const s = model.lines.indexOf(l);
+    const stay = byLine ? { stay: [`item-${s}`] } : {};
     // (ADR-327 Phase 2-e — 칸 key 는 시점마다 [항목]: 선은 그 항목의 모든 시점, 점은 그 시점.)
     const keyAt = (k: number) =>
       Number.isFinite(l.ranks[k]) ? model.keyOf?.(k, s) : undefined;
-    const pts = l.ranks
-      .map((r, k) => ({
-        along: xs(k),
-        across: yr(r),
-        ok: Number.isFinite(r),
-        k,
-      }))
-      .filter((p) => p.ok);
+    const pts = pointsOf(l);
     if (pts.length > 1)
       marks.push({
         kind: "path",
@@ -927,25 +1036,21 @@ export function bumpScene(ctx: CategoryContext) {
         ...(l.color !== undefined
           ? { strokeSeries: l.color }
           : { strokePaint: l.hi ? "accent" : "neutral" }),
-        strokeWidth: l.lineWidth ?? (l.hi ? 3.4 : 2),
+        strokeWidth: lineWidth(l),
+        ...stay,
       });
-    const rr = l.hi ? 4.6 : 3.4;
+    const rr = dotRadius(l);
     for (const p of pts)
       marks.push({
         kind: "path",
         // 가리킨 열의 점들이 밝아진다 (Recharts 선의 activeDot 자리 — 사용자 2026-12-01).
-        brighten: [`col-${p.k}`],
+        ...(byLine ? stay : { brighten: [`col-${p.k}`] }),
         ...markSelectKeys(props, [keyAt(p.k)]),
-        d: circlePath(r2(p.along), r2(p.across), rr),
-        bbox: {
-          x: r2(p.along - rr),
-          y: r2(p.across - rr),
-          w: rr * 2,
-          h: rr * 2,
-        },
+        ...circleShape(r2(p.along), r2(p.across), rr),
         ...(l.color !== undefined
-          ? { fillSeries: l.color }
+          ? { fillSeries: l.color, fillOpacity: 1 }
           : { fillPaint: l.hi ? "accent" : "neutral" }),
+        ...DOT_RING,
       });
     // 줄 간격이 글자보다 좁으면 이름 라벨이 포개진다 — 내지 않는다 (툴팁에 남는다).
     if (props.showValueLabels !== false && rowH >= fontSize * 1.1) {
@@ -956,60 +1061,105 @@ export function bumpScene(ctx: CategoryContext) {
           kind: "text",
           x: r2(x0 - 10),
           y: r2(yr(r0)),
-          text: fitText(l.name, lw - 10, fontSize),
+          text: `#${r0}`,
           anchor: "end",
           baseline: "middle",
-          role: l.hi ? "legend" : "tick",
+          role: "tick",
+          ...stay,
         });
       if (r1 !== undefined)
         labels.push({
           kind: "text",
           x: r2(x1 + 10),
           y: r2(yr(r1)),
-          text: fitText(`#${r1} ${l.name}`, rw - 10, fontSize),
+          text: fitText(l.name, rw - 10, fontSize),
           anchor: "start",
           baseline: "middle",
-          role: l.hi ? "legend" : "tick",
+          role: "legend",
+          weight: 600,
+          ...stay,
         });
     }
   }
   const step = nk > 1 ? (x1 - x0) / (nk - 1) : x1 - x0;
-  const targets: ChartTarget[] = model.categories.map((label, k) => ({
-    id: `col-${k}`,
-    x: r2(xs(k)),
-    y: r2(top),
-    rect: {
-      x: r2(xs(k) - step / 2),
-      y: outer.y,
-      w: r2(Math.max(1, step)),
-      h: outer.h,
-    },
-    guide: { y0: r2(top), y1: r2(bottom) },
-    rows: model.rowsOf(k),
-    // (부분 = 그 시점의 항목 선 — 고르는 것은 선, key 는 [항목] — breakdown §3.)
-    ...partsOf(
-      model.keyOf
-        ? model.lines.flatMap((l, s): ChartTargetPart[] => {
-            const rank = l.ranks[k];
-            const key = Number.isFinite(rank) ? model.keyOf!(k, s) : undefined;
-            return key === undefined
-              ? []
-              : [{ selectKey: key, series: s, x: r2(xs(k)), y: r2(yr(rank)) }];
-          })
-        : [],
-    ),
-    title: label,
-    entries: model.lines
-      .filter((l) => Number.isFinite(l.ranks[k]))
-      .sort((a, b) => a.ranks[k] - b.ranks[k])
-      .map((l) => ({
-        label: l.name,
-        text: `#${l.ranks[k]}`,
-        ...(l.color !== undefined
-          ? { series: l.color }
-          : { paint: l.hi ? ("accent" as const) : ("neutral" as const) }),
-      })),
-  }));
+  const swatch = (l: BumpModel["lines"][number]) =>
+    l.color !== undefined
+      ? { series: l.color }
+      : { paint: l.hi ? ("accent" as const) : ("neutral" as const) };
+  const lineTargets = (): ChartTarget[] =>
+    model.lines.flatMap((l, s) => {
+      const pts = pointsOf(l);
+      const mid = pts[Math.floor(pts.length / 2)];
+      if (!mid) return [];
+      const last = pts[pts.length - 1]!.k;
+      return {
+        id: `item-${s}`,
+        x: r2(mid.along),
+        y: r2(mid.across),
+        // (점이 하나면 선이 없다 — 점 둘레로 맞는다.)
+        ...(pts.length > 1
+          ? {
+              path: curveHitPath(pts),
+              // 순위 줄 사이 어디서나 가장 가까운 선이 맞는다.
+              stroke: r2(Math.max(CHART_LINE_HIT, rowH)),
+              strokeWidth: lineWidth(l),
+            }
+          : {}),
+        dotR: dotRadius(l),
+        z: ordered.indexOf(l),
+        rows: l.rows,
+        title: l.name,
+        entries: pts.slice(-BUMP_ENTRIES_MAX).map(({ k }) => ({
+          label: model.categories[k]!,
+          text: `#${l.ranks[k]}${l.values ? ` · ${ctx.input.formatValue(l.values[k]!)}` : ""}`,
+          ...(k === last ? swatch(l) : {}),
+        })),
+      };
+    });
+  const columnTargets = (): ChartTarget[] =>
+    model.categories.map((label, k) => ({
+      id: `col-${k}`,
+      x: r2(xs(k)),
+      y: r2(top),
+      rect: {
+        x: r2(xs(k) - step / 2),
+        y: outer.y,
+        w: r2(Math.max(1, step)),
+        h: outer.h,
+      },
+      guide: { y0: r2(top), y1: r2(bottom) },
+      rows: model.rowsOf(k),
+      // (부분 = 그 시점의 항목 선 — 고르는 것은 선, key 는 [항목] — breakdown §3.)
+      ...partsOf(
+        model.keyOf
+          ? model.lines.flatMap((l, s): ChartTargetPart[] => {
+              const rank = l.ranks[k];
+              const key = Number.isFinite(rank)
+                ? model.keyOf!(k, s)
+                : undefined;
+              return key === undefined
+                ? []
+                : [
+                    {
+                      selectKey: key,
+                      series: s,
+                      x: r2(xs(k)),
+                      y: r2(yr(rank)),
+                    },
+                  ];
+            })
+          : [],
+      ),
+      title: label,
+      entries: model.lines
+        .filter((l) => Number.isFinite(l.ranks[k]))
+        .sort((a, b) => a.ranks[k] - b.ranks[k])
+        .map((l) => ({
+          label: l.name,
+          text: `#${l.ranks[k]}`,
+          ...swatch(l),
+        })),
+    }));
   const axes: AxisScene[] = [
     categoryLabels(
       ctx,
@@ -1018,10 +1168,17 @@ export function bumpScene(ctx: CategoryContext) {
       bottom + fontSize * 0.5 + BUMP_AXIS_GAP,
     ),
   ];
-  return sceneOf(ctx, { marks: [...marks, ...labels], axes, targets });
+  return sceneOf(ctx, {
+    marks: [...marks, ...labels],
+    axes,
+    targets: byLine ? lineTargets() : columnTargets(),
+  });
 }
 
 // ── slope ──────────────────────────────────────────────────────────────────
+
+/** 끝 점의 반지름 (테두리 가운데까지). */
+const SLOPE_DOT = 4;
 
 const nameOf = (it: SlopeItem): string =>
   it.series ? chartSeriesName(it.series) : it.label;
@@ -1174,8 +1331,8 @@ export function slopeScene(ctx: CategoryContext) {
     top,
     bottom,
   );
-  // ADR-352 Phase 7-B — 증감의 뜻 (`betterWhen`) 이나 부호의 색을 적은 차트는 저절로 강조하지 않는다: 가장 많이 오른 항목이
-  //   나쁜 쪽일 수 있다. 칠의 순서는 고른 강조 > 항목의 색 > 부호의 색 > 기본.
+  // 칠의 순서는 고른 강조 > 항목의 색 > 부호의 색 > 기본 (오름 = positive · 내림 = negative — 참조는
+  //   계열 색 하나로 오름을 칠하지만 기본 팔레트의 첫 색이 빨강이라 내림과 갈리지 않는다).
   const lower = props.betterWhen === "lower";
   const looks = chartItemLooks(props, ctx.metrics.seriesCount);
   const signColor = (it: SlopeItem) =>
@@ -1183,11 +1340,12 @@ export function slopeScene(ctx: CategoryContext) {
       ? undefined
       : looks.get(chartSignIdentity(it.b > it.a ? "up" : "down"))?.paletteIndex;
   const meant = lower || items.some((it) => signColor(it) !== undefined);
-  const hiItem =
-    meant && !hasHighlight(props.highlight) ? undefined : model.items[model.hi];
+  const hiItem = hasHighlight(props.highlight)
+    ? model.items[model.hi]
+    : undefined;
   /** 팔레트 색으로 칠할 항목 (`colored`) — 아니면 역할 칠 (`paintOf`). */
   const colorOf = (it: SlopeItem): ChartSeriesItem | undefined => {
-    if (!meant || (it !== hiItem && it.series?.colored)) return it.series;
+    if (it.series?.colored && (!meant || it !== hiItem)) return it.series;
     const seriesIndex = signColor(it);
     return it === hiItem || !it.series || seriesIndex === undefined
       ? undefined
@@ -1220,7 +1378,8 @@ export function slopeScene(ctx: CategoryContext) {
       text: model.periods[0],
       anchor: "middle",
       baseline: "middle",
-      role: "tick",
+      role: "legend",
+      weight: 700,
     },
     {
       kind: "text",
@@ -1229,14 +1388,15 @@ export function slopeScene(ctx: CategoryContext) {
       text: model.periods[1],
       anchor: "middle",
       baseline: "middle",
-      role: "tick",
+      role: "legend",
+      weight: 700,
     },
   ];
   const labels: TextMark[] = [];
   const ordered = items
     .map((it, k) => ({ it, k }))
     .sort((p, q) => Number(p.it === hiItem) - Number(q.it === hiItem));
-  // 강조는 accent, 나머지는 증감 의미색 — 선 · 점 · 툴팁 견본이 같다 (ADR-352 G-Visual).
+  // 팔레트 색이 없는 항목의 역할 칠 — 선 · 점 · 툴팁 견본이 같다 (ADR-352 G-Visual).
   const paintOf = (it: (typeof items)[number]): ChartPaintRole =>
     it === hiItem
       ? "accent"
@@ -1251,15 +1411,13 @@ export function slopeScene(ctx: CategoryContext) {
             : "neutral";
   // 선 굵기 — 그리기와 히트 (`ChartTarget.strokeWidth`) 가 같은 값.
   const lineWidth = (it: SlopeItem) =>
-    looks.get(it.series?.id ?? "")?.lineWidth ?? (it === hiItem ? 2.8 : 1.6);
-  const dotRadius = (hi: boolean) => (hi ? 4 : 3);
+    looks.get(it.series?.id ?? "")?.lineWidth ?? 2;
   for (const { it, k } of ordered) {
-    const hi = it === hiItem;
     const paint = paintOf(it);
     const series = colorOf(it);
     const ya = r2(y(it.a));
     const yb = r2(y(it.b));
-    const rr = dotRadius(hi);
+    const rr = SLOPE_DOT;
     // 가리킨 항목의 선 · 두 점이 밝아진다 (사용자 2026-12-01).
     const brighten = [`item-${k}`];
     marks.push(
@@ -1292,22 +1450,23 @@ export function slopeScene(ctx: CategoryContext) {
       {
         kind: "path",
         brighten,
-        d: circlePath(xa, ya, rr),
-        bbox: { x: r2(xa - rr), y: r2(ya - rr), w: rr * 2, h: rr * 2 },
+        ...circleShape(xa, ya, rr),
         ...chartSeriesFill(series, paint),
+        ...DOT_RING,
       },
       {
         kind: "path",
         brighten,
-        d: circlePath(xb, yb, rr),
-        bbox: { x: r2(xb - rr), y: r2(yb - rr), w: rr * 2, h: rr * 2 },
+        ...circleShape(xb, yb, rr),
         ...chartSeriesFill(series, paint),
+        ...DOT_RING,
       },
     );
   }
   if (props.showValueLabels !== false)
     items.forEach((it, k) => {
       const role = it === hiItem ? "legend" : "tick";
+      const stay = stayFor(props, `item-${k}`);
       labels.push(
         {
           kind: "text",
@@ -1317,6 +1476,7 @@ export function slopeScene(ctx: CategoryContext) {
           anchor: "end",
           baseline: "middle",
           role,
+          ...stay,
         },
         {
           kind: "text",
@@ -1326,6 +1486,7 @@ export function slopeScene(ctx: CategoryContext) {
           anchor: "start",
           baseline: "middle",
           role,
+          ...stay,
         },
       );
     });
@@ -1341,7 +1502,7 @@ export function slopeScene(ctx: CategoryContext) {
       stroke: CHART_LINE_HIT,
       // 그린 굵기 · 그린 순서 — 거의 포갠 선 · 교차점에서는 화면에 보이는 (위에 그린) 선이 맞는다.
       strokeWidth: lineWidth(it),
-      dotR: dotRadius(it === hiItem),
+      dotR: SLOPE_DOT,
       z: ordered.findIndex((o) => o.k === k),
       rows: it.rows,
       title: nameOf(it),

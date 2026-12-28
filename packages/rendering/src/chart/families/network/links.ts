@@ -1,10 +1,11 @@
 /**
  * ADR-306 Phase 5 — sankey · chord (breakdown §2.2 #35 · #36). 뜻은 ztd-charts 0.5.0 (`3c4376c`, MIT —
- * `src/charts/sankey.tsx` · `chord.tsx`) 을 따른다: 행 = 출발 → 도착 흐름 하나 (같은 쌍은 합산), 강조
- * 하나 (sankey 는 마지막 열의 가장 큰 노드, chord 는 가장 큰 마디) 와 그에 닿는 흐름 (accent), 나머지 중립.
+ * `src/charts/sankey.tsx` · `chord.tsx`) 을 따른다: 행 = 출발 → 도착 흐름 하나 (같은 쌍은 합산). sankey 는 노드마다
+ * 계열 색 (`highlight` 를 주면 그 노드에 닿는 흐름이 진하다), chord 는 가장 큰 마디와 그에 닿는 흐름이 accent · 나머지 중립.
  */
 import { CHART_ARC_ROOM, resolveChartArcWidth } from "../../arcWidth";
-import { hasHighlight, highlightIndex } from "../../highlight";
+import { highlightIndex } from "../../highlight";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { approxTextWidth, r2 } from "../../scales";
 import type {
   ChartTarget,
@@ -61,8 +62,9 @@ export function flowLinks(ctx: CategoryContext): FlowLinkIn[] | null {
   return out;
 }
 
-/** sankey 노드 칠 불투명도 (reaviz `SankeyNode` `opacity` 의 쉬는 값 0.9 — 5단계 D5d). */
-export const SANKEY_NODE_OPACITY = 0.9;
+/** sankey 노드의 모서리 · 값 글자의 배율 (참조 `sankey-default` — 모서리 4, 값 11 / 이름 13). */
+const SANKEY_NODE_RADIUS = 4;
+const SANKEY_VALUE_SCALE = 11 / 13;
 /** sankey 흐름 칠 불투명도 기본 (%) — `linkOpacity`. */
 export const SANKEY_LINK_OPACITY = 32;
 
@@ -188,17 +190,12 @@ export function sankeyScene(given: CategoryContext) {
         ? props.nodeSort
         : "auto",
   });
-  // 강조 = 마지막 열에서 가장 큰 노드.
-  let top = -1;
-  for (const n of graph.nodes)
-    if (n.layer === maxLayer && (top < 0 || n.value > graph.nodes[top].value))
-      top = n.index;
-  // ADR-306 Phase 6 — `highlight`: 노드 이름 · 값 (ztd sankey — 지정하면 모든 노드에서, 기본 max).
-  top = highlightIndex(
+  // ADR-306 Phase 6 — `highlight`: 노드 이름 · 값 (ztd sankey). 저절로 정하는 강조는 없다.
+  const top = highlightIndex(
     props.highlight,
     graph.nodes.map((n) => n.id),
     graph.nodes.map((n) => n.value),
-    top,
+    -1,
   );
   const hotLink = (l: (typeof graph.links)[number]) =>
     l.source.index === top || l.target.index === top;
@@ -239,6 +236,9 @@ export function sankeyScene(given: CategoryContext) {
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
+  const emphasis = chartEmphasisOn(props);
+  /** 흐름 → 그 띠 — 가리키면 이어진 띠를 겹쳐 그려 진하게 한다. */
+  const bands = new Map<number, Mark>();
   // 중립 흐름을 먼저, 강조 흐름을 위에.
   const ordered = [
     ...graph.links.filter((l) => !hotLink(l)),
@@ -247,9 +247,7 @@ export function sankeyScene(given: CategoryContext) {
   for (const l of ordered) {
     if (!(l.width > 0)) continue;
     const tone = toneOf(l);
-    // 색을 정한 흐름은 한 색으로 읽히게 저절로 정한 강조 (가장 큰 노드) 를 따르지 않는다.
-    const hot =
-      hotLink(l) && (tone === undefined || hasHighlight(props.highlight));
+    const hot = hotLink(l);
     const pattern = lookOf(l.target)?.pattern;
     // (무늬는 칠이 성겨 같은 불투명도면 거의 보이지 않는다.)
     const opacity = Math.min(1, (hot ? hotOpacity : rest) * (pattern ? 2 : 1));
@@ -259,6 +257,7 @@ export function sankeyScene(given: CategoryContext) {
       kind: "path",
       d,
       focus: linkFocus(l),
+      rest: "restFlow",
       // (ADR-327 Phase 2-e — 흐름 · 노드는 각자 선택 대상이다.)
       ...markSelectTargets(props, [`link-${l.index}`]),
       bbox: {
@@ -288,8 +287,10 @@ export function sankeyScene(given: CategoryContext) {
       ...(pattern ? { fillPattern: pattern } : {}),
     };
     marks.push(path);
+    bands.set(l.index, path);
     targets.push({
       id: `link-${l.index}`,
+      ...(emphasis ? { lift: [path] } : {}),
       x: r2((l.source.x1 + l.target.x0) / 2),
       y: r2((l.y0 + l.y1) / 2),
       r: r2(Math.max(4, l.width / 2)),
@@ -301,9 +302,9 @@ export function sankeyScene(given: CategoryContext) {
         {
           label: "Flow",
           text: fx(l.value),
-          ...(typeof tone === "number"
-            ? { series: tone }
-            : { paint: tone ?? (hot ? "accent" : "neutral") }),
+          ...(tone === "accent"
+            ? { paint: tone }
+            : { series: tone ?? nodeColor(l.source) }),
         },
         {
           label: `Share of ${l.source.id}`,
@@ -314,7 +315,6 @@ export function sankeyScene(given: CategoryContext) {
   }
   for (const n of graph.nodes) {
     const h = n.y1 - n.y0;
-    const hot = n.index === top;
     const focus = nodeFocus(n);
     const look = lookOf(n);
     const bar: RectMark = {
@@ -327,9 +327,7 @@ export function sankeyScene(given: CategoryContext) {
       h: r2(Math.max(1, h)),
       seriesIndex: nodeColor(n),
       ...(legend && n.inLinks.length === 0 ? { legendKey: n.index } : {}),
-      // reaviz `SankeyNode` `opacity` — 쉴 때 0.9, 가리킨 노드 · 그 노드에 닿는 흐름을 가리킬 때 1 (5단계 D5d).
-      fillOpacity: SANKEY_NODE_OPACITY,
-      activeFillOpacity: 1,
+      radius: SANKEY_NODE_RADIUS,
     };
     marks.push(
       withItemLook(
@@ -343,6 +341,13 @@ export function sankeyScene(given: CategoryContext) {
     );
     targets.push({
       id: `node-${n.index}`,
+      ...(emphasis
+        ? {
+            lift: [...n.inLinks, ...n.outLinks].flatMap(
+              (l) => bands.get(l.index) ?? [],
+            ),
+          }
+        : {}),
       x: r2((n.x0 + n.x1) / 2),
       y: r2(n.y0),
       rect: {
@@ -363,18 +368,14 @@ export function sankeyScene(given: CategoryContext) {
         {
           label: "Total",
           text: fx(n.value),
-          ...(look?.paletteIndex !== undefined
-            ? { series: look.paletteIndex }
-            : { paint: hot ? "accent" : "neutral" }),
+          series: nodeColor(n),
         },
       ],
     });
     if (!labels || !showNames || h < fontSize * 0.8) continue;
     const first = inside
       ? (n.x0 + n.x1) / 2 > outer.x + outer.w / 2
-      : vertical
-        ? n.layer < maxLayer
-        : n.layer === 0;
+      : n.layer < maxLayer;
     if (vertical) {
       // 왼쪽 이름표는 아래에서 위로, 오른쪽은 위에서 아래로 읽는다. 값은 막대 길이에 다 들 때만 (수는 자르지 않는다).
       const value = fx(n.value);
@@ -393,7 +394,10 @@ export function sankeyScene(given: CategoryContext) {
               text,
               anchor: "middle",
               baseline: "middle",
-              role: k === 0 ? "value" : "tick",
+              role: "value",
+              ...(k === 0
+                ? { weight: 500 as const }
+                : { fontScale: SANKEY_VALUE_SCALE }),
               focus,
             });
         },
@@ -402,7 +406,7 @@ export function sankeyScene(given: CategoryContext) {
     }
     const room = inside
       ? Math.max(40, outer.w * 0.18)
-      : first
+      : n.layer === 0
         ? lw - 10
         : n.layer === maxLayer
           ? rw - 10
@@ -421,6 +425,7 @@ export function sankeyScene(given: CategoryContext) {
       anchor,
       baseline: "middle",
       role: "value",
+      weight: 500,
       focus,
     });
     if (both)
@@ -431,7 +436,8 @@ export function sankeyScene(given: CategoryContext) {
         text: fx(n.value),
         anchor,
         baseline: "middle",
-        role: "tick",
+        role: "value",
+        fontScale: SANKEY_VALUE_SCALE,
         focus,
       });
   }

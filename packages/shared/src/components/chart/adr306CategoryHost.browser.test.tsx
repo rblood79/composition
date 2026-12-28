@@ -137,13 +137,20 @@ function compare(scene: ChartScene) {
       ...(a.tickMarks ?? []),
       ...a.ticks,
     ]),
-    ...(scene.legend?.items.flatMap((i) => [i.swatch, i.text]) ?? []),
+    ...(scene.legend?.items.flatMap((i) => [
+      i.swatch,
+      i.text,
+      ...(i.value ? [i.value] : []),
+    ]) ?? []),
+    ...(scene.legend?.overflow ? [scene.legend.overflow.text] : []),
   ];
   // gradient 칠 (막대 · 면 — 2026-11-29 · 30) 은 path 앞에 `defs` 를 둔다 — 마크가 아니라 건너뛴다.
-  // 범례 hover 흐리기 (2026-11-30) 의 묶음 — 색 번호 묶음 (`g.chart-key`) · 범례 항목 (`g[data-chart-legend-key]`)
+  // 범례 hover 흐리기 (2026-11-30) 의 묶음 — 색 번호 묶음 (`g.chart-key`) · 범례 항목 (`g[data-chart-legend-key]`) · 가리킴 강조의 묶음
   //   은 풀어 읽고, 항목의 가리키는 상자 (`data-chart-legend-hit`) · 흐리기 규칙 (`style`) 은 마크가 아니라 건너뛴다.
   const flat = (el: Element): Element[] =>
-    el.matches("g.chart-key, g[data-chart-legend-key]")
+    el.matches(
+      "g.chart-key, g[data-chart-legend-key], g[data-chart-spotlight-dim]",
+    )
       ? Array.from(el.children).flatMap(flat)
       : el.matches("defs, style, rect[data-chart-legend-hit]")
         ? []

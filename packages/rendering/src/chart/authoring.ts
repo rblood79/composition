@@ -1,6 +1,7 @@
 import { CHART_ARC_WIDTH_DEFAULT, isChartArcWidthType } from "./arcWidth";
 import { CHART_DEFAULT_PROPS } from "./metrics";
 import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
+import { CHART_PILL_FAMILY, chartReadsHoverStyle } from "./hoverKinds";
 import {
   chartFunnelOrientation,
   chartKindOf,
@@ -69,14 +70,13 @@ function withInitial(
   return { ...row, initial };
 }
 
-/** pie · donut 새 차트 — 바깥 이름표 켜기 · 조각 이름 (reaviz `PieChart` 기본, 2026-12-01). */
+/** pie · donut 새 차트 — 이름은 범례가 맡는다 (참조 `pie-center`). 이름표를 켜면 조각 이름. */
 /**
  * 새 차트는 범례를 켜고 시작한다 (사용자 결정 2026-12-26). 프리셋 값에는 넣지 않는다 — 범례를 끈 저장 차트가
  * 「Custom」 으로 읽히지 않는다.
  */
 const LEGEND_INITIAL: VisualPatch = { showLegend: true };
 const PIE_INITIAL: VisualPatch = {
-  showValueLabels: true,
   labelKey: "category",
   // ADR-352 Phase 1-C — 가리킨 조각만 선명하게 (바깥으로 옮기고 나머지를 흐린다).
   hoverStyle: "spotlight",
@@ -167,6 +167,7 @@ const TOP_LEGEND_FAMILY: ReadonlySet<ChartType> = new Set(
       ![
         "segmented",
         "funnel",
+        "waffle",
         "sankey",
         "calendar",
         "ecdf",
@@ -190,6 +191,14 @@ function withCommonInitial(row: ChartDescriptor): ChartDescriptor {
     row = withInitial(row, { ...row.initial, legendPosition: "top" });
   if (CHART_GRID_FADE_FAMILY.has(row.chartType))
     row = withInitial(row, { ...row.initial, ...GRID_FADE_INITIAL });
+  // 가리킴 강조를 읽는 종류는 강조로 시작한다 (사용자 결정 2026-12-28 — 참조의 모든 종류).
+  if (chartReadsHoverStyle(row.chartType) && !row.initial?.hoverStyle)
+    row = withInitial(row, {
+      ...row.initial,
+      ...(CHART_PILL_FAMILY.has(row.chartType)
+        ? SPOTLIGHT_TOP_INITIAL
+        : SPOTLIGHT_INITIAL),
+    });
   return row;
 }
 
@@ -300,7 +309,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "chart-donut",
       "Donut Chart",
     ),
-    PIE_INITIAL,
+    { ...PIE_INITIAL, centerValue: "active" },
   ),
   // 새 radar · radial area 는 균일 채움 — 겹친 면 아래 계열과 격자가 읽힌다 (ADR-352 G-Visual).
   withInitial(
@@ -327,7 +336,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ],
       "Polygon",
     ),
-    { shapeGradient: false },
+    // (동심선의 값 — 참조 `radar-default`.)
+    { shapeGradient: false, ringLabels: true },
   ),
   // ADR-306 Phase 5 — 제공 항목 radialBar (§2.1 #07) 는 이 행이다: 새로 만드는 차트는 상한 100 (진행률 —
   //   `initial`), 기존 저장본은 `valueMax` 가 없어 자동 domain 그대로이고 프리셋 표시도 그대로다.
@@ -354,7 +364,8 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ],
       "Default",
     ),
-    { valueMax: 100 },
+    // (가운데 합계 — 「Total」 프리셋과 같다. 가리키면 그 고리의 값 — 참조 `ring-default`.)
+    { valueMax: 100, showTotal: true, centerValue: "active" },
   ),
   // ADR-217 — 산점도: 행 = 점, x 숫자 (미설정 = linear) 또는 시간. 프리셋 없음.
   withInitial(
@@ -416,7 +427,7 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       "Mercator",
     ),
     // (표식의 이름 — ADR-352 Phase 6. 저장된 지도는 그대로다.)
-    { showValueLabels: true },
+    { showValueLabels: true, dotRadius: 5 },
   ),
   // ── ADR-306 kpi family (Phase 2). 계산 · sample 은 family chunk (`families/kpi.ts`). ──
   // 가운데 숫자 세기 = 1 초 (reaviz `Count` `duration` 1 — 사용자 결정 2026-12-01). 세기는 진입 animation 시간을
@@ -514,36 +525,46 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       [["grid-only", "Grid Only", { showTotal: false }]],
       "Default",
     ),
-    LEGEND_INITIAL,
-  ),
-  descriptor(
-    "funnel",
-    "Funnel",
-    ["퍼널", "전환", "이탈", "ファネル"],
-    // 기본 = reaviz `FunnelChart` (가로 깔때기 — 사용자 결정 2026-12-01). 방향 (`funnelOrientation`) 과 모양
-    //   (`shape` — Area · Layered) 은 따로 고른다 (사용자 2026-12-01 「layered 도 분리해서 양쪽 다」): 세로 = 같은 면을
-    //   돌린 역삼각형 (프리셋 「Vertical」 — lollipop 과 같은 방식). 방향 값이 없는 저장본은 모양으로 (Area ·
-    //   Layered 가로, 그전 막대 깔때기 세로) — 공용 `orientation` 은 binding 기본값이 있어 쓰지 않는다. reaviz 프로퍼티 → prop: `interpolation` → `curve` (smooth = monotone) ·
-    //   `variant: "layered"` → `shape: "layered"` · 경계선 → `gridLine` · `showValue` → `showValueLabels` ·
-    //   `position` → `stageLabelPosition` · `glow` → `glow` (`funnelFlowScene`).
+    // (오른쪽 값 목록이 큰 백분율을 대신한다 — 참조 waffle.)
     {
-      showRates: true,
-      rateBase: "previous",
-      showLegend: false,
-      funnelOrientation: "horizontal",
-      shape: "area",
-      curve: "monotone",
-      // 단계 경계선은 값 격자가 아니라 구분선 — 실선이 기본 (reaviz `FunnelAxisLine`).
-      gridLine: "solid",
-      showValueLabels: true,
-      stageLabelPosition: "split",
+      ...LEGEND_INITIAL,
+      legendPosition: "right",
+      legendValues: "value",
+      showTotal: false,
     },
-    [
-      ["first", "vs. First Step", { rateBase: "first" }],
-      ["layered", "Layered", { shape: "layered" }],
-      ["vertical", "Vertical", { funnelOrientation: "vertical" }],
-    ],
-    "Default",
+  ),
+  withInitial(
+    descriptor(
+      "funnel",
+      "Funnel",
+      ["퍼널", "전환", "이탈", "ファネル"],
+      // 기본 = reaviz `FunnelChart` (가로 깔때기 — 사용자 결정 2026-12-01). 방향 (`funnelOrientation`) 과 모양
+      //   (`shape` — Area · Layered) 은 따로 고른다 (사용자 2026-12-01 「layered 도 분리해서 양쪽 다」): 세로 = 같은 면을
+      //   돌린 역삼각형 (프리셋 「Vertical」 — lollipop 과 같은 방식). 방향 값이 없는 저장본은 모양으로 (Area ·
+      //   Layered 가로, 그전 막대 깔때기 세로) — 공용 `orientation` 은 binding 기본값이 있어 쓰지 않는다. reaviz 프로퍼티 → prop: `interpolation` → `curve` (smooth = monotone) ·
+      //   `variant: "layered"` → `shape: "layered"` · 경계선 → `gridLine` · `showValue` → `showValueLabels` ·
+      //   `position` → `stageLabelPosition` · `glow` → `glow` (`funnelFlowScene`).
+      {
+        showRates: true,
+        rateBase: "previous",
+        showLegend: false,
+        funnelOrientation: "horizontal",
+        shape: "area",
+        curve: "monotone",
+        // 단계 경계선은 값 격자가 아니라 구분선 — 실선이 기본 (reaviz `FunnelAxisLine`).
+        gridLine: "solid",
+        showValueLabels: true,
+        stageLabelPosition: "split",
+      },
+      [
+        ["first", "vs. First Step", { rateBase: "first" }],
+        ["layered", "Layered", { shape: "layered" }],
+        ["vertical", "Vertical", { funnelOrientation: "vertical" }],
+      ],
+      "Default",
+    ),
+    // (한 색의 겹 — 참조 funnel.)
+    { shape: "layered" },
   ),
   descriptor(
     "pareto",
@@ -593,30 +614,36 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       [
         ["line", "Line", { shape: "line" }],
         ["bar", "Bar", { shape: "bar" }],
+        ["plain", "No Values", { showTotal: false }],
       ],
       "Area",
     ),
-    { curve: "monotone" },
+    // (끝 값 글자 · 끝 점 없이 — 참조 `sparkline-area`.)
+    { curve: "monotone", showTotal: false },
   ),
   // Bar List — 이름 + 가로 막대 목록 (reaviz `BarList` — 사용자 「새 종류 추가」 2026-12-01).
-  descriptor(
-    "barList",
-    "ChartBar",
-    ["바 리스트", "막대 목록", "순위 목록", "バーリスト"],
-    {
-      sort: "descending",
-      // 값이 없으면 크기를 읽을 수 없다 (ADR-352 G-Visual).
-      showValueLabels: true,
-      itemLabelPosition: "top",
-      showAxis: false,
-      gridLine: "none",
-      showLegend: false,
-    },
-    [
-      ["inline", "Inline", { itemLabelPosition: "start" }],
-      ["unsorted", "Data Order", { sort: "none" }],
-    ],
-    "Default",
+  withInitial(
+    descriptor(
+      "barList",
+      "ChartBar",
+      ["바 리스트", "막대 목록", "순위 목록", "バーリスト"],
+      {
+        sort: "descending",
+        // 값이 없으면 크기를 읽을 수 없다 (ADR-352 G-Visual).
+        showValueLabels: true,
+        itemLabelPosition: "top",
+        showAxis: false,
+        gridLine: "none",
+        showLegend: false,
+      },
+      [
+        ["inline", "Inline", { itemLabelPosition: "start" }],
+        ["unsorted", "Data Order", { sort: "none" }],
+      ],
+      "Default",
+    ),
+    // (이름이 왼쪽인 굵은 막대 — 참조 bar-sources.)
+    { itemLabelPosition: "start" },
   ),
   // Radial Area · Radial Scatter — 원 둘레가 범주 축 (reaviz `RadialAreaChart` · `RadialScatterPlot` — 2026-12-01).
   withInitial(
@@ -628,7 +655,13 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       [["linear", "Linear", { curve: "linear" }]],
       "Smooth",
     ),
-    { shapeGradient: false },
+    // (가운데 합계 · 가리킨 시각의 값 — 참조 `radial-area-clock`.)
+    {
+      shapeGradient: false,
+      lineWidth: 1.5,
+      showTotal: true,
+      centerValue: "active",
+    },
   ),
   descriptor(
     "radialScatter",
@@ -669,7 +702,13 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       ],
       "Default",
     ),
-    LEGEND_INITIAL,
+    // (점열 + 가운데 합계 — 「Dots」 프리셋과 같다, 참조 `radial-default`.)
+    {
+      ...LEGEND_INITIAL,
+      shape: "dots",
+      showTotal: true,
+      centerValue: "active",
+    },
   ),
   // Sonar — 가운데에서 위 · 아래로 갈라지는 얇은 막대 (reaviz `SonarChart` — 2026-12-01).
   descriptor(
@@ -689,21 +728,28 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
       [],
       "Default",
     ),
-    // (칸의 백분율 — ADR-352 Phase 7.)
-    { showValueLabels: true },
+    // (칸의 백분율 — ADR-352 Phase 7. 칸은 2px 로 붙고 끝 선이 없다 — 참조 marimekko.)
+    { showValueLabels: true, rangeLines: false, barGap: 2 },
   ),
-  descriptor(
-    "stream",
-    "Waves",
-    ["스트림", "흐름", "누적 영역", "ストリーム"],
-    {
-      streamOffset: "wiggle",
-      reorder: true,
-      curve: "monotone",
-      showLegend: true,
-    },
-    [["silhouette", "Silhouette", { streamOffset: "silhouette" }]],
-    "Wiggle",
+  withInitial(
+    descriptor(
+      "stream",
+      "Waves",
+      ["스트림", "흐름", "누적 영역", "ストリーム"],
+      {
+        streamOffset: "wiggle",
+        reorder: true,
+        curve: "monotone",
+        showLegend: true,
+      },
+      [
+        ["silhouette", "Silhouette", { streamOffset: "silhouette" }],
+        ["plain", "No Legend", { showLegend: false }],
+      ],
+      "Wiggle",
+    ),
+    // (이름은 띠 안에 있다 — 참조 `stream-default`.)
+    { showLegend: false },
   ),
   descriptor(
     "bump",
@@ -757,32 +803,42 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     ],
     "Bars",
   ),
-  descriptor(
-    "box",
-    "SlidersVertical",
-    ["박스 플롯", "상자 수염", "바이올린", "箱ひげ図"],
-    { shape: "box", outliers: true, includeZero: false, showLegend: false },
-    [
-      ["violin", "Violin", { shape: "violin" }],
-      ["both", "Box + Violin", { shape: "both" }],
-    ],
-    "Box",
+  withInitial(
+    descriptor(
+      "box",
+      "SlidersVertical",
+      ["박스 플롯", "상자 수염", "바이올린", "箱ひげ図"],
+      { shape: "box", outliers: true, includeZero: false, showLegend: false },
+      [
+        ["violin", "Violin", { shape: "violin" }],
+        ["both", "Box + Violin", { shape: "both" }],
+      ],
+      "Box",
+    ),
+    { gridLine: "dashed" },
   ),
-  descriptor(
-    "beeswarm",
-    "GripHorizontal",
-    ["비스웜", "점 분포", "벌떼", "ビースウォーム"],
-    { showMedian: true, showLegend: false },
-    [],
-    "Default",
+  withInitial(
+    descriptor(
+      "beeswarm",
+      "GripHorizontal",
+      ["비스웜", "점 분포", "벌떼", "ビースウォーム"],
+      { showMedian: true, showLegend: false },
+      [["dots", "Dots Only", { showMedian: false }]],
+      "Default",
+    ),
+    // (중앙값 선 없이 시작한다 — 참조.)
+    { gridLine: "dashed", showMedian: false },
   ),
-  descriptor(
-    "ridgeline",
-    "ChartSpline",
-    ["릿지라인", "밀도 곡선", "분포 비교", "リッジライン"],
-    { overlap: 1.5, sort: "none", showLegend: false },
-    [["median", "By Median", { sort: "ascending" }]],
-    "Data Order",
+  withInitial(
+    descriptor(
+      "ridgeline",
+      "ChartSpline",
+      ["릿지라인", "밀도 곡선", "분포 비교", "リッジライン"],
+      { overlap: 1.5, sort: "none", showLegend: false },
+      [["median", "By Median", { sort: "ascending" }]],
+      "Data Order",
+    ),
+    { gridLine: "dashed" },
   ),
   // ── ADR-306 matrix family (Phase 4). 계산 · sample 은 family chunk (`families/matrix/`). ──
   descriptor(
@@ -811,13 +867,17 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     // (범위 범례 — ADR-352 Phase 7. 범례를 끈 저장 달력도 같은 프리셋으로 읽힌다.)
     { showLegend: true, legendLabels: ["Less", "More"] },
   ),
-  descriptor(
-    "candlestick",
-    "ChartCandlestick",
-    ["캔들", "봉 차트", "주가", "ローソク足"],
-    { gridLine: "dashed", showLegend: false },
-    [],
-    "Default",
+  withInitial(
+    descriptor(
+      "candlestick",
+      "ChartCandlestick",
+      ["캔들", "봉 차트", "주가", "ローソク足"],
+      { gridLine: "dashed", showLegend: false },
+      [],
+      "Default",
+    ),
+    // (가격 축은 왼쪽, 거래량은 고를 때 — 참조. 이름이 같은 열이 있으면 읽히므로 빈 값을 적는다.)
+    { yAxisPosition: "start", volumeField: "" },
   ),
   descriptor(
     "parallel",
@@ -828,51 +888,66 @@ export const CHART_DESCRIPTORS: readonly ChartDescriptor[] = [
     "Default",
   ),
   // ── ADR-306 network family (Phase 5). 계산 · sample 은 family chunk (`families/network/`). ──
-  descriptor(
-    "treemap",
-    "LayoutDashboard",
-    ["트리맵", "면적 비율", "계층", "ツリーマップ"],
+  // (새 treemap · sunburst · sankey 의 시작 값 = 참조의 기본 모양 — 사용자 결정 2026-12-28.)
+  withInitial(
+    descriptor(
+      "treemap",
+      "LayoutDashboard",
+      ["트리맵", "면적 비율", "계층", "ツリーマップ"],
+      {
+        sort: "descending",
+        labelKey: "category",
+        showValueLabels: true,
+        showLegend: false,
+      },
+      [
+        ["share", "Share Only", { labelKey: "value" }],
+        ["unsorted", "Data Order", { sort: "none" }],
+      ],
+      "Default",
+    ),
     {
-      sort: "descending",
-      labelKey: "category",
-      showValueLabels: true,
-      showLegend: false,
+      labelAmount: true,
+      tilePadding: 3,
+      tilePaddingTop: 21,
+      tilePaddingOuter: 3,
     },
-    [
-      ["share", "Share Only", { labelKey: "value" }],
-      ["unsorted", "Data Order", { sort: "none" }],
-    ],
-    "Default",
   ),
-  descriptor(
-    "sunburst",
-    "CircleDotDashed",
-    ["선버스트", "원형 계층", "고리", "サンバースト"],
-    {
-      sort: "none",
-      arcWidth: "thick",
-      showValueLabels: true,
-      showLegend: false,
-    },
-    [
-      ["pie", "No Hole", { arcWidth: "full" }],
-      ["sorted", "Largest First", { sort: "descending" }],
-    ],
-    "Default",
+  withInitial(
+    descriptor(
+      "sunburst",
+      "CircleDotDashed",
+      ["선버스트", "원형 계층", "고리", "サンバースト"],
+      {
+        sort: "none",
+        arcWidth: "thick",
+        showValueLabels: true,
+        showLegend: false,
+      },
+      [
+        ["pie", "No Hole", { arcWidth: "full" }],
+        ["sorted", "Largest First", { sort: "descending" }],
+      ],
+      "Default",
+    ),
+    { arcWidth: "full", labelInside: true },
   ),
-  descriptor(
-    "sankey",
-    "GitFork",
-    ["생키", "흐름", "유입 경로", "サンキー"],
-    {
-      // reaviz `Sankey` 기본 (2026-12-01 기본값 맞추기 — `links.ts` `SANKEY_NODE_*` 와 같은 값).
-      nodeWidth: 15,
-      nodePadding: 10,
-      showValueLabels: true,
-      showLegend: false,
-    },
-    [["thin", "Thin Nodes", { nodeWidth: 4 }]],
-    "Default",
+  withInitial(
+    descriptor(
+      "sankey",
+      "GitFork",
+      ["생키", "흐름", "유입 경로", "サンキー"],
+      {
+        // reaviz `Sankey` 기본 (2026-12-01 기본값 맞추기 — `links.ts` `SANKEY_NODE_*` 와 같은 값).
+        nodeWidth: 15,
+        nodePadding: 10,
+        showValueLabels: true,
+        showLegend: false,
+      },
+      [["thin", "Thin Nodes", { nodeWidth: 4 }]],
+      "Default",
+    ),
+    { nodeLabelPosition: "outside", linkOpacity: 50 },
   ),
   descriptor(
     "chord",

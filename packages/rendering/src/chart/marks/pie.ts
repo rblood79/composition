@@ -14,7 +14,13 @@ import { d3ArcPath } from "./d3Arc";
 import { markColorIndex } from "../budget";
 import { approxTextWidth, formatTick, r2 } from "../scales";
 import type { SeriesGrid, StackMode } from "../series";
-import type { ChartLabelFormatter, PathMark, Rect, TextMark } from "../types";
+import type {
+  ChartLabelFormatter,
+  ChartProps,
+  PathMark,
+  Rect,
+  TextMark,
+} from "../types";
 import { pieLabeledRadius, pieOutsideLabels } from "./pieLabels";
 import type { PieLabelSlice } from "./pieLabels";
 
@@ -32,6 +38,8 @@ export interface PieMarkInput {
   showTotal: boolean;
   /** ADR-306 Phase 5 — 합계를 끈 도넛의 가운데 글자 (`centerLabel`). 합계를 켜면 합계 아래 설명이 된다. */
   centerCaption?: string;
+  /** 가리킨 값이 가운데 글자를 대신한다 (`chartCenterLive`). */
+  centerLive?: boolean;
   /** 합계 아래 설명 — metric 필드명 */
   totalCaption: string;
   /** 합계 문자열 (ADR-210 raw 형식). 미지정이면 기존 `formatTick`. */
@@ -186,8 +194,51 @@ function fitCaption(
   return chars.length > 0 ? `${chars.join("").trimEnd()}…` : "";
 }
 
+/** 가리킨 값이 가운데 글자를 대신하는가 (`centerValue`). */
+export const chartCenterLive = (
+  props: Pick<ChartProps, "showTooltip" | "centerValue">,
+): boolean =>
+  props.showTooltip === true &&
+  !!props.centerValue &&
+  props.centerValue !== "total";
+
+/** 가운데 글자의 내용 — 합계 (와 설명), 합계를 껐으면 적은 글자. */
+export interface CenterText {
+  showTotal: boolean | undefined;
+  total: number;
+  totalCaption: string;
+  totalText?: (total: number) => string;
+  caption: string | undefined;
+}
+
+/**
+ * 가운데 글자 — 두 host 와 scene 이 같이 쓴다. `live` 면 가리키는 동안 물러난다: 어느 대상도 이 글자의 것이 아니라, scene host 의
+ * 상세 chunk 가 숨기고 그 자리에 가리킨 값을 적는다 (`ChartDetail.tsx` `ActiveCenter`).
+ */
+export function centerLabels(
+  cx: number,
+  cy: number,
+  hole: number,
+  fontSize: number,
+  text: CenterText,
+  live?: boolean,
+): TextMark[] {
+  const labels = text.showTotal
+    ? centerTotalLabels(
+        cx,
+        cy,
+        hole,
+        text.total,
+        text.totalCaption,
+        fontSize,
+        text.totalText,
+      )
+    : centerCaptionLabel(cx, cy, hole, text.caption ?? "", fontSize);
+  return live ? labels.map((label) => ({ ...label, focus: [] })) : labels;
+}
+
 /** ADR-306 Phase 5 — 합계 없이 가운데 글자 한 줄 (구멍이 글자보다 작으면 그리지 않는다). */
-export function centerCaptionLabel(
+function centerCaptionLabel(
   cx: number,
   cy: number,
   hole: number,
@@ -281,6 +332,8 @@ export function centerTotalLabels(
       anchor: "middle",
       baseline: "middle",
       role: "value",
+      // (참조의 가운데 숫자 — 굵게.)
+      weight: 600,
       fontScale,
     },
   ];
@@ -743,29 +796,22 @@ export function buildPieMarks(input: PieMarkInput): PieMarks {
       ? outerRadius - ringBand * (ringCount - 1) - ringBand + RING_GAP
       : holeRadius;
   const textY = pieCenterTextY(cy, innermost, input.shape?.half === true);
-  if (showTotal) {
-    labels.push(
-      ...centerTotalLabels(
-        cx,
-        textY,
-        innermost,
-        grandTotal,
+  labels.push(
+    ...centerLabels(
+      cx,
+      textY,
+      innermost,
+      fontSize,
+      {
+        showTotal,
+        total: grandTotal,
         totalCaption,
-        fontSize,
         totalText,
-      ),
-    );
-  } else if (input.centerCaption) {
-    labels.push(
-      ...centerCaptionLabel(
-        cx,
-        textY,
-        innermost,
-        input.centerCaption,
-        fontSize,
-      ),
-    );
-  }
+        caption: input.centerCaption,
+      },
+      input.centerLive,
+    ),
+  );
 
   return { marks, leaders, outsideLabels, labels, hit, cells };
 }

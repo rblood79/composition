@@ -532,7 +532,11 @@ describe("Route Map", () => {
       [[], "1"],
       [[], "1"],
     ]);
-    expect(markOf(own, "route-0").focus).toEqual(["route-0"]);
+    expect(markOf(own, "route-0").focus).toEqual([
+      "route-0",
+      "place-179,10",
+      "place--179,12",
+    ]);
     const runs = ringsOf(own.targets![0]!.path!);
     expect(runs).toHaveLength(2);
     for (const run of runs) {

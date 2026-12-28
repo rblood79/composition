@@ -192,6 +192,8 @@
 - 의존선: 이미 직각 경로 · 화살표다. 굵기 1px (ReUI 1.5px) 은 그대로 둔다.
 - 블록 고유 구성 (Status · Assignee 열, 담당자 필터, 행 `…` 메뉴, 목록 끝 「Add task」 행, 2줄 예약 카드 막대, Load 배지): 앱 수준 조합이다. Table 열 · Badge · Avatar · MenuTrigger로 작성자가 조립한다.
 
+**2026-12-29 참조 바꿈.** 사용자 지시 「38종과 Gantt 마우스오버·스타일 모두 참조에 맞춰 진행해」에 따라 위 표의 일부를 shadcn.io `gantt-default` 로 바꿨다. 진행 끝 선을 지웠고, 의존선은 thin × 1.25 의 둥근 꺾임과 열린 화살표, 마일스톤은 12px, 색을 정하지 않은 작업은 accent 다. 막대 radius 4 와 요약 막대는 위 표 그대로다. 값은 `rule/tableTimeline.ts` `GANTT_LINK` · `GANTT_SPOTLIGHT`, 기록은 [ADR-352 breakdown Phase 7-D](352-chart-presentation-interaction-data-breakdown.md#7-실행-기록).
+
 검증: `adr323GanttParity.browser.test.ts` 9건 (막대 radius · 진행 끝 선 · 이름 글자 · 요약 끝 표시와 % · 눈금 글자 · 좁은 막대 이름 · 시간축 끝 막대 이름 (원복 RED) · 화면 밖 버튼의 DOM ↔ Canvas 좌표), `adr323GanttTable.test.tsx` 21건, dev 서버의 새 프로젝트에서 Canvas와 Preview 캡처 대조 · Publish 화면에서 다음 기간 → 화면 밖 버튼 → 오늘 → 월 보기 → 설정 메뉴 → 작업 추가.
 
 기간 헤더 (같은 날 사용자 결정 「년월은 Calendar 헤더를 그대로」): `adr323GanttTable.test.tsx` 가 `header > .month` 의 Button · h2 · Button 순서, 제목 글자 = Canvas record 글자, 날짜 팝오버 없음을 검사한다 (투영을 되돌리면 RED). 제목은 RAC calendar state 가 없으면 일반 `Heading` 으로 그린다 — 시간축 열을 Text 로 바꾼 Gantt 는 투영이 없어 글자가 비고, RAC `CalendarHeading` 은 거기서 `visibleRange` 를 읽다 실패한다 (같은 파일의 회귀 테스트, 판정을 표시 prop 으로 되돌리면 RED · Publish 에서 오류 없이 빈 제목으로 열림 확인). live: 새 프로젝트의 Canvas · Publish 캡처에서 헤더 자리 (30px 버튼 · 14px/700 제목 · 폭 200) 가 1px 안에서 같고, Publish 에서 다음 2회 → December 2026, 이전 3회 → November 2026, 화살표 키로 Time scale → Previous period → Next period → Zoom out 순서로 focus 가 옮겨진다. library contract 는 ADR-328 Phase 1 의 93 에 같이 실린다.

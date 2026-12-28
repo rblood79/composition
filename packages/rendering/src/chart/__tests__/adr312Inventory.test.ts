@@ -10,13 +10,14 @@
  * (코드 판독) 이고, 「읽지 않음」 · `seriesConfig` · 행 복제는 동작으로 잰다 (값을 바꿔도 scene 이 같은가).
  * 이 표는 Phase 2 (저장) · 3 (행 정책) · 4 (시리즈 표시 표) 가 바꾼다 — 그때 기대 값을 표준 표로 고친다.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   CHART_DESCRIPTORS,
   completeChartCreationProps,
   createChartInitialProps,
 } from "../authoring";
 import { computeChartScene } from "../computeChartScene";
+import { loadChartFamily } from "../families/registry";
 import { seriesIdentity } from "../presentation";
 import { chartActiveForm, type ChartRowPolicy } from "../roles";
 import type { ChartProps, ChartRow, ChartScene } from "../types";
@@ -238,7 +239,9 @@ const CURRENT: Record<string, Current> = {
   },
   "chart-candlestick": {
     columns: "category open high low value volume",
-    stored: "",
+    // (거래량은 끈 채로 시작한다 — 빈 값 = 해제라, 없는 열을 넣어 재는 이 판정에서는 안 읽는 것과 같다.)
+    stored: "volumeField=",
+    unread: "volumeField",
     rows: "row",
   },
   "chart-parallel": {
@@ -357,6 +360,9 @@ const CURRENT: Record<string, Current> = {
     rows: "row",
   },
 };
+
+// (새 radar 의 동심선 값은 `art` 가 그린다.)
+beforeAll(() => loadChartFamily("art"));
 
 const size = { width: 480, height: 320 };
 /**

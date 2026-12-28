@@ -404,10 +404,10 @@ export function drawCountry(
   return pen.done();
 }
 
-/** 나라 사이의 선 — 바탕에 가까운 역할 색. */
+/** 나라 사이의 선 — 차트 바탕색. */
 export const BORDER = {
-  strokePaint: "on-fill" as const,
-  strokeWidth: 0.6,
+  strokePaint: "surface" as const,
+  strokeWidth: 0.5,
 };
 
 /** 값을 싣지 않는 바탕 땅 (bubble map · route map) — 세계를 한 표식으로. */

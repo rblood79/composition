@@ -209,8 +209,10 @@ describe("ADR-217 P3 — DOM leg 기준선", () => {
 
   // 7차 2번 (사용자 결정 2026-11-30) — radar = 원 · radial = 방사선. DOM 이 scene 과 같은 builder · 같은
   //   중심 · 반지름 · 값 범위로 그린다.
+  // (고리 값 글자를 끈 radar — 켜면 (새 radar) scene host 가 기준선까지 scene 그대로 그린다.)
   it("radar — 기준선 원 (back · front) 의 path = scene, 색은 기준선 토큰", async () => {
-    mount({ referenceLines: REFS }, "radar");
+    const patch = { referenceLines: REFS, ringLabels: false };
+    mount(patch, "radar");
     await vi.waitFor(() =>
       expect(
         host.querySelector("[data-chart-reference-front] path"),
@@ -218,7 +220,7 @@ describe("ADR-217 P3 — DOM leg 기준선", () => {
     );
     const metrics = resolveChartMetrics(resolveComponentRule("Chart")?.chart);
     const scene = computeChartScene(
-      sceneProps({ referenceLines: REFS }, "radar"),
+      sceneProps(patch, "radar"),
       rows,
       SIZE,
       metrics,

@@ -1,7 +1,8 @@
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
+  loadChartFamily,
   CHART_DEFAULT_PROPS,
   computeChartScene,
   type ChartProps,
@@ -64,6 +65,10 @@ function useVisibleFields(props: ChartProps) {
 }
 
 describe("누적 면의 설정", () => {
+  // (범위 띠의 그림은 켠 차트만 받는 묶음이다.)
+  beforeAll(async () => {
+    await loadChartFamily("look");
+  });
   it("그림이 실제로 누적될 때만 손익 색·범위 띠·0 구간 선 설정을 감춘다", () => {
     const { result, rerender } = renderHook(useVisibleFields, {
       initialProps: base,

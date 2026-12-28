@@ -398,7 +398,7 @@ describe("nodeLink", () => {
       links: scene.marks.filter(
         (m) =>
           m.kind === "path" &&
-          m.strokePaint !== undefined &&
+          m.strokePaint === "neutral" &&
           m.focus!.includes(id),
       ).length,
     });
@@ -458,9 +458,11 @@ describe("nodeLink", () => {
     expect(byTitle(scene, "B → C").entries[0]!.text).toBe("—");
     expect(byTitle(scene, "C").entries[1]!.text).toBe("0");
     const widths = scene.marks.flatMap((m) =>
-      m.kind === "path" && m.strokePaint ? [(m as PathMark).strokeWidth] : [],
+      m.kind === "path" && m.strokePaint === "neutral"
+        ? [(m as PathMark).strokeWidth]
+        : [],
     );
-    expect(widths).toEqual([4, 1, 1]);
+    expect(widths).toEqual([3.25, 1.5, 1.5]);
     expect(net([]).empty).toBe(true);
     expect(net([{ from: "A", to: "" }]).empty).toBe(true);
   });

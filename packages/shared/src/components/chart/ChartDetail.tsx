@@ -312,9 +312,10 @@ function ActiveCenter({
   target: ChartTarget;
   size: ChartSize;
 }) {
-  // 글자 크기는 상속한다 (차트 글자) — 배치 계산에만 px 가 필요하다.
+  // 차트 글자의 크기 — 그림 안에서 읽는다 (그림 상자는 문서의 크기를 물려받는다).
   const [fontSize, setFontSize] = useState(0);
-  const arc = target.arc;
+  // (점 대상 — 레이어의 점 — 은 고리의 자리만 빌린다.)
+  const arc = target.arc ?? targets.find((t) => t.arc)?.arc;
   // 구멍 = 가장 안쪽 조각의 안 반지름.
   const hole = targets.reduce(
     (r, t) =>
@@ -324,6 +325,11 @@ function ActiveCenter({
       ),
     Infinity,
   );
+  // (서식 전 값이 없는 대상 — 레이어의 점 — 에서는 합계가 남는다.)
+  if (!target.entries.some((entry) => entry.raw !== undefined))
+    return (
+      <style>{`@scope{[data-chart-family] text[data-chart-focus][data-chart-dim]{opacity:1}}`}</style>
+    );
   const value = target.entries.reduce(
     (total, entry) => total + (entry.raw ?? 0),
     0,
@@ -339,38 +345,45 @@ function ActiveCenter({
         : "—"
       : format(value);
   return (
-    <svg
-      aria-hidden="true"
-      data-chart-active-center={text}
-      ref={(node) => {
-        if (node) setFontSize(parseFloat(getComputedStyle(node).fontSize) || 0);
-      }}
-      width={size.width}
-      height={size.height}
-      style={{
-        position: "absolute",
-        left: 0,
-        top: 0,
-        pointerEvents: "none",
-        overflow: "visible",
-      }}
-    >
-      {arc && fontSize > 0
-        ? centerTotalLabels(
-            arc.cx,
-            radialCenterY(
-              props,
-              pieCenterTextY(arc.cy, hole, props.pieSpan === "half"),
+    <>
+      {/* (scene host 의 합계 글자는 표식이다 — 가리키는 동안 이 자리를 비운다. 흐려지는 글자는 그것뿐이다.) */}
+      <style>{`@scope{[data-chart-family] text[data-chart-focus][data-chart-dim]{display:none}}`}</style>
+      <svg
+        aria-hidden="true"
+        data-chart-active-center={text}
+        ref={(node) => {
+          const drawn = node?.parentElement?.querySelector(".recharts-surface");
+          if (drawn)
+            setFontSize(parseFloat(getComputedStyle(drawn).fontSize) || 0);
+        }}
+        width={size.width}
+        height={size.height}
+        style={{
+          fontSize,
+          position: "absolute",
+          left: 0,
+          top: 0,
+          pointerEvents: "none",
+          overflow: "visible",
+        }}
+      >
+        {arc && fontSize > 0
+          ? centerTotalLabels(
+              arc.cx,
+              radialCenterY(
+                props,
+                pieCenterTextY(arc.cy, hole, props.pieSpan === "half"),
+                hole,
+              ),
               hole,
-            ),
-            hole,
-            value,
-            target.title,
-            fontSize,
-            () => text,
-          ).map((mark, i) => renderText(mark, `active-${i}`))
-        : null}
-    </svg>
+              value,
+              target.title,
+              fontSize,
+              () => text,
+            ).map((mark, i) => renderText(mark, `active-${i}`))
+          : null}
+      </svg>
+    </>
   );
 }
 

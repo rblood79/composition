@@ -18,6 +18,7 @@ const SIZE = { width: 640, height: 360 };
 beforeAll(async () => {
   for (const id of new Set(Object.values(CHART_FAMILY_OF)))
     await loadChartFamily(id);
+  await loadChartFamily("art");
 });
 
 function sampleOf(type: ChartType): {

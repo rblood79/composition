@@ -88,16 +88,14 @@ describe("gridLine — 모든 격자 경로가 같은 모양을 따른다", () =
     },
   );
 
-  it("funnel 단계 경계선도 같은 값을 읽는다", () => {
+  it("funnel 단계 경계도 같은 값을 읽는다 — 점선은 선, 실선은 빈 틈 (참조 funnel)", () => {
     const lines = (gridLine: ChartGridLine) =>
       gridDashes("funnel", gridLine, {}, "marks");
     expect(lines("none")).toEqual([]);
     const dashed = lines("dashed");
     expect(dashed.length).toBeGreaterThan(0);
     for (const dash of dashed) expect(dash).toEqual(DASH);
-    const solid = lines("solid");
-    expect(solid).toHaveLength(dashed.length);
-    for (const dash of solid) expect(dash).toBeNull();
+    expect(lines("solid")).toEqual([]);
   });
 
   it("기본값은 none", () => {

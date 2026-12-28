@@ -416,7 +416,7 @@ describe("ADR-306 G4 — dumbbell", () => {
     expect(dumbbellModel({ ...p, includeZero: true }, rows)?.domain[0]).toBe(0);
   });
 
-  it("마크 — 연결선 (neutral) · 시작 점 (neutral) · 끝 점 (accent) · 범례 2 · 결측 행 제외", () => {
+  it("마크 — 연결선 · 끝 점 (계열 색) · 시작 점 (neutral) · 범례 2 · 결측 행 제외", () => {
     const { props: p, rows } = sampled("dumbbell");
     const withHole = [...rows, { region: "Ulsan", before: null, after: 2 }];
     const scene = kpiFamily.buildScene(
@@ -426,10 +426,13 @@ describe("ADR-306 G4 — dumbbell", () => {
       CHART_DEFAULT_METRICS,
     );
     expect(
-      scene.marks.filter((m) => m.kind === "line" && m.paint === "neutral"),
+      scene.marks.filter((m) => m.kind === "rect" && m.seriesIndex === 0),
     ).toHaveLength(7);
     expect(
-      scene.marks.filter((m) => m.kind === "path" && m.fillPaint === "accent"),
+      scene.marks.filter((m) => m.kind === "path" && m.fillPaint === "neutral"),
+    ).toHaveLength(7);
+    expect(
+      scene.marks.filter((m) => m.kind === "path" && m.fillSeries === 0),
     ).toHaveLength(7);
     expect(scene.legend?.items.map((i) => i.label)).toEqual([
       "before",

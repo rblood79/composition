@@ -16,15 +16,17 @@
  * 넘으면 고르게 12 개만 (`RadialAxisTickSeries` `count: 12`).
  */
 
-import { circlePath } from "../../marks/dots";
+import { circleShape } from "../../marks/dots";
 import {
-  centerCaptionLabel,
-  centerTotalLabels,
+  centerLabels,
+  chartCenterLive,
   chartTotalCaption,
 } from "../../marks/pie";
 import { CHART_REFERENCE_DASH } from "../../marks/referenceLine";
 import { isChartMarkPattern } from "../../markPatterns";
 import { chartItemLooks, withItemLook } from "../../marks/itemLook";
+import { chartDetailOn, chartEmphasisOn } from "../../hoverKinds";
+import { markSelectTargets } from "../../selectionPaint";
 import { CHART_OTHERS_COLOR_INDEX } from "../../budget";
 import {
   CHART_REFERENCE_LINES_MAX,
@@ -185,8 +187,7 @@ function radialFrame(
       if (r < hole) continue;
       marks.push({
         kind: "path",
-        d: circlePath(cx, cy, r),
-        bbox: { x: r2(cx - r), y: r2(cy - r), w: r2(r * 2), h: r2(r * 2) },
+        ...circleShape(cx, cy, r),
         role: "grid",
         ...(dots ? {} : { dash: [1, 4] }),
       } satisfies PathMark);
@@ -312,8 +313,7 @@ function radialReferenceMarks(
     if (!(r > 0)) continue;
     const mark: PathMark = {
       kind: "path",
-      d: circlePath(cx, cy, r),
-      bbox: { x: r2(cx - r), y: r2(cy - r), w: r2(r * 2), h: r2(r * 2) },
+      ...circleShape(cx, cy, r),
       role: "reference",
     };
     if (line.thickness !== undefined) mark.strokeWidth = line.thickness;
@@ -413,17 +413,20 @@ function radialCenterLabels(
 ): TextMark[] {
   const { props, input } = ctx;
   const { fontSize } = ctx.frame;
-  return props.showTotal === true
-    ? centerTotalLabels(
-        cx,
-        cy,
-        inner,
-        table.sum,
-        chartTotalCaption(props),
-        fontSize,
-        input.formatValue,
-      )
-    : centerCaptionLabel(cx, cy, inner, props.centerLabel ?? "", fontSize);
+  return centerLabels(
+    cx,
+    cy,
+    inner,
+    fontSize,
+    {
+      showTotal: props.showTotal,
+      total: table.sum,
+      totalCaption: chartTotalCaption(props),
+      totalText: input.formatValue,
+      caption: props.centerLabel,
+    },
+    chartCenterLive(props),
+  );
 }
 
 /** 지금 자리의 바늘 — 안 고리에서 바깥까지의 선과 끝 점. */
@@ -433,7 +436,10 @@ function radialNeedle(
   inner: number,
   outer: number,
   deg: number,
+  /** 가리키면 물러난다 (가리킨 각도에 새 바늘이 선다 — `ChartTarget.lift`). */
+  yields = false,
 ): Mark[] {
+  const stay = yields ? { stay: [] } : {};
   const a = polarPoint(cx, cy, inner, deg);
   const b = polarPoint(cx, cy, outer, deg);
   const r = 3;
@@ -446,15 +452,34 @@ function radialNeedle(
       y2: b.y,
       role: "reference",
       width: 1.5,
+      ...stay,
     },
     {
       kind: "path",
-      d: circlePath(b.x, b.y, r),
-      bbox: { x: r2(b.x - r), y: r2(b.y - r), w: r * 2, h: r * 2 },
-      fillPaint: "accent",
+      // (선과 같은 색의 점 — 반지름 절반의 원을 그 지름의 굵기로 긋는다.)
+      ...circleShape(b.x, b.y, r / 2, r / 2),
+      role: "reference",
+      strokeWidth: r,
+      ...stay,
     },
   ];
 }
+
+/** 대상의 값 줄 — 계열마다 하나. 상세를 켠 차트는 가운데 값이 더할 서식 전 값도 싣는다. */
+const tableEntries = (
+  ctx: CategoryContext,
+  table: SeriesTable,
+  k: number,
+): ChartTarget["entries"] =>
+  table.values.map((vals, s) => {
+    const own = Number.isFinite(vals[k]);
+    return {
+      label: table.names[s]!,
+      text: own ? ctx.input.formatValue(vals[k]!) : "–",
+      series: table.colors[s]!,
+      ...(own && chartDetailOn(ctx.props) ? { raw: vals[k]!, si: s } : {}),
+    };
+  });
 
 /** 이전 값 줄 — 비교 필드의 이름, 색은 neutral. */
 const previousEntry = (
@@ -510,6 +535,8 @@ export function radialAreaScene(ctx: CategoryContext) {
   ctx = placed.ctx;
   // 가운데 글자 (합계 · 설명) 는 가운데를 비운다 — radial column 과 같은 규칙.
   const open = props.showTotal === true || !!props.centerLabel;
+  const live = open && chartCenterLive(props);
+  const emphasis = chartEmphasisOn(props);
   const innerOf = (outer: number) =>
     open && !props.innerRadius
       ? outer * RADIAL_DOTS_INNER
@@ -588,7 +615,7 @@ export function radialAreaScene(ctx: CategoryContext) {
   }
   marks.push(...drawn.areas, ...drawn.dots);
   if (now !== null)
-    marks.push(...radialNeedle(cx, cy, inner, outer, angleOf(now)));
+    marks.push(...radialNeedle(cx, cy, inner, outer, angleOf(now), emphasis));
   // 툴팁 = 범주마다 칸 (그 각도 앞뒤 반 칸의 부채꼴).
   const half = Math.abs(frame.step) / 2;
   const base: ChartTarget[] = categories.map((c, k) => {
@@ -600,13 +627,24 @@ export function radialAreaScene(ctx: CategoryContext) {
       arc: {
         cx: r2(cx),
         cy: r2(cy),
-        r0: 0,
+        // (가운데 값이 서는 구멍은 대상이 아니다 — 그 자리는 합계다.)
+        r0: live ? r2(inner) : 0,
         r1: r2(outer),
         // `ChartTarget.arc` 는 라디안 (12 시 0 · 시계 방향) — 그리기 각도 (도) 를 바꿔 싣는다.
         a0: ((angleOf(k) - half) * Math.PI) / 180,
         a1: ((angleOf(k) + half) * Math.PI) / 180,
       },
       rows: table.rowsOf(k),
+      ...(emphasis
+        ? {
+            lift: radialNeedle(cx, cy, inner, outer, angleOf(k)),
+            points: table.values.flatMap((vals, s) => {
+              if (!Number.isFinite(vals[k])) return [];
+              const at = polarPoint(cx, cy, y(vals[k]!), angleOf(k));
+              return { x: at.x, y: at.y, series: table.colors[s]!, si: s };
+            }),
+          }
+        : {}),
       ...partsOf(
         tableParts(table, k, (s) => {
           const v = table.values[s]?.[k];
@@ -621,11 +659,7 @@ export function radialAreaScene(ctx: CategoryContext) {
           ? `${table.spans[k][0]} – ${table.spans[k][1]} (avg)`
           : c,
       entries: [
-        ...table.values.map((vals, s) => ({
-          label: table.names[s],
-          text: Number.isFinite(vals[k]) ? input.formatValue(vals[k]) : "–",
-          series: table.colors[s],
-        })),
+        ...tableEntries(ctx, table, k),
         ...(previous ? previousEntry(ctx, previous[k]!) : []),
       ],
     };
@@ -979,6 +1013,9 @@ export function radialColumnScene(ctx: CategoryContext) {
   const angles = radialAngleProps(props);
   // 점열 · 중앙 글자 (합계 · 설명) 는 가운데를 비운다 — 안 반지름을 정하지 않았으면 (0) `RADIAL_DOTS_INNER`.
   const open = dots || props.showTotal === true || !!props.centerLabel;
+  const live = open && chartCenterLive(props);
+  // 점열은 흐리지 않고 바늘이 옮겨 간다 (참조 `radial-default`) — 막대는 가리킨 칸만 남는다 (`radial-population`).
+  const swept = dots && chartEmphasisOn(props);
   const innerOf = (outer: number) =>
     open && !props.innerRadius
       ? outer * RADIAL_DOTS_INNER
@@ -1053,7 +1090,7 @@ export function radialColumnScene(ctx: CategoryContext) {
           ...(ghostPattern
             ? { fillPattern: ghostPattern, fillOpacity: 1 }
             : { fillOpacity: 0.3 }),
-          brighten: [id],
+          ...(swept ? {} : { brighten: [id] }),
         });
     }
     let base = 0;
@@ -1116,6 +1153,10 @@ export function radialColumnScene(ctx: CategoryContext) {
       };
       marks.push({
         ...withItemLook(bar, look, color, end(r0), end(r1)),
+        // (흐림은 `brighten` 에서 읽는다 — 점열은 선택만 잇는다.)
+        ...(swept
+          ? { brighten: undefined, ...markSelectTargets(props, [id]) }
+          : {}),
         // 점의 무늬는 테가 있어야 점으로 읽힌다.
         ...(large && look?.pattern
           ? { strokeSeries: color, strokeWidth: 1 }
@@ -1133,7 +1174,7 @@ export function radialColumnScene(ctx: CategoryContext) {
       arc: {
         cx: r2(cx),
         cy: r2(cy),
-        r0: 0,
+        r0: live ? r2(inner) : 0,
         r1: r2(outer),
         a0: w0 * DEG,
         a1: w1 * DEG,
@@ -1163,7 +1204,10 @@ export function radialColumnScene(ctx: CategoryContext) {
           };
         }),
       ),
-      ...(guides.length > 0
+      ...(swept
+        ? { lift: radialNeedle(cx, cy, inner, outer, (w0 + w1) / 2) }
+        : {}),
+      ...(guides.length > 0 && !swept
         ? {
             guideBar: {
               d: guides.join(" "),
@@ -1178,17 +1222,13 @@ export function radialColumnScene(ctx: CategoryContext) {
           ? `${table.spans[k][0]} – ${table.spans[k][1]} (avg)`
           : categories[k],
       entries: [
-        ...table.values.map((vals, s) => ({
-          label: table.names[s],
-          text: Number.isFinite(vals[k]) ? input.formatValue(vals[k]) : "–",
-          series: table.colors[s],
-        })),
+        ...tableEntries(ctx, table, k),
         ...(previous ? previousEntry(ctx, previous[k]!) : []),
       ],
     });
   });
   if (now !== null)
-    marks.push(...radialNeedle(cx, cy, inner, outer, windows[now]![1]));
+    marks.push(...radialNeedle(cx, cy, inner, outer, windows[now]![1], swept));
   // ADR-328 §5 — 칸 base 위의 점 · 면 레이어는 칸 가운데에 놓는다 (막대 레이어는 칸 전체).
   const layered = layers?.draw({
     cx,

@@ -1504,6 +1504,10 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
   );
   // (Lazy parts — the Timeline's status word — settle before the read.)
   let html = "";
+  // (A Chart's bars are drawn a few frames after its host — the read is settled once it stays the
+  //  same for four reads, not two.)
+  const settled = rootType === "Chart" ? 4 : 1;
+  let same = 0;
   for (let attempt = 0; attempt < 40; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 50));
     const next =
@@ -1515,8 +1519,9 @@ async function domOf(fixture: Fixture, rootType: string): Promise<string> {
         next.includes("data-resizable-handle") &&
         !next.includes('role="separator"')) ||
       // (A Chart settles once its lazy host has drawn — the first one waits for the chunk.)
-      next.includes("Loading chart");
-    if (next === html && attempt > 4 && !waiting) break;
+      (rootType === "Chart" && next.includes("Loading…"));
+    same = next === html && !waiting ? same + 1 : 0;
+    if (same >= settled && attempt > 4) break;
     html = next;
   }
   if (rootType === "Gantt") {

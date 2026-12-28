@@ -87,8 +87,13 @@ describe("「+N」", () => {
   it.each(["barList", "segmented", "wordCloud", "dumbbell"] as const)(
     "%s — 표본이 320×180 에서 넘치면 하나, 640×360 에서는 없다",
     async (type) => {
-      expect(expectMore(await draw(type))).toBeGreaterThan(0);
-      expect(moreOf(await draw(type, { width: 640, height: 360 }))).toEqual([]);
+      // (이름이 옆인 새 Bar List 는 작은 상자에도 다 든다 — 두 줄짜리로 본다.)
+      const own =
+        type === "barList" ? { itemLabelPosition: "top" as const } : {};
+      expect(expectMore(await draw(type, SMALL, own))).toBeGreaterThan(0);
+      expect(
+        moreOf(await draw(type, { width: 640, height: 360 }, own)),
+      ).toEqual([]);
     },
   );
 

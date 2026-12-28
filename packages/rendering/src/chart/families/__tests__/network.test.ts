@@ -103,6 +103,13 @@ function finiteScene(scene: ChartScene): string[] {
   return bad;
 }
 
+/** treemap 의 칸 (묶음 상자가 아닌 것) — 가리킬 수 있는 path. */
+const cellsOf = (scene: ChartScene) =>
+  scene.marks.filter(
+    (m): m is Extract<Mark, { kind: "path" }> =>
+      m.kind === "path" && m.brighten !== undefined,
+  );
+
 describe("ADR-306 G4 — 계층 (손계산)", () => {
   it("squarify [6, 3, 1] · 10 × 6 → 세 상자 · 넓이 합 = 상자 넓이", () => {
     const rects = squarify([6, 3, 1], { x: 0, y: 0, w: 10, h: 6 });
@@ -219,10 +226,10 @@ describe("treemap 칸 이름 줄바꿈 (reaviz `TreeMapLabel` `wrap` — 사용�
     );
     expect(lines.length).toBeGreaterThan(1);
     expect(lines.map((t) => t.text).join(" ")).toBe(LONG);
-    // 줄 간격 = 글자 1.3 (11 × 1.3), 비율 줄도 같은 간격으로 이어진다.
+    // 줄 간격 = 글자 1.3 (12 × 1.3), 비율 줄도 같은 간격으로 이어진다.
     const ys = [...lines.map((t) => t.y), share.y];
     for (let k = 1; k < ys.length; k++)
-      expect(ys[k] - ys[k - 1]).toBeCloseTo(14.3, 1);
+      expect(ys[k] - ys[k - 1]).toBeCloseTo(15.6, 1);
   });
 
   it("줄이 다 들어가지 않는 낮은 칸은 마지막 줄을 말줄임한다", () => {
@@ -411,12 +418,11 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
   // 사용자 결정 2026-11-30 (reaviz 대조) — treemap · sunburst · sankey 는 팔레트 색 (그전 중립 + 강조 하나), chord 는 그대로.
   it("treemap · sunburst — 가장 위 묶음마다 팔레트 색 · 강조 없으면 흐리지 않는다", () => {
     const tm = sceneOf("treemap");
-    const rects = tm.marks.filter(
-      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
-    );
-    expect(rects.every((m) => m.fillPaint === undefined)).toBe(true);
-    expect(new Set(rects.map((m) => m.seriesIndex)).size).toBeGreaterThan(1);
-    expect(rects.every((m) => m.fillOpacity === undefined)).toBe(true);
+    const cells = cellsOf(tm);
+    expect(cells.every((m) => m.fillPaint === undefined)).toBe(true);
+    expect(new Set(cells.map((m) => m.fillSeries)).size).toBeGreaterThan(1);
+    // 칸은 묶음 안 순서대로 0.62 → 0.36 (참조 — 사용자 결정 2026-12-28).
+    expect(cells.every((m) => m.fillOpacity! >= 0.36)).toBe(true);
     const sb = sceneOf("sunburst");
     const arcs = sb.marks.filter(
       (m): m is Extract<Mark, { kind: "path" }> =>
@@ -424,17 +430,15 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
     );
     expect(arcs.every((m) => m.fillSeries !== undefined)).toBe(true);
     expect(new Set(arcs.map((m) => m.fillSeries)).size).toBeGreaterThan(1);
-    // 강조가 없으면 모두 불투명 (칸 안 글자 대비가 칠 색만으로 정해진다).
-    expect(arcs.every((m) => m.fillOpacity === 1)).toBe(true);
+    // 강조가 없으면 고리 (안 1 · 바깥 0.85) 만 다르다.
+    expect(new Set(arcs.map((m) => m.fillOpacity))).toEqual(new Set([1, 0.85]));
   });
 
   it("highlight 를 주면 그 잎 밖은 옅게 (treemap 0.35)", () => {
-    const rects = sceneOf("treemap", { highlight: "max" }).marks.filter(
-      (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
-    );
-    expect(rects.filter((m) => m.fillOpacity === undefined)).toHaveLength(1);
-    expect(rects.filter((m) => m.fillOpacity === 0.35).length).toBe(
-      rects.length - 1,
+    const cells = cellsOf(sceneOf("treemap", { highlight: "max" }));
+    expect(cells.filter((m) => m.fillOpacity! >= 0.36)).toHaveLength(1);
+    expect(cells.filter((m) => m.fillOpacity! <= 0.22).length).toBe(
+      cells.length - 1,
     );
   });
 
@@ -479,20 +483,22 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
   it("칸 안 이름 = 그 칸 칠 위 글자 (`inkOn` = 칸의 시리즈 자리) · 흐린 칸 · 이름 끔은 없음", () => {
     for (const palette of [undefined, "mono"] as const) {
       const tm = sceneOf("treemap", palette ? { palette } : {});
-      const rects = tm.marks.filter(
-        (m): m is Extract<Mark, { kind: "rect" }> => m.kind === "rect",
-      );
+      const cells = cellsOf(tm);
       const inCell = tm.marks.filter(
         (m): m is Extract<Mark, { kind: "text" }> =>
-          m.kind === "text" && m.inkOn !== undefined,
+          // (굵기 600 은 묶음 상자의 머리줄이다.)
+          m.kind === "text" && m.inkOn !== undefined && m.weight !== 600,
       );
       expect(inCell.length).toBeGreaterThan(0);
       for (const t of inCell) {
-        const cell = rects.find(
-          (r) =>
+        const cell = cells.find(
+          ({ bbox: r }) =>
             t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h,
         )!;
-        expect(t.inkOn).toBe(cell.seriesIndex);
+        expect([t.inkOn, t.inkAlpha]).toEqual([
+          cell.fillSeries,
+          cell.fillOpacity,
+        ]);
         expect(t.paint).toBeUndefined();
       }
     }
@@ -504,15 +510,15 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
     // 이름을 끄면 칸 안 글자 0.
     expect(
       sceneOf("treemap", { showValueLabels: false }).marks.filter(
-        (m) => m.kind === "text" && m.inkOn !== undefined,
+        (m) => m.kind === "text" && m.inkOn !== undefined && m.weight !== 600,
       ),
     ).toEqual([]);
     // 흐린 칸 (highlight 밖) 은 바탕 글자 색 — inkOn 없음.
     const dim = sceneOf("treemap", { highlight: "max" });
-    const dimRects = dim.marks.filter(
-      (m): m is Extract<Mark, { kind: "rect" }> =>
-        m.kind === "rect" && m.fillOpacity === 0.35,
-    );
+    const dimRects = cellsOf(dim)
+      .filter((m) => m.fillOpacity! < 0.36)
+      .map((m) => m.bbox);
+    expect(dimRects.length).toBeGreaterThan(0);
     for (const t of dim.marks)
       if (
         t.kind === "text" &&
@@ -623,7 +629,7 @@ describe("ADR-306 G4 — network 4 종 scene (표본 · 경계 입력)", () => {
 
   it("treemap labelKey value — 칸 안에 비율만 (이름 없음)", () => {
     const texts = sceneOf("treemap", { labelKey: "value" }).marks.filter(
-      (m) => m.kind === "text" && m.inkOn !== undefined,
+      (m) => m.kind === "text" && m.inkOn !== undefined && m.weight !== 600,
     );
     expect(texts.length).toBeGreaterThan(0);
     expect(texts.every((m) => m.kind === "text" && /%$/.test(m.text))).toBe(
@@ -901,21 +907,16 @@ describe("reaviz 프로퍼티 — sankey · treemap", () => {
     expect(firstCol.every((t) => t.anchor === "start")).toBe(true);
   });
   it("treemap tilePadding · tileLabelAlign — 칸 사이 틈 · 글자 가로 자리", () => {
-    const rects = (s: ChartScene) =>
-      s.marks.filter((m) => m.kind === "rect") as Extract<
-        Mark,
-        { kind: "rect" }
-      >[];
+    const rects = (s: ChartScene) => cellsOf(s).map((m) => m.bbox);
     const base = sceneOf("treemap");
     const wide = sceneOf("treemap", { tilePadding: 8 });
     const area = (s: ChartScene) => rects(s).reduce((a, r) => a + r.w * r.h, 0);
     // 틈이 넓으면 칠한 넓이가 준다.
     expect(area(wide)).toBeLessThan(area(base));
     const names = (s: ChartScene) =>
-      s.marks.filter((m) => m.kind === "text" && m.role === "value") as Extract<
-        Mark,
-        { kind: "text" }
-      >[];
+      s.marks.filter(
+        (m) => m.kind === "text" && m.inkOn !== undefined && m.weight !== 600,
+      ) as Extract<Mark, { kind: "text" }>[];
     expect(names(base).every((t) => t.anchor === "start")).toBe(true);
     expect(
       names(sceneOf("treemap", { tileLabelAlign: "middle" })).every(

@@ -1,12 +1,13 @@
 /**
  * ADR-306 Phase 4 — 그룹별 분포 종류 3: box · beeswarm · ridgeline (breakdown §2.2 #26 ~ #28).
- * 뜻은 ztd-charts 0.5.0 (`3c4376c`, MIT — `src/charts/{box,beeswarm,ridgeline}.tsx`) 을 따른다: 강조는
- * 중앙값이 가장 큰 그룹 (그룹이 없는 beeswarm 은 가장 큰 점), 통계는 원본 전체 (잘린 표본으로 분위를
- * 내지 않는다 — breakdown §4.2), 그리는 요소만 줄인다. 배치 비율은 ztd 값, 글자 크기만 rule metric.
+ * 뜻은 ztd-charts 0.5.0 (`3c4376c`, MIT — `src/charts/{box,beeswarm,ridgeline}.tsx`) 을 따른다: 통계는 원본
+ * 전체 (잘린 표본으로 분위를 내지 않는다 — breakdown §4.2), 그리는 요소만 줄인다. 배치 비율은 ztd 값, 글자 크기만
+ * rule metric. 색 · 표식 모양은 참조 (`box-plot` · `violin` · `beeswarm` · `ridgeline` 실측 2026-12-28) — 강조를 적지
+ * 않으면 모두 계열 색이다.
  */
-import { hasHighlight, highlightIndex } from "../../highlight";
-import { circlePath } from "../../marks/dots";
-import { AREA_FILL_BASE_OPACITY } from "../../marks/gradientStops";
+import { highlightIndex } from "../../highlight";
+import { chartEmphasisOn } from "../../hoverKinds";
+import { circleShape } from "../../marks/dots";
 import { chartItemLooks, withItemLook } from "../../marks/itemLook";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import {
@@ -59,10 +60,11 @@ import {
   groupPlane,
   nameColumn,
   nameText,
-  rolePaint,
+  plainTone,
   roundRect,
   toneColor,
   toneFill,
+  tonePoint,
   toneStroke,
   type ColorGroups,
   type Tone,
@@ -115,18 +117,6 @@ export function groupValues(
 
 const medianOf = (values: readonly number[]) =>
   quantileSorted(Float64Array.from(values).sort(), 0.5);
-
-function argMaxOf(values: readonly number[]): number {
-  let best = -1;
-  let bv = -Infinity;
-  values.forEach((v, i) => {
-    if (Number.isFinite(v) && v > bv) {
-      bv = v;
-      best = i;
-    }
-  });
-  return best;
-}
 
 // ── box ────────────────────────────────────────────────────────────────────
 
@@ -232,12 +222,11 @@ export function boxModel(
     groups: drawn,
     domain,
     ys,
-    // (묶음 색이 있으면 적은 강조만 — 기본 강조는 역할 칠의 것이다.)
     hi: highlightIndex(
       props.highlight,
       groups.map((g) => g.name),
       medians,
-      colors ? -1 : argMaxOf(medians),
+      -1,
     ),
     whiskers,
     colors,
@@ -247,6 +236,10 @@ export function boxModel(
 /** 묶음을 나란히 놓을 때 범주 사이의 틈 (칸 대비) 과 묶음 칸을 채우는 폭 — 상자는 여유 있게, 분포는 넓게. */
 const LANE_GROUP_GAP = 0.12;
 const LANE_FILL = { box: 0.6, curve: 0.92 };
+/** 상자 모서리 · 수염 · 끝 선과 중앙값 선 · 바깥 점의 불투명도 (참조 `box-plot-default` 실측). */
+const BOX_LOOK = { radius: 6, whisker: 1.5, cap: 2, outlier: 0.55 };
+/** violin 안쪽 — 범위 선의 불투명도, 중앙값 점의 반지름 (안쪽 상자 폭 대비) (참조 `violin-default` 실측). */
+const VIOLIN_LOOK = { range: 0.7, median: 0.4 };
 
 export function boxScene(given: CategoryContext) {
   // ADR-328 Phase 4 — 레이어 (선 = 묶음의 평균 · 점 = 행마다). 없으면 지금 그대로.
@@ -293,18 +286,20 @@ export function boxScene(given: CategoryContext) {
     lanes > 1 ? lane * LANE_FILL[shape === "box" ? "box" : "curve"] : lane;
   const bw = Math.min(room, 64);
   const wmax = Math.min(room / 2, 40);
-  // 사분위 상자 · 수염은 box · both 만 — violin 은 분포와 중앙값만 (both 와 같은 그림이었다, 사용자 결정 2026-12-26).
-  const boxed = shape !== "violin";
+  // violin 은 참조처럼 가는 범위 선 · 둥근 안쪽 상자 · 중앙값 점, both 는 상자 그림 (수염 · 중앙값 선) 을 겹친다 — 두 그림이
+  //   같지 않다 (사용자 결정 2026-12-26).
+  const violin = shape === "violin";
   // violin 안 상자는 분포를 가리지 않는 폭 — 분포 폭의 1/5 까지.
   const half = shape === "box" ? bw / 2 : Math.min(bw * 0.1, wmax * 0.2);
   const marks: Mark[] = [];
   const targets: ChartTarget[] = [];
   const centers: number[] = [];
   const axes: AxisScene[] = [plane.axis];
-  const drawBox = (g: BoxPart, cx: number, id: string, hi: boolean) => {
+  const drawBox = (g: BoxPart, cx: number, id: string, k: number) => {
     const st = g.stats;
-    const off = model.hi >= 0 && !hi;
-    const tone = g.item && colors ? colors.tone(g.item, off) : rolePaint(hi);
+    const off = model.hi >= 0 && k !== model.hi;
+    const tone =
+      g.item && colors ? colors.tone(g.item, off) : plainTone(model.hi, k);
     const look = g.item && colors?.look(g.item, off);
     // 가리킨 묶음의 상자 · 수염 · 끝선 · 중앙값 · 바이올린 · 이상값이 밝아진다 (사용자 2026-12-01). 묶음 색이 아닌 표식도
     //   범례의 자기 항목을 안다.
@@ -318,12 +313,12 @@ export function boxScene(given: CategoryContext) {
       c2: number,
       v2: number,
       width: number,
-      ink?: Tone,
+      ink: Tone,
     ): Mark => {
       const [x1, y1] = at(c1, v1).map(r2) as [number, number];
       const [x2, y2] = at(c2, v2).map(r2) as [number, number];
       // (선 표식은 역할 색만 받는다 — 팔레트 색 선은 path.)
-      return ink && "series" in ink
+      return "series" in ink
         ? {
             kind: "path",
             ...own,
@@ -365,7 +360,7 @@ export function boxScene(given: CategoryContext) {
             ]),
             bbox: roundRect(plane.box(cx - wmax, near, wmax * 2, length)),
             ...toneFill(tone),
-            fillOpacity: g.item ? 1 : hi ? 0.85 : 0.9,
+            fillOpacity: 1,
           },
           look,
           toneColor(tone),
@@ -374,83 +369,93 @@ export function boxScene(given: CategoryContext) {
         ),
       );
     }
-    const whisker = g.item
-      ? shape === "box"
-        ? tone
-        : ({ paint: "on-fill" } as const)
-      : hi && shape === "box"
-        ? tone
-        : undefined;
-    if (boxed)
-      marks.push(
-        segment(cx, hiY, cx, q3, 1.4, whisker),
-        segment(cx, q1, cx, lo, 1.4, whisker),
-      );
-    if (shape === "box") {
-      const cap = g.item ? tone : undefined;
-      marks.push(
-        segment(cx - bw * 0.22, hiY, cx + bw * 0.22, hiY, 1.4, cap),
-        segment(cx - bw * 0.22, lo, cx + bw * 0.22, lo, 1.4, cap),
-      );
-    }
-    if (boxed) {
-      const rect = plane.box(
-        cx - half,
-        Math.min(q1, q3),
-        half * 2,
-        Math.abs(q1 - q3),
-      );
-      const mark: PathMark = {
+    // 분포 칠 위의 선은 차트 바탕색 — 분포와 같은 계열 색이면 안 보인다 (ADR-352 G-Visual).
+    const onFill = { paint: "surface" } as const;
+    if (violin)
+      marks.push({
         kind: "path",
         ...own,
-        d: roundRectPath(rect.x, rect.y, rect.w, rect.h, Math.min(4, half / 2)),
-        bbox: roundRect(rect),
-        // violin 안 상자는 분포 칠 위 대비색 — 분포와 같은 계열 색이면 안 보인다 (ADR-352 G-Visual).
-        ...(shape === "box"
-          ? { ...toneFill(tone), ...(g.item ? { fillOpacity: 1 } : {}) }
-          : { fillPaint: "on-fill" as const }),
-      };
+        d: polygonPathOf([at(cx, lo), at(cx, hiY)]),
+        bbox: roundRect(
+          plane.box(cx, Math.min(lo, hiY), 0, Math.abs(lo - hiY)),
+        ),
+        strokePaint: "surface",
+        strokeOpacity: VIOLIN_LOOK.range,
+        strokeWidth: 1,
+      });
+    else {
+      const ink = shape === "box" ? tone : onFill;
       marks.push(
-        shape === "box"
-          ? withItemLook(mark, look, toneColor(tone), at(cx, q1), at(cx, q3))
-          : mark,
+        segment(cx, hiY, cx, q3, BOX_LOOK.whisker, ink),
+        segment(cx, q1, cx, lo, BOX_LOOK.whisker, ink),
       );
     }
-    // 중앙값 선 — 상자 · 분포 칠 위의 선은 대비색 (축 색은 중립 상자에 묻혔다, ADR-352 G-Visual), 대비색 상자 위에서는
-    //   분포의 색.
-    marks.push(
-      segment(
-        cx - half,
-        med,
-        cx + half,
-        med,
-        2.2,
-        shape === "both" ? tone : { paint: "on-fill" },
+    if (shape === "box")
+      for (const v of [hiY, lo])
+        marks.push(
+          segment(cx - bw * 0.25, v, cx + bw * 0.25, v, BOX_LOOK.cap, tone),
+        );
+    const rect = plane.box(
+      cx - half,
+      Math.min(q1, q3),
+      half * 2,
+      Math.abs(q1 - q3),
+    );
+    const mark: PathMark = {
+      kind: "path",
+      ...own,
+      d: roundRectPath(
+        rect.x,
+        rect.y,
+        rect.w,
+        rect.h,
+        violin ? half : Math.min(BOX_LOOK.radius, half / 2),
       ),
+      bbox: roundRect(rect),
+      ...(shape === "box"
+        ? { ...toneFill(tone), fillOpacity: 1 }
+        : { fillPaint: "surface" as const }),
+    };
+    marks.push(
+      shape === "box"
+        ? withItemLook(mark, look, toneColor(tone), at(cx, q1), at(cx, q3))
+        : mark,
+    );
+    const dot = (across: number, r: number, opacity: number): PathMark => {
+      const [x, y] = at(cx, across);
+      return {
+        kind: "path",
+        ...own,
+        ...circleShape(x, y, r),
+        ...toneFill(tone),
+        fillOpacity: opacity,
+      };
+    };
+    // 중앙값 — 칠 위의 선은 차트 바탕색, 대비색 상자 위에서는 분포의 색.
+    marks.push(
+      violin
+        ? dot(med, half * 2 * VIOLIN_LOOK.median, 1)
+        : segment(
+            cx - half,
+            med,
+            cx + half,
+            med,
+            BOX_LOOK.cap,
+            shape === "both" ? tone : onFill,
+          ),
     );
     if (props.outliers !== false)
-      for (const v of st.outliers) {
-        const [ox, oy] = at(cx, y(v));
-        marks.push({
-          kind: "path",
-          ...own,
-          d: circlePath(ox, oy, 2.6),
-          bbox: { x: r2(ox - 2.6), y: r2(oy - 2.6), w: 5.2, h: 5.2 },
-          ...toneStroke(tone),
-          strokeWidth: 1.3,
-        });
-      }
+      for (const v of st.outliers) marks.push(dot(y(v), 2.6, BOX_LOOK.outlier));
   };
   groups.forEach((g, k) => {
     const st = g.stats;
-    const hi = k === model.hi;
     const cx = band.at(k) + band.bandwidth / 2;
     const id = `group-${k}`;
     centers.push(r2(cx));
     // (빈 묶음이 있는 범주는 있는 묶음만 가운데로 모은다.)
     if (st.n > 0)
       g.boxes.forEach((part, i) =>
-        drawBox(part, cx + (i - (g.boxes.length - 1) / 2) * lane, id, hi),
+        drawBox(part, cx + (i - (g.boxes.length - 1) / 2) * lane, id, k),
       );
     const [tx, ty] = at(
       cx,
@@ -482,7 +487,7 @@ export function boxScene(given: CategoryContext) {
                 {
                   label: "Median",
                   text: fx(st.median),
-                  ...rolePaint(hi),
+                  ...plainTone(model.hi, k),
                 },
                 { label: "Q1", text: fx(st.q1) },
                 { label: wLabel(model.whiskers?.[0], "Min"), text: fx(st.lo) },
@@ -542,8 +547,8 @@ export function boxScene(given: CategoryContext) {
 
 /** 그리는 점 상한 (ztd 는 2,000 을 넘으면 canvas 로 — 여기서는 앞 점만 그리고 중앙값은 전체). */
 export const BEESWARM_MAX_DOTS = 2000;
-/** 자리에서 정하는 점 반지름의 상한 (px). */
-const DOT_MOST = 5.5;
+/** 자리에서 정하는 점 반지름의 상한 (px, 참조 `beeswarm-default` — 가리킨 점 5 가 이보다 크다). */
+const DOT_MOST = 4;
 
 export interface BeeswarmModel {
   grouped: boolean;
@@ -571,14 +576,13 @@ export function beeswarmModel(ctx: CategoryContext): BeeswarmModel | null {
   const all = groups.flatMap((g) => g.values);
   const [mn, mx] = finiteExtent(all);
   // ADR-306 Phase 6 — `highlight`: 그룹이면 그룹 이름 · 중앙값, 아니면 점 이름 (`labelField`) · 값 (ztd 기본 max).
-  //   묶음 색 (`color`) 이 있으면 적은 강조만 — 기본 강조는 역할 칠의 것이다.
   let hi = -1;
   if (grouped)
     hi = highlightIndex(
       props.highlight,
       groups.map((g) => g.name),
       medians,
-      colors ? -1 : argMaxOf(medians),
+      -1,
     );
   else if (groups[0]) {
     const g0 = groups[0];
@@ -586,7 +590,7 @@ export function beeswarmModel(ctx: CategoryContext): BeeswarmModel | null {
       props.highlight,
       g0.rows.map((i) => labels.get(i) ?? ""),
       g0.values,
-      colors ? -1 : argMaxOf(g0.values),
+      -1,
     );
     hi = k >= 0 ? (g0.rows[k] ?? -1) : -1;
   }
@@ -612,6 +616,7 @@ export function beeswarmScene(given: CategoryContext) {
   const { props, input } = ctx;
   const fx = input.formatValue;
   const columns = props.itemLayout === "columns";
+  const emphasis = chartEmphasisOn(props);
   const showMedian = grouped && props.showMedian !== false;
   // 중앙값 글자의 줄 — 줄마다 위에, 세로로 늘어놓으면 그림 위에 한 줄 (좁은 칸의 점과 겹치지 않게).
   const strip = showMedian ? fontSize * 1.3 : 0;
@@ -675,13 +680,12 @@ export function beeswarmScene(given: CategoryContext) {
       maxSpread: Math.max(r, (band - gap) / 2 - r - 1),
     });
     const mid = top + band * gi + gap + (band - gap) / 2;
-    const hiGroup = grouped && gi === model.hi;
     xs.forEach((value, j) => {
       const row = g.rows[j];
-      const hi = grouped ? hiGroup : row === model.hi;
-      const off = model.hi >= 0 && !hi;
+      const own = grouped ? gi : row;
+      const off = model.hi >= 0 && own !== model.hi;
       const item = colors?.of(row);
-      const tone = item ? colors!.tone(item, off) : rolePaint(hi);
+      const tone = item ? colors!.tone(item, off) : plainTone(model.hi, own);
       const [cx, cy] = at(mid + ys[j], value);
       const [low, high] = [at(mid, value - r), at(mid, value + r)];
       marks.push(
@@ -689,16 +693,10 @@ export function beeswarmScene(given: CategoryContext) {
           {
             kind: "path",
             brighten: [`dot-${row}`],
-            d: circlePath(cx, cy, r),
-            bbox: {
-              x: r2(cx - r),
-              y: r2(cy - r),
-              w: r2(r * 2),
-              h: r2(r * 2),
-            },
+            ...circleShape(cx, cy, r),
             ...toneFill(tone),
             ...(item ? { colorKey: item.seriesIndex } : {}),
-            fillOpacity: item ? 1 : hi ? 0.95 : 0.72,
+            fillOpacity: 1,
           },
           item && colors!.look(item, off),
           toneColor(tone),
@@ -716,6 +714,9 @@ export function beeswarmScene(given: CategoryContext) {
         // 그린 반지름 — 촘촘한 묶음에서 겹친 점 안을 가리키면 위에 그린 점이 맞는다.
         dotR: r2(r),
         rows: [row],
+        ...(emphasis
+          ? { points: [{ x: r2(cx), y: r2(cy), si: 0, ...tonePoint(tone) }] }
+          : {}),
         title:
           model.labels.get(row) || `${g.name ? `${g.name} ` : ""}#${row + 1}`,
         entries: [
@@ -723,22 +724,12 @@ export function beeswarmScene(given: CategoryContext) {
           {
             label: item ? colors!.nameOf(item) : "Value",
             text: fx(g.values[j]),
-            ...(item ? { series: item.seriesIndex } : rolePaint(hi)),
+            ...(item ? { series: item.seriesIndex } : tone),
           },
         ],
       });
     });
-    if (grouped && !columns) {
-      if (gi > 0)
-        marks.push({
-          kind: "line",
-          x1: r2(outer.x + labelW),
-          y1: r2(top + band * gi),
-          x2: r2(outer.x + outer.w),
-          y2: r2(top + band * gi),
-          role: "grid",
-          dash: [2, 3],
-        });
+    if (grouped && !columns)
       texts.push(
         nameText(
           g.name,
@@ -748,7 +739,6 @@ export function beeswarmScene(given: CategoryContext) {
           fontSize,
         ),
       );
-    }
     if (showMedian) {
       const mx = x(model.medians[gi]);
       const y0 = top + band * gi + 2;
@@ -814,6 +804,8 @@ export interface RidgelineModel {
 }
 
 const RIDGE_SAMPLES = 72;
+/** 면의 불투명도 · 윤곽 두께 · 그리는 밀도의 하한 (봉우리 대비 — 양 끝의 평평한 꼬리는 가로 실선으로 보인다) (참조 `ridgeline-default`). */
+const RIDGE_LOOK = { fill: 0.15, line: 1.5, least: 0.004 };
 
 export function ridgelineModel(ctx: CategoryContext): RidgelineModel | null {
   const groups = groupValues(ctx, true);
@@ -856,7 +848,7 @@ export function ridgelineModel(ctx: CategoryContext): RidgelineModel | null {
       props.highlight,
       ridges.map((r) => r.name),
       medians,
-      argMaxOf(medians),
+      -1,
     ),
   };
 }
@@ -911,72 +903,52 @@ export function ridgelineScene(ctx: CategoryContext) {
     }),
   );
   const looks = chartItemLooks(props, ctx.metrics.seriesCount);
-  const picked = hasHighlight(props.highlight);
   ridges.forEach((r, k) => {
     const item = lookup.get(r.name)!;
     const own = props.colorBy === "category" || item.colored;
-    // 적은 강조는 행의 색보다 앞선다. 적지 않은 기본 강조는 색이 없는 행에만.
-    const hi = model.ridges.indexOf(r) === model.hi && (picked || !own);
-    const tone = own && !hi ? { series: item.seriesIndex } : rolePaint(hi);
-    const tinted = "series" in tone;
+    // 적은 강조는 행의 색보다 앞선다.
+    const at = model.ridges.indexOf(r);
+    const hi = at === model.hi;
+    const tone =
+      own && !hi ? { series: item.seriesIndex } : plainTone(model.hi, at);
     const b = baseY(k);
-    const pts = r.dens.map(
-      (d, j) =>
-        [r2(x(model.xs[j])), r2(b - (d / model.peak) * amp)] as [
-          number,
-          number,
-        ],
-    );
+    const least = Math.max(...r.dens) * RIDGE_LOOK.least;
+    const drawn = r.dens.map((d) => d >= least);
+    const from = Math.max(0, drawn.indexOf(true) - 1);
+    const to = drawn.lastIndexOf(true) + 2;
+    const pts = r.dens
+      .slice(from, to)
+      .map((d, j): [number, number] => [
+        r2(x(model.xs[from + j]!)),
+        r2(b - (d / model.peak) * amp),
+      ]);
     const bbox = { x: r2(x0), y: r2(b - amp), w: r2(x1 - x0), h: r2(amp) };
-    // 가리킨 줄의 면 · 윤곽 · 중앙값 눈금이 밝아진다 (사용자 2026-12-01).
-    const brighten = [`ridge-${k}`];
     const areaD = polygonPathOf([
-      [r2(x(model.xs[0])), r2(b)],
+      [pts[0]![0], r2(b)],
       ...pts,
-      [r2(x(model.xs[RIDGE_SAMPLES - 1])), r2(b)],
+      [pts.at(-1)![0], r2(b)],
     ]);
+    const area = {
+      kind: "path",
+      brighten: [`ridge-${k}`],
+      d: areaD,
+      bbox,
+    } as const;
     marks.push(
+      // 옅은 면 아래의 불투명한 바탕 — 뒤 줄이 비치지 않는다 (참조는 바탕과 섞은 색).
+      { ...area, fillPaint: "surface" },
       withItemLook<PathMark>(
-        {
-          kind: "path",
-          brighten,
-          d: areaD,
-          bbox,
-          ...toneFill(tone),
-          // (행마다 색이 다르면 옅은 면 + 진한 윤곽 — 겹친 뒤 행이 비친다.)
-          fillOpacity: tinted ? AREA_FILL_BASE_OPACITY : hi ? 0.88 : 0.92,
-        },
-        hi && picked ? undefined : looks.get(item.id),
+        { ...area, ...toneFill(tone), fillOpacity: RIDGE_LOOK.fill },
+        hi ? undefined : looks.get(item.id),
         toneColor(tone),
         [bbox.x, bbox.y],
         [r2(x1), bbox.y],
       ),
       {
-        kind: "path",
-        brighten,
+        ...area,
         d: pts.map(([px, py], j) => `${j ? "L" : "M"}${px},${py}`).join(""),
-        bbox,
-        strokeWidth: hi || tinted ? 1.8 : 1.2,
-        ...(hi || tinted ? toneStroke(tone) : { role: "axis" as const }),
-      },
-      {
-        kind: "line",
-        x1: r2(x0),
-        y1: r2(b),
-        x2: r2(x1),
-        y2: r2(b),
-        role: "grid",
-      },
-      {
-        kind: "line",
-        brighten,
-        x1: r2(x(r.median)),
-        y1: r2(b - 5),
-        x2: r2(x(r.median)),
-        y2: r2(b),
-        role: "axis",
-        width: 1.6,
-        ...(hi ? { paint: "neutral" as const } : {}),
+        strokeWidth: RIDGE_LOOK.line,
+        ...toneStroke(tone),
       },
     );
     // 이름표는 줄 간격이 글자보다 넓을 때만 (좁으면 이웃 이름과 겹친다).

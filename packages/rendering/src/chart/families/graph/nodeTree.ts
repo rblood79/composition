@@ -6,7 +6,7 @@
  * - 접은 노드는 「이름 +숨긴 후손 수」. 부모의 값에 자식의 값을 더하지 않는다 (행의 값 그대로).
  * - 끝 노드를 고르게 놓고 부모는 첫 자식과 마지막 자식의 가운데. 형제 묶음 사이는 두 칸.
  */
-import { circlePath } from "../../marks/dots";
+import { circleBox, circleShape } from "../../marks/dots";
 import { approxTextWidth, r2 } from "../../scales";
 import { chartRowKeys, chartSelecting } from "../../selection";
 import { markSelectTargets } from "../../selectionPaint";
@@ -39,7 +39,6 @@ import { fitText } from "../shapes";
 import {
   BoxField,
   cubicPoints,
-  dotBox,
   linePath,
   pointsBox,
   textBox,
@@ -254,13 +253,14 @@ function placeSlots(shown: readonly Shown[]): number {
   return slot;
 }
 
-const LINK_OPACITY = 0.5;
+/** 연결선 · 점의 크기 — 참조 `tree-default` 실측. */
+const LINK_OPACITY = 0.55;
 const LABEL_GAP = 6;
 /** 끝 노드 사이의 가장 넓은 간격 px — 노드가 적을 때 흩어지지 않게. */
 const MAX_ROW_GAP = 64;
 const MAX_COLUMN_GAP = 160;
 /** 점의 반지름 — 뿌리 하나 (`trunk`) 는 작은 중립 점. */
-const DOT = { leaf: 4, open: 4, closed: 6, trunk: 3 };
+const DOT = { leaf: 4.5, open: 4.5, closed: 6, trunk: 3.5 };
 type Kind = keyof typeof DOT;
 const NEUTRAL: ChartPaintRole = "neutral";
 
@@ -352,7 +352,9 @@ export const nodeTreeScene = (ctx: CategoryContext) => {
       ...(angle ? { angle: r2(angle) } : {}),
       anchor,
       baseline: "middle",
-      role: own.children.length > 0 ? "tick" : "value",
+      ...(own.children.length > 0
+        ? { role: "tick", weight: 500 }
+        : { role: "value" }),
     });
   };
   /** 이웃한 끝 사이가 글자 줄보다 좁으면 몇 개마다 하나만 적는다. */
@@ -568,7 +570,7 @@ export const nodeTreeScene = (ctx: CategoryContext) => {
   for (const own of branches)
     if (kindOf(own) === "open") {
       const [x, y] = at.get(own)!;
-      gaps.add(dotBox(x, y, DOT.open * 0.85));
+      gaps.add(circleBox(x, y, DOT.open * 0.85));
     }
   const idOf = ({ node }: Shown) =>
     `${node.children.length > 0 ? "branch" : "leaf"}-${node.index}`;
@@ -621,8 +623,7 @@ export const nodeTreeScene = (ctx: CategoryContext) => {
         : DOT[kind];
     dots.push({
       kind: "path",
-      d: circlePath(x, y, r),
-      bbox: dotBox(x, y, r + 1),
+      ...circleShape(x, y, r, 1),
       focus,
       ...select,
       ...(kind === "open"
@@ -648,7 +649,7 @@ export const nodeTreeScene = (ctx: CategoryContext) => {
       y: r2(y),
       dotR: r2(r),
       // 이름까지가 그 노드다 (돌린 이름은 점 둘레만).
-      ...(box ? { rect: joined(box, dotBox(x, y, r + 2)) } : {}),
+      ...(box ? { rect: joined(box, circleBox(x, y, r + 2)) } : {}),
       rows: [node.row],
       title: node.name,
       entries: [

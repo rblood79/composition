@@ -78,8 +78,8 @@ describe("ADR-352 G7 — 낮은 sparkline", () => {
         ROWS,
         { width: 120, height: 40 },
         CHART_DEFAULT_METRICS,
-      ).targets!.map((target) => target.entries[0]!.paint);
-    expect(paints({})).toEqual(Array(4).fill("accent"));
+      ).targets!.map(({ entries: [entry] }) => entry!.paint ?? entry!.series);
+    expect(paints({})).toEqual(Array(4).fill(0));
     expect(paints({ trendColor: true })).toEqual(Array(4).fill("positive"));
     expect(paints({ trendColor: true, betterWhen: "lower" })).toEqual(
       Array(4).fill("negative"),

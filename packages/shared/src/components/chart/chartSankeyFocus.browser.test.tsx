@@ -20,7 +20,6 @@ import {
   type ChartScene,
 } from "@composition/rendering";
 import { resolveComponentRule } from "../../catalog/resolvers/resolveComponentRule";
-import { CHART_LEGEND_DIM_OPACITY } from "./svgDecorations";
 
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;
@@ -85,14 +84,17 @@ async function expectFocus(scene: ChartScene, id: string) {
     (m) => m.kind !== "line" && m.focus!.includes(id),
   ).length;
   await vi.waitFor(() => {
-    const all = host!.querySelectorAll("[data-chart-focus]");
-    const dim = host!.querySelectorAll("[data-chart-dim]");
+    // (그림 층 안만 — 가리킨 흐름은 그 위에 한 번 더 그린다.)
+    const layer = host!.querySelector("[data-chart-family]")!;
+    const all = layer.querySelectorAll("[data-chart-focus]");
+    const dim = layer.querySelectorAll("[data-chart-dim]");
     expect(all.length).toBe(focusable.length);
     expect(all.length - dim.length).toBe(kept);
     expect(dim.length).toBeGreaterThan(0);
     for (const el of dim)
+      // 흐름 띠 0.2 · 노드와 글자 0.4 (rule `chart.spotlight` — 노드는 둥근 rect).
       expect(Number(getComputedStyle(el).opacity)).toBeCloseTo(
-        CHART_LEGEND_DIM_OPACITY,
+        el.tagName === "path" ? 0.2 : 0.4,
         2,
       );
   });
@@ -178,32 +180,4 @@ it("Show Tooltip 을 꺼도 hover · 방향키 흐리기는 남는다 (툴팁 �
   await userEvent.keyboard("{ArrowRight}");
   await expectFocus(scene, scene.targets![0].id);
   expect(host!.querySelector("[data-chart-target]")).toBeNull();
-});
-
-// 5단계 D5d — reaviz `SankeyNode` `opacity`: 쉬면 0.9, 가리킨 노드 (와 그 노드를 focus 에 둔 이웃 노드) 는 1.
-it("노드 불투명도 — 쉬면 0.9, 가리키면 그 노드 1 (흐린 노드는 0.9 그대로)", async () => {
-  const scene = await mount();
-  const nodeRects = () => [
-    ...host!.querySelectorAll<SVGRectElement>("rect[data-chart-focus]"),
-  ];
-  expect(nodeRects().length).toBeGreaterThan(3);
-  for (const r of nodeRects())
-    expect(r.getAttribute("fill-opacity")).toBe("0.9");
-  const node = scene.targets!.find((t) => t.id.startsWith("node-") && t.rect)!;
-  const rect = node.rect!;
-  await pointAt(rect.x + rect.w / 2, rect.y + rect.h / 2);
-  await vi.waitFor(() => {
-    const hot = nodeRects().filter(
-      (r) =>
-        Math.abs(Number(r.getAttribute("x")) - rect.x) < 0.01 &&
-        Math.abs(Number(r.getAttribute("y")) - rect.y) < 0.01,
-    );
-    expect(hot).toHaveLength(1);
-    expect(hot[0].getAttribute("fill-opacity")).toBe("1");
-    for (const r of nodeRects().filter((r) => r.hasAttribute("data-chart-dim")))
-      expect(r.getAttribute("fill-opacity")).toBe("0.9");
-  });
-  await expectRestored();
-  for (const r of nodeRects())
-    expect(r.getAttribute("fill-opacity")).toBe("0.9");
 });

@@ -68,7 +68,17 @@ interface AstNode {
 }
 
 /** What only the Builder's Property panel reads of a prop's contract (`outputs/inspectorFields.ts`). */
-const PANEL_ONLY = new Set(["label", "section", "visibleWhen", "step", "unit"]);
+const PANEL_ONLY = new Set([
+  "label",
+  "section",
+  "visibleWhen",
+  "defaultWhen",
+  "editorHidden",
+  "min",
+  "max",
+  "step",
+  "unit",
+]);
 
 /**
  * A binding module without the Property panel's part of its contracts (an object with a `kind`): Publish shows no panel, and
@@ -108,7 +118,9 @@ export function withoutPanelContracts(code: string, ast: unknown): string {
         ? PANEL_ONLY
         : names.has("value") && names.has("label")
           ? new Set(
-              choices.has(node) ? ["visibleWhen", "label"] : ["visibleWhen"],
+              choices.has(node)
+                ? ["visibleWhen", "label", "aliases"]
+                : ["visibleWhen"],
             )
           : null;
       if (only)
@@ -139,7 +151,9 @@ export function publishBindingContracts(): Plugin {
     apply: "build",
     enforce: "post",
     transform(code, id) {
-      if (!/\/catalog\/bindings\/[\w.]+\.binding\.ts$/.test(id)) return null;
+      // (and the contracts the bindings share — `s2RacProps.ts` · `dateLocaleProps.ts` …)
+      if (!/\/catalog\/bindings\/\w+(?:\.binding|Props?)\.ts$/.test(id))
+        return null;
       const next = withoutPanelContracts(code, this.parse(code));
       return next === code ? null : { code: next, map: null };
     },

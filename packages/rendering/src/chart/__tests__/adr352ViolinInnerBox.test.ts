@@ -13,7 +13,7 @@ const rows = ["a", "b"].flatMap((category, g) =>
 );
 
 describe("violin 안쪽 사분위 상자", () => {
-  it("violin — 상자 · 수염이 없다 (both 와 다른 그림)", async () => {
+  it("violin — 가는 범위 선 · 둥근 안쪽 상자 · 중앙값 점 (both 의 중앙값은 선)", async () => {
     await loadChartFamily("distribution");
     const scene = computeChartScene(
       {
@@ -26,14 +26,18 @@ describe("violin 안쪽 사분위 상자", () => {
       { width: 640, height: 360 },
       CHART_DEFAULT_METRICS,
     );
-    const paths = scene.marks.filter(
-      (m) => m.kind === "path" && !!m.brighten && !("strokePaint" in m),
+    const own = scene.marks.filter(
+      (m): m is PathMark =>
+        m.kind === "path" && !!m.brighten?.includes("group-0"),
     );
-    expect(paths).toHaveLength(2);
-    // 묶음마다 중앙값 선 하나.
     expect(
-      scene.marks.filter((m) => m.kind === "line" && !!m.brighten),
-    ).toHaveLength(2);
+      own.map((m) => m.fillSeries ?? m.fillPaint ?? m.strokePaint),
+    ).toEqual([0, "surface", "surface", 0]);
+    const [body, , box, dot] = own;
+    expect(box!.bbox.w).toBeLessThanOrEqual(body!.bbox.w * 0.2);
+    expect(dot!.bbox.w).toBeCloseTo(dot!.bbox.h, 1);
+    expect(dot!.bbox.w).toBeLessThan(box!.bbox.w);
+    expect(scene.marks.some((m) => m.kind === "line")).toBe(false);
   });
   for (const shape of ["both"] as const)
     it(`${shape} — 상자는 칠 위 대비색`, async () => {
@@ -46,13 +50,16 @@ describe("violin 안쪽 사분위 상자", () => {
       );
       const paths = scene.marks.filter(
         (m): m is PathMark =>
-          m.kind === "path" && !!m.brighten && !m.strokePaint,
+          m.kind === "path" &&
+          !!m.brighten &&
+          !m.strokePaint &&
+          m.strokeSeries === undefined,
       );
       // 묶음마다 분포 하나 + 상자 하나
       expect(paths).toHaveLength(4);
       const boxes = paths.filter((_, i) => i % 2 === 1);
-      expect(boxes.map((b) => b.fillPaint)).toEqual(["on-fill", "on-fill"]);
-      expect(paths[0]!.fillPaint).not.toBe("on-fill");
+      expect(boxes.map((b) => b.fillPaint)).toEqual(["surface", "surface"]);
+      expect(paths[0]!.fillPaint).not.toBe("surface");
     });
 
   it("violin 안 상자는 분포 폭의 일부다 — 넓으면 분포 모양을 가린다", async () => {
@@ -88,8 +95,16 @@ describe("violin 안쪽 사분위 상자", () => {
       CHART_DEFAULT_METRICS,
     );
     const medians = scene.marks.filter(
-      (m): m is LineMark => m.kind === "line" && m.width === 2.2,
+      (m): m is LineMark => m.kind === "line" && m.width === 2,
     );
-    expect(medians.map((m) => m.paint)).toEqual(["on-fill", "on-fill"]);
+    // (묶음마다 끝 선 둘 뒤에 중앙값 선.)
+    expect(medians.map((m) => m.paint)).toEqual([
+      "neutral",
+      "neutral",
+      "surface",
+      "accent",
+      "accent",
+      "surface",
+    ]);
   });
 });

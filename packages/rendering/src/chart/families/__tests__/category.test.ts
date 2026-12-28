@@ -17,7 +17,6 @@
  *   (10 − 3 × 3 = 1 — 덜 찬 묶음이 가장 오래된 쪽) · 둘째 [1, 4).
  */
 import { describe, expect, it } from "vitest";
-import { areaFillGradient } from "../../marks/area";
 import { approxTextWidth, r2 } from "../../scales";
 import {
   CHART_DEFAULT_METRICS,
@@ -72,10 +71,13 @@ const sceneOf = (
   rows?: ChartRow[],
   size = SIZE,
 ): ChartScene => {
-  // funnel 의 묶음 글자 배치를 본다 — 새 차트의 split 배치는 `adr352FunnelSplit.test.ts`.
+  // funnel 의 한 면 (area) · 묶음 글자 배치를 본다 — 새 차트의 겹친 모양은 `adr352ReferenceCategory`, split 배치는
+  //   `adr352FunnelSplit`.
   const s = sampled(
     type,
-    type === "funnel" ? { stageLabelPosition: "middle", ...patch } : patch,
+    type === "funnel"
+      ? { stageLabelPosition: "middle", shape: "area", ...patch }
+      : patch,
   );
   return categoryFamily.buildScene(
     s.props,
@@ -195,12 +197,14 @@ describe("ADR-306 G4 — category 모델 (손계산)", () => {
     const end = waterfallModel(ctxOf("waterfall", { endTotal: true }))!;
     expect(end.steps).toEqual(model.steps);
   });
-  it("lollipop — 큰 순서 · 0 포함 domain · 최댓값 강조", () => {
+  it("lollipop — 큰 순서 · 0 포함 domain · 강조는 고른 것만", () => {
     const model = lollipopModel(ctxOf("lollipop", { sort: "ascending" }))!;
     expect(model.items[0].value).toBe(14);
     expect(model.domain[0]).toBe(0);
     expect(model.domain[1]).toBeCloseTo(87.74, 10);
-    expect(model.items[model.hi].value).toBe(82);
+    expect(model.picked).toBeNull();
+    const max = lollipopModel(ctxOf("lollipop", { highlight: ["max"] }))!;
+    expect([...max.picked!].map((k) => max.items[k].value)).toEqual([82]);
   });
   it("segmented — 비중 합 1 · 0 이하는 0", () => {
     const model = segmentedModel(
@@ -221,7 +225,7 @@ describe("ADR-306 G4 — category 모델 (손계산)", () => {
     ]);
     expect(model.total).toBeCloseTo(100, 10);
   });
-  it("bump — group 형태 (ADR-312 — `dataMode` 로 고름) 는 값으로 순위 · 가장 많이 오른 계열 강조", () => {
+  it("bump — group 형태 (ADR-312 — `dataMode` 로 고름) 는 값으로 순위 · 저절로 강조하지 않는다", () => {
     const rows = [
       { m: "1", app: "A", v: 10 },
       { m: "1", app: "B", v: 30 },
@@ -242,7 +246,8 @@ describe("ADR-306 G4 — category 모델 (손계산)", () => {
       [1, 2],
       [2, 3],
     ]);
-    expect(model.lines.find((l) => l.hi)?.name).toBe("A");
+    expect(model.lines.some((l) => l.hi)).toBe(false);
+    expect(model.lines.map((l) => l.color)).toEqual([0, 1, 2]);
   });
   it("slope — 첫 · 끝 시점 · pair 형태 (ADR-312 — 항목 = `color` 는 형태와 무관)", () => {
     const group = slopeModel(ctxOf("slope"))!;
@@ -399,33 +404,18 @@ describe("ADR-306 G4 — 12 종 scene (표본 · 경계 입력)", () => {
   });
 });
 
-describe("family 막대 gradient (기본 막대와 같은 값 — 사용자 결정 2026-11-30)", () => {
-  const barPaths = (scene: ChartScene) =>
-    scene.marks.filter(
+describe("family 막대는 단색 (참조 waterfall · composed — 사용자 결정 2026-12-28)", () => {
+  it.each(["pareto", "waterfall"] as const)("%s", (type) => {
+    const bars = sceneOf(type).marks.filter(
       (m): m is Extract<Mark, { kind: "path" }> =>
-        m.kind === "path" && m.fillPaint !== undefined && m.bbox.h > 0,
+        m.kind === "path" && m.brighten !== undefined,
     );
-
-  it("pareto 막대는 바닥선 쪽이 옅다", () => {
-    const bars = barPaths(sceneOf("pareto"));
     expect(bars.length).toBeGreaterThan(0);
-    for (const b of bars)
-      expect(b.fillGradient).toEqual(
-        areaFillGradient(b.bbox, "vertical", r2(b.bbox.y + b.bbox.h)),
-      );
-  });
-
-  it("waterfall 막대는 출발 값 쪽이 옅다 — 오르는 단계 · 합계는 아래, 내리는 단계는 위", () => {
-    const bars = barPaths(sceneOf("waterfall"));
-    expect(bars.some((b) => b.fillPaint === "negative")).toBe(true);
-    for (const b of bars) {
-      const start =
-        b.fillPaint === "negative" ? b.bbox.y : r2(b.bbox.y + b.bbox.h);
-      const expected = areaFillGradient(b.bbox, "vertical", start);
-      expect(b.fillGradient!.stops).toEqual(expected.stops);
-      expect(b.fillGradient!.y1).toBeCloseTo(expected.y1, 1);
-      expect(b.fillGradient!.y2).toBeCloseTo(expected.y2, 1);
-    }
+    expect(bars.every((b) => b.fillGradient === undefined)).toBe(true);
+    // (칠하는 불투명도 = 1 — 계열 색 path 의 기본은 0.85 다.)
+    expect(
+      bars.every((b) => b.fillPaint !== undefined || b.fillOpacity === 1),
+    ).toBe(true);
   });
 });
 
@@ -435,18 +425,17 @@ describe("sparkline · funnel gradient (family gradient — 사용자 결정 202
       (m): m is Extract<Mark, { kind: "path" }> => m.kind === "path",
     );
 
-  it("sparkline 면 — 바닥 0 → 꼭대기 0.35 로 사라지는 단색 (ADR-352) · 빗금은 고른 때 · 선 3 (선 모양은 2)", () => {
+  it("sparkline 면 — 바닥 0 → 꼭대기 0.35 로 사라지는 단색 (ADR-352) · 빗금은 고른 때 · 선 1.5", () => {
     const all = paths(sceneOf("sparkline", { shape: "area" }));
-    const area = all.find((m) => m.fillPaint === "accent")!;
-    expect(area.fillOpacity).toBeUndefined();
+    const area = all.find((m) => m.fillSeries === 0)!;
     expect(area.fillGradient?.stops).toEqual([
       { offset: 0, opacity: 0 },
       { offset: 1, opacity: 0.35 },
     ]);
     expect(area.fillPattern).toBeUndefined();
-    expect(all.find((m) => m.strokePaint === "accent")!.strokeWidth).toBe(3);
+    expect(all.find((m) => m.strokeSeries === 0)!.strokeWidth).toBe(1.5);
     const line = paths(sceneOf("sparkline", { shape: "line" }));
-    expect(line.find((m) => m.strokePaint === "accent")!.strokeWidth).toBe(2);
+    expect(line.find((m) => m.strokeSeries === 0)!.strokeWidth).toBe(1.5);
     expect(line.some((m) => m.fillPattern)).toBe(false);
     const striped = paths(
       sceneOf("sparkline", { shape: "area", fillPattern: "stripes" }),
@@ -458,13 +447,13 @@ describe("sparkline · funnel gradient (family gradient — 사용자 결정 202
     // 바닥이 아래 (y1 > y2).
     expect(area.fillGradient!.y1).toBeGreaterThan(area.fillGradient!.y2);
     const bars = paths(sceneOf("sparkline", { shape: "bar" })).filter(
-      (m) => m.fillPaint !== undefined,
+      (m) => m.fillSeries !== undefined,
     );
     expect(bars.length).toBeGreaterThan(0);
     for (const b of bars) expect(b.fillGradient).toBeDefined();
   });
 
-  it("funnel Bar = Area 를 세로로 돌린 역삼각형 — 단계 조각 4 (이음 없음) · 팔레트 첫 색 · 세로 흐름 gradient · 경계선 가로 · curve 그대로 (사용자 2026-12-01)", () => {
+  it("funnel Bar = Area 를 세로로 돌린 역삼각형 — 단계 조각 4 (이음 없음) · 팔레트 첫 색 · 세로 흐름 gradient · 단계 사이 틈 · curve 그대로 (사용자 2026-12-01)", () => {
     const bar = sceneOf("funnel", { funnelOrientation: "vertical" });
     const pieces = paths(bar);
     expect(pieces).toHaveLength(4);
@@ -483,12 +472,12 @@ describe("sparkline · funnel gradient (family gradient — 사용자 결정 202
     // 위 단계가 넓다 (역삼각형).
     expect(pieces[0].bbox.w).toBeGreaterThan(pieces[3].bbox.w);
     expect(pieces[0].bbox.y).toBeLessThan(pieces[3].bbox.y);
-    const grid = bar.marks.filter(
-      (m): m is Extract<Mark, { kind: "line" }> =>
-        m.kind === "line" && m.role === "grid",
-    );
-    expect(grid).toHaveLength(3);
-    for (const g of grid) expect(g.y1).toBe(g.y2);
+    // 실선 경계는 선이 아니라 빈 틈이다.
+    expect(bar.marks.some((m) => m.kind === "line")).toBe(false);
+    for (let k = 1; k < pieces.length; k++)
+      expect(
+        pieces[k].bbox.y - (pieces[k - 1].bbox.y + pieces[k - 1].bbox.h),
+      ).toBeCloseTo(4, 1);
     expect(pieces[0].d).toMatch(/ C /);
     expect(
       paths(
@@ -541,8 +530,8 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
       );
       const pieces = fills(scene);
       expect(pieces.length).toBe(shape === "layered" ? 12 : 4);
-      // 가로 — gradient 가 왼쪽 → 오른쪽.
-      expect(pieces[0].fillGradient!.y1).toBe(pieces[0].fillGradient!.y2);
+      // 가로 — 단계가 왼쪽 → 오른쪽.
+      expect(pieces[1].bbox.x).toBeGreaterThan(pieces[0].bbox.x);
     },
   );
   it("방향 없이 저장된 그전 막대 깔때기 (모양 값 없음) 는 세로", () => {
@@ -631,11 +620,15 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
     // 줄 간격 = 글자 1.25, 전환율은 마지막 이름 줄 아래 (글자 1.4).
     const ys = middle.names.map((t) => t.y);
     for (let k = 1; k < ys.length; k++)
-      expect(ys[k] - ys[k - 1]).toBeCloseTo(13.75, 1);
-    expect(middle.rate.y - ys[ys.length - 1]).toBeCloseTo(15.4, 1);
+      expect(ys[k] - ys[k - 1]).toBeCloseTo(
+        CHART_DEFAULT_METRICS.fontSize * 1.25,
+        1,
+      );
+    const gap = CHART_DEFAULT_METRICS.fontSize * 1.4;
+    expect(middle.rate.y - ys[ys.length - 1]).toBeCloseTo(gap, 1);
     // bottom — 마지막 이름 줄이 한 줄일 때의 자리 (전환율 줄 위), 첫 줄이 위로 올라간다.
     const bottom = read("bottom");
-    expect(bottom.rate.y - bottom.names.at(-1)!.y).toBeCloseTo(15.4, 1);
+    expect(bottom.rate.y - bottom.names.at(-1)!.y).toBeCloseTo(gap, 1);
     expect(bottom.rate.y).toBeCloseTo(360 - 12 - 10, 0);
     expect(bottom.names[0].y).toBeGreaterThan(middle.names[0].y);
   });
@@ -661,15 +654,13 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
       sceneOf("funnel", { funnelOrientation: "vertical", shape: "layered" }),
     );
     expect(pieces).toHaveLength(12);
-    expect(new Set(pieces.map((p) => p.fillSeries))).toEqual(
-      new Set([0, 1, 2]),
-    );
+    expect(new Set(pieces.map((p) => p.fillSeries))).toEqual(new Set([0]));
     // 안쪽 층은 같은 단계의 바깥 층보다 좁다 (세로 — 단면은 가로 폭).
     expect(pieces[4].bbox.w).toBeLessThan(pieces[0].bbox.w);
-    expect(pieces[4].fillGradient!.x1).toBe(pieces[4].fillGradient!.x2);
+    expect(pieces[4].bbox.y).toBe(pieces[0].bbox.y);
   });
 
-  it("열마다 면 조각 하나 · 같은 가로 gradient (1 → 80 % 0.5) · 열 경계 세로선 2px", () => {
+  it("열마다 면 조각 하나 · 같은 가로 gradient (1 → 80 % 0.5) · 열 사이 틈, 점선 경계는 세로선 2px", () => {
     const scene = sceneOf("funnel");
     const pieces = fills(scene);
     expect(pieces).toHaveLength(SAMPLE.length);
@@ -678,8 +669,11 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
       expect(p.fillSeries).toBe(0);
       // 모든 조각이 깔때기 전체 상자의 gradient 를 쓴다 — 한 면으로 이어 보인다.
       expect(p.fillGradient).toEqual(pieces[0].fillGradient);
-      expect(p.bbox.x).toBeCloseTo(scene.plot.x + colW * i, 1);
-      expect(p.bbox.w).toBeCloseTo(colW, 1);
+      // (안쪽 경계마다 틈 4 의 반씩.)
+      const start = i > 0 ? 2 : 0;
+      const end = i < SAMPLE.length - 1 ? 2 : 0;
+      expect(p.bbox.x).toBeCloseTo(scene.plot.x + colW * i + start, 1);
+      expect(p.bbox.w).toBeCloseTo(colW - start - end, 1);
     });
     const g = pieces[0].fillGradient!;
     expect(g.y1).toBe(g.y2);
@@ -688,7 +682,7 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
       { offset: 0, opacity: 1 },
       { offset: 0.8, opacity: 0.5 },
     ]);
-    const dividers = scene.marks.filter(
+    const dividers = sceneOf("funnel", { gridLine: "dashed" }).marks.filter(
       (m) => m.kind === "line" && m.role === "grid",
     );
     expect(dividers).toHaveLength(SAMPLE.length - 1);
@@ -771,15 +765,15 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
     expect(curveOf("linear")).not.toMatch(/ C /);
     expect(curveOf("linear").match(/ L /g)).toHaveLength(3);
     expect(curveOf("step").match(/ L /g)).toHaveLength(7);
-    // variant layered → shape layered: 높이 1 · ¾ · ½ 셋, 팔레트 첫 세 색, 같은 열 조각이 같이 밝아진다.
+    // variant layered → shape layered: 높이가 조금씩 낮은 셋, 한 색 (참조 funnel), 같은 열 조각이 같이 밝아진다.
     const layered = fills(sceneOf("funnel", { shape: "layered" }));
     expect(layered).toHaveLength(SAMPLE.length * 3);
-    expect([...new Set(layered.map((p) => p.fillSeries))]).toEqual([0, 1, 2]);
+    expect([...new Set(layered.map((p) => p.fillSeries))]).toEqual([0]);
     const firstCol = layered.filter(
       (p) => p.brighten?.[0] === layered[0].brighten?.[0],
     );
     expect(firstCol.map((p) => r2(p.bbox.h / layered[0].bbox.h))).toEqual([
-      1, 0.75, 0.5,
+      1, 0.94, 0.86,
     ]);
     // 경계선 → gridLine · 값 글자 → showValueLabels.
     const grid = (s: ChartScene) =>
@@ -815,10 +809,13 @@ describe("funnel 기본 = reaviz FunnelChart (가로 깔때기 — 사용자 결
     const texts = scene.marks.filter(
       (m): m is Extract<Mark, { kind: "text" }> => m.kind === "text",
     );
-    // 첫 열 — 가운데 근처 이름 · 값은 가장 안쪽 층 (½) 안.
-    expect(texts.find((t) => t.text === "Visit")?.inkOn).toBe(2);
-    for (const t of texts)
-      if (t.inkOn !== undefined) expect([0, 1, 2]).toContain(t.inkOn);
+    // 첫 열 — 가운데 근처 이름 · 값은 가장 안쪽 층 안 (세 층이 겹친 진하기).
+    expect(texts.find((t) => t.text === "Visit")).toMatchObject({
+      inkOn: 0,
+      inkAlpha: 0.93,
+    });
+    // 얇은 마지막 단계의 큰 값은 칠 밖으로 나간다.
+    expect(texts.find((t) => t.text === "760")?.inkOn).toBeUndefined();
   });
 
   it("Bar 도 Area 처럼 showValueLabels 를 읽는다 — 끄면 두 배 값 글자가 없다", () => {
@@ -915,7 +912,7 @@ describe("reaviz 프로퍼티 — sparkline (SparklineChart · AreaSparklineChar
     expect(getChartDescriptor("sparkline").defaults.curve).toBeUndefined();
     expect(getChartDescriptor("sparkline").initial?.curve).toBe("monotone");
     const line = (s: ChartScene) =>
-      paths(s).find((m) => m.strokePaint === "accent")!.d;
+      paths(s).find((m) => m.strokeSeries === 0)!.d;
     expect(line(sceneOf("sparkline"))).toMatch(/ C /);
     expect(line(sceneOf("sparkline", { curve: "linear" }))).not.toMatch(/ C /);
     expect(line(sceneOf("sparkline", { curve: "step" }))).not.toBe(
@@ -927,7 +924,7 @@ describe("reaviz 프로퍼티 — sparkline (SparklineChart · AreaSparklineChar
       sceneOf("sparkline", { fillPattern: "stripes", glow: true }),
     );
     expect(area.find((m) => m.fillGradient)!.fillPattern).toBe("stripes");
-    expect(area.find((m) => m.strokePaint === "accent")!.glow).toBe(true);
+    expect(area.find((m) => m.strokeSeries === 0)!.glow).toBe(true);
     const bars = paths(
       sceneOf("sparkline", {
         shape: "bar",

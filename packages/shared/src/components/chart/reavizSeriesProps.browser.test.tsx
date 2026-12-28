@@ -637,6 +637,24 @@ it.each([
     ).toBe(true);
 });
 
+it("막대 D3b — 막대 안에 걸친 목표선이 막대 위에 그려진다", async () => {
+  const host = mount({ chartType: "bar" as const, goalField: "goal" }, [
+    { category: "Mon", value: 30, goal: 24 },
+  ]);
+  await vi.waitFor(() =>
+    expect(host.querySelectorAll("path.recharts-rectangle")).toHaveLength(1),
+  );
+  const bar = host.querySelector("path.recharts-rectangle")!;
+  await vi.waitFor(() => {
+    const line = host.querySelector(
+      '[data-chart-decoration] line[stroke-width="2"]',
+    )!;
+    expect(
+      bar.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
 it("막대 D3b — 툴팁에 시리즈 줄마다 목표 줄", async () => {
   const goalRows: ChartRow[] = [
     { category: "Mon", value: 12, goal: 20, series: "A" },

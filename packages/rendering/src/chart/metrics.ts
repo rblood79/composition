@@ -96,11 +96,11 @@ export const CHART_DEFAULT_SERIES_COUNT = CHART_CATEGORICAL_COUNT;
 
 export const CHART_DEFAULT_METRICS: ChartMetrics = {
   padding: 12,
-  fontSize: 11,
+  fontSize: 12,
   legendFontSize: 12,
   strokeWidth: 2,
   lineWidth: 3,
-  gridDash: [2, 5],
+  gridDash: [4, 4],
   tickSize: 5,
   axisOpacity: 0.5,
   pointRadius: 4,
@@ -115,6 +115,16 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
   // 가리킴 강조 (`hoverStyle: spotlight`) — rule `chart.spotlight` 와 같은 값 (참조 실측: 선 0.3 · 면 0.6 · 막대 0.3 ·
   //   조각 0.4, 가리킨 점 반지름 5 + 둘레 13 · 0.3, 전환 120ms, 산점도의 나머지 점 0.5 · 흐림 2px · 가리킨 표식 1.35 배).
   spotlight: {
+    restMark: 0.3,
+    restCell: 0.4,
+    restPin: 0.35,
+    restRank: 0.18,
+    restTrail: 0.25,
+    restSpark: 0.5,
+    restFlow: 0.2,
+    restRoute: 0.25,
+    restContour: 0.5,
+    restRegion: 0.47,
     line: 0.3,
     area: 0.6,
     bar: 0.3,
@@ -131,6 +141,12 @@ export const CHART_DEFAULT_METRICS: ChartMetrics = {
     point: 0.5,
     pointBlur: 2,
     pointScale: 1.35,
+    shapeScale: 1.05,
+    shapeStroke: 3,
+    shapeGlow: 12,
+    shapeFill: 0.35,
+    ringScale: 1.03,
+    cellScale: 1.3,
   },
   seriesCount: CHART_DEFAULT_SERIES_COUNT,
   ...CHART_BUDGET_DEFAULTS,

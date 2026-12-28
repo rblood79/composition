@@ -495,6 +495,8 @@ describe("ADR-306 G2 ① — category · distribution · matrix family: 소비�
       ...props,
       ...getChartDescriptor(chartType).defaults,
       ...familyOf(chartType).sampleProps(chartType),
+      // (histogram 의 값 글자는 분위선 · 기준선의 이름표다 — 표본은 선 없이 시작한다.)
+      ...(chartType === "histogram" ? { percentiles: ["95"] } : {}),
       chartType,
       gridLine: "dashed",
     } as ChartProps;
@@ -891,9 +893,15 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
       "sparkline",
       "calendar",
       "heatmap",
+      // 2026-12-28 — 나머지 종류의 강조 (`CHART_EMPHASIS`).
+      "treemap",
+      "histogram",
+      "waterfall",
+      "map",
     ])
       expect(shown({ chartType }).has("hoverStyle")).toBe(true);
-    for (const chartType of ["treemap", "gauge", "sankey"])
+    // 강조가 없는 종류 · 늘 강조하는 종류는 고를 것이 없다.
+    for (const chartType of ["gauge", "sankey", "hexbin", "globe"])
       expect(shown({ chartType }).has("hoverStyle")).toBe(false);
     for (const chartType of ["line", "area", "bar"]) {
       expect(shown({ chartType }).has("tooltipPlacement")).toBe(true);

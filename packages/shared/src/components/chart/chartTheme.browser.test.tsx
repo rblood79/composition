@@ -1,7 +1,8 @@
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import {
   createChartInitialProps,
+  loadChartFamily,
   resolveToken,
   type TokenRef,
   type SizeSpec,
@@ -18,6 +19,8 @@ import "../styles/generated/Chart.css";
 
 let host: HTMLDivElement;
 let root: Root;
+// (새 radar 의 고리 값 글자 — Canvas 는 받은 뒤에 그린다.)
+beforeAll(() => loadChartFamily("art"));
 afterEach(() => {
   root?.unmount();
   host?.remove();

@@ -20,7 +20,6 @@
  * - heatmap 단계: 비율 0 → 1 · 0.5 → 3 · 1 → 4, 같은 칸 두 행은 합산.
  */
 import { describe, expect, it } from "vitest";
-import { areaFillGradient } from "../../marks/area";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -193,18 +192,21 @@ describe("ADR-306 G4 — distribution 모델 (손계산)", () => {
     expect(edged.bins.map((b) => b.counts[0])).toEqual([2, 1, 2]);
     expect(pastShare(edged.bins[1], 400, false)).toBeCloseTo(0.4, 9);
     expect(pastShare(edged.bins[2], 400, false)).toBe(1);
-    // 기준이 걸친 구간은 두 색 (중립 + accent), 넘은 구간은 accent 하나.
+    // 기준이 걸친 구간은 두 색 (계열 색 + accent), 넘은 구간은 accent 하나.
     const scene = sceneOf(
       "histogram",
       { edges: [0, 250, 500, 750], threshold: 400 },
       rows,
     );
     const fills = scene.marks.filter(
-      (mk) => mk.kind === "path" && mk.fillPaint !== undefined,
-    );
-    expect(fills.map((mk) => (mk as { fillPaint?: string }).fillPaint)).toEqual(
-      ["neutral", "neutral", "accent", "accent"],
-    );
+      (mk) => mk.kind === "path" && mk.brighten,
+    ) as Extract<Mark, { kind: "path" }>[];
+    expect(fills.map((mk) => mk.fillPaint ?? mk.fillSeries)).toEqual([
+      0,
+      0,
+      "accent",
+      "accent",
+    ]);
   });
 
   it("histogram 사전 집계 — 빈 구간 채움 · 구간 안 어림 분위", () => {
@@ -436,8 +438,8 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     expect(v.fillGradient!.x1).toBe(v.fillGradient!.x2);
     expect(v.fillGradient!.y1).toBe(v.bbox.y);
     expect(v.fillGradient!.y2).toBeCloseTo(v.bbox.y + v.bbox.h, 1);
-    // SIZE 높이 − 위아래 여백 12 − 글자 줄 (11 + 10) 둘.
-    expect(v.bbox.h).toBeCloseTo(SIZE.height - 24 - 42, 1);
+    // SIZE 높이 − 위아래 여백 12 − 글자 줄 (12 + 10) 둘.
+    expect(v.bbox.h).toBeCloseTo(SIZE.height - 24 - 44, 1);
     // 그전 견본 4 칸 (rect) 은 없다.
     expect(side.scene.marks.filter((m) => m.kind === "rect")).toHaveLength(0);
     // 글자 — 위 = 최댓값, 아래 = 최솟값 (그전 High · Low).
@@ -448,7 +450,7 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     const [h] = above.bands;
     const [lo, hi] = [...above.labels].sort((a, b) => a.x - b.x);
     expect([lo.text, hi.text]).toEqual(["3", "40"]);
-    expect(h.bbox.h).toBe(11);
+    expect(h.bbox.h).toBe(12);
     expect(h.fillGradient!.y1).toBe(h.fillGradient!.y2);
     expect(h.fillGradient!.x1).toBeCloseTo(h.bbox.x + h.bbox.w, 1);
     expect(h.fillGradient!.x2).toBe(h.bbox.x);
@@ -546,8 +548,10 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
         (m): m is Extract<Mark, { kind: "path" }> =>
           m.kind === "path" && m.role === "axis",
       )?.bbox;
-    const first = scene.targets![0].rect!;
-    expect(outlined(scene)).toMatchObject({ x: first.x - 1, y: first.y - 1 });
+    expect(outlined(scene)).toBeUndefined();
+    const top = sceneOf("heatmap", { ...patch, highlight: ["max"] }, rows);
+    const first = top.targets![0].rect!;
+    expect(outlined(top)).toMatchObject({ x: first.x - 1, y: first.y - 1 });
     const chosen = sceneOf("heatmap", { ...patch, highlight: ["b|s"] }, rows);
     const point = chosen.targets![2].rect!;
     expect(outlined(chosen)).toMatchObject({ x: point.x - 1, y: point.y - 1 });
@@ -561,7 +565,13 @@ describe("ADR-306 G4 — matrix 모델 (손계산)", () => {
     const show = (last: number | null) =>
       sceneOf(
         "heatmap",
-        { dimension: "x", rowField: "y", metric: "v", showLegend: false },
+        {
+          dimension: "x",
+          rowField: "y",
+          metric: "v",
+          showLegend: false,
+          highlight: ["max"],
+        },
         [
           { x: "a", y: "r", v: 1 },
           { x: "b", y: "s", v: 2 },
@@ -709,10 +719,12 @@ describe("ADR-306 G4 — 8 종 scene (표본 · 경계 입력)", () => {
       scene.marks
         .filter((m) => m.kind === "text")
         .map((m) => m.kind === "text" && m.text);
-    const candle = sceneOf("candlestick", {}, undefined, small);
+    // 저장된 차트 — 거래량은 이름이 같은 열로 읽히고 이동평균은 적은 값.
+    const averaged = { movingAverages: ["5", "20"] };
+    const candle = sceneOf("candlestick", averaged, undefined, small);
     expect(candle.marks.some((m) => m.kind === "rect")).toBe(false);
     expect(texts(candle).some((t) => /^MA/.test(String(t)))).toBe(false);
-    const big = sceneOf("candlestick");
+    const big = sceneOf("candlestick", { ...averaged, volumeField: "volume" });
     expect(big.marks.some((m) => m.kind === "rect")).toBe(true);
     expect(texts(big).some((t) => /^MA5/.test(String(t)))).toBe(true);
     const tickTexts = (scene: ChartScene) =>
@@ -817,8 +829,8 @@ describe("ADR-306 G4 — 8 종 scene (표본 · 경계 입력)", () => {
   });
 });
 
-describe("histogram 막대 gradient (기본 막대와 같은 값 — 사용자 결정 2026-11-30)", () => {
-  it("구간 막대 (기준값에서 나뉜 두 조각 포함) 는 바닥선 쪽이 옅다", () => {
+describe("histogram 막대 단색 (참조 전수 맞춤 2026-12-28 — 그전 기본 막대의 gradient)", () => {
+  it("구간 막대는 한 계열 색이고 명암이 없다", () => {
     const bars = sceneOf("histogram").marks.filter(
       (m): m is Extract<Mark, { kind: "path" }> =>
         m.kind === "path" &&
@@ -827,13 +839,8 @@ describe("histogram 막대 gradient (기본 막대와 같은 값 — 사용자 �
     );
     expect(bars.length).toBeGreaterThan(0);
     for (const b of bars) {
-      expect(b.fillGradient).toBeDefined();
-      const expected = areaFillGradient(
-        b.bbox,
-        "vertical",
-        b.bbox.y + b.bbox.h,
-      );
-      expect(b.fillGradient!.stops).toEqual(expected.stops);
+      expect(b.fillGradient).toBeUndefined();
+      expect([b.fillSeries, b.fillOpacity]).toEqual([0, 1]);
     }
   });
 });

@@ -132,5 +132,36 @@
     width: 6px;
   }
 
+  .react-aria-Gantt :is([data-gantt-bar], [data-gantt-outside-label], [data-gantt-row-key], [data-gantt-baseline], [data-gantt-link]) {
+    transition: opacity 120ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .react-aria-Gantt :is([data-gantt-bar], [data-gantt-outside-label], [data-gantt-row-key], [data-gantt-baseline], [data-gantt-link]) {
+      transition: none;
+    }
+  }
+
+  .react-aria-Gantt [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar="summary"]:hover)) [data-gantt-bar]:not([data-gantt-lit], [data-gantt-bar="summary"]:hover) {
+    opacity: 0.3;
+  }
+
+  .react-aria-Gantt [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar="summary"]:hover)) [data-gantt-bar]:not([data-gantt-lit]) + [data-gantt-outside-label] {
+    opacity: 0.3;
+  }
+
+  .react-aria-Gantt [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar="summary"]:hover)) .react-aria-Row:not(:has([data-gantt-bar][data-gantt-lit], [data-gantt-bar="summary"]:hover)) :is([data-gantt-row-key], [data-gantt-baseline]) {
+    opacity: 0.3;
+  }
+
+  .react-aria-Gantt [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar="summary"]:hover)) [data-gantt-link]:not([data-gantt-lit]) {
+    opacity: 0.18;
+  }
+
+  .react-aria-Gantt [data-gantt-body]:not([data-gantt-dragging]) [data-gantt-link][data-gantt-lit] {
+    color: var(--fg-muted);
+    --gantt-link: calc(var(--border-width-thin) * 1.5);
+  }
+
 
 } /* @layer components */

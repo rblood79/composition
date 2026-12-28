@@ -127,10 +127,12 @@ describe("sankey — reaviz SankeyLink opacity · Sankey nodeSort", () => {
     (s.marks as PathMark[])
       .filter((m) => m.kind === "path" && m.fillGradient?.stops.length === 2)
       .map((m) => m.fillGradient!.stops[0].opacity);
-  it("linkOpacity — 흐름 칠 (기본 32 % · 강조 +23)", () => {
+  it("linkOpacity — 흐름 칠 (기본 32 % · 고른 노드에 닿는 흐름 +23)", () => {
     const base = linkStops(family("sankey"));
-    expect(new Set(base)).toEqual(new Set([0.32, 0.55]));
-    const half = linkStops(family("sankey", { linkOpacity: 50 }));
+    expect(new Set(base)).toEqual(new Set([0.32]));
+    const half = linkStops(
+      family("sankey", { linkOpacity: 50, highlight: "max" }),
+    );
     expect(new Set(half)).toEqual(new Set([0.5, 0.73]));
   });
   it("nodeSort — input 은 입력 순서 고정 · value 는 큰 값부터 · auto 는 위치 순 (d3-sankey)", () => {
@@ -183,7 +185,7 @@ describe("sankey — reaviz SankeyLink opacity · Sankey nodeSort", () => {
 
 describe("treemap — reaviz TreeMap paddingTop · paddingOuter", () => {
   const leaves = (s: ChartScene) =>
-    s.marks.filter((m) => m.kind === "rect") as RectMark[];
+    (s.marks as PathMark[]).filter((m) => m.brighten).map((m) => m.bbox);
   it("tilePaddingOuter — 묶음 안 칸이 네 변에서 여백만큼 안쪽", () => {
     // 기본 5 (reaviz `TreeMap` `paddingOuter`, 2026-12-01) — 0 과 비교한다.
     const base = leaves(family("treemap", { tilePaddingOuter: 0 }));

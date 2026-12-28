@@ -206,14 +206,27 @@ export function applySceneSelection(
     ]),
   );
   let changed = false;
-  const marks = scene.marks.map((mark) => {
+  /** `own` = 표식에 단위가 없을 때의 대상 (`lift` — 그 대상의 표식이다). */
+  const painted = (mark: Mark, own?: string): Mark => {
     const ids =
       mark.selectTargets ?? (mark.kind === "text" ? undefined : mark.brighten);
-    const keys = mark.selectKeys ?? ids?.map((id) => keyOf.get(id));
-    if (!keys) return mark;
+    const keys =
+      mark.selectKeys ??
+      (ids ?? (own === undefined ? undefined : [own]))?.map((id) =>
+        keyOf.get(id),
+      );
+    if (!keys || (own !== undefined && keys.every((key) => key === undefined)))
+      return mark;
     if (keys.some((key) => key !== undefined && selected.has(key))) return mark;
     changed = true;
     return neutralMark(mark);
-  });
-  return changed ? { ...scene, marks } : scene;
+  };
+  const marks = scene.marks.map((mark) => painted(mark));
+  // 가리킨 대상 위에 다시 그리는 표식 (`lift`) 도 선택 밖이면 neutral — 가리킬 때만 제 색이 되지 않는다.
+  const targets = scene.targets?.map((target) =>
+    target.lift
+      ? { ...target, lift: target.lift.map((mark) => painted(mark, target.id)) }
+      : target,
+  );
+  return changed ? { ...scene, marks, ...(targets ? { targets } : {}) } : scene;
 }

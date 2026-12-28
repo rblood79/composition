@@ -519,9 +519,11 @@ describe("ADR-327 2-d — hidden legend items", () => {
       budgetOverflow: "window",
       showLegend: false,
     });
+    // 글자 11px 의 최소 칸 폭에서 창이 집계한다.
+    const metrics = { ...CHART_DEFAULT_METRICS, fontSize: 11 };
     const view = {
       size: SIZE,
-      metrics: CHART_DEFAULT_METRICS,
+      metrics,
       windowStart: 0,
       windowEnd: 86,
     };
@@ -529,7 +531,7 @@ describe("ADR-327 2-d — hidden legend items", () => {
       const props = { ...bars, defaultHiddenSeries: hidden };
       const labels = resolveChartModel(many, props, view).visible.categories;
       const drawn = paints(
-        computeChartScene(props, many, SIZE, CHART_DEFAULT_METRICS, {
+        computeChartScene(props, many, SIZE, metrics, {
           windowStart: 0,
           windowEnd: 86,
         }).marks,

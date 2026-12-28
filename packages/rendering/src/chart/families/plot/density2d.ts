@@ -49,6 +49,8 @@ const COARSE = 1.5;
 /** 가운데 (모든 단계가 겹친 곳) 의 진하기. */
 const TOP_OPACITY = 0.62;
 const DOT_RADIUS = 2;
+/** 점의 불투명도 (참조 `density-default`). */
+const DOT_OPACITY = 0.7;
 
 interface Sample {
   row: number;
@@ -303,6 +305,7 @@ export function density2dScene(given: CategoryContext) {
         ...(cut ? { clip: plot } : {}),
         // (점을 가리키면 등고면은 물러난다.)
         focus: dots ? [] : [id],
+        rest: "restContour",
         ...unit,
       });
     }
@@ -363,7 +366,7 @@ export function density2dScene(given: CategoryContext) {
             h: radius * 2,
           },
           fillSeries: group.series,
-          fillOpacity: 1,
+          fillOpacity: DOT_OPACITY,
         });
       else union.set(group.series, [...(union.get(group.series) ?? []), d]);
       const name = label === null ? "" : readLabel(rows[row]!, label);
@@ -389,7 +392,7 @@ export function density2dScene(given: CategoryContext) {
         bbox: plot,
         focus: [],
         fillSeries: series,
-        fillOpacity: 1,
+        fillOpacity: DOT_OPACITY,
       });
   }
   return sceneOf(ctx, { marks, axes, legend: placed.legend, targets });

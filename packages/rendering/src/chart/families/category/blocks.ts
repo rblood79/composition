@@ -26,12 +26,7 @@ import type {
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
 import { fitDomain, niceDomain, ticksFor } from "../niceScale";
 import { polygonPathOf } from "../shapes";
-import {
-  barRangeLine,
-  barRectPath,
-  chartBarOptions,
-  stackedBarGradient,
-} from "../../marks/bar";
+import { barRangeLine, barRectPath, chartBarOptions } from "../../marks/bar";
 import {
   categoryLabels,
   familyBarStyle,
@@ -41,6 +36,7 @@ import {
   noDataScene,
   sceneOf,
   seriesLegend,
+  stayFor,
   tickColumnWidth,
   truncated,
   valueAxisY,
@@ -48,6 +44,7 @@ import {
   type FamilyLegendItem,
 } from "./common";
 import { chartHiddenSet } from "../../hiddenSeries";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { seriesIdentity } from "../../presentation";
 import { pct } from "./bars";
 import { chartSeriesLookup, chartSeriesItems } from "../../seriesItems";
@@ -182,8 +179,8 @@ export function marimekkoScene(ctx: CategoryContext) {
     outer.y +
     outer.h -
     (fontSize * (legend?.position === "bottom" ? 2.3 : 2.6) + 6);
-  // 열 사이 틈 10px · 칸 칠 = 누적 막대 gradient · 칸 위 값 끝 선 3px (reaviz `MarimekkoBarSeries` 기본 —
-  //   2026-12-01 기본 그리기 대조. 그전 ztd 틈 3px · 칸 사이 1px · 단색). 끝 선은 `rangeLines` 로 끈다.
+  // 칸 = 단색 면 + 같은 색의 얇은 테두리 (참조 marimekko — 2026-12-28). 열 사이 10px · 칸 위 값 끝 선 3px 은
+  //   값이 없을 때의 reaviz 기본이고, 새 차트는 열 사이 2 · 끝 선 없음으로 시작한다 (`authoring.ts`).
   //   3단계 D3c — 열 사이 = `barGap` (reaviz `MarimekkoBarSeries` `padding` — px), 칸 모서리 · 빗금 · 번짐 · 배경 막대
   //   (`familyBarStyle`), 끝 선 두께 · 자리 (`rangeLineWidth` · `rangeLinePosition`). 값이 없으면 그전 그림.
   const style = familyBarStyle(ctx.props, ctx.metrics);
@@ -222,22 +219,29 @@ export function marimekkoScene(ctx: CategoryContext) {
       const yb = y(ys + share);
       ys += share;
       if (share <= 0) return;
-      const h = Math.max(0, ya - yb);
+      // (맨 아래 칸이 아니면 아래 칸과 사이를 비운다.)
+      const tall = Math.max(0, ya - yb);
+      const h =
+        tall - (ya < bottom - 0.5 ? Math.min(MARIMEKKO_CELL_GAP, tall / 2) : 0);
       const box = { x: r2(x0), y: r2(yb), w: r2(w), h: r2(h) };
+      const color = colorOf(si);
       marks.push({
-        kind: "rect",
+        kind: "path",
         brighten: [`seg-${ci}-${si}`],
-        ...box,
-        seriesIndex: colorOf(si),
-        fillGradient: stackedBarGradient(box, "vertical", r2(ya)),
-        ...(style.radius > 0 ? { radius: style.corners } : {}),
+        d: barRectPath(box.x, box.y, box.w, box.h, style.corners),
+        bbox: box,
+        fillSeries: color,
+        fillOpacity: MARIMEKKO_FILL,
+        strokeSeries: color,
+        strokeOpacity: MARIMEKKO_EDGE,
+        strokeWidth: 1,
         ...style.effects,
       });
       if (rangeLines) {
         const line = barRangeLine(
           box,
           "vertical",
-          r2(ya),
+          r2(yb + h),
           rangeWidth,
           bar.rangeLinePosition,
         );
@@ -247,7 +251,7 @@ export function marimekkoScene(ctx: CategoryContext) {
           bbox: box,
           // (ADR-327 Phase 2-e — 값 끝 선은 그 칸의 것.)
           ...markSelectTargets(ctx.props, [`seg-${ci}-${si}`]),
-          strokeSeries: colorOf(si),
+          strokeSeries: color,
           strokeWidth: line.width,
           strokeCap: "butt",
         });
@@ -267,7 +271,11 @@ export function marimekkoScene(ctx: CategoryContext) {
           anchor: "start",
           baseline: "middle",
           role: "value",
-          inkOn: colorOf(si),
+          weight: 600,
+          inkOn: color,
+          inkAlpha: MARIMEKKO_FILL,
+          // (범례 · 다른 계열의 칸을 가리키면 칸과 같이 흐려진다.)
+          colorKey: color,
         });
       targets.push({
         // 둥근 칸은 히트도 그린 모양 (waffle 과 같다 — 모서리 밖은 이웃 칸 · 바탕).
@@ -289,7 +297,7 @@ export function marimekkoScene(ctx: CategoryContext) {
         rows: model.rows[ci][si],
         title: `${col} · ${model.names[si]}`,
         entries: [
-          { label: "Share in column", text: pct(share), series: colorOf(si) },
+          { label: "Share in column", text: pct(share), series: color },
           { label: "Value", text: input.formatValue(v) },
           { label: "Column share", text: pct(colShare) },
         ],
@@ -317,6 +325,7 @@ export function marimekkoScene(ctx: CategoryContext) {
         anchor: "middle",
         baseline: "middle",
         role: "legend",
+        weight: 500,
       },
       {
         kind: "text",
@@ -355,6 +364,10 @@ export function marimekkoScene(ctx: CategoryContext) {
 
 /** 열 사이 틈 (reaviz `MarimekkoBarSeries` `padding`). */
 export const MARIMEKKO_GAP = 10;
+/** 칸의 면 · 테두리 불투명도와 위아래 칸 사이 (참조 marimekko 실측). */
+const MARIMEKKO_FILL = 0.62;
+const MARIMEKKO_EDGE = 0.88;
+const MARIMEKKO_CELL_GAP = 2;
 /** 칸 안 백분율과 칸 변 사이. */
 const MARIMEKKO_LABEL_INSET = 6;
 /** 칸 위 값 끝 선 두께 (reaviz 누적 막대 `RangeLines` `strokeWidth`). */
@@ -646,6 +659,8 @@ export function skylineScene(ctx: CategoryContext) {
           d: L.depthBack,
         }
       : { x: L.slotX(i), base: L.floor, w: L.w, d: L.depthFront };
+  /** 기간 라벨 — 앞줄 가운데. 앞줄이 없으면 뒷줄 블록의 앞면 가운데. */
+  const dateX = (i: number) => geom(i, hasFront ? "front" : "back").x + L.w / 2;
   const marks: Mark[] = [];
   const box = { x: outer.x, y: outer.y, w: outer.w, h: outer.h };
   const poly = (
@@ -831,6 +846,10 @@ export function skylineScene(ctx: CategoryContext) {
   const hatched = (r: "back" | "front") =>
     texture === "all" || (texture === "front" && r === "front");
   const targets: ChartTarget[] = [];
+  const stripTop = L.floor + SLAB + 20;
+  const dateY = r2(
+    strip ? stripTop + STRIP_H + 14 : L.floor + SLAB * 2 + fontSize,
+  );
   for (let i = 0; i < L.shown; i++) {
     // 기간을 가리키면 그 기간의 기둥 (앞 · 뒤) 이 밝아진다 (hover 강조 — 사용자 2026-11-30).
     const from = marks.length;
@@ -897,10 +916,30 @@ export function skylineScene(ctx: CategoryContext) {
         : []),
     ];
     const g = geom(i, "back");
+    const roof = g.base - L.backTotal[i] * L.k;
+    const crown = L.back[i].reduce((at, v, j) => (v > 0 ? j : at), -1);
     targets.push({
       id: `period-${i}`,
       x: r2(g.x + (g.w + g.d * COS) / 2),
-      y: r2(g.base - L.backTotal[i] * L.k - g.d * SIN),
+      y: r2(roof - g.d * SIN),
+      // (배지는 날짜 글자 위에, 점은 뒷기둥 앞면의 위 끝에.)
+      ...(chartEmphasisOn(props)
+        ? {
+            x: r2(dateX(i)),
+            pill: dateY,
+            points:
+              crown < 0
+                ? []
+                : [
+                    {
+                      x: r2(g.x + g.w / 2),
+                      y: r2(roof),
+                      series: model.back.colors[crown],
+                      si: crown,
+                    },
+                  ],
+          }
+        : {}),
       rect: {
         x: r2(L.slotX(i)),
         y: r2(wallTop),
@@ -937,16 +976,14 @@ export function skylineScene(ctx: CategoryContext) {
       anchor: "middle",
       baseline: "middle",
       role: "value",
+      ...stayFor(props, `period-${peakB}`),
     });
   }
   // 비율 띠
-  const stripTop = L.floor + SLAB + 20;
-  const dateY = strip ? stripTop + STRIP_H + 14 : L.floor + SLAB * 2 + fontSize;
   if (strip) {
     const rates = L.backTotal.map((b, i) => (b > 0 ? L.frontTotal[i] / b : 0));
     const max = Math.max(0, ...rates);
     const top = niceDomain(0, max, 2)[1] || 1;
-    const hi = max > 0 ? rates.indexOf(max) : -1;
     const bottom = stripTop + STRIP_H;
     grid.push(
       {
@@ -975,8 +1012,8 @@ export function skylineScene(ctx: CategoryContext) {
         y: r2(bottom - h),
         w: r2(L.w),
         h: r2(h),
-        seriesIndex: 0,
-        fillPaint: i === hi ? "accent" : "neutral",
+        seriesIndex: model.front.colors[0],
+        ...stayFor(props, `period-${i}`),
       });
     });
     labels.push({
@@ -989,12 +1026,10 @@ export function skylineScene(ctx: CategoryContext) {
       role: "tick",
     });
   }
-  // 기간 라벨 — 앞줄 가운데. 앞줄이 없으면 뒷줄 블록의 앞면 가운데.
-  const row = model.front.values.length > 0 ? "front" : "back";
   const dateAxis = categoryLabels(
     ctx,
     periods,
-    periods.map((_, i) => geom(i, row).x + L.w / 2),
+    periods.map((_, i) => dateX(i)),
     dateY,
   );
   // 앞줄 최고 라벨
@@ -1013,6 +1048,7 @@ export function skylineScene(ctx: CategoryContext) {
         anchor: "middle",
         baseline: "middle",
         role: "legend",
+        ...stayFor(props, `period-${peakF}`),
       });
     }
   }

@@ -2799,16 +2799,7 @@ export const chartBinding: PrimitiveBinding = {
         section: "interaction",
         options: [
           { value: "default", label: "Default" },
-          {
-            value: "spotlight",
-            label: "Spotlight",
-            visibleWhen: {
-              all: [
-                { key: "chartType", notEquals: "calendar" },
-                { key: "chartType", notEquals: "heatmap" },
-              ],
-            },
-          },
+          { value: "spotlight", label: "Spotlight" },
           {
             value: "grow",
             label: "Grow",

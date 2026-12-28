@@ -1490,7 +1490,20 @@ export interface ChartAreaFill {
 /**
  * 가리킴 강조의 수치 (`ChartMetrics.spotlight` — rule `chart.spotlight`). 불투명도는 가리킨 것이 있을 때 **나머지** 의 값이다.
  */
-export interface ChartSpotlight {
+/** 가리키지 않은 표식의 불투명도 이름 — 값은 rule `chart.spotlight` (참조의 종류별 실측). */
+export type ChartRestKey =
+  | "restMark"
+  | "restCell"
+  | "restPin"
+  | "restRank"
+  | "restTrail"
+  | "restSpark"
+  | "restFlow"
+  | "restRoute"
+  | "restContour"
+  | "restRegion";
+
+export interface ChartSpotlight extends Record<ChartRestKey, number> {
   /** 선 (가리킨 구간 밖) 의 불투명도. */
   line: number;
   /** 면의 채움 · 윤곽 (가리킨 구간 밖) 의 불투명도. */
@@ -1523,6 +1536,18 @@ export interface ChartSpotlight {
   pointBlur: number;
   /** 가리킨 산점도 점의 표식 (점 + 고리) 배율 — 그 위에 `pointRadius` 의 활성점이 선다. */
   pointScale: number;
+  /** 가리킨 도형 (radar) 의 배율. */
+  shapeScale: number;
+  /** 가리킨 도형의 선 굵기 px. */
+  shapeStroke: number;
+  /** 가리킨 도형 둘레 번짐의 반지름 px. */
+  shapeGlow: number;
+  /** 균일 채움인 도형을 가리켰을 때의 채움 불투명도. */
+  shapeFill: number;
+  /** 가리킨 고리 (radial) 의 배율. */
+  ringScale: number;
+  /** 가리킨 칸 (calendar · heatmap — `hoverStyle: grow`) 의 배율. */
+  cellScale: number;
 }
 
 /** 가리킴 표시 방식 (`ChartProps.hoverStyle`) — `default` 는 미지정과 같다 (패널의 끄기). */
@@ -1615,7 +1640,9 @@ export type ChartPaintRole =
   /** 칸 안 글자 — accent · neutral 칠 위에서 읽히는 대비 색 (treemap · sunburst). */
   | "on-fill"
   /** 점 둘레 고리 — 선 · 면의 점 테두리 (reaviz `PointSeries` `stroke: rgba(255,255,255,0.5)`, 2026-12-01). */
-  | "halo";
+  | "halo"
+  /** 차트 바탕 — 겹친 도형을 가르는 테두리 · 뒤를 가리는 면 (다크 테마에서도 바탕을 따른다). */
+  | "surface";
 export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
   "accent",
   "neutral",
@@ -1628,6 +1655,7 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
   "step-4",
   "on-fill",
   "halo",
+  "surface",
 ];
 
 /**
@@ -1635,6 +1663,15 @@ export const CHART_PAINT_ROLES: readonly ChartPaintRole[] = [
  * (`applySceneSelection`) 이 neutral 로 바꾼다 — 두 consumer 가 같은 scene 표식을 그려 대칭이다 (HC2). Skia · DOM 은 읽지 않는다.
  */
 export interface MarkSelection {
+  /**
+   * 가리킴 강조 (`chartEmphasisOn`) 에서 이 표식이 남는 대상 (`ChartTarget.id`) — 다른 대상을 가리키면 흐린다. 없으면 `focus`,
+   * 그것도 없으면 `brighten` 을 읽는다. 강조를 켠 Chart 만 싣는다 (HC1). Skia 는 읽지 않는다 (hover 없음).
+   */
+  stay?: readonly string[];
+  /** 흐릴 때의 불투명도 — `ChartSpotlight` 의 열쇠. 없으면 종류의 값 (`CHART_EMPHASIS`). */
+  rest?: ChartRestKey;
+  /** 가리킨 표식의 배율 (가운데 기준 가로 · 세로). Skia 는 읽지 않는다. */
+  activeScale?: readonly [number, number];
   /**
    * ADR-352 Phase 2 — 이 표식을 가리키는 범례 항목의 번호 (`LegendItem.focusKey`). 색이 아니라 항목으로 잇는 범례 (funnel 단계 ·
    * sankey 노드 · 손익 · calendar 단계) 만 싣는다. DOM 의 범례 흐리기가 읽고 Skia 는 읽지 않는다 (hover 없음).
@@ -1676,11 +1713,6 @@ export interface RectMark extends MarkSelection {
   /** ADR-306 — 있으면 시리즈 팔레트 대신 이 역할 색으로 채운다. */
   fillPaint?: ChartPaintRole;
   /** ADR-306 — 채우기 불투명도 (미지정 1). */
-  /**
-   * 가리킨 대상 (target id) 이 `focus` 목록에 있을 때의 칠 불투명도 (DOM hover — sankey 노드 0.9 → 1, reaviz `SankeyNode`
-   * `opacity(active)`, 5단계 D5d). Skia 는 읽지 않는다 (Canvas 에는 hover 가 없다).
-   */
-  activeFillOpacity?: number;
   fillOpacity?: number;
   /**
    * 채우기 gradient (막대 — 사용자 결정 2026-11-29, 면과 같은 값). 있으면 `fillOpacity` 대신 stop 의
@@ -1850,6 +1882,8 @@ export interface TextMark extends MarkSelection {
    */
   fillSeries?: number;
   fontScale?: number;
+  /** 글자 굵기 (미지정 = 보통). Skia · DOM 같은 값. */
+  weight?: 500 | 600 | 700;
   /** ADR-306 Phase 5 — 있으면 `role` 색 대신 이 역할 색 (칸 안 글자 = `on-fill`). */
   paint?: ChartPaintRole;
   /**
@@ -2185,8 +2219,13 @@ export interface ChartTarget {
    * scene mark 가 아니다 — Canvas 에는 hover 가 없다.
    */
   guide?: { y0: number; y1: number; paint?: ChartPaintRole; solid?: true };
-  /** 가리키면 DOM 이 이 path 를 축 색으로 두른다 (hexbin 의 칸). */
-  ring?: string;
+  /**
+   * 가리킴 강조를 켠 Chart 가 흐린 그림 위에 다시 긋는 표식 (굵어진 선 · 커진 조각 · 시계 바늘). scene mark 가 아니다 — Canvas
+   * 에는 hover 가 없다.
+   */
+  lift?: readonly Mark[];
+  /** 가리킴 강조에서 이 대상의 `title` 을 축 자리에 띄우는 배지의 세로 가운데 px (가로로 놓인 범주 축의 family 종류). */
+  pill?: number;
   /** ADR-352 Phase 2 — 이 대상이 속한 범례 항목 (`LegendItem.focusKey`) — 없으면 툴팁 줄의 색 번호. */
   legendKeys?: readonly number[];
   /**

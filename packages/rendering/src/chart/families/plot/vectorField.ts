@@ -2,7 +2,8 @@
  * ADR-352 Phase 6 — Vector Field: 자리마다의 방향과 크기를 화살표로. 입력은 두 형태다 — 동쪽 · 북쪽 성분 (`group`) 또는 향하는
  * 방위와 속력 (`bearing` — 북쪽 0°, 시계 방향). 화살표의 가운데가 그 자리이고 길이 ∝ 크기, 색은 크기의 단계다.
  */
-import { circlePath } from "../../marks/dots";
+import { chartEmphasisOn } from "../../hoverKinds";
+import { circleShape } from "../../marks/dots";
 import { approxTextWidth, r2 } from "../../scales";
 import type {
   ChartProps,
@@ -195,13 +196,7 @@ export function vectorFieldScene(given: CategoryContext) {
         kind: "path",
         brighten: [id],
         focus: [id],
-        d: circlePath(cx, cy, LINE_WIDTH),
-        bbox: {
-          x: r2(cx - LINE_WIDTH),
-          y: r2(cy - LINE_WIDTH),
-          w: LINE_WIDTH * 2,
-          h: LINE_WIDTH * 2,
-        },
+        ...circleShape(cx, cy, LINE_WIDTH),
         fillPaint: paint,
         legendKey: step,
       });
@@ -235,14 +230,24 @@ export function vectorFieldScene(given: CategoryContext) {
         legendKey: step,
       });
     }
+    const arrow = marks.at(-1)!;
     const name = label === null ? "" : readLabel(rows[own.row]!, label);
     if (props.showValueLabels && name)
-      labels.push({ name, cx, cy, half, arrow: marks.at(-1)! });
+      labels.push({ name, cx, cy, half, arrow });
     targets.push({
       id,
       x: r2(cx),
       y: r2(cy),
       reach: Math.max(12, longest * 0.7),
+      // (가리킨 화살표 — 바탕색을 깔고 굵게 다시 긋는다.)
+      ...(chartEmphasisOn(props) && arrow.strokePaint
+        ? {
+            lift: [
+              { ...arrow, strokePaint: "surface" as const, strokeWidth: 5.5 },
+              { ...arrow, strokeWidth: 3 },
+            ],
+          }
+        : {}),
       rows: [own.row],
       title: name || `${formatX(own.x)}, ${formatY(own.y)}`,
       entries: [

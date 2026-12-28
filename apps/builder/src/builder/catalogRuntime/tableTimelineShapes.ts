@@ -2,6 +2,7 @@ import {
   ganttTickText,
   ganttLabelOutside,
   GANTT_BASELINE,
+  GANTT_GROUP,
   GANTT_LINK,
   GANTT_OFF_DAY,
   GANTT_METRICS as metrics,
@@ -9,7 +10,7 @@ import {
   ganttTodayAlpha,
 } from "../../../../../packages/shared/src/catalog/rule/tableTimeline";
 import {
-  ganttBarColor,
+  ganttBarColorOf,
   GANTT_BAR_OPACITY,
 } from "../../../../../packages/shared/src/catalog/rule/ganttBarColors";
 import type { Shape, TokenRef } from "@composition/rendering";
@@ -17,6 +18,11 @@ import { catalogRadiusPx } from "../../../../../packages/shared/src/catalog/rule
 import { RESIZABLE_PILL } from "../../../../../packages/shared/src/catalog/document/resizableChrome";
 import { cssVarColor } from "../../../../../packages/shared/src/catalog/runtime/rulePaint";
 import type { CatalogRuleShapeInput } from "./rulePaint";
+import {
+  ganttArrowPath,
+  ganttBendPath,
+  type GanttLink,
+} from "../../../../../packages/shared/src/catalog/runtime/tableTimelineLinks";
 import { tableTimelineScene } from "../../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
 import {
   CATALOG_CELL_LINE_PROP,
@@ -282,40 +288,32 @@ export function tableTimelineShapes(
   //  carry it marks this one.)
   if (input.type === "Cell" && cellLine === "bottom")
     box(0, height, width, rowLine, color("{color.border}"));
+  if (
+    input.type === "Cell" &&
+    scene.trackOf.get(String(input.node.props.catalogTimelinePart))?.summary
+  )
+    box(0, 0, width, height, color(GANTT_GROUP.band), GANTT_GROUP.bandOpacity);
   if (input.type === "Cell" && !scene.hidden.has("dependencies")) {
-    for (const line of scene.lines.get(
-      String(input.node.props.catalogTimelinePart),
-    ) ?? []) {
-      const x = line.x * width,
-        y = line.y * height,
-        dx = line.width * width,
-        dy = line.height * height;
-      const stroke = color(
-        line.violated ? "{color.negative}" : "{color.neutral-subdued}",
-      );
+    const links = scene.lines.get(String(input.node.props.catalogTimelinePart));
+    if (links)
       shapes.push({
-        type: "line",
-        x1: x,
-        y1: y,
-        x2: x + dx,
-        y2: y + dy,
-        stroke,
-        strokeWidth: thin,
-        ...(line.violated
-          ? { strokeDasharray: [GANTT_LINK.dash, GANTT_LINK.dash] }
-          : {}),
+        type: "container",
+        x: 0,
+        y: 0,
+        width,
+        height: height + reach,
+        clip: true,
+        children: links.flatMap((link) =>
+          linkShapes(
+            link,
+            width,
+            height,
+            reach,
+            thin * GANTT_LINK.width,
+            color,
+          ),
+        ),
       });
-      if (line.arrow)
-        shapes.push({
-          type: "path",
-          x: x + dx - GANTT_LINK.arrowWidth,
-          y: y - (GANTT_LINK.arrowHeight - 1) / 2,
-          width: GANTT_LINK.arrowWidth,
-          height: GANTT_LINK.arrowHeight,
-          d: `M0 0 L${GANTT_LINK.arrowWidth} ${GANTT_LINK.arrowHeight / 2} L0 ${GANTT_LINK.arrowHeight} Z`,
-          fill: stroke,
-        });
-    }
   }
 
   const part = String(input.node.props.catalogTimelinePart);
@@ -334,7 +332,7 @@ export function tableTimelineShapes(
       );
   for (const key of scene.byTrack.get(part) ?? []) {
     const bar = scene.bars.get(key)!;
-    const fill = ganttBarColor(bar.task.color, color);
+    const fill = ganttBarColorOf(bar, color);
     const center = ((bar.lane + 0.5) * height) / bar.lanes;
     const x = bar.x * width;
     if (bar.kind === "milestone") {
@@ -366,7 +364,7 @@ export function tableTimelineShapes(
         y: number,
         span: number,
         tall: number,
-        radius: number | [number, number, number, number],
+        radius: number,
         fillAlpha: number,
       ) =>
         shapes.push({
@@ -381,25 +379,7 @@ export function tableTimelineShapes(
         });
       round(x, top, w, h, corner, GANTT_BAR_OPACITY.base);
       if (done > 0) {
-        // (The DOM fill follows the bar's corners: both ends once it is full.)
-        const full = summary || bar.progressWidth >= bar.width;
-        round(
-          x,
-          top,
-          done,
-          h,
-          full ? corner : [corner, 0, 0, corner],
-          GANTT_BAR_OPACITY.progress,
-        );
-        if (!full)
-          box(
-            x + done - thin,
-            top,
-            thin,
-            h,
-            fill,
-            GANTT_BAR_OPACITY.progressEdge,
-          );
+        round(x, top, done, h, corner, GANTT_BAR_OPACITY.progress);
       }
       const labels = !scene.hidden.has("labels");
       if (summary) {
@@ -505,4 +485,64 @@ export function tableTimelineShapes(
       } as Shape);
   }
   return shapes;
+}
+
+/** A row's slice of a dependency line, as the DOM's `GanttLinks`. */
+function linkShapes(
+  { violated, lines, bends, arrow, milestone }: GanttLink,
+  width: number,
+  height: number,
+  /** The row line's pixel under the cell: a place on the rows' edge is its middle. */
+  reach: number,
+  strokeWidth: number,
+  color: (ref: TokenRef) => string,
+): Shape[] {
+  const { radius, arrow: size } = GANTT_LINK;
+  // (To a milestone: at its left corner.)
+  const short = milestone ? metrics.milestoneBounds / 2 : 0;
+  const paint = {
+    stroke: color(violated ? "{color.negative}" : GANTT_LINK.color),
+    strokeWidth,
+  };
+  const at = (y: number) =>
+    y * height + (y === 0 ? -reach / 2 : y === 1 ? reach / 2 : 0);
+  const path = (d: string): Shape => ({
+    type: "path",
+    width,
+    height,
+    d,
+    ...paint,
+    strokeCap: "round",
+    strokeJoin: "round",
+  });
+  return [
+    ...lines.map(({ from, to, cut }, i): Shape => {
+      const flat = from.y === to.y;
+      const start = cut[0] ? radius : 0,
+        end = cut[1] ? radius : !violated && i === lines.length - 1 ? short : 0;
+      return {
+        type: "line",
+        x1: from.x * width + (flat ? start : 0),
+        // (A dashed one stands on the cell's own height, as the DOM's SVG `line`.)
+        y1:
+          violated && !flat ? from.y * height : at(from.y) + (flat ? 0 : start),
+        x2: to.x * width - (flat ? end : 0),
+        // (A line that goes on into the next row crosses the whole pixel.)
+        y2:
+          violated && !flat
+            ? to.y * height
+            : at(to.y) + (flat ? 0 : to.y === 1 && !end ? reach / 2 : -end),
+        ...paint,
+        ...(violated
+          ? { strokeDasharray: [GANTT_LINK.dash, GANTT_LINK.dash] }
+          : {}),
+      };
+    }),
+    ...bends.map((bend) =>
+      path(ganttBendPath(bend, radius, bend.x * width, at(bend.y))),
+    ),
+    ...(arrow
+      ? [path(ganttArrowPath(size, arrow.x * width - short, arrow.y * height))]
+      : []),
+  ];
 }

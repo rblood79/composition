@@ -225,6 +225,8 @@ describe("ADR-302 G2 — 두 축", () => {
           "picker-content",
           "picker-content-hover",
           "gray-1000",
+          // Chart 축 글자.
+          "chart-muted",
         ],
       },
       // named hue `gray` 의 면 — design-data `gray-background-color-default` (700 · 500) 와 그 다음 단 (3 이 잰다)

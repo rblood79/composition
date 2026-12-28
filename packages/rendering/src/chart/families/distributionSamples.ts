@@ -77,8 +77,8 @@ const ROWS: Partial<Record<FamilyChartType, () => ChartRow[]>> = {
 };
 
 const PROPS: Partial<Record<FamilyChartType, Partial<ChartProps>>> = {
-  // 분위 선은 패널 목록 칸 (string-array) 이 보이도록 기본값 [50, 95] 을 글자로 싣는다.
-  histogram: { metric: "ms", threshold: 400, percentiles: ["50", "95"] },
+  // 분위 선은 끈 채로 시작한다 — 값이 없으면 50 · 95 를 긋는다 (저장된 차트).
+  histogram: { metric: "ms", percentiles: [] },
   box: { dimension: "api", metric: "ms" },
   beeswarm: { dimension: "plan", metric: "minutes", labelField: "id" },
   ridgeline: { dimension: "region", metric: "hours" },

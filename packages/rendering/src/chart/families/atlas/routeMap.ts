@@ -3,9 +3,10 @@
  * 하나다. 선의 폭은 가중치에 비례하고 (가장 큰 값 = `sizeRange` 의 큰 쪽, 작은 쪽보다 가늘지 않다), 출발지와 도착지가 같으면
  * 정지점이다. 지점은 이름이 아니라 좌표로 합친다.
  */
-import { circlePath } from "../../marks/dots";
+import { chartEmphasisOn } from "../../hoverKinds";
+import { circlePath, circleShape } from "../../marks/dots";
 import { r2 } from "../../scales";
-import type { ChartTarget, Mark } from "../../types";
+import type { ChartTarget, Mark, PathMark } from "../../types";
 import {
   hiddenEmptyScene,
   noDataScene,
@@ -21,7 +22,6 @@ import {
 } from "../fields";
 import { markerLabels } from "../geo/labels";
 import {
-  circleBox,
   coordinate,
   excludedRows,
   fewer,
@@ -134,6 +134,9 @@ export function routeEnds(
   return leg && [leg.from, leg.to];
 }
 
+/** 가리킨 길이 굵어지는 폭 px (참조 `route-map-default`). */
+const LIFT = 1.5;
+
 export function routeMapScene(given: CategoryContext) {
   const { props } = given;
   if (given.frame.outer.w <= 0 || given.frame.outer.h <= 0)
@@ -155,7 +158,8 @@ export function routeMapScene(given: CategoryContext) {
   ];
   const targets: ChartTarget[] = [];
   const stops = new Map<string, { at: LonLat; name: string; ids: string[] }>();
-  const lines: { width: number; mark: Mark }[] = [];
+  const lines: { width: number; mark: PathMark }[] = [];
+  const emphasis = chartEmphasisOn(props);
   for (const leg of shown) {
     const id = `route-${leg.row}`;
     [leg.from, leg.to].forEach((at, end) => {
@@ -190,20 +194,18 @@ export function routeMapScene(given: CategoryContext) {
       runs.length === 0
         ? inPlot(outer, ...middle)
         : runs.some((run) => run.some(([x, y]) => inPlot(outer, x, y)));
-    if (runs.length > 0)
-      lines.push({
-        width,
-        mark: {
-          kind: "path",
-          focus: [id],
-          brighten: [id],
-          d,
-          bbox: { ...outer },
-          strokeSeries: series,
-          strokeWidth: width,
-          clip: { ...outer },
-        },
-      });
+    const mark: PathMark = {
+      kind: "path",
+      // (지점을 가리키면 그곳에 닿는 길이 남는다.)
+      focus: [id, `place-${leg.from.join()}`, `place-${leg.to.join()}`],
+      brighten: [id],
+      d,
+      bbox: { ...outer },
+      strokeSeries: series,
+      strokeWidth: width,
+      clip: { ...outer },
+    };
+    if (runs.length > 0) lines.push({ width, mark });
     if (!seen && !props.everyTarget) continue;
     targets.push({
       id,
@@ -212,6 +214,10 @@ export function routeMapScene(given: CategoryContext) {
       ...(runs.length > 0
         ? { path: d, stroke: Math.max(8, width + 4), strokeWidth: width }
         : { reach: r2(radius + 6) }),
+      // (가리킨 길을 굵게 다시 긋는다 — 참조 `route-map-default`.)
+      ...(emphasis && runs.length > 0
+        ? { lift: [{ ...mark, strokeWidth: r2(width + LIFT) }] }
+        : {}),
       rows: [leg.row],
       title: still ? leg.names[0] : `${leg.names[0]} → ${leg.names[1]}`,
       entries: [
@@ -259,18 +265,17 @@ export function routeMapScene(given: CategoryContext) {
           { label: "Routes", text: String(ids.length), paint: "neutral" },
         ],
       });
-  for (const { x, y, ids, at } of dots)
+  // (지점의 점은 무엇을 가리켜도 남는다.)
+  for (const { x, y, ids } of dots)
     marks.push({
       kind: "path",
-      focus: [...ids, `place-${at.join()}`],
       ...(props.selectionMode === "single" || props.selectionMode === "multiple"
         ? { selectTargets: ids }
         : {}),
-      d: circlePath(x, y, radius),
-      bbox: circleBox(x, y, radius),
+      ...circleShape(x, y, radius),
       fillPaint: "neutral",
       ...BORDER,
-      strokeWidth: 1,
+      strokeWidth: 1.5,
     });
   if (props.showValueLabels)
     marks.push(

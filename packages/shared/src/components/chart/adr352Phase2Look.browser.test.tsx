@@ -115,8 +115,9 @@ describe("ADR-352 P2 — 범례와 그림이 서로를 가리킨다", () => {
     await hoverAt(spot(one(".chart-key-0")!));
     await vi.waitFor(() => {
       expect(opacity(item("Visit"))).toBe(1);
-      expect(opacity(item("Signup"))).toBeCloseTo(0.3);
-      expect(opacity(one(".chart-key-1")!)).toBeCloseTo(0.3);
+      // (가리킴 강조의 나머지 — 참조 funnel 0.4.)
+      expect(opacity(item("Signup"))).toBeCloseTo(0.4);
+      expect(opacity(one(".chart-key-1 path")!)).toBeCloseTo(0.4);
     });
   });
 
@@ -198,7 +199,7 @@ describe("ADR-352 P2 — 범례와 그림이 서로를 가리킨다", () => {
     await vi.waitFor(() => {
       expect(opacity(shapes[0]!.closest(".chart-key")!)).toBeCloseTo(0.3);
       expect(opacity(west.closest(".chart-key")!)).toBe(1);
-      expect(getComputedStyle(west).transform).toContain("1.04");
+      expect(getComputedStyle(west).transform).toContain("1.05");
     });
   });
 });
@@ -322,8 +323,8 @@ describe("ADR-352 P2 — 가리킴 표시", () => {
     };
     const up = await color(0.2);
     const down = await color(0.7);
-    expect(up).toContain("accent");
-    expect(down).toContain("neutral");
+    expect(up).toContain("positive");
+    expect(down).toContain("negative");
   });
 
   it("calendar — 가리킨 칸이 커지고 그 단계의 범례만 남는다", async () => {

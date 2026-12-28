@@ -38,10 +38,10 @@ const scene = (t: BarKind, patch: Partial<ChartProps> = {}): ChartScene => {
 };
 type PathMark = Extract<Mark, { kind: "path" }>;
 type RectMark = Extract<Mark, { kind: "rect" }>;
-/** 막대 (gradient 를 실은 path · rect — 끝 선 · 누적선 · 점 제외). */
+/** 막대 (가리킬 대상을 실은 path · rect — 끝 선 · 누적선 · 점 제외). */
 const bars = (s: ChartScene) =>
   s.marks.filter(
-    (m) => (m.kind === "path" || m.kind === "rect") && m.fillGradient,
+    (m) => (m.kind === "path" || m.kind === "rect") && m.brighten !== undefined,
   ) as (PathMark | RectMark)[];
 const boxOf = (m: PathMark | RectMark) =>
   m.kind === "rect" ? { x: m.x, y: m.y, w: m.w, h: m.h } : m.bbox;
@@ -194,7 +194,7 @@ describe("D3c — 종류별", () => {
     expect((s.targets ?? []).every((x) => /a /.test(x.path ?? ""))).toBe(true);
     const lines = (s2: ChartScene) =>
       s2.marks.filter(
-        (m) => m.kind === "path" && m.strokeSeries !== undefined,
+        (m) => m.kind === "path" && m.strokeSeries !== undefined && !m.brighten,
       ) as PathMark[];
     expect(lines(scene("marimekko")).every((m) => m.strokeWidth === 3)).toBe(
       true,
@@ -251,7 +251,7 @@ describe("D3d — waterfall 가로 방향 (orientation horizontal)", () => {
     const s = h({ showValueLabels: true });
     const b = bars(s);
     const texts = s.marks.filter(
-      (m) => m.kind === "text" && (m.role === "value" || m.role === "tick"),
+      (m) => m.kind === "text" && m.weight === 500,
     ) as Extract<Mark, { kind: "text" }>[];
     const neg = b.find((m) => m.fillPaint === "negative")!;
     const pos = b.find((m) => m.fillPaint === "positive")!;
@@ -319,7 +319,7 @@ describe("waterfall 음수 합계 — 값 글자 자리", () => {
     const b = bars(s);
     const total = boxOf(b[b.length - 1]);
     const label = (
-      s.marks.filter((m) => m.kind === "text" && m.role === "value") as Extract<
+      s.marks.filter((m) => m.kind === "text" && m.weight === 500) as Extract<
         Mark,
         { kind: "text" }
       >[]
@@ -427,10 +427,8 @@ describe("가로 waterfall 최소 길이로 늘린 막대 — 값 글자가 이�
         Mark,
         { kind: "text" }
       >[];
-      const names = texts.filter((t) => t.role === "legend");
-      const values = texts.filter(
-        (t) => t.role === "value" || t.role === "tick",
-      );
+      const names = texts.filter((t) => t.weight === undefined);
+      const values = texts.filter((t) => t.weight === 500);
       expect(names.length).toBe(3);
       // 이름 열의 오른쪽 끝 (끝 정렬 x) — 값 글자의 왼쪽 끝 (끝 정렬이면 x − 폭) 이 그보다 오른쪽.
       const nameRight = Math.max(...names.map((t) => t.x));
@@ -630,8 +628,8 @@ it("valueAxisX — 솎아도 서로 겹치지 않는 양 끝 눈금은 둘 다 �
     SIZE,
     CHART_DEFAULT_METRICS,
   );
-  // 0 ~ 100 을 폭 50 ~ 90 에 — 가운데가 끝을 밀어내던 폭. 폭 19 는 두 끝 글자 사이가 0.5 자를 겨우 넘는 폭.
-  for (const span of [19, 50, 60, 70, 80, 90]) {
+  // 0 ~ 100 을 폭 50 ~ 90 에 — 가운데가 끝을 밀어내던 폭. 폭 20 은 두 끝 글자 사이가 0.5 자를 겨우 넘는 폭.
+  for (const span of [20, 50, 60, 70, 80, 90]) {
     const axis = valueAxisX(
       ctx,
       [0, 100],

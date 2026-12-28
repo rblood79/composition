@@ -96,14 +96,21 @@ describe("D4a — Bar List scene", () => {
       itemLabelPosition: "start",
       showValueLabels: false,
     });
-    const names = texts(s, "legend");
+    const names = texts(s, "tick");
     const bars = rects(s);
-    expect(names.length).toBeGreaterThan(0);
-    expect(names[0].x).toBeCloseTo(s.plot.x, 1);
-    // 이름 칸 = (폭 − 5) / 2, 막대는 그 뒤 5.
-    expect(bars[0].x).toBeCloseTo(s.plot.x + (s.plot.w - 5) / 2 + 5, 1);
-    // 이름과 막대가 한 줄 (이름 가운데 = 막대 칸 가운데).
-    expect(names[0].y).toBeCloseTo(bars[0].y + 2.5, 1);
+    expect(names).toHaveLength(bars.length);
+    // 이름 칸 = 가장 긴 이름만큼, 막대 쪽에 붙고 막대는 그 뒤 5.
+    expect(names.every((t) => t.anchor === "end")).toBe(true);
+    expect(names[0].x).toBeLessThan(s.plot.x + s.plot.w / 4);
+    expect(bars[0].x).toBeCloseTo(names[0].x + 5, 1);
+    expect(bars[0].x + bars[0].w).toBeCloseTo(s.plot.x + s.plot.w, 1);
+    // 이름과 막대가 한 줄 (이름 가운데 = 막대 가운데), 줄이 상자를 채운다.
+    for (const [k, t] of names.entries())
+      expect(t.y).toBeCloseTo(bars[k].y + bars[k].h / 2, 1);
+    expect(bars.at(-1)!.y + bars.at(-1)!.h).toBeLessThanOrEqual(
+      s.plot.y + s.plot.h,
+    );
+    expect(bars[0].h).toBeGreaterThan(20);
   });
 
   it("이름 none — 이름 글자 없음", () => {

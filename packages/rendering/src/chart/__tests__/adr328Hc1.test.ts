@@ -18,6 +18,7 @@ import {
   computeChartScene,
 } from "../computeChartScene";
 import { getChartFamily, loadChartFamily } from "../families/registry";
+import { CHART_EMPHASIS } from "../hoverKinds";
 import { seriesIdentity } from "../presentation";
 import {
   CHART_FAMILY_OF,
@@ -30,12 +31,19 @@ import {
 } from "../types";
 
 beforeAll(async () => {
-  for (const id of new Set(Object.values(CHART_FAMILY_OF)))
+  // (`art` — 새 radar 의 고리 값 글자.)
+  for (const id of new Set([...Object.values(CHART_FAMILY_OF), "art" as const]))
     await loadChartFamily(id);
 });
 
 // 해시는 팔레트가 8 색이던 때의 것이다 — 같은 길이로 잰다 (12 색은 2026-12-10, 9 번째 항목의 색 번호만 다르다).
-const METRICS = { ...CHART_DEFAULT_METRICS, seriesCount: 8 };
+// (축 글자 11 · 점선 2 5 는 표본을 뜬 때의 값 — 기본값이 바뀌어도 (ADR-352: 12 · 4 4) 표본은 그림의 규칙만 고정한다.)
+const METRICS = {
+  ...CHART_DEFAULT_METRICS,
+  seriesCount: 8,
+  fontSize: 11,
+  gridDash: [2, 5] as const,
+};
 
 const hash = (scene: ChartScene) =>
   createHash("sha256").update(JSON.stringify(scene)).digest("hex").slice(0, 16);
@@ -291,6 +299,8 @@ const GRID_FADE_TYPES: ReadonlySet<ChartType> = new Set([
   "scatter",
   // ADR-352 Phase 6 — 처음부터 켜져 있다.
   "ecdf",
+  // (격자 점선으로 시작하는 분포 종류 — 2026-12-28.)
+  "box",
   "hexbin",
   "density2d",
   "vectorField",
@@ -327,19 +337,6 @@ const withoutStrokeCap = (scene: ChartScene): ChartScene => ({
   }),
 });
 
-// ADR-352 Phase 6 — 지도에 나라 경계선 · 표식 테두리 (`on-fill`) 가 생겼고 새 지도는 표식 이름을 적는다. 둘을 빼면 넣기 전
-//   해시 그대로다 (경계 데이터를 다시 묶었어도 자리는 같다).
-const BEFORE_BORDER = "ffed628d71c78740";
-const withoutBorder = (scene: ChartScene): ChartScene => ({
-  ...scene,
-  marks: scene.marks.flatMap((mark) => {
-    if (mark.kind === "text") return [];
-    if (mark.kind !== "path" || mark.strokePaint !== "on-fill") return [mark];
-    const { strokePaint: _paint, strokeWidth: _width, ...rest } = mark;
-    return [rest];
-  }),
-});
-
 describe("ADR-328 HC1 — 54 종류 표본 scene", () => {
   for (const type of CHART_TYPES)
     it(type, () => {
@@ -352,14 +349,14 @@ describe("ADR-328 HC1 — 54 종류 표본 scene", () => {
       );
       expect(scene.empty).toBe(false);
       expect(hash(scene)).toMatchSnapshot();
-      if (type === "map")
-        expect(hash(withoutBorder(scene))).toBe(BEFORE_BORDER);
       const faded = scene.axes.some((axis) =>
         axis.grid.some((mark) => mark.kind === "line" && mark.fade),
       );
       const beforeFade = BEFORE_GRID_FADE[type];
       expect(faded).toBe(GRID_FADE_TYPES.has(type) || beforeFade !== undefined);
-      if (beforeFade)
+      // (가리킴 강조를 읽는 family 종류는 2026-12-28 에 정지 모양을 참조에 맞췄다 — 그전 해시와 견줄 것이 없다.)
+      const restyled = CHART_EMPHASIS[type] !== undefined;
+      if (beforeFade && !restyled)
         expect(hash(withoutStrokeCap(withoutGridFade(scene)))).toBe(beforeFade);
       const before = BEFORE_ACTIVE_POINTS[type];
       if (ACTIVE_POINT_TYPES.has(type)) {
@@ -379,14 +376,14 @@ describe("ADR-328 HC1 — 54 종류 표본 scene", () => {
       } else if (POINT_TARGET_TYPES.has(type))
         // (막대의 점은 가리킴 강조의 값 끝 점, 산점도의 점은 가리킨 점의 표식 자리뿐이다.)
         expect(scene.targets?.every((t) => t.points)).toBe(true);
-      else expect(scene.targets?.some((t) => t.points) ?? false).toBe(false);
+      else if (!restyled)
+        expect(scene.targets?.some((t) => t.points) ?? false).toBe(false);
       const unlit = BEFORE_SPOTLIGHT[type];
       if (unlit)
         expect(hash(withoutSpotlight(withoutGridFade(scene), type))).toBe(
           unlit,
         );
-      else expect(scene.hoverLines).toBeUndefined();
-      if (!ACTIVE_POINT_TYPES.has(type))
+      if (!ACTIVE_POINT_TYPES.has(type) && !restyled)
         expect(scene.hoverLines).toBeUndefined();
     });
 });

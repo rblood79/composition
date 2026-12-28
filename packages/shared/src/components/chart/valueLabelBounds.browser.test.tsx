@@ -4,6 +4,7 @@ import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
   computeChartScene,
+  loadChartFamily,
   type ChartProps,
   type TextMark,
 } from "@composition/rendering";
@@ -51,6 +52,8 @@ it("세로 선 · 면 값 라벨 (한글 · 이모지 · 키캡 범주명 · 집
           variant === "aggregate"
             ? { ...CHART_DEFAULT_METRICS, minPointGap: 60 }
             : CHART_DEFAULT_METRICS;
+        // (끝 이름표의 그림은 켠 차트만 받는 묶음이다.)
+        await loadChartFamily("look");
         const scene = computeChartScene(props, rows, size, metrics);
         const host = document.createElement("div");
         host.style.width = `${size.width}px`;

@@ -4379,6 +4379,7 @@ export function resolveCatalogNode(
             // (ADR-343 Decision 8 — 「참고」 on the Columns of values computed here over API rows.)
             (rowSet as CatalogBoundRows | undefined)?.referenceMarks,
             siteLanguage,
+            withResolvedTokenRefs,
           )
         : finished;
     return {

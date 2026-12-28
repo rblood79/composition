@@ -44,6 +44,8 @@ async function mount(
     ...CHART_DEFAULT_PROPS,
     ...createChartInitialProps(type),
     ...family.sampleProps(type),
+    // 밝기 강조 · 점선 안내선은 가리킴 강조를 켜지 않은 (저장된) 차트의 표시다 — 새 차트의 강조는 `adr352Reference*` 가 본다.
+    hoverStyle: "default",
     isAnimationActive: false,
     showTooltip,
     ...patch,
@@ -567,7 +569,8 @@ async function hitAt(p: { x: number; y: number }): Promise<string> {
     .catch(() => "");
 }
 
-it.each(["dumbbell", "lollipop", "candlestick"] as const)(
+// (dumbbell 의 연결선 · lollipop 의 막대선은 상자다 — ADR-352 참조 맞춤.)
+it.each(["candlestick"] as const)(
   "%s — 밝아진 선 mark 도 그대로 그려진다 (선 위 점의 맨 위 요소가 강조된 선)",
   async (type) => {
     const scene = await mount(type);
@@ -1007,7 +1010,7 @@ it.each(["pareto", "waterfall", "histogram", "marimekko"] as const)(
 // 5단계 D6 — Radial Bar (reaviz `RadialBar` — `guide` 기본 켬 · `RadialGuideBar` 0.2, 가리키면 `brighten`): 칸 부채꼴
 //   어디든 그 범주 — 값 끝까지의 안내 막대가 그림 아래에, 막대는 밝아진다. 끄면 안내 막대가 없다.
 it("radialColumn — 가리킨 칸의 안내 막대 (0.2 · scene path) 와 막대 밝힘, guideBar 끄면 없음", async () => {
-  const scene = await mount("radialColumn");
+  const scene = await mount("radialColumn", true, { shape: "bar" });
   const t = (scene.targets ?? [])[0];
   expect(t?.guideBar).toBeTruthy();
   const guide = () =>
@@ -1021,7 +1024,10 @@ it("radialColumn — 가리킨 칸의 안내 막대 (0.2 · scene path) 와 막�
   expect(hotAt(p.x, p.y)).toBe(true);
   root?.unmount();
   host?.remove();
-  const off = await mount("radialColumn", true, { guideBar: false });
+  const off = await mount("radialColumn", true, {
+    shape: "bar",
+    guideBar: false,
+  });
   await userEvent.hover(surface(), { position: inside(off, off.targets![0]) });
   await new Promise((r) => setTimeout(r, 200));
   expect(guide()).toBeNull();

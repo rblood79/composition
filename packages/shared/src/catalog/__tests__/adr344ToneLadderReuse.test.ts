@@ -95,9 +95,9 @@ describe("ADR-344 사다리 계산 재사용", () => {
         digest.update(JSON.stringify(generateLadder({ ...input, c, h })));
     }
     // (2026-12-17 `5fefcf2d01`: the chart categorical colors follow the theme Accent palette — the only
-    //  keys of this digest that changed.)
+    //  keys of this digest that changed. 2026-12-28: `chart-muted` is new — without it the digest is unchanged.)
     expect(digest.digest("hex")).toBe(
-      "6328e4eb51b1c5506c0722d82d2cc5df882117a76220462a12f25951e0cec0f6",
+      "03f20a2065fb2325a8e7e98b57ec8813515e760ea131bb60db8860f8ec526895",
     );
   });
 });

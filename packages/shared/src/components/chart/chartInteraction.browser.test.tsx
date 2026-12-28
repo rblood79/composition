@@ -67,6 +67,8 @@ for (const descriptor of CHART_DESCRIPTORS)
       const render = (rows: typeof props.data) => (
         <Chart
           {...props}
+          // (동심선의 값을 켠 radar 는 scene host 가 그린다 — 진입은 opacity 한 번.)
+          {...(active ? { ringLabels: false } : {})}
           data={rows}
           isAnimationActive={active}
           animationBegin={0}

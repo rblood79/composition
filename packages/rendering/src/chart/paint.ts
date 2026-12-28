@@ -23,6 +23,8 @@ export const CHART_PAINT_FALLBACK_TOKENS: Readonly<
   "on-fill": "{color.on-neutral}",
   // 점 고리 (reaviz `PointSeries` 흰 0.5 테두리 — 불투명도는 mark 의 `strokeOpacity`).
   halo: "{color.white}",
+  // 차트 바탕 — 차트 variant 의 바탕과 같은 토큰.
+  surface: "{color.layer-1}",
 };
 
 export function chartPaintToken(

@@ -9,12 +9,7 @@
  * 누적은 `stackBands`(ADR-194 의 `StackMode`) 를 **각도 축**에 적용한다 — bar 가
  * 값 축에 적용하는 것과 같은 함수다 (shadcn `chart-radial-stacked`).
  */
-import {
-  centerCaptionLabel,
-  centerTotalLabels,
-  pieCenterTextY,
-  roundedSlicePath,
-} from "./pie";
+import { centerLabels, pieCenterTextY, roundedSlicePath } from "./pie";
 import { approxTextWidth, r2, toFiniteNumber } from "../scales";
 import {
   isUpperHalfRadial,
@@ -195,6 +190,8 @@ export interface RadialMarkInput {
   centerY?: number;
   /** 합계를 끈 가운데 글자 (`centerLabel` — pie 와 같다). */
   centerCaption?: string;
+  /** 가리킨 값이 가운데 글자를 대신한다 (`chartCenterLive`). */
+  centerLive?: boolean;
   /**
    * 값 호가 도는 각도 범위 (도, 12시=0 시계). `endAngle - startAngle` 이 값 상한이
    * 차지하는 각도다 — 0 이하·360 초과는 한 바퀴로 접는다.
@@ -463,30 +460,24 @@ export function buildRadialMarks(input: RadialMarkInput): RadialMarks {
     });
   }
 
-  if (showTotal) {
-    // 합계는 **모든 링의 값**을 더한다 — 링 하나가 범주 하나라 도넛의 조각 합과
-    //   같은 뜻이다. 자리·크기 규약은 pie 와 한 함수를 공유한다.
-    labels.push(
-      ...centerTotalLabels(
-        center.x,
-        input.centerY ?? center.y,
-        center.inner,
-        grandTotal,
+  // 합계는 **모든 링의 값**을 더한다 — 링 하나가 범주 하나라 도넛의 조각 합과 같은 뜻이다. 자리·크기 규약은 pie 와 한 함수를
+  //   공유한다.
+  labels.push(
+    ...centerLabels(
+      center.x,
+      input.centerY ?? center.y,
+      center.inner,
+      fontSize,
+      {
+        showTotal,
+        total: grandTotal,
         totalCaption,
-        fontSize,
         totalText,
-      ),
-    );
-  } else if (input.centerCaption)
-    labels.push(
-      ...centerCaptionLabel(
-        center.x,
-        input.centerY ?? center.y,
-        center.inner,
-        input.centerCaption,
-        fontSize,
-      ),
-    );
+        caption: input.centerCaption,
+      },
+      input.centerLive,
+    ),
+  );
 
   return { marks, labels, rings };
 }

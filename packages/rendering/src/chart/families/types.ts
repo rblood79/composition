@@ -46,8 +46,10 @@ export interface ChartFamily {
    * (`[key, ["base"]]` 는 벗긴 것) 를 돌려준다.
    */
   layerItems?: ChartLayerItems;
-  /** ADR-352 Phase 4 — 마지막 값 · 증감 색 · 바탕 무늬의 그림 (`look` 만). */
-  look?: typeof import("../marks/live");
+  /** ADR-352 Phase 4 — 마지막 값 · 증감 색 · 바탕 무늬 · 주석 · 범위 띠 · 끝 이름표의 그림 (`look` 만). */
+  look?: typeof import("../marks/live") &
+    typeof import("../marks/annotationMarks") &
+    typeof import("../marks/lineExtraMarks");
   /** 직교 family base (lollipop · waterfall · box · candlestick) · 극좌표 base 의 레이어 조립 (`layers` 만). */
   planFamilyLayers?: typeof import("./category/familyLayers").planFamilyLayers;
   planRadialLayers?: typeof import("./category/radialLayers").planRadialLayers;

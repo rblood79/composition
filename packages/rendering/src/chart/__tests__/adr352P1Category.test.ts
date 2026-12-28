@@ -134,7 +134,8 @@ describe("funnel 단계의 모양", () => {
     const ramp = drawn[0]!.fillGradient!;
     expect(ramp.stops.map((s) => s.series)).toEqual([0, 1]);
     expect(ramp.x1).toBeCloseTo(drawn[0]!.bbox.x, 1);
-    expect(ramp.x2).toBeCloseTo(drawn[0]!.bbox.x + drawn[0]!.bbox.w, 1);
+    // (조각 끝 = 단계 끝에서 틈의 반을 뺀 자리.)
+    expect(ramp.x2).toBeCloseTo(drawn[0]!.bbox.x + drawn[0]!.bbox.w + 2, 1);
     expect(ramp.y1).toBe(ramp.y2);
     // 색을 정한 단계는 흐름을 따라 옅어지지 않는다.
     expect(drawn[1]).toMatchObject({ fillOpacity: 1 });
@@ -149,7 +150,7 @@ describe("funnel 단계의 모양", () => {
     )[0]!;
     expect(m.fillGradient!.x1).toBe(m.fillGradient!.x2);
     expect(m.fillGradient!.y1).toBeCloseTo(m.bbox.y, 1);
-    expect(m.fillGradient!.y2).toBeCloseTo(m.bbox.y + m.bbox.h, 1);
+    expect(m.fillGradient!.y2).toBeCloseTo(m.bbox.y + m.bbox.h + 2, 1);
   });
 
   it("겹친 깔때기 — 후광은 그 단계의 단색, 무늬 · 이어지는 색은 가운데 몸통에만", () => {
@@ -169,8 +170,8 @@ describe("funnel 단계의 모양", () => {
     const alpha = layers.map((l) => l[1]!.fillOpacity!);
     expect(alpha[0]).toBeLessThan(alpha[1]!);
     expect(alpha[1]).toBeLessThan(alpha[2]!);
-    // 적지 않은 단계는 층마다 지금 색.
-    expect(layers.map((l) => l[2]!.fillSeries)).toEqual([0, 1, 2]);
+    // 적지 않은 단계는 모든 층이 첫 계열 색.
+    expect(layers.map((l) => l[2]!.fillSeries)).toEqual([0, 0, 0]);
   });
 
   it("강조 밖 단계는 옅고, 범례 · 툴팁 · 글자색은 그 단계의 색을 읽는다", () => {
@@ -223,9 +224,9 @@ describe("funnel gridStripes", () => {
       expect(s.marks.slice(0, 2)).toEqual(stripes(s));
       expect(stripes(s)[0]).toMatchObject({ fillPaint: "neutral" });
     }
-    expect(stripes(h)[1]!.x).toBeCloseTo(flow(h)[2]!.bbox.x, 1);
+    expect(stripes(h)[1]!.x).toBeCloseTo(flow(h)[2]!.bbox.x - 2, 1);
     expect(stripes(h)[0]!.h).toBe(stripes(h)[1]!.h);
-    expect(stripes(v)[1]!.y).toBeCloseTo(flow(v)[2]!.bbox.y, 1);
+    expect(stripes(v)[1]!.y).toBeCloseTo(flow(v)[2]!.bbox.y - 2, 1);
     expect(stripes(v)[0]!.h * 4).toBeCloseTo(stripes(h)[0]!.h, 0);
   });
 
@@ -354,8 +355,13 @@ describe("slope 증감의 색", () => {
     const s = scene("slope", { ...props, betterWhen: "lower" }, rows);
     expect(paints(s)).toEqual(["accent", "neutral", "accent", "neutral"]);
     expect(new Set(lines(s).map((m) => m.width)).size).toBe(1);
-    // 지금 그림은 가장 많이 오른 항목을 강조한다.
-    expect(paints(scene("slope", props, rows))[1]).toBe("accent");
+    // 정하지 않으면 오름 · 내림의 의미색 (저절로 강조하는 항목이 없다).
+    expect(paints(scene("slope", props, rows))).toEqual([
+      "negative",
+      "positive",
+      "negative",
+      "neutral",
+    ]);
   });
 
   it("부호의 색, 그 위에 항목의 색, 그 위에 강조", () => {
@@ -619,14 +625,14 @@ describe("bump · slope — 항목의 색과 두께", () => {
   ]);
   const roles = { dimension: "m", metric: "v", color: "n", dataMode: "group" };
   const key = seriesIdentity("group", "y");
-  it("bump — 색을 정하면 그 색이고 저절로 강조하지 않는다", () => {
+  it("bump — 항목마다 제 계열 색, 색을 정하면 그 색 (저절로 강조하지 않는다)", () => {
     const strokes = (props: Partial<ChartProps>) =>
       paths(scene("bump", { ...roles, ...props } as never, rows))
-        .filter((m) => m.strokeWidth !== undefined)
+        .filter((m) => m.fillSeries === undefined)
         .map((m) => [m.strokePaint ?? m.strokeSeries, m.strokeWidth]);
     expect(strokes({})).toEqual([
-      ["neutral", 2],
-      ["accent", 3.4],
+      [0, 2],
+      [1, 2],
     ]);
     expect(
       strokes({
@@ -634,7 +640,7 @@ describe("bump · slope — 항목의 색과 두께", () => {
       }),
     ).toEqual([
       [3, 5],
-      ["neutral", 2],
+      [0, 2],
     ]);
   });
   it("slope — 두께는 그 항목만, 가리킴의 굵기도 같다", () => {
@@ -643,6 +649,6 @@ describe("bump · slope — 항목의 색과 두께", () => {
       { ...roles, seriesConfig: [{ key, lineWidth: 6 }] } as never,
       rows,
     );
-    expect(s.targets!.map((t) => t.strokeWidth)).toEqual([6, 2.8]);
+    expect(s.targets!.map((t) => t.strokeWidth)).toEqual([6, 2]);
   });
 });

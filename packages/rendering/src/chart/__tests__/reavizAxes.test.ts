@@ -8,7 +8,8 @@
  * - 눈금 간격 — `LinearAxisTickSeries` `tickSize` (px 당 눈금 하나, Y 30 · X 75).
  * 직교 축 4 종 (bar · line · area · scatter) 이 쓰는 공용 축 (`axes.ts` · `layout.ts`) 이 대상이다.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadChartFamily } from "../families/registry";
 
 import {
   CHART_DEFAULT_METRICS,
@@ -60,6 +61,11 @@ const axisOf = (s: ChartScene, kind: "x" | "y") =>
   s.axes.find((a) => a.axis === kind)!;
 const isVertical = (l: LineMark) => l.x1 === l.x2;
 const isHorizontal = (l: LineMark) => l.y1 === l.y2;
+
+// (범위 띠 · 끝 이름표의 그림은 켠 차트만 받는 묶음이다.)
+beforeAll(async () => {
+  await loadChartFamily("look");
+});
 
 describe("눈금 글자 말줄임 — reaviz `ellipsize` 0.7.0 · 18 자", () => {
   it("ellipsize 원본과 같은 결과", () => {

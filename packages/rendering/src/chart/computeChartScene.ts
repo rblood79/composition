@@ -102,12 +102,13 @@ import {
 } from "./marks/line";
 import { withChartEffects } from "./marks/effects";
 import {
+  chartCenterLive,
   buildPieMarks,
   chartPieShape,
   pieSpanPlot,
   chartTotalCaption,
 } from "./marks/pie";
-import { buildRadarMarks } from "./marks/radar";
+import { buildRadarMarks, withRadarDotRing } from "./marks/radar";
 import {
   buildRadialMarks,
   radialGoals,
@@ -406,13 +407,14 @@ function computePolarScene(
               dotRadius(metrics.strokeWidth),
             ),
           ),
-        ),
+        ).map(withRadarDotRing),
       );
   }
 
   let radialRings: readonly RadialRing[] = [];
   if (props.chartType === "radial") {
     const radial = buildRadialMarks({
+      centerLive: chartCenterLive(props),
       grid,
       center,
       domain: ticks.domain,
@@ -943,6 +945,7 @@ function computeSceneOf(
       polarCenterY("pie", plot, fontSize, props, legendBox !== null) -
       (plot.y + plot.h / 2);
     const pie = buildPieMarks({
+      centerLive: chartCenterLive(props),
       grid,
       plot: pieSpanPlot(
         pieY === 0 ? plot : { ...plot, y: r2(plot.y + pieY) },

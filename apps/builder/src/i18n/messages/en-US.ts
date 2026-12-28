@@ -430,6 +430,7 @@ const catalog: TranslationKeys = {
     "Contours Only": "Contours Only",
     "With Points": "With Points",
     "No Legend": "No Legend",
+    "No Values": "No Values",
     "Group Legend": "Group Legend",
     // ADR-352 Phase 7-B.
     "Fade Start (%)": "Fade Start (%)",

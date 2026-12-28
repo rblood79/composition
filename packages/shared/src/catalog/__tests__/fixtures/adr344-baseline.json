@@ -22,7 +22,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "86a82e08c82f52d24b3c8f3c0e7bf3607053fa248e0f064c5ea771c3b9336ed2",
+    "cssVarsSha": "0a44fb3103cc1ce57f877412acd9a654d14939a35f5722c54fc3c6bd21628af5",
     "warnings": []
   },
   "red/mist": {
@@ -48,7 +48,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "b9310cb6fabf8cd12fcc5a8c6ff09a99eb5ca8a40cb1741aeafa8f41f64febfd",
+    "cssVarsSha": "924d39b934996e80c3d746ce00c21f440ee6af48cb9ef680ceecda15f4e68b09",
     "warnings": []
   },
   "red/gray": {
@@ -74,7 +74,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "c84bccde7c3346c4075a1807c03a47f57b8d05b022946ac9ba1d3b79eab42ce9",
+    "cssVarsSha": "709fa3f42ce069adda5ad6a459d3f047bb49114403d7c44bff7e73f30a403bb6",
     "warnings": []
   },
   "red/zinc": {
@@ -100,7 +100,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "cd14a528330b48b69d1a1ce573b5492e48330db9195fb2e18460f0e787ac59fd",
+    "cssVarsSha": "3ead5db81ac90dec034e29e9e23af9025453fd17fceb697cd96a59d4cd49475a",
     "warnings": []
   },
   "red/neutral": {
@@ -126,7 +126,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "74c5554c367b39e5a67b43237b23c540e690a0440c95d17ab45f9bdcaee149b3",
+    "cssVarsSha": "ef79b475498a7687823e941d3c63b15f92242bd1dcb92916ceebb8897c24826a",
     "warnings": []
   },
   "red/mauve": {
@@ -152,7 +152,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "370880986ce737a4d4fb4e3213269a22f0fc82602a3d52210a1c37d05aceb20a",
+    "cssVarsSha": "2203e4c48221512bd1a57e7d33577c31f47639e6c8045feb0959538e6c16e7c6",
     "warnings": []
   },
   "red/olive": {
@@ -178,7 +178,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "8ad3a4a8c8c3d55a04c965fc741919431694e0a28d80ee7d87bc14f57a28b2bc",
+    "cssVarsSha": "8a695f78bec500a066156cc99722693da2a8f26c1dff684d86488ae8eeec3294",
     "warnings": []
   },
   "red/stone": {
@@ -204,7 +204,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "b3d8d61fc4a925d28a9cad80f1e5c140cd74008209e949b848f868f3c916185b",
+    "cssVarsSha": "44a220c99533e5ae45391cca7409df193d1dab4adafbe124011efb6c6eec15e9",
     "warnings": []
   },
   "red/taupe": {
@@ -230,7 +230,7 @@
       "selection-accent": "#d66359",
       "accent-subtle": "#590a0a"
     },
-    "cssVarsSha": "5ee67769d383acbdbbe982cfd2b60640cdffb605656595a9446b9fc67c567125",
+    "cssVarsSha": "7dfcbc5850c8e3bff746a9b4f20983bcd36b309c681bb35e8fdac4b2b287d4d9",
     "warnings": []
   },
   "orange/slate": {
@@ -256,7 +256,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "0260ca9f2ba4a9b98722a5452aa991e641893d4272b36e61d3f918d1553159e9",
+    "cssVarsSha": "205ee82af2670c7026a82d49711a77d63725197ea8179c12ab93b48485d7e173",
     "warnings": []
   },
   "orange/mist": {
@@ -282,7 +282,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "313db32bdfe9c91db4dd6c00b8a98b2cd172ce8b7a4bb11b0387ce63ef793e36",
+    "cssVarsSha": "484c38c2b31417639faa45686f56331be7f0235a4eb8f6c48ac8cda47719213e",
     "warnings": []
   },
   "orange/gray": {
@@ -308,7 +308,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "4547467dd376d5586d279fc23f6bcac7f182552147b69b5d5937f1400387461c",
+    "cssVarsSha": "a2dbccadde0ea6b7c8c079854f7dcce4e72d836f65553d5d47ba5a2d286c7433",
     "warnings": []
   },
   "orange/zinc": {
@@ -334,7 +334,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "cbe9904d8765ce5d6281b691a8c01e6f799ff9c4effdff781735b431989c46f9",
+    "cssVarsSha": "ae22535d970ad7e78dcb3a263fb1db836e18efa0395999a1debc51a9284889d7",
     "warnings": []
   },
   "orange/neutral": {
@@ -360,7 +360,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "848a1960187a912ea92275402446f2ef8e1ccbe2e778734059928678b2d6c04e",
+    "cssVarsSha": "f9fe059f492a79fd61f4d1b35e8ed72efdda131bfe1d6aa2afafad7897071644",
     "warnings": []
   },
   "orange/mauve": {
@@ -386,7 +386,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "cb5072f8156420ad4d86b2bdeb15da8306556b3b0b8551c003e2ac607cd6f23f",
+    "cssVarsSha": "c73bf2b126c169e772195cc3d3023ae2aeb30cb404f340c3d599295e099c8d04",
     "warnings": []
   },
   "orange/olive": {
@@ -412,7 +412,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "61256cb8c2ee80cca0f5eb481b1cd05048ccf86defd8ab8d36417894864d032b",
+    "cssVarsSha": "70718f7154039027ea67ed578bdf2345ec1f40f8b45b54127fbff25376753b08",
     "warnings": []
   },
   "orange/stone": {
@@ -438,7 +438,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "a5e009bc3057ced9810a419fbeb8ab3d00402647bff791c610546bfc8ac22137",
+    "cssVarsSha": "5abca73bbb2c331b282d69eed3ef54f33c92d3d69b06e184377d93812c69300d",
     "warnings": []
   },
   "orange/taupe": {
@@ -464,7 +464,7 @@
       "selection-accent": "#c4753c",
       "accent-subtle": "#4a2100"
     },
-    "cssVarsSha": "8d3adaaf52e6b4d04f65b97a90e945fafb9e85e9988c5473489ee6f79168d04d",
+    "cssVarsSha": "160c86ee68a1615396712e2eb32d02779e02d627ec428e76679624adae32d002",
     "warnings": []
   },
   "yellow/slate": {
@@ -490,7 +490,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "cb2922fa5f9f8238c8ba52e39c8a6bb399014faab98f48649942a9eecec2710f",
+    "cssVarsSha": "010e407828a7e65af4142165d36e503f7962640e057742f14dc4827f03f8de5a",
     "warnings": []
   },
   "yellow/mist": {
@@ -516,7 +516,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "c2e3c3a951a0ad1e7db0e9c5345b816ba8168429d36b57c89226e1ed652a6a1e",
+    "cssVarsSha": "9f4a66fa2fed7578c6671730297f48a482284d67fd9119743b600623394c82b8",
     "warnings": []
   },
   "yellow/gray": {
@@ -542,7 +542,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "1eea6a4607a507f30f983148321695cfa6419d9a3809cc4c715c0d4f15f91d76",
+    "cssVarsSha": "df90507dab58fd3c9fbfd5ca6bd5c3b8738eff3ba3a203c0da7b38798e05286a",
     "warnings": []
   },
   "yellow/zinc": {
@@ -568,7 +568,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "c00e7e70630e5aecd782f3e3867193c6de33df9b299e114a54cd868e635cce13",
+    "cssVarsSha": "da0816aff25d9eb8a8ad33ab1490550a8e13179af4bf0e4e5cce08cdb2580cd6",
     "warnings": []
   },
   "yellow/neutral": {
@@ -594,7 +594,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "7cf09c4967b0b9fc624e71a3a413dd45416fddbb2c54e1e2f1f577f59c6c6081",
+    "cssVarsSha": "5b25782eba87834a21ca8e2323f2b088350eadb563666c986724d634b70bd4cc",
     "warnings": []
   },
   "yellow/mauve": {
@@ -620,7 +620,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "72ddee893d0d2aeee69ff0a71cbf142161d6a4a8e227739e279c81b6d0c13f8b",
+    "cssVarsSha": "89d42baaf89a92e8676443f13a0e7af5f9e741217271c26daff6a3b5d6226ce3",
     "warnings": []
   },
   "yellow/olive": {
@@ -646,7 +646,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "0fab6db8d548f4279bf0b22c2b9ba1057f3b988bd011a66a61b1a60ebe6ef852",
+    "cssVarsSha": "7201b27edc254ced2908c2a59fe1a27e3909d857b43edc7c563d7bf5c37e455a",
     "warnings": []
   },
   "yellow/stone": {
@@ -672,7 +672,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "879fbad406201063ee5b3df8e743ec6c64e607e2b70b6af5b4e368521cb27de7",
+    "cssVarsSha": "a7f8578827f90af214620e63fbcb7d2fa0d219881aaf837267e773adf16aa872",
     "warnings": []
   },
   "yellow/taupe": {
@@ -698,7 +698,7 @@
       "selection-accent": "#b1813c",
       "accent-subtle": "#412800"
     },
-    "cssVarsSha": "4774bc3790b5ad84c5403120fae2a6789346393a529dd34b7d0debf72155fd1d",
+    "cssVarsSha": "6bbe538617beb90ccc18de04cd3fee2f62bcfe4fb6a2a9399ad4c3d2e02ea221",
     "warnings": []
   },
   "green/slate": {
@@ -724,7 +724,7 @@
       "selection-accent": "#4f976b",
       "accent-subtle": "#003319"
     },
-    "cssVarsSha": "fcc4f699c289c14b47a0d2726f5697f7b7bde0743a8fbef41e413917d39a7c3b",
+    "cssVarsSha": "7bbcc8aff1069f9dd30e16adef0ac85c060cde35491d417685c1a8b1b0dcc644",
     "warnings": []
   },
   "green/mist": {
@@ -750,7 +750,7 @@
       "selection-accent": "#50976c",
       "accent-subtle": "#00331a"
     },
-    "cssVarsSha": "ecd9c2790029bdc4379f10964d916239266a1785303efd979d2df3cfc31b5d9a",
+    "cssVarsSha": "642252559474742b0d42d50e57445485aa0fb9400329746a79bcb8781baa68f6",
     "warnings": []
   },
   "green/gray": {
@@ -776,7 +776,7 @@
       "selection-accent": "#50976b",
       "accent-subtle": "#00331a"
     },
-    "cssVarsSha": "0a8f9cc04b0cba8e9d2c48c6823bc08074c5a77a8ab608f52b1a18fb3edef27b",
+    "cssVarsSha": "2ae78be946c87abc7fc085e88d63dbb556e6872ff485fcdb2c62829abfd2eba4",
     "warnings": []
   },
   "green/zinc": {
@@ -802,7 +802,7 @@
       "selection-accent": "#50986c",
       "accent-subtle": "#00331a"
     },
-    "cssVarsSha": "d719c72f89da0b543e2b76775a497c88f15db592ac9f34130b7f1fc497ed4e89",
+    "cssVarsSha": "57aea71e65d1e04a2f6fb63413b7fa15acdae25830b6b2a49efb7db1bb53f760",
     "warnings": []
   },
   "green/neutral": {
@@ -828,7 +828,7 @@
       "selection-accent": "#4f976b",
       "accent-subtle": "#00331a"
     },
-    "cssVarsSha": "e27976bacd047e9989a7c88343fcc8cd6e4878fecf79a8e7ec90dc01cd5efeb3",
+    "cssVarsSha": "07a255a9fb7e162cb57a18a39ede460f3a263e5d403bbf433b44aef18e63fe87",
     "warnings": []
   },
   "green/mauve": {
@@ -854,7 +854,7 @@
       "selection-accent": "#4f976b",
       "accent-subtle": "#003219"
     },
-    "cssVarsSha": "2d60d670f3572edaddf48606f7aec5e8a6fac0e2b85111d476bf2354d41200ef",
+    "cssVarsSha": "235c35dec2462f3f2031f25678943d88d510ea7afbce18af6bb60eb72c4a43f8",
     "warnings": []
   },
   "green/olive": {
@@ -880,7 +880,7 @@
       "selection-accent": "#4f976b",
       "accent-subtle": "#003319"
     },
-    "cssVarsSha": "91232f14b75dd4e564f260393a37ca0227d1773b3848f183348ac50b697470f6",
+    "cssVarsSha": "3941ef8de8aeffadf6a8376d250182839a2044c13b47985a8c123cdfbd50b716",
     "warnings": []
   },
   "green/stone": {
@@ -906,7 +906,7 @@
       "selection-accent": "#50986c",
       "accent-subtle": "#00331a"
     },
-    "cssVarsSha": "ff476a2bcff361ab48c63597aaa69185c61fb9507f1439bc970df9028d0110af",
+    "cssVarsSha": "0521e7efd704c23a240d918b5b37957b3be981a3688138a3911ff74ee7ef73e0",
     "warnings": []
   },
   "green/taupe": {
@@ -932,7 +932,7 @@
       "selection-accent": "#50976b",
       "accent-subtle": "#00331a"
     },
-    "cssVarsSha": "fc563649f0307bb7ee86fc8c7ff8d336776218a1ec8631ed54a8b6c7523764be",
+    "cssVarsSha": "7158db3384a0b2d9c159e005812fc0c591d31b4f9d42c5d6b138ba7b0b6303d1",
     "warnings": []
   },
   "turquoise/slate": {
@@ -958,7 +958,7 @@
       "selection-accent": "#53929a",
       "accent-subtle": "#003035"
     },
-    "cssVarsSha": "e8abeb29f4caf328c5c05bbedb39da17203de4f6497f54e0157615a9a5d3d717",
+    "cssVarsSha": "faf324420146e1d6147277acadc002febea83398136320a8a0a8bf74be317ae9",
     "warnings": []
   },
   "turquoise/mist": {
@@ -984,7 +984,7 @@
       "selection-accent": "#53939a",
       "accent-subtle": "#003136"
     },
-    "cssVarsSha": "90d9495fc263e90555a0f9a539c2de41307f434d5719f05e1890e1b74012eb99",
+    "cssVarsSha": "9b1ad25ae8cd803ac3225e894d159d3266d1eaa3c9c046defee90921e43e17c4",
     "warnings": []
   },
   "turquoise/gray": {
@@ -1010,7 +1010,7 @@
       "selection-accent": "#53929a",
       "accent-subtle": "#003035"
     },
-    "cssVarsSha": "1f5023dddfceee933a476a40f915db522312ffcf7b9ba2d98ca52d9e00b31c37",
+    "cssVarsSha": "f1af3219797d3b1dc2794cafeefde2ca3fc4beea7a2636e81ae1580113aeeb06",
     "warnings": []
   },
   "turquoise/zinc": {
@@ -1036,7 +1036,7 @@
       "selection-accent": "#53929a",
       "accent-subtle": "#003135"
     },
-    "cssVarsSha": "f503cd50fed37635cca3f546c2e86793fbd5ba2d5b88c5492d54dcd50c2791c1",
+    "cssVarsSha": "286255d4ae8db186b1e03294708b9b068f02c0c49dd3f486511513e6c448bdbe",
     "warnings": []
   },
   "turquoise/neutral": {
@@ -1062,7 +1062,7 @@
       "selection-accent": "#53929a",
       "accent-subtle": "#003135"
     },
-    "cssVarsSha": "3a38caafa072868bc70560cfa6988b93ee06fa3695cc666669eeab8b6d8cc9c1",
+    "cssVarsSha": "88191f7dee142af52f8b1af2679a1cedc432f5961f9195485f7f91c25d0aa56b",
     "warnings": []
   },
   "turquoise/mauve": {
@@ -1088,7 +1088,7 @@
       "selection-accent": "#53939a",
       "accent-subtle": "#003135"
     },
-    "cssVarsSha": "ca85d6a05b1e8c39d7b71cfedc25b66bb2b0c375f471b970497c44d2b4f62c8d",
+    "cssVarsSha": "ca3a7efa1aa66ffd6d70d5130db6059f8e75806a353410fa5aaa88609f3e84a6",
     "warnings": []
   },
   "turquoise/olive": {
@@ -1114,7 +1114,7 @@
       "selection-accent": "#53929a",
       "accent-subtle": "#003135"
     },
-    "cssVarsSha": "f2e06a749c14e0fc0662b7941f4e8a3b7909d4b59ea7e7634150f7f1c159bba9",
+    "cssVarsSha": "8378af30b9d931f907ce5dc36a097e28d293593ae10d4e11f0dbd1a1c04f6db0",
     "warnings": []
   },
   "turquoise/stone": {
@@ -1140,7 +1140,7 @@
       "selection-accent": "#53929a",
       "accent-subtle": "#003136"
     },
-    "cssVarsSha": "bf90ae7f605091a0edb4daf6487f06769aab0a82b25f54f8ef92afe00e8a2601",
+    "cssVarsSha": "b358da103c9c68c49afce262fbd19507a83bf553b9fd0c96d07c34f12a11ac4a",
     "warnings": []
   },
   "turquoise/taupe": {
@@ -1166,7 +1166,7 @@
       "selection-accent": "#53929a",
       "accent-subtle": "#003135"
     },
-    "cssVarsSha": "ecfce8158709dc6c92f00ea9bf64cfa77679e655e085a76e958f7cb5831898c4",
+    "cssVarsSha": "fc7685a2b13d783230f05556c504b1c82a513f15f86b18e437207ca58dfe9147",
     "warnings": []
   },
   "cyan/slate": {
@@ -1192,7 +1192,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "595fa1fbe56eda57bfde878c25692fd67a4edc0977bc0ede0805c57a4d7a0b2c",
+    "cssVarsSha": "0f666cd478481a440ed296d89a66268a3b25d6a8ee5c3bf0acf8c0902da03b88",
     "warnings": []
   },
   "cyan/mist": {
@@ -1218,7 +1218,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "a1dd72b5a15f32f54838809ae2fd415c0f169f6335362f62b0b30b862bc17941",
+    "cssVarsSha": "58180e51ff3baa17cd3f4705d6f486718bbe9a105efcc2436ca2bbf124cd75cf",
     "warnings": []
   },
   "cyan/gray": {
@@ -1244,7 +1244,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "1f5cd6d4bc5996d760f549b5eafb8bf7830d3b59c2c4d04a810ec7a48dbce3c5",
+    "cssVarsSha": "7ac87f17984fcf9ccaa236f6054e7c1b0d790c5559295f88c975076855316f27",
     "warnings": []
   },
   "cyan/zinc": {
@@ -1270,7 +1270,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "cdb0cf9d627bb725ea1744bee43cd3bb90940f0a3a04c374c9dc135befffd90f",
+    "cssVarsSha": "cc63e6a5dcccdb1214fdc9c7675f1d674166ba3b21bd29625151d25db65ad234",
     "warnings": []
   },
   "cyan/neutral": {
@@ -1296,7 +1296,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "c4eb9f9624ef938f2c4fa489ec12475c289a4a1a24a22cd23e52d290d60c4705",
+    "cssVarsSha": "3b2a66d55bdfb39d395a6b787488e6d5d870131398357360d3ef8f1337de8e6b",
     "warnings": []
   },
   "cyan/mauve": {
@@ -1322,7 +1322,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "6b3e3b34e1f65cafab176651c2ba3dcb51ad037331cc698ef7684ce28b70916b",
+    "cssVarsSha": "26ed38fc24b50af8ae0af251edc69214bb16b87cfcb6b7e02778f60c29c5ca8c",
     "warnings": []
   },
   "cyan/olive": {
@@ -1348,7 +1348,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "0f38d9edc24259589ee077d16e4caf4284640ad9e503865a0cc74d40d1c580c1",
+    "cssVarsSha": "a0045484e3fa029f2992e0b11d30611c37f776550fa45c8b7e7e93f566da96fd",
     "warnings": []
   },
   "cyan/stone": {
@@ -1374,7 +1374,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "90b3739a424cf5da01ffd16a664e09e9041f31de41433dc5a247bd14b7bf8408",
+    "cssVarsSha": "d09fbd497c43580d2250ae9335ec2b4b937cfe0a35a913196d24fc27293d55da",
     "warnings": []
   },
   "cyan/taupe": {
@@ -1400,7 +1400,7 @@
       "selection-accent": "#4692cc",
       "accent-subtle": "#003150"
     },
-    "cssVarsSha": "c83e1cb93e1ba32e390c101139986432efb7144b402d9d31846700daf92bd1bf",
+    "cssVarsSha": "687f38cffe1271bc452cd31c0d211340bf7f36a9fc9a7fada310a5a77487dbb2",
     "warnings": []
   },
   "blue/slate": {
@@ -1426,7 +1426,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "5a69f72fd7b8ea62442f69bbd09953d33117dcdf485829faadf1910239904316",
+    "cssVarsSha": "7b815c0d9f602140088281a0751f27a3ddc6795ac88423bcce078969dcbad75e",
     "warnings": []
   },
   "blue/mist": {
@@ -1452,7 +1452,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "777dcfcea44076a6196aa1a09ae1b3a05bf193dd8534a8ebeae1232d3b42bd39",
+    "cssVarsSha": "a436a7d71f8ecc5b0531431d5d6a3883e81b8087c373bcb4221f8353047b690f",
     "warnings": []
   },
   "blue/gray": {
@@ -1478,7 +1478,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "4e7b9e4d7fef6ed9c42a682cb2517e7acfc1c035041e109f15f150dfbd12f48b",
+    "cssVarsSha": "f9fed5ba3de637231beb43e03a29b8d929279994874af4c73dea9106d012004c",
     "warnings": []
   },
   "blue/zinc": {
@@ -1504,7 +1504,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "22dabff9f669b7747fe37047e09fbbaf1f7994a59fe3996a7b1f0fca5cff5e74",
+    "cssVarsSha": "952f30a0bb57a4a428a61dd15fb2d8f1909c432c1aa95cbc6fd41e7df477accb",
     "warnings": []
   },
   "blue/neutral": {
@@ -1530,7 +1530,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "2932ae64c2cb2fce7986a690c550516047203a003631dbcf807fc4af7301d948",
+    "cssVarsSha": "cda59bebff6b488a5e20e94a8164e4f56c347c5e68253263b69959948ec06346",
     "warnings": []
   },
   "blue/mauve": {
@@ -1556,7 +1556,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "655493f28c6ca61607e97440f84566428e327eedfdb731c3d6204e2d04f02fef",
+    "cssVarsSha": "89c6442cdaa8690ee0589867a26f63571cdd85df99bf22063f550afa03fb3d7e",
     "warnings": []
   },
   "blue/olive": {
@@ -1582,7 +1582,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "1adb559b0adac191e8ba7c61a78ee06ca9e585ff5f338e7abdfb5910bdece942",
+    "cssVarsSha": "72ca711fa716b64a26d3a27a5b4c4d25094e0ea801441a08b95998e1a26f8b39",
     "warnings": []
   },
   "blue/stone": {
@@ -1608,7 +1608,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "4718a85c4ed1c25d6194e3f5118f74939bab35cbdecd8b81882b63c645677d99",
+    "cssVarsSha": "0a2f8b84ad91d2d14cb118231fffb6f2a8417d7e7d129f034c3529e41baeba37",
     "warnings": []
   },
   "blue/taupe": {
@@ -1634,7 +1634,7 @@
       "selection-accent": "#5681ff",
       "accent-subtle": "#0c2175"
     },
-    "cssVarsSha": "499b224bf2ccd8a6d46e7b6c33a950bbbfcfde6c4b0a81ed391edaf4136faea6",
+    "cssVarsSha": "d95385adb2c239ae5b0e87d8e884476e26c3901005512f52a34bd50338890231",
     "warnings": []
   },
   "indigo/slate": {
@@ -1660,7 +1660,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "0cd1e6f825467de3baf0a23290939640cdd5f1fe81e2a06ec77e3129882e6d90",
+    "cssVarsSha": "f4c4f6028ee18671bd4e92f229cabf02fe0436dceb7c17d4dab833921c4b5373",
     "warnings": []
   },
   "indigo/mist": {
@@ -1686,7 +1686,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "c1732fb3274602955783f606b5498ca7b6244b541ab77aef72d17e18e0ef834b",
+    "cssVarsSha": "76ff9627fc5b5cea16d17ff47b77e7f76f48a2498fcf9156c2b12154599d8c5f",
     "warnings": []
   },
   "indigo/gray": {
@@ -1712,7 +1712,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "230b0b4d11644bb704a2036129a4aa5ce8fd0cc20b89035a02c46efe4b4e93be",
+    "cssVarsSha": "0679ef15ac0fea161988ff7e506e1725411c6782cd9c982863783748abccb471",
     "warnings": []
   },
   "indigo/zinc": {
@@ -1738,7 +1738,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "16ffd73b1d907f4144c3d19c1afb5d4ad80fe3f27c1396f5b77235333a98ec56",
+    "cssVarsSha": "a4ad84116d9531902a1863d6e1ade105caa9c5ca4a42e2a68bfc2381fe4ad7f9",
     "warnings": []
   },
   "indigo/neutral": {
@@ -1764,7 +1764,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "1f259f16ab3d7c5eb871551e52c706779a4b1a1ff0fff306256c3a3ee2fbfe25",
+    "cssVarsSha": "052994ccd7ae799231d0d761022dd2dc10f5b1f24c8c6fcead4c0c8822ca4760",
     "warnings": []
   },
   "indigo/mauve": {
@@ -1790,7 +1790,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "d51e0eab35afb592fede7c0961c6561afd8ff40d686b4a38732763d889b66aae",
+    "cssVarsSha": "e8db4b559d88bfb9e70f96c3b371ff942a18e7e2af023807024cca51f3f5e42f",
     "warnings": []
   },
   "indigo/olive": {
@@ -1816,7 +1816,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "bd77cbbe3450d959e44cc3813029f0a51c61ad7b07c4d663d793c5c4061c7b15",
+    "cssVarsSha": "a0cf7c458153868bc4d3accdca34b501460fe28c078c676e8fc3e4b0a5d999fd",
     "warnings": []
   },
   "indigo/stone": {
@@ -1842,7 +1842,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "d47f6726f6619bb88be19505ede91059403b4cd87a29e1f1b6c1feb37e6a256b",
+    "cssVarsSha": "30dcbe76b5fea6b6574185c7355d94c57d1a21c6f3656ff33a7f820daa2dc3ee",
     "warnings": []
   },
   "indigo/taupe": {
@@ -1868,7 +1868,7 @@
       "selection-accent": "#8272ff",
       "accent-subtle": "#2c1276"
     },
-    "cssVarsSha": "1c123627cfd585b860dbe820db988e969d56aa800f7634266ef676d1582e4ca4",
+    "cssVarsSha": "b1adfeaadad97e0ee7ec87ce72998062c9ea95d275a96acd8182bbeee4b2f9a6",
     "warnings": []
   },
   "purple/slate": {
@@ -1894,7 +1894,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "9f19e0c97bf2efd6a09a6123213640e8a12e0f7a413ab71b1289b547f5c2405c",
+    "cssVarsSha": "a94eb00d8d4f18dd39ae52f2faa4f533206fe84eab344398ee95e4dba1bf9a01",
     "warnings": []
   },
   "purple/mist": {
@@ -1920,7 +1920,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "293755ea1aa95a76fd79750edbde8c6c7488085a8288e93ad4351f2a483761f2",
+    "cssVarsSha": "6164db7836d44705c2f81cee8da7d5fa6aa44f1fbcb3c5f868f5c3df196cc3fa",
     "warnings": []
   },
   "purple/gray": {
@@ -1946,7 +1946,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "f79809aabceb99cf003fb8301da6466d2908d4ab6b9acd6aefe27c6067742389",
+    "cssVarsSha": "e29763f60e15260858fef8ffb57841f8d0525b85f2b9bef9afb587abe1baf1d3",
     "warnings": []
   },
   "purple/zinc": {
@@ -1972,7 +1972,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "ef6a5a6fa41b72c70d7b4b2905a887cb560ad13b150fa18497fac79e1ce64e2b",
+    "cssVarsSha": "963fc4d92dfc59bc87c7fb364ef502f934d2024079c8af52935c85cff16d43e2",
     "warnings": []
   },
   "purple/neutral": {
@@ -1998,7 +1998,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "a60d19ca36f5ebbe8e40e44cddd9b1e7c7e334d827740a7264ae1649a5f79565",
+    "cssVarsSha": "b00670122c0c9ec307bce3136026a35dfe7abe796a069f87355f38e655763d6e",
     "warnings": []
   },
   "purple/mauve": {
@@ -2024,7 +2024,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "0d00b53277f012440f1ae951e1a8f957068291a7e97c9b57da17c329720e41de",
+    "cssVarsSha": "a49fda02de3a03453bbd94de2aacf3154500aa2ac5474c97c25435ec73a87756",
     "warnings": []
   },
   "purple/olive": {
@@ -2050,7 +2050,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "0bec97d7416f96d011cc161d869c7e66f4495a914c9ebbccd6a14d2b7977466b",
+    "cssVarsSha": "eca5db8b417ad8f3c6ed409ad1852a61a03ef9f6df2f5a4442655a2a76dba13d",
     "warnings": []
   },
   "purple/stone": {
@@ -2076,7 +2076,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "fa337abc8033454fdd0e654dc9752151803d0b0418ef401fb446f2355d306ffd",
+    "cssVarsSha": "5fdff764c86afde821b3491f843d72c73007d1f7bfd4efe66b33ef8eb7beb35c",
     "warnings": []
   },
   "purple/taupe": {
@@ -2102,7 +2102,7 @@
       "selection-accent": "#a16be6",
       "accent-subtle": "#3c1065"
     },
-    "cssVarsSha": "1a523d063f8853becac74c3ece77ce7c61417d797f2065064673bbfc121a6cda",
+    "cssVarsSha": "37de08e8e96f5930be8b4999c9719f2cd2693e59b831ad4880f4e7ab5405370d",
     "warnings": []
   },
   "pink/slate": {
@@ -2128,7 +2128,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "82d30576f1d9e073e7dc552a7d92b0bb81c9bf4c8752e8e6aafaf98ee46867c8",
+    "cssVarsSha": "f92fd13ecdc279e8c9698c707b6c7e5e312303513c87eef221091ae49bf48ab2",
     "warnings": []
   },
   "pink/mist": {
@@ -2154,7 +2154,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "143b4a6050df6cf001a2c65fb857479b4a9a1077f44c37005f50b6f375085921",
+    "cssVarsSha": "416ff0503bbd5761d9d2a0bb1ff8d6ae00d5a840f2c34c069efcd5d0a8032374",
     "warnings": []
   },
   "pink/gray": {
@@ -2180,7 +2180,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "61b43264ffbb94896e2f3cc3fcdfbd32f92d267f777e13a4aa2b00b8deb6bc9b",
+    "cssVarsSha": "c4ba0265eaa2f9233b17385885730b44be2da23a6db478323b5f55164da0ef90",
     "warnings": []
   },
   "pink/zinc": {
@@ -2206,7 +2206,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "79577954c2ac6662bd35ddbf198485ac55f3a26fd776b16cbfe1893f8a68c0f2",
+    "cssVarsSha": "e8e59626316448265146910ef329668b4cf477ddc0a6958f2e6628e889d0bbb8",
     "warnings": []
   },
   "pink/neutral": {
@@ -2232,7 +2232,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "ef4283342066e29aeab71fab0918fab57f7a5847a1ba4ee5c125fa5b4ccdecaf",
+    "cssVarsSha": "237fdd569de9a6136642e5b2f5575cffeffcf59c60fb696ec8c9bd5a7f63cdee",
     "warnings": []
   },
   "pink/mauve": {
@@ -2258,7 +2258,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "6b31e2c83e5e9ab26126e935cb4d2c8bf7d5571d7fe391b1d5aa3d8384e5770b",
+    "cssVarsSha": "c1a21d0a04e75706e639e2f754934ff49eb305bed5db4f58a280f5523b21d64e",
     "warnings": []
   },
   "pink/olive": {
@@ -2284,7 +2284,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "5b61aba88f982edb140dcdf0ae93f4d16081ee57e12da536e8fa700d2ae59a84",
+    "cssVarsSha": "93a70f978e987cc68471184f61ee23d8ecf5c88f89b5f35b1b15dd70281ed629",
     "warnings": []
   },
   "pink/stone": {
@@ -2310,7 +2310,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "5f0ceed3265972c9fc81d5ec6f0a11cdfc66fd06f5f87a794e688844c23b902e",
+    "cssVarsSha": "c94bdc232445fdf9d7a4b595c44200e4fdc38c2feade15acd4d61ebd070f91e7",
     "warnings": []
   },
   "pink/taupe": {
@@ -2336,7 +2336,7 @@
       "selection-accent": "#c9639b",
       "accent-subtle": "#520e38"
     },
-    "cssVarsSha": "cf5a6c8a52d38d3c79d4ebd8b334d8242d1470ea0c77e8d30498530ee7bff90c",
+    "cssVarsSha": "3668d1806c55edb601da6895133ede30113b72b998c669d39fad9d0b654dcb76",
     "warnings": []
   }
 }

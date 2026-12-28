@@ -29,13 +29,15 @@ export function ganttBadgeColors(): readonly string[] {
     ...readBadgeColors(SPECTRUM2_DESIGN_SYSTEM.table).keys(),
   ]);
 }
-export const GANTT_DEFAULT_COLOR = "gray";
+/** A task without a color: the accent, as the EventCalendar's (2026-12-28 — shadcn.io `gantt-default`
+ *  colors its tasks and keeps its groups gray; it was gray for both). */
+export const GANTT_DEFAULT_COLOR = "accent";
+const GANTT_GROUP_COLOR = "gray";
+/** The done part lies over the base; a milestone is as strong as the two together, as the reference's. */
 export const GANTT_BAR_OPACITY = {
   base: 0.2,
   progress: 0.4,
-  // The line that ends an unfinished progress fill (ReUI `border-e …/65`).
-  progressEdge: 0.65,
-  milestone: 0.8,
+  milestone: 0.52,
 } as const;
 
 export function ganttBarColor(
@@ -47,3 +49,13 @@ export function ganttBarColor(
   // Collections can already contain literal CSS colors such as #cc0055.
   return token ? resolve(token) : name;
 }
+
+/** A bar's color: the task's own, else its kind's. */
+export const ganttBarColorOf = (
+  bar: { kind: string; task: { color?: string } },
+  resolve: (ref: TokenRef) => string,
+) =>
+  ganttBarColor(
+    bar.task.color || (bar.kind === "summary" ? GANTT_GROUP_COLOR : undefined),
+    resolve,
+  );

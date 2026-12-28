@@ -858,7 +858,7 @@ describe("ADR-352 가리킴 강조 — 원형의 전환 · 남은 키", () => {
     expect(shiftOf(all(".chart-spotlight-arc")[0]!)).toBe(0);
   });
 
-  it("종류를 바꿔 남은 키는 radial 에 적용되지 않는다 — 가리킨 호가 밀리지 않는다", async () => {
+  it("radial 의 강조는 고리째 — 가리킨 호가 밀리거나 밝아지지 않고, 나머지 고리는 바탕까지 흐려진다", async () => {
     mount(
       { chartType: "radial", hoverStyle: "spotlight", tooltipPlacement: "top" },
       SLICES,
@@ -867,8 +867,28 @@ describe("ADR-352 가리킴 강조 — 원형의 전환 · 남은 키", () => {
     await vi.waitFor(() =>
       expect(all(".recharts-radial-bar-sector").length).toBeGreaterThan(0),
     );
-    expect(all(".chart-spotlight-arc")).toHaveLength(0);
-    expect(host!.querySelector("[data-chart-spotlight-rules]")).toBeNull();
+    // (호는 12 시에서 시작한다 — 맨 바깥 고리의 위 끝 바로 안쪽.)
+    const arc = all(".recharts-radial-bar-sector")[0]!;
+    const box = arc.getBoundingClientRect();
+    const at = centerOf(arc);
+    await pointAt({
+      x: at.x - box.width / 2 + 8,
+      y: at.y - box.height / 2 + 5,
+    });
+    await vi.waitFor(() => {
+      for (const kind of [
+        ".recharts-radial-bar-sectors > *",
+        ".chart-ring-track",
+      ]) {
+        const rings = all(kind).map(opacityOf);
+        expect(rings.length).toBe(SLICES.length);
+        expect(rings).toEqual(rings.map((_, i) => (i === 0 ? 1 : 0.35)));
+      }
+    });
+    for (const own of all(".chart-spotlight-arc")) {
+      expect(getComputedStyle(own).transform).toBe("matrix(1, 0, 0, 1, 0, 0)");
+      expect(own.closest("[filter]")).toBeNull();
+    }
   });
 
   it("남은 `tooltipPlacement: top` 은 pie 의 툴팁을 위쪽에 묶지 않는다 — 포인터를 따른다", async () => {

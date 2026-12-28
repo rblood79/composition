@@ -303,7 +303,7 @@ describe("Word Cloud · Bar List", () => {
     const bars = (hl.marks as RectMark[]).filter(
       (m) => m.kind === "rect" && m.grow === "x",
     );
-    const lit = bars.filter((b) => (b.fillOpacity ?? 1) === 1);
+    const lit = bars.filter((b) => b.seriesIndex === 0);
     expect(lit.length).toBe(2);
   });
 });

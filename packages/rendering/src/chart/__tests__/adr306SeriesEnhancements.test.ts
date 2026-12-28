@@ -10,7 +10,8 @@
  *   `valueMin: -20` → 하한 −20.
  * - 크기 점: size 최댓값 150 → 반지름 rMax 18, √(15 / 150) × 18 = 5.69 (rMin 3 보다 크다).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadChartFamily } from "../families/registry";
 import { applyWindow } from "../budget";
 import {
   CHART_DEFAULT_METRICS,
@@ -49,6 +50,11 @@ const texts = (marks: readonly Mark[]) =>
   marks.filter((m): m is TextMark => m.kind === "text");
 const paths = (marks: readonly Mark[]) =>
   marks.filter((m): m is PathMark => m.kind === "path");
+
+// (범위 띠 · 끝 이름표의 그림은 켠 차트만 받는 묶음이다.)
+beforeAll(async () => {
+  await loadChartFamily("look");
+});
 
 describe("ADR-306 §2.1 — 정렬 (bar · pie)", () => {
   it("bar sort descending → [Wed, Tue, Thu, Mon] (같은 합은 원래 순서) · none 은 데이터 순서", () => {

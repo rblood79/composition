@@ -18,6 +18,8 @@ import {
   chartBandTargetIndex,
   chartGroupFocusOn,
   CHART_CELL_GROW_TYPES,
+  CHART_EMPHASIS,
+  chartEmphasisOn,
   CHART_GUIDE_TYPES,
   chartPillCenter,
   chartBrushMode,
@@ -57,20 +59,19 @@ import { rememberChartTargets } from "./drawnTargets";
 import {
   ChartActivePoints,
   chartActivePointLook,
-  ChartCellGrow,
   ChartLegendEcho,
-  ChartSpotlightGuide,
-  ChartSpotlightLines,
+  type ChartMarkEmphasis,
   type ChartSceneSpotlight,
   ChartFocusStyle,
+  markColorKey,
   renderChartScene,
   renderMark,
   type ChartInkOf,
 } from "./svgDecorations";
 import {
   ChartBrightenFilter,
-  ChartPointBlurFilter,
   CHART_MARK_LINE,
+  chartRadarGuide,
   CHART_MARK_LINE_DASH,
   chartGuideDash,
   useChartBrush,
@@ -80,11 +81,19 @@ import {
   type BrushRange,
   type ChartReports,
   useChartZoom,
-  ChartSpotlightPill,
 } from "./chartInteraction";
 import { chartInkKey, useChartInks } from "./useChartInks";
 import { startChartCount } from "./chartCount";
 import { useRowTween } from "./useRowTween";
+import {
+  ChartSpotlightGuide,
+  ChartSpotlightLines,
+  ChartSpotlightPill,
+  ChartPointBlurFilter,
+  ChartShapeFocus,
+  ChartCellGrow,
+  useChartHoverParts,
+} from "./chartHoverLazy";
 import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
 import {
   ChartLegendToggles,
@@ -125,7 +134,9 @@ function FamilySceneLayer({
   guide,
   spotlight,
   grouped,
+  emphasis,
 }: {
+  emphasis: ChartMarkEmphasis;
   /** 가리킨 항목의 무리만 남긴다 (`chartGroupFocusOn`). */
   grouped: boolean;
   attach: (node: SVGGElement | null) => void;
@@ -144,15 +155,18 @@ function FamilySceneLayer({
 }) {
   // 흐리기 규칙 · 밝기 filter 는 그림 층 밖 형제 — 층의 자식은 scene mark 와 1:1 (G3 host 대조).
   const focusable = useMemo(
-    () => scene.marks.some((m) => m.kind !== "line" && m.focus !== undefined),
-    [scene],
+    () =>
+      emphasis.on ||
+      scene.marks.some((m) => m.kind !== "line" && m.focus !== undefined),
+    [scene, emphasis.on],
   );
   // 가리킬 대상이 없으면 (툴팁 · 범위 선택 · 동기화 모두 끔) 강조도 없다 — filter 정의도 내지 않는다.
   const brightenable = useMemo(
     () =>
+      !emphasis.on &&
       (scene.targets?.length ?? 0) > 0 &&
       scene.marks.some((m) => m.kind !== "text" && m.brighten),
-    [scene],
+    [scene, emphasis.on],
   );
   const filterId = `chart-hot-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
@@ -180,6 +194,7 @@ function FamilySceneLayer({
           brightenable ? filterId : undefined,
           spotlight,
           grouped,
+          emphasis,
         )}
       </g>
       {focusable ? <ChartFocusStyle /> : null}
@@ -562,8 +577,11 @@ export function FamilySceneHost({
   const sparkline = props.chartType === "sparkline";
   const grouped = chartGroupFocusOn(props);
   const hoverPoint = chartHoverPointOf(props, chartSpotlightOn(props));
+  // 가리킴 강조를 켠 family 종류 (참조 전수 맞춤 2026-12-28) — 흐림 · 다시 긋는 표식 · 안내선 · 배지 · 활성점.
+  const emphasized = chartEmphasisOn(props);
+  useChartHoverParts(props);
   const hoverPoints =
-    props.showTooltip && hoverPoint !== "none" && target?.points
+    props.showTooltip && (hoverPoint !== "none" || emphasized) && target?.points
       ? target.points
       : null;
   // (대량 파일 — 고른 점은 줄인 그림에 없을 수 있어 위에 따로 그린다.)
@@ -578,15 +596,41 @@ export function FamilySceneHost({
   //   있을 때만 흐리고, 가리킨 구간의 계열 선을 다시 긋는다 (`scene.hoverLines`).
   const spotlight =
     (cartesian || sparkline) && chartSpotlightOn(props)
-      ? pointMetrics.spotlight
+      ? sparkline
+        ? {
+            ...pointMetrics.spotlight,
+            line: pointMetrics.spotlight.restSpark,
+            area: pointMetrics.spotlight.restSpark,
+          }
+        : pointMetrics.spotlight
       : null;
+  const emphasis = useMemo(
+    () => ({
+      on: emphasized,
+      grouped,
+      rest: CHART_EMPHASIS[props.chartType],
+      values: pointMetrics.spotlight,
+      stacked: props.chartType === "skyline",
+    }),
+    [emphasized, grouped, props.chartType, pointMetrics],
+  );
+  /** 축에 배지를 띄울 대상 (`ChartTarget.pill` = 배지의 세로 가운데). */
+  const pilled = emphasized && target?.pill !== undefined ? target : null;
   const bandTarget =
     target && chartBandTargetIndex(target.id) !== null ? target : null;
+  const badge =
+    pilled ??
+    (cartesian &&
+    props.showTooltip &&
+    chartAxisBadgeOf(props, spotlight !== null).category &&
+    !horizontal
+      ? bandTarget
+      : null);
   // 범주 배지: 칸에 쌓을 범주 이름 전부와 눈금 글자 줄의 가운데 (배지가 그 글자를 대신한다).
   const bandTitles = useMemo(
     () =>
       (scene.targets ?? []).flatMap((own) =>
-        chartBandTargetIndex(own.id) === null
+        chartBandTargetIndex(own.id) === null && own.pill === undefined
           ? []
           : [own.axisLabel ?? own.title],
       ),
@@ -598,12 +642,25 @@ export function FamilySceneHost({
   );
   // 가리킴 강조의 안내선 (선 · 면 · 날짜로 묶어 가리키는 산점도) — 점선 대신 양 끝이 흐려지는 실선
   //   (`ChartSpotlightGuide`).
-  const guide = chartHoverGuide(
-    props,
-    cartesian ? bandTarget : target,
-    spotlight !== null,
-    scene.plot,
-  );
+  const guide =
+    emphasized && target?.guide && !CHART_GUIDE_TYPES.has(props.chartType)
+      ? {
+          at: target.x,
+          kind: "solid" as const,
+          width: 1,
+          paint: target.guide.paint,
+          plot: {
+            ...scene.plot,
+            y: target.guide.y0,
+            h: target.guide.y1 - target.guide.y0,
+          },
+        }
+      : chartHoverGuide(
+          props,
+          cartesian ? bandTarget : target,
+          spotlight !== null || emphasized,
+          scene.plot,
+        );
   const spotlightLines = useMemo(() => {
     const lines = scene.hoverLines;
     if (!spotlight || !lines) return null;
@@ -630,7 +687,8 @@ export function FamilySceneHost({
   const spotId = `chart-spot-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   // 위쪽 고정 툴팁 — 범주가 가로로 놓인 직교 차트의 범주 대상만 (시리즈 host 와 같은 판정 — `chartTooltipOnTop`).
   const tooltipOnTop =
-    cartesian && chartTooltipOnTop(props) && bandTarget !== null;
+    (cartesian && chartTooltipOnTop(props) && bandTarget !== null) ||
+    (pilled !== null && props.tooltipPlacement === "top");
   const synced =
     syncedId === null
       ? null
@@ -651,6 +709,14 @@ export function FamilySceneHost({
         formatValue,
       }
     : null;
+  // 키보드로 가리킨 부분의 색 번호 (`ChartShapeFocus`) — 표식이 부분 key 를 싣지 않으면 (radar) 그 계열의 툴팁 줄에서.
+  const activePart = grouped ? target?.parts?.[pointing.part ?? -1] : undefined;
+  const activeMark = activePart?.selectKey
+    ? scene.marks.find((m) => m.selectKeys?.includes(activePart.selectKey!))
+    : undefined;
+  const activeKey = activeMark
+    ? markColorKey(activeMark)
+    : target?.entries[activePart?.series ?? -1]?.series;
   const syncCursor = synced
     ? {
         at: horizontal ? synced.y : synced.x,
@@ -671,9 +737,13 @@ export function FamilySceneHost({
           }),
         ]
       : []),
+    // (가리킴 강조의 radar — 시리즈 host 와 같다.)
+    ...(props.chartType === "radar" && emphasized && pointing.byKeys
+      ? chartRadarGuide(target)
+      : []),
     // 열 대상 (선 · 흐름 종류) 의 점선 안내선 — Recharts 선 · 면의 `cursor` (`CHART_MARK_LINE`) 와 같은 모양
     //   (사용자 2026-12-01). DOM 만 — scene mark 가 아니다.
-    ...(target?.guide && !CHART_GUIDE_TYPES.has(props.chartType)
+    ...(target?.guide && !emphasized && !CHART_GUIDE_TYPES.has(props.chartType)
       ? [
           {
             kind: "line" as const,
@@ -684,17 +754,6 @@ export function FamilySceneHost({
             role: "axis" as const,
             ...(target.guide.solid ? {} : { dash: CHART_MARK_LINE_DASH }),
             width: CHART_MARK_LINE.strokeWidth,
-          },
-        ]
-      : []),
-    ...(target?.ring
-      ? [
-          {
-            kind: "path" as const,
-            d: target.ring,
-            bbox: scene.plot,
-            role: "axis" as const,
-            strokeWidth: CHART_MARK_LINE.strokeWidth,
           },
         ]
       : []),
@@ -811,6 +870,7 @@ export function FamilySceneHost({
             active={target?.id ?? null}
             guide={target?.guideBar ?? null}
             grouped={grouped}
+            emphasis={emphasis}
             {...(spotlight
               ? {
                   spotlight: {
@@ -1004,13 +1064,33 @@ export function FamilySceneHost({
             legend={scene.legend}
             target={target}
             grouped={grouped}
+            {...(emphasized && emphasis.rest
+              ? { opacity: emphasis.values[emphasis.rest] }
+              : {})}
+          />
+        ) : null}
+        {grouped &&
+        (props.chartType === "stream" || props.chartType === "radar") ? (
+          <ChartShapeFocus
+            look={pointMetrics.spotlight}
+            scope={spotId}
+            keys={[
+              ...new Set(scene.marks.flatMap((m) => markColorKey(m) ?? [])),
+            ]}
+            active={activeKey}
+            opacity={emphasis.values[emphasis.rest!]}
+            {...(props.chartType === "radar" && targets[0]?.arc
+              ? { center: { x: targets[0].arc.cx, y: targets[0].arc.cy } }
+              : {})}
+            solid={props.shapeGradient === false}
           />
         ) : null}
         {props.hoverStyle === "grow" &&
         CHART_CELL_GROW_TYPES.has(props.chartType) ? (
-          <ChartCellGrow scope={spotId} />
+          <ChartCellGrow scope={spotId} look={pointMetrics.spotlight} />
         ) : null}
         {interaction.length > 0 ||
+        (emphasized && target?.lift) ||
         showsBand ||
         activePoints ||
         (guide && guide.kind !== "dashed") ? (
@@ -1037,6 +1117,13 @@ export function FamilySceneHost({
               />
             ) : null}
             {interaction.map((mark, i) => renderMark(mark, `interaction-${i}`))}
+            {emphasized
+              ? target?.lift?.map((mark, i) =>
+                  renderMark(mark, `lift-${i}`, (n, alpha) =>
+                    inks.get(chartInkKey(n, alpha)),
+                  ),
+                )
+              : null}
             {guide && guide.kind !== "dashed" ? (
               <ChartSpotlightGuide
                 id={`${spotId}-guide`}
@@ -1064,8 +1151,9 @@ export function FamilySceneHost({
                 focus={chartPartPoint(target, pointing.part)}
                 // (시리즈 host 와 같은 모양 — `chartActivePointLook`.)
                 {...chartActivePointLook(
-                  props.chartType,
-                  spotlight,
+                  // (막대 값 끝 점의 모양 — 바탕색 테두리, 둘레 원 없음.)
+                  emphasized && !sparkline ? "bar" : props.chartType,
+                  emphasized ? pointMetrics.spotlight : spotlight,
                   pointMetrics,
                   hoverPoint,
                 )}
@@ -1073,16 +1161,12 @@ export function FamilySceneHost({
             ) : null}
           </svg>
         ) : null}
-        {cartesian &&
-        props.showTooltip &&
-        chartAxisBadgeOf(props, spotlight !== null).category &&
-        bandTarget &&
-        !horizontal ? (
+        {badge ? (
           <ChartSpotlightPill
-            at={bandTarget.x}
-            center={pillCenter}
+            at={badge.x}
+            center={badge.pill ?? pillCenter}
             top={scene.plot.y + scene.plot.h + pointMetrics.spotlight.pillGap}
-            text={bandTarget.axisLabel ?? bandTarget.title}
+            text={badge.axisLabel ?? badge.title}
             titles={bandTitles}
             width={size.width}
             height={size.height}
@@ -1101,7 +1185,7 @@ export function FamilySceneHost({
             {...(tooltipOnTop
               ? {
                   top: scene.plot.y,
-                  ...(props.chartType === "bar" && target.rect
+                  ...((props.chartType === "bar" || pilled) && target.rect
                     ? {
                         span: {
                           from: target.rect.x,

@@ -2,7 +2,7 @@
  * ADR-306 Phase 4 — candlestick (breakdown §2.2 #31). 뜻은 ztd-charts 0.5.0 (`3c4376c`, MIT —
  * `src/charts/candlestick.tsx` · `toCandles` · `mergeCandles` · `movingAverage` · `maPeriods`) 을 따른다:
  * 날짜면 시점 순, 종가 없는 행은 빼고 시가 · 고가 · 저가가 비면 이웃 값, 봉이 그림 폭 / 4 를 넘으면
- * 이웃 봉을 합친다 (시가 = 첫 봉 · 종가 = 끝 봉 · 고저 = 끝값 · 거래량 = 합), 상승 accent · 하락 neutral,
+ * 이웃 봉을 합친다 (시가 = 첫 봉 · 종가 = 끝 봉 · 고저 = 끝값 · 거래량 = 합), 상승 positive · 하락 negative (참조 실측),
  * 이동평균은 합치기 전 종가로.
  *
  * 편차: ztd 의 brush (구간 선택) · 주석 · 마지막 값 표는 Phase 6 (공통 상호작용) 몫이다. 가격 축 범위
@@ -16,6 +16,7 @@ import {
 } from "../../marks/annotations";
 import { gridLineStroke } from "../../gridLine";
 import { hasHighlight, highlightIndex } from "../../highlight";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { chartItemLooks, withItemLook } from "../../marks/itemLook";
 import { chartSignIdentity } from "../../presentation";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
@@ -62,6 +63,12 @@ export interface Candle {
   v: number;
   rows: number[];
 }
+
+/** 축에 적는 이름 — 합친 봉은 첫 기간. */
+const dayOf = (q: Candle) => q.label.split(" ~ ")[0]!;
+
+/** 심지 두께 (참조 `candlestick-default` 실측). */
+const WICK_WIDTH = 1.5;
 
 /** 이웃 봉을 묶어 max 개 이하로. */
 export function mergeCandles(cs: readonly Candle[], max: number): Candle[] {
@@ -323,10 +330,12 @@ export function candlestickScene(given: CategoryContext) {
 
   // ADR-352 Phase 2 — 봉 방향 색의 안내선 (`guideLine` 을 정한 차트만) · 몸통의 세로 색 변화 (`shapeGradient`).
   const guided = props.guideLine !== undefined && props.guideLine !== "auto";
+  const emphasis = chartEmphasisOn(props);
+  const dateY = base + fontSize * 0.5 + 5;
   const looks = chartItemLooks(props, ctx.metrics.seriesCount);
   cs.forEach((q, k) => {
     const rising = q.c >= q.o;
-    const paint: ChartPaintRole = rising ? "accent" : "neutral";
+    const paint: ChartPaintRole = rising ? "positive" : "negative";
     // ADR-352 Phase 7-B — 상승 · 하락에 적은 색은 몸통 · 심지 · 거래량 · 툴팁이 같이 따르고 무늬는 몸통에만.
     const look = looks.get(chartSignIdentity(rising ? "up" : "down"));
     const color = look?.paletteIndex;
@@ -364,7 +373,7 @@ export function candlestickScene(given: CategoryContext) {
               : `M${r2(xx)},${highY}L${r2(xx)},${lowY}`,
             bbox: { x: r2(xx - 0.5), y: highY, w: 1, h: r2(lowY - highY) },
             ...stroke,
-            strokeWidth: 1,
+            strokeWidth: WICK_WIDTH,
             strokeCap: "butt" as const,
           }
         : {
@@ -376,7 +385,7 @@ export function candlestickScene(given: CategoryContext) {
             y2: lowY,
             role: "axis",
             paint,
-            width: 1,
+            width: WICK_WIDTH,
           },
     );
     const body: PathMark = {
@@ -441,17 +450,34 @@ export function candlestickScene(given: CategoryContext) {
         h: r2(base - top),
       },
       rows: q.rows,
-      ...(guided
+      // 가리킴 강조 — 안내선 · 종가의 점 · 날짜 배지.
+      ...(emphasis
+        ? {
+            points: [
+              {
+                x: r2(xx),
+                y: r2(y(q.c)),
+                si: 0,
+                series: color ?? 0,
+                ...(color === undefined ? { paint } : {}),
+              },
+            ],
+            ...(showX ? { pill: r2(dateY), axisLabel: dayOf(q) } : {}),
+          }
+        : {}),
+      ...(guided || emphasis
         ? {
             guide: {
               y0: r2(top),
               y1: r2(base),
-              // (팔레트 색을 적은 봉의 안내선은 축 색 — 뜻 있는 색은 그 색.)
-              ...(color === undefined
-                ? { paint }
-                : look?.paint
-                  ? { paint: look.paint }
-                  : {}),
+              // (팔레트 색을 적은 봉의 안내선은 축 색 — 뜻 있는 색은 그 색. 강조만 켠 차트도 축 색.)
+              ...(!guided
+                ? {}
+                : color === undefined
+                  ? { paint }
+                  : look?.paint
+                    ? { paint: look.paint }
+                    : {}),
             },
           }
         : {}),
@@ -535,9 +561,9 @@ export function candlestickScene(given: CategoryContext) {
   const dateAxis = categoryLabels(
     ctx,
     // 합친 봉의 축 글자는 첫 기간 — 「a ~ b」 범위는 툴팁 제목에 둔다.
-    showX ? cs.map((q) => q.label.split(" ~ ")[0]) : [],
+    showX ? cs.map(dayOf) : [],
     cs.map((_, k) => cx(k)),
-    base + fontSize * 0.5 + 5,
+    dateY,
   );
   dateAxis.ticks = dateAxis.ticks.filter((t) => {
     const half = approxTextWidth(t.text, fontSize) / 2;

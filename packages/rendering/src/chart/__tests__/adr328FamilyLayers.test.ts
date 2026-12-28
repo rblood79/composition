@@ -42,7 +42,7 @@ interface Fixture {
 }
 
 const FIXTURES: Record<Base, Fixture> = {
-  // 점의 가운데 = 대상 y + 점 반지름 (강조 6.5 · 그 밖 5.5) — 강조를 끄면 모두 5.5 가 아니라 가장 큰 값이 강조다.
+  // 점의 가운데 = 대상 y + 점 반지름 4.
   lollipop: {
     props: { dimension: "name", metric: "v", orientation: "vertical" },
     rows: [
@@ -51,7 +51,7 @@ const FIXTURES: Record<Base, Fixture> = {
       { id: "c", name: "C", v: 20, plan: 40 },
     ],
     same: "v",
-    at: (t) => t.y + (t.rows![0] === 1 ? 6.5 : 5.5),
+    at: (t) => t.y + 4,
   },
   // 증가 단계의 막대 위 끝 = 누적 값.
   waterfall: {
@@ -145,9 +145,17 @@ const vertices = (d: string) =>
   }));
 const baseTargets = (s: ChartScene) =>
   s.targets!.filter((t) => t.layer === undefined);
-/** 레이어 선 (family base 는 역할 색이라 팔레트 자리 0 은 레이어 것이다). */
-const lineOf = (s: ChartScene, color = 0) =>
-  paths(s).find((m) => m.strokeSeries === color);
+/** 레이어 선 — base 표식 (팔레트 색일 수 있다) 은 자기 대상을 싣는다. */
+const lineOf = (s: ChartScene, color?: number) =>
+  paths(s).find(
+    (m) =>
+      !m.brighten &&
+      (color === undefined
+        ? (m.strokeSeries ?? -1) >= 0
+        : m.strokeSeries === color),
+  );
+/** base 가 제 색을 범례에 싣고 레이어가 그 뒤의 색을 받는 종류 (한 계열 base). */
+const OWN_COLOR: ReadonlySet<Base> = new Set(["lollipop", "waterfall"]);
 const dotsOf = (s: ChartScene, id: string) =>
   paths(s).filter((m) => m.brighten?.[0]?.startsWith(`${id}:pt-`));
 const codes = (s: ChartScene) => (s.diagnostics ?? []).map((d) => d.code);
@@ -158,6 +166,7 @@ const DOTS = (value: string, patch: Partial<ChartLayer> = {}): ChartLayer =>
 
 describe.each(BASES)("ADR-328 G4 — %s base 의 레이어", (type) => {
   const fx = FIXTURES[type];
+  const own = OWN_COLOR.has(type) ? 1 : 0;
 
   it("레이어가 없으면 (없음 · 빈 배열) scene 이 같다 — 진단도 없다 (HC1)", () => {
     const none = scene(type, undefined);
@@ -248,7 +257,7 @@ describe.each(BASES)("ADR-328 G4 — %s base 의 레이어", (type) => {
       { selectedKeys: [points[1]!.selectKey!] },
     );
     expect(dotsOf(picked, "P1").map((m) => m.fillSeries)).toEqual(
-      points.map((_, i) => (i === 1 ? 0 : -1)),
+      points.map((_, i) => (i === 1 ? own : -1)),
     );
     // 원본 행 key 로 고르면 그 행의 점이 제 색.
     const byRow = computeChartScene(
@@ -258,7 +267,7 @@ describe.each(BASES)("ADR-328 G4 — %s base 의 레이어", (type) => {
       CHART_DEFAULT_METRICS,
       { selectedKeys: [rowKeys[points[2]!.rows![0]!]!] },
     );
-    expect(dotsOf(byRow, "P1")[2]!.fillSeries).toBe(0);
+    expect(dotsOf(byRow, "P1")[2]!.fillSeries).toBe(own);
     expect(dotsOf(byRow, "P1")[0]!.fillSeries).toBe(-1);
   });
 
@@ -309,11 +318,18 @@ describe.each(BASES)("ADR-328 G4 — %s base 의 레이어", (type) => {
     expect(paths(other).some((m) => m.strokeSeries === -1)).toBe(true);
   });
 
-  it("범례 — 레이어 항목 (base 는 범례가 없다) · 숨기면 표식이 빠지고 항목은 흐리게 남는다", () => {
+  it("범례 — 레이어 항목 (한 계열 base 는 제 항목이 앞에 선다) · 숨기면 표식이 빠지고 항목은 흐리게 남는다", () => {
     const layers = [LINE("plan", { label: "Plan" }), DOTS("plan")];
     const s = scene(type, layers, { showLegend: true });
-    expect(s.legend!.items.map((e) => e.label)).toEqual(["Plan", "plan"]);
-    const id = s.legend!.items[0]!.id!;
+    expect(s.legend!.items.slice(own).map((e) => e.label)).toEqual([
+      "Plan",
+      "plan",
+    ]);
+    // (겹치는 색이 없다.)
+    expect(s.legend!.items.map((e) => e.seriesIndex)).toEqual(
+      s.legend!.items.map((_, k) => k),
+    );
+    const id = s.legend!.items[own]!.id!;
     const hidden = scene(
       type,
       layers,
@@ -322,7 +338,7 @@ describe.each(BASES)("ADR-328 G4 — %s base 의 레이어", (type) => {
     );
     expect(lineOf(hidden)).toBeUndefined();
     expect(dotsOf(hidden, "P1").length).toBeGreaterThan(0);
-    expect(hidden.legend!.items[0]!.hidden).toBe(true);
+    expect(hidden.legend!.items[own]!.hidden).toBe(true);
     expect(hidden.plot).toEqual(s.plot);
   });
 

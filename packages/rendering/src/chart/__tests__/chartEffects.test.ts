@@ -3,7 +3,8 @@
  * (`withChartEffects`), Skia primitive 가 그것을 PathShape 의 `fillPattern` · `glow` 로 넘긴다 — 면은 채우기에
  * 빗금, 위 경계선에 번짐. 빗금 자리 (`chartStripeLines`) 는 DOM 의 SVG pattern 과 같은 격자다.
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadChartFamily } from "../families/registry";
 import { SKIA_PRIMITIVES } from "../../renderers/skiaPrimitives";
 import { CHART_DEFAULT_PROPS, computeChartScene } from "../computeChartScene";
 import {
@@ -33,6 +34,11 @@ const props = (patch: Partial<ChartProps>): ChartProps => ({
 
 /** reaviz `Glow` 기본 — σ `CHART_GLOW_SIGMA` · 자리 0 · 불투명도 1. */
 const GLOW_DEFAULT = { sigma: CHART_GLOW_SIGMA, dx: 0, dy: 0, opacity: 1 };
+
+// (주석의 그림은 주석을 단 차트만 받는 묶음이다.)
+beforeAll(async () => {
+  await loadChartFamily("look");
+});
 
 describe("scene — 효과는 시리즈 마크에만", () => {
   it("막대: 빗금 · 번짐이 gradient 막대 전부에, 끄면 어디에도 없다", () => {

@@ -144,7 +144,7 @@ describe("D5d — sunburst · bubble gradient (shapeGradient)", () => {
 });
 
 describe("D5d — Skia shape (family 길)", () => {
-  it("bubble gradient — 원 shape 에 fillGradient (칠 alpha 1), sankey 노드 rect 는 fillAlpha 0.9", () => {
+  it("bubble gradient — 원 shape 에 fillGradient (칠 alpha 1)", () => {
     const draw = (type: FamilyChartType, patch: Partial<ChartProps>) =>
       SKIA_PRIMITIVES.chart_scene!({
         props: {
@@ -176,21 +176,17 @@ describe("D5d — Skia shape (family 길)", () => {
     );
     expect(circles.length).toBeGreaterThan(2);
     expect(circles.every((s) => s.fillAlpha === 1)).toBe(true);
-    const rects = draw("sankey", {}).filter(
-      (s) => s.type === "rect" && s.fillAlpha === 0.9,
-    );
-    expect(rects.length).toBeGreaterThan(3);
   });
 });
 
-describe("D5d — sankey 노드 0.9 · 가리키면 1", () => {
-  it("노드 rect — fillOpacity 0.9 · activeFillOpacity 1", () => {
+describe("sankey 노드", () => {
+  it("꽉 찬 색 · 둥근 모서리 (참조 `sankey-default` — 사용자 결정 2026-12-28, 그전 0.9)", () => {
     const nodes = scene("sankey").marks.filter(
       (m): m is RectMark => m.kind === "rect",
     );
     expect(nodes.length).toBeGreaterThan(3);
     expect(
-      nodes.every((n) => n.fillOpacity === 0.9 && n.activeFillOpacity === 1),
+      nodes.every((n) => n.fillOpacity === undefined && n.radius === 4),
     ).toBe(true);
   });
 });

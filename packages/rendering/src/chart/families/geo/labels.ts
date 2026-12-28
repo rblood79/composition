@@ -3,18 +3,44 @@
  * 툴팁에 있다). 앞 표식이 먼저다.
  */
 import { approxTextWidth, r2 } from "../../scales";
-import type { Rect, TextMark } from "../../types";
+import { circleShape } from "../../marks/dots";
+import type { PathMark, Rect, TextMark } from "../../types";
 
 const GAP = 4;
 
+/** 표식 둘레의 맥박 고리 — 가리킨 표식에도 두른다 (참조 `choropleth-markers`). */
+export function pulseRing(
+  x: number,
+  y: number,
+  radius: number,
+  series: number,
+): PathMark {
+  const r = radius * 2.2;
+  return {
+    kind: "path",
+    pulse: true,
+    ...circleShape(x, y, r),
+    strokeSeries: series,
+    strokeWidth: 1.5,
+    strokeOpacity: 0.45,
+  };
+}
+
 export function markerLabels(
-  markers: readonly { x: number; y: number; r: number; label: string }[],
+  markers: readonly {
+    x: number;
+    y: number;
+    r: number;
+    label: string;
+    /** 가리킴 강조에서 이름이 남는 대상 — 없으면 늘 남는다. */
+    stay?: readonly string[];
+  }[],
   plot: Rect,
   fontSize: number,
 ): TextMark[] {
   const taken = markers.map(({ x, y, r }) => [x - r, y - r, x + r, y + r]);
   const half = fontSize / 2;
-  return markers.flatMap(({ x, y, r, label }, own): TextMark[] => {
+  return markers.flatMap(({ x, y, r, label, stay }, own): TextMark[] => {
     if (label === "") return [];
     const width = approxTextWidth(label, fontSize);
     for (const side of [1, -1]) {
@@ -46,6 +72,8 @@ export function markerLabels(
           anchor: side > 0 ? "start" : "end",
           baseline: "middle",
           role: "value",
+          weight: 500,
+          ...(stay ? { stay } : {}),
         },
       ];
     }

@@ -15382,14 +15382,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "{color.chart-accent-7}",
         ],
       },
-      axis: "{color.neutral-subdued}",
+      // 축 글자 · 축선 = 본문보다 옅은 회색 (참조의 `muted-foreground` — 사용자 결정 2026-12-28).
+      axis: "{color.chart-muted}",
       grid: "{color.border}",
       strokeWidth: 2,
       // 선 · 면 차트의 시리즈 선 두께 (면은 위 경계선만). 2 → 3 사용자 결정 2026-11-29 — 다각형 · 점은
       //   `strokeWidth` 그대로다.
       lineWidth: 3,
-      // 값 축 격자선 점선 (reaviz `Gridline` 기본 `2 5`) — 사용자 결정 2026-11-29.
-      gridDash: [2, 5],
+      // 격자선 점선 — 참조의 `4 4` (사용자 결정 2026-12-28, 그전 reaviz `2 5`).
+      gridDash: [4, 4],
       // 직교 축 — 눈금 자리마다 축선 바깥 5px 눈금 표시 (reaviz `LinearAxisTickLine` size 5) · 축선과 눈금 표시는
       //   반투명 (축 글자는 그대로) — 사용자 결정 2026-11-30 「격자 · 축」 (범주 방향 격자선은 `axes.ts`).
       tickSize: 5,
@@ -15416,6 +15417,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   불투명도 — 선 0.3 · 면 0.6 · 막대 0.3 · 원형 조각 0.4. 가리킨 조각은 바깥으로 8px, 가리킨 점은 반지름 5 에
       //   둘레 13 · 0.3 의 옅은 원, 전환 120ms (동작 줄이기에서는 바로 바뀐다).
       spotlight: {
+        // 종류마다의 나머지 불투명도 (참조 45 그룹 실측 2026-12-28 — `hoverKinds.ts` `CHART_EMPHASIS` 가 고른다): 막대 · 분포 ·
+        //   칸 0.3, 덩이 · 관계 0.4, 고리 · 지점 0.35, 순위 선 0.18, 조상 경로 0.25, 작은 선 0.5, 흐름 띠 0.2, 항로 0.25,
+        //   등고선 0.5, 나라 0.47.
+        restMark: 0.3,
+        restCell: 0.4,
+        restPin: 0.35,
+        restRank: 0.18,
+        restTrail: 0.25,
+        restSpark: 0.5,
+        restFlow: 0.2,
+        restRoute: 0.25,
+        restContour: 0.5,
+        restRegion: 0.47,
         line: 0.3,
         area: 0.6,
         bar: 0.3,
@@ -15437,6 +15451,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         point: 0.5,
         pointBlur: 2,
         pointScale: 1.35,
+        // 도형 · 고리 · 칸의 강조 (참조 `radar-default` · `ring-default` 실측 2026-12-28).
+        shapeScale: 1.05,
+        shapeStroke: 3,
+        shapeGlow: 12,
+        shapeFill: 0.35,
+        ringScale: 1.03,
+        cellScale: 1.3,
       },
       // 범주 배지 (가리킴 강조 — 가리킨 범주의 이름을 축 자리에 띄운다, 참조 `bkm-hov-pill`): 본문 전경색 면에 바탕색
       //   글자 · 알약 모양 · 높이 32 · 여백 4 / 16 (높이의 1/8 · 1/2) · 글자 14 / 20 · 그림자 `shadow-lg`. 이름의 조각은
@@ -15490,14 +15511,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "on-fill": "{color.on-neutral}",
         // 선 · 면 점 고리 — reaviz `PointSeries` 흰 0.5 테두리 (2026-12-01, 불투명도는 mark).
         halo: "{color.white}",
+        // 차트 바탕 — 겹친 도형을 가르는 테두리 · 뒤를 가리는 면 (`spotlightRing` 과 같은 토큰).
+        surface: "{color.layer-1}",
       },
       // 기하가 쓰는 값 — sizes[*].fontSize 와 별개 채널이다. 두 consumer 가 같은 숫자로 축 여백·레이블
-      //   솎아내기를 판정해야 좌표가 갈리지 않는다 — 글자는 토큰 (S2 `ui-xs` 11 · 터치 13) 이고
+      //   솎아내기를 판정해야 좌표가 갈리지 않는다 — 글자는 토큰이고
       //   `resolveChartMetrics` 가 한 곳에서 px 로 푼다 (S2 체크리스트 §4.1, 2026-11-22).
-      //   범례 글자는 축 글자보다 한 단계 크다 (reaviz 범례 12 · 축 11 — 사용자 결정 2026-11-30).
       metrics: {
         padding: 12,
-        fontSize: "{typography.text-2xs}",
+        // 축 글자 12 = 범례와 같은 단계 (참조 — 사용자 결정 2026-12-28, 그전 11).
+        fontSize: "{typography.text-xs}",
         legendFontSize: "{typography.text-xs}",
       },
       // ADR-211 표시 예산 — P0 실측 확정값 (docs/adr/evidence/211-p0-spike.md). light/dark 동일.

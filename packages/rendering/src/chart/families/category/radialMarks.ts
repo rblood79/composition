@@ -1,6 +1,6 @@
 // radial.ts 와 radialLayers.ts 가 같이 쓰는 radial 표식 · 눈금 — radial.ts 에 두면 두 파일이 서로를 import 한다.
 import { radarCurve, radarFillGradient } from "../../marks/radar";
-import { circlePath } from "../../marks/dots";
+import { circlePath, circleShape } from "../../marks/dots";
 import { polarPoint } from "../../polar";
 import { r2 } from "../../scales";
 import type { ChartProps, Mark, PathMark, Rect } from "../../types";
@@ -141,13 +141,7 @@ export function radialAreaMarks(
         const p = pts[k];
         dots.push({
           kind: "path",
-          d: circlePath(p.x, p.y, RADIAL_POINT_RADIUS),
-          bbox: {
-            x: r2(p.x - RADIAL_POINT_RADIUS),
-            y: r2(p.y - RADIAL_POINT_RADIUS),
-            w: RADIAL_POINT_RADIUS * 2,
-            h: RADIAL_POINT_RADIUS * 2,
-          },
+          ...circleShape(p.x, p.y, RADIAL_POINT_RADIUS),
           ...markSelectKeys(props, [keyOf(k)]),
           fillSeries: color,
           fillOpacity: 1,
@@ -245,13 +239,7 @@ export function radialPointMark(
   return {
     kind: "path",
     brighten: [id],
-    d: circlePath(at.x, at.y, dotR),
-    bbox: {
-      x: r2(at.x - dotR),
-      y: r2(at.y - dotR),
-      w: r2(dotR * 2),
-      h: r2(dotR * 2),
-    },
+    ...circleShape(at.x, at.y, dotR),
     fillSeries: color,
     fillOpacity: 1,
     colorKey: color,

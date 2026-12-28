@@ -1,7 +1,7 @@
 /**
  * ADR-306 Phase 4 — 칸 종류 2: heatmap · calendar (breakdown §2.2 #29 · #30). 뜻은 ztd-charts 0.5.0
  * (`3c4376c`, MIT — `src/charts/{heatmap,calendar}.tsx`) 을 따른다: 같은 칸 (열 × 행 · 날짜) 은 합산,
- * 진하기는 최솟값 ~ 95 번째 백분위 (`robustMax`) 의 비율, 가장 큰 칸은 테두리.
+ * 진하기는 최솟값 ~ 95 번째 백분위 (`robustMax`) 의 비율, 고른 칸 (`highlight`) 은 테두리.
  *
  * 색: 연속 불투명도 대신 5 단계 paint 역할 (breakdown §5.1 — 두 소비자가 같은 토큰을 푼다) —
  * `step-0` 은 값 0 · 빈 날, `step-1` ~ `step-4` 는 비율의 4 등분. 칸 안 숫자 (heatmap) 는 글자 색이
@@ -14,6 +14,7 @@ import {
   highlightIndex,
   isRecordingHighlight,
 } from "../../highlight";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { approxTextWidth, r2 } from "../../scales";
 import { chartEdgeFade } from "../../marks/gradientStops";
 import {
@@ -26,9 +27,11 @@ import { chartLevelIdentity } from "../../presentation";
 import type {
   ChartLegendPosition,
   ChartPaintRole,
+  ChartProps,
   ChartTarget,
   LineMark,
   Mark,
+  MarkSelection,
   PathMark,
   Rect,
   RectMark,
@@ -60,6 +63,21 @@ export function robustMax(values: ArrayLike<number>): number {
   return (
     v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] || v[v.length - 1]
   );
+}
+
+/**
+ * 칸의 가리킴 (참조 `heatmap-*` 실측 2026-12-28) — 강조면 `stay` (칸의 글자 · 테두리 · 빈 칸도 같이 흐린다), 칸이 커지는 방식
+ * (`grow`) 이면 `focus` 로 나머지를 흐린다.
+ */
+function cellHover(
+  props: ChartProps,
+): (id?: string) => MarkSelection & { focus?: readonly string[] } {
+  const on = chartEmphasisOn(props);
+  const grow = props.hoverStyle === "grow" && props.showTooltip === true;
+  return (id) => {
+    const own = id === undefined ? [] : [id];
+    return on ? { stay: own } : grow ? { focus: own, rest: "restCell" } : {};
+  };
 }
 
 /** 비율 (0 ~ 1) → 값 단계 1 ~ 4. */
@@ -347,7 +365,7 @@ export function heatmapScene(ctx: CategoryContext) {
   const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), short / 4);
   const span = Math.max(1e-9, model.top - model.min) || 1;
   // 강조 대상은 표시 영역 밖까지 포함한 전체 값 칸이다.
-  let hi = indices.findIndex((i) => cells.get(i)!.value === model.max);
+  let hi = -1;
   if (hasHighlight(props.highlight) || isRecordingHighlight())
     hi = highlightIndex(
       props.highlight,
@@ -383,6 +401,7 @@ export function heatmapScene(ctx: CategoryContext) {
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
   const count = drawEmpty ? nx * ny : filled;
+  const hover = cellHover(props);
   for (let k = 0; k < count; k++) {
     const i = drawEmpty
       ? Math.floor(k / nx) * fullW + x1 + (k % nx)
@@ -402,13 +421,16 @@ export function heatmapScene(ctx: CategoryContext) {
         d: roundRectPath(x, y, w, h, rad),
         bbox,
         fillPaint: "step-0",
+        ...hover(),
       });
       continue;
     }
     const v = cell.value;
+    const id = `cell-${i}`;
     marks.push({
       kind: "path",
-      brighten: [`cell-${i}`],
+      brighten: [id],
+      ...hover(id),
       d: roundRectPath(x, y, w, h, rad),
       bbox,
       fillPaint: stepOf((v - model.min) / span),
@@ -420,6 +442,7 @@ export function heatmapScene(ctx: CategoryContext) {
         bbox: { x: r2(x - 1), y: r2(y - 1), w: r2(w + 2), h: r2(h + 2) },
         role: "axis",
         strokeWidth: 1.5,
+        ...hover(id),
       });
     if (valuesOn)
       texts.push({
@@ -431,9 +454,10 @@ export function heatmapScene(ctx: CategoryContext) {
         baseline: "middle",
         role: "value",
         inkOnPaint: stepOf((v - model.min) / span),
+        ...hover(id),
       });
     targets.push({
-      id: `cell-${i}`,
+      id,
       x: r2(x + w / 2),
       y: r2(y),
       rect: bbox,
@@ -966,9 +990,6 @@ export function calendarScene(given: CategoryContext) {
   // 모서리 = `cellRadius` (reaviz `HeatmapCell` `rx` 2 — 2026-12-01 기본값 맞추기, 그전 2.5).
   const rad = Math.min(numberOption(props.cellRadius, 2, 0, 20), cell / 3);
   let hiDay: CalendarDay | null = null;
-  for (const d of days)
-    if (Number.isFinite(d.value) && (!hiDay || d.value > hiDay.value))
-      hiDay = d;
   // ADR-306 Phase 6 — `highlight`: 날짜 (YYYY-MM-DD, UTC) · 값.
   if (hasHighlight(props.highlight)) {
     const k = highlightIndex(
@@ -986,8 +1007,10 @@ export function calendarScene(given: CategoryContext) {
   const marks: Mark[] = [];
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
+  const hover = cellHover(props);
   for (const d of days) {
     const q = pos(d);
+    const id = `day-${isoDay(d.t)}`;
     const bbox = { x: r2(q.x), y: r2(q.y), w: r2(cell), h: r2(cell) };
     const paint = calendarStep(model, d.value);
     const look = lookOf(Number(paint.slice(5)));
@@ -998,7 +1021,8 @@ export function calendarScene(given: CategoryContext) {
         ...levelMarks<PathMark>(
           {
             kind: "path",
-            brighten: [`day-${isoDay(d.t)}`],
+            brighten: [id],
+            ...hover(id),
             d: roundRectPath(q.x, q.y, cell, cell, rad),
             bbox,
             fillPaint: paint,
@@ -1009,7 +1033,7 @@ export function calendarScene(given: CategoryContext) {
         ),
       );
     targets.push({
-      id: `day-${isoDay(d.t)}`,
+      id,
       x: r2(q.x + cell / 2),
       y: r2(q.y),
       rect: bbox,
@@ -1035,6 +1059,7 @@ export function calendarScene(given: CategoryContext) {
       bbox: { x: r2(q.x), y: r2(q.y), w: r2(cell), h: r2(cell) },
       role: "axis",
       strokeWidth: 1.2,
+      ...hover(`day-${isoDay(hiDay.t)}`),
     });
   }
   // 달 이름 — 그 달의 첫 주 (1 ~ 7 일) 자리, 앞 이름과 겹치면 뺀다.

@@ -5,6 +5,7 @@
 import type { FamilyLayerPlan } from "./familyLayers";
 import { isChartMarkPattern } from "../../markPatterns";
 import { chartPropsWantTargets } from "../../brushKinds";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { chartFrame, type ChartFrame } from "../../frame";
 import { gridLineStroke } from "../../gridLine";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
@@ -16,6 +17,7 @@ import {
 import type { ChartMarkPattern } from "../../types";
 import type {
   AxisScene,
+  ChartActivePoint,
   ChartMetrics,
   ChartPaintRole,
   ChartProps,
@@ -158,6 +160,23 @@ export function sceneOf(
       : {}),
   };
 }
+
+/** 가리킴 강조를 켠 차트에만 — 이 표식이 남는 대상 (글자 · 연결선은 `brighten` 이 없어 직접 싣는다). */
+export const stayFor = (
+  props: ChartProps,
+  ...ids: string[]
+): Pick<TextMark, "stay"> => (chartEmphasisOn(props) ? { stay: ids } : {});
+
+/** 가리킴 강조를 켠 차트에만 — 대상의 축 배지 · 안내선 · 활성점. */
+export const hoverFor = (
+  props: ChartProps,
+  parts: Pick<ChartTarget, "pill" | "guide"> & {
+    points: Omit<ChartActivePoint, "si">[];
+  },
+): Partial<ChartTarget> =>
+  chartEmphasisOn(props)
+    ? { ...parts, points: parts.points.map((p, si) => ({ ...p, si })) }
+    : {};
 
 export const SORTS: readonly ChartSort[] = ["none", "ascending", "descending"];
 

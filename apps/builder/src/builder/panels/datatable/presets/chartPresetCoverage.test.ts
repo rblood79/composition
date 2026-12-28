@@ -21,7 +21,10 @@ import { resolvePresetTranslate } from "./presetStrings";
 
 beforeAll(async () => {
   await Promise.all(
-    [...new Set(Object.values(CHART_FAMILY_OF))].map(loadChartFamily),
+    // (`art` — 새 radar 의 고리 값 글자.)
+    [...new Set([...Object.values(CHART_FAMILY_OF), "art" as const])].map(
+      loadChartFamily,
+    ),
   );
 });
 

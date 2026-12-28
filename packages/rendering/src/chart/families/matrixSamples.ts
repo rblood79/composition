@@ -152,10 +152,8 @@ const PROPS: Partial<Record<FamilyChartType, Partial<ChartProps>>> = {
     openField: "open",
     highField: "high",
     lowField: "low",
+    // (거래량 · 이동평균은 끈 채로 시작한다 — `authoring.ts` 의 새 차트 값. 거래량 열은 데이터에 있다.)
     metric: "close",
-    volumeField: "volume",
-    // 패널 목록 칸 (string-array) 이 저장하는 모양 그대로 — 문서 검증이 글자 배열만 받는다.
-    movingAverages: ["5", "20"],
   },
   parallel: {
     dataMode: "columns",

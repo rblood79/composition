@@ -141,7 +141,7 @@ describe("ADR-312 G4 — family 가 표의 이름 · 색 · 순서를 읽는다"
     expect(colors.has(2)).toBe(true);
   });
 
-  it("dumbbell — 앞 값 열 「Before」 · 색 2 (자리 1), 뒤 값은 역할 칠 그대로", () => {
+  it("dumbbell — 앞 값 열 「Before」 · 색 2 (자리 1), 뒤 값은 첫 계열 색 그대로", () => {
     const rows: ChartRow[] = [{ category: "A", start: 1, end: 4 }];
     const s = scene("dumbbell", rows, {
       seriesConfig: [
@@ -154,14 +154,14 @@ describe("ADR-312 G4 — family 가 표의 이름 · 색 · 순서를 읽는다"
     });
     expect(legend(s)).toEqual([
       { label: "Before", color: 1 },
-      { label: "end", color: 0, paint: "accent" },
+      { label: "end", color: 0 },
     ]);
     const dots = s.marks.filter((m) => m.kind === "path") as {
       fillSeries?: number;
       fillPaint?: string;
     }[];
     expect(dots[0]).toMatchObject({ fillSeries: 1 });
-    expect(dots[1]).toMatchObject({ fillPaint: "accent" });
+    expect(dots[1]).toMatchObject({ fillSeries: 0 });
     expect(s.targets![0].entries[0]).toMatchObject({
       label: "Before",
       series: 1,

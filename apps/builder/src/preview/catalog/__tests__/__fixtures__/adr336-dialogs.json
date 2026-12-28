@@ -786,7 +786,7 @@
           {
             "tag": "span",
             "classes": "react-aria-Text",
-            "text": "Color Gray"
+            "text": "Color Accent"
           },
           {
             "tag": "template"

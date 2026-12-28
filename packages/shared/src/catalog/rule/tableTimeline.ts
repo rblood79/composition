@@ -15,7 +15,8 @@ export const GANTT_METRICS = {
   summaryHeight: 6,
   summaryCapWidth: 2,
   summaryCapHeight: 12,
-  milestoneBounds: 8 * Math.SQRT2,
+  // (2026-12-28 — shadcn.io `gantt-default`: a 12px square on its corner, it was 8.)
+  milestoneBounds: 12 * Math.SQRT2,
   tickInset: 3,
   tickFont: 12,
   // Pretendard 400 at 12px: the widest weekday · day label is 41.43px in en-US ("28 Wed" — ko-KR
@@ -28,6 +29,41 @@ export const GANTT_METRICS = {
   tickWeight: 400,
   offscreenChip: 20,
   offscreenChipInset: 4,
+} as const;
+
+/**
+ * A group's row (2026-12-29 — shadcn.io `gantt-default` measured): its name is bold and its time axis stands
+ * on a faint band of the text color.
+ */
+export const GANTT_GROUP = {
+  nameWeight: 600,
+  band: "{color.neutral}",
+  bandOpacity: 0.05,
+} as const;
+
+/**
+ * The dependency lines (2026-12-28 사용자 「Gantt 마우스오버·스타일 모두 참조에 맞춰」 — shadcn.io `gantt-default`
+ * measured): a light gray line with round elbows and an open arrow. Widths are times the theme's thin
+ * border. `lit*` = a line of the task pointed at. `dash` = a violated line's (on · off).
+ */
+export const GANTT_LINK = {
+  color: "{color.border-hover}",
+  width: 1.25,
+  litColor: "{color.neutral-subdued}",
+  litWidth: 1.5,
+  radius: 4,
+  arrow: 4.5,
+  dash: 3,
+} as const;
+
+/**
+ * Pointing at a task's bar (the same reference): the task's bar and name and the lines that touch it keep
+ * their opacity; the other bars · names fade to `rest`, the other lines to `restLink`.
+ */
+export const GANTT_SPOTLIGHT = {
+  rest: 0.3,
+  restLink: 0.18,
+  duration: 120,
 } as const;
 
 /** Where a task's name stands before the user picks one: inside its bar, after the bar once the
@@ -80,9 +116,6 @@ export function ganttTodayAlpha(at: number): number {
     ? top + (middle - top) * (t / 0.5)
     : middle + (bottom - middle) * ((t - 0.5) / 0.5);
 }
-
-/** A dependency line: a violated one's dash (on · off), and the arrow at its end. */
-export const GANTT_LINK = { dash: 3, arrowWidth: 4, arrowHeight: 5 } as const;
 
 /** The planned (baseline) line under a task's bar: where it stands in the lane, its thickness. */
 export const GANTT_BASELINE = { at: 0.82, height: 3 } as const;

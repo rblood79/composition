@@ -459,20 +459,30 @@ describe("dumbbell `itemLayout`", () => {
     expect(axis.grid.every((l) => l.y1 === l.y2)).toBe(true);
     // 값이 클수록 위.
     expect(axis.ticks[0].y).toBeGreaterThan(axis.ticks.at(-1)!.y);
-    const links = s.marks.flatMap((m) => (m.kind === "line" ? [m] : []));
-    expect(links).toHaveLength(3);
-    expect(links.every((l) => l.x1 === l.x2)).toBe(true);
-    expect(links[0].x1).toBeLessThan(links[1].x1);
-    const names = texts(s).filter((m) => m.role === "legend");
-    expect(names.map((m) => m.x)).toEqual(links.map((l) => l.x1));
+    // 항목마다 점 둘 (시작 · 끝) 이 같은 세로줄에.
+    const dots = s.marks.flatMap((m) =>
+      m.kind === "path"
+        ? [{ x: m.bbox.x + m.bbox.w / 2, y: m.bbox.y + m.bbox.h / 2 }]
+        : [],
+    );
+    const pairs = [0, 1, 2].map((k) => dots.slice(k * 2, k * 2 + 2));
+    expect(dots).toHaveLength(6);
+    for (const [from, to] of pairs) expect(from.x).toBe(to.x);
+    expect(pairs[0][0].x).toBeLessThan(pairs[1][0].x);
+    // (두 점이 붙은 항목은 연결선이 없다.)
+    const links = s.marks.filter((m) => m.kind === "rect");
+    expect(links.length).toBeGreaterThan(0);
+    expect(links.every((l) => l.h > l.w)).toBe(true);
+    const names = texts(s).filter((m) => m.weight === undefined);
+    names.forEach((m, k) => expect(m.x).toBeCloseTo(pairs[k][0].x, 1));
     // 내린 항목은 끝 값이 점 아래, 오른 항목은 위.
     const value = (text: string) =>
-      texts(s).find((m) => m.role === "value" && m.text === text)!;
-    expect(value("285").y).toBeGreaterThan(links[1].y2);
-    expect(value("345").y).toBeLessThan(links[1].y1);
-    expect(value("1,430").y).toBeLessThan(links[2].y2);
+      texts(s).find((m) => m.weight === 500 && m.text === text)!;
+    expect(value("285").y).toBeGreaterThan(pairs[1][1].y);
+    expect(value("345").y).toBeLessThan(pairs[1][0].y);
+    expect(value("1,430").y).toBeLessThan(pairs[2][1].y);
     // 가리킴 — 열 전체와 세로 안내선.
-    expect(s.targets!.map((t) => t.x)).toEqual(links.map((l) => l.x1));
+    expect(s.targets!.map((t) => t.x)).toEqual(names.map((m) => m.x));
     expect(s.targets![0].rect!.h).toBeGreaterThan(s.targets![0].rect!.w);
     expect(s.targets![0].guide).toMatchObject({ solid: true });
   });

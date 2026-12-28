@@ -1,0 +1,311 @@
+/**
+ * 기존 종류 보강 (`seriesExtras.ts`) 의 그림 — 범위 띠 · 띠 밖 점 · 끝 이름표 · 마지막 값, 산점도의 사분면 · 추세선. 하나라도 켠 차트만 받는다
+ * (`families/look.ts`).
+ */
+import { curveCommands, toScreen } from "../curves";
+import type { AxialPoint, ScreenPoint } from "../curves";
+import { cutToWidth, r2 } from "../scales";
+import { linearFit } from "./fit";
+import { seriesLabel, stackRangeEdges } from "../series";
+import { resolveAreaStack } from "./area";
+import type { LineMark, Mark, PathMark } from "../types";
+import { buildSelectionDotMarks, neutralDotsFirst } from "./dots";
+import { chartLook } from "../families/registry";
+import { chartArtNeeded } from "../layerModel";
+import { primarySeries } from "./seriesDecor";
+import { bandCenter, seriesAxialPoints, splitRuns } from "./line";
+import {
+  bandStartIndex,
+  type SeriesExtraInput,
+  type SeriesExtraMarks,
+} from "./seriesExtras";
+
+/** 세로로 겹치는 이름표를 벌린다 (순서 유지, `[lo, hi]` 안). */
+function dodge(ys: number[], gap: number, lo: number, hi: number): number[] {
+  const idx = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  const pos = idx.map((d) => Math.max(lo, Math.min(hi, d.y)));
+  for (let k = 1; k < pos.length; k++)
+    if (pos[k] - pos[k - 1] < gap) pos[k] = pos[k - 1] + gap;
+  const over = pos.length ? pos[pos.length - 1] - hi : 0;
+  if (over > 0) for (let k = 0; k < pos.length; k++) pos[k] -= over;
+  const out = new Array<number>(ys.length);
+  idx.forEach((d, k) => (out[d.i] = r2(pos[k])));
+  return out;
+}
+
+export function drawLineExtras(input: SeriesExtraInput): SeriesExtraMarks {
+  const { props, grid, band, value, plot, stackMode, fontSize } = input;
+  const orientation = props.orientation;
+  const back: Mark[] = [];
+  const front: Mark[] = [];
+  // ADR-306 Phase 6 — 띠 시작 (`bandFrom`) · 띠 밖 점 (`outside`).
+  const start = bandStartIndex(props, grid);
+  // 범위 띠 — 위 경계를 앞으로, 아래 경계를 거꾸로 이어 닫는다 (area 와 같은 곡선).
+  // 띠 밖 점 — 모든 시리즈를 모은 뒤 선택 밖 점을 아래로 (`neutralDotsFirst` — ADR-327 Phase 2).
+  const outsideDots: PathMark[] = [];
+  if (stackMode === "none")
+    grid.series.forEach((series, si) => {
+      const lower = series.extras?.lower;
+      const upper = series.extras?.upper;
+      if (!lower || !upper) return;
+      if (props.outside === true) {
+        // 띠 밖 점 — 시리즈 색 점 (ztd 의 바탕색 테두리는 역할 색이 없어 뺀다), 시리즈당 path 하나 — 선택 밖 점은
+        //   neutral path 로 나눈다 (ADR-327 Phase 2).
+        const points: ScreenPoint[] = [];
+        const categories: number[] = [];
+        for (let ci = start; ci < grid.categories.length; ci++) {
+          const v = series.values.get(ci);
+          const a = lower.get(ci);
+          const b = upper.get(ci);
+          if (v === undefined || a === undefined || b === undefined) continue;
+          if (v >= Math.min(a, b) && v <= Math.max(a, b)) continue;
+          points.push(
+            toScreen(orientation, {
+              along: bandCenter(band, ci),
+              across: value(v),
+            }),
+          );
+          categories.push(ci);
+        }
+        outsideDots.push(
+          ...buildSelectionDotMarks(
+            points,
+            categories,
+            series.seriesIndex,
+            grid.unselected?.[si],
+            3.6,
+            1,
+          ),
+        );
+      }
+      const pts: { categoryIndex: number; lo: AxialPoint; hi: AxialPoint }[] =
+        [];
+      for (let ci = start; ci < grid.categories.length; ci++) {
+        const a = lower.get(ci);
+        const b = upper.get(ci);
+        if (a === undefined || b === undefined) continue;
+        const along = bandCenter(band, ci);
+        pts.push({
+          categoryIndex: ci,
+          lo: { along, across: value(Math.min(a, b)) },
+          hi: { along, across: value(Math.max(a, b)) },
+        });
+      }
+      // (띠의 모양을 정한 차트는 `art` 가 그린다 — ADR-352 Phase 7-B.)
+      const runs = chartArtNeeded(props)
+        ? []
+        : splitRuns(pts).filter((run) => run.length > 1);
+      if (runs.length === 0) return;
+      const d = runs
+        .map(
+          (run) =>
+            `${curveCommands(
+              run.map((p) => p.hi),
+              props.curve,
+              orientation,
+              true,
+            )}${curveCommands(
+              run.map((p) => p.lo).reverse(),
+              props.curve,
+              orientation,
+              false,
+            )} Z`,
+        )
+        .join(" ");
+      back.push({
+        kind: "path",
+        d,
+        bbox: { ...plot },
+        fillSeries: series.seriesIndex,
+        fillOpacity: 0.18,
+      });
+    });
+  front.push(...neutralDotsFirst(outsideDots));
+  const look = chartLook();
+  const current = look?.chartCurrentOn(props) ? look : null;
+  if ((props.endLabels === true || current) && orientation !== "horizontal") {
+    const ends: { si: number; x: number; y: number; raw: number }[] = [];
+    // 누적 면은 띠의 끝 (0 에서 먼 경계 — 면의 선이 놓이는 곳) 을 가리킨다. 원래 값 위치에 두면 다른
+    //   시리즈의 띠를 가리킨다.
+    const ranges =
+      props.chartType === "area"
+        ? (resolveAreaStack(grid, stackMode, props.curve)?.pointRanges ?? null)
+        : null;
+    grid.series.forEach((_, si) => {
+      const points = seriesAxialPoints(grid, si, band, value);
+      const last = points[points.length - 1];
+      if (!last) return;
+      const range = ranges?.[si].get(last.categoryIndex);
+      const p = toScreen(
+        orientation,
+        range
+          ? { along: last.along, across: value(stackRangeEdges(range).far) }
+          : last,
+      );
+      ends.push({ si, x: p.x, y: p.y, raw: last.raw });
+    });
+    const ys = dodge(
+      ends.map((e) => e.y),
+      fontSize * 1.2,
+      plot.y + fontSize / 2,
+      plot.y + plot.h - fontSize / 2,
+    );
+    const x =
+      plot.x +
+      plot.w +
+      input.axisRight +
+      (current ? current.currentValueGap(input.dotRadius) : 6);
+    front.push(
+      ...(current
+        ? current.currentEndMarks(
+            ends.map((e, k) => ({
+              ...e,
+              textX: x,
+              textY: ys[k]!,
+              text: seriesLabel(grid.series[e.si]),
+            })),
+            input,
+            primarySeries(props, grid),
+          )
+        : ends.map((e, k): Mark => ({
+            kind: "text",
+            x: r2(x),
+            y: ys[k],
+            text: seriesLabel(grid.series[e.si]),
+            anchor: "start",
+            baseline: "middle",
+            role: "legend",
+          }))),
+    );
+  }
+  return { back, dots: null, front };
+}
+
+/** 산점도의 사분면 · 추세선. `flat` = 모든 계열의 그린 점. */
+export function drawScatterNotes(
+  input: SeriesExtraInput,
+  flat: readonly ScreenPoint[],
+): Pick<SeriesExtraMarks, "back" | "front"> {
+  const { props, grid, band, value, plot, fontSize } = input;
+  const orientation = props.orientation;
+  const back: Mark[] = [];
+  const front: Mark[] = [];
+  // 사분면 — 기준 x 는 x 세로선 (5단계 D5a) 의 첫 값이 있으면 그 자리, 없으면 점 x 평균 (화면 좌표의 평균 =
+  //   데이터 평균 — 스케일이 선형), 기준 y 는 값 축 기준선의 첫 값이 있으면 그 값, 없으면 y 평균. 선 둘 + 각 칸 모서리 이름 (왼쪽 위 · 오른쪽 위 · 왼쪽 아래 ·
+  //   오른쪽 아래 — ztd 순서).
+  const names = Array.isArray(props.quadrants)
+    ? props.quadrants.map((q) => String(q).trim())
+    : [];
+  if (names.some(Boolean) && flat.length > 0 && orientation !== "horizontal") {
+    const xr =
+      input.referenceXAt ?? flat.reduce((s, p) => s + p.x, 0) / flat.length;
+    const yr =
+      input.referenceY !== undefined
+        ? value(input.referenceY)
+        : flat.reduce((s, p) => s + p.y, 0) / flat.length;
+    const lines: LineMark[] = [
+      {
+        kind: "line",
+        x1: r2(xr),
+        y1: plot.y,
+        x2: r2(xr),
+        y2: r2(plot.y + plot.h),
+        role: "reference",
+        dash: [4, 4],
+      },
+      {
+        kind: "line",
+        x1: plot.x,
+        y1: r2(yr),
+        x2: r2(plot.x + plot.w),
+        y2: r2(yr),
+        role: "reference",
+        dash: [4, 4],
+      },
+    ];
+    back.push(...lines);
+    const cells = [
+      {
+        x: plot.x + 4,
+        y: plot.y + fontSize,
+        w: xr - plot.x,
+        h: yr - plot.y,
+        anchor: "start" as const,
+      },
+      {
+        x: plot.x + plot.w - 4,
+        y: plot.y + fontSize,
+        w: plot.x + plot.w - xr,
+        h: yr - plot.y,
+        anchor: "end" as const,
+      },
+      {
+        x: plot.x + 4,
+        y: yr + fontSize,
+        w: xr - plot.x,
+        h: plot.y + plot.h - yr,
+        anchor: "start" as const,
+      },
+      {
+        x: plot.x + plot.w - 4,
+        y: yr + fontSize,
+        w: plot.x + plot.w - xr,
+        h: plot.y + plot.h - yr,
+        anchor: "end" as const,
+      },
+    ];
+    cells.forEach((q, k) => {
+      const name = names[k];
+      if (!name || q.h < fontSize * 2 || q.w < fontSize * 4) return;
+      const room = q.w - 12;
+      const text = cutToWidth(name, room, fontSize);
+      if (!text) return;
+      back.push({
+        kind: "text",
+        x: r2(q.x),
+        y: r2(q.y),
+        text,
+        anchor: q.anchor,
+        baseline: "middle",
+        role: "tick",
+      });
+    });
+  }
+  // 추세선 — 보이는 점 전체 (시리즈를 가리지 않는다) 의 최소제곱. 화면 좌표에서 맞춘다 (x · y 스케일이
+  //   선형이라 데이터에서 맞춘 직선과 같은 선이다). 점의 x 범위 안, 그림 위아래 밖은 자른다.
+  if (props.fit === "linear" && orientation !== "horizontal") {
+    // (점 분산은 읽기 위한 자리다 — 추세는 데이터의 자리에서 맞춘다.)
+    const own =
+      input.axisBand === band
+        ? flat
+        : grid.series.flatMap((_, si) =>
+            seriesAxialPoints(grid, si, input.axisBand, value).map((point) =>
+              toScreen(orientation, point),
+            ),
+          );
+    const fit = linearFit(own);
+    if (fit) {
+      let a = own.reduce((m, p) => Math.min(m, p.x), Infinity);
+      let b = own.reduce((m, p) => Math.max(m, p.x), -Infinity);
+      const top = plot.y;
+      const bottom = plot.y + plot.h;
+      if (fit.slope !== 0) {
+        const xa = a + (top - fit.at(a)) / fit.slope;
+        const xb = a + (bottom - fit.at(a)) / fit.slope;
+        a = Math.max(a, Math.min(xa, xb));
+        b = Math.min(b, Math.max(xa, xb));
+      }
+      if (b > a)
+        front.push({
+          kind: "line",
+          x1: r2(a),
+          y1: r2(fit.at(a)),
+          x2: r2(b),
+          y2: r2(fit.at(b)),
+          role: "reference",
+          width: 1.5,
+        });
+    }
+  }
+  return { back, front };
+}

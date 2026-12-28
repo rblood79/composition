@@ -58,7 +58,7 @@
   --chart-series-8: var(--chart-categorical-8);
   --chart-series-9: var(--chart-categorical-9);
   --chart-series-10: var(--chart-categorical-10);
-  --chart-axis: var(--fg-muted);
+  --chart-axis: var(--chart-muted);
   --chart-grid: var(--border);
   --chart-others: var(--fg-muted);
   --chart-reference: var(--fg);
@@ -73,6 +73,7 @@
   --chart-paint-step-4: var(--chart-accent-1);
   --chart-paint-on-fill: var(--on-neutral);
   --chart-paint-halo: var(--color-white);
+  --chart-paint-surface: var(--bg-overlay);
   --chart-stroke-width: 2px;
   --chart-tooltip-bg: var(--bg-muted);
   --chart-tooltip-border: var(--border);

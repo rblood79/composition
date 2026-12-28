@@ -68,7 +68,7 @@ describe("ADR-306 G3 — category Canvas = scene", () => {
       const rects = shapes.filter((s) => s.type === "rect");
       // gradient 칸 (marimekko — 2026-12-01) 은 Skia 가 같은 상자의 path 로 그린다 (`barRectPath`).
       const sceneRects = scene.marks.filter(
-        (m) => m.kind === "rect" && !m.fillGradient,
+        (m) => m.kind === "rect" && !m.fillGradient && !m.radius,
       );
       expect(rects).toHaveLength(
         sceneRects.length + (scene.legend?.items.length ?? 0),
@@ -92,7 +92,9 @@ describe("ADR-306 G3 — category Canvas = scene", () => {
       });
       const paths = shapes.filter((s) => s.type === "path");
       const scenePaths = scene.marks.filter(
-        (m) => m.kind === "path" || (m.kind === "rect" && m.fillGradient),
+        (m) =>
+          m.kind === "path" ||
+          (m.kind === "rect" && (m.fillGradient || m.radius)),
       );
       expect(paths.map((p) => p.d)).toEqual(
         scenePaths.map((m) =>

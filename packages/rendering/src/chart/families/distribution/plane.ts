@@ -57,7 +57,7 @@ export function nameText(
     text: fitText(name, width, fontSize),
     anchor: "end",
     baseline: "middle",
-    role: "legend",
+    role: "tick",
   };
 }
 
@@ -190,14 +190,16 @@ export const toneStroke = (tone: Tone) =>
   "series" in tone
     ? { strokeSeries: tone.series }
     : { strokePaint: tone.paint };
+/** 가리킨 점 (`ChartActivePoint`) 의 색. */
+export const tonePoint = (tone: Tone) =>
+  "series" in tone ? tone : { series: 0, paint: tone.paint };
 /** 이어지는 색 (`withItemLook`) 의 첫 색. */
 export const toneColor = (tone: Tone) =>
   "series" in tone ? tone.series : tone.paint;
 
-/** 강조 하나의 역할 칠 — 묶음을 나누지 않은 차트의 색. */
-export const rolePaint = (hi: boolean): Tone => ({
-  paint: hi ? "accent" : "neutral",
-});
+/** 묶음을 나누지 않은 차트의 칠 — 고른 강조가 없으면 (`hi` < 0) 모두 첫 계열 색, 있으면 고른 것만 색 (참조 전수 맞춤 2026-12-28). */
+export const plainTone = (hi: number, k: number): Tone =>
+  hi < 0 ? { series: 0 } : { paint: k === hi ? "accent" : "neutral" };
 
 /** `color` 로 나눈 묶음 — 이름 · 색 · 순서는 시리즈 표시 표. */
 export interface ColorGroups {

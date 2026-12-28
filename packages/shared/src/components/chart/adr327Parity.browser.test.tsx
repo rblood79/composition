@@ -361,10 +361,12 @@ describe("ADR-327 2-e HC2 — Canvas (defaults) ↔ DOM (run value)", () => {
       CHART_DEFAULT_METRICS,
     );
     const scene = both(P({ chartType: "marimekko", defaultHiddenSeries: [B] }));
-    const want = sceneBars(scene.marks).map((b) => b.slot);
-    // (숨긴 b 의 칸이 빠진다 — 남은 것은 a 의 색 자리뿐. gradient 칸은 path — `GradientRect`.)
+    const cells = (marks: readonly Mark[]) =>
+      scenePaths(marks.filter((m) => m.kind === "path" && m.brighten));
+    const want = cells(scene.marks);
+    // (숨긴 b 의 칸이 빠진다 — 남은 것은 a 의 색 자리뿐. 칸은 테두리가 있어 path 다.)
     expect(want.length).toBeGreaterThan(0);
-    expect(want.length).toBeLessThan(sceneBars(full.marks).length);
+    expect(want.length).toBeLessThan(cells(full.marks).length);
     expect(new Set(want)).toEqual(new Set([0]));
     await vi.waitFor(() =>
       expect(

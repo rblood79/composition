@@ -4,107 +4,107 @@ exports[`ADR-328 HC1 — 54 종류 표본 scene > area 1`] = `"c21241c66134c980"
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > bar 1`] = `"e6be0c1283d37600"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > barList 1`] = `"3ec7dd0297a1a922"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > barList 1`] = `"2e15d5374d627c4c"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > beeswarm 1`] = `"0fa65f0cf7398f5d"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > beeswarm 1`] = `"f6ba4d77572b2154"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > box 1`] = `"2619957d0a886d27"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > box 1`] = `"57e5a0f7805c3b2b"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > bubble 1`] = `"1a52e51b24ae3a0b"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > bubbleMap 1`] = `"924564fc616663b4"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > bubbleMap 1`] = `"d610fd27966d2d4c"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > bullet 1`] = `"90d273039cc4b8a1"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > bump 1`] = `"a02c36033abd5b4a"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > bump 1`] = `"461195e84fa69ec1"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > calendar 1`] = `"265f408baa3f09cf"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > calendar 1`] = `"0a138232f1f7a6c5"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > candlestick 1`] = `"a8bbfd52d288bc70"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > candlestick 1`] = `"7dbd9a4555687a6a"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > chord 1`] = `"eb2dea6cc4e1ddcf"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > choropleth 1`] = `"9fe41a8cecbb9efb"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > choropleth 1`] = `"b3a4eabc23d9e963"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > density2d 1`] = `"0819edc9d3abe8e6"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > density2d 1`] = `"f3245c13d7a1d9da"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > dumbbell 1`] = `"05e1b9729c9229c2"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > dumbbell 1`] = `"626ea45ba75036c7"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > ecdf 1`] = `"aaad0688764964ea"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > funnel 1`] = `"10621e2e3ebd9990"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > funnel 1`] = `"fa773ac609493bdb"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > gauge 1`] = `"facda2f8bbf6b75d"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > globe 1`] = `"83035d55069800d6"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > globe 1`] = `"81812ad13f802ee6"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > heatmap 1`] = `"85ae74e174547bfb"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > heatmap 1`] = `"b9bbe91a1cdca38d"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > hexbin 1`] = `"989671e92aea4f27"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > hexbin 1`] = `"c7141e0e55772f6c"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > histogram 1`] = `"ea3130fb1b294c0d"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > histogram 1`] = `"f4a5383184c0c1a0"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > line 1`] = `"af76a96fa985c5ed"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > lollipop 1`] = `"d447896b2b6af7b5"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > lollipop 1`] = `"f4d420f1f249aa14"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > map 1`] = `"4574bf19ae202bf0"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > map 1`] = `"dcf26c2282e1918a"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > marimekko 1`] = `"6cda75f1d9f3a3b1"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > marimekko 1`] = `"9d98f0a493d32ec7"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > meter 1`] = `"e76618c0ccf48f17"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > nodeLink 1`] = `"c99a369ec55d7673"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > nodeLink 1`] = `"42099d14eb97a420"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > nodeTree 1`] = `"672e99d62bc715f9"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > nodeTree 1`] = `"2a0b6854899b1250"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > parallel 1`] = `"4098eb3bb75ef48e"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > pareto 1`] = `"72e44a889ce05f2d"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > pareto 1`] = `"98fb3edbae614b38"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > pie 1`] = `"84a5c4579bc0dcb1"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > pie 1`] = `"4fee1c7604265531"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > radar 1`] = `"d951613dc1e20dd7"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > radar 1`] = `"446a13b41006d304"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > radial 1`] = `"cb5f775f0f6fad5c"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > radial 1`] = `"fb2a5e7d59c17107"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > radialArea 1`] = `"c4cd5854fa43c52d"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > radialArea 1`] = `"1cec29f56e95bc70"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > radialColumn 1`] = `"78d2a30aee4f05ef"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > radialColumn 1`] = `"7489eb2efdc30858"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > radialScatter 1`] = `"241018154f2d3371"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > ridgeline 1`] = `"e38ab0ba81103ab5"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > ridgeline 1`] = `"aca5621fb300bec0"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > routeMap 1`] = `"83e715ddeb8e7fd8"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > routeMap 1`] = `"e5860c89b78ed0b4"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > sankey 1`] = `"08b7a981eae803dd"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > sankey 1`] = `"2dfda75077f6a64d"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > scatter 1`] = `"cbdb1546e421a735"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > segmented 1`] = `"80837132172cc1ae"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > skyline 1`] = `"f82f2893ac474940"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > skyline 1`] = `"d43dcd73c0deeac6"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > slope 1`] = `"efb7f4272942c38e"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > slope 1`] = `"0930c952faca890a"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > sonar 1`] = `"19f1577e5907c81f"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > sparkline 1`] = `"c17f26e65fd76722"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > sparkline 1`] = `"3cdc5492e0e9e175"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > stream 1`] = `"ee368fd6aa2e8877"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > stream 1`] = `"d7efec2a1caa5ee1"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > sunburst 1`] = `"88d0efc4c5462998"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > sunburst 1`] = `"160b544c3890c888"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > treemap 1`] = `"155c6ed2cebd6348"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > treemap 1`] = `"64e3c9929bd7ff76"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > vectorField 1`] = `"001f6ac8fe544972"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > vectorField 1`] = `"33792498cd15a384"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > venn 1`] = `"28e3816d46df5f71"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > waffle 1`] = `"65093bc2f7985d6a"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > waffle 1`] = `"80f0734c5afa613c"`;
 
-exports[`ADR-328 HC1 — 54 종류 표본 scene > waterfall 1`] = `"9dcbf7316b10f8f5"`;
+exports[`ADR-328 HC1 — 54 종류 표본 scene > waterfall 1`] = `"4880b35a398b6dbc"`;
 
 exports[`ADR-328 HC1 — 54 종류 표본 scene > wordCloud 1`] = `"457ddb339f5b81b9"`;
 

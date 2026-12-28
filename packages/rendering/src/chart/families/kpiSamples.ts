@@ -59,7 +59,6 @@ const PROPS: Partial<Record<FamilyChartType, Partial<ChartProps>>> = {
     dimension: "region",
     startField: "before",
     endField: "after",
-    showValueLabels: true,
   },
   meter: {
     dimension: "label",

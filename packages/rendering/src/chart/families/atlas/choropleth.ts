@@ -7,6 +7,7 @@
  * - 대상: 데이터가 있는 나라 (행 순서) → 나머지 나라 (이름만) → 표식. 표 (`everyTarget`) 에는 데이터가 있는 것만 있다.
  */
 import { CHART_NO_DATA_TEXT } from "../../sceneStates";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { r2 } from "../../scales";
 import { chartRowKeys } from "../../selection";
 import { markSelectTargets } from "../../selectionPaint";
@@ -21,17 +22,11 @@ import {
   type FamilyLegendItem,
 } from "../category/common";
 import { fieldKey, numberOption, readLabel, readNumber } from "../fields";
-import { markerLabels } from "../geo/labels";
+import { markerLabels, pulseRing } from "../geo/labels";
 import { chartLook } from "../registry";
 import { stepScale, type StepScale } from "../steps";
 import { circlePath } from "../../marks/dots";
-import {
-  circleBox,
-  coordinate,
-  excludedRows,
-  fewer,
-  validLonLat,
-} from "./common";
+import { coordinate, excludedRows, fewer, validLonLat } from "./common";
 import {
   BORDER,
   drawCountry,
@@ -201,6 +196,8 @@ export const choroplethView = (ctx: CategoryContext): FlatView =>
 
 /** 값도 상태도 없는 지도의 나라 · 표식을 얹은 바탕 나라의 칠. */
 const PLAIN_OPACITY = 0.45;
+/** 나라 칠의 불투명도 — 가리킨 나라는 꽉 찬 색으로 다시 그린다 (참조 `choropleth-default`). */
+const FILL_OPACITY = 0.85;
 
 export function choroplethScene(given: CategoryContext) {
   const { props, rows } = given;
@@ -229,6 +226,7 @@ export function choroplethScene(given: CategoryContext) {
   // 값 · 상태를 하나라도 읽은 지도에서만 「없음」 이 뜻을 갖는다.
   const told = steps !== null || [...countries.values()].some((c) => c.status);
   const markerIds = markers.map((m) => `marker-${m.row}`);
+  const emphasis = chartEmphasisOn(props);
   const marks: Mark[] = [
     ...(chartLook()?.plotPatternMarks(props, outer) ?? []),
     ...graticuleMark(view, props.graticule),
@@ -240,16 +238,20 @@ export function choroplethScene(given: CategoryContext) {
   const paintOf = (own: CountryValue | undefined) => {
     if (own && steps && Number.isFinite(own.value)) {
       const step = steps.stepOf(own.value);
-      return { fillPaint: steps.paint(step), legendKey: step };
+      return {
+        fillPaint: steps.paint(step),
+        fillOpacity: FILL_OPACITY,
+        legendKey: step,
+      };
     }
     if (own && own.status !== "" && !steps)
       return {
         fillSeries: colorOf(own.status),
-        fillOpacity: 1,
+        fillOpacity: FILL_OPACITY,
         legendKey: 100 + statuses.indexOf(own.status),
       };
     return told
-      ? { fillPaint: "step-0" as const }
+      ? { fillPaint: "step-0" as const, fillOpacity: FILL_OPACITY }
       : { fillSeries: 0, fillOpacity: PLAIN_OPACITY };
   };
 
@@ -260,17 +262,17 @@ export function choroplethScene(given: CategoryContext) {
     const id = `country-${country.index}`;
     const shown =
       drawn && props.landDots ? countryDots(view, country.index) : drawn;
-    if (shown)
-      marks.push({
-        kind: "path",
-        focus: [id, ...markerIds],
-        ...markSelectTargets(props, [id]),
-        ...shown,
-        fillRule: "evenodd",
-        ...paintOf(own),
-        ...(own && striped.has(own.status) ? { fillPattern: "stripes" } : {}),
-        ...(props.landDots ? {} : BORDER),
-      } satisfies PathMark);
+    const mark: PathMark | null = shown && {
+      kind: "path",
+      focus: [id, ...markerIds],
+      ...markSelectTargets(props, [id]),
+      ...shown,
+      fillRule: "evenodd",
+      ...paintOf(own),
+      ...(own && striped.has(own.status) ? { fillPattern: "stripes" } : {}),
+      ...(props.landDots ? {} : BORDER),
+    };
+    if (mark) marks.push(mark);
     const at = drawn
       ? {
           x: r2(drawn.bbox.x + drawn.bbox.w / 2),
@@ -297,6 +299,14 @@ export function choroplethScene(given: CategoryContext) {
       id,
       ...at,
       ...(drawn ? { path: drawn.d } : {}),
+      // (표식이 있는 지도는 표식을 덮지 않게 다시 그리지 않는다.)
+      ...(emphasis && mark && markers.length === 0
+        ? {
+            lift: [
+              { ...mark, fillOpacity: r2(mark.fillOpacity! / FILL_OPACITY) },
+            ],
+          }
+        : {}),
       rows: own?.rows ?? [],
       key: country.id,
       selectKey: JSON.stringify(
@@ -364,22 +374,14 @@ export function choroplethScene(given: CategoryContext) {
         ? {}
         : { legendKey: 100 + statuses.indexOf(marker.status) }),
     };
+    const ring = pulseRing(x, y, radius, series);
     if (seen) {
       const { d, bbox } = shapePath(shape, x, y, radius);
-      if (props.markerPulse)
-        marks.push({
-          kind: "path",
-          pulse: true,
-          ...own,
-          d: circlePath(x, y, radius * 2.2),
-          bbox: circleBox(x, y, radius * 2.2),
-          strokeSeries: series,
-          strokeWidth: 1.5,
-          strokeOpacity: 0.45,
-        });
+      if (props.markerPulse) marks.push({ ...own, ...ring });
       marks.push({
         kind: "path",
-        brighten: [id],
+        // (강조를 켠 지도의 표식은 무엇을 가리켜도 남는다 — 참조 `choropleth-markers`.)
+        ...(emphasis ? {} : { brighten: [id] }),
         ...own,
         d,
         bbox,
@@ -399,6 +401,7 @@ export function choroplethScene(given: CategoryContext) {
       y: r2(head),
       dotR: r2(radius),
       path: circlePath(x, head, radius + 3),
+      ...(emphasis && !props.markerPulse ? { lift: [ring] } : {}),
       rows: [marker.row],
       selectKey: keys[marker.row]!,
       // (나라가 아니라 그 행이 항목이다 — 이름 · 좌표 · 상태가 있다.)

@@ -5,7 +5,7 @@
  * 두 키는 새 차트에만 싣는 값이라 (`initial`) 종류를 바꿔도 문서에 남는다 (숨은 값은 보존 — 되돌아오면 복원). 그래서
  * 읽는 쪽이 종류를 확인한다 — 키만 보면 대상이 아닌 종류 (radial · radar …) 에 적용된다.
  */
-import type { ChartProps, ChartType } from "./types";
+import type { ChartProps, ChartRestKey, ChartType } from "./types";
 
 /** `hoverStyle` 을 읽는 종류 — 직교 line · area · bar · scatter 와 pie (donut 은 pie 의 프리셋). */
 export const CHART_HOVER_STYLE_TYPES: ReadonlySet<ChartType> = new Set([
@@ -26,8 +26,75 @@ export const CHART_GROUP_FOCUS_TYPES: ReadonlySet<ChartType> = new Set([
   "radial",
   "waffle",
   "marimekko",
-  "funnel",
+  // (범례를 끈 stream 도 띠에 계열 표시를 달아야 `ChartShapeFocus` 가 가리킨 띠를 찾는다.)
+  "stream",
 ]);
+/**
+ * 가리킴 강조를 읽는 family 종류와 나머지의 불투명도 (참조 전수 측정 2026-12-28). 새 차트는 모두 강조로 시작한다
+ * (`authoring.ts` `withCommonInitial`). 표식은 `stay` ?? `focus` ?? `brighten` 의 대상에서만 남는다.
+ */
+export const CHART_EMPHASIS: Readonly<
+  Partial<Record<ChartType, ChartRestKey>>
+> = {
+  histogram: "restMark",
+  box: "restMark",
+  ridgeline: "restMark",
+  beeswarm: "restMark",
+  lollipop: "restMark",
+  dumbbell: "restMark",
+  waterfall: "restMark",
+  candlestick: "restMark",
+  skyline: "restMark",
+  barList: "restMark",
+  pareto: "restMark",
+  heatmap: "restMark",
+  calendar: "restMark",
+  vectorField: "restMark",
+  radar: "restMark",
+  radialColumn: "restMark",
+  radialArea: "restMark",
+  treemap: "restCell",
+  funnel: "restCell",
+  stream: "restCell",
+  waffle: "restCell",
+  marimekko: "restCell",
+  nodeTree: "restCell",
+  nodeLink: "restCell",
+  sankey: "restCell",
+  radial: "restPin",
+  hexbin: "restPin",
+  density2d: "restPin",
+  bubbleMap: "restPin",
+  globe: "restPin",
+  bump: "restRank",
+  slope: "restRank",
+  sunburst: "restTrail",
+  sparkline: "restSpark",
+  routeMap: "restRoute",
+  map: "restRegion",
+  choropleth: "restRegion",
+};
+/** 고르는 칸 없이 늘 강조하는 종류 — 표식이 `focus` 를 실어 처음부터 나머지를 흐린다 (관계 · 지도 · 평면 분포). */
+export const CHART_ALWAYS_EMPHASIS: ReadonlySet<ChartType> = new Set([
+  "sankey",
+  "hexbin",
+  "density2d",
+  "vectorField",
+  "nodeTree",
+  "nodeLink",
+  "choropleth",
+  "bubbleMap",
+  "routeMap",
+  "globe",
+]);
+/** 가리킴 강조를 켠 family 차트인가 — scene (`stay` · `lift` · `pill`) 과 DOM host 가 같이 읽는다. */
+export const chartEmphasisOn = (
+  props: Pick<ChartProps, "chartType" | "hoverStyle" | "showTooltip">,
+): boolean =>
+  props.showTooltip === true &&
+  (CHART_ALWAYS_EMPHASIS.has(props.chartType) ||
+    (props.hoverStyle === "spotlight" &&
+      CHART_EMPHASIS[props.chartType] !== undefined));
 /** 가리킨 칸이 커지는 종류 (`hoverStyle: grow`). */
 export const CHART_CELL_GROW_TYPES: ReadonlySet<ChartType> = new Set([
   "calendar",
@@ -44,8 +111,7 @@ export const chartGroupFocusOn = (
 /** `hoverStyle` 을 읽는 종류 전부 — 패널 칸의 목록. */
 export const chartReadsHoverStyle = (type: ChartType): boolean =>
   CHART_HOVER_STYLE_TYPES.has(type) ||
-  CHART_GROUP_FOCUS_TYPES.has(type) ||
-  CHART_CELL_GROW_TYPES.has(type);
+  (CHART_EMPHASIS[type] !== undefined && !CHART_ALWAYS_EMPHASIS.has(type));
 
 /**
  * `tooltipPlacement` 를 읽는 종류 — 범주 띠가 있는 직교 line · area · bar 와, 날짜로 묶어 가리키는 scatter
@@ -56,6 +122,15 @@ export const CHART_TOOLTIP_PLACEMENT_TYPES: ReadonlySet<ChartType> = new Set([
   "area",
   "bar",
   "scatter",
+]);
+
+/** 배지를 축에 띄우는 family 종류 — 툴팁을 위쪽에 고정할 수 있다 (`ChartTarget.pill` 을 실은 대상에서만). */
+export const CHART_PILL_FAMILY: ReadonlySet<ChartType> = new Set([
+  "waterfall",
+  "candlestick",
+  "pareto",
+  "skyline",
+  "lollipop",
 ]);
 
 /**
@@ -167,6 +242,8 @@ export const CHART_SHARE_TYPES: ReadonlySet<ChartType> = new Set([
 export const CHART_CENTER_VALUE_TYPES: ReadonlySet<ChartType> = new Set([
   "pie",
   "radial",
+  "radialColumn",
+  "radialArea",
 ]);
 
 /** 안내선 모양 — 고른 값, 없으면 가리킴 표시 방식 (강조 = 실선 · 아니면 점선). */

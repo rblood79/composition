@@ -9,8 +9,10 @@ import { injectPreviewBaseStyles } from "@/preview/baseStyles";
 import TableTimelineColumn from "../../../../packages/shared/src/catalog/runtime/tableTimelineColumn.components";
 import {
   GANTT_HOUR_TICK_WIDTH,
+  GANTT_LINK,
   GANTT_METRICS,
 } from "../../../../packages/shared/src/catalog/rule/tableTimeline";
+import { GANTT_BAR_OPACITY } from "../../../../packages/shared/src/catalog/rule/ganttBarColors";
 import { catalogRadiusPx } from "../../../../packages/shared/src/catalog/rule/themeRadius";
 import { ganttDayTrackWidth } from "../../../../packages/shared/src/catalog/runtime/tableTimelineDates";
 import { tableTimelineScene } from "../../../../packages/shared/src/catalog/runtime/tableTimelineScene";
@@ -545,14 +547,16 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                 ? shapes.find(
                     (s) =>
                       s.type === "path" &&
-                      s.fill === "{color.gray}" &&
-                      s.fillAlpha === 0.8,
+                      s.fill === "{color.accent}" &&
+                      s.fillAlpha === GANTT_BAR_OPACITY.milestone,
                   )
                 : shapes.find(
                     (s) =>
                       s.type === "roundRect" &&
-                      s.fill === "{color.gray}" &&
-                      s.fillAlpha === 0.2,
+                      // (색을 정하지 않은 작업은 accent, 묶음은 회색 — shadcn.io)
+                      s.fill ===
+                        (key === "group" ? "{color.gray}" : "{color.accent}") &&
+                      s.fillAlpha === GANTT_BAR_OPACITY.base,
                   );
             if (shape?.type !== "roundRect" && shape?.type !== "path")
               throw Error("missing bar " + key);
@@ -567,14 +571,14 @@ describe("ADR-323 G6 Gantt 시간축", () => {
             }
             const painted = key === "milestone" ? el.firstElementChild : el;
             expect(painted?.getAttribute("style")).toContain(
-              key === "milestone" ? "80%" : "20%",
+              key === "milestone" ? "52%" : "20%",
             );
             near(box.left - start.left, Number(shape.x));
             near(box.top - start.top, Number(shape.y));
             near(box.width, Number(shape.width));
             near(box.height, Number(shape.height));
             const links = Array.from(
-              host.querySelectorAll("[data-gantt-link=violated]"),
+              host.querySelectorAll("[data-gantt-link=violated] > line"),
             );
             const paths = shapes.filter(
               (s) => s.type === "line" && s.stroke === "{color.negative}",
@@ -589,10 +593,14 @@ describe("ADR-323 G6 Gantt 시간축", () => {
                 expect(path.strokeDasharray).toEqual([3, 3]);
                 near(link.left - start.left, Number(path.x1));
                 near(link.top - start.top, Number(path.y1));
-                near(link.width, Number(path.x2) - Number(path.x1) || 1);
-                near(link.height, Number(path.y2) - Number(path.y1) || 1);
+                near(link.width, Number(path.x2) - Number(path.x1));
+                near(link.height, Number(path.y2) - Number(path.y1));
+                near(
+                  parseFloat(getComputedStyle(element).strokeWidth),
+                  Number(path.strokeWidth),
+                );
               }
-              expect(element.getAttribute("aria-hidden")).toBe("true");
+              expect(element.closest("[aria-hidden=true]")).not.toBeNull();
             });
             if (key === "task" && scale === "week") {
               const title = document
@@ -649,26 +657,18 @@ describe("ADR-323 G6 Gantt 시간축", () => {
               const fill = shapes.find(
                 (s) =>
                   s.type === "roundRect" &&
-                  s.fill === "{color.gray}" &&
-                  s.fillAlpha === 0.4,
+                  s.fill === "{color.accent}" &&
+                  s.fillAlpha === GANTT_BAR_OPACITY.progress,
               );
               if (fill?.type !== "roundRect") throw Error("progress fill");
               near(progress.width, Number(fill.width));
-              // An unfinished fill ends in a 1px line of the bar's colour, inside its width.
-              const edge = shapes.find(
-                (s) =>
-                  s.type === "rect" &&
-                  s.fill === "{color.gray}" &&
-                  s.fillAlpha === 0.65,
-              );
-              if (edge?.type !== "rect") throw Error("progress edge");
-              near(progress.right - start.left - 1, Number(edge.x));
-              expect(edge.width).toBe(1);
+              // The fill is a bar of its own: the bar's corners at both ends, no line at its end
+              // (2026-12-28 — shadcn.io `gantt-default`; ReUI's 65% line before).
               const fillStyle = getComputedStyle(
                 host.querySelector("[data-gantt-progress]")!,
               );
-              expect(fillStyle.borderInlineEndWidth).toBe("1px");
-              expect(fillStyle.borderInlineEndColor).toContain("0.65");
+              expect(fillStyle.borderRadius).toBe(fill.radius + "px");
+              expect(fillStyle.borderInlineEndWidth).toBe("0px");
               if (scale === "day") near(progress.width, 112);
             }
             if (scale === "day" && key === "task") {
@@ -1109,5 +1109,153 @@ describe("ADR-323 G6 Gantt 시간축", () => {
     } finally {
       table.remove();
     }
+  });
+
+  // 2026-12-28 — shadcn.io `gantt-default`: a light line 1.25 wide, elbows of 4px, an open arrow.
+  it("의존선의 곧은 조각 · 모서리 · 화살촉이 DOM과 Canvas의 같은 자리에 있다", async () => {
+    const props = {
+      catalogTimelineZone: "UTC",
+      catalogTimelineSource: JSON.stringify({
+        scale: "week",
+        start: "2026-11-22",
+        end: "2026-11-29",
+        rows: [
+          { key: "a", title: "A", start: "2026-11-23", end: "2026-11-24" },
+          { key: "pass", title: "", start: "2026-11-22", end: "2026-11-23" },
+          {
+            key: "b",
+            title: "B",
+            start: "2026-11-26",
+            end: "2026-11-27",
+            predecessors: ["a"],
+          },
+          // (바로 이어진 작업 — 행 경계로 되돌아가는 선)
+          {
+            key: "c",
+            title: "C",
+            start: "2026-11-27",
+            end: "2026-11-28",
+            predecessors: ["b"],
+          },
+          {
+            key: "m",
+            title: "M",
+            start: "2026-11-28T12:00:00Z",
+            end: "2026-11-28T12:00:00Z",
+            predecessors: ["c"],
+          },
+        ],
+      }),
+    };
+    const root = {
+      runtime: { graph: { getEntry: () => undefined } },
+      domInputs: new Map([["table", { props }]]),
+      subscribeDom: () => () => {},
+      environmentLocale: "en-US",
+    } as unknown as CatalogCompositionRoot;
+    const width = 700,
+      height = 40;
+    let bends = 0,
+      arrows = 0;
+    for (const part of ["a", "pass", "b", "c", "m"]) {
+      const host = document.createElement("div");
+      host.style.cssText = `width:${width}px;height:${height}px;position:relative`;
+      document.body.append(host);
+      const react = createRoot(host);
+      try {
+        flushSync(() =>
+          react.render(
+            createElement(TableTimelineColumn, {
+              root,
+              owner: "table",
+              part,
+              header: false,
+            }),
+          ),
+        );
+        const raw = tableTimelineShapes(
+          {
+            node: { props: { catalogTimelinePart: part } },
+            paintProps: { table: props, locale: "en-US" },
+            type: "Cell",
+            rect: { width, height },
+          } as unknown as CatalogRuleShapeInput,
+          "sans-serif",
+          (s) => s,
+        );
+        const shapes = flatShapes(raw).filter(
+          (s): s is Extract<Shape, { type: "line" | "path" }> =>
+            (s.type === "line" || s.type === "path") &&
+            s.stroke === GANTT_LINK.color,
+        );
+        const start = host.getBoundingClientRect();
+        const near = (a: number, b: number) =>
+          expect(Math.abs(a - b)).toBeLessThan(0.1);
+        const lines = shapes.filter((s) => s.type === "line");
+        const rects = [
+          ...host.querySelectorAll("[data-gantt-link=normal] > rect"),
+        ].map((el) => el.getBoundingClientRect());
+        expect(rects.length).toBe(lines.length);
+        expect(rects.length).toBeGreaterThan(0);
+        rects.forEach((box, i) => {
+          const line = lines[i]!;
+          expect(line.strokeWidth).toBe(1.25);
+          const flat = line.y1 === line.y2;
+          const half = 1.25 / 2;
+          near(box.left - start.left, Number(line.x1) - (flat ? 0 : half));
+          near(box.top - start.top, Number(line.y1) - (flat ? half : 0));
+          near(
+            flat ? box.width : box.height,
+            flat
+              ? Number(line.x2) - Number(line.x1)
+              : Number(line.y2) - Number(line.y1),
+          );
+          near(flat ? box.height : box.width, 1.25);
+        });
+        const paths = shapes.filter((s) => s.type === "path");
+        const drawn = [
+          ...host.querySelectorAll<SVGPathElement>("[data-gantt-link] path"),
+        ];
+        expect(drawn.length).toBe(paths.length);
+        drawn.forEach((el, i) => {
+          const probe = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "path",
+          );
+          probe.setAttribute("d", paths[i]!.d);
+          el.ownerSVGElement!.closest("[data-gantt-links]")!.append(probe);
+          const want = probe.getBBox(),
+            box = el.getBoundingClientRect();
+          near(box.left - start.left, want.x);
+          near(box.top - start.top, want.y);
+          near(box.width, want.width);
+          near(box.height, want.height);
+          probe.remove();
+          if (want.width > 4.2 || want.height > 4.2) arrows++;
+          else bends++;
+        });
+        expect(
+          getComputedStyle(host.querySelector("[data-gantt-links]")!).color,
+        ).toBe("rgb(198, 198, 198)");
+        // (이정표로 가는 화살촉은 마름모의 왼쪽 끝에서 멈춘다)
+        if (part === "m")
+          near(
+            drawn.at(-1)!.getBoundingClientRect().right,
+            host
+              .querySelector("[data-gantt-bar=milestone]")!
+              .getBoundingClientRect().left,
+          );
+        // (행 줄의 1px 을 건너 다음 행의 조각까지 이어진다)
+        if (part === "pass") {
+          near(rects[0]!.top - start.top, -0.5);
+          near(rects[0]!.bottom - start.top, height + 1);
+        }
+      } finally {
+        flushSync(() => react.unmount());
+        host.remove();
+      }
+    }
+    // (a → b · c → m: 모서리 2 · b → c: 4 — 행 경계의 둘은 두 행이 나눠 그린다)
+    expect([bends, arrows]).toEqual([10, 3]);
   });
 });

@@ -160,14 +160,13 @@ describe("ADR-352 균일 채움 — radar", () => {
     for (const stops of drawn) expect(new Set(stops).size).toBe(2);
   });
 
-  it("false 면 면 전체가 중심 쪽 불투명도 하나다", () => {
-    const base = opacities(scene({ chartType: "radar" }))[0]![0];
+  it("false 면 면 전체가 옅은 불투명도 하나다 (참조 0.15)", () => {
     const drawn = opacities(
       scene({ chartType: "radar", shapeGradient: false }),
     );
     expect(drawn).toHaveLength(2);
     for (const stops of drawn)
-      expect(stops.every((o) => o === base)).toBe(true);
+      expect(stops.every((o) => o === 0.15)).toBe(true);
   });
 });
 

@@ -26,6 +26,7 @@ beforeAll(async () => {
     ...new Set(Object.values(CHART_FAMILY_OF)),
     "layers",
     "look",
+    "art",
   ])
     await loadChartFamily(id as ChartFamilyId);
 });

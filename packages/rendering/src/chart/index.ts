@@ -114,6 +114,7 @@ export * from "./highlightOptions";
 // ADR-352 Phase 1-C — 가리킴 표시를 읽는 종류 · 판정 (scene · 옵션 목록 · DOM host 공용).
 export * from "./hoverKinds";
 export * from "./hoverGeometry";
+export * from "./pillColumns";
 export * from "./targetDetail";
 export * from "./seriesItems";
 export {
@@ -307,7 +308,7 @@ export {
   arcPath,
   arcSlicePath,
   buildPieMarks,
-  centerCaptionLabel,
+  centerLabels,
   centerTotalLabels,
   chartTotalCaption,
   chartPieShape,
@@ -323,6 +324,7 @@ export {
   radarCurve,
   radarFillGradient,
   radarPath,
+  withRadarDotRing,
 } from "./marks/radar";
 export {
   buildRadialMarks,

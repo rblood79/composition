@@ -69,7 +69,7 @@ beforeAll(async () => {
 describe("Bar List — reaviz BarList · BarListSeries", () => {
   const scene = (patch: Partial<ChartProps> = {}) =>
     sceneOf(categoryFamily, "barList", patch);
-  it("막대 길이 = 값 / 가장 큰 값 (정수 %) · 큰 값부터 · 항목마다 팔레트 색", () => {
+  it("막대 길이 = 값 / 가장 큰 값 (정수 %) · 큰 값부터 · 한 계열 색", () => {
     expect(barListPercent(50, 200)).toBe(25);
     expect(barListPercent(1, 3)).toBe(33);
     expect(barListPercent(-4, 10)).toBe(0);
@@ -88,7 +88,7 @@ describe("Bar List — reaviz BarList · BarListSeries", () => {
         1,
       ),
     );
-    expect(bars.map((b) => b.seriesIndex)).toEqual(bars.map((_, i) => i));
+    expect(bars.map((b) => b.seriesIndex)).toEqual(bars.map(() => 0));
     // 막대 두께 5 · 항목 간격 = 이름 줄 + 3 + 10 + 5.
     expect(bars.every((b) => b.h === BAR_LIST_BAR)).toBe(true);
     const step = bars[1].y - bars[0].y;
@@ -117,9 +117,8 @@ describe("Bar List — reaviz BarList · BarListSeries", () => {
     const asc = bars(scene({ sort: "ascending" }));
     expect(asc[0].w).toBeLessThan(asc[asc.length - 1].w);
     const hi = bars(scene({ highlight: ["/docs"] }));
-    expect(hi.filter((b) => b.fillOpacity === 0.35)).toHaveLength(
-      hi.length - 1,
-    );
+    // (고른 것만 색, 나머지는 neutral.)
+    expect(hi.filter((b) => b.seriesIndex === -1)).toHaveLength(hi.length - 1);
   });
   it("넘치는 항목은 앞 항목만 + 진단", () => {
     const s = sceneOf(

@@ -15,6 +15,7 @@ import { fieldKey } from "../fields";
 import { markerLabels } from "../geo/labels";
 import {
   areaRadius,
+  BUBBLE_OPACITY,
   coordinate,
   largestRadius,
   readGroups,
@@ -22,6 +23,7 @@ import {
   sizeLegend,
   fewer,
   largestOf,
+  spotLift,
   spotMark,
   spotTitle,
 } from "./common";
@@ -89,13 +91,27 @@ export function bubbleMapScene(given: CategoryContext) {
   const visible = drawn.filter((own) => own.seen && own.r > 0);
   for (const { spot, x, y, r } of [...visible].sort((a, b) => b.r - a.r))
     marks.push({
-      ...spotMark(`spot-${spot.row}`, x, y, r, groups.color(spot.group), 0.75),
+      ...spotMark(
+        `spot-${spot.row}`,
+        x,
+        y,
+        r,
+        groups.color(spot.group),
+        BUBBLE_OPACITY,
+        1,
+      ),
       clip: { ...outer },
     });
   if (props.showValueLabels)
     marks.push(
       ...markerLabels(
-        visible.map(({ spot, x, y, r }) => ({ x, y, r, label: spot.label })),
+        visible.map(({ spot, x, y, r }) => ({
+          x,
+          y,
+          r,
+          label: spot.label,
+          stay: [`spot-${spot.row}`],
+        })),
         outer,
         fontSize,
       ),
@@ -106,6 +122,16 @@ export function bubbleMapScene(given: CategoryContext) {
       x: r2(x),
       y: r2(y),
       reach: r2(r + 4),
+      ...spotLift(
+        ctx,
+        `spot-${spot.row}`,
+        x,
+        y,
+        r,
+        groups.color(spot.group),
+        0.9,
+        1,
+      ),
       rows: [spot.row],
       title: spotTitle(spot),
       entries: [

@@ -1,9 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  CHART_TYPE_DESCRIPTORS,
-  createChartInitialProps,
-  getChartPresetId,
-} from "../authoring";
+import { createChartInitialProps, getChartPresetId } from "../authoring";
 import { computeChartScene } from "../computeChartScene";
 import { loadChartFamily } from "../families/registry";
 import { centerTotalLabels, chartTotalCaption } from "../marks/pie";
@@ -40,6 +36,7 @@ const rows = (values: number[], series = "A") =>
 beforeAll(async () => {
   await loadChartFamily("category");
   await loadChartFamily("distribution");
+  await loadChartFamily("art");
 });
 
 it.each(["line", "area"] as const)("%s 점 — 점마다 바깥 고리", (type) => {
@@ -145,21 +142,27 @@ describe("새 waffle · radialColumn 은 범례를 켜고 시작한다", () => {
     );
     expect(s.legend!.items.length).toBeGreaterThan(0);
     // 범례를 끈 저장 차트도 같은 프리셋으로 읽힌다.
-    const preset = CHART_TYPE_DESCRIPTORS.find((d) => d.chartType === type)!;
     expect(getChartPresetId(type, { ...props, showLegend: false })).toBe(
-      preset.presets[0].id,
+      getChartPresetId(type, props),
     );
   });
 });
 
-it("box — violin 은 분포와 중앙값만, both 는 사분위 상자까지", () => {
+it("box — 안쪽 상자의 중앙값이 violin 은 점, both 는 선", () => {
   const data = Array.from({ length: 60 }, (_, i) => ({
     g: "A",
     v: (i * 7) % 50,
   }));
-  const boxes = (shape: string) =>
-    paths(scene("box", { dimension: "g", metric: "v", shape }, data)).filter(
-      (m) => m.fillPaint === "on-fill",
-    ).length;
-  expect([boxes("violin"), boxes("both")]).toEqual([0, 1]);
+  const parts = (shape: string) => {
+    const own = paths(
+      scene("box", { dimension: "g", metric: "v", shape }, data),
+    ).filter((m) => m.brighten);
+    return {
+      boxes: own.filter((m) => m.fillPaint === "surface").length,
+      fills: own.filter((m) => m.fillSeries === 0).length,
+      lines: own.filter((m) => m.strokeSeries === 0).length,
+    };
+  };
+  expect(parts("violin")).toEqual({ boxes: 1, fills: 2, lines: 0 });
+  expect(parts("both")).toEqual({ boxes: 1, fills: 1, lines: 1 });
 });

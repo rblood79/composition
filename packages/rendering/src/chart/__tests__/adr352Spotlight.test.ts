@@ -5,7 +5,8 @@
  * (`hoverLines`: 가리킨 구간을 다시 긋는 path) 과 막대의 값 끝 점 (`ChartTarget.points`). 표식 (`marks`) 은 그대로다.
  * 키가 없는 scene 에는 아무것도 더해지지 않는다 (기존 문서의 scene 불변).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadChartFamily } from "../families/registry";
 import { createChartInitialProps } from "../authoring";
 import { chartTypesReading } from "../chartKinds";
 import {
@@ -14,20 +15,22 @@ import {
   computeChartScene,
 } from "../computeChartScene";
 import {
+  CHART_ALWAYS_EMPHASIS,
   CHART_CELL_GROW_TYPES,
+  CHART_EMPHASIS,
   CHART_GROUP_FOCUS_TYPES,
   CHART_HOVER_STYLE_TYPES,
+  CHART_PILL_FAMILY,
   CHART_TOOLTIP_PLACEMENT_TYPES,
   chartSpotlightOn,
   chartTooltipOnTop,
 } from "../hoverKinds";
+import { chartPillCenter, chartSpotlightClip } from "../hoverGeometry";
 import {
   CHART_PILL_LENGTH_SPREAD,
-  chartPillCenter,
   chartPillColumns,
   chartPillRows,
-  chartSpotlightClip,
-} from "../hoverGeometry";
+} from "../pillColumns";
 import { resolveChartMetrics } from "../metrics";
 import type {
   ChartProps,
@@ -60,6 +63,11 @@ const paths = (drawn: ChartScene) =>
   drawn.marks.filter((mark): mark is PathMark => mark.kind === "path");
 const bars = (drawn: ChartScene) =>
   drawn.marks.filter((mark): mark is RectMark => mark.kind === "rect");
+
+// (주석의 그림은 주석을 단 차트만 받는 묶음이다.)
+beforeAll(async () => {
+  await loadChartFamily("look");
+});
 
 describe("ADR-352 가리킴 강조 — scene", () => {
   it("line: 계열마다 선 path 하나를 싣는다 — 그린 선과 같은 path · 굵기", () => {
@@ -263,10 +271,16 @@ describe("ADR-352 가리킴 강조 — 읽는 종류 · 구간", () => {
         ...CHART_HOVER_STYLE_TYPES,
         ...CHART_GROUP_FOCUS_TYPES,
         ...CHART_CELL_GROW_TYPES,
-      ].sort(),
+        // 나머지 종류의 강조 표 — 늘 강조하는 종류는 고를 것이 없다.
+        ...Object.keys(CHART_EMPHASIS).filter(
+          (type) => !CHART_ALWAYS_EMPHASIS.has(type as never),
+        ),
+      ]
+        .filter((type, i, all) => all.indexOf(type) === i)
+        .sort(),
     );
     expect([...chartTypesReading("tooltipPlacement")].sort()).toEqual(
-      [...CHART_TOOLTIP_PLACEMENT_TYPES].sort(),
+      [...CHART_TOOLTIP_PLACEMENT_TYPES, ...CHART_PILL_FAMILY].sort(),
     );
   });
 
@@ -364,7 +378,7 @@ describe("ADR-352 가리킴 강조 — rule 수치 · 새 차트", () => {
     );
   });
 
-  it("새 line · area · bar · scatter 는 강조 + 위쪽 고정 툴팁, 새 pie 는 강조로 시작한다 — 다른 종류는 그대로", () => {
+  it("새 line · area · bar · scatter 는 강조 + 위쪽 고정 툴팁, 새 pie 는 강조로 시작한다 — 읽지 않는 종류는 그대로", () => {
     for (const [type, palette] of [
       ["line", "chart-line"],
       ["area", "chart-area"],
@@ -378,8 +392,9 @@ describe("ADR-352 가리킴 강조 — rule 수치 · 새 차트", () => {
     const pie = createChartInitialProps("pie", "chart-pie");
     expect(pie.hoverStyle).toBe("spotlight");
     expect(pie.tooltipPlacement).toBeUndefined();
-    const radar = createChartInitialProps("radar", "chart-radar");
-    expect(radar.hoverStyle).toBeUndefined();
+    // 강조를 읽지 않는 종류는 칸 자체가 없다.
+    const gauge = createChartInitialProps("gauge", "chart-gauge");
+    expect(gauge.hoverStyle).toBeUndefined();
   });
 });
 

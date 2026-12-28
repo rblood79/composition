@@ -64,7 +64,13 @@ const draw = (
     selectedKeys ? { selectedKeys } : undefined,
   );
 
-const NEUTRAL_PAINT = new Set([undefined, "neutral", "on-fill", "halo"]);
+const NEUTRAL_PAINT = new Set([
+  undefined,
+  "neutral",
+  "on-fill",
+  "halo",
+  "surface",
+]);
 /** gradient stop 의 시리즈 · 데이터 역할 색 (sankey 흐름 — 양 끝 노드 색). */
 const stopColored = (mark: Mark) =>
   "fillGradient" in mark &&

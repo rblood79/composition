@@ -119,7 +119,7 @@ describe("reaviz 대조 6차 (2026-11-30) — 툴팁 제목 · 범례 글자", (
     );
   });
 
-  it("범례 글자는 축 글자보다 한 단계 큰 토큰 — 장면 계산은 그 px 를 쓴다", () => {
+  it("범례 글자는 토큰 — 장면 계산은 그 px 를 쓴다", () => {
     expect(chart.metrics?.legendFontSize).toBe("{typography.text-xs}");
     expect(typography["text-xs"]).toBe(12);
     expect(resolveChartMetrics(chart).legendFontSize).toBe(12);
@@ -128,9 +128,9 @@ describe("reaviz 대조 6차 (2026-11-30) — 툴팁 제목 · 범례 글자", (
 
 describe("S2 §4.1 Chart — 축 글자 = 글자 토큰", () => {
   it("rule metrics 의 글자는 토큰이고 장면 계산은 그 토큰의 px 를 쓴다", () => {
-    expect(chart.metrics?.fontSize).toBe("{typography.text-2xs}");
-    expect(typography["text-2xs"]).toBe(11);
-    expect(resolveChartMetrics(chart).fontSize).toBe(11);
+    expect(chart.metrics?.fontSize).toBe("{typography.text-xs}");
+    expect(typography["text-xs"]).toBe(12);
+    expect(resolveChartMetrics(chart).fontSize).toBe(12);
   });
 });
 

@@ -192,9 +192,15 @@ describe("「일부만」 이던 것", () => {
             : null,
       );
     expect(
-      new Set(paints(draw("sparkline", rows, { trendColor: true }))),
+      new Set(
+        paints(draw("sparkline", rows, { trendColor: true, showTotal: true })),
+      ),
     ).toEqual(new Set(["negative"]));
-    const bars = draw("sparkline", rows, { shape: "bar", signColors: true });
+    const bars = draw("sparkline", rows, {
+      shape: "bar",
+      signColors: true,
+      showTotal: true,
+    });
     expect(paints(bars)).toEqual([
       "positive",
       "positive",
@@ -365,7 +371,10 @@ describe("같은 데이터로 참조와 대조해 고친 것", () => {
     const [open] = fills({ showTotal: true });
     expect(open).toMatchObject({ fillRule: "evenodd" });
     expect(open!.strokeSeries).toBeUndefined();
-    const [shut] = fills({ showTotal: false, centerLabel: undefined });
+    const [shut] = fills({
+      showTotal: false,
+      centerLabel: undefined,
+    });
     expect(shut!.fillRule).toBeUndefined();
     expect(shut!.strokeSeries).toBeDefined();
   });

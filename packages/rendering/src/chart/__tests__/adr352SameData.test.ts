@@ -73,11 +73,13 @@ describe("시간 축 — 어느 달의 눈금인지", () => {
     series: "Organic",
   }));
   it("주 눈금 — 첫 눈금과 달이 바뀌는 눈금마다 달 이름이 있고 상자 안에 든다", () => {
-    const x = ticksOf(sceneOf("scatter", {}, weekly), "x");
+    // (글자 12px 에서 주 눈금이 드는 폭 — 좁으면 달 눈금이 된다.)
+    const wide = { ...SIZE, width: SIZE.width * 1.2 };
+    const x = ticksOf(sceneOf("scatter", {}, weekly, wide), "x");
     const first = Math.min(...x.map((t) => t.y));
     const months = x.filter((t) => t.y > first).map((t) => t.text);
     expect(months).toEqual(["May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"]);
-    expect(x.filter((t) => !insideX(t, SIZE.width)).map((t) => t.text)).toEqual(
+    expect(x.filter((t) => !insideX(t, wide.width)).map((t) => t.text)).toEqual(
       [],
     );
   });
@@ -120,10 +122,13 @@ it("sunburst — 맨 위 바깥 이름이 조각과 겹치지 않는다", async 
     { a: "Other", b: "Events", v: 300 },
     { a: "Other", b: "Licensing", v: 30 },
   ];
-  const s = sceneOf("sunburst", { pathFields: ["a", "b"], metric: "v" }, rows, {
-    width: 688,
-    height: 512,
-  });
+  const s = sceneOf(
+    "sunburst",
+    // (새 차트는 이름을 조각 안에 적는다 — 바깥 이름표를 고른 차트.)
+    { pathFields: ["a", "b"], metric: "v", labelInside: false },
+    rows,
+    { width: 688, height: 512 },
+  );
   const { arc } = s.targets![0];
   const label = s.marks.find(
     (m): m is TextMark => m.kind === "text" && m.text.startsWith("Direct"),
@@ -220,6 +225,7 @@ it("sunburst — 가로로 안 들어가는 이름은 조각을 따라 돌려 �
 
 describe("정사각형 상자 — 옆 이름이 상자 밖으로 나가지 않는다", () => {
   const square = { width: 480, height: 480 };
+  beforeAll(() => loadChartFamily("art"));
   it("radar — 넘는 이름은 줄이고 전체 이름을 title 에 둔다", () => {
     const rows = [
       "Engagement",
@@ -332,7 +338,7 @@ describe("독립 확인에서 나온 겹침 · 넘침", () => {
     ].map(([a, b, v]) => ({ a, b, v }));
     const s = sceneOf(
       "sunburst",
-      { pathFields: ["a", "b"], metric: "v" },
+      { pathFields: ["a", "b"], metric: "v", labelInside: false },
       rows as ChartRow[],
       { width: 640, height: 480 },
     );

@@ -21,6 +21,7 @@ import {
   CHART_LEGEND_BAR_TYPES,
   CHART_LEGEND_VALUE_TYPES,
   CHART_SHARE_TYPES,
+  CHART_PILL_FAMILY,
   CHART_TOOLTIP_PLACEMENT_TYPES,
   chartReadsHoverStyle,
 } from "./hoverKinds";
@@ -343,7 +344,8 @@ function commonOptions(
     // ADR-352 Phase 1-C — 가리킴 표시 · 툴팁 자리 (미지정 = 지금 표시). 읽는 종류는 `hoverKinds.ts` 한 곳 — scene ·
     //   DOM host 의 판정과 같은 목록이다.
     ...(chartReadsHoverStyle(row.chartType) ? (["hoverStyle"] as const) : []),
-    ...(CHART_TOOLTIP_PLACEMENT_TYPES.has(row.chartType)
+    ...(CHART_TOOLTIP_PLACEMENT_TYPES.has(row.chartType) ||
+    CHART_PILL_FAMILY.has(row.chartType)
       ? (["tooltipPlacement"] as const)
       : []),
     // ADR-352 Phase 2 — 가리킴 표시의 독립 설정 · 상세 툴팁 (미지정 = 지금 표시).

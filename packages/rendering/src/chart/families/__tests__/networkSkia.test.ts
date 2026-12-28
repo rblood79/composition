@@ -18,6 +18,7 @@ import { networkFamily, NETWORK_TYPES } from "../network";
 
 beforeAll(async () => {
   await loadChartFamily("network");
+  await loadChartFamily("look");
 });
 const TYPES = [...NETWORK_TYPES];
 const familyOf = (_type: (typeof TYPES)[number]) => networkFamily;
@@ -67,7 +68,10 @@ describe("ADR-306 G3 — network Canvas = scene", () => {
       expect(scene.pending).toBeUndefined();
       expect(scene.diagnostics ?? []).toEqual([]);
       const rects = shapes.filter((s) => s.type === "rect");
-      const sceneRects = scene.marks.filter((m) => m.kind === "rect");
+      // (모서리가 둥근 상자는 Skia 가 path 로 그린다 — sankey 노드.)
+      const sceneRects = scene.marks.filter(
+        (m) => m.kind === "rect" && !m.radius,
+      );
       expect(rects).toHaveLength(
         sceneRects.length + (scene.legend?.items.length ?? 0),
       );
@@ -90,12 +94,16 @@ describe("ADR-306 G3 — network Canvas = scene", () => {
       });
       const paths = shapes.filter((s) => s.type === "path");
       const scenePaths = scene.marks.filter((m) => m.kind === "path");
-      expect(paths.map((p) => p.d)).toEqual(
+      expect(paths.map((p) => p.d).slice(0, scenePaths.length)).toEqual(
         scenePaths.map((m) => m.kind === "path" && m.d),
       );
+      expect(paths).toHaveLength(
+        scenePaths.length +
+          scene.marks.filter((m) => m.kind === "rect" && m.radius).length,
+      );
       // paint 역할 칠의 불투명도 = scene 의 fillOpacity (미지정 1 — DOM 과 같은 기본값).
-      paths.forEach((p, i) => {
-        const m = scenePaths[i];
+      scenePaths.forEach((m, i) => {
+        const p = paths[i];
         if (m.kind === "path" && m.fillPaint)
           expect(p.fillAlpha).toBe(m.fillOpacity ?? 1);
       });
@@ -174,18 +182,31 @@ describe("treemap 칸 안 이름표 — 칸 칠 토큰을 inkOn 으로", () => {
       data: networkFamily.sample("treemap"),
     };
     const shapes = draw(props);
-    const rects = shapes.filter((s) => s.type === "rect");
+    // (묶음 상자가 칸 아래라 뒤에서 찾는다 — 상자는 둥근 칸을 감싸는 테두리의 `d` 로.)
+    const cells = shapes.flatMap((s) => {
+      const at =
+        s.type === "path" &&
+        /^M ([\d.]+),([\d.]+) h ([\d.]+) a ([\d.]+).* v ([\d.]+) a/.exec(
+          String(s.d),
+        );
+      if (!at) return [];
+      const [x, y, w, r, h] = at.slice(1).map(Number) as number[];
+      return [{ x: x! - r!, y: y!, w: w! + r! * 2, h: h! + r! * 2, s }];
+    });
     const inCell = shapes.filter((s) => s.type === "text" && s.inkOn);
     expect(inCell.length).toBeGreaterThan(0);
     for (const t of inCell) {
-      const cell = rects.find(
-        (r) =>
-          (t.x as number) >= (r.x as number) &&
-          (t.x as number) <= (r.x as number) + (r.width as number) &&
-          (t.y as number) >= (r.y as number) &&
-          (t.y as number) <= (r.y as number) + (r.height as number),
-      )!;
-      expect(t.inkOn).toBe(cell.fill);
+      const cell = [...cells]
+        .reverse()
+        .find(
+          (r) =>
+            (t.x as number) >= r.x &&
+            (t.x as number) <= r.x + r.w &&
+            (t.y as number) >= r.y &&
+            (t.y as number) <= r.y + r.h,
+        )!;
+      expect(t.inkOn).toBe(cell.s.fill);
+      expect(t.inkAlpha).toBe(cell.s.fillAlpha);
     }
   });
 

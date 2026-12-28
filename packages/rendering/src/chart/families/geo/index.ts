@@ -5,7 +5,7 @@
  *
  * reaviz 그대로 옮긴 것:
  * - 나라 = `countries-110m` 의 모든 나라 (남극 제외 — `renderCountry` 의 `id === "010"`), 칠 하나 (옅은 계열 색). 나라
- *   사이의 경계선은 바탕에 가까운 역할 색 (`on-fill`) 이다 (ADR-352 Phase 6 — reaviz 는 선이 없다).
+ *   사이의 경계선은 차트 바탕색 (`surface`) 이다 (ADR-352 Phase 6 — reaviz 는 선이 없다).
  * - 투영 = `projection` (mercator 기본 · natural earth), 화면 맞춤 · 가운데는 `projection.ts`.
  * - 표시점 = 반지름 3 (`MapMarker` `size` → 우리 `dotRadius`), 첫 팔레트 색 (`.marker { fill: var(--color-primary) }`),
  *   툴팁 = 이름 (`tooltip`).
@@ -17,8 +17,10 @@
  * 자리에 그대로 그린다.
  */
 import { chartFrame } from "../../frame";
-import { circlePath } from "../../marks/dots";
+import { chartEmphasisOn } from "../../hoverKinds";
+import { circleShape } from "../../marks/dots";
 import { r2 } from "../../scales";
+import { markSelectTargets } from "../../selectionPaint";
 import {
   CHART_INVALID_SETTINGS_TEXT,
   chartEmptyScene,
@@ -41,7 +43,7 @@ import {
 import { withRowPolicy } from "../rowPolicy";
 import type { ChartFamily } from "../types";
 import { SAMPLES } from "../geoSamples";
-import { markerLabels } from "./labels";
+import { markerLabels, pulseRing } from "./labels";
 import {
   fitWorld,
   projectPoint,
@@ -53,7 +55,7 @@ import { ANTARCTICA_ID, worldCountries } from "./world";
 /** 표시점 반지름 기본 (reaviz `MapMarker` `size`). */
 export const MAP_MARKER_RADIUS = 3;
 const MAP_LAND_OPACITY = 0.3;
-const MAP_BORDER = 0.6;
+const MAP_BORDER = 0.5;
 
 export interface MapMarker {
   row: number;
@@ -158,11 +160,12 @@ export function mapScene(ctx: CategoryContext) {
       // 육지 = 옅은 계열 색 (격자 색은 바탕과 구분되지 않았다 — ADR-352 G-Visual). 표식은 같은 색 진하게.
       fillSeries: 0,
       fillOpacity: MAP_LAND_OPACITY,
-      strokePaint: "on-fill",
+      strokePaint: "surface",
       strokeWidth: MAP_BORDER,
     },
   ];
   const targets: ChartTarget[] = [];
+  const emphasis = chartEmphasisOn(ctx.props);
   markers.forEach((marker, i) => {
     // mercator 는 투영이 위도를 자르기 위도 안으로 묶는다 (극의 표시점이 무한대로 가지 않게).
     const [x, y] = projectPoint(fit, marker.lon, marker.lat);
@@ -171,17 +174,12 @@ export function mapScene(ctx: CategoryContext) {
     const id = `marker-${i}`;
     marks.push({
       kind: "path",
-      brighten: [id],
-      d: circlePath(cx, cy, radius),
-      bbox: {
-        x: r2(cx - radius),
-        y: r2(cy - radius),
-        w: r2(radius * 2),
-        h: r2(radius * 2),
-      },
+      // (강조를 켜면 흐리지 않고 가리킨 표식에 고리만 두른다 — 참조 `choropleth-markers` 의 표식.)
+      ...(emphasis ? markSelectTargets(ctx.props, [id]) : { brighten: [id] }),
+      ...circleShape(cx, cy, radius),
       fillSeries: 0,
       fillOpacity: 1,
-      strokePaint: "on-fill",
+      strokePaint: "surface",
       strokeWidth: 1,
     });
     targets.push({
@@ -189,6 +187,7 @@ export function mapScene(ctx: CategoryContext) {
       x: r2(cx),
       y: r2(cy),
       dotR: r2(radius),
+      ...(emphasis ? { lift: [pulseRing(cx, cy, radius, 0)] } : {}),
       rows: [marker.row],
       title:
         marker.label !== ""

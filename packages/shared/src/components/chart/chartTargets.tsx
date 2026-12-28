@@ -535,6 +535,8 @@ export function useChartTargets(
    * 표식을 남겨 Space · Enter 가 고를 점을 보인다 (`chartPartPoint`). 포인터는 누른 자리의 점을 고르므로 싣지 않는다.
    */
   part: number | null;
+  /** 키보드로 가리켰다 — 포인터 밑의 모양이 없으므로 host 가 가리킨 자리를 따로 보인다 (radar · stream). */
+  byKeys: boolean;
   /** 대상을 가리키기 시작한 포인터 위치. 같은 대상 안의 이동은 DOM 에 반영한다. */
   at: { x: number; y: number } | null;
   handlers: {
@@ -770,6 +772,7 @@ export function useChartTargets(
       pinnedAt < 0 && held?.by === "keys" && option?.part !== undefined
         ? option.part
         : null,
+    byKeys: held?.by === "keys",
     at: followPointer && pinnedAt < 0 ? pointer : null,
     listbox,
     options: spoken.length ? (

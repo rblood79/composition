@@ -105,12 +105,11 @@ describe("ADR-352 균일 채움 — DOM", () => {
     mount({ chartType: "radar" });
     const before = await drawn(".recharts-polygon", 2);
     for (const stops of before) expect(new Set(stops).size).toBe(2);
-    const base = Math.min(...before[0]!);
     mount({ chartType: "radar", shapeGradient: false });
     await vi.waitFor(() =>
       expect(
         fillStops(".recharts-polygon").every((stops) =>
-          stops.every((o) => o === base),
+          stops.every((o) => Math.abs(o - 0.15) < 0.001),
         ),
       ).toBe(true),
     );

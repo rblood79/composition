@@ -360,7 +360,9 @@ function grayPath(mark: PathMark): PathMark {
   const filled = mark.fillSeries !== undefined || mark.fillPaint !== undefined;
   const drawn =
     mark.strokeSeries !== undefined ||
-    (mark.strokePaint !== undefined && mark.strokePaint !== "halo");
+    (mark.strokePaint !== undefined &&
+      mark.strokePaint !== "halo" &&
+      mark.strokePaint !== "surface");
   return {
     kind: "path",
     d: mark.d,

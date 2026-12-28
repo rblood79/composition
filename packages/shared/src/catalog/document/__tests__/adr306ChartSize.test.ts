@@ -122,8 +122,8 @@ describe("ADR-306 G1 — Chart 공개 size 삭제", () => {
     expect(Object.keys(rule.sizes ?? {})).toEqual(["M"]);
     expect(rule.chart?.metrics).toEqual({
       padding: 12,
-      fontSize: "{typography.text-2xs}",
-      // 범례 글자 (2026-11-30 — 축 글자보다 한 단계 큰 토큰, size 축과 무관한 한 벌).
+      fontSize: "{typography.text-xs}",
+      // 범례 글자 (size 축과 무관한 한 벌).
       legendFontSize: "{typography.text-xs}",
     });
     const css = readFileSync(
@@ -147,8 +147,8 @@ describe("ADR-306 G1 — Chart 공개 size 삭제", () => {
       const props = createChartInitialProps(chartType);
       const size = { width: 480, height: 270 };
       const now = resolveChartMetrics(COMPONENT_RULES_TABLE.Chart.chart);
-      // 변경 전 rule `metrics.M` (padding 12 · fontSize 11) 을 손으로 적은 값.
-      const beforeM: ChartMetrics = { ...now, padding: 12, fontSize: 11 };
+      // 변경 전 rule `metrics.M` (padding 12) 과 지금의 한 벌 글자 (12 — 2026-12-28, 그전 11).
+      const beforeM: ChartMetrics = { ...now, padding: 12, fontSize: 12 };
       expect(computeChartScene(props, props.data, size, now)).toEqual(
         computeChartScene(props, props.data, size, beforeM),
       );

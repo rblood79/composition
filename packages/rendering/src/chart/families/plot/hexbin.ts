@@ -2,9 +2,15 @@
  * ADR-352 Phase 6 — Hexbin: 점을 육각 칸에 모아 건수 · 합 · 평균을 색 단계로 보인다. 격자는 두 축을 푼 화면 좌표의 정육각형이고
  * 원점은 두 축의 시작점이다. 점 하나는 가장 가까운 중심 하나에만 든다 (거리가 같으면 격자 좌표의 사전순).
  */
+import { chartEmphasisOn } from "../../hoverKinds";
 import { r2 } from "../../scales";
 import { chartSelecting } from "../../selection";
-import type { ChartLegendPosition, ChartTarget, Mark } from "../../types";
+import type {
+  ChartLegendPosition,
+  ChartTarget,
+  Mark,
+  PathMark,
+} from "../../types";
 import {
   invalidScene,
   noDataScene,
@@ -224,7 +230,7 @@ export function hexbinScene(given: CategoryContext) {
     const id = `hex-${first}`;
     const known = Number.isFinite(own.value);
     const step = known ? scale.stepOf(own.value) : -1;
-    marks.push({
+    const mark: PathMark = {
       kind: "path",
       brighten: [id],
       focus: [id],
@@ -238,7 +244,8 @@ export function hexbinScene(given: CategoryContext) {
       // (측정값이 없는 칸 — 빈 칸 색.)
       fillPaint: known ? scale.paint(step) : "step-0",
       ...(known ? { legendKey: step } : {}),
-    });
+    };
+    marks.push(mark);
     const x = middle(cx, plane.x, spanX, ROOT3 * radius);
     const y = middle(cy, plane.y, spanY, 1.5 * radius);
     const share = own.rows.length / points.length;
@@ -247,7 +254,10 @@ export function hexbinScene(given: CategoryContext) {
       x: r2(cx),
       y: r2(cy),
       path: hexPath(cx, cy, radius),
-      ring: hexPath(cx, cy, drawn),
+      // (가리킨 칸에 축 색 테두리 — 참조 `hexbin-default`.)
+      ...(chartEmphasisOn(props)
+        ? { lift: [{ ...mark, role: "axis" as const, strokeWidth: 1.5 }] }
+        : {}),
       ...(chartSelecting(props)
         ? { selectedBy: own.rows.map((r) => `hex-${r}`) }
         : {}),

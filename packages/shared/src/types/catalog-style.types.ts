@@ -519,6 +519,16 @@ export interface ComponentRuleChart {
    * 전환 시간 (`duration` ms). DOM 의 가리킴 표시만 읽는다 (Canvas 에는 가리킴이 없다).
    */
   spotlight?: {
+    restMark: number;
+    restCell: number;
+    restPin: number;
+    restRank: number;
+    restTrail: number;
+    restSpark: number;
+    restFlow: number;
+    restRoute: number;
+    restContour: number;
+    restRegion: number;
     line: number;
     area: number;
     bar: number;
@@ -535,6 +545,12 @@ export interface ComponentRuleChart {
     point: number;
     pointBlur: number;
     pointScale: number;
+    shapeScale: number;
+    shapeStroke: number;
+    shapeGlow: number;
+    shapeFill: number;
+    ringScale: number;
+    cellScale: number;
   };
   /**
    * 기하 metric 한 벌 (ADR-306 — 공개 size 축 삭제) — **TokenRef 가 아니라 해소된 px**.
@@ -605,7 +621,9 @@ export interface ComponentRuleChart {
       // ADR-306 Phase 5 — 칸 안 글자 (treemap · sunburst).
       | "on-fill"
       // 점 고리 (reaviz `PointSeries`, 2026-12-01).
-      | "halo",
+      | "halo"
+      // 차트 바탕 (겹친 도형의 테두리 · 가리는 면).
+      | "surface",
       string
     >
   >;

@@ -61,6 +61,8 @@ export function useGanttDrag(
     let after = original;
     return {
       preview(dx, dy) {
+        // (No spotlight while a bar is moved — `rule/gantt.ts`.)
+        grid?.setAttribute("data-gantt-dragging", "");
         clearTarget();
         let targetTrack = bar.task.track;
         if (mode === "move" && access.resource && Math.abs(dy) >= 3) {
@@ -137,6 +139,7 @@ export function useGanttDrag(
         }
       },
       restore() {
+        grid?.removeAttribute("data-gantt-dragging");
         clearTarget();
         el.style.cssText = css;
         if (handle && initialLeft !== undefined)

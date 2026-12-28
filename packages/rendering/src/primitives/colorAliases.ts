@@ -445,6 +445,10 @@ export const COLOR_ALIASES: Readonly<Record<string, ColorAliasEntry>> = {
   }),
 
   // Mono 6 번 — `gray` (색 이름) 는 light 에서 5 번 (neutral-subdued) 과 같은 값, dark 에서 7 번 (silver) 과 거의 같았다.
+  "chart-muted": tone(600, 600, {
+    source:
+      "참조 muted-foreground (oklch 0.556) 에 가장 가까운 단 (2026-12-28)",
+  }),
   "chart-neutral": tone(500, 600, {
     source: "Mono 의 다른 색과 OKLab 거리 최대 (2026-12-10)",
   }),

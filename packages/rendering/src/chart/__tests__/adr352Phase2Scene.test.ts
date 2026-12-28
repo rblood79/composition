@@ -20,6 +20,7 @@ beforeAll(async () => {
   await loadChartFamily("matrix");
   await loadChartFamily("kpi");
   await loadChartFamily("layers");
+  await loadChartFamily("look");
 });
 
 const SIZE = { width: 640, height: 360 };
@@ -314,7 +315,7 @@ describe("ADR-352 P2 — 항목으로 잇는 범례 · 진행 막대", () => {
     );
     expect(s.legend!.items.map((i) => i.value!.text)).toEqual(["15", "40"]);
     const labels = s.marks.flatMap((m) =>
-      m.kind === "text" && m.role === "value" ? [m] : [],
+      m.kind === "text" && m.weight === 500 ? [m] : [],
     );
     expect(labels.map((m) => m.text).sort()).toEqual(["10", "20", "30", "50"]);
     for (const m of labels) {
@@ -438,7 +439,7 @@ describe("ADR-352 P2 — 사건 묶기 · 안내선 · 반원 · 안내문", () 
     const guides = s.targets!.map((t) =>
       chartHoverGuide(full, t, false, s.plot),
     );
-    expect(guides.map((g) => g!.paint)).toEqual(["accent", "neutral"]);
+    expect(guides.map((g) => g!.paint)).toEqual(["positive", "negative"]);
     expect(guides[0]!.plot.y).toBe(s.targets![0]!.y);
   });
 

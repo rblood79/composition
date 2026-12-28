@@ -6,7 +6,7 @@
  * 늘어난다 (G4 프레임 예산의 축). 원끼리 겹치지 않으므로 nonzero 로 충분하다.
  */
 import { r2 } from "../scales";
-import type { ChartMetrics, PathMark } from "../types";
+import type { ChartMetrics, PathMark, Rect } from "../types";
 import type { ScreenPoint } from "../curves";
 import { boundsOfPoints } from "../geometry";
 
@@ -18,6 +18,25 @@ export function circlePath(cx: number, cy: number, radius: number): string {
   const y = r2(cy);
   return `M ${left} ${y} A ${r} ${r} 0 1 1 ${right} ${y} A ${r} ${r} 0 1 1 ${left} ${y} Z`;
 }
+
+/** 원의 상자. */
+export const circleBox = (x: number, y: number, r: number): Rect => ({
+  x: r2(x - r),
+  y: r2(y - r),
+  w: r2(r * 2),
+  h: r2(r * 2),
+});
+
+/** 원 표식의 path 와 상자 — `pad` 는 상자만 넓힌다 (테두리가 차지하는 폭). */
+export const circleShape = (
+  x: number,
+  y: number,
+  r: number,
+  pad = 0,
+): Pick<PathMark, "d" | "bbox"> => ({
+  d: circlePath(x, y, r),
+  bbox: circleBox(x, y, r + pad),
+});
 
 /**
  * 점 자리 (reaviz `PointSeries` `show` — `true` · `"first"` · `"last"` · `"hover"`, 2026-12-01) — line · area 의

@@ -5,7 +5,8 @@
  * 표본 (line, 480 × 300, 시리즈 A · B, 범주 4): 값 축 · 범주 축 좌표는 scene 의 축 눈금 · plot 에서 읽어
  * 손계산과 비교한다 (값 → 좌표 = plot 안 선형 보간).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadChartFamily } from "../families/registry";
 import {
   CHART_DEFAULT_METRICS,
   CHART_DEFAULT_PROPS,
@@ -64,6 +65,11 @@ function xOf(s: ChartScene, i: number, n = 4): number {
   return s.plot.x + step * i;
 }
 
+// (주석의 그림은 주석을 단 차트만 받는 묶음이다.)
+beforeAll(async () => {
+  await loadChartFamily("look");
+});
+
 describe("ADR-306 Phase 6 — highlight (ztd resolveHighlight)", () => {
   const labels = ["a", "b", "c", "d"];
   const values = [3, 9, NaN, 1];
@@ -96,7 +102,9 @@ describe("ADR-306 Phase 6 — 주석 (손계산)", () => {
     const edges = lines(s.marks).filter(
       (l) => l.paint === "accent" && l.dash?.join() === "3,3",
     );
-    expect(edges.map((l) => l.y1)).toEqual([band.y, band.y + band.h]);
+    expect(edges.map((l) => l.y1)).toHaveLength(2);
+    expect(edges[0]!.y1).toBeCloseTo(band.y, 2);
+    expect(edges[1]!.y1).toBeCloseTo(band.y + band.h, 2);
   });
 
   it("범주 구간 band Tue ~ Wed — 이웃 점과의 가운데까지 (점 ± step/2) neutral 0.12", () => {
@@ -425,11 +433,13 @@ describe("ADR-306 Phase 6 — family 강조 (highlight)", () => {
     }
   });
 
-  it("lollipop min — 가장 작은 값의 점 · 이름이 강조로 옮긴다", async () => {
-    const max = await draw("lollipop", {});
+  it("lollipop max · min — 고른 점만 계열 색 (비면 모두 계열 색)", async () => {
+    const all = await draw("lollipop", {});
+    const max = await draw("lollipop", { highlight: ["max"] });
     const min = await draw("lollipop", { highlight: ["min"] });
     const heads = (s: ChartScene) =>
-      paths(s.marks).filter((p) => p.fillPaint === "accent");
+      paths(s.marks).filter((p) => p.fillSeries === 0);
+    expect(heads(all.scene)).toHaveLength(paths(all.scene.marks).length);
     expect(heads(max.scene)).toHaveLength(1);
     expect(heads(min.scene)).toHaveLength(1);
     // 표본은 큰 값부터 — max 는 맨 위 (y 작음), min 은 맨 아래.
@@ -465,29 +475,25 @@ describe("ADR-306 Phase 6 — family 강조 (highlight)", () => {
       .sort((a, b) => Number(a.share) - Number(b.share))[0];
     const name = String(smallest.product);
     const picked = await draw("treemap", { highlight: [name] });
-    const rects = picked.scene.marks.filter(
-      (
-        m,
-      ): m is Extract<(typeof picked.scene.marks)[number], { kind: "rect" }> =>
-        m.kind === "rect",
-    );
-    expect(rects.filter((m) => m.fillOpacity === undefined)).toHaveLength(1);
-    expect(rects.filter((m) => m.fillOpacity === 0.35).length).toBe(
-      rects.length - 1,
+    // (칸 = 가리킬 수 있는 상자. 옅은 칸은 제 진하기의 0.35 배 — 가장 진한 칸도 0.22 아래다.)
+    const cells = paths(picked.scene.marks).filter((m) => m.brighten);
+    expect(cells.filter((m) => m.fillOpacity! >= 0.36)).toHaveLength(1);
+    expect(cells.filter((m) => m.fillOpacity! <= 0.22).length).toBe(
+      cells.length - 1,
     );
     expect(JSON.stringify(picked.scene)).not.toBe(JSON.stringify(base.scene));
   });
 
   it("sparkline min — 표시 점이 가장 작은 값으로 (ztd mark)", async () => {
-    const last = await draw("sparkline", {});
+    const last = await draw("sparkline", { showTotal: true });
     const min = await draw("sparkline", { highlight: ["min"] });
     const dot = (s: ChartScene) =>
-      paths(s.marks).find((p) => p.fillPaint === "accent" && p.bbox.w === 6.4)!;
+      paths(s.marks).find((p) => p.fillSeries === 0 && p.bbox.w === 6.4)!;
     expect(dot(min.scene).bbox.x).not.toBe(dot(last.scene).bbox.x);
     const none = await draw("sparkline", { highlight: ["none"] });
     expect(
       paths(none.scene.marks).some(
-        (p) => p.fillPaint === "accent" && p.bbox.w === 6.4,
+        (p) => p.fillSeries === 0 && p.bbox.w === 6.4,
       ),
     ).toBe(false);
   });

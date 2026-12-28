@@ -63,6 +63,8 @@ export interface LegendInput {
  */
 export const LEGEND_SWATCH_W = 15;
 export const LEGEND_SWATCH_H = 3;
+/** 값의 단계 (`step-N`) 를 적는 범례의 표식 — 작은 네모 (참조 `hexbin-default` · `vector-field-default` 의 12px). */
+const LEGEND_STEP = 12;
 export const LEGEND_LABEL_GAP = 8;
 export const LEGEND_ROW_GAP = 16;
 export const LEGEND_ITEM_GAP = 16;
@@ -146,17 +148,24 @@ export function legendItemKey(item: LegendItem): number | undefined {
 /** 이름과 값 사이. */
 const LEGEND_VALUE_GAP = 12;
 
+/** 표식의 폭 · 높이. */
+const swatchSize = ({ fillPaint }: LegendEntry): [number, number] =>
+  fillPaint?.startsWith("step-")
+    ? [LEGEND_STEP, LEGEND_STEP]
+    : [LEGEND_SWATCH_W, LEGEND_SWATCH_H];
+
 /** 항목 하나의 폭 (값이 있으면 값까지). */
 const entryWidth = (entry: LegendEntry, fontSize: number): number =>
   Math.max(
     entry.ratio === undefined ? 0 : LEGEND_BAR_MIN_W,
-    entry.value === undefined
-      ? legendItemWidth(entry.label, fontSize)
-      : r2(
-          legendItemWidth(entry.label, fontSize) +
-            LEGEND_VALUE_GAP +
-            approxTextWidth(entry.value, fontSize),
-        ),
+    r2(
+      legendItemWidth(entry.label, fontSize) +
+        swatchSize(entry)[0] -
+        LEGEND_SWATCH_W +
+        (entry.value === undefined
+          ? 0
+          : LEGEND_VALUE_GAP + approxTextWidth(entry.value, fontSize)),
+    ),
   );
 
 /** 항목 하나의 폭 — `fontSize` 는 범례 글자 크기. */
@@ -366,6 +375,7 @@ export function buildLegend(input: LegendInput): LegendScene | null {
 
     // 줄 가운데 — 띠와 글자가 같은 세로 가운데를 쓴다.
     const middle = y + line / 2;
+    const [w, h] = swatchSize(entry);
     items.push({
       label,
       seriesIndex: entry.colorIndex,
@@ -373,9 +383,10 @@ export function buildLegend(input: LegendInput): LegendScene | null {
       swatch: {
         kind: "rect",
         x: r2(x),
-        y: r2(middle - LEGEND_SWATCH_H / 2),
-        w: LEGEND_SWATCH_W,
-        h: LEGEND_SWATCH_H,
+        y: r2(middle - h / 2),
+        w,
+        h,
+        ...(w === h ? { radius: w / 4 } : {}),
         seriesIndex: entry.colorIndex,
         // 숨긴 항목 (ADR-327 Phase 2-d) 은 neutral 띠 — 글자와 같은 역할 색.
         ...(entry.hidden
@@ -386,7 +397,7 @@ export function buildLegend(input: LegendInput): LegendScene | null {
       },
       text: {
         kind: "text",
-        x: r2(x + LEGEND_SWATCH_W + LEGEND_LABEL_GAP),
+        x: r2(x + w + LEGEND_LABEL_GAP),
         y: r2(middle),
         text: label,
         anchor: "start",

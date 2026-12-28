@@ -24,6 +24,7 @@ beforeAll(async () => {
     "network",
     "geo",
     "layers",
+    "art",
   ] as const)
     await loadChartFamily(id);
 });

@@ -558,7 +558,7 @@ describe("종류별 그림", () => {
     );
     const size = CHART_DEFAULT_METRICS.fontSize;
     const more = texts(s).find((t) => t.text.startsWith("+"))!;
-    const first = texts(s).find((t) => t.role === "legend")!;
+    const first = texts(s).find((t) => t.text.startsWith("정비고"))!;
     expect(more).toBeDefined();
     expect(first.anchor).toBe("middle");
     expect(more.x + approxTextWidth(more.text, size)).toBeLessThanOrEqual(

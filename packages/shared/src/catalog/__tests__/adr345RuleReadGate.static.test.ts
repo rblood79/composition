@@ -275,6 +275,8 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       tableTimeline: [
         "apps/builder/src/builder/catalogRuntime/tableTimelineShapes.ts",
         "packages/shared/src/catalog/resolution/tableColumns.ts",
+        // (the bar spotlight's opacities and the lit line — its generated CSS)
+        "packages/shared/src/catalog/rule/gantt.ts",
         "packages/shared/src/catalog/runtime/ganttTrackBackground.ts",
         "packages/shared/src/catalog/runtime/tableTimelineColumn.components.tsx",
         "packages/shared/src/catalog/runtime/tableTimelineDates.ts",

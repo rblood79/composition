@@ -374,7 +374,9 @@ describe("ADR-352 P2 — 상세 툴팁 · 배지 · 가운데 값", () => {
       .querySelector("[data-chart-active-point]")!
       .getBoundingClientRect();
     expect(Math.abs(line.y - (dot.y + dot.height / 2))).toBeLessThan(1.5);
-    expect(host!.querySelector("[data-chart-spotlight-pill]")).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(host!.querySelector("[data-chart-spotlight-pill]")).toBeTruthy(),
+    );
     expect(host!.querySelector("[data-chart-spotlight-guide]")).toBeNull();
     expect(host!.querySelector("[data-chart-interaction] line")).toBeNull();
   });

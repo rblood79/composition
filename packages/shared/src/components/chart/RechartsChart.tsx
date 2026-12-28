@@ -44,11 +44,12 @@ import {
   chartAxisBadgeOf,
   chartJitter,
   plotLine,
+  CHART_EMPHASIS,
   chartHoverGuide,
   chartHoverPointOf,
   chartSpotlightOn,
   chartTooltipOnTop,
-  centerCaptionLabel,
+  centerLabels,
   buildPieMarks,
   withChartPropMetrics,
   barRangeLine,
@@ -76,10 +77,10 @@ import {
   chartPieShape,
   radarFillGradient,
   radarPath,
+  withRadarDotRing,
   radialGoals,
   radialGoalScale,
   radialRingThickness,
-  centerTotalLabels,
   pieOuterRadius,
   pieSpanPlot,
   pieCenterTextY,
@@ -139,6 +140,8 @@ import {
   type ReactNode,
 } from "react";
 import {
+  DefaultZIndexes,
+  ZIndexLayer,
   Area,
   AreaChart,
   AreaRevealShape,
@@ -188,11 +191,8 @@ import {
   ChartActivePoints,
   chartActivePointLook,
   ChartLegendEcho,
-  ChartShapeFocus,
   ChartHintContext,
   ChartHintLine,
-  ChartSpotlightGuide,
-  ChartSpotlightLines,
   ChartFadeDefs,
   ChartGlowContext,
   ChartGlowDefs,
@@ -211,16 +211,13 @@ import {
   seriesVar,
 } from "./svgDecorations";
 import {
-  CHART_MARK_LINE,
+  chartRadarGuide,
   chartBarMark,
   ChartActiveArcs,
   ChartActiveBars,
   ChartActiveCategory,
   chartActiveSector,
-  ChartSpotlightRules,
-  ChartPointBlurFilter,
   chartPointBlurId,
-  CHART_MARK_LINE_DASH,
   chartGuideDash,
   useChartBrush,
   useChartZoom,
@@ -229,8 +226,17 @@ import {
   zoomCategoryRows,
   type BrushRange,
   type ChartReports,
-  ChartSpotlightPill,
 } from "./chartInteraction";
+import {
+  ChartSpotlightGuide,
+  ChartSpotlightLines,
+  ChartSpotlightPill,
+  ChartSpotlightRules,
+  ChartPointBlurFilter,
+  ChartShapeFocus,
+  RingFocus,
+  useChartHoverParts,
+} from "./chartHoverLazy";
 import { ChartHoverTooltip, ChartPinButton } from "./chartDetailLazy";
 import {
   ChartBand,
@@ -426,6 +432,16 @@ const DOT_HALO_ATTRS = {
   stroke: chartPaintVar("halo"),
   strokeWidth: CHART_DOT_HALO.width,
   strokeOpacity: CHART_DOT_HALO.opacity,
+} as const;
+
+/** radar 꼭짓점 점의 테두리 — scene `withRadarDotRing` 과 같은 값. */
+const RADAR_RING = withRadarDotRing({} as PathMark);
+const RADAR_DOT_ATTRS = {
+  stroke: chartPaintVar("surface"),
+  strokeWidth: RADAR_RING.strokeWidth,
+  // (Recharts 가 점에 선 모양 규칙을 물려주지 않게 style 로도 적는다.)
+  style: { stroke: chartPaintVar("surface") },
+  fillOpacity: RADAR_RING.fillOpacity,
 } as const;
 
 /** 점 자리 first · last 의 점 class — 같은 점 층 (`recharts-line-dots` · `recharts-area-dots`) 의 다른 점을 숨긴다. */
@@ -667,6 +683,20 @@ function NonEmptyRadialSector(props: SectorProps) {
     return null;
   return <Sector {...props} />;
 }
+
+/** radial 의 바탕 고리. */
+const ringTrack = ({
+  index,
+  className,
+  ...props
+}: SectorProps & { index?: number }) => (
+  <Sector
+    {...props}
+    className={`${className} chart-ring-track chart-ring-${index}`}
+    fill="var(--chart-grid, currentColor)"
+    fillOpacity={0.35}
+  />
+);
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 const subscribeMotion = (onChange: () => void) => {
@@ -1115,6 +1145,7 @@ function SeriesRechartsChart({
     [props, metrics.spotlight],
   );
   const grouped = chartGroupFocusOn(props);
+  useChartHoverParts(props);
   const fxStripes =
     props.fillPattern === "stripes" &&
     (props.chartType === "bar" || props.chartType === "area");
@@ -1217,7 +1248,7 @@ function SeriesRechartsChart({
           painted.series[si].seriesIndex,
           out[si],
           dotRadius(metrics.strokeWidth),
-        ).map((mark) => ({ si, mark, halo: false })),
+        ).map((mark) => ({ si, mark: withRadarDotRing(mark), halo: false })),
       );
       return radarDots.length > 0
         ? [
@@ -1764,6 +1795,21 @@ function SeriesRechartsChart({
     );
     // (요소로 넘긴다 — 함수로 넘기면 차트 트리를 다시 만들 때마다 (선택 변경 등) 새 컴포넌트라 축 글자 요소가 전부 다시
     //  만들어진다. 범주 배지가 숨긴 눈금 글자가 그때 되살아났다 — 판독 2026-12-25.)
+    const frontExtras =
+      props.chartType === "scatter"
+        ? null
+        : extras.front.map((mark, i) => {
+            // 범례 hover 흐리기 — 시리즈를 따르는 보강 mark (막대 목표) 도 그 색 번호로 감싼다.
+            const k = markColorKey(mark);
+            const node = renderMark(mark, `extra-front-${i}`);
+            return k !== undefined && seriesFocus ? (
+              <g key={`extra-front-${i}`} className={chartKeyClass(k)}>
+                {node}
+              </g>
+            ) : (
+              node
+            );
+          });
     const foreground = (
       <Customized
         key="decoration"
@@ -1790,29 +1836,15 @@ function SeriesRechartsChart({
             {legend?.overflow &&
               renderText(legend.overflow.text, "legend-more")}
             <ChartLegendFocusStyle keys={focusKeys} />
-            {grouped && props.chartType === "radar" ? (
-              <ChartShapeFocus
-                scope={fxId}
-                keys={grid.series.map((s) => s.seriesIndex)}
-                cx={cx}
-                cy={cy}
-              />
-            ) : null}
             {dotPosition !== "all" && <ChartDotPositionStyle />}
-            {props.chartType === "scatter"
-              ? null
-              : extras.front.map((mark, i) => {
-                  // 범례 hover 흐리기 — 시리즈를 따르는 보강 mark (막대 목표) 도 그 색 번호로 감싼다.
-                  const k = markColorKey(mark);
-                  const node = renderMark(mark, `extra-front-${i}`);
-                  return k !== undefined && seriesFocus ? (
-                    <g key={`extra-front-${i}`} className={chartKeyClass(k)}>
-                      {node}
-                    </g>
-                  ) : (
-                    node
-                  );
-                })}
+            {/* (Recharts 는 막대를 위 층에 올린다 — 막대 안에 걸친 목표선이 가려지지 않게 그 바로 위에. 값 글자보다는 아래다.) */}
+            {props.chartType === "bar" && frontExtras?.length ? (
+              <ZIndexLayer zIndex={DefaultZIndexes.bar + 1}>
+                <g data-chart-decoration="">{frontExtras}</g>
+              </ZIndexLayer>
+            ) : (
+              frontExtras
+            )}
           </g>
         }
       />
@@ -2494,9 +2526,31 @@ function SeriesRechartsChart({
         </Parent>
       );
     }
+    const centerText = (y: number, hole: number, total: number) =>
+      props.showTotal || props.centerLabel ? (
+        <Customized
+          component={() => (
+            <CenterTotal live={centerLive}>
+              {centerLabels(cx, y, hole, fontSize, {
+                showTotal: props.showTotal,
+                total,
+                totalCaption: chartTotalCaption(props),
+                totalText: formatValue,
+                caption: props.centerLabel,
+              }).map((mark, i) => renderText(mark, `center-${i}`))}
+            </CenterTotal>
+          )}
+        />
+      ) : null;
     // 원형 · radial 호 hover = 가리킨 호만 밝게 (reaviz `PieArc` · `RadialBar`, 7차 1번 — 막대와 같은 filter).
     const activeArc = <P extends object>(Shape: ComponentType<P>) =>
-      chartActiveSector(`${fxId}-active-arc`, Shape, spotlight ?? undefined);
+      chartActiveSector(
+        `${fxId}-active-arc`,
+        Shape,
+        spotlight ??
+          // (고리의 강조는 `RingFocus` — 밝히지 않는다.)
+          (grouped ? { ...metrics.spotlight, arc: 1, arcShift: 0 } : undefined),
+      );
     const activeArcDefs = props.showTooltip ? (
       <ChartActiveArcs
         key="chart-active-arcs"
@@ -2667,45 +2721,10 @@ function SeriesRechartsChart({
             />
           )}
           {foreground}
-          {props.showTotal && (
-            <Customized
-              component={() => (
-                <CenterTotal live={centerLive}>
-                  {centerTotalLabels(
-                    cx,
-                    pieCenterTextY(
-                      pieCy,
-                      count > 1 ? inner + 2 : inner,
-                      pieShape.half,
-                    ),
-                    count > 1 ? inner + 2 : inner,
-                    total,
-                    chartTotalCaption(props),
-                    fontSize,
-                    formatValue,
-                  ).map((mark, i) => renderText(mark, `total-${i}`))}
-                </CenterTotal>
-              )}
-            />
-          )}
-          {!props.showTotal && props.centerLabel && (
-            <Customized
-              component={() => (
-                <CenterTotal live={centerLive}>
-                  {centerCaptionLabel(
-                    cx,
-                    pieCenterTextY(
-                      pieCy,
-                      count > 1 ? inner + 2 : inner,
-                      pieShape.half,
-                    ),
-                    count > 1 ? inner + 2 : inner,
-                    props.centerLabel!,
-                    fontSize,
-                  ).map((mark, i) => renderText(mark, `caption-${i}`))}
-                </CenterTotal>
-              )}
-            />
+          {centerText(
+            pieCenterTextY(pieCy, count > 1 ? inner + 2 : inner, pieShape.half),
+            count > 1 ? inner + 2 : inner,
+            total,
           )}
         </PieChart>
       );
@@ -2786,6 +2805,8 @@ function SeriesRechartsChart({
                 stroke={seriesVar(painted.series[si].seriesIndex)}
                 strokeWidth={metrics.strokeWidth}
                 shape={radarShape}
+                // (가리킴 강조는 도형과 점을 같이 키운다 — Recharts 의 활성점은 제자리에 남는다.)
+                activeDot={!grouped}
                 dot={
                   // (ADR-327 Phase 2 — 선택 중이면 모든 꼭짓점을 위 overlay 가 그린다: neutral 점이 아래.)
                   !props.showDots || selectionDots !== null
@@ -2804,17 +2825,13 @@ function SeriesRechartsChart({
                                 ? CHART_OTHERS_COLOR_INDEX
                                 : painted.series[si].seriesIndex,
                             )}
-                            stroke="none"
-                            style={{ stroke: "none" }}
-                            fillOpacity={0.85}
+                            {...RADAR_DOT_ATTRS}
                           />
                         )
                       : {
                           r: dotRadius(metrics.strokeWidth),
                           fill: seriesVar(painted.series[si].seriesIndex),
-                          stroke: "none",
-                          style: { stroke: "none" },
-                          fillOpacity: 0.85,
+                          ...RADAR_DOT_ATTRS,
                           className: seriesKey(si),
                         }
                 }
@@ -2919,14 +2936,7 @@ function SeriesRechartsChart({
             stroke="none"
             // 끝이 둥글다 (scene `radialCap`) — 한 고리에 조각이 여럿이면 각진 끝. 트랙도 Recharts 가 이 값을 쓴다.
             cornerRadius={radialCap(thickness, keys.length, props.cornerRadius)}
-            background={
-              si === 0
-                ? {
-                    fill: "var(--chart-grid, currentColor)",
-                    fillOpacity: 0.35,
-                  }
-                : false
-            }
+            background={si === 0 ? ringTrack : false}
             {...animation}
           >
             {data.map((_, ci) => {
@@ -3012,38 +3022,7 @@ function SeriesRechartsChart({
             </g>
           )}
         />
-        {!props.showTotal && props.centerLabel && (
-          <Customized
-            component={() => (
-              <CenterTotal live={centerLive}>
-                {centerCaptionLabel(
-                  cx,
-                  radialCenterY(props, cy, hole),
-                  hole,
-                  props.centerLabel!,
-                  fontSize,
-                ).map((mark, i) => renderText(mark, `caption-${i}`))}
-              </CenterTotal>
-            )}
-          />
-        )}
-        {props.showTotal && (
-          <Customized
-            component={() => (
-              <CenterTotal live={centerLive}>
-                {centerTotalLabels(
-                  cx,
-                  radialCenterY(props, cy, hole),
-                  hole,
-                  total,
-                  chartTotalCaption(props),
-                  fontSize,
-                  formatValue,
-                ).map((mark, i) => renderText(mark, `total-${i}`))}
-              </CenterTotal>
-            )}
-          />
-        )}
+        {centerText(radialCenterY(props, cy, hole), hole, total)}
       </RadialBarChart>
     );
   }, [
@@ -3077,6 +3056,7 @@ function SeriesRechartsChart({
     props.endAngle,
     props.showTotal,
     centerLive,
+    grouped,
     props.showValueLabels,
     props.colorBy,
     props.showDots,
@@ -3149,19 +3129,11 @@ function SeriesRechartsChart({
             width: guide.width,
           }),
         ]
-      : props.chartType === "radar" && props.showTooltip && target?.arc
-        ? [
-            {
-              kind: "line",
-              x1: target.arc.cx,
-              y1: target.arc.cy,
-              x2: target.x,
-              y2: target.y,
-              role: "axis",
-              dash: CHART_MARK_LINE_DASH,
-              width: CHART_MARK_LINE.strokeWidth,
-            },
-          ]
+      : // (가리킴 강조의 radar 는 포인터 밑의 도형을 남긴다 — 축 안내선은 키보드로 가리킬 때만.)
+        props.chartType === "radar" &&
+          props.showTooltip &&
+          (!grouped || pointing.byKeys)
+        ? chartRadarGuide(target)
         : [];
   const bandMarks = bandRange
     ? {
@@ -3428,7 +3400,33 @@ function SeriesRechartsChart({
             scope={fxId}
             legend={legend}
             target={target}
-            grouped={grouped}
+            grouped={grouped && props.chartType !== "radial"}
+            {...(grouped && CHART_EMPHASIS[props.chartType]
+              ? { opacity: metrics.spotlight[CHART_EMPHASIS[props.chartType]!] }
+              : {})}
+          />
+        ) : null}
+        {grouped && props.chartType === "radar" && targets[0]?.arc ? (
+          <ChartShapeFocus
+            look={metrics.spotlight}
+            scope={fxId}
+            keys={grid.series.map((s) => s.seriesIndex)}
+            active={
+              grid.series[target?.parts?.[pointing.part ?? -1]?.series ?? -1]
+                ?.seriesIndex
+            }
+            opacity={metrics.spotlight.restMark}
+            center={{ x: targets[0].arc.cx, y: targets[0].arc.cy }}
+            solid={props.shapeGradient === false}
+          />
+        ) : null}
+        {grouped && props.chartType === "radial" ? (
+          <RingFocus
+            look={metrics.spotlight}
+            scope={fxId}
+            active={activeCategory}
+            opacity={metrics.spotlight.restPin}
+            center={target?.arc}
           />
         ) : null}
         {chartAxisBadgeOf(props, spotlight !== null).category &&

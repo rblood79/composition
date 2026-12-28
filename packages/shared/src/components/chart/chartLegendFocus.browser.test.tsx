@@ -136,7 +136,8 @@ const SERIES_CASES: [ChartProps["chartType"], string][] = [
 
 for (const [chartType, target] of SERIES_CASES) {
   it(`${chartType} — 범례 항목을 가리키면 다른 시리즈 층이 흐려지고 벗어나면 돌아온다`, async () => {
-    mount({ chartType });
+    // (동심선의 값을 켠 새 radar 는 scene host 가 그린다 — 아래 「모든 요소」 가 본다.)
+    mount({ chartType, ringLabels: false });
     const items = await legendItems();
     const marks = await expectFocused(items[1], target);
     await expectRestored(marks);
@@ -184,7 +185,7 @@ for (const [chartType, patch, balanced] of LABEL_CASES)
     const labels = () =>
       Array.from(
         host.querySelectorAll(
-          ".recharts-label-list text, [data-chart-scatter] text, [data-chart-pie-labels] text",
+          ".recharts-label-list text, [data-chart-scatter] text, [data-chart-pie-labels] text, [data-chart-family] .chart-key text",
         ),
       );
     await vi.waitFor(() => expect(labels().length).toBeGreaterThan(2));

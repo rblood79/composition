@@ -104,13 +104,6 @@ export function pointsBox(points: readonly Pt[], pad = 0): Rect {
   };
 }
 
-export const dotBox = (x: number, y: number, r: number): Rect => ({
-  x: r2(x - r),
-  y: r2(y - r),
-  w: r2(r * 2),
-  h: r2(r * 2),
-});
-
 const overlaps = (a: Rect, b: Rect): boolean =>
   a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 

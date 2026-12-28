@@ -12,11 +12,12 @@
  */
 import { areaFillGradient } from "../marks/area";
 import { chartPropsWantTargets } from "../brushKinds";
-import { highlightSet } from "../highlight";
+import { highlightColor, highlightSet } from "../highlight";
+import { chartEmphasisOn } from "../hoverKinds";
 import { placeLegend, withLegendValues } from "../legend";
 import { chartFrame } from "../frame";
 import { barRectPath } from "../marks/bar";
-import { circlePath } from "../marks/dots";
+import { circleShape } from "../marks/dots";
 import { roundedSlicePath } from "../marks/pie";
 import { polarPoint } from "../polar";
 import { approxTextWidth, linearScale, r2 } from "../scales";
@@ -28,7 +29,6 @@ import {
 import { CHART_ARC_ROOM, resolveChartArcWidth } from "../arcWidth";
 import type {
   ChartMetrics,
-  ChartPaintRole,
   ChartProps,
   ChartRow,
   ChartScene,
@@ -59,11 +59,9 @@ import { fitText, moreByAxis, moreText, roomScale } from "./shapes";
 import { withRowPolicy } from "./rowPolicy";
 import { meterScene } from "./meter";
 import {
-  chartSeriesFill,
   chartSeriesItems,
   chartSeriesName,
   chartSeriesSwatch,
-  type ChartSeriesItem,
 } from "../seriesItems";
 import { markSelectTargets } from "../selectionPaint";
 import {
@@ -1116,16 +1114,8 @@ export function dumbbellModel(
   return { rows: out, domain, startName: start, endName: end };
 }
 
-/** 범례 견본 — 시리즈 표의 견본 규칙 (`chartSeriesSwatch`) 을 범례 항목 모양으로. */
-const legendSwatch = (
-  item: ChartSeriesItem | undefined,
-  paint: ChartPaintRole,
-): { colorIndex: number; fillPaint?: ChartPaintRole } => {
-  const swatch = chartSeriesSwatch(item, paint);
-  return "series" in swatch
-    ? { colorIndex: swatch.series }
-    : { colorIndex: 0, fillPaint: swatch.paint };
-};
+/** 연결선 · 점 (참조 dumbbell 실측 — 선 6 · 0.3, 점 4 · 시작 0.35, 점 둘레 2 는 바탕색 테두리 — 겹친 두 점이 갈린다). */
+const DUMBBELL = { width: 6, line: 0.3, dot: 4, start: 0.35, clear: 2 };
 
 /** 가리킨 열의 배경 막대 (`guideBar`) — 값 축 전체. */
 const columnBar = (bbox: Rect): NonNullable<ChartTarget["guideBar"]> => ({
@@ -1147,7 +1137,7 @@ function dumbbellScene(
     rows.length > metrics.rowCap ? rows.slice(0, metrics.rowCap) : rows;
   const model = dumbbellModel(props, capped, input);
   // ADR-312 Phase 4 — 앞 · 뒤 값의 표시 이름 · 색 (시리즈 표시 표 — `["field", key]`). 색을 정하지 않은 쪽은
-  //   역할 칠 (앞 neutral · 뒤 accent) 그대로.
+  //   기본 칠 (앞 neutral · 뒤 첫 계열 색) 그대로.
   const series = chartSeriesItems(props, capped, metrics.seriesCount, {
     diagnostics: input.diagnostics,
   });
@@ -1155,6 +1145,8 @@ function dumbbellScene(
   const endItem = series.find((item) => item.key === model?.endName);
   const startName = startItem ? chartSeriesName(startItem) : model?.startName;
   const endName = endItem ? chartSeriesName(endItem) : model?.endName;
+  /** 이후 값의 색 — 정하지 않았으면 첫 계열 색 (이전은 중립). */
+  const endColor = endItem?.colored ? endItem.seriesIndex : 0;
   if (model === null)
     return chartEmptyScene(
       frame.size,
@@ -1176,7 +1168,7 @@ function dumbbellScene(
       input.diagnostics,
     );
 
-  // 범례 — 이전 (neutral) · 이후 (accent) 견본을 범례 자리 (`legendPosition`) 에 놓고 남은 영역에 그린다.
+  // 범례 — 이전 (neutral) · 이후 (계열 색) 견본을 범례 자리 (`legendPosition`) 에 놓고 남은 영역에 그린다.
   //   위 여백은 눈금선 끝 몫만.
   //   ADR-352 Phase 2 — 범례 값 (평균) 을 정한 차트는 항목과 두 점이 서로를 가리킨다 (정하지 않은 저장본은 지금 그대로).
   const linked = props.legendValues !== undefined;
@@ -1190,7 +1182,8 @@ function dumbbellScene(
       entry: {
         label: startName!,
         ...(linked ? { focusKey: 0 } : {}),
-        ...legendSwatch(startItem, "neutral"),
+        colorIndex: startItem?.colored ? startItem.seriesIndex : 0,
+        ...(startItem?.colored ? {} : { fillPaint: "neutral" as const }),
       },
     },
     {
@@ -1199,7 +1192,7 @@ function dumbbellScene(
       entry: {
         label: endName!,
         ...(linked ? { focusKey: 1 } : {}),
-        ...legendSwatch(endItem, "accent"),
+        colorIndex: endColor,
       },
     },
   ].sort((a, b) => series.indexOf(a.item!) - series.indexOf(b.item!));
@@ -1308,7 +1301,7 @@ function dumbbellScene(
   const band = run / shown.length;
   const itemAt = (k: number) =>
     (columns ? outer.x + tickW : outer.y + top) + band * k + band / 2;
-  const radius = Math.max(3, Math.min(5.5, band * 0.22));
+  const radius = Math.max(3, Math.min(DUMBBELL.dot, band * 0.22));
   const right = Math.max(
     left,
     legendSide === "right"
@@ -1325,7 +1318,7 @@ function dumbbellScene(
                     input.formatValue(Math.max(r.start, r.end)),
                     fontSize,
                   )
-                : radius,
+                : radius + DUMBBELL.clear,
           })),
           ticks: tickValues.map((t) => ({
             value: t,
@@ -1365,6 +1358,7 @@ function dumbbellScene(
       x2: to.x,
       y2: to.y,
       role: "grid",
+      dash: [...metrics.gridDash],
     });
     ticks.push({
       kind: "text",
@@ -1380,7 +1374,7 @@ function dumbbellScene(
   const marks: Mark[] = [];
   const labels: TextMark[] = [];
   const targets: ChartTarget[] = [];
-  // ADR-306 Phase 6 — `highlight` 를 주면 그 행의 끝점 · 연결선만 accent (ztd dumbbell — 차이, 기본 max).
+  // ADR-306 Phase 6 — `highlight` 를 주면 그 행의 끝점 · 연결선만 제 색 (ztd dumbbell — 차이, 기본 max).
   const picked = highlightSet(
     props.highlight,
     shown.map((r) => r.label),
@@ -1392,44 +1386,51 @@ function dumbbellScene(
     const vb = r2(value(r.end));
     const a = at(va, item);
     const b = at(vb, item);
-    const dot = (p: { x: number; y: number }, size: number) => ({
-      d: circlePath(p.x, p.y, size),
-      bbox: {
-        x: r2(p.x - radius),
-        y: r2(p.y - radius),
-        w: r2(radius * 2),
-        h: r2(radius * 2),
-      },
+    const dot = (p: { x: number; y: number }) => ({
+      ...circleShape(p.x, p.y, radius + DUMBBELL.clear / 2, DUMBBELL.clear / 2),
+      strokePaint: "surface" as const,
+      strokeWidth: DUMBBELL.clear,
     });
-    // 가리킨 줄의 연결선 · 두 점이 밝아진다 (사용자 2026-12-01).
+    // 가리킨 줄의 연결선 · 두 점이 남는다.
     const brighten = [`row-${r.row}`];
-    marks.push(
-      {
-        kind: "line",
+    const color = highlightColor(picked, k, endColor);
+    const from = Math.min(va, vb) + radius + DUMBBELL.clear;
+    const long = r2(Math.abs(vb - va) - (radius + DUMBBELL.clear) * 2);
+    const side = r2(item - DUMBBELL.width / 2);
+    if (long > 0)
+      marks.push({
+        kind: "rect",
         brighten,
-        x1: a.x,
-        y1: a.y,
-        x2: b.x,
-        y2: b.y,
-        role: "grid",
-        paint: picked?.has(k) ? "accent" : "neutral",
-        width: 4,
-      },
+        ...(linked ? { legendKey: 1 } : {}),
+        ...(columns
+          ? { x: side, y: r2(from), w: DUMBBELL.width, h: long }
+          : { x: r2(from), y: side, w: long, h: DUMBBELL.width }),
+        seriesIndex: color,
+        fillOpacity: DUMBBELL.line,
+        radius: Math.min(DUMBBELL.width, long) / 2,
+      });
+    marks.push(
       {
         kind: "path",
         brighten,
         ...(linked ? { legendKey: 0 } : {}),
-        ...dot(a, radius * 0.82),
-        ...chartSeriesFill(startItem, "neutral"),
+        ...dot(a),
+        ...(startItem?.colored
+          ? {
+              fillSeries: startItem.seriesIndex,
+              fillOpacity: 1,
+              colorKey: startItem.seriesIndex,
+            }
+          : { fillPaint: "neutral", fillOpacity: DUMBBELL.start }),
       },
       {
         kind: "path",
         brighten,
         ...(linked ? { legendKey: 1 } : {}),
-        ...dot(b, radius),
-        ...(picked && !picked.has(k)
-          ? { fillPaint: "neutral" as const }
-          : chartSeriesFill(endItem, "accent")),
+        ...dot(b),
+        fillSeries: color,
+        fillOpacity: 1,
+        colorKey: color,
       },
     );
     labels.push({
@@ -1440,7 +1441,7 @@ function dumbbellScene(
       text: fitText(r.label, columns ? band - 4 : labelW, fontSize),
       anchor: columns ? "middle" : "end",
       baseline: "middle",
-      role: "legend",
+      role: "tick",
     });
     if (props.showValueLabels) {
       // 끝 값은 시작 값의 반대쪽 바깥에 — 줄은 좌우, 열은 위아래.
@@ -1457,7 +1458,9 @@ function dumbbellScene(
         text: input.formatValue(r[side]),
         anchor: columns ? "middle" : after ? "start" : "end",
         baseline: "middle",
-        role: "value",
+        role: "tick",
+        weight: 500,
+        ...(chartEmphasisOn(props) ? { stay: brighten } : {}),
         ...(linked ? { legendKey } : {}),
       });
       labels.push(valueText("end", vb, onward, 1));
@@ -1511,7 +1514,7 @@ function dumbbellScene(
         {
           label: endName!,
           text: input.formatValue(r.end),
-          ...chartSeriesSwatch(endItem, "accent"),
+          series: color,
         },
         {
           label: "Difference",
@@ -1530,7 +1533,6 @@ function dumbbellScene(
         : []
       : moreByAxis(more, ticks, [outer.x, outer.x + labelW], fontSize)),
   );
-  // 범례 — 이전 (중립) · 이후 (accent), 이름은 필드 이름.
   return {
     size: frame.size,
     plot: outer,

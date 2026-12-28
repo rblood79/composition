@@ -22,9 +22,10 @@
  * 4건이 RED 로 반응했다(2026-09-08). specs 를 고쳤으면 `pnpm -F @composition/rendering build`
  * 를 먼저 돌린다 (cross-check skill §5.0 dist 신선도 게이트와 같은 규율).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  loadChartFamily,
   CHART_DEFAULT_PROPS,
   computeChartScene,
   resolveChartMetrics,
@@ -589,6 +590,10 @@ describe("2단계 D2b — 돌린 범주 X 축 글자 두 leg", () => {
 });
 
 describe("면을 나눠 칠할 때 (손익 색 · 예측) 두 leg 의 gradient", () => {
+  // (예측 주석의 그림은 주석을 단 차트만 받는 묶음이다.)
+  beforeAll(async () => {
+    await loadChartFamily("look");
+  });
   it.each([
     ["signColors", { signColors: true, baseline: 15 }],
     ["forecast", { annotations: [{ type: "forecast" as const, x: "Wed" }] }],

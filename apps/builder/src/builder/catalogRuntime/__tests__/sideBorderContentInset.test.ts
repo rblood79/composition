@@ -1,3 +1,4 @@
+import { GANTT_GROUP } from "../../../../../../packages/shared/src/catalog/rule/tableTimeline";
 import "fake-indexeddb/auto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -86,7 +87,7 @@ describe("a box's content starts inside each side's own border width", () => {
       return {
         // (the line is on the end side alone)
         strokes: node.box?.strokeWidths,
-        // S2 cell `controlFont()` — normal 400, the DOM cell's inherited weight
+        // S2 cell `controlFont()` — normal 400; a group's name (it has a chevron) is bold (`GANTT_GROUP`)
         weight: text?.fontWeight,
         // the name starts at the cell's start padding (indent + the chevron's square + gap)
         textInset: (text?.paddingLeft ?? NaN) - start,
@@ -97,7 +98,9 @@ describe("a box's content starts inside each side's own border width", () => {
     });
     for (const cell of drawn) {
       expect(cell.strokes).toEqual([0, 1, 0, 0]);
-      expect(cell.weight).toBe(400);
+      expect(cell.weight).toBe(
+        cell.chevronFromText === undefined ? 400 : GANTT_GROUP.nameWeight,
+      );
       expect(cell.textInset).toBe(0);
       if (cell.chevronFromText !== undefined)
         expect(cell.chevronFromText).toBe(0);

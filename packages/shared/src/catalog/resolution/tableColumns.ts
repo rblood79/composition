@@ -4,7 +4,11 @@ import {
   ganttDayTrackWidth,
 } from "../runtime/tableTimelineDates";
 import { TABLE_TIMELINE_SCALES } from "../runtime/tableState";
-import { GANTT_HOUR_TICK_WIDTH, ganttLaneHeight } from "../rule/tableTimeline";
+import {
+  GANTT_GROUP,
+  GANTT_HOUR_TICK_WIDTH,
+  ganttLaneHeight,
+} from "../rule/tableTimeline";
 import { ganttLanes } from "../runtime/ganttLanes";
 import {
   orderGanttHierarchy,
@@ -380,6 +384,8 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   referenceMarks?: readonly string[],
   /** The site's language (the mark's words). */
   language?: string,
+  /** `withResolvedTokenRefs` — a changed `visual` still says which tokens its other values are. */
+  keepTokens: <V extends object>(copy: V, source: object) => V = (copy) => copy,
 ): T {
   /**
    * A node's layers: itself, then its collapsed template roots (each the first child of the one
@@ -420,6 +426,8 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
     props: Readonly<Record<string, unknown>> | undefined,
     children?: (held: readonly T[]) => readonly T[],
     minHeight = 0,
+    /** Over the regular weight the origin's cell writes; another one is the author's and stays. */
+    fontWeight?: number,
   ): T => {
     const layers = layersOf(node);
     const next = children?.(kidsOf(node));
@@ -435,15 +443,27 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
           : layer.children.slice(1);
       built = {
         ...layer,
-        ...(minHeight
+        ...(minHeight || fontWeight
           ? {
-              visual: {
-                ...layer.visual,
-                minHeight: Math.max(
-                  Number(layer.visual?.minHeight) || 0,
-                  minHeight,
-                ),
-              },
+              // (With the token refs: without them the DOM writes the cell's size and height as px.)
+              visual: keepTokens(
+                {
+                  ...layer.visual,
+                  ...(fontWeight &&
+                  Number(layer.visual?.fontWeight ?? 400) === 400
+                    ? { fontWeight }
+                    : {}),
+                  ...(minHeight
+                    ? {
+                        minHeight: Math.max(
+                          Number(layer.visual?.minHeight) || 0,
+                          minHeight,
+                        ),
+                      }
+                    : {}),
+                },
+                layer.visual ?? {},
+              ),
             }
           : {}),
         ...(props ? { props: { ...layer.props, ...props } } : {}),
@@ -940,6 +960,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
       authoredDepth.set(task.key, parent === undefined ? 0 : parent + 1);
     }
   const authoredParentKeys = new Set(authoredGroups);
+  const ganttGroups = new Set(
+    source?.rows.filter((task) => task.summary).map((task) => task.key),
+  );
   const openGroups = new Set(expanded);
   // (A Gantt's 「Grid lines」 (`timelineLines`): the row lines only with `both`, and none with the
   //  grid feature hidden — the time axis's ticks follow the same value, `tableTimelineScene`.)
@@ -1052,6 +1075,9 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
             },
             undefined,
             ganttHeights.get(rowKey(row)),
+            key === "task" && ganttGroups.has(taskKey)
+              ? GANTT_GROUP.nameWeight
+              : undefined,
           );
         });
       },

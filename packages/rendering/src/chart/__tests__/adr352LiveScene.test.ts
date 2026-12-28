@@ -58,7 +58,7 @@ describe("그림을 받기 전", () => {
       { currentValue: true },
       { trendColor: true },
       { plotPattern: "dots" },
-      { annotations: [{ type: "yBand", y0: 1, y1: 2, pattern: "lines" }] },
+      { annotations: [{ type: "band", y: 1, yEnd: 2 }] },
     ] as Partial<ChartProps>[])
       expect(scene(on).marks).toEqual([]);
     await loadChartFamily("look");

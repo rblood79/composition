@@ -4,15 +4,16 @@
  * `src/charts/{lollipop,segmented,waffle,funnel,pareto,waterfall}.tsx`) 을 따르고, 배치 비율도 그
  * 값을 쓰되 글자 크기만 rule metric 에 맞춘다. 모델 함수 (`*Model`) 는 크기 독립이고 테스트가 직접 잰다.
  *
- * 색: 하나만 강조하는 종류 (lollipop · funnel · pareto) 는 paint 역할 accent / neutral, 증감은
- * positive / negative, 항목마다 색이 필요한 종류 (segmented · waffle) 는 시리즈 팔레트 (`seriesIndex`).
+ * 색: 한 계열 종류 (lollipop · funnel · pareto · waterfall 의 총계) 는 모두 첫 계열 색 — `highlight` 를 정하면 고른 것만
+ * 남고 나머지는 neutral (참조 전수 맞춤 2026-12-28). 증감은 positive / negative, 항목마다 색이 필요한 종류 (segmented ·
+ * waffle) 는 시리즈 팔레트 (`seriesIndex`).
  */
 import { CHART_GRID_STRIPE_OPACITY } from "../../axes";
 import { chartFunnelOrientation } from "../../chartKinds";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { gridLineStroke } from "../../gridLine";
-import { areaFillGradient } from "../../marks/area";
 import { applyBarMinLength, chartBarOptions } from "../../marks/bar";
-import { circlePath } from "../../marks/dots";
+import { circlePath, circleShape } from "../../marks/dots";
 import {
   chartItemLooks,
   withItemLook,
@@ -30,6 +31,7 @@ import {
 } from "../../highlight";
 import { LEGEND_CHART_GAP, legendPositionOf } from "../../legend";
 import { seriesIdentity } from "../../presentation";
+import { markSelectTargets } from "../../selectionPaint";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
@@ -55,13 +57,14 @@ import {
   wrapWords,
 } from "../shapes";
 import {
-  argMax,
   argMin,
   bandLayout,
   familyBarStyle,
   familyGuideBar,
   categoryLabels,
   finiteExtent,
+  hoverFor,
+  stayFor,
   invalidScene,
   noDataScene,
   sceneOf,
@@ -74,6 +77,7 @@ import {
   valueAxisY,
   type CategoryContext,
   withLayerExtent,
+  type FamilyLegendItem,
 } from "./common";
 import { chartLayerParts } from "../registry";
 import { chartSeriesLookup, chartSeriesItems } from "../../seriesItems";
@@ -115,9 +119,18 @@ function labelValues(
 export interface LollipopModel {
   items: LabeledValue[];
   domain: [number, number];
-  /** 강조 (가장 큰 값) — items 안의 인덱스 */
-  hi: number;
+  /** `highlight` 로 고른 항목 (items 안의 인덱스) — 정하지 않았으면 null (모두 계열 색). */
+  picked: ReadonlySet<number> | null;
 }
+
+/** 막대선 · 점 (참조 lollipop 실측 — 선 2 · 0.45, 보이는 점 4, 둘레 2 는 바탕색 테두리라 선이 그 앞에서 끝난다). */
+const STEM = { width: 2, opacity: 0.45, dot: 4, ring: 2, clear: 6 };
+
+/** 레이어를 얹은 한 계열 base 의 범례 항목 — 레이어가 그 뒤의 색을 받는다. */
+const baseLegend = ({ props }: CategoryContext): FamilyLegendItem[] =>
+  props.layers?.length
+    ? [{ label: fieldKey(props.metric) ?? "Value", seriesIndex: 0 }]
+    : [];
 
 export function lollipopModel(
   ctx: CategoryContext,
@@ -128,6 +141,12 @@ export function lollipopModel(
   if (values === null) return null;
   const items = sortByValue(values, sortOf(ctx.props, "descending"));
   const nums = items.map((r) => r.value);
+  const hi = highlightIndex(
+    ctx.props.highlight,
+    items.map((r) => r.label),
+    nums,
+    -1,
+  );
   const [mn, mx] = withLayerExtent(
     layers,
     ...finiteExtent(nums),
@@ -136,19 +155,15 @@ export function lollipopModel(
   return {
     items,
     domain: fitDomain(mn, mx, 4),
-    // ADR-306 Phase 6 — `highlight` (비면 가장 큰 값 — 지금 그대로).
-    hi: highlightIndex(
-      ctx.props.highlight,
-      items.map((r) => r.label),
-      nums,
-      argMax(nums),
-    ),
+    picked: hasHighlight(ctx.props.highlight) ? new Set([hi]) : null,
   };
 }
 
 export function lollipopScene(given: CategoryContext) {
   // ADR-328 Phase 4 — 레이어 (선 · 점): 범례를 뗀 frame 에 그리고 값 축에 레이어 값을 합친다. 없으면 지금 그대로.
-  const layers = chartLayerParts()?.planFamilyLayers?.(given) ?? null;
+  const layers =
+    chartLayerParts()?.planFamilyLayers?.(given, "sum", baseLegend(given)) ??
+    null;
   const ctx = layers?.ctx ?? given;
   const model = lollipopModel(ctx, layers);
   if (model === null) return invalidScene(ctx);
@@ -164,7 +179,38 @@ export function lollipopScene(given: CategoryContext) {
   const labels: TextMark[] = [];
   const targets: ChartTarget[] = [];
   const axes: AxisScene[] = [];
-  const dotR = (hi: boolean) => (hi ? 6.5 : 5.5);
+  /** 항목 하나의 막대선 + 점 — `along` 은 범주 축, `base` → `end` 는 값 축. */
+  const draw = (r: LabeledValue, along: number, base: number, end: number) => {
+    const brighten = [`row-${r.row}`];
+    const color = highlightColor(model.picked, model.items.indexOf(r), 0);
+    const tip = end - Math.sign(end - base) * STEM.clear;
+    const from = r2(Math.min(base, tip));
+    const long = r2(Math.abs(tip - base));
+    const side = r2(along - STEM.width / 2);
+    if (Math.abs(end - base) > STEM.clear)
+      marks.push({
+        kind: "rect",
+        brighten,
+        ...(vertical
+          ? { x: side, y: from, w: STEM.width, h: long }
+          : { x: from, y: side, w: long, h: STEM.width }),
+        seriesIndex: color,
+        fillOpacity: STEM.opacity,
+        radius: STEM.width / 2,
+      });
+    const [x, y] = vertical ? [along, end] : [end, along];
+    marks.push({
+      kind: "path",
+      brighten,
+      ...circleShape(x, y, STEM.dot + STEM.ring / 2, STEM.ring / 2),
+      fillSeries: color,
+      fillOpacity: 1,
+      strokePaint: "surface",
+      strokeWidth: STEM.ring,
+      colorKey: color,
+    });
+    return color;
+  };
 
   if (!vertical) {
     const bottom = fontSize + 8;
@@ -213,31 +259,9 @@ export function lollipopScene(given: CategoryContext) {
       ),
     );
     items.forEach((r, k) => {
-      const hi = model.items.indexOf(r) === model.hi;
       const pos = r2(band.at(k) + band.bandwidth / 2);
       const end = r2(x(Number.isFinite(r.value) ? r.value : 0));
-      const rr = dotR(hi);
-      marks.push(
-        {
-          kind: "line",
-          // 막대선도 점과 같이 밝아진다 (사용자 2026-12-01).
-          brighten: [`row-${r.row}`],
-          x1: r2(base),
-          y1: pos,
-          x2: end,
-          y2: pos,
-          role: "grid",
-          paint: hi ? "accent" : "neutral",
-          width: 2.2,
-        },
-        {
-          kind: "path",
-          brighten: [`row-${r.row}`],
-          d: circlePath(end, pos, rr),
-          bbox: { x: r2(end - rr), y: r2(pos - rr), w: rr * 2, h: rr * 2 },
-          fillPaint: hi ? "accent" : "neutral",
-        },
-      );
+      const color = draw(r, pos, base, end);
       labels.push({
         kind: "text",
         x: r2(outer.x + labelW),
@@ -245,7 +269,7 @@ export function lollipopScene(given: CategoryContext) {
         text: fitText(r.label, labelW - 4, fontSize),
         anchor: "end",
         baseline: "middle",
-        role: "legend",
+        role: "tick",
       });
       if (showValues) {
         const neg = r.value < 0;
@@ -256,13 +280,15 @@ export function lollipopScene(given: CategoryContext) {
           text: fx(r.value),
           anchor: neg ? "end" : "start",
           baseline: "middle",
-          role: "value",
+          role: "tick",
+          weight: 500,
+          ...stayFor(props, `row-${r.row}`),
         });
       }
       targets.push({
         id: `row-${r.row}`,
         x: end,
-        y: r2(pos - rr),
+        y: r2(pos - STEM.dot),
         rect: {
           x: outer.x,
           y: r2(pos - band.step / 2),
@@ -271,13 +297,7 @@ export function lollipopScene(given: CategoryContext) {
         },
         rows: [r.row],
         title: r.label,
-        entries: [
-          {
-            label: "Value",
-            text: fx(r.value),
-            paint: hi ? "accent" : "neutral",
-          },
-        ],
+        entries: [{ label: "Value", text: fx(r.value), series: color }],
       });
     });
     const over = layers?.draw({
@@ -326,31 +346,12 @@ export function lollipopScene(given: CategoryContext) {
   );
   axes.push(valueAxisY(ctx, model.domain, ticks, y, left, outer.x + outer.w));
   const centers: number[] = [];
+  const nameY = r2(bottom + fontSize * 0.5 + 6);
   items.forEach((r, k) => {
-    const hi = model.items.indexOf(r) === model.hi;
     const pos = r2(band.at(k) + band.bandwidth / 2);
     centers.push(pos);
     const end = r2(y(Number.isFinite(r.value) ? r.value : 0));
-    const rr = dotR(hi);
-    marks.push(
-      {
-        kind: "line",
-        x1: pos,
-        y1: r2(base),
-        x2: pos,
-        y2: end,
-        role: "grid",
-        paint: hi ? "accent" : "neutral",
-        width: 2.2,
-      },
-      {
-        kind: "path",
-        brighten: [`row-${r.row}`],
-        d: circlePath(pos, end, rr),
-        bbox: { x: r2(pos - rr), y: r2(end - rr), w: rr * 2, h: rr * 2 },
-        fillPaint: hi ? "accent" : "neutral",
-      },
-    );
+    const color = draw(r, pos, base, end);
     if (showValues) {
       const neg = r.value < 0;
       labels.push({
@@ -360,13 +361,20 @@ export function lollipopScene(given: CategoryContext) {
         text: fx(r.value),
         anchor: "middle",
         baseline: "middle",
-        role: "value",
+        role: "tick",
+        weight: 500,
+        ...stayFor(props, `row-${r.row}`),
       });
     }
     targets.push({
       id: `row-${r.row}`,
+      ...hoverFor(props, {
+        pill: nameY,
+        guide: { y0: r2(top), y1: r2(bottom) },
+        points: [{ x: pos, y: end, series: color }],
+      }),
       x: pos,
-      y: r2(end - rr),
+      y: r2(end - STEM.dot),
       rect: {
         x: r2(pos - band.step / 2),
         y: outer.y,
@@ -375,9 +383,7 @@ export function lollipopScene(given: CategoryContext) {
       },
       rows: [r.row],
       title: r.label,
-      entries: [
-        { label: "Value", text: fx(r.value), paint: hi ? "accent" : "neutral" },
-      ],
+      entries: [{ label: "Value", text: fx(r.value), series: color }],
     });
   });
   axes.push(
@@ -385,7 +391,7 @@ export function lollipopScene(given: CategoryContext) {
       ctx,
       items.map((r) => r.label),
       centers,
-      bottom + fontSize * 0.5 + 6,
+      nameY,
     ),
   );
   const over = layers?.draw({
@@ -729,12 +735,16 @@ export function waffleScene(ctx: CategoryContext) {
   const gy = outer.y + (outer.h - gridH) * toward("top", "bottom");
   const hiRow = model.items[Math.max(0, model.hi)];
   const share = model.total > 0 ? (hiRow.value / model.total) * 100 : 0;
-  const others = model.items
-    .filter((r) => r !== hiRow)
-    .map((r) => `${r.label} ${input.formatValue(r.value)}`)
-    .join(" · ");
   const gapS = Math.max(14, (outer.w - gridW) * 0.12);
   const room = outer.w - gridW - gapS;
+  const others = fitText(
+    model.items
+      .filter((r) => r !== hiRow)
+      .map((r) => `${r.label} ${input.formatValue(r.value)}`)
+      .join(" · "),
+    room - 2,
+    fontSize,
+  );
   const big = Math.max(24, Math.min(46, room * 0.32, outer.h * 0.24));
   const label = props.centerLabel || hiRow.label;
   const sumW = summary
@@ -743,7 +753,7 @@ export function waffleScene(ctx: CategoryContext) {
         Math.max(
           approxTextWidth(pct(share), big),
           approxTextWidth(label, fontSize),
-          others ? approxTextWidth(others, fontSize) : 0,
+          approxTextWidth(others, fontSize),
         ),
       )
     : 0;
@@ -830,7 +840,7 @@ export function waffleScene(ctx: CategoryContext) {
         kind: "text",
         x: sx,
         y: r2(cy + big * 0.42 + fontSize * 1.5),
-        text: fitText(others, outer.x + outer.w - sx - 2, fontSize),
+        text: others,
         anchor: "start",
         baseline: "middle",
         role: "tick",
@@ -932,8 +942,12 @@ export const FUNNEL_AREA_STOPS = [
 ] as const;
 /** 단계 칸 안 글자의 안쪽 여백 (reaviz `FunnelAxisLabel` `padding` 10). */
 const FUNNEL_LABEL_PAD = 10;
-/** 단계 경계선 굵기 (reaviz `FunnelAxisLine` `strokeWidth` 2). */
+/** 띠에 놓인 값 글자의 크기 (참조 funnel — 이름 12 에 값 14). */
+const FUNNEL_VALUE_SCALE = 14 / 12;
+/** 점선 경계의 굵기 (reaviz `FunnelAxisLine` `strokeWidth` 2). */
 const FUNNEL_LINE_WIDTH = 2;
+/** 실선 경계 대신 비우는 단계 사이 (참조 funnel 실측). */
+const FUNNEL_STAGE_GAP = 4;
 
 /** gradient 상자 [u0, u1] (흐름 방향) 안 u 자리의 칠 불투명도 (`FUNNEL_AREA_STOPS`). */
 function funnelAlphaAt(u: number, u0: number, u1: number): number {
@@ -947,10 +961,12 @@ function funnelAlphaAt(u: number, u0: number, u1: number): number {
   );
 }
 
-/** 겹친 깔때기 (`shape: "layered"`) 의 층 — 높이 배율 (reaviz `FunnelSeries` — 높이에서 ¼ 씩 줄인 셋). */
-const FUNNEL_LAYERS = [1, 0.75, 0.5] as const;
-/** 색을 정한 단계의 층마다 불투명도 — 바깥 후광은 옅고 가운데 몸통은 제 색 (참조 `funnel-gradient`). */
-const FUNNEL_HALO_OPACITY = [0.2, 0.5, 1] as const;
+/** 겹친 깔때기 (`shape: "layered"`) 의 층 — 높이 배율 (참조 funnel 실측 2026-12-28, 그전 reaviz 의 1 · ¾ · ½). */
+const FUNNEL_LAYERS = [1, 0.94, 0.86] as const;
+/** 겹친 층의 불투명도 — 바깥 후광은 옅고 가운데 몸통이 진하다 (참조 funnel 실측). 한 면은 1. */
+const FUNNEL_HALO_OPACITY = [0.18, 0.51, 0.83] as const;
+/** 가리킨 단계의 층이 단면 방향으로 커지는 배율 (참조 funnel 의 가리킴 실측). */
+const FUNNEL_ACTIVE_SCALE = [1, 1.06, 1.12] as const;
 
 const funnelLayers = (props: ChartProps): readonly number[] =>
   props.shape === "layered" ? FUNNEL_LAYERS : FUNNEL_LAYERS.slice(0, 1);
@@ -966,12 +982,11 @@ function funnelStageLooks(
   model: FunnelModel,
 ): FunnelStageLook[] {
   const looks = chartItemLooks(props, metrics.seriesCount);
+  const layered = funnelLayers(props).length > 1;
   return model.stages.map((s) => {
     const look = looks.get(seriesIdentity("group", s.label));
-    // 이어지는 색만 적었으면 첫 색은 몸통의 지금 색.
-    const color =
-      look?.paletteIndex ??
-      (look?.ramp ? funnelLayers(props).length - 1 : undefined);
+    // 겹친 모양은 한 색의 겹이다. 이어지는 색만 적었으면 첫 색은 몸통의 지금 색.
+    const color = look?.paletteIndex ?? (layered || look?.ramp ? 0 : undefined);
     return { look, color };
   });
 }
@@ -989,8 +1004,8 @@ function funnelStageLooks(
  * (글자 두 배) · 이름 · 전환율 줄.
  *
  * reaviz 프로퍼티 → 우리 prop (2026-12-01): `FunnelArc.interpolation` (smooth · linear · step) → `curve` (monotone ·
- * linear · step, 기본 monotone) · `variant: "layered"` → `shape: "layered"` (높이 1 · ¾ · ½ 의 셋을 가운데에 겹친다 —
- * 팔레트 첫 세 색) · `glow` → `glow` · `FunnelAxis` 의 선 (`line={null}`) → `gridLine` · `FunnelAxisLabel.showValue`
+ * linear · step, 기본 monotone) · `variant: "layered"` → `shape: "layered"` (높이가 조금씩 낮은 셋을 가운데에 겹친다 —
+ * 한 색, 바깥일수록 옅다) · `glow` → `glow` · `FunnelAxis` 의 선 (`line={null}`) → `gridLine` · `FunnelAxisLabel.showValue`
  * → `showValueLabels` · `position` (top · middle · bottom) → `stageLabelPosition` (세로 깔때기는 단계 줄 안의
  * 위 · 가운데 · 아래).
  *
@@ -1010,6 +1025,8 @@ function funnelFlowScene(
   const vertical = chartFunnelOrientation(props) === "vertical";
   const showRates = props.showRates !== false;
   const showValue = props.showValueLabels !== false;
+  /** Split 의 값 글자 크기. */
+  const bold = fontSize * FUNNEL_VALUE_SCALE;
   const curve =
     props.curve === "linear" || props.curve === "step"
       ? props.curve
@@ -1039,7 +1056,8 @@ function funnelFlowScene(
       : vertical
         ? Math.min(
             crossAll * 0.35,
-            Math.max(0, ...texts.map((t) => approxTextWidth(t, fontSize))) +
+            Math.max(0, ...texts.map((t) => approxTextWidth(t, fontSize))) *
+              FUNNEL_VALUE_SCALE +
               FUNNEL_LABEL_PAD,
           )
         : fontSize * 2;
@@ -1064,7 +1082,11 @@ function funnelFlowScene(
   const half = [...stages.map((s) => s.value), stages[n - 1].value].map(
     (v) => Math.max(0, v) * scale,
   );
-  const m = curve === "monotone" ? monotoneTangents(along, half) : [];
+  // 겹친 모양은 단계마다 평평하게 들고 난다 (참조 funnel), 한 면은 경계를 매끄럽게 지난다.
+  const m =
+    curve === "monotone" && body === 0
+      ? monotoneTangents(along, half)
+      : half.map(() => 0);
   const picked =
     hasHighlight(props.highlight) && model.hi >= 0 ? model.hi : null;
   /** (흐름 u, 단면 c — 가운데 선에서 부호 있는 거리) → 화면 좌표 글자. */
@@ -1085,7 +1107,7 @@ function funnelFlowScene(
     })),
   });
   /** 단계 i 의 층 k 불투명도 (색을 정한 단계). */
-  const haloOf = (k: number) => (k === body ? 1 : FUNNEL_HALO_OPACITY[k]);
+  const haloOf = (k: number) => (body === 0 ? 1 : FUNNEL_HALO_OPACITY[k]);
   /** 단계 i 의 층 k 위 글자가 u 자리에서 딛는 칠. 무늬는 사이가 비어 그 아래 층, 층이 없으면 바탕. */
   const inkAt = (
     i: number,
@@ -1130,10 +1152,16 @@ function funnelFlowScene(
       v * v * v * a + 3 * v * v * t * c1 + 3 * v * t * t * c2 + t * t * t * b
     );
   };
+  // 실선 경계 = 빈 틈 (바탕이 그대로 보인다), 점선만 선으로 긋는다.
+  const boundary = gridLineStroke(props.gridLine, ctx.metrics.gridDash);
+  const cut = boundary && !boundary.dash ? FUNNEL_STAGE_GAP / 2 : 0;
+  const pieceAt = (i: number): [number, number] => [
+    along[i] + (i > 0 ? cut : 0),
+    along[i + 1] - (i < n - 1 ? cut : 0),
+  ];
   /** 단계 i 의 조각 path (배율 f 층) — 한쪽 경계 → 끝 변 → 다른 쪽 경계 (뒤집어) → 닫기. */
   const pieceOf = (i: number, f: number) => {
-    const u0 = along[i];
-    const u1 = along[i + 1];
+    const [u0, u1] = pieceAt(i);
     const du = u1 - u0;
     const a = half[i] * f;
     const b = half[i + 1] * f;
@@ -1158,6 +1186,7 @@ function funnelFlowScene(
   const rateTitle =
     props.rateLabel || (model.base === "first" ? "vs. first" : "vs. previous");
   const effects = props.glow === true ? { glow: true } : {};
+  const emphasized = chartEmphasisOn(props);
   const marks: Mark[] = [];
   const lines: Mark[] = [];
   const labels: Mark[] = [];
@@ -1182,11 +1211,16 @@ function funnelFlowScene(
       const dim = picked !== null && picked !== i ? 0.35 : 1;
       // 곡선은 끝 높이 사이에 머문다 (단조) — 두 끝 중 큰 반높이의 상자가 상위집합.
       const hh = Math.max(half[i], half[i + 1]) * f;
+      const [u0, u1] = pieceAt(i);
+      const grow = FUNNEL_ACTIVE_SCALE[k];
       const mark: PathMark = {
         kind: "path",
         brighten: [`row-${s.row}`],
+        ...(emphasized && grow > 1
+          ? { activeScale: vertical ? [grow, 1] : [1, grow] }
+          : {}),
         d: pieceOf(i, f),
-        bbox: rectOf(along[i], along[i + 1] - along[i], hh),
+        bbox: rectOf(u0, u1 - u0, hh),
         fillSeries: color ?? k,
         ...(keyed ? { legendKey: i } : {}),
         ...(color === undefined
@@ -1203,7 +1237,6 @@ function funnelFlowScene(
       );
     });
   });
-  const boundary = gridLineStroke(props.gridLine, ctx.metrics.gridDash);
   // 값 글자 = 두 배. 좁은 열에 안 들어가면 모든 단계를 같은 배율로 줄인다 (글자 크기까지) — 값을 통째로 버리면
   //   320px 에서 앞 단계 값이 사라졌다 (ADR-352 G-Visual).
   // (내림 — 반올림하면 가장 좁은 열의 값이 다시 넘친다.)
@@ -1232,7 +1265,8 @@ function funnelFlowScene(
     const du = along[i + 1] - u0;
     const dim = picked !== null && picked !== i ? 0.35 : 1;
     const id = `row-${s.row}`;
-    if (i > 0 && boundary)
+    const said = labels.length;
+    if (i > 0 && boundary?.dash)
       lines.push({
         kind: "line",
         ...(vertical
@@ -1312,17 +1346,33 @@ function funnelFlowScene(
         const ink =
           "inkOn" in own || under < 0 ? own : inkAt(i, under, uc, dim);
         put(mid + (vertical ? 0 : side * lift), text, role, {
+          weight: side < 0 ? 600 : 500,
           ...ink,
           ...(vertical ? { y: r2(uc + side * lift) } : {}),
         });
       };
       const value = showValue
-        ? fitText(valueText, room(split ? pre : crossAll), fontSize)
+        ? fitText(
+            valueText,
+            room(split ? pre : crossAll),
+            split ? bold : fontSize,
+          )
         : "";
       const name = fitText(s.label, room(split ? post : crossAll), fontSize);
       if (split) {
-        if (value) put(crossAt + pre / 2, value, "value");
-        put(crossAt + crossAll - post / 2, name, "legend");
+        if (value)
+          put(crossAt + (vertical ? pre : bold) / 2, value, "value", {
+            weight: 600,
+            fontScale: FUNNEL_VALUE_SCALE,
+          });
+        put(
+          crossAt + crossAll - (vertical ? post : fontSize) / 2,
+          name,
+          "tick",
+          {
+            weight: 500,
+          },
+        );
       } else if (tall) {
         if (value) say(-1, value, "value");
         say(1, name, "legend");
@@ -1331,20 +1381,25 @@ function funnelFlowScene(
         showRates && s.rate !== null
           ? [pct(s.rate), props.rateLabel].filter(Boolean).join(" ")
           : "";
-      const w = approxTextWidth(pill, fontSize) + fontSize;
-      const h = fontSize * 1.6;
+      const w = approxTextWidth(pill, fontSize) + fontSize * 1.8;
+      const h = fontSize * 2;
       // 알약이 단계 칸보다 크면 뺀다 (전환율은 툴팁).
       if (pill && (split || tall) && (vertical ? h <= du : w <= du)) {
-        const x = (vertical ? mid : uc) - w / 2;
-        const y = (vertical ? uc : mid) - h / 2;
+        // 전경색 알약 = 끝이 둥근 굵은 선 (채움 역할에는 전경색이 없다 — 기준선 토큰이 전경색이다).
+        const x = vertical ? mid : uc;
+        const y = r2(vertical ? uc : mid);
+        const reach = Math.max(0, w - h) / 2;
         labels.push({
-          kind: "path",
+          kind: "line",
           brighten: [id],
-          d: roundRectPath(x, y, w, h, h / 2),
-          bbox: { x: r2(x), y: r2(y), w: r2(w), h: r2(h) },
-          fillPaint: "neutral",
+          x1: r2(x - reach),
+          y1: y,
+          x2: r2(x + reach),
+          y2: y,
+          role: "reference",
+          width: r2(h),
         });
-        put(mid, pill, "tick", { inkOnPaint: "neutral" });
+        put(mid, pill, "tick", { paint: "on-fill", weight: 700 });
       }
     } else if (vertical) {
       // 단계 줄 안에 값 (두 배) · 이름 · 전환율 묶음 — 가로 가운데, 세로 자리 = 글자 자리 (위 · 가운데 · 아래 — 그
@@ -1428,6 +1483,7 @@ function funnelFlowScene(
             anchor: "middle",
             baseline: "middle",
             role: l.role,
+            ...(l.role === "value" ? { weight: 600 as const } : {}),
             ...(l.scale !== 1 ? { fontScale: l.scale } : {}),
             ...ink(
               y,
@@ -1486,6 +1542,7 @@ function funnelFlowScene(
             anchor: "start",
             baseline: "middle",
             role: "value",
+            weight: 600,
             fontScale: valueScale,
             ...ink(
               valueY,
@@ -1519,6 +1576,10 @@ function funnelFlowScene(
           });
       }
     }
+    // (글자 · 알약도 그 단계의 것이다 — 자리 배치가 무엇이든.)
+    if (emphasized)
+      for (let k = said; k < labels.length; k++)
+        labels[k] = { ...labels[k], stay: [id] };
     const entries: ChartTarget["entries"][number][] = [
       { label: "Count", text: valueText, series: looks[i].color ?? 0 },
     ];
@@ -1554,12 +1615,15 @@ function funnelFlowScene(
 export interface ParetoBar extends LabeledValue {
   share: number;
   cum: number;
+  /** 기준선에 닿기까지의 막대 (누적 글자의 자리) — `highlight` 를 정하면 고른 막대. */
   hi: boolean;
 }
 
-export function paretoModel(
-  ctx: CategoryContext,
-): { bars: ParetoBar[]; threshold: number } | null {
+export function paretoModel(ctx: CategoryContext): {
+  bars: ParetoBar[];
+  threshold: number;
+  picked: ReadonlySet<number> | null;
+} | null {
   const values = labelValues(ctx, true);
   if (values === null) return null;
   const threshold = Number.isFinite(ctx.props.threshold)
@@ -1591,7 +1655,7 @@ export function paretoModel(
     bars.map((b) => b.value),
   );
   if (picked) bars.forEach((b, k) => (b.hi = picked.has(k)));
-  return { bars, threshold };
+  return { bars, threshold, picked };
 }
 
 export function paretoScene(ctx: CategoryContext) {
@@ -1630,6 +1694,9 @@ export function paretoScene(ctx: CategoryContext) {
   const targets: ChartTarget[] = [];
   const centers = bars.map((_, k) => r2(band.at(k) + bw / 2));
   const thY = r2(y(model.threshold));
+  const nameY = r2(bottom + fontSize * 0.5 + 6);
+  /** 누적 선의 색 — 막대 다음 계열. */
+  const rise = 1 % Math.max(1, ctx.metrics.seriesCount);
   overlay.push(
     {
       kind: "line",
@@ -1658,15 +1725,14 @@ export function paretoScene(ctx: CategoryContext) {
       h: Math.max(0, bottom - y(b.share)),
     };
     applyBarMinLength(box, b.value, "vertical", style.minHeight);
-    const bbox = { x: r2(box.x), y: r2(box.y), w: r2(box.w), h: r2(box.h) };
+    const color = highlightColor(model.picked, k, 0);
     marks.push({
       kind: "path",
       brighten: [`row-${b.row}`],
       d: roundRectPath(box.x, box.y, box.w, box.h, radius),
-      bbox,
-      fillPaint: b.hi ? "accent" : "neutral",
-      // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30).
-      fillGradient: areaFillGradient(bbox, "vertical", bottom),
+      bbox: { x: r2(box.x), y: r2(box.y), w: r2(box.w), h: r2(box.h) },
+      fillSeries: color,
+      fillOpacity: 1,
       ...style.effects,
     });
     targets.push({
@@ -1678,6 +1744,14 @@ export function paretoScene(ctx: CategoryContext) {
             ),
           }
         : {}),
+      ...hoverFor(props, {
+        pill: nameY,
+        guide: { y0: r2(top), y1: r2(bottom) },
+        points: [
+          { x: centers[k], y: r2(box.y), series: color },
+          { x: centers[k], y: r2(y(b.cum)), series: rise },
+        ],
+      }),
       id: `row-${b.row}`,
       x: centers[k],
       y: r2(Math.min(y(b.share), y(b.cum))),
@@ -1693,14 +1767,21 @@ export function paretoScene(ctx: CategoryContext) {
         {
           label: "Value",
           text: input.formatValue(b.value),
-          paint: b.hi ? "accent" : "neutral",
+          series: color,
         },
         { label: "Share", text: pct(b.share) },
-        { label: "Cumulative", text: pct(b.cum) },
+        { label: "Cumulative", text: pct(b.cum), series: rise },
       ],
     });
   });
-  // 누적선 + 점 — 축 토큰 (진한 회색). 마지막 강조 막대의 누적에 글자.
+  // 누적선 + 점 — 막대와 다른 계열 색 (선택은 모든 막대의 것). 기준선에 닿는 막대의 누적에 글자.
+  const run = {
+    strokeSeries: rise,
+    ...markSelectTargets(
+      props,
+      bars.map((b) => `row-${b.row}`),
+    ),
+  };
   if (bars.length > 1)
     overlay.push({
       kind: "path",
@@ -1713,8 +1794,8 @@ export function paretoScene(ctx: CategoryContext) {
         w: r2(centers[centers.length - 1] - centers[0]),
         h: r2(bottom - top),
       },
-      role: "axis",
-      strokeWidth: 1.6,
+      ...run,
+      strokeWidth: ctx.metrics.strokeWidth,
     });
   let lastHi = -1;
   bars.forEach((b, k) => {
@@ -1725,9 +1806,8 @@ export function paretoScene(ctx: CategoryContext) {
     const rr = k === lastHi ? 3.6 : 2.4;
     overlay.push({
       kind: "path",
-      d: circlePath(centers[k], cy, rr / 2),
-      bbox: { x: r2(centers[k] - rr), y: r2(cy - rr), w: rr * 2, h: rr * 2 },
-      role: "axis",
+      ...circleShape(centers[k], cy, rr / 2, rr / 2),
+      ...run,
       strokeWidth: rr,
     });
   });
@@ -1747,13 +1827,40 @@ export function paretoScene(ctx: CategoryContext) {
       ctx,
       bars.map((b, k) => (props.rankLabels ? `#${k + 1}` : b.label)),
       centers,
-      bottom + fontSize * 0.5 + 6,
+      nameY,
     ),
   ];
   return sceneOf(ctx, { marks: [...marks, ...overlay], axes, targets });
 }
 
 // ── waterfall ──────────────────────────────────────────────────────────────
+
+/** 앞 단계의 끝을 잇는 선 (참조 waterfall 실측 — 옅은 축 색 · 3 3). 무엇을 가리켜도 흐려진다. */
+const connectorLook = (props: ChartProps) =>
+  ({
+    kind: "line",
+    role: "axis",
+    opacity: 0.35,
+    dash: [3, 3],
+    ...stayFor(props),
+  }) as const;
+
+/** 막대의 칠 — 총계 · 고른 증감은 강조색 (팔레트 첫 색은 빨강이라 감소와 구분되지 않는다), 나머지는 증감 색. */
+const stepColor = (step: WaterfallStep, own: boolean | undefined) =>
+  step.total || own
+    ? {
+        fill: { fillPaint: "accent" as const },
+        swatch: { paint: "accent" as const },
+      }
+    : step.value >= 0
+      ? {
+          fill: { fillPaint: "positive" as const },
+          swatch: { paint: "positive" as const },
+        }
+      : {
+          fill: { fillPaint: "negative" as const },
+          swatch: { paint: "negative" as const },
+        };
 
 export interface WaterfallStep {
   /** 원본 행 (끝 합계 막대는 -1) */
@@ -1831,7 +1938,9 @@ export function waterfallModel(
 
 export function waterfallScene(given: CategoryContext) {
   // ADR-328 Phase 4 — 레이어 (선 · 점). 없으면 지금 그대로.
-  const layers = chartLayerParts()?.planFamilyLayers?.(given) ?? null;
+  const layers =
+    chartLayerParts()?.planFamilyLayers?.(given, "sum", baseLegend(given)) ??
+    null;
   const ctx = layers?.ctx ?? given;
   const model = waterfallModel(ctx, layers);
   if (model === null) return invalidScene(ctx);
@@ -1857,6 +1966,7 @@ export function waterfallScene(given: CategoryContext) {
   const top = outer.y + fontSize * 1.8;
   const bottom = outer.y + outer.h - (fontSize + 10);
   const y = linearScale(model.domain, [bottom, top]);
+  const nameY = r2(bottom + fontSize * 0.5 + 6);
   // 막대 틈 · 모서리 = reaviz `BarSeries` `padding` 0.1 · `Bar` `rx` 0 (2026-12-01 기본값 맞추기 — 그전 34 % · 4).
   //   3단계 D3c — 공용 Bar 옵션 (`familyBarStyle`) · 값 글자 자리 (`valueLabelPosition`).
   const style = familyBarStyle(props, ctx.metrics);
@@ -1874,8 +1984,8 @@ export function waterfallScene(given: CategoryContext) {
   const lines: LineMark[] = [];
   const labels: TextMark[] = [];
   const targets: ChartTarget[] = [];
-  // ADR-306 Phase 6 — `highlight` 를 주면 그 증감 막대는 accent (ztd waterfall — 증감, 기본 max).
-  // 합계 막대는 늘 accent — 강조 칸의 항목은 증감 막대만 (`chartHighlightCandidates`).
+  // ADR-306 Phase 6 — `highlight` 를 주면 그 증감 막대는 계열 색 (ztd waterfall — 증감, 기본 max).
+  // 합계 막대는 늘 계열 색 — 강조 칸의 항목은 증감 막대만 (`chartHighlightCandidates`).
   if (isRecordingHighlight()) {
     const changes = steps.filter((s) => !s.total);
     recordHighlightCandidates(
@@ -1911,36 +2021,23 @@ export function waterfallScene(given: CategoryContext) {
         h = Math.max(h, Math.min(style.minHeight, bottom - ya));
       }
     }
-    const paint =
-      s.total || picked?.has(k)
-        ? "accent"
-        : s.value >= 0
-          ? "positive"
-          : "negative";
+    const { fill, swatch } = stepColor(s, picked?.has(k));
     marks.push({
       kind: "path",
       brighten: [`step-${k}`],
       d: roundRectPath(bx, top0, bw, h, radius),
       bbox: { x: r2(bx), y: r2(top0), w: r2(bw), h: r2(h) },
-      fillPaint: paint,
-      // 기본 막대와 같은 gradient — 떠 있는 막대는 출발 값 (`start`) 쪽이 옅다 (사용자 결정 2026-11-30).
-      fillGradient: areaFillGradient(
-        { x: r2(bx), y: r2(top0), w: r2(bw), h: r2(h) },
-        "vertical",
-        ya,
-      ),
+      ...fill,
       ...style.effects,
     });
     if (props.connectors !== false && k + 1 < steps.length) {
       const lvl = r2(Math.round(y(s.end)) + 0.5);
       lines.push({
-        kind: "line",
+        ...connectorLook(props),
         x1: r2(bx + bw),
         y1: lvl,
         x2: r2(band.at(k + 1)),
         y2: lvl,
-        role: "grid",
-        dash: [2, 3],
       });
     }
     // 막대가 글자보다 좁으면 값 라벨이 이웃과 포개진다 — 내지 않는다 (툴팁에 남는다).
@@ -1969,7 +2066,9 @@ export function waterfallScene(given: CategoryContext) {
         text: s.total ? fx(s.value) : signed(s.value),
         anchor: "middle",
         baseline: "middle",
-        role: s.total ? "value" : "tick",
+        role: "tick",
+        weight: 500,
+        ...stayFor(props, `step-${k}`),
       });
     targets.push({
       ...(style.guide
@@ -1980,6 +2079,18 @@ export function waterfallScene(given: CategoryContext) {
             ),
           }
         : {}),
+      ...hoverFor(props, {
+        pill: nameY,
+        guide: { y0: r2(top), y1: r2(bottom) },
+        points: [
+          {
+            x: r2(bx + bw / 2),
+            y: r2(up ? top0 : top0 + h),
+            series: 0,
+            ...swatch,
+          },
+        ],
+      }),
       id: `step-${k}`,
       x: r2(bx + bw / 2),
       y: r2(top0),
@@ -1992,12 +2103,12 @@ export function waterfallScene(given: CategoryContext) {
       rows: s.row >= 0 ? [s.row] : [],
       title: s.label,
       entries: s.total
-        ? [{ label: "Total", text: fx(s.value), paint }]
+        ? [{ label: "Total", text: fx(s.value), ...swatch }]
         : [
             {
               label: s.value >= 0 ? "Increase" : "Decrease",
               text: signed(s.value),
-              paint,
+              ...swatch,
             },
             { label: "Cumulative", text: fx(s.end) },
           ],
@@ -2009,7 +2120,7 @@ export function waterfallScene(given: CategoryContext) {
       ctx,
       steps.map((s) => s.label),
       steps.map((_, k) => band.at(k) + bw / 2),
-      bottom + fontSize * 0.5 + 6,
+      nameY,
     ),
   ];
   const over = layers?.draw({
@@ -2119,32 +2230,23 @@ function waterfallHorizontalScene(
         w = Math.max(w, xa - left0);
       }
     }
-    const paint =
-      st.total || picked?.has(k)
-        ? "accent"
-        : st.value >= 0
-          ? "positive"
-          : "negative";
-    const bbox = { x: r2(left0), y: r2(by), w: r2(w), h: r2(bh) };
+    const { fill, swatch } = stepColor(st, picked?.has(k));
     marks.push({
       kind: "path",
       brighten: [`step-${k}`],
       d: roundRectPath(left0, by, w, bh, radius),
-      bbox,
-      fillPaint: paint,
-      fillGradient: areaFillGradient(bbox, "horizontal", xa),
+      bbox: { x: r2(left0), y: r2(by), w: r2(w), h: r2(bh) },
+      ...fill,
       ...style.effects,
     });
     if (props.connectors !== false && k + 1 < steps.length) {
       const lvl = r2(Math.round(x(st.end)) + 0.5);
       lines.push({
-        kind: "line",
+        ...connectorLook(props),
         x1: lvl,
         y1: r2(by + bh),
         x2: lvl,
         y2: r2(band.at(k + 1)),
-        role: "grid",
-        dash: [2, 3],
       });
     }
     labels.push({
@@ -2154,7 +2256,7 @@ function waterfallHorizontalScene(
       text: fitText(st.label, labelW - 4, fontSize),
       anchor: "end",
       baseline: "middle",
-      role: "legend",
+      role: "tick",
     });
     // 막대가 글자 줄보다 낮으면 값 글자가 이웃과 포개진다 — 내지 않는다 (툴팁에 남는다).
     if (props.showValueLabels && band.step >= fontSize * 1.2) {
@@ -2196,7 +2298,9 @@ function waterfallHorizontalScene(
           text: textOf(st),
           anchor: place[1],
           baseline: "middle",
-          role: st.total ? "value" : "tick",
+          role: "tick",
+          weight: 500,
+          ...stayFor(props, `step-${k}`),
         });
     }
     targets.push({
@@ -2220,12 +2324,12 @@ function waterfallHorizontalScene(
       rows: st.row >= 0 ? [st.row] : [],
       title: st.label,
       entries: st.total
-        ? [{ label: "Total", text: fx(st.value), paint }]
+        ? [{ label: "Total", text: fx(st.value), ...swatch }]
         : [
             {
               label: st.value >= 0 ? "Increase" : "Decrease",
               text: signed(st.value),
-              paint,
+              ...swatch,
             },
             { label: "Cumulative", text: fx(st.end) },
           ],

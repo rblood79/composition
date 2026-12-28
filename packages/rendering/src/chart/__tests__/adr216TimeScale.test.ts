@@ -46,7 +46,8 @@ const VALUES: Record<number, number> = {
 const DAYS = [1, 2, 3, 4, 5, 7, 8, 9, 10];
 const rows: ChartRow[] = DAYS.map((d) => ({ date: ISO(d), value: VALUES[d] }));
 
-const metrics = CHART_DEFAULT_METRICS;
+// 눈금 단위 · 솎기는 글자 폭이 정한다 — 손계산은 축 글자 11px 로 잰 값이다 (기본 글자는 12px, ADR-352).
+const metrics = { ...CHART_DEFAULT_METRICS, fontSize: 11 };
 const size = { width: 400, height: 300 };
 const line = (extra: Partial<ChartProps> = {}): ChartProps => ({
   ...CHART_DEFAULT_PROPS,

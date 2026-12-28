@@ -118,7 +118,7 @@ describe("ADR-216 P3 — DOM leg 시간 스케일 parity", () => {
     expect(domTicks).toEqual(
       sceneTicks.map((t) => ({ text: t.text, x: t.x, y: t.y })),
     );
-    expect(domTicks.map((t) => t.text).slice(0, 3)).toEqual(["1", "Jan", "2"]);
+    expect(domTicks.map((t) => t.text).slice(0, 3)).toEqual(["1", "Jan", "3"]);
   });
 
   it("dimensionLabelFormat → 1단 라벨 (scene 동일) · category 미설정은 슬롯 등간격 그대로", async () => {

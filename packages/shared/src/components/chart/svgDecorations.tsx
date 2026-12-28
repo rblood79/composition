@@ -25,6 +25,7 @@ import type {
   ChartMarkPattern,
   ChartPaintRole,
   ChartScene,
+  ChartRestKey,
   ChartSpotlight,
   ChartTarget,
   ChartType,
@@ -193,127 +194,6 @@ export function chartActivePointLook(
   };
 }
 
-/**
- * ADR-352 Phase 1-C — 가리킴 강조의 안내선: 가리킨 범주를 지나는 1px 실선이 그림 영역의 양 끝에서 흐려진다 (rule
- * `chart.spotlight.guideFade` — 참조 0 / 10 / 90 / 100 %). 색은 축 색. 두 DOM host 가 같은 층으로 그린다.
- */
-export function ChartSpotlightGuide({
-  id,
-  at,
-  plot,
-  horizontal,
-  fade,
-  width = 1,
-  point = false,
-  paint,
-}: {
-  /** 선 색 역할 (봉의 방향) — 없으면 축 색. */
-  paint?: ChartPaintRole;
-  /** gradient 의 id — 차트마다 고유해야 한다. */
-  id: string;
-  /** 가리킨 범주의 진행축 자리 px. */
-  at: number;
-  plot: { x: number; y: number; w: number; h: number };
-  /** 범주가 세로로 놓인 차트 — 안내선이 가로로 눕는다. */
-  horizontal: boolean;
-  fade: number;
-  /** 두께 px (`guideWidth`). */
-  width?: number;
-  /** 바닥선에서 가리킨 점까지 (`guideLine: point`) — `plot` 은 그 구간이고, 점 쪽 끝은 또렷하고 바닥 쪽으로 풀린다. */
-  point?: boolean;
-}) {
-  const edge = Math.min(0.5, Math.max(0, fade)) * 100;
-  const end = edge > 0 ? 0 : 1;
-  return (
-    <g data-chart-spotlight-guide="">
-      <linearGradient
-        id={id}
-        gradientUnits="objectBoundingBox"
-        x1="0"
-        y1="0"
-        x2={horizontal ? "1" : "0"}
-        y2={horizontal ? "0" : "1"}
-      >
-        {(point
-          ? [
-              [0, horizontal ? 0 : 1],
-              [100, horizontal ? 1 : 0],
-            ]
-          : [
-              [0, end],
-              [edge, 1],
-              [100 - edge, 1],
-              [100, end],
-            ]
-        ).map(([offset, opacity], i) => (
-          <stop
-            key={i}
-            offset={`${offset}%`}
-            style={{
-              stopColor: paint
-                ? paintVar(paint)
-                : "var(--chart-axis, currentColor)",
-              stopOpacity: opacity,
-            }}
-          />
-        ))}
-      </linearGradient>
-      {horizontal ? (
-        <rect
-          x={plot.x}
-          y={at - width / 2}
-          width={plot.w}
-          height={width}
-          fill={`url(#${id})`}
-        />
-      ) : (
-        <rect
-          x={at - width / 2}
-          y={plot.y}
-          width={width}
-          height={plot.h}
-          fill={`url(#${id})`}
-        />
-      )}
-    </g>
-  );
-}
-
-/**
- * ADR-352 Phase 1-C — 가리킴 강조의 선 · 면: 흐려진 계열 선 위에, 가리킨 범주의 앞 · 뒤 관측 사이만 같은 선을 다시 긋는다
- * (`clip` — 그 구간의 상자). 새 선을 만들지 않고 그린 선 표식 (`ChartScene.hoverLines` — 나눠 칠한 조각이면 파선 ·
- * neutral · 자르기 상자 그대로) 을 자른다 — 결측으로 끊긴 자리는 끊긴 그대로다. 끝 흐림 mask 는 걸지 않는다 (가리킨
- * 구간은 양끝에서도 선명하다). 두 DOM host 가 같은 층으로 그린다.
- */
-export function ChartSpotlightLines({
-  id,
-  lines,
-  clip,
-}: {
-  /** clipPath 의 id — 차트마다 고유해야 한다. */
-  id: string;
-  lines: readonly PathMark[];
-  clip: { x: number; y: number; w: number; h: number };
-}) {
-  return (
-    <g data-chart-spotlight-lines="">
-      <clipPath id={id}>
-        <rect x={clip.x} y={clip.y} width={clip.w} height={clip.h} />
-      </clipPath>
-      <g clipPath={`url(#${id})`}>
-        {lines.map((line, i) => (
-          <g
-            key={i}
-            data-chart-spotlight-line={line.strokeSeries ?? line.strokePaint}
-          >
-            {renderMark(line, `spotlight-line-${i}`)}
-          </g>
-        ))}
-      </g>
-    </g>
-  );
-}
-
 const ROLE_FILL: Record<TextMark["role"], string> = {
   tick: "var(--chart-axis, currentColor)",
   legend: "currentColor",
@@ -343,7 +223,69 @@ const BASELINE_MAP = {
 export type ChartFocusAttrs = {
   "data-chart-focus"?: "";
   "data-chart-dim"?: "";
+  style?: React.CSSProperties;
 };
+
+/**
+ * 가리킴 강조의 흐림 (`CHART_EMPHASIS`): `on` 이면 `stay` ?? `focus` ?? `brighten` 의 대상에서만 남고 밝기는 올리지 않는다. 꺼져
+ * 있으면 `focus` 만. 불투명도는 표식의 `rest`, 없으면 종류의 값이다.
+ */
+export interface ChartMarkEmphasis {
+  on: boolean;
+  /** 무리로 흐리는 종류 (`chartGroupFocusOn`) — `stay` 를 실은 표식만 따로 흐린다. */
+  grouped?: boolean;
+  rest: ChartRestKey | undefined;
+  values: ChartSpotlight;
+  /** 앞뒤로 겹치는 그림 (skyline) — 남는 표식을 위에 다시 그리면 가림이 달라진다 (`CROWDED_MARKS`). */
+  stacked?: boolean;
+}
+
+/** 이 표식이 남는 대상들 — 없으면 흐려지지 않는다. */
+function stayIds(
+  mark: Mark,
+  emphasis: ChartMarkEmphasis | undefined,
+): readonly string[] | undefined {
+  const own = mark.kind === "line" ? undefined : mark.focus;
+  return emphasis?.on
+    ? (mark.stay ??
+        own ??
+        (emphasis.grouped || mark.kind === "text" ? undefined : mark.brighten))
+    : own;
+}
+
+/**
+ * 표식이 이보다 많은 그림은 하나하나 흐리지 않는다 — 이어진 표식을 한 묶음으로 흐리고, 남는 표식만 그 위에 다시 그린다. 점 2,000 개의
+ * 투명도 전환은 가리킬 때마다 프레임을 80 ms 로 늘렸다 (2026-12-29 측정, 묶음은 16.7 ms).
+ */
+const CROWDED_MARKS = 200;
+
+function markEmphasisAttrs(
+  mark: Mark,
+  active: string | null | undefined,
+  emphasis: ChartMarkEmphasis | undefined,
+): ChartFocusAttrs | undefined {
+  const attrs = chartFocusAttrs(stayIds(mark, emphasis), active);
+  if (!attrs || !emphasis) return attrs;
+  const rest = mark.rest ?? emphasis.rest;
+  const dim = attrs["data-chart-dim"] !== undefined;
+  const scale = emphasis.on ? mark.activeScale : undefined;
+  if (!scale && !(dim && rest)) return attrs;
+  return {
+    ...attrs,
+    style: {
+      ...(dim && rest ? { "--chart-rest": emphasis.values[rest] } : {}),
+      // (기준점은 가리키지 않을 때도 둔다 — 돌아올 때 자리가 튀지 않는다.)
+      ...(scale
+        ? {
+            transformBox: "fill-box",
+            transformOrigin: "center",
+            transform:
+              active && !dim ? `scale(${scale[0]}, ${scale[1]})` : "scale(1)",
+          }
+        : {}),
+    } as React.CSSProperties,
+  };
+}
 
 /** 가리킨 대상 (`active` — target id) 이 mark 의 `focus` 목록에 없으면 흐린다. `focus` 가 없으면 표시 없음. */
 export function chartFocusAttrs(
@@ -421,6 +363,7 @@ export function renderText(
       // fontScale 은 부모 svg 의 font-size 기준 배율 — em 이라야 Skia 의
       //   metrics.fontSize 곱과 같은 값이 된다.
       fontSize={mark.fontScale ? `${mark.fontScale}em` : "inherit"}
+      fontWeight={mark.weight}
       // 세어 올리는 숫자 (`TextMark.count`) — 진입 animation 이 이 표시로 찾는다 (`useChartCount`).
       {...(mark.count
         ? {
@@ -912,17 +855,17 @@ export function renderMark(
   active?: string | null,
   /** hover 강조의 밝기 filter id (`ChartBrightenFilter`) — 없으면 강조하지 않는다. */
   brightenFilter?: string,
+  emphasis?: ChartMarkEmphasis,
 ): React.ReactElement | null {
-  const focus =
-    mark.kind === "line" ? undefined : chartFocusAttrs(mark.focus, active);
+  const focus = markEmphasisAttrs(mark, active, emphasis);
   const hot =
-    mark.kind === "text"
+    mark.kind === "text" || emphasis?.on
       ? undefined
       : chartHotAttrs(mark.brighten, active, brightenFilter);
   if (hot && mark.kind !== "text" && mark.kind !== "line" && mark.glow)
     return (
       <g key={key} {...hot}>
-        {renderMark(mark, key, inkOf, active)}
+        {renderMark(mark, key, inkOf, active, undefined, emphasis)}
       </g>
     );
   switch (mark.kind) {
@@ -931,14 +874,7 @@ export function renderMark(
         mark.fillPaint !== undefined
           ? paintVar(mark.fillPaint)
           : seriesVar(mark.seriesIndex);
-      const fillOpacity =
-        // 가리킨 대상이 이 mark 의 focus 목록에 있으면 그때의 불투명도 (sankey 노드 0.9 → 1 — reaviz `SankeyNode`
-        //   `opacity(active)`, 5단계 D5d). Canvas 는 hover 가 없어 쉬는 값.
-        mark.activeFillOpacity !== undefined &&
-        active &&
-        mark.focus?.includes(active)
-          ? mark.activeFillOpacity
-          : mark.fillOpacity;
+      const { fillOpacity } = mark;
       // 빗금 · 번짐 (`withChartEffects`) 도 여기서 — 레이어를 얹은 막대와 내려받은 파일이 이 길로 그린다.
       if (mark.fillGradient || mark.fillPattern || mark.glow)
         return (
@@ -1102,6 +1038,7 @@ export function renderMark(
         );
       return (
         <line
+          {...focus}
           {...hot}
           key={key}
           x1={mark.x1}
@@ -1265,14 +1202,14 @@ export function ChartLegendFocusStyle({
   );
 }
 
-/** 차트 hover 흐리기에서 흐려지고 돌아오는 시간 (reaviz `SankeyNode` · `SankeyLink` 의 100ms ease-in-out). */
-export const CHART_FOCUS_FADE_MS = 100;
+/** 차트 hover 흐리기에서 흐려지고 돌아오는 시간 (참조의 120ms). */
+export const CHART_FOCUS_FADE_MS = 120;
 
 /** 차트 hover 흐리기 규칙 (`data-chart-focus` · `data-chart-dim`) — 흐릴 수 있는 mark 가 있는 차트 안 `<style>`. */
 export function ChartFocusStyle(): React.ReactElement {
   return (
     <style data-chart-focus-style="">
-      {`[data-chart-focus]{transition:opacity ${CHART_FOCUS_FADE_MS}ms ease-in-out}@media (prefers-reduced-motion:reduce){[data-chart-focus]{transition:none}}[data-chart-dim]{opacity:${CHART_LEGEND_DIM_OPACITY}}`}
+      {`[data-chart-focus]{transition:opacity ${CHART_FOCUS_FADE_MS}ms ease-in-out,transform ${CHART_FOCUS_FADE_MS}ms ease-out}@media (prefers-reduced-motion:reduce){[data-chart-focus]{transition:none}}[data-chart-dim]{opacity:var(--chart-rest,${CHART_LEGEND_DIM_OPACITY})}`}
     </style>
   );
 }
@@ -1286,7 +1223,10 @@ export function ChartLegendEcho({
   legend,
   target,
   grouped = false,
+  opacity = CHART_LEGEND_DIM_OPACITY,
 }: {
+  /** 나머지의 불투명도 (`CHART_EMPHASIS`). */
+  opacity?: number;
   /** 그림 상자의 `data-chart-echo`. */
   scope: string;
   legend: LegendScene | null | undefined;
@@ -1312,36 +1252,9 @@ export function ChartLegendEcho({
   ];
   return dimmed.length > 0 ? (
     <style data-chart-legend-echo="">
-      {`${dimmed.join(",")}{opacity:${CHART_LEGEND_DIM_OPACITY}}`}
+      {`${dimmed.join(",")}{opacity:${opacity}}`}
     </style>
   ) : null;
-}
-
-/**
- * radar 의 도형 하나를 가리키면 그 계열만 남기고 조금 키운다 (`hoverStyle: spotlight` — 참조 `radar-hover`). 대상은 범주 (축)
- * 단위라 어느 계열인지는 포인터 밑의 도형이 정한다 — 키보드로는 범주의 모든 계열이 그대로 보인다.
- */
-export function ChartShapeFocus({
-  scope,
-  keys,
-  cx,
-  cy,
-}: {
-  /** 그림 상자의 `data-chart-echo` — 규칙이 다른 차트에 닿지 않게 모든 선택자 앞에 붙는다. */
-  scope: string;
-  keys: readonly number[];
-  cx: number;
-  cy: number;
-}) {
-  const at = `[data-chart-echo="${scope}"]`;
-  const over = (k: number) =>
-    `${at} svg:has(.chart-key-${k} .recharts-polygon:hover)`;
-  const own = keys.map((k) => `${over(k)} .chart-key-${k} .recharts-polygon`);
-  return (
-    <style data-chart-shape-focus="">
-      {`${at} .recharts-polygon{transform-origin:${cx}px ${cy}px}@media (prefers-reduced-motion:no-preference){${at} .recharts-polygon{transition:transform ${CHART_LEGEND_FADE_MS}ms ease-out}}${own.join(",")}{transform:scale(1.04);filter:drop-shadow(0 0 4px var(--chart-axis))}${keys.map((k) => `${over(k)} .chart-key:not(.chart-key-${k}):not(.chart-key *)`).join(",")}{opacity:${CHART_LEGEND_DIM_OPACITY}}`}
-    </style>
-  );
 }
 
 /** 이 차트의 안내문 자리 — 상세 chunk 가 가리킨 값을 같은 자리에 적는다. */
@@ -1373,16 +1286,6 @@ export function ChartHintLine({
     >
       {renderText(mark, "hint")}
     </svg>
-  );
-}
-
-/** 가리킨 칸이 커진다 (`hoverStyle: grow` — calendar · heatmap). 동작 줄이기에서는 바로 바뀐다. */
-export function ChartCellGrow({ scope }: { scope: string }) {
-  const at = `[data-chart-echo="${scope}"] [data-chart-family]`;
-  return (
-    <style data-chart-cell-grow="">
-      {`${at} path{transform-box:fill-box;transform-origin:center}${at} [data-chart-hot]{transform:scale(1.3)}@media (prefers-reduced-motion:no-preference){${at} path{transition:transform ${CHART_LEGEND_FADE_MS}ms ease-out}}`}
-    </style>
   );
 }
 
@@ -1480,6 +1383,7 @@ export function renderChartScene(
   spotlight?: ChartSceneSpotlight,
   /** 가리킨 항목의 무리만 남기는 차트 (`chartGroupFocusOn`) — 범례가 없어도 표식에 번호를 단다. */
   grouped = false,
+  emphasis?: ChartMarkEmphasis,
 ): React.ReactElement[] {
   const nodes: React.ReactElement[] = [];
   const focusKeys = legendFocusKeys(scene.legend);
@@ -1498,8 +1402,51 @@ export function renderChartScene(
       if (node) nodes.push(node);
     });
   });
+  const crowded =
+    emphasis?.on &&
+    !grouped &&
+    !emphasis.stacked &&
+    scene.marks.length > CROWDED_MARKS;
+  /** 지금 모으는 묶음 (`CROWDED_MARKS`) — 흐림이 같은 이어진 표식과, 그 위에 다시 그릴 남는 표식. */
+  let run: {
+    rest: ChartRestKey | undefined;
+    at: number;
+    marks: React.ReactElement[];
+    kept: React.ReactElement[];
+  } | null = null;
+  const closeRun = () => {
+    if (!run) return;
+    nodes.push(
+      <g
+        key={`run-${run.at}`}
+        data-chart-focus=""
+        {...(active ? { "data-chart-dim": "" } : {})}
+        style={
+          run.rest
+            ? ({
+                "--chart-rest": emphasis!.values[run.rest],
+              } as React.CSSProperties)
+            : undefined
+        }
+      >
+        {run.marks}
+      </g>,
+      ...run.kept,
+    );
+    run = null;
+  };
   scene.marks.forEach((mark, i) => {
-    const drawn = renderMark(mark, `mark-${i}`, inkOf, active, brightenFilter);
+    const stay = crowded ? stayIds(mark, emphasis) : undefined;
+    const rest = mark.rest ?? emphasis?.rest;
+    if (run && (!stay || run.rest !== rest)) closeRun();
+    const drawn = renderMark(
+      mark,
+      `mark-${i}`,
+      inkOf,
+      stay ? null : active,
+      brightenFilter,
+      stay ? undefined : emphasis,
+    );
     if (!drawn) return;
     const dim = dimOf?.(i);
     // 흐릴 수 있는 표식은 늘 묶음으로 감싼다 (가리킨 것이 없으면 불투명도 1).
@@ -1521,17 +1468,25 @@ export function renderChartScene(
         drawn
       );
     const k = focus.size > 0 || grouped ? markColorKey(mark) : undefined;
-    nodes.push(
+    const placed =
       k !== undefined &&
-        (grouped || focus.has(k) || mark.legendKey !== undefined) ? (
+      (grouped || focus.has(k) || mark.legendKey !== undefined) ? (
         <g key={`mark-${i}`} className={chartKeyClass(k)}>
           {node}
         </g>
       ) : (
         node
-      ),
-    );
+      );
+    if (!stay) {
+      nodes.push(placed);
+      return;
+    }
+    run ??= { rest, at: i, marks: [], kept: [] };
+    run.marks.push(placed);
+    if (active && stay.includes(active))
+      run.kept.push(React.cloneElement(placed, { key: `kept-${i}` }));
   });
+  closeRun();
   // (key 는 축의 자리로 — 보조 축 · 레이어의 둘째 값 축은 주 축과 같은 종류 (`x` · `y`) 라 종류로 만들면 겹친다.)
   scene.axes.forEach((axis, ai) => {
     if (axis.line) {

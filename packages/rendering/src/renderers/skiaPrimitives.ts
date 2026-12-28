@@ -3386,6 +3386,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({
       y: mark.y,
       text: mark.text,
       fontSize: markFontSize,
+      ...(mark.weight ? { fontWeight: mark.weight } : {}),
       fontFamily: (style?.fontFamily as string) || fontFamily.sans,
       // 값 레이블·범례는 본문 전경색, tick/empty 는 축 보조색 (DOM ROLE_FILL 동형).
       fill:

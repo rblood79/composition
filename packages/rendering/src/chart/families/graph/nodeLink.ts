@@ -5,7 +5,7 @@
  * - 자리는 `force.ts` (행으로 캐시), 방문자가 옮긴 노드 (`visit.nodes`) 는 그 비율의 자리. 연결 · 대상 · 이름은 그 뒤에 푼다.
  * - 대상 = 노드와 연결. 둘은 key 의 뜻이 달라 제 선택 key 를 싣는다 (`["node", key]` · 행 key).
  */
-import { circlePath } from "../../marks/dots";
+import { circleBox, circlePath, circleShape } from "../../marks/dots";
 import { fittedSizeRange } from "../../marks/sizeRange";
 import { approxTextWidth, r2 } from "../../scales";
 import { chartRowKeys, chartSelecting } from "../../selection";
@@ -37,7 +37,6 @@ import {
   BoxField,
   crosses,
   cubicPoints,
-  dotBox,
   linePath,
   pointsBox,
   textBox,
@@ -47,7 +46,9 @@ import { forceLayout } from "./force";
 
 /** 원의 반지름 [작은, 큰] px. */
 const NODE_SIZE = [4, 12];
-const LINK_WIDTH = { min: 1, max: 4, plain: 1.5 };
+/** 가장 가는 · 굵은 연결선과 가중치 없는 연결선 · 노드의 바탕색 테두리 (참조 `network-default`). */
+const LINK_WIDTH = { min: 1.5, max: 3.25, plain: 1.5 };
+const NODE_BORDER = 1.5;
 const LINK_OPACITY = 32;
 /** 그리는 상한 — 넘으면 가중치 합이 큰 노드와 그 사이의 연결만. */
 const MAX_NODES = 400;
@@ -327,7 +328,7 @@ function nodeNames(
   const taken = new BoxField();
   for (const n of net.nodes) {
     const [x, y] = at.get(n)!;
-    taken.add(dotBox(x, y, radius(n) + 1));
+    taken.add(circleBox(x, y, radius(n) + 1));
   }
   for (const n of [...net.nodes].sort(heavierFirst)) {
     const [x, y] = at.get(n)!;
@@ -381,6 +382,7 @@ function nodeNames(
       anchor: best.anchor,
       baseline: "middle",
       role: "value",
+      weight: 500,
     });
   }
   return { texts, gaps };
@@ -474,13 +476,14 @@ export const nodeLinkScene = (given: CategoryContext) => {
     ];
     marks.push({
       kind: "path",
-      d: circlePath(x, y, r),
-      bbox: dotBox(x, y, r),
+      ...circleShape(x, y, r),
       focus,
       ...markSelectTargets(props, [id]),
       ...(legend ? { legendKey: gi } : {}),
       ...(color === null ? { fillPaint: NEUTRAL } : { fillSeries: color }),
       fillOpacity: 1,
+      strokePaint: "surface",
+      strokeWidth: NODE_BORDER,
     });
     const text = texts.get(n);
     if (text)

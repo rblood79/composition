@@ -131,24 +131,26 @@ async function inCellContrasts(
       .backgroundColor;
   const out: string[] = [];
   for (const t of Array.from(g.querySelectorAll<SVGTextElement>("text"))) {
+    // (머리줄의 값은 축 글자처럼 테마의 옅은 색이다 — 작성한 바탕은 읽지 않는다.)
+    if (boxed && t.getAttribute("text-anchor") === "end") continue;
     const box = t.getBoundingClientRect();
     const point = new DOMPoint(
       box.left + box.width / 2,
       box.top + box.height / 2,
     );
     // 글자 가운데 점을 덮는 칸 (svg 좌표 — 원형 조각은 경로 안 판정).
-    const cell = cells
-      .filter((c) => {
-        if (c instanceof SVGGeometryElement) {
-          const m = c.getScreenCTM()!.inverse();
-          return c.isPointInFill(point.matrixTransform(m));
-        }
-        return false;
-      })
-      .pop();
-    if (!cell) continue;
-    const fill = getComputedStyle(cell).fill;
-    if (Number(getComputedStyle(cell).fillOpacity) < 1) continue;
+    // 옅은 칸 (treemap 의 묶음 상자 · 칸, sunburst 의 바깥 고리) 은 아래부터 차례로 겹친 화면 색으로 잰다.
+    const layers = cells.filter(
+      (c) =>
+        c instanceof SVGGeometryElement &&
+        c.isPointInFill(point.matrixTransform(c.getScreenCTM()!.inverse())),
+    );
+    if (layers.length === 0) continue;
+    const fill = layers.reduce((below, c) => {
+      const { fill, fillOpacity } = getComputedStyle(c);
+      const [top, bottom] = [rgbOf(fill, below), rgbOf(below, under)];
+      return `rgb(${top.map((v, i) => Math.round(v * Number(fillOpacity) + bottom[i]! * (1 - Number(fillOpacity)))).join(", ")})`;
+    }, under);
     out.push(
       `${t.textContent} [${getComputedStyle(t).fill} on ${fill}] ${contrast(getComputedStyle(t).fill, fill, under).toFixed(2)}`,
     );

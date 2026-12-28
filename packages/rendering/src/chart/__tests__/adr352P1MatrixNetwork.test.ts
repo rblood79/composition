@@ -382,8 +382,8 @@ describe("candlestick", () => {
     expect(up).toHaveLength(3);
     expect(up[0]).toMatchObject({
       fillPattern: "stripes",
-      fillPaint: "accent",
-      strokePaint: "accent",
+      fillPaint: "positive",
+      strokePaint: "positive",
     });
     const wick = paths(s).find(
       (m) => m.brighten?.[0] === "candle-0" && !m.fillPaint,
@@ -473,8 +473,8 @@ describe("sunburst · treemap", () => {
       } as Partial<ChartProps>,
       rows,
     );
-    const [x, y] = rects(s);
-    expect([x.seriesIndex, y.seriesIndex]).toEqual([4, 4]);
+    const [x, y] = paths(s).filter((m) => m.brighten);
+    expect([x.fillSeries, y.fillSeries]).toEqual([4, 4]);
     expect(y.fillGradient!.stops).toMatchObject([
       { series: 4, opacity: 0.35 },
       { series: 2, opacity: 0.35 },
@@ -517,7 +517,7 @@ describe("sunburst · treemap", () => {
     const treemap = (tileLayout?: ChartProps["tileLayout"]) =>
       sceneOf({ ...base("treemap"), tileLayout }, rows);
     expect(treemap("squarify")).toEqual(treemap());
-    expect(rects(treemap("slice"))).toHaveLength(4);
+    expect(paths(treemap("slice")).filter((m) => m.brighten)).toHaveLength(4);
     inside(treemap("binary"), 640, 340);
   });
 });

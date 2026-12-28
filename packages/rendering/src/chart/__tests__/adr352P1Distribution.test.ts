@@ -113,9 +113,9 @@ describe("새 키를 적지 않은 차트는 그대로", () => {
     );
   });
 
-  it("box · beeswarm — `series` 열이 있어도 `color` 를 적지 않으면 팔레트 색이 없다", () => {
+  it("box · beeswarm — `series` 열이 있어도 `color` 를 적지 않으면 한 색이다", () => {
     for (const chartType of ["box", "beeswarm"] as const)
-      expect(fillsOf(paths(draw({ chartType })))).toEqual([]);
+      expect([...new Set(fillsOf(paths(draw({ chartType }))))]).toEqual([0]);
   });
 });
 
@@ -148,9 +148,11 @@ describe("box — 방향", () => {
 
   it("가로 상자의 폭은 세로 상자와 같은 사분위 값이다", () => {
     const horizontal = draw({ chartType: "box", orientation: "horizontal" });
-    const box = paths(horizontal, "group-0")[0]!;
+    const box = paths(horizontal, "group-0").find(
+      (m) => m.fillSeries !== undefined,
+    )!;
     const median = horizontal.marks.filter(
-      (m) => m.kind === "line" && m.width === 2.2,
+      (m) => m.kind === "line" && m.paint === "surface",
     );
     expect(median).toHaveLength(3);
     for (const m of median) if (m.kind === "line") expect(m.x1).toBe(m.x2);
@@ -181,7 +183,7 @@ describe("box — 묶음", () => {
       const scene = draw({ chartType: "box", shape, color: "device" });
       for (const k of REGIONS.keys()) {
         const own = paths(scene, `group-${k}`).filter(
-          (m) => m.fillSeries !== undefined,
+          (m) => m.fillSeries !== undefined && m.fillOpacity === 1,
         );
         expect(fillsOf(own)).toEqual([0, 1]);
         expect(own[0]!.bbox.x + own[0]!.bbox.w).toBeLessThan(own[1]!.bbox.x);
@@ -213,9 +215,9 @@ describe("box — 묶음", () => {
 
   it("수염 · 끝선 · 이상값도 묶음 색이다", () => {
     const scene = draw({ chartType: "box", color: "device" });
-    const strokes = paths(scene, "group-0")
-      .filter((m) => m.strokeWidth === 1.4)
-      .map((m) => m.strokeSeries);
+    const strokes = paths(scene, "group-0").flatMap(
+      (m) => m.strokeSeries ?? [],
+    );
     expect(strokes).toEqual([0, 0, 0, 0, 1, 1, 1, 1]);
     expect(
       paths(scene).some((m) => m.strokePaint !== undefined || m.fillPaint),
@@ -272,7 +274,7 @@ describe("box — 묶음", () => {
     expect(scene.legend!.items.map((i) => i.label)).toEqual(DEVICES);
     // 상자 (칠 위 대비색) 도 자기 묶음을 안다.
     expect(
-      paths(scene, "group-0").filter((m) => m.fillPaint === "on-fill")[1]!
+      paths(scene, "group-0").filter((m) => m.fillPaint === "surface")[1]!
         .colorKey,
     ).toBe(1);
   });
@@ -308,7 +310,7 @@ it("왼쪽 범례에서도 이름이 줄지 않는다", () => {
     });
     expect(
       scene.marks.flatMap((m) =>
-        m.kind === "text" && m.role === "legend" ? [m.text] : [],
+        m.kind === "text" && m.role === "tick" ? [m.text] : [],
       ),
     ).toEqual(REGIONS);
   }
@@ -336,7 +338,9 @@ it("Canvas — 새 키가 scene 까지 닿고 묶음 색 선도 크기가 있는
     chartType: "box",
     color: "device",
     orientation: "horizontal",
-  }).filter((s) => s.type === "path" && s.strokeWidth === 1.4);
+  }).filter(
+    (s) => s.type === "path" && [1.5, 2].includes(Number(s.strokeWidth)),
+  );
   expect(segments).toHaveLength(24);
   for (const s of segments) {
     expect(Number(s.width)).toBeGreaterThan(0);
@@ -578,7 +582,7 @@ describe("ridgeline — 행마다의 색", () => {
       chartType: "ridgeline",
       ...looks("Asia", { colorToken: "--chart-series-3", pattern: "dots" }),
     });
-    expect(swatches(scene)).toEqual(["neutral", "neutral", 2]);
+    expect(swatches(scene)).toEqual([0, 0, 2]);
     expect(
       paths(scene)
         .map((m) => m.fillPattern)

@@ -4,14 +4,18 @@
  * 기준값을 넘는 구간 강조 · 사전 집계 행 (구간 시작 · 끝 · 개수) · 모양 bar / dots / step · log 구간 ·
  * 밀도 곡선. 배치 비율은 ztd 값, 글자 크기만 rule metric.
  *
+ * 색 (참조 `histogram` 실측 2026-12-28): 고른 강조가 없으면 모두 계열 색 한 가지 — 명암 · 회색이 없다. 기준값을 정한
+ * 차트는 넘는 쪽만 accent.
+ *
  * 편차: ztd 의 기준선 `side` (below) · 이름은 받지 않는다 — 기준값을 넘는 쪽이 나쁜 쪽이다 (`threshold`
  * 숫자 하나, pareto 의 같은 prop). 분위 · 기준 이름표의 바탕 (panel 색) 은 그리지 않는다.
  */
 import { CHART_OTHERS_COLOR_INDEX } from "../../budget";
+import { chartEmphasisOn } from "../../hoverKinds";
 import { chartItemLooks, withItemLook } from "../../marks/itemLook";
 import { chartActiveForm } from "../../roles";
 import { highlightIndex, highlightSet } from "../../highlight";
-import { circlePath } from "../../marks/dots";
+import { circleShape } from "../../marks/dots";
 import { approxTextWidth, formatTick, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
@@ -29,7 +33,6 @@ import {
   requireField,
 } from "../fields";
 import { fitDomain, ticksFor } from "../niceScale";
-import { areaFillGradient } from "../../marks/area";
 import { roundRectPath, thinCentered } from "../shapes";
 import {
   binCounts,
@@ -54,9 +57,7 @@ import {
 } from "../category/common";
 import {
   chartSeriesLookup,
-  chartSeriesFill,
   chartSeriesItems,
-  chartSeriesStroke,
   chartSeriesSwatch,
   type ChartSeriesItem,
 } from "../../seriesItems";
@@ -98,6 +99,9 @@ export interface HistogramModel {
 }
 
 const DEFAULT_MARKS = [50, 95];
+/** 겹친 두 묶음의 막대 불투명도 · 계단 윤곽의 두께 (참조 `histogram-overlay` 실측 · 선 2). */
+const OVERLAY_OPACITY = 0.55;
+const STEP_WIDTH = 2;
 const sum = (values: readonly number[]) => values.reduce((a, v) => a + v, 0);
 
 /** 분위 (0~100). 원시 표본은 `percentile`, 사전 집계는 구간 안을 선형 (log 면 로그) 으로 나눠 어림. */
@@ -476,16 +480,13 @@ export function histogramScene(given: CategoryContext) {
       });
   }
 
-  // 강조: 그룹이 있으면 첫 그룹 (윤곽), 없으면 기준을 넘은 구간 · 기준이 없으면 가장 높은 구간.
-  //   ADR-306 Phase 6 — `highlight` 가 그룹 (이름 · 표본 수, ztd 기본 first) 이나 구간 (구간 글자 · 개수,
-  //   ztd 기본 max) 을 고른다. 기준 (`threshold`) 이 있으면 구간 강조는 기준이 정한다 (ztd 와 같다).
+  // ADR-306 Phase 6 — `highlight` 가 그룹 (이름 · 표본 수) 이나 구간 (구간 글자 · 개수) 을 고른다. 적지 않으면 강조가 없다.
   const hiGroup = grouped
     ? highlightIndex(
         props.highlight,
         samples.map((s) => s.name),
         samples.map((s) => s.n),
-        // (쌓으면 묶음마다 팔레트 색 — 적은 강조만.)
-        stacked ? -1 : 0,
+        -1,
       )
     : -1;
   const counts0 = bins.map((b) => b.counts[0]);
@@ -503,20 +504,22 @@ export function histogramScene(given: CategoryContext) {
         counts0,
       )
     : null;
-  const hiBins = picked ?? new Set<number>();
-  if (!picked && !grouped && th === null && maxCount > 0)
-    hiBins.add(counts0.indexOf(maxCount));
-  const fillK = grouped && hiGroup === 0 ? 1 : 0;
-  const lineK = grouped ? 1 - fillK : 0;
-  const paintOf = (k: number) =>
-    k === hiGroup ? ("accent" as const) : ("neutral" as const);
-  /** 쌓은 묶음의 색 — 적은 강조 밖이면 중립 (무늬도 없다). */
+  /** 겹친 묶음 — 둘 다 옅은 막대다. 하나를 고르면 고른 묶음은 윤곽, 나머지는 채움. */
+  const overlay = grouped && !stacked && hiGroup < 0;
+  const fillK = hiGroup === 0 ? 1 : 0;
+  const lineK = 1 - fillK;
+  /** 강조 밖의 쌓은 묶음 — 중립이고 무늬도 없다. */
   const off = (k: number) => stacked && hiGroup >= 0 && k !== hiGroup;
-  const stackTone = (k: number): Tone => ({
-    series: off(k)
-      ? CHART_OTHERS_COLOR_INDEX
-      : (groupItem(k)?.seriesIndex ?? k),
-  });
+  const groupTone = (k: number): Tone =>
+    stacked || overlay
+      ? {
+          series: off(k)
+            ? CHART_OTHERS_COLOR_INDEX
+            : (groupItem(k)?.seriesIndex ?? k),
+        }
+      : chartSeriesSwatch(groupItem(k), k === hiGroup ? "accent" : "neutral");
+  const plain: Tone = picked?.size ? { paint: "neutral" } : { series: 0 };
+  const binTone = (hot: boolean): Tone => (hot ? { paint: "accent" } : plain);
   const lookOf = (k: number) =>
     off(k) ? undefined : looks.get(groupItem(k)?.id ?? "");
   // 묶음의 이름 — 채운 막대와 윤곽선이 어느 쪽인지 정지 화면에서 읽힌다 (ADR-352 Phase 7).
@@ -524,13 +527,13 @@ export function histogramScene(given: CategoryContext) {
     given,
     grouped
       ? samples.map((s, k) => {
-          const item = groupItem(k);
+          const tone = groupTone(k);
           return {
             label: lookup.nameOf(s.name),
-            seriesIndex: item?.seriesIndex ?? k,
+            seriesIndex: groupItem(k)?.seriesIndex ?? k,
             amount: s.n,
             focusKey: k,
-            ...(stacked || item?.colored ? {} : { fillPaint: paintOf(k) }),
+            ...("paint" in tone ? { fillPaint: tone.paint } : {}),
           };
         })
       : [],
@@ -569,7 +572,7 @@ export function histogramScene(given: CategoryContext) {
         at: X(m.v),
         text: `p${m.p} ${fx(m.v)}`,
         dash: dashOf(m.p),
-        accent: grouped && !stacked,
+        accent: hiGroup >= 0 && !stacked,
       })),
     ...(th !== null && inDomain(th)
       ? [
@@ -595,7 +598,7 @@ export function histogramScene(given: CategoryContext) {
     head +
     row * (tagH + 3) -
     (side === "top" ? (tagH - fontSize) / 2 : 0);
-  const top = tagY(tagRows) + (tagRows ? 4 : fontSize * 0.5);
+  const top = tagRows ? tagY(tagRows) + 4 : outer.y + head + fontSize * 0.5;
   if (base - top < 8) return sceneOf(ctx, { marks: [] });
 
   const minPx = Math.min(...bins.map((b) => X(b.x1) - X(b.x0)));
@@ -617,133 +620,96 @@ export function histogramScene(given: CategoryContext) {
   const tpx = th !== null && inDomain(th) ? X(th) : null;
   const ex = [X(bins[0].x0), ...bins.map((b) => X(b.x1))];
   const isHot = (i: number) =>
-    hiBins.has(i) ||
-    (!picked && th !== null && pastShare(bins[i], th, log) >= 0.5);
+    picked
+      ? picked.has(i)
+      : !grouped && th !== null && pastShare(bins[i], th, log) >= 0.5;
 
   const marks: Mark[] = [];
   const axes: AxisScene[] = [];
   if (!dots)
     axes.push(valueAxisY(ctx, dom, yTicks, yv, xl - 2, xr, formatTick));
 
-  // 막대 (step 이 아니면) — 그룹이 있으면 채움 그룹 하나, 없으면 기준이 걸친 구간을 두 색으로.
+  // 막대 (step 이 아니면) — 기준이 걸친 구간은 두 색으로.
   // 3단계 D3c — 공용 Bar 옵션 (`familyBarStyle` — 모서리 · 최소 길이 · 빗금 · 번짐 · 배경 막대). 구간은 값 축 위에 붙어
   //   있어 범주 틈 (`barPadding`) 은 읽지 않는다.
   const barStyle = familyBarStyle(props, ctx.metrics);
-  if (stacked)
-    bins.forEach((b, i) => {
-      const xa = X(b.x0) + 0.5;
-      const w = X(b.x1) - 0.5 - xa;
-      if (w <= 0) return;
-      const { corners: c } = barStyle;
-      const round = typeof c === "number" ? { tl: c, tr: c, br: c, bl: c } : c;
-      const filled = b.counts.flatMap((cnt, k) => (cnt > 0 ? [k] : []));
-      let total = 0;
-      let foot = base;
-      for (const k of filled) {
-        total += b.counts[k];
-        const at = y(total);
-        const bbox = { x: r2(xa), y: r2(at), w: r2(w), h: r2(foot - at) };
-        const tone = stackTone(k);
-        marks.push(
-          withItemLook<PathMark>(
-            {
-              kind: "path",
-              brighten: [`bin-${i}`],
-              // 바깥 모서리만 둥글다 — 묶음이 맞닿는 변은 곧다.
-              d: roundRectPath(xa, at, w, foot - at, {
-                ...(k === filled.at(-1) ? { tl: round.tl, tr: round.tr } : {}),
-                ...(k === filled[0] ? { bl: round.bl, br: round.br } : {}),
-              }),
-              bbox,
-              ...barStyle.effects,
-              ...keyed(k),
-              ...toneFill(tone),
-              fillOpacity: 1,
-            },
-            lookOf(k),
-            toneColor(tone),
-            [bbox.x, r2(foot)],
-            [bbox.x, bbox.y],
-          ),
-        );
-        foot = at;
-      }
-    });
-  else if (!step && !dots)
+  const { corners } = barStyle;
+  const round =
+    typeof corners === "number"
+      ? { tl: corners, tr: corners, br: corners, bl: corners }
+      : corners;
+  const bar = (
+    i: number,
+    k: number,
+    x: number,
+    w: number,
+    at: number,
+    foot: number,
+    radius: typeof corners,
+    tone: Tone,
+  ) => {
+    const bbox = { x: r2(x), y: r2(at), w: r2(w), h: r2(foot - at) };
+    marks.push(
+      withItemLook<PathMark>(
+        {
+          kind: "path",
+          brighten: [`bin-${i}`],
+          d: roundRectPath(x, at, w, foot - at, radius),
+          bbox,
+          ...barStyle.effects,
+          ...keyed(k),
+          ...toneFill(tone),
+          fillOpacity: overlay ? OVERLAY_OPACITY : 1,
+        },
+        lookOf(k),
+        toneColor(tone),
+        [bbox.x, r2(foot)],
+        [bbox.x, bbox.y],
+      ),
+    );
+  };
+  if (!step && !dots)
     bins.forEach((b, i) => {
       const xa = X(b.x0) + 0.5;
       const xb = X(b.x1) - 0.5;
       const w = xb - xa;
-      const cnt = b.counts[fillK];
-      // 0 개 구간도 최소 길이가 있으면 그린다 (시리즈 막대의 값 0 과 같다 — Recharts `minPointSize`).
-      if (w <= 0 || (cnt <= 0 && !(barStyle.minHeight > 0))) return;
-      let at = yTop(cnt, y(cnt));
-      if (!(base - at >= barStyle.minHeight)) at = base - barStyle.minHeight;
-      // 모서리 0 — reaviz `Bar` `rx` 0 (2026-12-01 기본값 맞추기, 그전 2). 구간 사이 1px 은 reaviz 와 같다.
-      const r = barStyle.corners;
-      // 기준값에서 나뉜 두 조각은 바깥쪽 모서리만 둥글다.
-      const side = typeof r === "number" ? { tl: r, tr: r, br: r, bl: r } : r;
-      const sh = th !== null && !grouped && !picked ? pastShare(b, th, log) : 0;
-      const bbox = (x: number, ww: number) => ({
-        x: r2(x),
-        y: r2(at),
-        w: r2(ww),
-        h: r2(base - at),
-      });
-      // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30). 기준값에서 나뉜
-      //   두 조각도 같은 세로 gradient 라 한 막대로 보인다.
-      const gradient = (x: number, ww: number) => ({
-        fillGradient: areaFillGradient(bbox(x, ww), "vertical", base),
-      });
-      if (sh <= 0 || sh >= 1 || tpx === null) {
-        const paint = sh >= 1 || hiBins.has(i) ? "accent" : "neutral";
-        marks.push(
-          withItemLook<PathMark>(
-            {
-              kind: "path",
-              brighten: [`bin-${i}`],
-              d: roundRectPath(xa, at, w, base - at, r),
-              bbox: bbox(xa, w),
-              ...gradient(xa, w),
-              ...barStyle.effects,
-              ...keyed(fillK),
-              ...chartSeriesFill(groupItem(fillK), paint),
-            },
-            lookOf(fillK),
-            toneColor(chartSeriesSwatch(groupItem(fillK), paint)),
-            [r2(xa), r2(base)],
-            [r2(xa), r2(at)],
-          ),
-        );
+      if (w <= 0) return;
+      if (stacked) {
+        const filled = b.counts.flatMap((cnt, k) => (cnt > 0 ? [k] : []));
+        let total = 0;
+        let foot = base;
+        for (const k of filled) {
+          total += b.counts[k];
+          const at = y(total);
+          // 바깥 모서리만 둥글다 — 묶음이 맞닿는 변은 곧다.
+          const radius = {
+            ...(k === filled.at(-1) ? { tl: round.tl, tr: round.tr } : {}),
+            ...(k === filled[0] ? { bl: round.bl, br: round.br } : {}),
+          };
+          bar(i, k, xa, w, at, foot, radius, groupTone(k));
+          foot = at;
+        }
         return;
       }
-      const cut = Math.max(xa, Math.min(xb, tpx));
-      marks.push(
-        {
-          kind: "path",
-          brighten: [`bin-${i}`],
-          d: roundRectPath(xa, at, cut - xa, base - at, {
-            tl: side.tl,
-            bl: side.bl,
-          }),
-          bbox: bbox(xa, cut - xa),
-          ...gradient(xa, cut - xa),
-          ...barStyle.effects,
-          fillPaint: "neutral",
-        },
-        {
-          kind: "path",
-          brighten: [`bin-${i}`],
-          d: roundRectPath(cut, at, xb - cut, base - at, {
-            tr: side.tr,
-            br: side.br,
-          }),
-          bbox: bbox(cut, xb - cut),
-          ...gradient(cut, xb - cut),
-          ...barStyle.effects,
-          fillPaint: "accent",
-        },
-      );
+      for (const k of overlay ? samples.keys() : [fillK]) {
+        const cnt = b.counts[k];
+        // 0 개 구간도 최소 길이가 있으면 그린다 (시리즈 막대의 값 0 과 같다 — Recharts `minPointSize`).
+        if (cnt <= 0 && !(barStyle.minHeight > 0)) continue;
+        let at = yTop(cnt, y(cnt));
+        if (!(base - at >= barStyle.minHeight)) at = base - barStyle.minHeight;
+        const sh =
+          th !== null && !grouped && !picked ? pastShare(b, th, log) : 0;
+        if (sh <= 0 || sh >= 1 || tpx === null) {
+          const tone = grouped ? groupTone(k) : binTone(sh >= 1 || isHot(i));
+          bar(i, k, xa, w, at, base, corners, tone);
+          continue;
+        }
+        // 기준값에서 나뉜 두 조각은 바깥쪽 모서리만 둥글다.
+        const cut = Math.max(xa, Math.min(xb, tpx));
+        const { tl, bl, tr, br } = round;
+        bar(i, k, xa, cut - xa, at, base, { tl, bl }, binTone(false));
+        bar(i, k, cut, xb - cut, at, base, { tr, br }, binTone(true));
+      }
     });
 
   // 점 기둥 — 채운 점 floor(개수 / N) 개 + 나머지가 있으면 빈 원 하나.
@@ -753,20 +719,15 @@ export function histogramScene(given: CategoryContext) {
       const full = Math.floor(cnt / unit);
       const ring = cnt % unit > 0;
       const cx = r2((X(b.x0) + X(b.x1)) / 2);
-      const paint = isHot(i) ? "accent" : "neutral";
+      const tone = binTone(isHot(i));
       for (let j = 0; j < full; j++) {
         const cy = base - pitch * (j + 0.5);
         marks.push({
           kind: "path",
           brighten: [`bin-${i}`],
-          d: circlePath(cx, cy, rad),
-          bbox: {
-            x: r2(cx - rad),
-            y: r2(cy - rad),
-            w: r2(rad * 2),
-            h: r2(rad * 2),
-          },
-          fillPaint: paint,
+          ...circleShape(cx, cy, rad),
+          ...toneFill(tone),
+          fillOpacity: 1,
         });
       }
       if (ring) {
@@ -775,60 +736,49 @@ export function histogramScene(given: CategoryContext) {
         marks.push({
           kind: "path",
           brighten: [`bin-${i}`],
-          d: circlePath(cx, cy, rr),
-          bbox: {
-            x: r2(cx - rr),
-            y: r2(cy - rr),
-            w: r2(rr * 2),
-            h: r2(rr * 2),
-          },
-          strokePaint: paint,
+          ...circleShape(cx, cy, rr),
+          ...toneStroke(tone),
           strokeWidth: 1.3,
         });
       }
     });
 
-  // 윤곽 — 그룹의 선 그룹 (step 이면 둘 다) · 하나뿐이면 강조 구간 (또는 기준을 넘은 쪽) 만 accent 로 덧그린다.
-  const outlines = grouped
-    ? step
-      ? [fillK, lineK]
-      : stacked
-        ? []
-        : [lineK]
-    : step
-      ? [0]
+  // 윤곽 — step 은 묶음마다, 막대는 고른 묶음만. 강조한 구간 (또는 기준을 넘은 쪽) 은 accent 로 덧긋는다.
+  const outlines = step
+    ? samples.map((_, k) => k)
+    : hiGroup >= 0 && !stacked
+      ? [lineK]
       : [];
   const bounds = { x: r2(xl), y: r2(top), w: r2(xr - xl), h: r2(base - top) };
-  for (const k of outlines) {
-    const tops = bins.map((b) => yTop(b.counts[k], y(b.counts[k])));
-    const strong = grouped && k === lineK;
-    marks.push({
-      kind: "path",
-      d: stepPath(ex, tops, base),
-      bbox: bounds,
-      ...keyed(k),
-      ...(strong
-        ? chartSeriesStroke(groupItem(k), "accent")
-        : { role: "axis" as const }),
-      strokeWidth: strong ? 2 : 1.6,
-    });
-    if (!grouped) {
-      const ranges: [number, number][] =
-        th !== null
-          ? tpx === null
-            ? []
-            : [[tpx, Infinity]]
-          : runs(hiBins, n).map(([a, z]) => [ex[a], ex[z + 1]]);
-      for (const [a, z] of ranges)
-        marks.push({
-          kind: "path",
-          d: stepPath(ex, tops, base, a, z),
-          bbox: bounds,
-          strokePaint: "accent",
-          strokeWidth: 2,
-        });
-    }
-  }
+  const emphasis = chartEmphasisOn(props);
+  const tops = outlines.map((k) =>
+    bins.map((b) => yTop(b.counts[k], y(b.counts[k]))),
+  );
+  const outline = (
+    k: number,
+    tone: Tone,
+    a?: number,
+    z?: number,
+  ): PathMark => ({
+    kind: "path",
+    d: stepPath(ex, tops[outlines.indexOf(k)], base, a, z),
+    bbox: bounds,
+    ...keyed(k),
+    ...toneStroke(tone),
+    strokeWidth: STEP_WIDTH,
+  });
+  const contours = outlines.map((k) =>
+    outline(k, grouped ? groupTone(k) : plain),
+  );
+  if (step && !grouped)
+    for (const [a, z] of picked
+      ? runs(picked, n).map(([a, z]) => [ex[a], ex[z + 1]])
+      : tpx === null
+        ? []
+        : [[tpx, Infinity]])
+      contours.push(outline(0, binTone(true), a, z));
+  // (윤곽 하나가 모든 구간을 지난다 — 강조는 전체를 흐리고 가리킨 구간의 토막을 다시 긋는다.)
+  marks.push(...contours.map((m) => (emphasis ? { ...m, stay: [] } : m)));
 
   // 밀도 곡선.
   density?.curves.forEach((cv, k) => {
@@ -841,13 +791,7 @@ export function histogramScene(given: CategoryContext) {
       bbox: bounds,
       strokeWidth: 1.6,
       ...(grouped ? keyed(k) : {}),
-      ...(stacked
-        ? toneStroke(stackTone(k))
-        : groupItem(k)?.colored
-          ? chartSeriesStroke(groupItem(k), "accent")
-          : grouped && k === hiGroup
-            ? { strokePaint: "accent" as const }
-            : { role: "axis" as const }),
+      ...(grouped ? toneStroke(groupTone(k)) : { role: "axis" as const }),
     };
     marks.push(path);
   });
@@ -973,6 +917,18 @@ export function histogramScene(given: CategoryContext) {
         h: r2(base - top),
       },
       rows: b.rows,
+      ...(emphasis && outlines.length > 0
+        ? {
+            lift: outlines.map((k) =>
+              outline(
+                k,
+                grouped ? groupTone(k) : binTone(isHot(i)),
+                ex[i],
+                ex[i + 1],
+              ),
+            ),
+          }
+        : {}),
       // (범례는 묶음 번호로 이어진다 — 색을 바꾼 묶음도 자기 항목이 흐려지지 않게.)
       ...(stacked && legend ? { legendKeys: samples.map((_, k) => k) } : {}),
       // ADR-327 Decision 3 — 계산 표식의 항목 (`!item` — 구간 시작 · 끝 · 개수). 선택을 켠 Chart 만 (HC1).
@@ -992,10 +948,9 @@ export function histogramScene(given: CategoryContext) {
           text: `${b.counts[k]} · ${share(k, b.counts[k])}`,
           ...(stacked
             ? { series: groupItem(k)?.seriesIndex ?? k }
-            : chartSeriesSwatch(
-                groupItem(k),
-                (grouped ? k === hiGroup : isHot(i)) ? "accent" : "neutral",
-              )),
+            : grouped
+              ? groupTone(k)
+              : binTone(isHot(i))),
         },
         ...(stacked
           ? []

@@ -1,8 +1,7 @@
 /** ADR-352 Phase 6 — choropleth 표식의 모양. 핀은 끝이, 나머지는 가운데가 그 지점이다. */
-import { circlePath } from "../../marks/dots";
+import { circleBox, circlePath, circleShape } from "../../marks/dots";
 import { r2 } from "../../scales";
 import type { ChartMarkerShape, Rect } from "../../types";
-import { circleBox } from "./common";
 
 type Shape = Exclude<ChartMarkerShape, "auto">;
 /** `auto` 가 상태마다 차례로 주는 모양. */
@@ -75,6 +74,6 @@ export function shapePath(
       };
     }
     default:
-      return { d: circlePath(x, y, r), bbox: circleBox(x, y, r) };
+      return circleShape(x, y, r);
   }
 }

@@ -145,6 +145,7 @@ export function useLargePointing({
     index: at >= 0 ? at : null,
     target,
     part: pinnedItem < 0 && held?.by === "keys" && target?.parts ? part : null,
+    byKeys: held?.by === "keys",
     at: null,
     pin: {
       target: pinnedItem >= 0 ? target : null,

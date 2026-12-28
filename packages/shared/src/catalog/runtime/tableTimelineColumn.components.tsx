@@ -1,7 +1,7 @@
 import { openGanttDialog } from "./ganttDialogTarget";
 import { SCHEDULE_WEEK_DAYS } from "./schedulePeriod";
 import { tokenToCSSVar } from "@composition/rendering/renderers/utils/tokenResolver";
-import { ganttBarColor, GANTT_BAR_OPACITY } from "../rule/ganttBarColors";
+import { ganttBarColorOf, GANTT_BAR_OPACITY } from "../rule/ganttBarColors";
 import { ganttTimeAxis, timelineDayText } from "./tableTimelineDates";
 import { useScheduleDrag } from "./scheduleDrag";
 import { writeGanttView } from "./ganttViewChange";
@@ -10,6 +10,7 @@ import {
   ganttLabelOutside,
   ganttLaneHeight,
   GANTT_BASELINE,
+  GANTT_GROUP,
   GANTT_LINK,
   GANTT_OFF_DAY,
   ganttTickText,
@@ -50,13 +51,24 @@ import { ganttWords } from "../document/ganttLabels";
 import { useCatalogLocalized } from "./localizedStrings";
 import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
+import { GanttSpotlight, relightGanttCell } from "./ganttSpotlight";
+import {
+  ganttArrowPath,
+  ganttBendPath,
+  type GanttLink,
+} from "./tableTimelineLinks";
 import { useGanttScene } from "./useGanttScene";
+import { createLazyParts } from "../../utils/lazyParts";
 import {
   ganttLineAt,
   ganttOffDayTint,
   ganttTodayFade,
   ganttTrackBackground,
 } from "./ganttTrackBackground";
+
+const GanttBarDetail = createLazyParts(
+  () => import("./ganttBarTooltip.components"),
+).part("GanttBarDetail", ({ bar }: { bar: GanttBar }) => bar.label);
 
 /** The axis's own lines: the theme's thin border width (`catalogGanttLineCss` — the Canvas reads its px). */
 const thin = catalogGanttLineCss();
@@ -180,6 +192,9 @@ export default function TableTimelineColumn({
       writeGanttView(root, runtime, owner, drawn.current, view),
     [root, runtime, owner],
   );
+  useLayoutEffect(() => {
+    if (!header) relightGanttCell(track.current?.parentElement);
+  }, [scene, part, header]);
   const jumpFocus = useRef<string | undefined>(undefined);
   useEffect(() => {
     const key = jumpFocus.current;
@@ -315,6 +330,22 @@ export default function TableTimelineColumn({
           }}
         />
       )}
+      {!header && scene.trackOf.get(part)?.summary && (
+        <span
+          aria-hidden="true"
+          data-gantt-group-band=""
+          style={{
+            position: "absolute",
+            inset: 0,
+            background: `color-mix(in srgb, ${tokenToCSSVar(GANTT_GROUP.band)} ${GANTT_GROUP.bandOpacity * 100}%, transparent)`,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+      {/* (Outside the track: a line goes on through the row line's pixel under the cell.) */}
+      {!header &&
+        !scene.hidden.has("dependencies") &&
+        scene.lines.has(part) && <GanttLinks links={scene.lines.get(part)!} />}
       <span
         ref={track}
         {...(header ? pan.pointerProps : {})}
@@ -408,42 +439,6 @@ export default function TableTimelineColumn({
               </span>
             ) : null,
           )}
-        {!header &&
-          !scene.hidden.has("dependencies") &&
-          (scene.lines.get(part) ?? []).map((line, i) => (
-            <span
-              key={"edge" + i}
-              aria-hidden="true"
-              data-gantt-link={line.violated ? "violated" : "normal"}
-              style={{
-                position: "absolute",
-                pointerEvents: "none",
-                left: percent(line.x),
-                top: percent(line.y),
-                width: line.width ? percent(line.width) : thin,
-                height: line.height ? percent(line.height) : thin,
-                background: line.violated
-                  ? `repeating-linear-gradient(${line.width ? "to right" : "to bottom"}, var(--negative) 0 ${GANTT_LINK.dash}px, transparent ${GANTT_LINK.dash}px ${2 * GANTT_LINK.dash}px)`
-                  : "var(--fg-muted)",
-              }}
-            >
-              {line.arrow && (
-                <span
-                  style={{
-                    position: "absolute",
-                    right: 0,
-                    top: -(GANTT_LINK.arrowHeight - 1) / 2,
-                    width: GANTT_LINK.arrowWidth,
-                    height: GANTT_LINK.arrowHeight,
-                    background: line.violated
-                      ? "var(--negative)"
-                      : "var(--fg-muted)",
-                    clipPath: "polygon(0 0,100% 50%,0 100%)",
-                  }}
-                />
-              )}
-            </span>
-          ))}
         {/* (The body's today line is one, down the whole list — `useGanttBodyLayers`.) */}
         {header && scene.today !== undefined && (
           <>
@@ -652,8 +647,128 @@ export default function TableTimelineColumn({
   );
 }
 
+const linkWidth = "var(--gantt-link)";
+/** From a milestone's moment to its left corner. */
+const diamond = metrics.milestoneBounds / 2;
+/** The dependency lines a row's cell draws — its slice of each, down to the next row's cell. A place on
+ *  the rows' edge (0 · 1) is the middle of the row line's pixel between them. */
+function GanttLinks({ links }: { links: readonly GanttLink[] }) {
+  return (
+    <svg
+      aria-hidden="true"
+      data-gantt-links=""
+      style={
+        {
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          overflow: "visible",
+          clipPath: `inset(0 0 calc(-1 * ${thin}))`,
+          zIndex: 1,
+          pointerEvents: "none",
+          color: tokenToCSSVar(GANTT_LINK.color),
+          "--gantt-link": `calc(${thin} * ${GANTT_LINK.width})`,
+          fill: "none",
+          stroke: "currentColor",
+          strokeWidth: linkWidth,
+          strokeLinejoin: "round",
+        } as CSSProperties
+      }
+    >
+      {links.map(({ from, to, violated, lines, bends, arrow, milestone }) => (
+        <g
+          key={from + "→" + to}
+          data-gantt-link={violated ? "violated" : "normal"}
+          data-gantt-from={from}
+          data-gantt-to={to}
+          style={violated ? { color: "var(--negative)" } : undefined}
+        >
+          {lines.map((line, i) =>
+            violated ? (
+              <line
+                key={i}
+                x1={percent(line.from.x)}
+                y1={percent(line.from.y)}
+                x2={percent(line.to.x)}
+                y2={percent(line.to.y)}
+                strokeDasharray={`${GANTT_LINK.dash} ${GANTT_LINK.dash}`}
+                style={
+                  line.from.y === line.to.y
+                    ? { transform: `translateY(${edge(line.to.y)})` }
+                    : undefined
+                }
+              />
+            ) : (
+              <rect
+                key={i}
+                style={linkLineStyle(
+                  line,
+                  milestone && i === lines.length - 1 ? diamond : 0,
+                )}
+              />
+            ),
+          )}
+          {bends.map((bend, i) => (
+            <LinkPart
+              key={i}
+              at={bend}
+              d={ganttBendPath(bend, GANTT_LINK.radius)}
+            />
+          ))}
+          {arrow && (
+            <LinkPart
+              at={arrow}
+              d={ganttArrowPath(GANTT_LINK.arrow, milestone ? -diamond : 0)}
+            />
+          )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** A px shape at a place in fractions of the cell. */
+function LinkPart({ at, d }: { at: { x: number; y: number }; d: string }) {
+  return (
+    <svg x={percent(at.x)} y={percent(at.y)} style={{ overflow: "visible" }}>
+      <path
+        d={d}
+        strokeLinecap="round"
+        style={{ transform: `translateY(${edge(at.y)})` }}
+      />
+    </svg>
+  );
+}
+
+const edge = (y: number) =>
+  y === 0 ? `calc(${thin} / -2)` : y === 1 ? `calc(${thin} / 2)` : "0px";
+
+/** A straight piece as a filled box — only a CSS length takes the elbow's px off a fraction. */
+function linkLineStyle(
+  { from, to, cut }: GanttLink["lines"][number],
+  short: number,
+) {
+  const flat = from.y === to.y;
+  const r = GANTT_LINK.radius;
+  const start = `${percent(flat ? from.x : from.y)} + ${flat ? "0px" : edge(from.y)} + ${cut[0] ? r : 0}px`;
+  const end = `${percent(flat ? to.x : to.y)} + ${flat ? "0px" : edge(to.y)} - ${cut[1] ? r : short}px`;
+  // (A line that goes on into the next row crosses the whole pixel.)
+  const on = !flat && !cut[1] ? edge(to.y) : "0px";
+  const place = `calc(${start})`,
+    length = `calc(${end} + ${on} - (${start}))`;
+  const across = `calc(${percent(flat ? from.y : from.x)} + ${flat ? edge(from.y) : "0px"} - ${linkWidth} / 2)`;
+  return {
+    fill: "currentColor",
+    stroke: "none",
+    ...(flat
+      ? { x: place, width: length, y: across, height: linkWidth }
+      : { y: place, height: length, x: across, width: linkWidth }),
+  } as CSSProperties;
+}
+
 function barTint(bar: GanttBar, layer: keyof typeof GANTT_BAR_OPACITY) {
-  return `color-mix(in oklab, ${ganttBarColor(bar.task.color, tokenToCSSVar)} ${GANTT_BAR_OPACITY[layer] * 100}%, transparent)`;
+  return `color-mix(in oklab, ${ganttBarColorOf(bar, tokenToCSSVar)} ${GANTT_BAR_OPACITY[layer] * 100}%, transparent)`;
 }
 
 function barStyle(bar: GanttBar): CSSProperties {
@@ -687,10 +802,8 @@ function barStyle(bar: GanttBar): CSSProperties {
   };
 }
 
-/** The fill follows the bar's corners: both ends once it is full (ReUI clips it to the bar). */
+/** The done part: a bar of its own over the base, the same corners at both ends (shadcn.io). */
 function progressStyle(bar: GanttBar): CSSProperties {
-  const full = bar.progressWidth >= bar.width;
-  const r = catalogRadiusVar(metrics.taskRadius);
   return {
     position: "absolute",
     pointerEvents: "none",
@@ -700,11 +813,7 @@ function progressStyle(bar: GanttBar): CSSProperties {
     boxSizing: "border-box",
     width: percent(bar.progressWidth / (bar.width || 1)),
     backgroundColor: barTint(bar, "progress"),
-    borderRadius: full ? r : `${r} 0 0 ${r}`,
-    borderInlineEnd:
-      !full && bar.progressWidth > 0
-        ? `${thin} solid ${barTint(bar, "progressEdge")}`
-        : undefined,
+    borderRadius: catalogRadiusVar(metrics.taskRadius),
   };
 }
 
@@ -727,6 +836,7 @@ function TimelineBar({
   const access =
     scene && bar && runtime ? ganttAccess(binding, scene, bar) : undefined;
   const text = useCatalogLocalized(ganttWords);
+  const button = useRef<HTMLButtonElement>(null);
   const [failure, setFailure] = useState(false);
   const commit = (
     opened: typeof binding,
@@ -765,12 +875,14 @@ function TimelineBar({
     width,
   );
   const handleStyle = {
-    backgroundColor: ganttBarColor(bar.task.color, tokenToCSSVar),
+    backgroundColor: ganttBarColorOf(bar, tokenToCSSVar),
   };
   return (
     <>
-      <TooltipTrigger>
+      {/* (At once, as the reference's — the lines it touches light up with it.) */}
+      <TooltipTrigger delay={0} closeDelay={0}>
         <Button
+          ref={button}
           {...drag.pointerProps}
           onPress={() => {
             if (drag.pressed()) {
@@ -790,76 +902,93 @@ function TimelineBar({
           data-gantt-bar={bar.kind}
           style={barStyle(bar)}
         >
-          {bar.kind === "task" && (
+          {({ isHovered, isFocusVisible }) => (
             <>
-              <span data-gantt-progress="" style={progressStyle(bar)} />
-              {access?.end &&
-                !scene.hidden.has("resize") &&
-                bar.task.resizable !== false &&
-                (["start", "end"] as const)
-                  .filter(
-                    (edge) =>
-                      !(edge === "start" ? bar.clippedStart : bar.clippedEnd),
-                  )
-                  .map((edge) => (
+              {(isHovered || isFocusVisible) && (
+                <GanttSpotlight bar={button} itemKey={bar.key} />
+              )}
+              {bar.kind === "task" && (
+                <>
+                  <span data-gantt-progress="" style={progressStyle(bar)} />
+                  {access?.end &&
+                    !scene.hidden.has("resize") &&
+                    bar.task.resizable !== false &&
+                    (["start", "end"] as const)
+                      .filter(
+                        (edge) =>
+                          !(edge === "start"
+                            ? bar.clippedStart
+                            : bar.clippedEnd),
+                      )
+                      .map((edge) => (
+                        <span
+                          key={edge}
+                          data-gantt-hit-area={edge}
+                          style={{
+                            width: ganttResizeHitWidth,
+                            ...(edge === "start" ? { left: 0 } : { right: 0 }),
+                          }}
+                        >
+                          <span data-gantt-handle={edge} style={handleStyle} />
+                        </span>
+                      ))}
+                  {access?.progress && (
                     <span
-                      key={edge}
-                      data-gantt-hit-area={edge}
+                      data-gantt-hit-area="progress"
                       style={{
-                        width: ganttResizeHitWidth,
-                        ...(edge === "start" ? { left: 0 } : { right: 0 }),
+                        left: ganttProgressHitLeft(
+                          percent(bar.progressWidth / (bar.width || 1)),
+                        ),
+                        width: ganttProgressHitWidth,
                       }}
                     >
-                      <span data-gantt-handle={edge} style={handleStyle} />
+                      <span data-gantt-handle="progress" style={handleStyle} />
                     </span>
-                  ))}
-              {access?.progress && (
+                  )}
+                </>
+              )}
+              {bar.kind === "task" &&
+                !outside &&
+                !scene.hidden.has("labels") && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute",
+                      inset: `0 ${metrics.labelInset}px`,
+                      color: "var(--fg)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      textAlign: "left",
+                      whiteSpace: "nowrap",
+                      pointerEvents: "none",
+                      fontSize: metrics.labelFont,
+                      fontWeight: metrics.labelWeight,
+                      lineHeight: `${metrics.taskHeight}px`,
+                    }}
+                  >
+                    {bar.task.title}
+                  </span>
+                )}
+              {bar.kind === "milestone" && (
                 <span
-                  data-gantt-hit-area="progress"
                   style={{
-                    left: ganttProgressHitLeft(
-                      percent(bar.progressWidth / (bar.width || 1)),
-                    ),
-                    width: ganttProgressHitWidth,
+                    position: "absolute",
+                    inset: 0,
+                    background: barTint(bar, "milestone"),
+                    clipPath: "polygon(50% 0,100% 50%,50% 100%,0 50%)",
                   }}
-                >
-                  <span data-gantt-handle="progress" style={handleStyle} />
-                </span>
+                />
               )}
             </>
           )}
-          {bar.kind === "task" && !outside && !scene.hidden.has("labels") && (
-            <span
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                inset: `0 ${metrics.labelInset}px`,
-                color: "var(--fg)",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                textAlign: "left",
-                whiteSpace: "nowrap",
-                pointerEvents: "none",
-                fontSize: metrics.labelFont,
-                fontWeight: metrics.labelWeight,
-                lineHeight: `${metrics.taskHeight}px`,
-              }}
-            >
-              {bar.task.title}
-            </span>
-          )}
-          {bar.kind === "milestone" && (
-            <span
-              style={{
-                position: "absolute",
-                inset: 0,
-                background: barTint(bar, "milestone"),
-                clipPath: "polygon(50% 0,100% 50%,50% 100%,0 50%)",
-              }}
-            />
-          )}
         </Button>
-        <Tooltip>{bar.label}</Tooltip>
+        <Tooltip style={{ maxWidth: "min(28em, 100vw)" }}>
+          <GanttBarDetail
+            bar={bar}
+            scene={scene}
+            color={handleStyle.backgroundColor}
+          />
+        </Tooltip>
       </TooltipTrigger>
       {bar.kind === "task" && outside && !scene.hidden.has("labels") && (
         <span

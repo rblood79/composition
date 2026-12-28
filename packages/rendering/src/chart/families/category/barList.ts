@@ -4,8 +4,9 @@
  * reaviz 그대로 옮긴 것:
  * - 막대 길이 = 값 / 가장 큰 값 (`scaleLinear().domain([0, max]).rangeRound([0, 100])` — % 를 반올림), 기본 정렬 큰 값부터
  *   (`sortDirection: desc` → 우리 `sort` 기본 `descending`).
- * - 항목 = 이름 줄 (`labelPosition: top`) + 막대 칸 높이 10 · 막대 두께 5 (가운데) · 줄 사이 3 · 항목 아래 5.
- * - 칠 = 항목마다 팔레트 색 (`getColor(index)`).
+ * - 항목 = 이름 줄 (`labelPosition: top`) + 막대 칸 높이 10 · 막대 두께 5 (가운데 — 이름이 위 · 아래일 때) · 줄 사이 3 · 항목 아래 5.
+ * 참조 (shadcn `bar-sources`, 2026-12-28) 에 맞춘 것: 모든 막대가 한 계열 색 · 둥근 모서리 (rule `chart.barRadius`), 이름이
+ * 옆이면 줄이 상자를 채우고 막대가 줄의 80 % 다.
  * - 값 글자 (`valuePosition`) — reaviz 기본 none. `showValueLabels` 를 켜면 값 글자, 자리는 `itemValuePosition` (기본
  *   end = 막대 오른쪽 50px 칸). 이름 자리 (`labelPosition`) → `itemLabelPosition`, 길이 기준 (`type`) → `barListType`
  *   (3단계 D4a — `barListItemLayout`).
@@ -13,8 +14,8 @@
  * 우리가 더한 것: 막대가 0 에서 자라는 진입 animation 은 DOM 만 (`RectMark.grow`, bullet 과 같은 장치) — Canvas 는 다
  * 자란 모양. 넘치는 항목은 앞 항목만 그리고 그 아래 줄에 「+N」 (+ `budget.rowsTruncated`).
  */
-import { highlightSet } from "../../highlight";
-import { r2 } from "../../scales";
+import { highlightColor, highlightSet } from "../../highlight";
+import { approxTextWidth, r2 } from "../../scales";
 import type { ChartTarget, Mark, TextMark } from "../../types";
 import { readLabel, readNumber, requireField } from "../fields";
 import { fitText, moreText, roomScale } from "../shapes";
@@ -24,6 +25,7 @@ import {
   sceneOf,
   sortByValue,
   sortOf,
+  stayFor,
   truncated,
   type CategoryContext,
 } from "./common";
@@ -32,6 +34,10 @@ import { pct } from "./bars";
 /** 막대 칸 높이 · 막대 두께 · 이름 ↔ 막대 · 항목 사이 (reaviz `BarListSeries.module.css`). */
 export const BAR_LIST_TRACK = 10;
 export const BAR_LIST_BAR = 5;
+/** 이름이 옆인 목록의 줄 높이 상한 · 막대의 몫 (참조 `bar-sources` 실측 — 42.6 에 34.1 = 0.8).
+ * 상한은 여섯 항목이 640 × 360 을 채우는 높이다 — 참조는 상자 높이가 264 로 정해져 있다. */
+const BAR_LIST_ROW_MAX = 56;
+const BAR_LIST_ROW_FILL = 0.8;
 export const BAR_LIST_ROW_GAP = 3;
 export const BAR_LIST_ITEM_GAP = 5;
 /** 값 글자 칸 폭 (reaviz `valueEnd` — `grid-template-columns: 1fr 50px`) · 칸 사이 (`grid-column-gap: 5px`). */
@@ -112,6 +118,11 @@ export function barListItemLayout(
   valuePos: BarListValuePosition,
   width: number,
   fontSize: number,
+  /** 가장 긴 이름 · 값의 폭 — 이름이 옆이면 두 칸이 이보다 넓지 않다 (남는 폭은 막대가 쓴다). */
+  widest: { label: number; value: number } = {
+    label: Infinity,
+    value: Infinity,
+  },
 ): BarListItemLayout {
   const lineH = fontSize * 1.25;
   const gap = BAR_LIST_COLUMN_GAP;
@@ -128,6 +139,10 @@ export function barListItemLayout(
   } else {
     valueW = valueCol ? Math.min(BAR_LIST_VALUE_COLUMN, room) : 0;
     labelW = labelCol ? (room - valueW) / 2 : 0;
+  }
+  if (labelCol) {
+    labelW = Math.min(labelW, widest.label);
+    valueW = Math.min(valueW, widest.value);
   }
   const barW = Math.max(1, room - labelW - valueW);
   // 칸 x — [이름 start][값 start][막대][값 end][이름 end].
@@ -204,23 +219,36 @@ export function barListScene(ctx: CategoryContext) {
   const type = props.barListType === "percent" ? "percent" : "count";
   // 큰 상자 = 항목 전체를 같은 배율로 (자리 · 두께 · 글자).
   const z = props.everyTarget ? 1 : roomScale(outer);
-  const layout = barListItemLayout(labelPos, valuePos, outer.w / z, fontSize);
-  const itemH = (layout.height + BAR_LIST_ITEM_GAP) * z;
-  const fit = Math.max(
-    1,
-    Math.floor((outer.h + BAR_LIST_ITEM_GAP * z) / itemH),
-  );
+  const widest = (texts: string[]) =>
+    Math.max(...texts.map((text) => approxTextWidth(text, fontSize))) + 2;
+  // (그릴 수 있는 앞 항목만 잰다 — 보이지 않는 긴 이름이 막대를 좁히지 않는다.)
+  const near = items.slice(0, Math.ceil(outer.h / BAR_LIST_TRACK));
+  const layout = barListItemLayout(labelPos, valuePos, outer.w / z, fontSize, {
+    label: widest(near.map((item) => item.label)),
+    value: widest(near.map((item) => input.formatValue(item.value))),
+  });
+  const minH = (layout.height + BAR_LIST_ITEM_GAP) * z;
+  const fit = Math.max(1, Math.floor((outer.h + BAR_LIST_ITEM_GAP * z) / minH));
   // 넘치면 마지막 항목 아래 한 줄이 「+N」 — 글자 한 줄이 들어갈 때까지 항목을 더 뺀다 (이름 없는 항목은 글자보다
   //   낮아 둘을 빼기도 한다). 하나만 남겨도 자리가 없으면 표시 없이 들어가는 만큼 그린다.
   const over = items.length > fit;
-  const moreRoom = (n: number) => outer.h - n * itemH >= fontSize * 1.25 * z;
+  const moreRoom = (n: number) => outer.h - n * minH >= fontSize * 1.25 * z;
   let count = fit;
   if (over && moreRoom(1)) while (!moreRoom(count)) count--;
   const shown = items.slice(0, count);
   truncated(ctx, shown.length, items.length);
+  // 이름이 옆이면 줄을 늘려 상자를 채운다 (들어가는 수는 가장 낮은 줄로 이미 정했다).
+  const inline = labelPos === "start" || labelPos === "end";
+  const itemH =
+    inline && !over
+      ? Math.max(minH, Math.min(BAR_LIST_ROW_MAX * z, outer.h / shown.length))
+      : minH;
+  /** 늘어난 줄에서 글자 · 막대가 내려가는 몫. */
+  const drop = (itemH - minH) / 2;
+  const thick = inline ? itemH * BAR_LIST_ROW_FILL : BAR_LIST_BAR * z;
   const max = Math.max(0, ...items.map((item) => item.value));
   const total = items.reduce((s, item) => s + Math.max(0, item.value), 0);
-  const palette = Math.max(1, ctx.metrics.seriesCount);
+  const radius = Math.min(ctx.metrics.barRadius, thick / 2);
   // 강조 = 고른 항목 전부 (`highlightSet` — 둘 이상 골라도 하나만 남던 것, Codex 판독 2026-12-01).
   const picked = highlightSet(
     props.highlight,
@@ -231,14 +259,13 @@ export function barListScene(ctx: CategoryContext) {
   const texts: TextMark[] = [];
   const targets: ChartTarget[] = [];
   shown.forEach((item, k) => {
-    const top = outer.y + k * itemH;
+    const top = outer.y + k * itemH + drop;
     const trackX = outer.x + layout.bar.x * z;
     const trackY = top + layout.bar.y * z;
-    const barY = trackY + ((BAR_LIST_TRACK - BAR_LIST_BAR) / 2) * z;
+    const barY = trackY + (BAR_LIST_TRACK * z - thick) / 2;
     const w = (barListLength(item.value, max, type) / 100) * layout.bar.w * z;
     const scaled = z > 1 ? { fontScale: r2(z) } : {};
-    const color = k % palette;
-    const dim = picked !== null && !picked.has(k) ? 0.35 : 1;
+    const color = highlightColor(picked, k, 0);
     const id = `item-${k}`;
     if (w > 0)
       marks.push({
@@ -247,9 +274,9 @@ export function barListScene(ctx: CategoryContext) {
         x: r2(trackX),
         y: r2(barY),
         w: r2(w),
-        h: r2(BAR_LIST_BAR * z),
+        h: r2(thick),
+        radius: r2(radius),
         seriesIndex: color,
-        ...(dim < 1 ? { fillOpacity: dim } : {}),
         grow: "x",
       });
     if (layout.label) {
@@ -257,13 +284,18 @@ export function barListScene(ctx: CategoryContext) {
       if (name)
         texts.push({
           kind: "text",
-          x: r2(outer.x + layout.label.x * z),
+          // (왼쪽 이름은 막대 쪽에 붙는다 — 축 글자처럼.)
+          x: r2(
+            outer.x +
+              (layout.label.x + (labelPos === "start" ? layout.label.w : 0)) *
+                z,
+          ),
           y: r2(top + layout.label.y * z),
           ...scaled,
           text: name,
-          anchor: "start",
+          anchor: labelPos === "start" ? "end" : "start",
           baseline: "middle",
-          role: "legend",
+          role: inline ? "tick" : "legend",
         });
     }
     if (layout.value) {
@@ -282,6 +314,7 @@ export function barListScene(ctx: CategoryContext) {
           anchor: "start",
           baseline: "middle",
           role: "value",
+          ...stayFor(props, id),
         });
     }
     targets.push({
@@ -291,9 +324,9 @@ export function barListScene(ctx: CategoryContext) {
       // 히트 = 항목 줄 전체 (이름 + 막대 칸 + 값) — 목록 항목 (`role="listitem"`) 처럼.
       rect: {
         x: r2(outer.x),
-        y: r2(top),
+        y: r2(top - drop),
         w: r2(outer.w),
-        h: r2(layout.height * z),
+        h: r2(itemH - BAR_LIST_ITEM_GAP * z),
       },
       rows: [item.row],
       title: item.label,

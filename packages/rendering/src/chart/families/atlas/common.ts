@@ -1,6 +1,7 @@
 /** ADR-352 Phase 6 — 지도 넷이 같이 쓰는 입력 읽기 · 원 · 크기 범례. */
 import { chartHiddenSet } from "../../hiddenSeries";
-import { circlePath } from "../../marks/dots";
+import { chartEmphasisOn } from "../../hoverKinds";
+import { circleShape } from "../../marks/dots";
 import { approxTextWidth, r2 } from "../../scales";
 import {
   chartSeriesItems,
@@ -161,14 +162,7 @@ export function largestRadius(
     : Math.min(most, Math.max(6, Math.min(box.w, box.h) * share));
 }
 
-export const circleBox = (x: number, y: number, r: number): Rect => ({
-  x: r2(x - r),
-  y: r2(y - r),
-  w: r2(r * 2),
-  h: r2(r * 2),
-});
-
-/** 바탕 땅과 갈리는 테두리를 두른 원. */
+/** 바탕 땅과 갈리는 테두리 (`border` px) 를 두른 원. */
 export const spotMark = (
   id: string,
   x: number,
@@ -176,17 +170,37 @@ export const spotMark = (
   r: number,
   series: number,
   opacity: number,
+  border: number,
 ): PathMark => ({
   kind: "path",
   brighten: [id],
   focus: [id],
-  d: circlePath(x, y, r),
-  bbox: circleBox(x, y, r),
+  ...circleShape(x, y, r),
   fillSeries: series,
   fillOpacity: opacity,
   ...BORDER,
-  strokeWidth: 1,
+  strokeWidth: border,
 });
+
+/** 가리킨 원 — 맨 위에 축 색 테두리로 다시 그린다 (참조 `bubble-map-default` · `globe-default`). */
+export const spotLift = (
+  ctx: CategoryContext,
+  ...[id, x, y, r, series, opacity]: Parameters<typeof spotMark>
+) =>
+  chartEmphasisOn(ctx.props)
+    ? {
+        lift: [
+          {
+            ...spotMark(id, x, y, r, series, opacity, 1.5),
+            strokePaint: undefined,
+            role: "axis" as const,
+          },
+        ],
+      }
+    : {};
+
+/** 크기 지도의 원 불투명도 (참조 실측) — 범례의 견본도 같다. */
+export const BUBBLE_OPACITY = 0.65;
 
 /** 유효 숫자 둘로 자른 값 — 범례의 눈금. */
 const round = (value: number): number => {
@@ -246,10 +260,9 @@ export function sizeLegend(
     x += GAP;
     marks.push({
       kind: "path",
-      d: circlePath(x + r, y, r),
-      bbox: circleBox(x + r, y, r),
+      ...circleShape(x + r, y, r),
       ...(grouped ? { fillPaint: "neutral" } : { fillSeries: 0 }),
-      fillOpacity: grouped ? 0.35 : 0.75,
+      fillOpacity: grouped ? 0.35 : BUBBLE_OPACITY,
     });
     x += r * 2 + 6;
     write(label);

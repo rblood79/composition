@@ -8,7 +8,8 @@
  * 4. 선택이 있으면 작성한 `highlight` 는 꺼진다.
  * 5. 선택이 비면 scene 그대로 (HC1). Canvas 는 `defaultSelectedKeys` 를 읽는다 (view 의 실행 값과 같은 그림).
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadChartFamily } from "../families/registry";
 import { CHART_OTHERS_COLOR_INDEX } from "../budget";
 import {
   CHART_DEFAULT_METRICS,
@@ -79,6 +80,11 @@ const near = (a: { x: number; y: number }, b: { x?: number; y?: number }) =>
 /** 모든 부분 — key · 시리즈 자리 · 모양. */
 const partsOf = (s: ChartScene) =>
   (s.targets ?? []).flatMap((t) => t.parts ?? []);
+
+// (범위 띠 · 끝 이름표의 그림은 켠 차트만 받는 묶음이다.)
+beforeAll(async () => {
+  await loadChartFamily("look");
+});
 
 describe("ADR-327 2-c — selection paints the rest neutral", () => {
   it("bar — only the chosen cells keep their colour (part rect → bar mark)", () => {
