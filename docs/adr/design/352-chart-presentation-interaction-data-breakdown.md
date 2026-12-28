@@ -1860,4 +1860,4 @@ evaluator 가 적은 것 가운데 바꾸지 않은 것: 막대는 모든 계열
 
 **Publish 크기** — 전체 팔레트 고정 문서 **1,482,768 B**, 한도 1,484,059 B 까지 1,291 B. 한도는 그대로다.
 
-**검증**: rendering 4,374 · shared 5,060 · builder unit 13,312 · publish 124 통과 · chart 1,294 · chart-a11y 309 브라우저 통과 · g3 ratchet 1,197 실패 0. 실제 Builder · Publish: 연결 → 되돌리기 → 새로고침 → 7일 · 14일 · 전체 · 끌어서 확대 10/10, 칸 안 차트 6/6, 콘솔 오류 0. `gate:perf-ratchet` 은 push 때 돈다. WebKit 과 터치 기기는 확인하지 않았다.
+**검증**: rendering 4,374 · shared 5,060 · builder unit 13,312 · publish 124 통과 · chart 1,294 · chart-a11y 309 브라우저 통과 · g3 ratchet 1,197 실패 0. 실제 Builder · Publish: 연결 → 되돌리기 → 새로고침 → 7일 · 14일 · 전체 · 끌어서 확대 10/10, 칸 안 차트 6/6, 콘솔 오류 0. `gate:perf-ratchet` 은 커밋 `999f81a4ea` 에서 첫 실행에 통과했다 (A 등급 초과 0, B 등급 경고 0). 기준보다 낮아진 지표 23 은 기준 파일에 기록하지 않았다. WebKit 과 터치 기기는 확인하지 않았다.
