@@ -286,12 +286,12 @@
     align-items: center;
     min-width: 120px;
     max-width: 240px;
-    height: 28px;
+    height: var(--control-size);
     padding: 0 var(--spacing);
     overflow: hidden;
     color: var(--fg);
     font-size: var(--text-xs);
-    line-height: 28px;
+    line-height: var(--control-size);
     text-overflow: ellipsis;
     white-space: nowrap;
     background: var(--bg-overlay);

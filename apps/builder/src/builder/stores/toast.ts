@@ -158,8 +158,17 @@ export const useToastStore = create<ToastState & ToastActions>((set, get) => ({
       action,
     };
 
+    // 같은 안내가 아직 떠 있으면 새것이 그 자리를 잇는다 — 누르고 있는 단축키가 같은 줄을 쌓지 않는다.
+    //   (버튼이 달린 안내는 저마다 다른 일을 되돌리므로 그대로 둔다.)
+    const same = (other: Toast) =>
+      !action &&
+      !other.action &&
+      other.type === type &&
+      other.message === message &&
+      JSON.stringify(other.messageParams) === JSON.stringify(messageParams);
+    for (const other of get().toasts) if (same(other)) clearTimer(other.id);
     set((state) => ({
-      toasts: [...state.toasts, toast],
+      toasts: [...state.toasts.filter((other) => !same(other)), toast],
     }));
 
     // 자동 해제 (duration > 0인 경우)
@@ -214,9 +223,8 @@ export const useToastStore = create<ToastState & ToastActions>((set, get) => ({
  * React 컴포넌트 외부에서 사용 가능
  * 예: Zustand store actions에서 호출
  */
-// 반복 표시가 필요한 액션 토스트(undo 등)는 bypassCooldown 을 넘길 수 있어야 한다 —
-// showToast 의 5분 동일-메시지 쿨다운은 정보성 알림 스팸 방지용이라, 사용자가 같은
-// 실수를 반복할 때마다 떠야 하는 회복 안내에는 오히려 방해가 된다 (toast.ts 쿨다운 주석 참조).
+// 이 헬퍼는 사용자가 방금 한 일에 답한다 — 같은 실수를 다시 하면 다시 답해야 하므로 쿨다운을
+// 건너뛴다. 5분 쿨다운은 사용자가 부르지 않은 알림 (저장 용량 등 · `showToast` 직접 호출) 용이다.
 type GlobalToastOptions = {
   duration?: number;
   action?: ToastAction;
@@ -227,10 +235,14 @@ type GlobalToastOptions = {
 
 export const globalToast = {
   success: (message: string, options?: GlobalToastOptions) =>
-    useToastStore.getState().showToast("success", message, options),
+    useToastStore
+      .getState()
+      .showToast("success", message, { bypassCooldown: true, ...options }),
 
   warning: (message: string, options?: GlobalToastOptions) =>
-    useToastStore.getState().showToast("warning", message, options),
+    useToastStore
+      .getState()
+      .showToast("warning", message, { bypassCooldown: true, ...options }),
 
   error: (message: string, options?: GlobalToastOptions) =>
     useToastStore
@@ -238,5 +250,7 @@ export const globalToast = {
       .showToast("error", message, { bypassCooldown: true, ...options }),
 
   info: (message: string, options?: GlobalToastOptions) =>
-    useToastStore.getState().showToast("info", message, options),
+    useToastStore
+      .getState()
+      .showToast("info", message, { bypassCooldown: true, ...options }),
 };

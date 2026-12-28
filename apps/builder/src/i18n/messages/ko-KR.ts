@@ -1056,6 +1056,11 @@ const catalog: TranslationKeys = {
     tableCellsAligned:
       "표의 행은 열마다 칸이 하나씩 있어야 합니다 — 열을 지우거나 넣으면 칸이 같이 바뀝니다",
     instanceChildLocked: "인스턴스 안 요소는 원본에서 편집합니다",
+    changeRefused: "이 변경은 적용할 수 없습니다",
+    failed: "작업을 마치지 못했습니다 — 다시 시도해 주세요",
+    viewNotUpdated:
+      "변경은 적용됐지만 화면 일부를 갱신하지 못했습니다 — 새로고침해 주세요",
+    styleValueInvalid: "여기에 쓸 수 없는 값입니다: {value}",
     notAllowed: "이 선택에는 할 수 없는 작업입니다",
     originRootOnly:
       "원본에서는 맨 바깥 요소의 속성과 스타일만 바꿀 수 있습니다",
@@ -5400,6 +5405,72 @@ const semanticLabels: Record<string, string> = {
   "editor.palette.One Material": "한 가지 색",
   "agentConfirm.commandText.data.runEndpoint": "API 실행",
   "agentConfirm.commandText.designSystem.import": "디자인 시스템 가져오기",
+  "agentConfirm.commandText.data.openTable": "테이블 열기",
+  "agentConfirm.commandText.data.openEndpoint": "API 열기",
+  "agentConfirm.commandText.data.importPaste": "붙여넣은 데이터 가져오기",
+  "agentConfirm.commandText.data.propose": "데이터 변경",
+  "ai.suggest.on": "켬",
+  "ai.suggest.off": "끔",
+  "ai.suggest.opacity": "불투명도 80%로 변경",
+  "ai.suggest.borderRadius": "모서리를 12px로 둥글게",
+  "ai.suggest.isPending.on": "처리 중 상태로 표시",
+  "ai.suggest.isPending.off": "처리 중 상태 해제",
+  "ai.suggest.isSelected.on": "선택 상태로 표시",
+  "ai.suggest.isSelected.off": "선택 상태 해제",
+  "ai.suggest.isIndeterminate.on": "미확정 상태로 표시",
+  "ai.suggest.isIndeterminate.off": "미확정 상태 해제",
+  "ai.suggest.isRequired.on": "필수 입력으로 변경",
+  "ai.suggest.isRequired.off": "선택 입력으로 변경",
+  "ai.suggest.isReadOnly.on": "읽기 전용으로 변경",
+  "ai.suggest.isReadOnly.off": "편집 허용",
+  "ai.suggest.isInvalid.on": "입력 오류 상태로 표시",
+  "ai.suggest.isInvalid.off": "입력 오류 상태 해제",
+  "ai.suggest.allowsCustomValue.on": "목록에 없는 값도 입력 허용",
+  "ai.suggest.allowsCustomValue.off": "목록의 값만 입력 허용",
+  "ai.suggest.disallowEmptySelection.on": "최소 한 항목 선택 유지",
+  "ai.suggest.disallowEmptySelection.off": "모든 항목 선택 해제 허용",
+  "ai.suggest.isExpanded.on": "내용 펼치기",
+  "ai.suggest.isExpanded.off": "내용 접기",
+  "ai.suggest.allowsMultipleExpanded.on": "여러 섹션 동시 펼침 허용",
+  "ai.suggest.allowsMultipleExpanded.off": "한 섹션만 펼치기",
+  "ai.suggest.isWheelDisabled.on": "스크롤로 숫자 변경 방지",
+  "ai.suggest.isWheelDisabled.off": "스크롤로 숫자 변경 허용",
+  "ai.suggest.allowsMultiple.on": "여러 파일 선택 허용",
+  "ai.suggest.allowsMultiple.off": "파일 하나만 선택",
+  "ai.suggest.acceptDirectory.on": "폴더 선택 허용",
+  "ai.suggest.acceptDirectory.off": "파일 선택으로 변경",
+  "ai.suggest.hideTimeZone.on": "시간대 숨기기",
+  "ai.suggest.hideTimeZone.off": "시간대 표시",
+  "ai.suggest.shouldForceLeadingZeros.on": "날짜·시간 앞자리 0 표시",
+  "ai.suggest.shouldForceLeadingZeros.off": "앞자리 0 자동 표시",
+  "ai.suggest.isOpen.on": "열린 상태로 표시",
+  "ai.suggest.isOpen.off": "닫힌 상태로 표시",
+  "ai.logReason.adapter-missing": "아직 지원하지 않는 명령",
+  "ai.logReason.unknown-command": "없는 명령",
+  "ai.logReason.external": "Builder 밖으로 나가는 명령은 AI 가 실행하지 않음",
+  "ai.logReason.not-agent-callable": "AI 가 실행할 수 없는 명령",
+  "ai.logReason.not-applicable": "지금 상태에서는 할 일이 없음",
+  "ai.logReason.not-supported": "이 프로젝트에서 쓸 수 없는 명령",
+  "ai.logReason.selection-empty": "선택한 요소가 없음",
+  "ai.logReason.nothing-to-undo": "되돌릴 작업이 없음",
+  "ai.logReason.nothing-to-redo": "다시 실행할 작업이 없음",
+  "ai.logReason.container-size-zero": "캔버스가 아직 열리지 않음",
+  "ai.logReason.no-project": "열린 프로젝트가 없음",
+  "ai.logReason.collection-ref-required": "어느 테이블인지 알려 주지 않음",
+  "ai.logReason.collection-not-found": "테이블을 찾지 못함",
+  "ai.logReason.endpoint-ref-required": "어느 API 인지 알려 주지 않음",
+  "ai.logReason.endpoint-not-found": "API 를 찾지 못함",
+  "ai.logReason.text-required": "내용이 비어 있음",
+  "ai.logReason.name-required": "새 테이블의 이름이 없음",
+  "ai.logReason.paste-empty": "붙여넣은 내용이 비어 있음",
+  "ai.logReason.paste-not-tabular": "붙여넣은 내용이 표 형식이 아님",
+  "ai.logReason.paste-no-rows": "붙여넣은 내용에 행이 없음",
+  "ai.logReason.paste-rows-not-objects":
+    "붙여넣은 JSON 의 항목이 행 형식이 아님",
+  "ai.logReason.curl-unparsable": "cURL 명령을 읽지 못함",
+  "ai.logReason.not-json": "JSON 형식이 아님",
+  "ai.logReason.not-a-design-system": "디자인 시스템 내용이 아님",
+  "ai.logReason.design-system-refused": "디자인 시스템 검사를 통과하지 못함",
 };
 
 /**
@@ -5547,6 +5618,7 @@ const formattedMessages: Record<
     `${String(args?.labels ?? "")} 기본값으로`,
   "fonts.deleteFace": (args) =>
     `${String(args?.family ?? "")} ${String(args?.face ?? "")} 삭제`,
+  "ai.suggest.add": (args) => `${String(args?.component ?? "")} 추가`,
   "ai.logRestorable": (args) => ` · ${String(args?.shortcut ?? "")} 로 복원`,
   "datatable.countItems": (args) => `${String(args?.count ?? 0)}개`,
   "datatable.variableUsageCount": (args) =>
@@ -5771,6 +5843,8 @@ const formattedMessages: Record<
     `키 필드 — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 키를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
   "datatable.editorKeyStateReceived": (args) =>
     `키 필드 (받은 행 기준) — 빈 값 ${String(args?.empty ?? 0)} 행 · 여러 행이 가진 값 ${String(args?.shared ?? 0)} 개. 이 키를 가리키는 참조 · 집계는 그 행들에서 비어 보인다`,
+  "operation.styleValueInvalid": (args) =>
+    `여기에 쓸 수 없는 값입니다: ${String(args?.value ?? "")}`,
   "operation.limitUnitMismatch": (args) =>
     `${String(args?.field ?? "")} 의 한계가 다른 단위의 값을 읽습니다 (${String(args?.value ?? "")} · ${String(args?.limit ?? "")}) — 같은 단위의 필드를 고르세요. 단위는 바꿔 비교하지 않습니다`,
   "operation.referenceKeyField": (args) =>
@@ -6303,7 +6377,7 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.rowBounds": (args) =>
     `행 번호 ${String(args?.index ?? "")}이 범위를 벗어났습니다(총 ${String(args?.count ?? "")}행).`,
   "dataError.variableDuplicate": (args) =>
-    `변수 이름 ${String(args?.name ?? "")}은 이미 사용 중입니다(${String(args?.id ?? "")}).`,
+    `변수 이름이 이미 사용 중입니다: ${String(args?.name ?? "")}`,
   "dataError.variableConflict": (args) =>
     `페이지 또는 요소 변수에서 이미 ${String(args?.name ?? "")} 이름을 사용하고 있습니다.`,
   "dataError.variableId": "삭제할 변수를 선택하세요.",
@@ -6312,7 +6386,7 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.variableName": "변수 이름을 입력하세요.",
   "dataError.projectMissing": "프로젝트 ID가 없습니다.",
   "dataError.endpointDuplicate": (args) =>
-    `엔드포인트 이름 ${String(args?.name ?? "")}은 이미 사용 중입니다(${String(args?.id ?? "")}).`,
+    `엔드포인트 이름이 이미 사용 중입니다: ${String(args?.name ?? "")}`,
   "dataError.endpointName": "엔드포인트 이름을 입력하세요.",
   "dataError.endpointMissing": (args) =>
     `API 엔드포인트를 찾을 수 없습니다: ${String(args?.id ?? "")}`,

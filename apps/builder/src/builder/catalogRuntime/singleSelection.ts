@@ -21,9 +21,12 @@ import {
   catalogItemKey,
   catalogSelectionGroupOf,
 } from "../../../../../packages/shared/src/catalog/runtime/groupSelection";
+import { getPrimitiveBinding } from "../../../../../packages/shared/src/catalog/bindings";
 import { fail } from "../../../../../packages/shared/src/catalog/commands/context";
 import {
   catalogAccordionOf,
+  catalogStepListInput,
+  catalogStepListSteps,
   catalogStepperOf,
   catalogStepperModel,
 } from "../../../../../packages/shared/src/catalog/runtime/presence";
@@ -34,6 +37,7 @@ import {
   cascaderStartKeys,
   cascaderTableOf,
 } from "../../../../../packages/shared/src/catalog/runtime/cascader";
+import { catalogStepListStates } from "../../../../../packages/shared/src/catalog/runtime/stepListState";
 import type { CatalogWorkspace } from "./workspace";
 
 /**
@@ -44,6 +48,8 @@ import type { CatalogWorkspace } from "./workspace";
  */
 
 type Root = CatalogWorkspace["root"];
+
+const STEP_LIST_TYPE = "StepList";
 
 const lookup = (root: Root) => (id: string) => root.canvasInputs.get(id);
 const typeOf = (root: Root) => (record: CatalogConsumerNode) =>
@@ -98,34 +104,42 @@ export interface CatalogGroupKeysField {
    * a bound collection's record also holds the rows its disabled field marks).
    */
   readonly choicesOnly?: true;
+  /** The field can hold no item (a StepList's last completed step) — the choices start with 「None」. */
+  readonly clearable?: true;
 }
 
-const optionsOf = (root: Root, group: CatalogConsumerNode) => {
+/** Items as choices: their key and text, one per key. */
+const itemOptions = (root: Root, items: readonly CatalogConsumerNode[]) => {
   const seen = new Set<string>();
-  return catalogGroupItems(group, lookup(root), typeOf(root)).flatMap(
-    (item, index) => {
-      const value = catalogItemKey(item, typeOf(root));
-      if (seen.has(value)) return [];
-      seen.add(value);
-      return [{ value, label: itemText(root, item) || `Item ${index + 1}` }];
-    },
-  );
+  return items.flatMap((item, index) => {
+    const value = catalogItemKey(item, typeOf(root));
+    if (seen.has(value)) return [];
+    seen.add(value);
+    return [{ value, label: itemText(root, item) || `Item ${index + 1}` }];
+  });
 };
 
-/** The groups whose binding takes S2 `disabledKeys`. */
-const DISABLED_KEY_GROUPS: ReadonlySet<string> = new Set([
-  "ListBox",
-  "GridList",
-  "Table",
-  "Tree",
-  "CardView",
-  "Select",
-  "ComboBox",
-  "Tabs",
-  "Menu",
-  "TagGroup",
-  "SideNav",
-]);
+const optionsOf = (root: Root, group: CatalogConsumerNode) =>
+  itemOptions(root, catalogGroupItems(group, lookup(root), typeOf(root)));
+
+/** The items a group's `disabledKeys` can name. */
+const disabledKeyOptions = (root: Root, group: CatalogConsumerNode) => {
+  const type = root.typeOf(group);
+  if (type === "SideNav") return sideNavOptions(root, group);
+  // (A StepList is no RAC selection group: its Steps are the state rule's.)
+  if (type === STEP_LIST_TYPE)
+    return itemOptions(
+      root,
+      catalogStepListSteps(group, lookup(root), root.typeOf),
+    );
+  return optionsOf(root, group);
+};
+
+/** A StepList's start keys: the prop the panel stores and its controlled twin. */
+const STEP_LIST_KEY_TWINS: Readonly<Record<string, string>> = {
+  defaultSelectedKey: "selectedKey",
+  defaultLastCompletedStep: "lastCompletedStep",
+};
 
 /** A SideNav's items (its links, in document order — any depth). */
 const sideNavOptions = (
@@ -187,17 +201,37 @@ export function catalogGroupKeysFields(
   }
   // S2 `disabledKeys` (부록 D.3 2단계, 2026-11-23): the items the group names — a check list of its
   // items (a SideNav's links), the authored keys shown.
-  if (group.props.disabledKeys !== undefined || DISABLED_KEY_GROUPS.has(type))
+  if (
+    group.props.disabledKeys !== undefined ||
+    getPrimitiveBinding(type)?.props.accepts.disabledKeys
+  )
     fields.push({
       key: "disabledKeys",
       many: true,
-      options:
-        type === "SideNav"
-          ? sideNavOptions(root, group)
-          : optionsOf(root, group),
+      options: disabledKeyOptions(root, group),
       value: [],
       choicesOnly: true,
     });
+  // A StepList's start keys name its Steps, as a Tabs' does its Tab.
+  if (type === STEP_LIST_TYPE) {
+    const input = catalogStepListInput(group, lookup(root), root.typeOf);
+    const options = disabledKeyOptions(root, group);
+    fields.push(
+      {
+        key: "defaultSelectedKey",
+        many: false,
+        options,
+        value: catalogStepListStates(input).selectedKey ?? "",
+      },
+      {
+        key: "defaultLastCompletedStep",
+        many: false,
+        options,
+        value: input.lastCompletedStep ?? "",
+        clearable: true,
+      },
+    );
+  }
   if (CATALOG_EXPANSION_GROUP_TYPES.has(type)) {
     // (An Accordion that expands one holds one key — a dropdown; a Tree · a multiple Accordion
     //  a check list.)
@@ -251,6 +285,21 @@ export function catalogGroupKeysFields(
   return fields;
 }
 
+/**
+ * The other names of the same value (its controlled · default twin). A field that is not the
+ * selection (`disabledKeys`) has none — its write keeps what the group selects.
+ */
+function twinsOf(type: string, prop: string): readonly string[] {
+  if (prop === "expandedKeys") return ["defaultExpandedKeys"];
+  if (type === STEP_LIST_TYPE)
+    return STEP_LIST_KEY_TWINS[prop] ? [STEP_LIST_KEY_TWINS[prop]] : [];
+  const pair: readonly string[] =
+    type === CASCADER_TYPE
+      ? ["defaultValue", "value"]
+      : (catalogGroupSelectionProps(type) ?? []);
+  return pair.includes(prop) ? pair.filter((name) => name !== prop) : [];
+}
+
 /** A write of a group's stored keys (its controlled twin dropped — it is read first). */
 function groupWrite(
   workspace: CatalogWorkspace,
@@ -261,14 +310,7 @@ function groupWrite(
   const target = workspace.positionOfRecord(group.id)?.target;
   if (!target) return undefined;
   const type = workspace.root.typeOf(group);
-  const twins =
-    prop === "expandedKeys"
-      ? ["defaultExpandedKeys"]
-      : type === CASCADER_TYPE
-        ? ["value"]
-        : (catalogGroupSelectionProps(type) ?? []).filter(
-            (name) => name !== prop,
-          );
+  const twins = twinsOf(type, prop);
   // (A key list prop — `*Keys` · a CheckboxGroup's value — holds a list even with one key; a
   //  single-selection group's field gives one key.)
   const listProp =
@@ -279,7 +321,9 @@ function groupWrite(
     targets: [target],
     props: {
       [prop]:
-        value === undefined || value === ""
+        // (「None」 on a StepList's instance is a stored empty key: removed, its origin's shows.)
+        value === undefined ||
+        (value === "" && prop !== "defaultLastCompletedStep")
           ? { kind: "remove" as const }
           : { kind: "set" as const, value: value as AuthoredValue },
       ...Object.fromEntries(
@@ -416,7 +460,7 @@ export function catalogItemKeyRenameCommands(
     root.typeOf(item) === "Step"
       ? root.canvasInputs.get(item.parentId)
       : undefined;
-  if (stepList && root.typeOf(stepList) === "StepList")
+  if (stepList && root.typeOf(stepList) === STEP_LIST_TYPE)
     write(stepList, [
       "selectedKey",
       "defaultSelectedKey",

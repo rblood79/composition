@@ -362,3 +362,28 @@ it("grid 모드 — 「기본」 (reset) 은 이름 있는 한 줄이고 고르�
   fireEvent.click(row);
   expect(onChange).toHaveBeenCalledWith("");
 });
+
+it("거부된 값은 상자가 오류로 표시되고 트리거가 그 문구를 설명으로 갖는다", () => {
+  const field = (errorId?: string) => (
+    <PropertySelect
+      label="Active"
+      value=""
+      optionValueMode="literal"
+      translateOptions={false}
+      options={[{ value: "", label: "Empty" }]}
+      onChange={vi.fn()}
+      errorId={errorId}
+      afterControl={errorId && <span id={errorId}>Required</span>}
+    />
+  );
+  const ui = render(field("why"));
+  const box = ui.container.querySelector(".react-aria-control")!;
+  expect(box.querySelector("[data-invalid]")).not.toBeNull();
+  expect(
+    within(box as HTMLElement)
+      .getByRole("button")
+      .getAttribute("aria-describedby"),
+  ).toContain("why");
+  ui.rerender(field());
+  expect(box.querySelector("[data-invalid]")).toBeNull();
+});

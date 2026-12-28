@@ -31,7 +31,7 @@ export function saveRegistryAndNotify(registry: FontRegistryV2): void {
 
   saveFontRegistry(registry);
   injectRegistryFontStyle();
-  window.dispatchEvent(new CustomEvent("composition:custom-fonts-updated"));
+  window.dispatchEvent(new CustomEvent(CUSTOM_FONTS_UPDATED_EVENT));
 }
 
 /**
@@ -295,8 +295,12 @@ export {
 };
 export type { FontFaceAsset, FontRegistryV2 };
 
-import { SPECTRUM_SANS_FAMILY } from "@composition/rendering";
+import {
+  SPECTRUM_FONT_FACES,
+  SPECTRUM_SANS_FAMILY,
+} from "@composition/rendering";
 import { DEFAULT_FONT_FAMILY } from "../../../../../packages/shared/src/catalog/runtime/fontDefaults";
+import { CUSTOM_FONTS_UPDATED_EVENT } from "../../lib/fontRegistryKeys";
 export {
   CANVAS_FONT_FALLBACK_FAMILIES,
   DEFAULT_BASE_TYPOGRAPHY,
@@ -368,36 +372,42 @@ export function fontWeightLabel(
   return t ? translateKey(t, `fonts.weight${weight}`, name) : name;
 }
 
-/** 빌트인 Variable font families — 100~900 전체 weight 지원 */
-const VARIABLE_FONT_FAMILIES = new Set(["Pretendard", "Inter"]);
+/** 기본 제공 서체의 face 굵기 (`@font-face` 의 `font-weight` — 범위면 가변 서체). */
+const BUILTIN_FONT_FACES: readonly { family: string; weight: string }[] = [
+  { family: "Pretendard", weight: "100 900" },
+  { family: "Inter", weight: "100 900" },
+  ...SPECTRUM_FONT_FACES,
+];
+
+/** face 하나가 그리는 굵기 — 가변 서체의 범위 (`100 900`) 는 이름이 있는 단계 전부. */
+function faceWeights(weight = "400"): string[] {
+  const [from, to] = weight.trim().split(/\s+/).map(normalizeFontWeight);
+  if (to === undefined) return [from!];
+  return Object.keys(WEIGHT_LABELS).filter(
+    (step) => Number(step) >= Number(from) && Number(step) <= Number(to),
+  );
+}
 
 /**
  * 특정 폰트 패밀리의 가용 weight 옵션을 반환한다.
  *
- * - 빌트인(Pretendard/Inter): Variable font, 100~900 전체
- * - 커스텀 폰트: registry에서 해당 family의 face별 weight 수집
+ * 그 서체의 face (기본 제공 `BUILTIN_FONT_FACES` · 올린 서체 registry) 가 가진 굵기를 모은다. `family` 는
+ * font-family 값 그대로다 — 목록이면 첫 서체를 본다. face 를 모르는 서체는 400 하나.
  */
 export function getFontWeightOptions(
   family: string,
   registryFaces: ReadonlyArray<{ family: string; weight?: string }>,
   t?: Parameters<typeof translateKey>[0],
 ): Array<{ value: string; label: string }> {
-  let weights: string[];
-
-  if (VARIABLE_FONT_FAMILIES.has(family)) {
-    weights = ["100", "200", "300", "400", "500", "600", "700", "800", "900"];
-  } else {
-    const familyFaces = registryFaces.filter((f) => f.family === family);
-    if (familyFaces.length > 0) {
-      const weightSet = new Set<string>();
-      for (const face of familyFaces) {
-        weightSet.add(face.weight ?? "400");
-      }
-      weights = Array.from(weightSet).sort((a, b) => Number(a) - Number(b));
-    } else {
-      weights = ["400"];
-    }
-  }
+  const name = extractFirstFontFamily(family);
+  const found = new Set(
+    [...BUILTIN_FONT_FACES, ...registryFaces]
+      .filter((face) => face.family === name)
+      .flatMap((face) => faceWeights(face.weight)),
+  );
+  const weights = found.size
+    ? [...found].sort((a, b) => Number(a) - Number(b))
+    : ["400"];
 
   return [
     {

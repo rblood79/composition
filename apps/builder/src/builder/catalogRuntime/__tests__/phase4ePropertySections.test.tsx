@@ -782,8 +782,18 @@ describe("ADR-248 Phase 4e-4 Properties sections", () => {
       fireEvent.keyDown(route, { key: "Enter" });
     });
     expect(within(container).getByRole("alert").textContent).toMatch(
-      /letters, numbers/,
+      /letters, digits/,
     );
+    const alertId = within(container).getByRole("alert").id;
+    expect(route.getAttribute("aria-invalid")).toBe("true");
+    expect(route.getAttribute("aria-describedby")).toBe(alertId);
+    // Putting the kept route back clears the error though nothing is written.
+    fireEvent.change(route, { target: { value: "/docs" } });
+    await act(async () => {
+      fireEvent.keyDown(route, { key: "Enter" });
+    });
+    expect(within(container).queryByRole("alert")).toBeNull();
+    expect(route.hasAttribute("aria-invalid")).toBe(false);
     expect(graph.revision).toBe(revision);
     fireEvent.change(route, { target: { value: "about" } });
     await act(async () => {

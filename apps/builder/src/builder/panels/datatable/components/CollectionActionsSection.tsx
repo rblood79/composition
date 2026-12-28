@@ -1,3 +1,4 @@
+import { editErrorText } from "../../../catalogRuntime/operationNotice";
 import { useDataTableI18n } from "../useDataTableI18n";
 import { useState } from "react";
 import { Button } from "react-aria-components/Button";
@@ -41,7 +42,7 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
       });
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(editErrorText(e));
     }
   };
   const patch = (id: string, value: Partial<BusinessAction>) =>

@@ -73,6 +73,8 @@ interface PanelSelectBase {
   isOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   isDisabled?: boolean;
+  /** 값이 거부됐다 — 그 까닭을 적은 문구의 id */
+  errorId?: string;
   disabledKeys?: Iterable<Key>;
   /** `property-select-popover` 뒤에 붙는 class */
   popoverClassName?: string;
@@ -94,6 +96,7 @@ export function PanelSelect(props: PanelSelectProps) {
     isOpen,
     onOpenChange,
     isDisabled,
+    errorId,
     disabledKeys,
     popoverClassName,
     popoverStyle,
@@ -133,6 +136,8 @@ export function PanelSelect(props: PanelSelectProps) {
       isOpen={isOpen}
       onOpenChange={handleOpenChange}
       isDisabled={isDisabled}
+      isInvalid={errorId !== undefined}
+      aria-describedby={errorId}
       disabledKeys={disabledKeys}
     >
       <Button className="react-aria-Button" ref={triggerRef}>

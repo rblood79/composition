@@ -32,7 +32,7 @@ import {
   PROJECT_COMPONENTS_VIEW,
 } from "../../../catalogRuntime/originView";
 import { confirmCatalogOriginReset } from "../../../catalogRuntime/originUnlock";
-import { useToastStore } from "../../../stores/toast";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import type { CatalogDefinitionViewId } from "../../../catalogRuntime/session";
 import { Section } from "../../../components/panel/Section";
 import { ACTION_ICONS } from "../../../config/actionIcons";
@@ -353,9 +353,7 @@ function LibraryOriginActions() {
             try {
               workspace.setLibraryUnlocked(!unlocked);
             } catch (error) {
-              useToastStore
-                .getState()
-                .showToast("error", String((error as Error).message ?? error));
+              notifyEditError(error);
             }
           }}
         >

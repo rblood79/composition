@@ -1,20 +1,8 @@
 import { useCallback } from "react";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
 import { useCatalogWorkspace } from "./react";
-import { notifyEditRefusal, notifyKnownRefusal } from "./operationNotice";
+import { notifyEditError } from "./operationNotice";
 import type { CatalogWorkspace } from "./workspace";
-import { useToastStore } from "../stores/toast";
-
-/**
- * A panel edit that failed: a refused command (nesting, last page, a redirect not starting with
- * `/` …) shows its reason (`notifyEditRefusal`), anything else its message as an error toast.
- */
-export function reportCatalogCommandError(error: unknown): void {
-  if (notifyEditRefusal(error) || notifyKnownRefusal(error)) return;
-  useToastStore
-    .getState()
-    .showToast("error", error instanceof Error ? error.message : String(error));
-}
 
 /**
  * ADR-248 Phase 4e-4: run a panel action's command on the open project (one history step). A
@@ -53,7 +41,7 @@ export function runBuiltCatalogCommand(
     workspace.execute(command);
     return true;
   } catch (error) {
-    reportCatalogCommandError(error);
+    notifyEditError(error);
     return false;
   }
 }

@@ -63,7 +63,7 @@ import { FIELD_OPTION_LIMIT } from "../../../../../../../packages/shared/src/cat
 import { collectionTitleFieldOf } from "../../../../../../../packages/shared/src/collections/fieldMeaning";
 import { FieldRollupSection } from "./FieldRollupSection";
 import { FieldLimitSection } from "./FieldLimitSection";
-import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
 import { PropertyInput } from "../../../components/property/PropertyInput";
 import { PropertySelect } from "../../../components/property/PropertySelect";
@@ -226,10 +226,7 @@ function useWrite() {
         return true;
       } catch (error) {
         // (A rule the edit met — a limit not above its floor · a loop of derived fields — says why.)
-        if (notifyKnownRefusal(error)) return false;
-        globalToast.error(
-          error instanceof Error ? error.message : String(error),
-        );
+        notifyEditError(error);
         return false;
       }
     },

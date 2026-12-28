@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -13,7 +13,8 @@ import {
   bindCatalogDataStore,
   catalogCollectionTables,
 } from "../catalogDataStore";
-import { notifyKnownRefusal } from "../operationNotice";
+import { useToastStore } from "../../stores/toast";
+import { notifyEditError } from "../operationNotice";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
@@ -233,7 +234,10 @@ describe("ADR-343 Phase 5 — the limit form's commands", () => {
       );
       expect(error).toBeInstanceOf(CatalogValidationError);
       expect((error as CatalogValidationError).code).toBe(code);
-      expect(notifyKnownRefusal(error)).toBe(true);
+      const showToast = vi.spyOn(useToastStore.getState(), "showToast");
+      notifyEditError(error);
+      expect(showToast.mock.calls[0]![0]).toBe("info");
+      showToast.mockRestore();
     },
   );
 });

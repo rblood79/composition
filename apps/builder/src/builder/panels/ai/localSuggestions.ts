@@ -7,6 +7,7 @@ import {
   type CommandContext,
   type CommandManifest,
 } from "../../../services/ai/compiler/manifest";
+import { translateKey } from "@/i18n";
 import { racSuggestionFeatures } from "./racSuggestionFeatures";
 
 export interface LocalSuggestion {
@@ -16,108 +17,6 @@ export interface LocalSuggestion {
   group: "component" | "common" | "create";
 }
 
-// UI 문구만 가진다. 지원 여부와 boolean/enum 타입은 현재 편집 계약을 따른다.
-const booleanActions: Record<
-  string,
-  readonly [string, string, string, string]
-> = {
-  isPending: [
-    "처리 중 상태로 표시",
-    "처리 중 상태 해제",
-    "Show pending state",
-    "Clear pending state",
-  ],
-  isSelected: [
-    "선택 상태로 표시",
-    "선택 상태 해제",
-    "Select this control",
-    "Deselect this control",
-  ],
-  isIndeterminate: [
-    "미확정 상태로 표시",
-    "미확정 상태 해제",
-    "Show indeterminate state",
-    "Clear indeterminate state",
-  ],
-  isRequired: [
-    "필수 입력으로 변경",
-    "선택 입력으로 변경",
-    "Require a value",
-    "Make the value optional",
-  ],
-  isReadOnly: [
-    "읽기 전용으로 변경",
-    "편집 허용",
-    "Make read-only",
-    "Allow editing",
-  ],
-  isInvalid: [
-    "입력 오류 상태로 표시",
-    "입력 오류 상태 해제",
-    "Show invalid state",
-    "Clear invalid state",
-  ],
-  allowsCustomValue: [
-    "목록에 없는 값도 입력 허용",
-    "목록의 값만 입력 허용",
-    "Allow custom input values",
-    "Require a listed value",
-  ],
-  disallowEmptySelection: [
-    "최소 한 항목 선택 유지",
-    "모든 항목 선택 해제 허용",
-    "Require at least one selection",
-    "Allow clearing the selection",
-  ],
-  isExpanded: [
-    "내용 펼치기",
-    "내용 접기",
-    "Expand the content",
-    "Collapse the content",
-  ],
-  allowsMultipleExpanded: [
-    "여러 섹션 동시 펼침 허용",
-    "한 섹션만 펼치기",
-    "Allow multiple expanded sections",
-    "Expand one section at a time",
-  ],
-  isWheelDisabled: [
-    "스크롤로 숫자 변경 방지",
-    "스크롤로 숫자 변경 허용",
-    "Prevent scroll wheel changes",
-    "Allow scroll wheel changes",
-  ],
-  allowsMultiple: [
-    "여러 파일 선택 허용",
-    "파일 하나만 선택",
-    "Allow multiple files",
-    "Select one file at a time",
-  ],
-  acceptDirectory: [
-    "폴더 선택 허용",
-    "파일 선택으로 변경",
-    "Allow directory selection",
-    "Switch to file selection",
-  ],
-  hideTimeZone: [
-    "시간대 숨기기",
-    "시간대 표시",
-    "Hide the time zone",
-    "Show the time zone",
-  ],
-  shouldForceLeadingZeros: [
-    "날짜·시간 앞자리 0 표시",
-    "앞자리 0 자동 표시",
-    "Always show leading zeros",
-    "Use locale leading zeros",
-  ],
-  isOpen: [
-    "열린 상태로 표시",
-    "닫힌 상태로 표시",
-    "Show the open state",
-    "Show the closed state",
-  ],
-};
 const commonKeys = [
   "variant",
   "size",
@@ -131,14 +30,15 @@ export function getLocalSuggestions({
   context,
   identity = "unbound",
   fields,
-  korean,
+  t,
   label = (value) => value,
 }: {
   identity?: string;
   manifest: CommandManifest;
   context: CommandContext;
   fields: readonly ResolvedField[];
-  korean: boolean;
+  /** 문구 — `ai.suggest.*` (`<prop>.on` · `<prop>.off` 은 켜고 끄는 동작의 이름). */
+  t: Parameters<typeof translateKey>[0];
   label?: (value: string) => string;
 }): LocalSuggestion[] {
   const candidates: LocalSuggestion[] = [];
@@ -190,23 +90,19 @@ export function getLocalSuggestions({
       }
     }
     if (value === undefined || value === field.currentValue) return;
-    const action = field.kind === "boolean" ? booleanActions[key] : undefined;
+    // (이름이 없는 boolean 은 「필드 · 켜기」 로 보인다.)
+    const action =
+      field.kind === "boolean"
+        ? translateKey(t, `ai.suggest.${key}.${value ? "on" : "off"}`, "")
+        : "";
     const valueLabel = option
       ? label(option.label ?? String(value))
       : typeof value === "boolean"
-        ? value
-          ? korean
-            ? "켜기"
-            : "On"
-          : korean
-            ? "끄기"
-            : "Off"
+        ? t(value ? "ai.suggest.on" : "ai.suggest.off")
         : String(value);
     candidates.push({
       group,
-      label: action
-        ? action[(korean ? 0 : 2) + (value ? 0 : 1)]
-        : `${label(field.label)} · ${valueLabel}`,
+      label: action || `${label(field.label)} · ${valueLabel}`,
       request: `set ${field.key} to ${value}`,
     });
   };
@@ -227,14 +123,9 @@ export function getLocalSuggestions({
         continue;
       candidates.push({
         group: "common",
-        label:
-          key === "opacity"
-            ? korean
-              ? "불투명도 80%로 변경"
-              : "Set opacity to 80%"
-            : korean
-              ? "모서리를 12px로 둥글게"
-              : "Round corners to 12px",
+        label: t(
+          key === "opacity" ? "ai.suggest.opacity" : "ai.suggest.borderRadius",
+        ),
         request: `set ${key} to ${value}`,
       });
     }
@@ -246,9 +137,7 @@ export function getLocalSuggestions({
       if (component)
         candidates.push({
           group: "create",
-          label: korean
-            ? `${label(component.label)} 추가`
-            : `Add ${component.label}`,
+          label: t("ai.suggest.add", { component: label(component.label) }),
           request: `Add ${component.type}`,
         });
     }

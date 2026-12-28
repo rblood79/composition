@@ -63,6 +63,14 @@ export const DATE_AXIS_ROLE_KEYS = Object.keys(
   DATE_AXIS_ROLES,
 ) as readonly DateAxisRole[];
 
+/** Whether a component reads date-axis roles (it is in some role's `components`). */
+export const isDateAxisComponent = (
+  component: string,
+): component is DateAxisComponent =>
+  DATE_AXIS_ROLE_KEYS.some((role) =>
+    (DATE_AXIS_ROLES[role].components as readonly string[]).includes(component),
+  );
+
 /** The roles a component reads, in the table's order. */
 export function dateAxisRolesOf(
   component: DateAxisComponent,

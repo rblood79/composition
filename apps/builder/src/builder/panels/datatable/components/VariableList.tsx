@@ -19,7 +19,7 @@ import { useI18n } from "../../../../i18n";
 import { useDataTableI18n } from "../useDataTableI18n";
 import type { Variable as VariableType } from "../../../../types/builder/data.types";
 import { iconProps } from "../../../../utils/ui/uiConstants";
-import { reportCatalogCommandError } from "../../../catalogRuntime/commandRunner";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { EmptyState } from "../../../components/feedback/EmptyState";
 import { ConfirmDialog } from "../../../components/overlay";
 import { Section } from "../../../components/panel/Section";
@@ -94,7 +94,7 @@ export function VariableList({ group = "project" }: VariableListProps) {
         await updateVariable(id, updates);
         setError(id, null);
       } catch (error) {
-        reportCatalogCommandError(error);
+        notifyEditError(error);
       }
     },
     [setError, updateVariable],

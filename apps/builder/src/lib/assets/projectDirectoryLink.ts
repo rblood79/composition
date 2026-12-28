@@ -39,6 +39,12 @@ import {
   sameProjectLocalStamp,
   type ProjectLocalStamp,
 } from "./projectLocalEviction";
+import {
+  DIRECTORY_LINK_EVENT,
+  DOCUMENT_PERSISTED_EVENT,
+  directoryLinkFlagKey,
+} from "../directoryLinkEvents";
+import { CUSTOM_FONTS_UPDATED_EVENT } from "../fontRegistryKeys";
 
 export type DirectoryLinkStatus =
   | "idle"
@@ -61,11 +67,6 @@ export interface DirectoryLinkState {
    */
   permissionDenied?: boolean;
 }
-
-export const DIRECTORY_LINK_EVENT = "composition:directory-link";
-export const DOCUMENT_PERSISTED_EVENT = "composition:document-persisted";
-export const directoryLinkFlagKey = (projectId: string) =>
-  `composition.dir-link.${projectId}`;
 
 const LINKS_DB = "composition-links";
 const LINKS_STORE = "links";
@@ -300,10 +301,7 @@ class DirectoryLink {
       lastRevision: record.lastRevision,
     };
     window.addEventListener(DOCUMENT_PERSISTED_EVENT, this.onPersisted);
-    window.addEventListener(
-      "composition:custom-fonts-updated",
-      this.onPersisted,
-    );
+    window.addEventListener(CUSTOM_FONTS_UPDATED_EVENT, this.onPersisted);
     window.addEventListener(PERSIST_BLOCKED_EVENT, this.onPersistBlocked);
   }
 
@@ -311,10 +309,7 @@ class DirectoryLink {
     this.releaseOpenLock();
     if (this.timer) clearTimeout(this.timer);
     window.removeEventListener(DOCUMENT_PERSISTED_EVENT, this.onPersisted);
-    window.removeEventListener(
-      "composition:custom-fonts-updated",
-      this.onPersisted,
-    );
+    window.removeEventListener(CUSTOM_FONTS_UPDATED_EVENT, this.onPersisted);
     window.removeEventListener(PERSIST_BLOCKED_EVENT, this.onPersistBlocked);
   }
 

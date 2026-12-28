@@ -2,7 +2,7 @@ import { collectionHierarchies } from "../../../../../../../packages/shared/src/
 import {
   dateAxisRoleAccepts,
   dateAxisRolesOf,
-  type DateAxisComponent,
+  isDateAxisComponent,
 } from "../../../../../../../packages/shared/src/collections/dateAxisRoles";
 import type { DataFieldId } from "../../../../../../../packages/shared/src/catalog/document/types";
 import type { DataField } from "../../../../types/builder/data.types";
@@ -35,7 +35,7 @@ export function presetQuickConnectRoles(
     if (hierarchy) result.parentId = `data:field:${hierarchy.fieldId}`;
     else assign("children", ["children"], (type) => type === "array");
   }
-  if (["Timeline", "EventCalendar", "Gantt"].includes(component)) {
+  if (isDateAxisComponent(component)) {
     const aliases: Readonly<Record<string, readonly string[]>> = {
       start: ["start", "startDate"],
       end: ["end", "endDate"],
@@ -43,7 +43,7 @@ export function presetQuickConnectRoles(
       // Workflow status labels are not CSS colors (or Timeline state values).
       color: ["color"],
     };
-    for (const role of dateAxisRolesOf(component as DateAxisComponent))
+    for (const role of dateAxisRolesOf(component))
       assign(role, aliases[role] ?? [role], (type) =>
         dateAxisRoleAccepts(role, type),
       );

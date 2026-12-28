@@ -8,7 +8,8 @@
 import { SHORTCUT_DEFINITIONS } from "../../../config/keyboardShortcuts";
 import { formatShortcut } from "../../../hooks/useKeyboardShortcutsRegistry";
 import { useAgentCommandLogStore } from "../../../stores/agentCommandLog";
-import { useI18n } from "@/i18n";
+import { translateKey, useI18n } from "@/i18n";
+import { commandText } from "../../../components/overlay/agentCommandText";
 
 /** 상태 → 라벨 **키** — 해소는 표시 시점에 한다 (ADR-200). */
 const STATUS_LABEL_KEYS: Record<string, string> = {
@@ -20,6 +21,27 @@ const STATUS_LABEL_KEYS: Record<string, string> = {
 };
 
 const RECENT_LIMIT = 8;
+
+/**
+ * 끝나지 않은 까닭 — 기록의 `reason` 은 agent 가 읽는 코드 (`collection-not-found`) 라 여기서만 사용자
+ * 말로 바꾼다. 문구가 없는 것은 실행 중 오류의 문장 (`HTTP 401`) 이면 그대로, 코드 모양 (`NODE_REQUIRED: …` ·
+ * `some-code`) 이면 상태 이름만 보인다.
+ */
+const CODE_SHAPE =
+  /^(?:[A-Z0-9]+(?:_[A-Z0-9]+)+(?:[:@].*)?|[a-z0-9]+(?:-[a-z0-9]+)+)$/s;
+
+function reasonText(
+  reason: string | undefined,
+  t: Parameters<typeof translateKey>[0],
+): string {
+  // (「승인 거부」 가 이미 말한 까닭이다.)
+  if (!reason || reason === "user-declined") return "";
+  return translateKey(
+    t,
+    `ai.logReason.${reason}`,
+    CODE_SHAPE.test(reason) ? "" : reason,
+  );
+}
 
 export function AgentCommandLogList() {
   const { t } = useI18n();
@@ -38,24 +60,29 @@ export function AgentCommandLogList() {
         {t("ai.commandLogTitle", { count: entries.length })}
       </h3>
       <ul className="ai-command-log-list">
-        {recent.map((entry) => (
-          <li
-            className="ai-command-log-item"
-            data-status={entry.status}
-            key={entry.seq}
-          >
-            <span className="ai-command-log-id">{entry.id}</span>
-            <span className="ai-command-log-status">
-              {STATUS_LABEL_KEYS[entry.status]
-                ? t(STATUS_LABEL_KEYS[entry.status])
-                : entry.status}
-              {entry.reason ? ` · ${entry.reason}` : ""}
-              {entry.undoable
-                ? t("ai.logRestorable", { shortcut: undoLabel })
-                : ""}
-            </span>
-          </li>
-        ))}
+        {recent.map((entry) => {
+          const reason = reasonText(entry.reason, t);
+          return (
+            <li
+              className="ai-command-log-item"
+              data-status={entry.status}
+              key={entry.seq}
+            >
+              <span className="ai-command-log-id" title={entry.id}>
+                {commandText({ id: entry.id, summary: entry.id }, t)}
+              </span>
+              <span className="ai-command-log-status">
+                {STATUS_LABEL_KEYS[entry.status]
+                  ? t(STATUS_LABEL_KEYS[entry.status])
+                  : entry.status}
+                {reason ? ` · ${reason}` : ""}
+                {entry.undoable
+                  ? t("ai.logRestorable", { shortcut: undoLabel })
+                  : ""}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

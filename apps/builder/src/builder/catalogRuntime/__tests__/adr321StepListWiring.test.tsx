@@ -21,6 +21,10 @@ import { catalogItemInsertChoices } from "../itemInsert";
 import { catalogPaletteDefinitionId } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
 import { catalogStepChromeShapes } from "../ruleShapes";
+import {
+  catalogGroupKeysFields,
+  catalogGroupKeysWriteCommand,
+} from "../singleSelection";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
 import { V3StepList } from "./support/adr321V3StepList";
@@ -218,6 +222,67 @@ describe("ADR-321 G1 — StepList registration · static shape (Canvas records �
     expect(disabled()).toEqual([true, false, true]);
     t.write("list", { isDisabled: true });
     expect(disabled()).toEqual([true, true, true]);
+    t.workspace.dispose();
+  });
+
+  it("the Design panel offers the steps by name: disabled keys, the current step, the last completed one", async () => {
+    const t = await place();
+    const steps = [
+      { value: "step-1", label: "Step 1" },
+      { value: "step-2", label: "Step 2" },
+      { value: "step-3", label: "Step 3" },
+    ];
+    const fields = () =>
+      Object.fromEntries(
+        catalogGroupKeysFields(t.root, t.list().id).map((f) => [f.key, f]),
+      );
+    const pick = (key: string, value: unknown) =>
+      t.workspace.execute(
+        catalogGroupKeysWriteCommand(t.workspace, t.list().id, key, value)!,
+      );
+    expect(fields()).toEqual({
+      disabledKeys: {
+        key: "disabledKeys",
+        many: true,
+        options: steps,
+        value: [],
+        choicesOnly: true,
+      },
+      defaultSelectedKey: {
+        key: "defaultSelectedKey",
+        many: false,
+        options: steps,
+        value: "step-2",
+      },
+      defaultLastCompletedStep: {
+        key: "defaultLastCompletedStep",
+        many: false,
+        options: steps,
+        value: "step-1",
+        clearable: true,
+      },
+    });
+    pick("disabledKeys", ["step-3"]);
+    expect(t.steps().map((s) => s.derivedProps?._stepDisabled)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    // (「None」 — the placed list's own empty key, not its origin's step-1 again.)
+    // (With step 1 current — a current step 2 completes the step before it by itself.)
+    pick("defaultSelectedKey", "step-1");
+    pick("defaultLastCompletedStep", "");
+    expect(fields().defaultLastCompletedStep!.value).toBe("");
+    expect(t.states().map(([state]) => state)).toEqual([
+      "current",
+      "incomplete",
+      "incomplete",
+    ]);
+    // (A pick drops the controlled twin, which is read first.)
+    t.write("list", { selectedKey: "step-3" });
+    pick("defaultSelectedKey", "step-2");
+    expect(t.list().props.selectedKey).toBeUndefined();
+    expect(fields().defaultSelectedKey!.value).toBe("step-2");
     t.workspace.dispose();
   });
 

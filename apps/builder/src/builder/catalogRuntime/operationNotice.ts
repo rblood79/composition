@@ -10,7 +10,14 @@ import {
   resolveNestingViolation,
   type NestingViolation,
 } from "../../../../../packages/shared/src/catalog/nesting/nestingRules";
+import {
+  CatalogStepAbortedError,
+  CatalogSubscriberError,
+} from "../../../../../packages/shared/src/catalog/runtime/controller";
+import { translateStored } from "../../i18n/loadMessages";
 import { useToastStore } from "../stores/toast";
+import { DataChangeError } from "../stores/utils/dataChange";
+import { CatalogStyleValueError } from "./styleFields";
 import { CatalogOriginEditError } from "./originView";
 import {
   notifyNestingRejected,
@@ -96,25 +103,6 @@ const REASON_KEY: Record<string, string> = {
 };
 
 /**
- * A refused command with a known reason (a rule the edit met — not a failure): tell why and
- * return true; anything else returns false for the caller's own report.
- */
-export function notifyKnownRefusal(error: unknown): boolean {
-  if (!(error instanceof CatalogValidationError)) return false;
-  const key = REASON_KEY[error.code];
-  if (!key) return false;
-  // (ADR-347 — a refusal that names its field · units carries them as params.)
-  const messageParams = error.params;
-  // (The answer to the user's own action: asked again, it answers again — not a repeated alert.)
-  useToastStore.getState().showToast("info", key, {
-    messageKey: key,
-    bypassCooldown: true,
-    ...(messageParams ? { messageParams } : {}),
-  });
-  return true;
-}
-
-/**
  * The nesting violation behind a refusal (`fail("NESTING_NOT_ALLOWED", "Parent>Child")`),
  * re-resolved so the notice can tell a leaf parent from an owner rule.
  */
@@ -138,6 +126,13 @@ function nestingViolationOf(
   );
 }
 
+/** The answer to the user's own action: asked again, it answers again (no cooldown). */
+function notifyAnswer(tone: "info" | "error", key: string): void {
+  useToastStore
+    .getState()
+    .showToast(tone, key, { messageKey: key, bypassCooldown: true });
+}
+
 const ORIGIN_EDIT_KEY: Record<CatalogOriginEditError["code"], string> = {
   ORIGIN_ROOT_ONLY: "operation.originRootOnly",
   // ADR-282: the Library page's lock is on.
@@ -151,8 +146,76 @@ const ORIGIN_EDIT_KEY: Record<CatalogOriginEditError["code"], string> = {
 export function notifyEditRefusal(error: unknown): boolean {
   if (!(error instanceof CatalogOriginEditError)) return false;
   const key = ORIGIN_EDIT_KEY[error.code];
-  useToastStore.getState().showToast("info", key, { messageKey: key });
+  notifyAnswer("info", key);
   return true;
+}
+
+/** What a failed edit tells the user — a message key, or words already in the user's language. */
+interface EditErrorWords {
+  readonly tone: "info" | "error";
+  readonly key?: string;
+  readonly params?: Readonly<Record<string, string>>;
+  readonly text?: string;
+}
+
+/**
+ * A failed edit in the user's words. A command's own message is a code and an entry id
+ * (`NODE_REQUIRED: project:node:…`) — it goes to the console, never to the screen.
+ */
+function editErrorWords(error: unknown): EditErrorWords {
+  // (A step no consumer could take: the reason is its cause.)
+  if (error instanceof CatalogStepAbortedError)
+    return editErrorWords(error.cause);
+  if (error instanceof CatalogOriginEditError)
+    return { tone: "info", key: ORIGIN_EDIT_KEY[error.code] };
+  if (error instanceof CatalogValidationError) {
+    const key = REASON_KEY[error.code];
+    // (ADR-347 — a refusal that names its field · units carries them as params.)
+    if (key) return { tone: "info", key, params: error.params };
+  }
+  if (error instanceof DataChangeError)
+    return { tone: "error", text: error.message };
+  if (error instanceof CatalogStyleValueError)
+    return {
+      tone: "error",
+      key: "operation.styleValueInvalid",
+      params: { value: String(error.value) },
+    };
+  console.error("[edit]", error);
+  return {
+    tone: "error",
+    key:
+      error instanceof CatalogValidationError
+        ? "operation.changeRefused"
+        : error instanceof CatalogSubscriberError
+          ? "operation.viewNotUpdated"
+          : "operation.failed",
+  };
+}
+
+/** A failed edit's words for a place that shows them itself (a form's own error line). */
+export function editErrorText(error: unknown): string {
+  const words = editErrorWords(error);
+  return words.text ?? translateStored(words.key!, words.params);
+}
+
+/** Tell the user why an edit failed (a toast): its reason, or that it could not be applied. */
+export function notifyEditError(error: unknown): void {
+  const reason = error instanceof CatalogStepAbortedError ? error.cause : error;
+  if (
+    reason instanceof CatalogValidationError &&
+    reason.code === "NESTING_NOT_ALLOWED"
+  ) {
+    const violation = nestingViolationOf(reason);
+    if (violation) return notifyNestingRejected(violation);
+  }
+  const { tone, key, params, text } = editErrorWords(reason);
+  // (The answer to the user's own action: asked again, it answers again — not a repeated alert.)
+  useToastStore.getState().showToast(tone, text ?? key!, {
+    bypassCooldown: true,
+    ...(key ? { messageKey: key } : {}),
+    ...(params ? { messageParams: params } : {}),
+  });
 }
 
 /** Tell the user why a refused structural edit did nothing. */
@@ -165,13 +228,11 @@ export function notifyOperationRefused(error: unknown): void {
     }
     const key = REASON_KEY[error.code];
     if (key) {
-      useToastStore.getState().showToast("info", key, { messageKey: key });
+      notifyAnswer("info", key);
       return;
     }
   }
-  useToastStore.getState().showToast("info", "operation.notAllowed", {
-    messageKey: "operation.notAllowed",
-  });
+  notifyAnswer("info", "operation.notAllowed");
 }
 
 /**
@@ -205,16 +266,12 @@ export function notifyStoredDesignSystemFailed(
 /** ADR-306 — a Chart family's chunk did not load, so the new chart was not inserted. */
 export function notifyChartFamilyLoadFailed(error: unknown): void {
   if (process.env.NODE_ENV === "development") console.warn(error);
-  useToastStore.getState().showToast("error", "chart.familyLoadFailed", {
-    messageKey: "chart.familyLoadFailed",
-  });
+  notifyAnswer("error", "chart.familyLoadFailed");
 }
 
 /** The selection is page bodies only: the old `operation.bodyLocked` notice. */
 export function notifyBodyLocked(): void {
-  useToastStore.getState().showToast("info", "operation.bodyLocked", {
-    messageKey: "operation.bodyLocked",
-  });
+  notifyAnswer("info", "operation.bodyLocked");
 }
 
 /**

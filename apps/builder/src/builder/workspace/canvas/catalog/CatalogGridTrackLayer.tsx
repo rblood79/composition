@@ -37,7 +37,7 @@ import { setFields } from "../../../../../../../packages/shared/src/catalog/comm
 import { stageOver } from "../../../../../../../packages/shared/src/catalog/commands/compose";
 import { useSemanticLabel } from "../../../../i18n";
 import { gridPlacement } from "../../../catalogRuntime/canvasGridCells";
-import { useToastStore } from "../../../stores/toast";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { useGridTrackSelection } from "../../../stores/gridTrackSelection";
 import type { BoundingBox } from "../selection/types";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
@@ -755,12 +755,7 @@ export function CatalogGridTrackLayer({
         return { label: "Swap", ops };
       });
     } catch (error) {
-      useToastStore
-        .getState()
-        .showToast(
-          "error",
-          error instanceof Error ? error.message : String(error),
-        );
+      notifyEditError(error);
     }
   };
 

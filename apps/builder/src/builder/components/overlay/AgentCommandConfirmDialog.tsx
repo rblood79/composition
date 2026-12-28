@@ -24,9 +24,10 @@ import {
   subscribeAgentCommandConfirmation,
   type AgentCommandConfirmationRequest,
 } from "../../../services/agent/agentCommandConfirmation";
-import { translateKey, useI18n } from "@/i18n";
+import { useI18n } from "@/i18n";
 import type { DataOp } from "@composition/shared";
 import { DATA_PROPOSAL_COMMAND_ID } from "../../../services/ai/data/dataProposalDispatcher";
+import { commandText } from "./agentCommandText";
 import { DataChangeDiffView } from "./DataChangeDiffView";
 import "./AgentCommandConfirmDialog.css";
 
@@ -42,18 +43,6 @@ const HOST_LABEL_KEYS: Record<string, string> = {
  * 문장이 깨진다. `<strong>` 을 유지하려고 요약 자리에 sentinel 을 넣고 자른다.
  */
 const SUMMARY_SLOT = "\u0000";
-
-/** 명령 이름 — 단축키 명령은 명령 목록과 같은 문구, 그 밖은 `agentConfirm.commandText`. 제안 요약은 이미 번역돼 온다. */
-export function commandText(
-  { id, summary }: Pick<AgentCommandConfirmationRequest, "id" | "summary">,
-  t: Parameters<typeof translateKey>[0],
-): string {
-  return translateKey(
-    t,
-    `command.${id}`,
-    translateKey(t, `agentConfirm.commandText.${id}`, summary),
-  );
-}
 
 export function AgentCommandConfirmDialogHost() {
   const { t } = useI18n();

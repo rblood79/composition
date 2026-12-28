@@ -1062,6 +1062,11 @@ const catalog: TranslationKeys = {
     tableCellsAligned:
       "A table row needs one cell per column — deleting or adding a column changes its cells",
     instanceChildLocked: "Edit elements inside an instance on its component",
+    changeRefused: "This change can't be applied",
+    failed: "The action didn't finish — try again",
+    viewNotUpdated:
+      "The change was applied, but part of the screen didn't update — refresh the page",
+    styleValueInvalid: "This value can't be used here: {value}",
     notAllowed: "This can't be done to the selection",
     originRootOnly:
       "On an origin, only its outer element's props and styles change",
@@ -5422,6 +5427,73 @@ const semanticLabels: Record<string, string> = {
   "editor.palette.One Material": "One Material",
   "agentConfirm.commandText.data.runEndpoint": "Run an API endpoint",
   "agentConfirm.commandText.designSystem.import": "Import a design system",
+  "agentConfirm.commandText.data.openTable": "Open a table",
+  "agentConfirm.commandText.data.openEndpoint": "Open an API",
+  "agentConfirm.commandText.data.importPaste": "Import pasted data",
+  "agentConfirm.commandText.data.propose": "Change data",
+  "ai.suggest.on": "On",
+  "ai.suggest.off": "Off",
+  "ai.suggest.opacity": "Set opacity to 80%",
+  "ai.suggest.borderRadius": "Round corners to 12px",
+  "ai.suggest.isPending.on": "Show pending state",
+  "ai.suggest.isPending.off": "Clear pending state",
+  "ai.suggest.isSelected.on": "Select this control",
+  "ai.suggest.isSelected.off": "Deselect this control",
+  "ai.suggest.isIndeterminate.on": "Show indeterminate state",
+  "ai.suggest.isIndeterminate.off": "Clear indeterminate state",
+  "ai.suggest.isRequired.on": "Require a value",
+  "ai.suggest.isRequired.off": "Make the value optional",
+  "ai.suggest.isReadOnly.on": "Make read-only",
+  "ai.suggest.isReadOnly.off": "Allow editing",
+  "ai.suggest.isInvalid.on": "Show invalid state",
+  "ai.suggest.isInvalid.off": "Clear invalid state",
+  "ai.suggest.allowsCustomValue.on": "Allow custom input values",
+  "ai.suggest.allowsCustomValue.off": "Require a listed value",
+  "ai.suggest.disallowEmptySelection.on": "Require at least one selection",
+  "ai.suggest.disallowEmptySelection.off": "Allow clearing the selection",
+  "ai.suggest.isExpanded.on": "Expand the content",
+  "ai.suggest.isExpanded.off": "Collapse the content",
+  "ai.suggest.allowsMultipleExpanded.on": "Allow multiple expanded sections",
+  "ai.suggest.allowsMultipleExpanded.off": "Expand one section at a time",
+  "ai.suggest.isWheelDisabled.on": "Prevent scroll wheel changes",
+  "ai.suggest.isWheelDisabled.off": "Allow scroll wheel changes",
+  "ai.suggest.allowsMultiple.on": "Allow multiple files",
+  "ai.suggest.allowsMultiple.off": "Select one file at a time",
+  "ai.suggest.acceptDirectory.on": "Allow directory selection",
+  "ai.suggest.acceptDirectory.off": "Switch to file selection",
+  "ai.suggest.hideTimeZone.on": "Hide the time zone",
+  "ai.suggest.hideTimeZone.off": "Show the time zone",
+  "ai.suggest.shouldForceLeadingZeros.on": "Always show leading zeros",
+  "ai.suggest.shouldForceLeadingZeros.off": "Use locale leading zeros",
+  "ai.suggest.isOpen.on": "Show the open state",
+  "ai.suggest.isOpen.off": "Show the closed state",
+  "ai.logReason.adapter-missing": "This command isn't supported yet",
+  "ai.logReason.unknown-command": "Unknown command",
+  "ai.logReason.external": "AI can't run commands that leave the Builder",
+  "ai.logReason.not-agent-callable": "AI can't run this command",
+  "ai.logReason.not-applicable": "Nothing to do right now",
+  "ai.logReason.not-supported": "This command isn't available in this project",
+  "ai.logReason.selection-empty": "Nothing is selected",
+  "ai.logReason.nothing-to-undo": "Nothing to undo",
+  "ai.logReason.nothing-to-redo": "Nothing to redo",
+  "ai.logReason.container-size-zero": "The canvas isn't open yet",
+  "ai.logReason.no-project": "No project is open",
+  "ai.logReason.collection-ref-required": "No table was given",
+  "ai.logReason.collection-not-found": "The table wasn't found",
+  "ai.logReason.endpoint-ref-required": "No API was given",
+  "ai.logReason.endpoint-not-found": "The API wasn't found",
+  "ai.logReason.text-required": "The text is empty",
+  "ai.logReason.name-required": "The new table has no name",
+  "ai.logReason.paste-empty": "The pasted text is empty",
+  "ai.logReason.paste-not-tabular": "The pasted text isn't a table",
+  "ai.logReason.paste-no-rows": "The pasted text has no rows",
+  "ai.logReason.paste-rows-not-objects":
+    "The items in the pasted JSON aren't rows",
+  "ai.logReason.curl-unparsable": "The cURL command couldn't be read",
+  "ai.logReason.not-json": "The text isn't JSON",
+  "ai.logReason.not-a-design-system": "The JSON isn't a design system",
+  "ai.logReason.design-system-refused":
+    "The design system didn't pass its checks",
 };
 
 /**
@@ -5572,6 +5644,7 @@ const formattedMessages: Record<
     `Reset ${String(args?.labels ?? "")} to default`,
   "fonts.deleteFace": (args) =>
     `Delete ${String(args?.family ?? "")} ${String(args?.face ?? "")}`,
+  "ai.suggest.add": (args) => `Add ${String(args?.component ?? "")}`,
   "ai.logRestorable": (args) =>
     ` · restorable with ${String(args?.shortcut ?? "")}`,
   "datatable.countItems": (args) => `${String(args?.count ?? 0)}`,
@@ -5806,6 +5879,8 @@ const formattedMessages: Record<
     `Key field — ${String(args?.empty ?? 0)} rows with no value · ${String(args?.shared ?? 0)} values more than one row holds. References and aggregates through these keys show empty`,
   "datatable.editorKeyStateReceived": (args) =>
     `Key field (rows received) — ${String(args?.empty ?? 0)} rows with no value · ${String(args?.shared ?? 0)} values more than one row holds. References and aggregates through these keys show empty`,
+  "operation.styleValueInvalid": (args) =>
+    `This value can't be used here: ${String(args?.value ?? "")}`,
   "operation.limitUnitMismatch": (args) =>
     `The limit of ${String(args?.field ?? "")} reads a value in another unit (${String(args?.value ?? "")} · ${String(args?.limit ?? "")}) — pick a field in the same unit. Units are not converted`,
   "operation.referenceKeyField": (args) =>
@@ -6338,7 +6413,7 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.rowBounds": (args) =>
     `Row index ${String(args?.index ?? "")} is out of range (${String(args?.count ?? "")} rows).`,
   "dataError.variableDuplicate": (args) =>
-    `The variable name ${String(args?.name ?? "")} is already in use (${String(args?.id ?? "")}).`,
+    `The variable name ${String(args?.name ?? "")} is already in use.`,
   "dataError.variableConflict": (args) =>
     `A page or element variable already uses the name ${String(args?.name ?? "")}.`,
   "dataError.variableId": "Select a variable to delete.",
@@ -6347,7 +6422,7 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.variableName": "Enter a variable name.",
   "dataError.projectMissing": "The project ID is missing.",
   "dataError.endpointDuplicate": (args) =>
-    `The endpoint name ${String(args?.name ?? "")} is already in use (${String(args?.id ?? "")}).`,
+    `The endpoint name ${String(args?.name ?? "")} is already in use.`,
   "dataError.endpointName": "Enter an endpoint name.",
   "dataError.endpointMissing": (args) =>
     `API endpoint not found: ${String(args?.id ?? "")}`,

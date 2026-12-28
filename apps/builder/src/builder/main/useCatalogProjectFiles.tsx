@@ -20,6 +20,11 @@ import { withoutComponentPages } from "../../../../../packages/shared/src/catalo
 import type { CatalogDocument } from "../../../../../packages/shared/src/catalog/document/types";
 import { openCatalogPublish } from "./openCatalogPublish";
 import { catalogUnsetTargetRuleCount } from "../catalogRuntime/targetRef";
+import {
+  DIRECTORY_LINK_EVENT,
+  DOCUMENT_PERSISTED_EVENT,
+  directoryLinkFlagKey,
+} from "../../lib/directoryLinkEvents";
 // 타입만 — 값 import 는 lazy 연결 모듈 전체를 initial 로 끌어온다 (ADR-235 HC2)
 import type { DirectoryLinkState } from "../../lib/assets/projectDirectoryLink";
 
@@ -27,10 +32,6 @@ import type { DirectoryLinkState } from "../../lib/assets/projectDirectoryLink";
 const exchangeModule = () => import("../catalogRuntime/exchange");
 const projectFileModule = () => import("../../lib/assets/assetProjectFile");
 const linkModule = () => import("../../lib/assets/projectDirectoryLink");
-
-const DIRECTORY_LINK_EVENT = "composition:directory-link";
-const DOCUMENT_PERSISTED_EVENT = "composition:document-persisted";
-const linkFlagKey = (routeId: string) => `composition.dir-link.${routeId}`;
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -298,7 +299,7 @@ export function useCatalogProjectFiles(options: {
 
   // Folder link (Chromium File System Access): the v2 container written after durable saves.
   const linkedFor = (id: string | undefined) =>
-    Boolean(id && localStorage.getItem(linkFlagKey(id)) === "1");
+    Boolean(id && localStorage.getItem(directoryLinkFlagKey(id)) === "1");
   const [folderLinked, setFolderLinked] = useState(() => linkedFor(routeId));
   const [linkedProject, setLinkedProject] = useState(routeId);
   // The last link state, kept here (always mounted): connecting sends its first state (a conflict,
@@ -320,7 +321,7 @@ export function useCatalogProjectFiles(options: {
   }, [routeId]);
   useEffect(() => {
     if (!routeId) return;
-    const linked = localStorage.getItem(linkFlagKey(routeId)) === "1";
+    const linked = localStorage.getItem(directoryLinkFlagKey(routeId)) === "1";
     if (!linked) return;
     void linkModule().then((m) =>
       m.resumeProjectDirectoryLink(routeId, { collectContent }),

@@ -3,12 +3,22 @@ import { resolve } from "node:path";
 import { racSuggestionFeatures } from "./racSuggestionFeatures";
 import { describe, expect, it } from "vitest";
 import { editContractFixture } from "../../catalogRuntime/__tests__/support/editContractFixture";
+import enUS from "@/i18n/messages/en-US";
 import { getLocalSuggestions } from "./localSuggestions";
 import { withPanelStyleFields } from "../../../services/ai/compiler/styleManifest";
 import type {
   CommandContext,
   CommandManifest,
 } from "../../../services/ai/compiler/manifest";
+
+const messages = (enUS as unknown as { strings: Record<string, unknown> })
+  .strings;
+const t = (key: string, params?: Record<string, string | number | boolean>) => {
+  const found = messages[key];
+  return typeof found === "function"
+    ? String(found(params))
+    : String(found ?? key);
+};
 
 function fixture(type: string, props: Record<string, unknown> = {}) {
   const fields = editContractFixture(type, props).fields;
@@ -43,7 +53,7 @@ function fixture(type: string, props: Record<string, unknown> = {}) {
       },
     ],
   };
-  return { fields, manifest, context, korean: false };
+  return { fields, manifest, context, t };
 }
 
 describe("선택 계약에 맞는 로컬 추천", () => {

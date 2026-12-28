@@ -81,6 +81,12 @@ export function ganttTodayAlpha(at: number): number {
     : middle + (bottom - middle) * ((t - 0.5) / 0.5);
 }
 
+/** A dependency line: a violated one's dash (on · off), and the arrow at its end. */
+export const GANTT_LINK = { dash: 3, arrowWidth: 4, arrowHeight: 5 } as const;
+
+/** The planned (baseline) line under a task's bar: where it stands in the lane, its thickness. */
+export const GANTT_BASELINE = { at: 0.82, height: 3 } as const;
+
 export const GANTT_HOUR_TICK_WIDTH =
   GANTT_METRICS.hourLabelWidth + 2 * GANTT_METRICS.tickInset;
 

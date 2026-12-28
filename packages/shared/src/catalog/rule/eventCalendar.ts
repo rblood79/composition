@@ -1,6 +1,7 @@
 import type { ComponentRule } from "../../types/catalog-style.types";
 import {
   EVENT_CALENDAR_CHIP,
+  EVENT_CALENDAR_HEAD_PAD,
   EVENT_CALENDAR_HEAD_WEIGHT,
   EVENT_CALENDAR_METRICS,
   EVENT_CALENDAR_OFF_DAY_OPACITY,
@@ -9,7 +10,11 @@ import {
 import { catalogRadiusVar } from "./themeRadius";
 
 const container = { archetype: "container", element: "div" } as const;
-const calendarBox = { display: "flex", flexDirection: "column", gap: "var(--spacing-sm)" };
+const calendarBox = {
+  display: "flex",
+  flexDirection: "column",
+  gap: "var(--spacing-sm)",
+};
 
 export const EVENT_CALENDAR_RULE: ComponentRule = {
   defaultVariant: "default",
@@ -30,7 +35,7 @@ export const EVENT_CALENDAR_RULE: ComponentRule = {
 };
 
 const chip = EVENT_CALENDAR_CHIP;
-/** 눈금 글자는 크기 단계와 무관하다. */
+/** 눈금 글자 · 오늘 점은 크기 단계와 무관하다. */
 const tick = eventCalendarLayout(EVENT_CALENDAR_METRICS.M);
 const mix = (color: string, opacity: number) =>
   `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)`;
@@ -89,7 +94,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
         },
         "& .schedule-column-title": {
           styles: {
-            padding: "0 4px",
+            padding: `0 ${EVENT_CALENDAR_HEAD_PAD}px`,
             ...headText,
             "box-shadow": "inset 0 -1px var(--border)",
             ...clipped,
@@ -152,7 +157,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
           },
         },
         "& .schedule-grid th": {
-          styles: { padding: "0 4px", ...headText },
+          styles: { padding: `0 ${EVENT_CALENDAR_HEAD_PAD}px`, ...headText },
         },
         "& .schedule-grid td": {
           styles: { padding: "0", "vertical-align": "top" },
@@ -201,11 +206,11 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
           styles: {
             content: '""',
             position: "absolute",
-            bottom: "2px",
+            bottom: `${tick.todayDotInset}px`,
             left: "50%",
             transform: "translateX(-50%)",
-            width: "6px",
-            height: "6px",
+            width: `${tick.todayDot}px`,
+            height: `${tick.todayDot}px`,
             "border-radius": "var(--radius-full)",
             background: "var(--accent)",
           },

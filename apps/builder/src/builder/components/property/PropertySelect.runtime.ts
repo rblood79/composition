@@ -85,6 +85,8 @@ export interface PropertySelectProps {
    * 값·데이터에 반응하는 메시지만 — 정적 설명은 여기 두지 않는다 (legend help 후속).
    */
   afterControl?: React.ReactNode;
+  /** 값이 거부됐다 — 그 까닭을 적은 문구의 id (`PropertyInput.errorId` 와 같다). */
+  errorId?: string;
   popoverWidthMode?: PopoverWidthMode;
 }
 

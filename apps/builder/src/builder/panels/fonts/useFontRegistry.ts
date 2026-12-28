@@ -23,6 +23,7 @@ import {
   saveRegistryAndNotify,
   FONT_REGISTRY_STORAGE_KEY,
 } from "../../fonts/customFonts";
+import { CUSTOM_FONTS_UPDATED_EVENT } from "../../../lib/fontRegistryKeys";
 
 export interface FontRegistryController {
   registry: FontRegistryV2;
@@ -47,16 +48,13 @@ export function useFontRegistry(): FontRegistryController {
     // ADR-155: Activity 재표시로 effect 재장착 시 숨김 중 놓친 갱신 catch-up
     syncRegistry();
 
-    window.addEventListener("composition:custom-fonts-updated", syncRegistry);
+    window.addEventListener(CUSTOM_FONTS_UPDATED_EVENT, syncRegistry);
     const handleStorage = (e: StorageEvent) => {
       if (e.key === FONT_REGISTRY_STORAGE_KEY) syncRegistry();
     };
     window.addEventListener("storage", handleStorage);
     return () => {
-      window.removeEventListener(
-        "composition:custom-fonts-updated",
-        syncRegistry,
-      );
+      window.removeEventListener(CUSTOM_FONTS_UPDATED_EVENT, syncRegistry);
       window.removeEventListener("storage", handleStorage);
     };
   }, []);

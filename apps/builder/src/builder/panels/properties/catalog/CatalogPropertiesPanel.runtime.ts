@@ -92,8 +92,3 @@ export function useCatalogPropertiesSelection() {
 export type CatalogPropertiesSelection = ReturnType<
   typeof useCatalogPropertiesSelection
 >;
-
-export const CALENDAR_TYPES: ReadonlySet<string> = new Set([
-  "Calendar",
-  "RangeCalendar",
-]);

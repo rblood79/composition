@@ -9,9 +9,11 @@
  * 읽기만 한다 — DB 가 없으면 만들지 않는다.
  */
 
+import { FONT_REGISTRY_BACKUP_REF_KEY } from "../fontRegistryKeys";
+
 const STORAGE_KEYS = [
   "composition.font-registry",
-  "composition.font-registry.backup-ref",
+  FONT_REGISTRY_BACKUP_REF_KEY,
   "composition.custom-fonts",
 ];
 const SESSION_KEYS = ["composition-preview-data"];

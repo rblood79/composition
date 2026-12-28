@@ -302,8 +302,8 @@ section- 는 건드리지 않는다 — 전부 datagrid- 고유 클래스.
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: var(--control-size);
+    height: var(--control-size);
     border: none;
     background: transparent;
     color: var(--fg-muted);

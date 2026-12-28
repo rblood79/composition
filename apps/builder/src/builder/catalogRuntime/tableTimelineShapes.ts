@@ -1,6 +1,8 @@
 import {
   ganttTickText,
   ganttLabelOutside,
+  GANTT_BASELINE,
+  GANTT_LINK,
   GANTT_OFF_DAY,
   GANTT_METRICS as metrics,
   GANTT_TODAY,
@@ -299,16 +301,18 @@ export function tableTimelineShapes(
         y2: y + dy,
         stroke,
         strokeWidth: thin,
-        ...(line.violated ? { strokeDasharray: [3, 3] } : {}),
+        ...(line.violated
+          ? { strokeDasharray: [GANTT_LINK.dash, GANTT_LINK.dash] }
+          : {}),
       });
       if (line.arrow)
         shapes.push({
           type: "path",
-          x: x + dx - 4,
-          y: y - 2,
-          width: 4,
-          height: 5,
-          d: "M0 0 L4 2.5 L0 5 Z",
+          x: x + dx - GANTT_LINK.arrowWidth,
+          y: y - (GANTT_LINK.arrowHeight - 1) / 2,
+          width: GANTT_LINK.arrowWidth,
+          height: GANTT_LINK.arrowHeight,
+          d: `M0 0 L${GANTT_LINK.arrowWidth} ${GANTT_LINK.arrowHeight / 2} L0 ${GANTT_LINK.arrowHeight} Z`,
           fill: stroke,
         });
     }
@@ -320,9 +324,12 @@ export function tableTimelineShapes(
     for (const base of scene.baselines.get(part) ?? [])
       box(
         base.x * width,
-        ((base.lane + 0.82) * height) / base.lanes,
-        Math.max(base.width * width, base.milestone ? 3 : 0),
-        3,
+        ((base.lane + GANTT_BASELINE.at) * height) / base.lanes,
+        Math.max(
+          base.width * width,
+          base.milestone ? GANTT_BASELINE.height : 0,
+        ),
+        GANTT_BASELINE.height,
         color("{color.neutral-subdued}"),
       );
   for (const key of scene.byTrack.get(part) ?? []) {

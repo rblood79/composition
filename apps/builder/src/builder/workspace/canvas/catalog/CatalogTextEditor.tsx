@@ -416,7 +416,7 @@ function TextField({
     // before the transform (0.2px → 0.5px at DPR 2), so 500% showed a 2.5px line (user 2026-11-02).
     // A spread is not snapped. `outline: none` also keeps the UA focus ring off the field.
     outline: "none",
-    boxShadow: `0 0 0 ${1 / zoom}px var(--color-primary-500, #3b82f6)`,
+    boxShadow: `0 0 0 ${1 / zoom}px var(--canvas-selection)`,
     background: "transparent",
     resize: "none",
     overflow: "hidden",

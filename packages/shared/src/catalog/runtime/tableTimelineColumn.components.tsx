@@ -9,6 +9,8 @@ import { GanttSlot } from "./ganttSlot.components";
 import {
   ganttLabelOutside,
   ganttLaneHeight,
+  GANTT_BASELINE,
+  GANTT_LINK,
   GANTT_OFF_DAY,
   ganttTickText,
   GANTT_METRICS as metrics,
@@ -421,7 +423,7 @@ export default function TableTimelineColumn({
                 width: line.width ? percent(line.width) : thin,
                 height: line.height ? percent(line.height) : thin,
                 background: line.violated
-                  ? `repeating-linear-gradient(${line.width ? "to right" : "to bottom"}, var(--negative) 0 3px, transparent 3px 6px)`
+                  ? `repeating-linear-gradient(${line.width ? "to right" : "to bottom"}, var(--negative) 0 ${GANTT_LINK.dash}px, transparent ${GANTT_LINK.dash}px ${2 * GANTT_LINK.dash}px)`
                   : "var(--fg-muted)",
               }}
             >
@@ -430,9 +432,9 @@ export default function TableTimelineColumn({
                   style={{
                     position: "absolute",
                     right: 0,
-                    top: -2,
-                    width: 4,
-                    height: 5,
+                    top: -(GANTT_LINK.arrowHeight - 1) / 2,
+                    width: GANTT_LINK.arrowWidth,
+                    height: GANTT_LINK.arrowHeight,
                     background: line.violated
                       ? "var(--negative)"
                       : "var(--fg-muted)",
@@ -499,10 +501,10 @@ export default function TableTimelineColumn({
                 .join(", ")}
               style={{
                 ...region(base.x, base.width),
-                top: percent((base.lane + 0.82) / base.lanes),
+                top: percent((base.lane + GANTT_BASELINE.at) / base.lanes),
                 bottom: "auto",
-                height: 3,
-                minWidth: base.milestone ? 3 : 0,
+                height: GANTT_BASELINE.height,
+                minWidth: base.milestone ? GANTT_BASELINE.height : 0,
                 background: "var(--fg-muted)",
               }}
             />

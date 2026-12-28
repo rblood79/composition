@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useToastStore } from "../toast";
+import { globalToast, useToastStore } from "../toast";
 
 describe("toast 자동 해제 타이머", () => {
   beforeEach(() => {
@@ -69,5 +69,46 @@ describe("toast 자동 해제 타이머", () => {
     show(5000);
     vi.advanceTimersByTime(4999);
     expect(useToastStore.getState().toasts).toHaveLength(1);
+  });
+});
+
+describe("사용자가 한 일에 답하는 안내", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useToastStore.setState({ toasts: [], lastShownMap: new Map() });
+  });
+  afterEach(() => {
+    useToastStore.getState().dismissAll();
+    vi.useRealTimers();
+  });
+  const shown = () => useToastStore.getState().toasts;
+
+  it.each(["warning", "info", "success", "error"] as const)(
+    "%s — 사라진 뒤 같은 일을 다시 하면 다시 답한다",
+    (tone) => {
+      globalToast[tone]("같은 안내");
+      vi.advanceTimersByTime(5000);
+      expect(shown()).toHaveLength(0);
+      globalToast[tone]("같은 안내");
+      expect(shown()).toHaveLength(1);
+    },
+  );
+
+  it("떠 있는 같은 안내는 쌓이지 않고 처음부터 다시 센다", () => {
+    globalToast.warning("같은 안내");
+    vi.advanceTimersByTime(4000);
+    globalToast.warning("같은 안내");
+    expect(shown()).toHaveLength(1);
+    vi.advanceTimersByTime(4000);
+    expect(shown()).toHaveLength(1);
+    vi.advanceTimersByTime(1000);
+    expect(shown()).toHaveLength(0);
+  });
+
+  it("버튼이 달린 안내는 저마다 남는다", () => {
+    const action = { label: "Undo", onClick: () => {} };
+    globalToast.info("옮겼다", { action });
+    globalToast.info("옮겼다", { action });
+    expect(shown()).toHaveLength(2);
   });
 });

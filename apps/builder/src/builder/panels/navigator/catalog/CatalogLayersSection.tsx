@@ -42,7 +42,7 @@ import type {
   ContextMenuItem,
   ContextMenuRequest,
 } from "../../../components/overlay/contextMenu/types";
-import { useToastStore } from "../../../stores/toast";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { usePanelCommitCount } from "../../../catalogRuntime/panelCounters";
 import { resolveCommand } from "../../../stores/commandRegistry";
 
@@ -303,13 +303,7 @@ export const CatalogLayersSection = memo(function CatalogLayersSection({
       if (!selected.includes(id)) workspace.selectRecords([id]);
       const host = catalogMenuHost(
         workspace,
-        (error) =>
-          useToastStore
-            .getState()
-            .showToast(
-              "error",
-              error instanceof Error ? error.message : String(error),
-            ),
+        notifyEditError,
         catalogMenuView(workspace),
       );
       const items = catalogCanvasMenuItems(host, "canvas-element", id);

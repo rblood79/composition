@@ -12,6 +12,7 @@ import { eventCalendarIsList } from "../../../../../packages/shared/src/catalog/
 import type { EventCalendarSource } from "../../../../../packages/shared/src/catalog/runtime/eventCalendarSource";
 import {
   EVENT_CALENDAR_CHIP as chip,
+  EVENT_CALENDAR_HEAD_PAD,
   EVENT_CALENDAR_HEAD_WEIGHT,
   EVENT_CALENDAR_OFF_DAY_OPACITY,
   eventCalendarBlockText,
@@ -276,12 +277,18 @@ export function eventCalendarShapes(
         );
       rect(x, 0, 1, gridHeight, border);
       rect(x, head - 1, columnWidth, 1, border);
-      text(column.label, x + 4, 0, columnWidth - 8, {
-        fill: column.today ? accentText : subdued,
-        weight: EVENT_CALENDAR_HEAD_WEIGHT,
-        align: "center",
-        h: head,
-      });
+      text(
+        column.label,
+        x + EVENT_CALENDAR_HEAD_PAD,
+        0,
+        columnWidth - 2 * EVENT_CALENDAR_HEAD_PAD,
+        {
+          fill: column.today ? accentText : subdued,
+          weight: EVENT_CALENDAR_HEAD_WEIGHT,
+          align: "center",
+          h: head,
+        },
+      );
       for (let at = 0; at < grid.minutes; at += metrics.ruleMinutes)
         rect(x, top + at * minute, columnWidth, 1, border);
     }
@@ -343,12 +350,18 @@ export function eventCalendarShapes(
     y: head + Math.floor(i / 7) * cellHeight,
   });
   scene.month?.weekdays.forEach((day, i) =>
-    text(day, cellWidth * i + 4, 0, cellWidth - 8, {
-      fill: subdued,
-      weight: EVENT_CALENDAR_HEAD_WEIGHT,
-      align: "center",
-      h: head,
-    }),
+    text(
+      day,
+      cellWidth * i + EVENT_CALENDAR_HEAD_PAD,
+      0,
+      cellWidth - 2 * EVENT_CALENDAR_HEAD_PAD,
+      {
+        fill: subdued,
+        weight: EVENT_CALENDAR_HEAD_WEIGHT,
+        align: "center",
+        h: head,
+      },
+    ),
   );
   // 칸 바탕 · 선 · 날짜 숫자를 먼저 — 여러 칸을 덮는 chip 이 뒤 칸의 바탕 위에 선다.
   scene.cells.forEach((cell, i) => {
@@ -369,7 +382,7 @@ export function eventCalendarShapes(
     if (cell.today)
       dot(
         x + cellWidth / 2,
-        top + size - 2 - layout.todayDot / 2,
+        top + size - layout.todayDotInset - layout.todayDot / 2,
         layout.todayDot,
         accent,
       );

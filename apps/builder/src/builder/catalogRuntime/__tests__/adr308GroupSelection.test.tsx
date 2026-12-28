@@ -289,6 +289,29 @@ describe("ADR-308 Decision 5 · 7 — the Design panel's group field and item ke
     },
   );
 
+  // 2026-12-28 — `disabledKeys` is no selection: its write dropped the stored one.
+  it.each([
+    ...FAMILIES.map(([type, , prop]) => [type, prop] as const),
+    ["Select", "value"] as const,
+    ["Cascader", "defaultValue"] as const,
+  ])("%s: naming a disabled item keeps the group's %s", async (type, prop) => {
+    const scene = await open(type);
+    const field = (key: string) =>
+      catalogGroupKeysFields(scene.root(), scene.group().id).find(
+        (item) => item.key === key,
+      );
+    if (!field("disabledKeys")) return;
+    const [first, second] = field("disabledKeys")!.options;
+    const pick = field(prop)!.options.at(-1)!.value;
+    scene.write(prop, field(prop)!.many ? [pick] : pick);
+    const kept = scene.group().props[prop];
+    expect(kept).toBeDefined();
+    const other = first!.value === pick ? second! : first!;
+    scene.write("disabledKeys", [other.value]);
+    expect(scene.group().props[prop]).toEqual(kept);
+    expect(scene.group().props.disabledKeys).toEqual([other.value]);
+  });
+
   it("an Accordion's expansion is its group field (one key while it expands one)", async () => {
     const scene = await open("Accordion");
     const fields = catalogGroupKeysFields(scene.root(), scene.group().id);

@@ -6,7 +6,7 @@ vi.mock("../../stores/toast", () => ({
 }));
 
 import { CatalogValidationError } from "../../../../../../packages/shared/src/catalog/document/validation";
-import { notifyKnownRefusal } from "../operationNotice";
+import { notifyEditError } from "../operationNotice";
 
 /**
  * Shared field definition — each rule a link met names its reason (not the raw path), and the
@@ -24,11 +24,10 @@ describe("shared definition refusal notices", () => {
     ["BUSINESS_ACTION_FIELD_MISSING", "operation.businessActionField"],
     ["RELATION_CONSTRAINT", "operation.relationConstraint"],
   ])("%s → its own message", (code, key) => {
-    expect(
-      notifyKnownRefusal(
-        new CatalogValidationError(code, "collections.schema.sharedDefinition"),
-      ),
-    ).toBe(true);
+    notifyEditError(
+      new CatalogValidationError(code, "collections.schema.sharedDefinition"),
+    );
+    expect(showToast.mock.calls[0]![0]).toBe("info");
     expect(showToast.mock.calls[0]![2]).toMatchObject({ messageKey: key });
   });
 
@@ -38,8 +37,8 @@ describe("shared definition refusal notices", () => {
         "SHARED_DEFINITION_MISSING",
         "collections.schema.sharedDefinition",
       );
-    notifyKnownRefusal(refusal());
-    notifyKnownRefusal(refusal());
+    notifyEditError(refusal());
+    notifyEditError(refusal());
     expect(showToast).toHaveBeenCalledTimes(2);
     expect(showToast.mock.calls[1]![2]).toMatchObject({ bypassCooldown: true });
   });

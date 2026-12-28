@@ -166,6 +166,7 @@ export function FieldValueInput({
           ]
         }
         onChange={onChange}
+        errorId={error ? errorId : undefined}
         afterControl={
           error ? (
             <span

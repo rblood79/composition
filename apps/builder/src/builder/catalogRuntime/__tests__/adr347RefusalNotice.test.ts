@@ -6,7 +6,7 @@ vi.mock("../../stores/toast", () => ({
 }));
 
 import { CatalogValidationError } from "../../../../../../packages/shared/src/catalog/document/validation";
-import { notifyKnownRefusal } from "../operationNotice";
+import { notifyEditError } from "../operationNotice";
 
 /**
  * ADR-347 R2 — a limit unit · reference key refusal names its field and units: the notice reads the
@@ -17,15 +17,14 @@ describe("ADR-347 refusal notices read the refusal's params", () => {
 
   it("a limit unit refusal → field · value unit · step unit", () => {
     const params = { field: "tanks.qty", value: "kg", limit: "L" };
-    expect(
-      notifyKnownRefusal(
-        new CatalogValidationError(
-          "LIMIT_UNIT_MISMATCH",
-          "data:collection:tanks.qty.limit.max · kg · L",
-          params,
-        ),
+    notifyEditError(
+      new CatalogValidationError(
+        "LIMIT_UNIT_MISMATCH",
+        "data:collection:tanks.qty.limit.max · kg · L",
+        params,
       ),
-    ).toBe(true);
+    );
+    expect(showToast.mock.calls[0]![0]).toBe("info");
     expect(showToast.mock.calls[0]![2]).toMatchObject({
       messageKey: "operation.limitUnitMismatch",
       messageParams: params,
@@ -33,7 +32,7 @@ describe("ADR-347 refusal notices read the refusal's params", () => {
   });
 
   it("a reference key refusal → its field", () => {
-    notifyKnownRefusal(
+    notifyEditError(
       new CatalogValidationError(
         "REFERENCE_KEY_FIELD",
         "data:collection:tanks.wh.reference",
@@ -46,7 +45,7 @@ describe("ADR-347 refusal notices read the refusal's params", () => {
   });
 
   it("a message alone is not taken apart", () => {
-    notifyKnownRefusal(
+    notifyEditError(
       new CatalogValidationError(
         "LIMIT_UNIT_MISMATCH",
         "data:collection:tanks.qty.limit.max · kg · L",

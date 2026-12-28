@@ -12,7 +12,7 @@
  * @see presets/dataTablePresets.ts (카탈로그) · @composition/sample-data (생성기, ADR-220) — DATATABLE_PRESET_SYSTEM.md 는 없다 (stale 참조 정리 2026-09-16)
  */
 
-import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { Lock, Settings2, Table2 } from "lucide-react";
 
 import { useMemo, useRef, useState } from "react";
@@ -109,8 +109,7 @@ export function DataTableList({
       });
     } catch (error) {
       // (A rule the delete met — a field of this table is another's shared definition — says why.)
-      if (notifyKnownRefusal(error)) return;
-      console.error("DataTable 삭제 실패:", error);
+      notifyEditError(error);
     }
   };
 

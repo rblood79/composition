@@ -93,17 +93,6 @@
       .react-aria-Input,
       .react-aria-TextArea,
       .react-aria-FieldBox
-    ):where([data-invalid]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--negative);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
     ):where([data-disabled]):where(
       [data-document="builder"],
       [data-document="builder"] *

@@ -10,6 +10,7 @@ const CatalogListFilterSection = lazy(() =>
 );
 /** ADR-320 — a filter bar's lists and fields (lazy: a bar's panel only). */
 const CatalogFilterBarSection = lazy(() => import("./CatalogFilterBarSection"));
+import { CALENDAR_TYPES } from "../../../../../../../packages/shared/src/catalog/runtime/presence";
 import { pinFunnelOrientation } from "@composition/rendering";
 import { Settings2 } from "lucide-react";
 
@@ -145,10 +146,7 @@ import {
 import { CatalogStateSection } from "./CatalogStateSection";
 import { CatalogPropFollowSection } from "./CatalogPropFollowSection";
 
-import {
-  CALENDAR_TYPES,
-  CatalogPropertiesSelection,
-} from "./CatalogPropertiesPanel.runtime";
+import { CatalogPropertiesSelection } from "./CatalogPropertiesPanel.runtime";
 import { catalogShowWhenApplies } from "./showWhenAncestors";
 
 /** The Property tab's header actions — copy / paste (⌘⌥C / ⌘⌥V registered while mounted). */
@@ -383,12 +381,16 @@ const CatalogFields = memo(function CatalogFields({
         return {
           ...field,
           // (One key or several — the group's mode decides the label too.)
-          ...(field.label === "Selected items" ||
-          field.label === "Selected item"
+          ...(group.key === "defaultSelectedKeys"
             ? { label: group.many ? "Selected items" : "Selected item" }
             : {}),
           kind: group.many ? ("selection-keys" as const) : ("enum" as const),
-          options: [...group.options],
+          options: [
+            ...(group.clearable ? [{ value: "", label: t("chart.none") }] : []),
+            ...group.options,
+          ],
+          // (The items' own texts — a Tab named 「Data」 is not the word the app translates.)
+          optionsFromData: true,
           // (Shown while the group stores none — the renderer reads own ?? base.)
           baseValue: group.value,
           ...(field.currentValue === undefined
@@ -399,7 +401,7 @@ const CatalogFields = memo(function CatalogFields({
     // (ADR-276: a Button · ToggleButton origin's words · glyph are its `label` · `icon` props —
     // its reusable schema, no child fields of its own.)
     return fields;
-  }, [contract, ownerDecided, groupFields]);
+  }, [contract, ownerDecided, groupFields, t]);
   const bindingKeys = useMemo(
     () =>
       new Set(

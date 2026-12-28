@@ -62,6 +62,7 @@ import { PropertySelect } from "../../../components/property/PropertySelect";
 import { CompactSelect } from "./CompactSelect";
 import { useDataStore } from "../../../stores/data";
 import type { ApiRunRecord } from "../../../../types/builder/data.types";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { globalToast } from "../../../stores/toast";
 import { useSavedDraft } from "../hooks/useSavedDraft";
 import { splitApiUrl } from "../../../../utils/data/apiUrl";
@@ -158,9 +159,7 @@ export function ApiEndpointEditor({
             origin: "user",
           });
         } catch (error) {
-          globalToast.error(
-            error instanceof Error ? error.message : String(error),
-          );
+          notifyEditError(error);
         }
       })();
       pendingSave.current = run;

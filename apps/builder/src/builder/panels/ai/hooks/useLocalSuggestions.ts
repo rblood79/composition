@@ -8,7 +8,7 @@ import { getLocalSuggestions } from "../localSuggestions";
 const noSubscription = () => () => {};
 
 export function useLocalSuggestions() {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   // ADR-248 4e-5: the open Builder's read host (its document and selection) — 4e-7: only it.
   const host = getAiReadHost();
   useSyncExternalStore(
@@ -37,7 +37,7 @@ export function useLocalSuggestions() {
         context:
           node && selectedType ? context : { ...context, selectedId: null },
         fields: host && node && selectedType ? [...host.fields(node.id)] : [],
-        korean: locale.startsWith("ko"),
+        t,
         label: (value) =>
           semanticLabelKeys[value]
             ? translateKey(t, semanticLabelKeys[value], value)

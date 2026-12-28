@@ -39,6 +39,7 @@ export const SiteAssetField = memo(function SiteAssetField({
           .getState()
           .showToast("error", t("settings.siteImageFailed"), {
             messageKey: "settings.siteImageFailed",
+            bypassCooldown: true,
           });
       };
       if (!assetStorageEnabled()) return fail("asset writer off");

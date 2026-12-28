@@ -40,7 +40,7 @@ import { PanelHeader } from "../../../components/panel/PanelHeader";
 import { Section } from "../../../components/panel/Section";
 import { PropertySwitch } from "../../../components/property/PropertySwitch";
 import { useDataStore } from "../../../stores/data";
-import { globalToast } from "../../../stores/toast";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
 import { formatCellValue } from "./cellValue";
 import { isReadonlyField, nextRowId } from "./DataGrid.runtime";
@@ -178,7 +178,7 @@ export function RowForm({ table, mode, onClose, onSaved }: RowFormProps) {
       await applyDataChange({ ops, origin: "user" });
       return true;
     } catch (error) {
-      globalToast.error(error instanceof Error ? error.message : String(error));
+      notifyEditError(error);
       return false;
     }
   };

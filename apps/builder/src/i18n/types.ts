@@ -249,6 +249,10 @@ export interface TranslationKeys {
     requiredPartKept: string;
     tableCellsAligned: string;
     instanceChildLocked: string;
+    changeRefused: string;
+    failed: string;
+    viewNotUpdated: string;
+    styleValueInvalid: string;
     notAllowed: string;
     originRootOnly: string;
     libraryLocked: string;

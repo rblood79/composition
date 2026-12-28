@@ -125,7 +125,7 @@ import {
   schemaHasFormula,
   useFormulaEngine,
 } from "../../../catalogRuntime/formulaEngine";
-import { notifyKnownRefusal } from "../../../catalogRuntime/operationNotice";
+import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 
 import { useDataStore } from "../../../stores/data";
 import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
@@ -323,10 +323,7 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
         return true;
       } catch (error) {
         // (A rule the edit met — the Pages rows · columns (ADR-337), a taken route — says why.)
-        if (notifyKnownRefusal(error)) return false;
-        globalToast.error(
-          error instanceof Error ? error.message : String(error),
-        );
+        notifyEditError(error);
         return false;
       }
     },
@@ -970,7 +967,8 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
               finish();
             },
             error: (error: Error) => {
-              globalToast.error(error.message);
+              console.error("[datatable] paste parse:", error);
+              globalToast.error(t("importParseFailed"));
               finish();
             },
           });

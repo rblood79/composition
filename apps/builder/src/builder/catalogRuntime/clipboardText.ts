@@ -99,6 +99,7 @@ export async function readCatalogClipboardFromSystem(): Promise<
       } catch {
         useToastStore.getState().showToast("error", "chart.pasteFileMissing", {
           messageKey: "chart.pasteFileMissing",
+          bypassCooldown: true,
         });
         return null;
       }

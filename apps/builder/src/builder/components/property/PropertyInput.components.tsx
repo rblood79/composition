@@ -40,6 +40,7 @@ export const PropertyInputControl = memo(
     labelMode,
     suffixLabel,
     afterControl,
+    errorId,
     startControl,
     endControl,
     translateLabel = true,
@@ -119,6 +120,13 @@ export const PropertyInputControl = memo(
         }
       });
     };
+
+    const errorProps = errorId
+      ? { "aria-invalid": true as const, "aria-describedby": errorId }
+      : {};
+    // (A refused text put back to the kept value is an answer too — the caller clears its error.)
+    const needsCommit = () =>
+      inputValue !== String(value ?? "") || errorId !== undefined;
 
     // ⭐ useRef로 변경: 즉시 반영되는 플래그 (useState는 비동기!)
     const justSavedViaEnterRef = useRef(false);
@@ -230,7 +238,7 @@ export const PropertyInputControl = memo(
       }
 
       // Save to parent only on blur (reduces DB calls)
-      if (inputValue !== String(value ?? "")) {
+      if (needsCommit()) {
         commit(inputValue);
       }
     };
@@ -264,7 +272,7 @@ export const PropertyInputControl = memo(
       if (e.key === "Enter" && !isImeComposing(e) && !multiline) {
         // Save on Enter (only for single-line inputs)
         e.preventDefault();
-        if (inputValue !== String(value ?? "")) {
+        if (needsCommit()) {
           commit(inputValue);
           // ⭐ useRef로 즉시 플래그 설정 (setState와 달리 동기적!)
           justSavedViaEnterRef.current = true;
@@ -331,6 +339,7 @@ export const PropertyInputControl = memo(
             }}
             onKeyDown={handleKeyDown}
             {...comboboxProps}
+            {...errorProps}
             placeholder={shownPlaceholder}
             rows={4} // Default rows for textarea
             disabled={disabled}
@@ -351,6 +360,7 @@ export const PropertyInputControl = memo(
             }}
             onKeyDown={handleKeyDown}
             {...comboboxProps}
+            {...errorProps}
             placeholder={shownPlaceholder}
             min={min}
             max={max}
@@ -381,6 +391,7 @@ export const PropertyInputControl = memo(
       prevProps.labelMode === nextProps.labelMode &&
       prevProps.suffixLabel === nextProps.suffixLabel &&
       prevProps.afterControl === nextProps.afterControl &&
+      prevProps.errorId === nextProps.errorId &&
       prevProps.startControl === nextProps.startControl &&
       prevProps.endControl === nextProps.endControl
     );

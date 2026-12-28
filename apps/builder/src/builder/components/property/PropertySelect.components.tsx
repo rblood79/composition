@@ -49,6 +49,7 @@ export const PropertySelectControl = memo(
     labelMode = "legend",
     suffixLabel,
     afterControl,
+    errorId,
     popoverWidthMode = "fit-content",
   }: PropertySelectProps) {
     const i18n = useOptionalI18n();
@@ -271,6 +272,7 @@ export const PropertySelectControl = memo(
             }
             onSelectionChange={handleChange}
             aria-label={displayLabel}
+            errorId={errorId}
             disabledKeys={
               disabledKeys && disabledKeys.length > 0
                 ? disabledKeys.map((key) =>
@@ -354,6 +356,7 @@ export const PropertySelectControl = memo(
       prevProps.gridSections === nextProps.gridSections &&
       prevProps.sections === nextProps.sections &&
       prevProps.afterControl === nextProps.afterControl &&
+      prevProps.errorId === nextProps.errorId &&
       prevProps.popoverWidthMode === nextProps.popoverWidthMode
     );
   },

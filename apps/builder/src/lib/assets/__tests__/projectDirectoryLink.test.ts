@@ -4,6 +4,7 @@
  * 복원을 건너뛰고 연결을 해제한다 — 열 때마다 죽는 루프 금지.
  */
 import { IDBFactory } from "fake-indexeddb";
+import { directoryLinkFlagKey } from "../../directoryLinkEvents";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const storage = new Map<string, string>();
@@ -35,7 +36,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("resumeProjectDirectoryLink — crash sentinel", () => {
   it("표식이 남아 있으면 복원을 건너뛰고 연결 · 표식을 지운다", async () => {
-    const { resumeProjectDirectoryLink, directoryLinkFlagKey } =
+    const { resumeProjectDirectoryLink } =
       await import("../projectDirectoryLink");
     storage.set(directoryLinkFlagKey("p1"), "1");
     storage.set("composition.dir-link.resuming.p1", "1");
@@ -48,7 +49,7 @@ describe("resumeProjectDirectoryLink — crash sentinel", () => {
   });
 
   it("기록이 없으면 null · 표식은 복원 뒤 지워진다", async () => {
-    const { resumeProjectDirectoryLink, directoryLinkFlagKey } =
+    const { resumeProjectDirectoryLink } =
       await import("../projectDirectoryLink");
     storage.set(directoryLinkFlagKey("p2"), "1");
     expect(
@@ -82,11 +83,18 @@ describe("권한 요청 결과 — 거부를 상태로 남긴다 (Chrome case st
   }
 
   it("거부되면 needs-permission 에 permissionDenied 를 싣는다", async () => {
-    const { connectProjectDirectory, runDirectoryLinkAction, getDirectoryLink } =
-      await import("../projectDirectoryLink");
-    const state = await connectProjectDirectory("p-deny", fakeHandle("denied"), {
-      collectContent: () => null,
-    });
+    const {
+      connectProjectDirectory,
+      runDirectoryLinkAction,
+      getDirectoryLink,
+    } = await import("../projectDirectoryLink");
+    const state = await connectProjectDirectory(
+      "p-deny",
+      fakeHandle("denied"),
+      {
+        collectContent: () => null,
+      },
+    );
     expect(state.status).toBe("needs-permission");
     expect(state.permissionDenied).toBeFalsy();
 
@@ -98,8 +106,11 @@ describe("권한 요청 결과 — 거부를 상태로 남긴다 (Chrome case st
   });
 
   it("창을 닫아 prompt 로 끝나도 거부와 같이 알린다", async () => {
-    const { connectProjectDirectory, runDirectoryLinkAction, getDirectoryLink } =
-      await import("../projectDirectoryLink");
+    const {
+      connectProjectDirectory,
+      runDirectoryLinkAction,
+      getDirectoryLink,
+    } = await import("../projectDirectoryLink");
     await connectProjectDirectory("p-dismiss", fakeHandle("prompt"), {
       collectContent: () => null,
     });

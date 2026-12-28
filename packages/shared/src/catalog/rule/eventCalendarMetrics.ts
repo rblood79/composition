@@ -29,6 +29,8 @@ export const EVENT_CALENDAR_OFF_DAY_OPACITY = 0.25;
 
 /** Calendar 의 요일 머리 (`CalendarCommon.css` `th` — 옅은 색 · bold · 가운데). */
 export const EVENT_CALENDAR_HEAD_WEIGHT = 700;
+/** 그 글자의 좌우 여백 (요일 머리 · 열 제목). */
+export const EVENT_CALENDAR_HEAD_PAD = 4;
 
 /**
  * 일정 목록 = GridList 의 행 · 구역 머리 (`GridList.css` — S2 ListView 행: `--spacing-sm` · `--spacing-md`
@@ -97,6 +99,8 @@ export function eventCalendarLayout(metrics: { font: number; line: number }) {
     day,
     dayInset,
     todayDot: 6,
+    /** 오늘 점 아래에서 날짜 칸 아래 끝까지. */
+    todayDotInset: 2,
     /** 월 칸에서 chip 첫 줄의 위치. */
     cellTop: dayInset + day + 2,
     /** 종일 행의 위 여백. */

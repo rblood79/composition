@@ -2901,7 +2901,10 @@ export function catalogComposedParts(
 }
 
 /** RAC Calendar owners (their header child's heading is the owner's visible-range title). */
-const CALENDAR_TYPES = new Set(["Calendar", "RangeCalendar"]);
+export const CALENDAR_TYPES: ReadonlySet<string> = new Set([
+  "Calendar",
+  "RangeCalendar",
+]);
 const PICKER_TYPES = new Set(["DatePicker", "DateRangePicker"]);
 /**
  * What a calendar's model reads (ADR-256 Phase 9): its own duration, weeks and locale; in a picker
@@ -4485,7 +4488,7 @@ function ownDerivedProps(
 }
 
 /** ADR-321: the Steps a StepList draws, in order (hidden ones are not steps). */
-function stepsOf(
+export function catalogStepListSteps(
   list: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
@@ -4507,7 +4510,7 @@ export function catalogStepListInput(
   typeOf: CatalogTypeOf,
   props: Readonly<Record<string, unknown>> = list.props,
 ): StepListStateInput {
-  const steps = stepsOf(list, get, typeOf);
+  const steps = catalogStepListSteps(list, get, typeOf);
   const keys = steps.map((step) => catalogItemKey(step, typeOf));
   return {
     keys,
@@ -4537,7 +4540,7 @@ export function catalogStepperModel(
   const direct = partChildrenOf(stepper, get, typeOf);
   const list = direct.find((child) => typeOf(child) === STEP_LIST_TYPE);
   const panels = direct.filter((child) => typeOf(child) === STEP_PANEL_TYPE);
-  const steps = list ? stepsOf(list, get, typeOf) : [];
+  const steps = list ? catalogStepListSteps(list, get, typeOf) : [];
   const keyed = steps.map((step) => {
     const key = catalogItemKey(step, typeOf);
     return {
@@ -4662,7 +4665,7 @@ function stepDerivedOf(
 ): Record<string, string | number | boolean> | undefined {
   const list = get(node.parentId);
   if (!list || typeOf(list) !== STEP_LIST_TYPE) return undefined;
-  const steps = stepsOf(list, get, typeOf);
+  const steps = catalogStepListSteps(list, get, typeOf);
   const at = steps.findIndex((step) => step.id === node.id);
   if (at < 0) return undefined;
   const { steps: states } = catalogStepListStates(
@@ -5601,17 +5604,19 @@ export function catalogDerivedPropsDependents(
     // (ADR-321: a StepList's keys · orientation · emphasis reach its Steps and their Texts' color;
     //  a Step's key · disabled · place moves its sibling steps' states — and its own Texts.)
     ...(typeOf(owner) === STEP_LIST_TYPE
-      ? stepsOf(owner, get, typeOf).flatMap((step) => [
+      ? catalogStepListSteps(owner, get, typeOf).flatMap((step) => [
           step,
           ...childrenOf(step, get),
         ])
       : typeOf(owner) === STEP_TYPE &&
           get(owner.parentId) &&
           typeOf(get(owner.parentId)!) === STEP_LIST_TYPE
-        ? stepsOf(get(owner.parentId)!, get, typeOf).flatMap((step) => [
-            ...(step.id === owner.id ? [] : [step]),
-            ...childrenOf(step, get),
-          ])
+        ? catalogStepListSteps(get(owner.parentId)!, get, typeOf).flatMap(
+            (step) => [
+              ...(step.id === owner.id ? [] : [step]),
+              ...childrenOf(step, get),
+            ],
+          )
         : []),
     // (ADR-308: a picker's options take its selection — their `_isSelected` · check marks.)
     ...(typeOf(owner) === "Select" || typeOf(owner) === "ComboBox"

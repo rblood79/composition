@@ -8,7 +8,7 @@ vi.mock("../../stores/toast", () => ({
 import { CatalogValidationError } from "../../../../../../packages/shared/src/catalog/document/validation";
 import enUS from "../../../i18n/messages/en-US";
 import koKR from "../../../i18n/messages/ko-KR";
-import { notifyKnownRefusal } from "../operationNotice";
+import { notifyEditError } from "../operationNotice";
 
 /**
  * ADR-324 · 320 refusals a panel can meet (i18n 감사 2026-11-28 3순위): the rows' sending with
@@ -33,9 +33,7 @@ describe("save · filter-bar refusals have a notice", () => {
   it.each(CODES)(
     "%s → an info notice whose words exist in en-US and ko-KR",
     (code) => {
-      expect(
-        notifyKnownRefusal(new CatalogValidationError(code, "entry.save")),
-      ).toBe(true);
+      notifyEditError(new CatalogValidationError(code, "entry.save"));
       const [kind, key] = showToast.mock.calls[0]!;
       expect(kind).toBe("info");
       expect(String(key)).toMatch(/^operation\./);

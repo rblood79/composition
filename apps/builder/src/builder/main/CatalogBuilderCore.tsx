@@ -1,4 +1,5 @@
 import { setBorderSnapRatio } from "@composition/rendering";
+import { CUSTOM_FONTS_UPDATED_EVENT } from "../../lib/fontRegistryKeys";
 import { Button } from "@composition/shared/components";
 import {
   useCallback,
@@ -107,6 +108,7 @@ import {
 import { wholeRuntimeTables } from "../panels/datatable/utils/runtimeReadBasis";
 import { onFormulaEngineLoaded } from "../../../../../packages/shared/src/collections/formula/engine";
 import {
+  notifyEditError,
   notifyEditRefusal,
   notifyStoredDesignSystemFailed,
   notifyThemeDesignSystemMissing,
@@ -431,11 +433,9 @@ export function CatalogBuilderCore() {
   const viewportActions = useMemo(
     () =>
       workspace
-        ? catalogViewportActions(workspace, (error) =>
-            toastError(error instanceof Error ? error.message : String(error)),
-          )
+        ? catalogViewportActions(workspace, notifyEditError)
         : NO_VIEWPORT_ACTIONS,
-    [workspace, toastError],
+    [workspace],
   );
   const reopen = useCallback((pageId: string | undefined) => {
     setRequestedPage(pageId);
@@ -617,13 +617,10 @@ export function CatalogBuilderCore() {
           console.warn("[CatalogBuilder] custom font sync failed:", error),
         );
     };
-    window.addEventListener("composition:custom-fonts-updated", onFontsUpdated);
+    window.addEventListener(CUSTOM_FONTS_UPDATED_EVENT, onFontsUpdated);
     return () => {
       cancelled = true;
-      window.removeEventListener(
-        "composition:custom-fonts-updated",
-        onFontsUpdated,
-      );
+      window.removeEventListener(CUSTOM_FONTS_UPDATED_EVENT, onFontsUpdated);
     };
   }, [workspace]);
   // ADR-235 Phase 5 on the catalog storage: a save over the quota clears the caches and retries

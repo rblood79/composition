@@ -172,9 +172,9 @@
 
   .ai-message-avatar {
     display: flex;
-    flex: 0 0 28px;
-    width: 28px;
-    height: 28px;
+    flex: 0 0 var(--control-size);
+    width: var(--control-size);
+    height: var(--control-size);
     align-items: center;
     justify-content: center;
     border-radius: var(--radius-md);

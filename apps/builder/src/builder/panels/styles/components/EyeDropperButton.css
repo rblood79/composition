@@ -9,8 +9,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
+    width: var(--control-size);
+    height: var(--control-size);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
@@ -18,7 +18,10 @@
     color: var(--fg-muted);
     cursor: pointer;
     flex-shrink: 0;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
 
     &:hover {
       background: var(--accent-subtle);

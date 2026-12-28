@@ -45,6 +45,7 @@ import { useToastStore } from "../../../stores/toast";
 const notifyRouteTaken = () =>
   useToastStore.getState().showToast("error", "properties.routeTaken", {
     messageKey: "properties.routeTaken",
+    bypassCooldown: true,
   });
 type Node = PageTreeNode<CatalogTreePage>;
 const ROW_CALLBACK_KEYS = [

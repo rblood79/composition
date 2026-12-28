@@ -2,7 +2,9 @@ import { act, fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NodeId } from "../../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogConsumerNode } from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
+import { PRIMITIVE_BINDINGS } from "../../../../../../packages/shared/src/catalog/bindings/primitiveBindingTable";
 import {
+  CATALOG_SELECTION_GROUP_TYPES,
   catalogGroupItems,
   catalogItemKey,
 } from "../../../../../../packages/shared/src/catalog/runtime/groupSelection";
@@ -134,7 +136,21 @@ describe("S2 D.3 disabledKeys — the group's keys, both renderers", () => {
 });
 
 describe("S2 D.3 disabledKeys — the Design panel's field", () => {
-  it.each(["ListBox", "Table", "Tree", "Select", "Tabs", "SideNav", "Menu"])(
+  it.each([
+    "ListBox",
+    "GridList",
+    "Table",
+    "Tree",
+    "CardView",
+    "Select",
+    "ComboBox",
+    "Tabs",
+    "SideNav",
+    "Menu",
+    "TagGroup",
+    "SelectBoxGroup",
+    "StepList",
+  ])(
     "%s: a check list of its items (key · text), the authored keys only",
     async (type) => {
       const { h } = await open(type);
@@ -152,6 +168,46 @@ describe("S2 D.3 disabledKeys — the Design panel's field", () => {
       h.view.unmount();
     },
   );
+});
+
+it("every binding that takes `disabledKeys` is in the list above (the panel reads the contract)", () => {
+  expect(
+    Object.entries(PRIMITIVE_BINDINGS)
+      .filter(([, binding]) => binding.props.accepts.disabledKeys)
+      .map(([type]) => type)
+      .sort(),
+  ).toEqual([
+    "CardView",
+    "ComboBox",
+    "GridList",
+    "ListBox",
+    "Menu",
+    "Select",
+    "SelectBoxGroup",
+    "SideNav",
+    "StepList",
+    "Table",
+    "Tabs",
+    "TagGroup",
+    "Tree",
+  ]);
+});
+
+/** The panel words a `defaultSelectedKeys` field by the group's mode (one item · several). */
+it("a field named 「Selected items」 is `selectedKeys` · `defaultSelectedKeys`, and only those", () => {
+  const named: string[] = [];
+  const keyed: string[] = [];
+  for (const [type, binding] of Object.entries(PRIMITIVE_BINDINGS))
+    for (const [key, prop] of Object.entries(binding.props.accepts)) {
+      if (prop?.label === "Selected items") named.push(`${type}.${key}`);
+      if (
+        CATALOG_SELECTION_GROUP_TYPES.has(type) &&
+        (key === "selectedKeys" || key === "defaultSelectedKeys")
+      )
+        keyed.push(`${type}.${key}`);
+    }
+  expect(named.length).toBeGreaterThan(0);
+  expect(keyed.sort()).toEqual(named.sort());
 });
 
 describe("S2 D.3 disabledKeys — by a data field (`fieldMap.disabled`)", () => {

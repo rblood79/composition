@@ -5,11 +5,11 @@ import {
   loadFontRegistry,
   saveRegistryAndNotify,
 } from "./customFonts";
+import {
+  CUSTOM_FONTS_UPDATED_EVENT,
+  FONT_REGISTRY_BACKUP_REF_KEY,
+} from "../../lib/fontRegistryKeys";
 import { assetStorageEnabled } from "../config/assetStorage";
-
-/** ADR-235 R7 — 이관 전 원본 레지스트리 (자산으로 백업) 참조. GC root (Phase 3). */
-export const FONT_REGISTRY_BACKUP_REF_KEY =
-  "composition.font-registry.backup-ref";
 
 if (typeof window !== "undefined" && typeof document !== "undefined") {
   injectRegistryFontStyle();
@@ -19,10 +19,10 @@ if (typeof window !== "undefined" && typeof document !== "undefined") {
   // while Preview had it (2026-10-05 audit L4).
   window.addEventListener("storage", (event) => {
     if (event.key !== FONT_REGISTRY_STORAGE_KEY) return;
-    window.dispatchEvent(new CustomEvent("composition:custom-fonts-updated"));
+    window.dispatchEvent(new CustomEvent(CUSTOM_FONTS_UPDATED_EVENT));
   });
 
-  window.addEventListener("composition:custom-fonts-updated", () => {
+  window.addEventListener(CUSTOM_FONTS_UPDATED_EVENT, () => {
     injectRegistryFontStyle();
   });
 

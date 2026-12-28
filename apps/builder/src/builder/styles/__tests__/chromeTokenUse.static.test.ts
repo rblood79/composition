@@ -165,6 +165,19 @@ describe("빌더 CSS 의 색은 시맨틱 토큰이다", () => {
     ).toEqual([]);
   });
 
+  // (패널 Input 은 `border: none` — `border-color` 만 주면 오류가 보이지 않는다. 테두리는 상자가 그린다.)
+  it("입력 오류는 상자의 테두리로 보인다", () => {
+    const invalid = CSS.flatMap(declarations).filter((d) =>
+      /\.react-aria-(?:Input|control)\b.*(?:aria-invalid|data-invalid)/s.test(
+        d.selector,
+      ),
+    );
+    expect(invalid.map((d) => `${d.prop}: ${d.value}`)).toEqual([
+      "outline: 1px solid var(--negative)",
+      "outline-offset: -1px",
+    ]);
+  });
+
   it("공용 아이콘 색은 글자색을 따른다", () => {
     const constants = [
       join(REPO, "apps/builder/src/utils/ui/uiConstants.ts"),

@@ -38,6 +38,8 @@ export interface PropertyInputProps {
   suffixLabel?: string;
   /** 컨트롤 아래 필드 상태 문구 (`<span slot="description">` — `PropertySelect.afterControl` 과 같은 자리). */
   afterControl?: React.ReactNode;
+  /** 값이 거부됐다 — 그 까닭을 적은 문구의 id. 입력이 오류로 표시되고 (테두리) 문구가 설명이 된다. */
+  errorId?: string;
   /** 같은 컨트롤 박스 안 입력 왼쪽의 보조 컨트롤 (색 견본 버튼). */
   startControl?: React.ReactNode;
   /** 같은 컨트롤 박스 안 입력 오른쪽의 보조 컨트롤 (단위·타입 선택 등). */

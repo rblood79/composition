@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useId, useState } from "react";
 import { Button as RACButton } from "react-aria-components/Button";
 import { CircleAlert, Pencil, RefreshCw, WandSparkles } from "lucide-react";
 import {
@@ -100,6 +100,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
     }),
   );
   const [routeError, setRouteError] = useState<string | null>(null);
+  const routeErrorId = useId();
   // A root page has no parent to follow; offer it only right after it left one.
   const [leftParent, setLeftParent] = useState<string | null>(null);
 
@@ -212,6 +213,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
               "URL path of this page",
             )}
             disabled={routeFixed}
+            errorId={routeError ? routeErrorId : undefined}
           />
           {!isHome && (
             <div className="fieldset-actions actions-slug">
@@ -231,7 +233,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
           )}
         </div>
         {routeError && (
-          <div className="page-slug-error" role="alert">
+          <div id={routeErrorId} className="page-slug-error" role="alert">
             <CircleAlert size={iconSmall.size} />
             <span>{t(routeError)}</span>
           </div>
