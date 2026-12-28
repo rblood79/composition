@@ -1,0 +1,1 @@
+import{Cm as e}from"./publish-DPTDe2YG.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
