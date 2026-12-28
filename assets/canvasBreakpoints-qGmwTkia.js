@@ -1,0 +1,1 @@
+var e=[{id:`desktop`,label:`Desktop`,max_width:1920,max_height:1080},{id:`tablet`,label:`Tablet`,max_width:768,max_height:1024},{id:`mobile`,label:`Mobile`,max_width:390,max_height:844}],t=Object.fromEntries(e.map(e=>[e.id,{width:Number(e.max_width),height:Number(e.max_height)}]));export{t as n,e as t};
