@@ -155,13 +155,16 @@
      * 그 이름을 여기서 덮으면 같은 토큰을 읽는 shared 컴포넌트(Table/ListBox/
      * ActionList/EventSection/CollectionErrorState)까지 함께 바뀌므로,
      * 빌더 chrome 전용 이름으로 둔다. */
-    --fg-on-negative: var(--color-red-600);
+    --fg-on-negative: var(--color-red-700);
+    /* 팔레트의 `--negative-subtle` (semantic-palette.css) 은 dark 가 `[data-theme]` 게이트라 빌더에서 뒤집히지 않는다 */
+    --negative-subtle: var(--color-red-50);
     --informative: var(--color-blue-500);
     --notice: var(--color-orange-500);
     --notice-subtle: var(--color-orange-50);
     --fg-on-notice: var(--color-orange-700);
     --positive: var(--color-green-500);
     --positive-subtle: var(--color-green-50);
+    --fg-on-positive: var(--color-green-700);
 
     /* ===== Toast (Light) — S2 `Toast` (사용자 2026-11-11 「builder 의 toast 를 S2 형태로」) =====
      * variant 면은 S2 테마의 semantic 값 (Preview `semantic-palette.css` 와 같은 수 — Tailwind 사다리에
@@ -228,6 +231,8 @@
     --chrome-padding: var(--spacing-xs);
     --chrome-gap: var(--spacing-xs);
     --chrome-shadow: var(--shadow-md);
+    /* Dialog 뒤 가림막 */
+    --chrome-scrim: rgb(0 0 0 / 0.38);
   }
 
   /* portal 로 나간 overlay 의 글자 크기 기준.
@@ -288,12 +293,14 @@
     /* ===== Status (Dark) ===== */
     --negative: var(--color-red-400);
     --fg-on-negative: var(--color-red-200);
+    --negative-subtle: rgba(248, 113, 113, 0.15);
     --informative: var(--color-blue-400);
     --notice: var(--color-orange-400);
     --notice-subtle: rgba(251, 106, 34, 0.15);
     --fg-on-notice: var(--color-orange-200);
     --positive: var(--color-green-400);
     --positive-subtle: rgba(34, 197, 94, 0.15);
+    --fg-on-positive: var(--color-green-200);
 
     /* ===== Toast (Dark) — S2 dark 의 status 면 (neutral 은 light 와 같다) ===== */
     --toast-info-background: #5681ff;

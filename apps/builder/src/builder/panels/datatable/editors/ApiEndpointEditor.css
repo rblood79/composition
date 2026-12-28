@@ -77,8 +77,8 @@
 
   .datatable-api-cors {
     padding: var(--spacing-xs) var(--spacing-sm);
-    background: var(--color-warning-100, var(--bg-raised));
-    color: var(--fg);
+    background: var(--notice-subtle);
+    color: var(--fg-on-notice);
     font-size: var(--text-xs);
     border-bottom: 1px solid var(--border);
   }
@@ -145,8 +145,8 @@
   }
 
   .datatable-kv-remove[data-hovered] {
-    background: var(--color-error-100);
-    color: var(--negative);
+    background: var(--negative-subtle);
+    color: var(--fg-on-negative);
   }
 
   .datatable-kv-remove[data-focus-visible] {
@@ -221,11 +221,11 @@
     color: var(--fg-muted);
     padding: var(--spacing-xs) var(--spacing-sm);
     border-radius: var(--radius-sm);
-    background: var(--color-error-100);
+    background: var(--negative-subtle);
   }
 
   .datatable-api-status[data-ok] {
-    background: var(--color-success-100, var(--bg-raised));
+    background: var(--positive-subtle);
   }
 
   .datatable-api-schema {

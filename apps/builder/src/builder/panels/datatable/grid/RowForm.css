@@ -46,7 +46,7 @@
     gap: var(--spacing-sm);
     padding: var(--spacing-xs) var(--spacing-sm);
     font-size: var(--text-xs);
-    color: var(--negative-strong);
+    color: var(--fg-on-negative);
     background: var(--negative-subtle);
     border-bottom: 1px solid var(--border);
   }

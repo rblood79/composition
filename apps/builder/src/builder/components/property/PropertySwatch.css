@@ -17,6 +17,6 @@
     width: var(--text-xs);
     height: var(--text-xs);
     border-radius: var(--radius-full);
-    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg) 12%, transparent);
   }
 }

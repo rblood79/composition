@@ -395,7 +395,8 @@ export default function CodeEditor(props: CodeEditorProps) {
           EditorView.theme({
             "&": { height: "100%", fontSize: "12px" },
             ".cm-scroller": {
-              fontFamily: "var(--font-family-mono, ui-monospace, monospace)",
+              // 들여쓰기 · 열이 맞도록 고정 폭 서체 — 빌더의 `--font-mono` 는 Pretendard 라 쓰지 않는다
+              fontFamily: "ui-monospace, monospace",
             },
           }),
         ],

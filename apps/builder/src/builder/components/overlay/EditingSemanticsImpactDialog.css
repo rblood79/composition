@@ -1,7 +1,7 @@
 @layer builder-system {
   .editing-impact-overlay {
     align-items: center;
-    background: rgba(0, 0, 0, 0.38);
+    background: var(--chrome-scrim);
     display: flex;
     inset: 0;
     justify-content: center;
@@ -29,7 +29,7 @@
   }
 
   .editing-impact-header svg {
-    color: #f59e0b;
+    color: var(--notice);
     flex: 0 0 auto;
   }
 

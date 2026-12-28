@@ -1,5 +1,8 @@
 /**
  * UI 관련 상수들을 모아둔 파일
+ *
+ * 아이콘 색은 놓인 자리의 글자색 (`currentColor`) 을 따른다 — 흐리게 할 자리는 그 자리의 CSS 가
+ * `color: var(--fg-muted)` 를 준다. 팔레트 단을 고정하면 테마 · 선택 상태에서 대비가 무너진다.
  */
 
 /**
@@ -7,9 +10,9 @@
  * 대부분의 UI 아이콘에 적용되는 기본 스타일
  */
 export const iconProps = {
-    color: 'var(--color-gray-400)',
-    strokeWidth: 1,
-    size: 16
+  color: "currentColor",
+  strokeWidth: 1,
+  size: 16,
 };
 
 /**
@@ -17,9 +20,9 @@ export const iconProps = {
  * 편집 관련 아이콘에 적용되는 스타일
  */
 export const iconEditProps = {
-    color: 'var(--color-gray-300)',
-    strokeWidth: 1,
-    size: 14
+  color: "currentColor",
+  strokeWidth: 1,
+  size: 14,
 };
 
 /**
@@ -27,9 +30,9 @@ export const iconEditProps = {
  * 작은 버튼, 인라인 아이콘에 적용되는 스타일
  */
 export const iconSmall = {
-    color: 'var(--color-gray-500)',
-    strokeWidth: 1,
-    size: 12
+  color: "currentColor",
+  strokeWidth: 1,
+  size: 12,
 };
 
 /**

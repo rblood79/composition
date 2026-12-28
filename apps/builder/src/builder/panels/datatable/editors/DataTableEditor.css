@@ -227,7 +227,7 @@
     background: var(--bg-raised);
   }
   .datatable-editor-status[data-tone="error"] {
-    color: var(--negative);
-    background: var(--color-error-100);
+    color: var(--fg-on-negative);
+    background: var(--negative-subtle);
   }
 }

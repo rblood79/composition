@@ -52,6 +52,6 @@
 
   .action-tooltip-kbd {
     opacity: 0.85;
-    background: rgba(255, 255, 255, 0.15);
+    background: color-mix(in srgb, var(--fg-on-accent) 15%, transparent);
   }
 }

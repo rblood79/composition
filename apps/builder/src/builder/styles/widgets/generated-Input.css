@@ -14,8 +14,8 @@
     width: 100%;
     display: block;
     background: var(--bg);
-    color: var(--neutral-content);
-    border: var(--border-width-thick) solid var(--neutral-outline);
+    color: inherit;
+    border: none;
     height: auto;
     padding: calc(
         (30px - 14px * calc(1.25 / 0.875) - 2 * var(--border-width-thick)) / 2
@@ -75,40 +75,7 @@
       .react-aria-TextArea,
       .react-aria-FieldBox
     ):where([data-document="builder"], [data-document="builder"] *) {
-    color: var(--neutral-content);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-hovered]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    color: var(--neutral-content-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-pressed]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    color: var(--neutral-content-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-focus-visible]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    color: var(--neutral-content-hover);
+    color: inherit;
   }
 
   :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
@@ -126,99 +93,11 @@
       .react-aria-Input,
       .react-aria-TextArea,
       .react-aria-FieldBox
-    ):where([data-hovered]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--neutral-outline-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-pressed]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--neutral-outline-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
     ):where([data-invalid]):where(
       [data-document="builder"],
       [data-document="builder"] *
     ) {
-    border-color: var(--selection-negative);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-invalid][data-hovered]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--selection-negative-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-invalid][data-pressed]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--selection-negative-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where(:is([data-focused], [data-focus-within])):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--neutral-content-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where(:is([data-focused], [data-focus-within])[data-invalid]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--selection-negative-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-focus-within]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--neutral-content-hover);
-  }
-
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
-      .react-aria-Input,
-      .react-aria-TextArea,
-      .react-aria-FieldBox
-    ):where([data-focus-within][data-invalid]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    border-color: var(--selection-negative-hover);
+    border-color: var(--negative);
   }
 
   :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):is(
@@ -296,14 +175,6 @@
 }
 
 @layer components {
-  :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    )::placeholder {
-    color: var(--field-placeholder);
-    opacity: 1;
-  }
-
   :is(.react-aria-Input, .react-aria-TextArea, .react-aria-FieldBox):where(
     [data-document="builder"],
     [data-document="builder"] *

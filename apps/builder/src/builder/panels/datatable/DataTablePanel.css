@@ -136,7 +136,7 @@
   }
 
   .datatable-tree-item[data-error] .datatable-tree-meta {
-    color: var(--color-error-700);
+    color: var(--fg-on-negative);
   }
 
   .datatable-tree .elementItem.active .elementItemIcon svg {
@@ -366,7 +366,7 @@
   }
 
   .datatable-status[data-tone="success"] {
-    color: var(--color-success-700);
+    color: var(--fg-on-positive);
   }
 
   .datatable-status-message {

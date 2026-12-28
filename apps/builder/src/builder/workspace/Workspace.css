@@ -305,8 +305,8 @@
     background: linear-gradient(
       to right,
       transparent,
-      #fff 25%,
-      #fff 75%,
+      var(--bg-overlay) 25%,
+      var(--bg-overlay) 75%,
       transparent
     );
   }
@@ -319,8 +319,8 @@
     background: linear-gradient(
       to bottom,
       transparent,
-      #fff 25%,
-      #fff 75%,
+      var(--bg-overlay) 25%,
+      var(--bg-overlay) 75%,
       transparent
     );
   }
@@ -541,19 +541,18 @@
     font-size: var(--text-xs);
     font-weight: 600;
     line-height: 1;
-    color: white;
+    background-color: var(--accent);
+    color: var(--fg-on-accent);
     border-radius: var(--radius-md);
     pointer-events: none;
   }
 
   .workspace-compare-panel--left .workspace-compare-label {
     left: calc(var(--compare-split, 50%) / 2);
-    background-color: var(--color-blue-600);
   }
 
   .workspace-compare-panel--right .workspace-compare-label {
     left: calc((100% + var(--compare-split, 50%)) / 2);
-    background-color: var(--color-green-600);
   }
 
   .workspace-compare-content {

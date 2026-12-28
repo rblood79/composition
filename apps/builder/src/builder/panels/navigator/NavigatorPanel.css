@@ -215,6 +215,7 @@
    높이와 같다. 구 `--text-xl` 고정(20px)은 세 번째 크기였다. */
   .elementItemActions .iconButton {
     border-radius: var(--radius-md);
+    color: var(--fg-muted);
   }
 
   /* ADR-282: a row action that does nothing now (the Library lock with no origin selected) says

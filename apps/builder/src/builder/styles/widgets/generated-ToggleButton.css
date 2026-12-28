@@ -25,8 +25,8 @@
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    background: var(--neutral-surface);
-    color: var(--neutral-content);
+    background: transparent;
+    color: inherit;
     border: 0px solid transparent;
     padding: calc((30px - 14px * calc(1.25 / 0.875) - 2 * 0px) / 2) 12px;
     font-size: 14px;
@@ -44,78 +44,15 @@
       [data-document="builder"],
       [data-document="builder"] *
     ) {
-    background: var(--neutral-surface);
-    color: var(--neutral-content);
+    background: transparent;
+    color: inherit;
     border-color: transparent;
-  }
-
-  .react-aria-ToggleButton:where([data-variant="default"][data-hovered]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    background: var(--neutral-surface-hover);
-    color: var(--neutral-content-hover);
-  }
-
-  .react-aria-ToggleButton:where(
-      [data-variant="default"][aria-expanded="true"]
-    ):where([data-document="builder"], [data-document="builder"] *) {
-    background: var(--neutral-surface-hover);
-    color: var(--neutral-content-hover);
-  }
-
-  .react-aria-ToggleButton:where([data-variant="default"][data-pressed]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    background: var(--neutral-surface-hover);
-    color: var(--neutral-content-hover);
-  }
-
-  .react-aria-ToggleButton:where(
-      [data-variant="default"][data-focus-visible]
-    ):where([data-document="builder"], [data-document="builder"] *) {
-    background: var(--neutral-surface-hover);
-    color: var(--neutral-content-hover);
-  }
-
-  .react-aria-ToggleButton:where([data-variant="default"][data-selected]):where(
-      [data-document="builder"],
-      [data-document="builder"] *
-    ) {
-    background: var(--neutral-fill);
-    color: var(--on-neutral);
-  }
-
-  .react-aria-ToggleButton:where(
-      [data-variant="default"][data-selected][data-hovered]
-    ):where([data-document="builder"], [data-document="builder"] *) {
-    background: var(--neutral-fill-hover);
-  }
-
-  .react-aria-ToggleButton:where(
-      [data-variant="default"][data-selected][aria-expanded="true"]
-    ):where([data-document="builder"], [data-document="builder"] *) {
-    background: var(--neutral-fill-hover);
-  }
-
-  .react-aria-ToggleButton:where(
-      [data-variant="default"][data-selected][data-pressed]
-    ):where([data-document="builder"], [data-document="builder"] *) {
-    background: var(--neutral-fill-hover);
-  }
-
-  .react-aria-ToggleButton:where(
-      [data-variant="default"][data-selected][data-focus-visible]
-    ):where([data-document="builder"], [data-document="builder"] *) {
-    background: var(--neutral-fill-hover);
   }
 
   .react-aria-ToggleButton:where([data-variant="default"][data-disabled]):where(
       [data-document="builder"],
       [data-document="builder"] *
     ) {
-    background: var(--neutral-surface);
     color: var(--fg-disabled);
   }
 

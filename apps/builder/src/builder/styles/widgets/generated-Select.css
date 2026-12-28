@@ -23,7 +23,7 @@
       [data-document="builder"],
       [data-document="builder"] *
     ) {
-    color: var(--fg-picker-disabled);
+    color: var(--fg-disabled);
   }
 
   .react-aria-Select:where(
@@ -35,7 +35,7 @@
     width: 100%;
     min-width: 0;
     padding-left: var(--select-btn-pad-start);
-    padding-right: var(--select-btn-pad-end);
+    padding-right: 0;
     gap: var(--spacing-xs);
   }
 
@@ -44,7 +44,7 @@
       [data-document="builder"] *
     )
     .react-aria-SelectValue {
-    font-size: var(--select-value-font-size);
+    font-size: inherit;
     font-weight: 400;
     flex: 1;
     display: flex;

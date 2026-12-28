@@ -333,7 +333,7 @@
 }
 
 .ai-command-log-item:not([data-status="ok"]) .ai-command-log-status {
-  color: #f59e0b;
+  color: var(--fg-on-notice);
 }
 
 /* ── 에이전트 프로파일 설정 (ADR-134 Phase 7) ───────────────────────── */

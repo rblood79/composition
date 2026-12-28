@@ -21,4 +21,16 @@
     font-size: var(--text-xs);
     font-weight: 400;
   }
+
+  /* 안내 문구 — RAC Input 이든 맨 <input> 이든 한 규칙이다. Tailwind 기본값 (글자색 50%) 은 대비가 3 안팎이다. */
+  :where([data-document="builder"] *)::placeholder {
+    color: var(--fg-muted);
+    opacity: 1;
+  }
+
+  :where(
+    [data-document="builder"] :is(:disabled, [data-disabled])
+  )::placeholder {
+    color: var(--fg-disabled);
+  }
 }

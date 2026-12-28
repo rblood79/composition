@@ -64,7 +64,7 @@
     )
     .react-aria-Input {
     min-width: 0;
-    padding-right: var(--combo-input-pad-end);
+    padding-right: 0;
   }
 
   .react-aria-ComboBox:where(
@@ -73,11 +73,11 @@
     )
     .react-aria-Button {
     flex: 0 0 auto;
-    width: var(--combo-btn-size);
-    height: var(--combo-btn-size);
+    width: auto;
+    height: auto;
     min-height: 0;
     min-width: 0;
-    margin-inline-start: var(--combo-btn-offset);
+    margin-inline-start: 0;
   }
 
   .react-aria-Popover[data-trigger="ComboBox"]:where(

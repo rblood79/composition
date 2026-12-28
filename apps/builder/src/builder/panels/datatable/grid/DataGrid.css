@@ -455,7 +455,7 @@ section- 는 건드리지 않는다 — 전부 datagrid- 고유 클래스.
 
   .datagrid-cell[data-invalid] {
     box-shadow: inset 0 0 0 1px var(--negative);
-    background: var(--color-error-100);
+    background: var(--negative-subtle);
   }
 
   /* Only the inline editor replaces the cell's padding (its input carries it). The popover kind

@@ -54,7 +54,7 @@
     width: var(--text-xl);
     height: var(--text-xl);
     border-radius: var(--radius-sm);
-    background-color: var(--color-white);
+    background-color: var(--bg-overlay);
     color: var(--fg-muted);
   }
 

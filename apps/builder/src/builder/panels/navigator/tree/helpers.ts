@@ -1,5 +1,5 @@
 export const ICON_EDIT_PROPS = {
-  color: "#171717",
+  color: "currentColor",
   stroke: 1,
   size: 16,
 } as const;

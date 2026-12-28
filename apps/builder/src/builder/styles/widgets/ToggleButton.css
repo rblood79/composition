@@ -18,8 +18,6 @@
     ) {
     --button-color: var(--bg-muted);
     --button-text: var(--fg);
-    --button-color-hover: var(--neutral-hover);
-    --button-color-pressed: var(--neutral-pressed);
     --button-border: transparent;
   }
 

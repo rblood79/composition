@@ -566,6 +566,11 @@
         background-color: transparent;
         border-color: transparent;
 
+        /* 고르지 않은 아이콘은 한 단 흐리게 (indicator 그룹과 같다 — inspector-layout.css) */
+        &:not([data-selected]) svg {
+          color: var(--fg-muted);
+        }
+
         /* 그룹 내부 버튼은 개별 포커스 표시 제거 */
         &[data-focus-visible] {
           outline: none;
@@ -866,7 +871,7 @@
       background: var(--bg-overlay);
       border: 2px solid var(--accent);
       border-radius: var(--radius-full);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+      box-shadow: var(--shadow-100);
       cursor: pointer;
       transition: background-color 200ms;
 
