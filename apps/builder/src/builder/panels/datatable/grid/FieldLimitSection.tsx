@@ -68,6 +68,7 @@ function LimitValueInput({
         {isPath || (allowField && offered.length) ? (
           <PropertySelect
             label={label}
+            translateLabel={false}
             value={isPath ? limitPathKey(value) : "number"}
             optionValueMode="literal"
             translateOptions={false}

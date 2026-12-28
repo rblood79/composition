@@ -1,3 +1,4 @@
+import { localizeSemanticLabel, translateKey } from "../../i18n";
 import type { FontFormat } from "@composition/shared";
 import {
   addFontFace,
@@ -349,13 +350,23 @@ const WEIGHT_LABELS: Record<string, string> = {
   "100": "Thin",
   "200": "Extra Light",
   "300": "Light",
-  "400": "Normal",
+  "400": "Regular",
   "500": "Medium",
   "600": "Semi Bold",
   "700": "Bold",
   "800": "Extra Bold",
   "900": "Black",
 };
+
+/** 굵기 이름 — 번역은 `fonts.weight<값>`. 표에 없는 굵기는 값 그대로. */
+export function fontWeightLabel(
+  weight: string,
+  t?: Parameters<typeof translateKey>[0],
+): string {
+  const name = WEIGHT_LABELS[weight];
+  if (!name) return weight;
+  return t ? translateKey(t, `fonts.weight${weight}`, name) : name;
+}
 
 /** 빌트인 Variable font families — 100~900 전체 weight 지원 */
 const VARIABLE_FONT_FAMILIES = new Set(["Pretendard", "Inter"]);
@@ -369,6 +380,7 @@ const VARIABLE_FONT_FAMILIES = new Set(["Pretendard", "Inter"]);
 export function getFontWeightOptions(
   family: string,
   registryFaces: ReadonlyArray<{ family: string; weight?: string }>,
+  t?: Parameters<typeof translateKey>[0],
 ): Array<{ value: string; label: string }> {
   let weights: string[];
 
@@ -388,10 +400,10 @@ export function getFontWeightOptions(
   }
 
   return [
-    { value: "reset", label: "Reset" },
-    ...weights.map((w) => ({
-      value: w,
-      label: WEIGHT_LABELS[w] ?? w,
-    })),
+    {
+      value: "reset",
+      label: localizeSemanticLabel(t ? { t } : null, "Reset"),
+    },
+    ...weights.map((w) => ({ value: w, label: fontWeightLabel(w, t) })),
   ];
 }

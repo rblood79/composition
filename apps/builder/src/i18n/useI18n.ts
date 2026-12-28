@@ -75,3 +75,45 @@ export function useSemanticLabel(): (label: string) => string {
     [t],
   );
 }
+
+/** 라벨 하나를 품는 문장 — 번역은 `editor.<이름>`, Provider 밖 (격리 unit 렌더) 이면 영어. */
+const LABEL_PHRASES = {
+  labelStart: (value) => `${value} Start`,
+  labelEnd: (value) => `${value} End`,
+  labelCount: (value) => `${value} Count`,
+  labelIds: (value) => `${value} IDs`,
+  labelPresets: (value) => `${value} presets`,
+  labelValue: (value) => `${value} Value`,
+  insertItem: (value) => `Insert ${value}`,
+  removeItem: (value) => `Remove ${value}`,
+  addOverrideFor: (value) => `Add ${value} override`,
+  removeOverrideFor: (value) => `Remove ${value} override`,
+  customAccent: (value) => `Custom accent ${value}`,
+  nearestType: (value) => `Nearest ${value}`,
+  childOfPage: (value) => `Child of "${value}"`,
+  sideGap: (value) => `${value} gap`,
+  sidePadding: (value) => `${value} padding`,
+} as const satisfies Record<string, (value: string) => string>;
+
+/**
+ * 라벨에 말을 덧붙인 이름 (「기간 시작」 · 「Duration Start」) 을 만든다. 라벨을 먼저 번역한다 — 사용자가 지은
+ * 이름은 `literal` 로 넘겨 그대로 둔다.
+ */
+export function useLabelPhrase(): (
+  phrase: keyof typeof LABEL_PHRASES,
+  label: string,
+  literal?: boolean,
+) => string {
+  const t = useOptionalI18n()?.t;
+  return useCallback(
+    (phrase, label, literal = false) => {
+      const value = literal
+        ? label
+        : localizeSemanticLabel(t ? { t } : null, label);
+      return t
+        ? t(`editor.${phrase}`, { value })
+        : LABEL_PHRASES[phrase](value);
+    },
+    [t],
+  );
+}

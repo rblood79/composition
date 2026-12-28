@@ -512,6 +512,7 @@ export const CatalogEventRow = memo(function CatalogEventRow({
                 );
                 if (page) setAction({ opcode: "navigate", pageId: page.id });
               }}
+              translateOptions={false}
               options={context.pages.map((page) => ({
                 value: page.id,
                 label: `${page.name} (${page.route})`,

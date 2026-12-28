@@ -1,3 +1,4 @@
+import { useLabelPhrase } from "@/i18n";
 import { PropertyNumberInput } from "../../../components/property/PropertyNumberInput";
 import { PropertyChipGroup } from "../../../components/property/PropertyChipGroup";
 
@@ -10,6 +11,7 @@ export function SelectionCountField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  const phrase = useLabelPhrase();
   return (
     <div data-selection-count="">
       <PropertyChipGroup
@@ -19,7 +21,7 @@ export function SelectionCountField({
       />
       {value !== "all" && (
         <PropertyNumberInput
-          label={`${label} Count`}
+          label={phrase("labelCount", label)}
           value={typeof value === "number" ? value : 0}
           min={0}
           step={1}

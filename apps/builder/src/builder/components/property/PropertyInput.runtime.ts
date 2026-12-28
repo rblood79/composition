@@ -4,6 +4,8 @@ import "./PropertyInput.css";
 
 export interface PropertyInputProps {
   label?: string;
+  /** `false` — 라벨이 사용자가 지은 이름 (필드 · 페이지 · 계열) 이라 그대로 보인다. */
+  translateLabel?: boolean;
   value: string | number;
   /**
    * A caller whose write can be refused returns that write's answer: `false` puts the field back

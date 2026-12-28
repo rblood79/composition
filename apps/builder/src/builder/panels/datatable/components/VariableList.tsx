@@ -301,6 +301,7 @@ export function VariableList({ group = "project" }: VariableListProps) {
   return (
     <Section
       id="variable-list"
+      translateTitle={isProject}
       title={
         isProject
           ? tr("propertiesPanel.stateProjectVariables")

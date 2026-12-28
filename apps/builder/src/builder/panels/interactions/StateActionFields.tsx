@@ -13,7 +13,6 @@ import { useI18n } from "@/i18n";
 import { ValueField } from "./ValueField";
 import type { CatalogValueSources, CatalogValueType } from "./valueOptions";
 
-
 const OP_LABEL_KEYS: Record<SetStateOp, string> = {
   set: "interactions.stateOpSet",
   toggle: "interactions.stateOpToggle",
@@ -45,8 +44,6 @@ function opsForType(type: VisibleVariable["def"]["type"] | null): SetStateOp[] {
   if (type === "string") return ["set", "toggle", "reset"];
   return ["set", "reset"];
 }
-
-
 
 interface StateActionFieldsViewProps {
   /** 가까운 소유자가 앞 (요소 → 조상 → 페이지 → 프로젝트) */
@@ -85,7 +82,10 @@ export const StateActionFieldsView = memo(function StateActionFieldsView({
   }, [variables, allowUnset, t]);
 
   const ops = opsForType(type);
-  const opOptions = ops.map((op) => ({ value: op, label: t(OP_LABEL_KEYS[op]) }));
+  const opOptions = ops.map((op) => ({
+    value: op,
+    label: t(OP_LABEL_KEYS[op]),
+  }));
   const needsValue =
     action.op === "set" ||
     action.op === "increment" ||
@@ -112,6 +112,7 @@ export const StateActionFieldsView = memo(function StateActionFieldsView({
           });
         }}
         options={variableOptions}
+        translateOptions={false}
       />
       <PropertySelect
         label={t("interactions.stateOp")}
@@ -136,8 +137,7 @@ export const StateActionFieldsView = memo(function StateActionFieldsView({
           sources={valueSources}
           expectedType={
             (action.op === "increment" ? "number" : type) as
-              | CatalogValueType
-              | undefined
+              CatalogValueType | undefined
           }
         />
       )}
@@ -155,7 +155,10 @@ export const StateActionFieldsView = memo(function StateActionFieldsView({
           onChange={(next) => {
             if (type === "number") {
               const parsed = Number(next);
-              onChange({ ...action, value: Number.isFinite(parsed) ? parsed : undefined });
+              onChange({
+                ...action,
+                value: Number.isFinite(parsed) ? parsed : undefined,
+              });
               return;
             }
             if (type === "object" || type === "array") {
@@ -184,4 +187,3 @@ export const StateActionFieldsView = memo(function StateActionFieldsView({
     </>
   );
 });
-

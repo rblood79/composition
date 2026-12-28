@@ -10,6 +10,7 @@ export {
   useI18n,
   useOptionalI18n,
   useSemanticLabel,
+  useLabelPhrase,
   localizeSemanticLabel,
 } from "./useI18n";
 export { chartTerm, semanticLabelKeys, translateKey } from "./labels";

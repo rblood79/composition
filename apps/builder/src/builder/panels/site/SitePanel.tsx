@@ -493,6 +493,7 @@ function SsoFields({
             <PropertySwitch
               key={page.id}
               label={page.name}
+              translateLabel={false}
               labelMode="inline"
               isSelected={protectedIds.includes(page.id)}
               onChange={(selected) =>

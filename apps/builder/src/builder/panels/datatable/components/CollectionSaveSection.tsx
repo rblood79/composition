@@ -367,6 +367,7 @@ function SaveSection({
               value={send.update ? rawId(send.update.endpointId) : ""}
               optionValueMode="literal"
               options={[none, ...optionsFor("update")]}
+              translateOptions={false}
               onChange={(value) => rowConnection("update", value)}
             />
             {send.update && (
@@ -399,6 +400,7 @@ function SaveSection({
               value={send.create ? rawId(send.create.endpointId) : ""}
               optionValueMode="literal"
               options={[none, ...optionsFor("create")]}
+              translateOptions={false}
               onChange={(value) => rowConnection("create", value)}
             />
             <PropertySelect
@@ -406,6 +408,7 @@ function SaveSection({
               value={send.remove ? rawId(send.remove.endpointId) : ""}
               optionValueMode="literal"
               options={[none, ...optionsFor("remove")]}
+              translateOptions={false}
               onChange={(value) => rowConnection("remove", value)}
             />
           </div>
@@ -418,6 +421,7 @@ function SaveSection({
               value={rawId(send.endpointId)}
               optionValueMode="literal"
               options={optionsFor("batch")}
+              translateOptions={false}
               onChange={(value) =>
                 value && setSend({ ...send, endpointId: endpointId(value) })
               }
@@ -492,6 +496,7 @@ function SaveSection({
             label={t("recheckEndpoint", "Read by key")}
             value={rawId(save.conflict.endpointId)}
             optionValueMode="literal"
+            translateOptions={false}
             options={readEndpoints.map((endpoint) => ({
               value: endpoint.id,
               label: endpoint.name,

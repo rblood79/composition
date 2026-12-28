@@ -1,7 +1,12 @@
 import { lazy, memo, Suspense, useCallback, useState } from "react";
 import { Button as RACButton } from "react-aria-components/Button";
 import { CircleAlert, Pencil, RefreshCw, WandSparkles } from "lucide-react";
-import { translateKey, useI18n } from "@/i18n";
+import {
+  translateKey,
+  useI18n,
+  useLabelPhrase,
+  useSemanticLabel,
+} from "@/i18n";
 import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
 import {
   catalogGeneratedRoute,
@@ -49,13 +54,13 @@ const CatalogPageItemSection = lazy(() =>
   })),
 );
 
-const ROUTE_MESSAGES: Record<CatalogRouteRefusal, string> = {
-  ROUTE_EMPTY: "Route cannot be empty",
-  ROUTE_CHARACTERS:
-    "Route segments are letters, numbers and hyphens, or a :param",
-  ROUTE_SLASHES: "Route cannot contain consecutive slashes or end with a slash",
-  ROUTE_TAKEN: "Another page already uses this route",
-  ROUTE_HOME: "The Home page's route is /",
+/** (Page tree · Navigator 가 같은 거절에 쓰는 문구.) */
+const ROUTE_MESSAGE_KEYS: Record<CatalogRouteRefusal, string> = {
+  ROUTE_EMPTY: "operation.routeEmpty",
+  ROUTE_CHARACTERS: "operation.routeCharacters",
+  ROUTE_SLASHES: "operation.routeSlashes",
+  ROUTE_TAKEN: "operation.routeTaken",
+  ROUTE_HOME: "operation.homePageFixed",
 };
 
 /**
@@ -75,6 +80,8 @@ export const CatalogPageSection = memo(function CatalogPageSection({
   pageId: EntryId<"page">;
 }) {
   const { t } = useI18n();
+  const textLabel = useSemanticLabel();
+  const phrase = useLabelPhrase();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
   const graph = workspace.runtime.graph;
@@ -147,7 +154,8 @@ export const CatalogPageSection = memo(function CatalogPageSection({
         pageId,
         value,
       );
-      if ("refused" in edit) return setRouteError(ROUTE_MESSAGES[edit.refused]);
+      if ("refused" in edit)
+        return setRouteError(ROUTE_MESSAGE_KEYS[edit.refused]);
       setRouteError(null);
       run(edit.command);
     },
@@ -157,7 +165,8 @@ export const CatalogPageSection = memo(function CatalogPageSection({
   const followRoute = useCallback(() => {
     const edit = catalogRouteFollowEdit(workspace.readModel.pages(), [pageId]);
     if (!edit) return;
-    if ("refused" in edit) return setRouteError(ROUTE_MESSAGES[edit.refused]);
+    if ("refused" in edit)
+      return setRouteError(ROUTE_MESSAGE_KEYS[edit.refused]);
     setRouteError(null);
     run(edit.command);
   }, [pageId, run, workspace]);
@@ -178,7 +187,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
   ];
   const parent = pages.find((entry) => entry.id === page.parentId);
   const parentOptions = [
-    { value: "", label: "No parent (root)" },
+    { value: "", label: textLabel("No parent (root)") },
     ...catalogParentPageOptions(pages, pageId).map(
       ({ page: option, depth }) => ({
         value: option.id,
@@ -224,7 +233,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
         {routeError && (
           <div className="page-slug-error" role="alert">
             <CircleAlert size={iconSmall.size} />
-            <span>{routeError}</span>
+            <span>{t(routeError)}</span>
           </div>
         )}
         {(!isHome || page.parentId !== undefined) && (
@@ -234,10 +243,11 @@ export const CatalogPageSection = memo(function CatalogPageSection({
               value={page.parentId ?? ""}
               onChange={changeParent}
               options={parentOptions}
+              translateOptions={false}
               description={
                 parent
-                  ? `Child of "${parent.name}"`
-                  : "This page is at root level"
+                  ? phrase("childOfPage", parent.name, true)
+                  : textLabel("This page is at root level")
               }
             />
           </div>
@@ -275,6 +285,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
             value={current}
             onChange={changeLayout}
             options={layoutOptions}
+            translateOptions={false}
             description={
               currentLayout
                 ? translateKey(
@@ -318,6 +329,7 @@ export const CatalogPageSection = memo(function CatalogPageSection({
               value: slot.path.join(),
               label: slot.name,
             }))}
+            translateOptions={false}
           />
         )}
       </PropertySection>

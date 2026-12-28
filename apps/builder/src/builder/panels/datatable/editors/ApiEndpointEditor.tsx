@@ -1294,6 +1294,7 @@ function SchemaView({
           label={dt("apiAttachTarget")}
           value={attachId}
           onChange={setAttachTarget}
+          translateOptions={false}
           options={tables.map((table) => ({
             value: table.id,
             label: table.name,

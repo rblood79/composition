@@ -307,7 +307,9 @@ const EffectSectionContent = memo(function EffectSectionContent() {
                   editorKey={editorKey}
                   onAction={handleLayerAction}
                   token={
-                    shadowToken ? SHADOW_PRESET_LABEL[shadowToken] : undefined
+                    shadowToken
+                      ? localize(SHADOW_PRESET_LABEL[shadowToken])
+                      : undefined
                   }
                   editor={{
                     onPreview: handleBoxShadowModelPreview,
@@ -361,7 +363,7 @@ const EffectAddMenu = memo(function EffectAddMenu() {
     // 프리셋은 그림자 목록 전체를 바꾼다 — 그림자 항목 바로 아래, 아이콘 없이
     ...SHADOW_PRESET_KEYS.map((key) => ({
       id: key,
-      label: `${localize("Box Shadows")} · ${SHADOW_PRESET_LABEL[key]}`,
+      label: `${localize("Box Shadows")} · ${localize(SHADOW_PRESET_LABEL[key])}`,
     })),
   ];
 

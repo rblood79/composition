@@ -62,9 +62,13 @@ export function showWhenOf(
   return { all };
 }
 
-/** A kept owner's label. */
-export function keptOwnerLabel(from: CatalogStateOwnerRef | undefined): string {
-  if (!from) return "Nearest";
-  if ("type" in from) return `Nearest ${from.type}`;
-  return "Template position";
+/** A kept owner's label (`textLabel` · `phrase` — the panel's label translators). */
+export function keptOwnerLabel(
+  from: CatalogStateOwnerRef | undefined,
+  textLabel: (label: string) => string,
+  phrase: (key: "nearestType", type: string, literal: boolean) => string,
+): string {
+  if (!from) return textLabel("Nearest");
+  if ("type" in from) return phrase("nearestType", from.type, true);
+  return textLabel("Template position");
 }

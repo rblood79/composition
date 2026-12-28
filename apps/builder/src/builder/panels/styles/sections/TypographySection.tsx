@@ -49,7 +49,7 @@ import { getFontWeightOptions } from "../../../fonts/customFonts";
 import { FontFamilyPicker } from "../../fonts/FontFamilyPicker";
 import { useFontRegistry } from "../../fonts/useFontRegistry";
 import { TYPOGRAPHY_PROPS } from "./styleSectionProps";
-import { useSemanticLabel } from "../../../../i18n";
+import { useOptionalI18n, useSemanticLabel } from "../../../../i18n";
 import { useStylesHost, useStylesSelectedId } from "../stylesHost";
 import { useTextEditorHandle } from "../../../catalogRuntime/textEditorHandle";
 import { catalogStyleWritesOf } from "../../../catalogRuntime/styleFields";
@@ -111,6 +111,7 @@ const TEXT_BEHAVIOR_PRESETS: Record<string, Record<string, string>> = {
 
 const TypographySectionContent = memo(function TypographySectionContent() {
   const localize = useSemanticLabel();
+  const t = useOptionalI18n()?.t;
   const { updateStyle: updateNodeStyle, updateStyles } = useStyleActions();
   const { updateStyleImmediate, cancelStylePreview, updateStylePreview } =
     useOptimizedStyleActions();
@@ -187,8 +188,9 @@ const TypographySectionContent = memo(function TypographySectionContent() {
   );
 
   const fontWeightOptions = useMemo(
-    () => getFontWeightOptions(styleValues?.fontFamily || "", registry.faces),
-    [styleValues?.fontFamily, registry.faces],
+    () =>
+      getFontWeightOptions(styleValues?.fontFamily || "", registry.faces, t),
+    [styleValues?.fontFamily, registry.faces, t],
   );
 
   // (A range's color · size apply on commit — the preview is the node's, not the range's.)
@@ -279,6 +281,7 @@ const TypographySectionContent = memo(function TypographySectionContent() {
         className="font-weight"
         value={styleValues.fontWeight}
         options={fontWeightOptions}
+        translateOptions={false}
         onChange={(value) => updateStyle("fontWeight", value)}
       />
       <PropertyUnitInput

@@ -70,6 +70,7 @@ export function CollectionActionsSection({ table }: { table: DataTable }) {
             label={localize("businessAction.endpoint", "API to run")}
             value={action.endpointId}
             options={choices}
+            translateOptions={false}
             optionValueMode="literal"
             onChange={(endpointId) => patch(action.id, { endpointId })}
           />

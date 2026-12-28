@@ -1,4 +1,4 @@
-import { useOptionalI18n, useSemanticLabel } from "@/i18n";
+import { useLabelPhrase, useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { memo, useCallback } from "react";
 import { useCatalogStepReading } from "../../../catalogRuntime/react";
 import { Minus } from "lucide-react";
@@ -58,6 +58,7 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
 }) {
   const textLabel = useSemanticLabel();
   const localeText = useOptionalI18n();
+  const phrase = useLabelPhrase();
   const read = useCallback((): ShowWhenView | null => {
     const record = root.canvasInputs.get(identity);
     const position = workspace.positionOfRecord(identity);
@@ -189,7 +190,16 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
                         : owner.type,
                     })),
                     ...(condition.owner === KEEP
-                      ? [{ value: KEEP, label: keptOwnerLabel(condition.from) }]
+                      ? [
+                          {
+                            value: KEEP,
+                            label: keptOwnerLabel(
+                              condition.from,
+                              textLabel,
+                              phrase,
+                            ),
+                          },
+                        ]
                       : condition.owner !== NEAREST &&
                           !owners.some(
                             (owner) =>

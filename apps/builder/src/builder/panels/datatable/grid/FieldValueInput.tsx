@@ -153,6 +153,7 @@ export function FieldValueInput({
       <PropertySelect
         className={`datatable-value-field ${className ?? ""}`}
         label={label}
+        translateLabel={false}
         icon={showTypeIcon ? resolveFieldGlyph(field) : undefined}
         value={picksPage || text === "true" || text === "false" ? text : ""}
         optionValueMode="literal"

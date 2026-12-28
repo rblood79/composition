@@ -68,6 +68,7 @@ it.each(["Text", "Button", "SegmentedControl", "SelectBoxGroup", "Sheet"])(
                   targets: [target],
                   contract,
                   title: type,
+                  named: false,
                   subpartOwner: undefined,
                   graph: h.graph(),
                   workspace: h.workspace,

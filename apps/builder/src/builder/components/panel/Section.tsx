@@ -44,6 +44,8 @@ type LazyChildren = React.ReactNode | (() => React.ReactNode);
 export interface SectionProps {
   /** 섹션 제목 */
   title: string;
+  /** `false` — 제목이 사용자가 지은 이름 (페이지) 이라 그대로 보인다. */
+  translateTitle?: boolean;
   /** 섹션 내용 (함수로 전달 시 lazy 평가) */
   children: LazyChildren;
   /** 섹션 ID (collapse 상태 persist 키) */
@@ -65,6 +67,7 @@ export interface SectionProps {
 export const Section = memo(
   function Section({
     title,
+    translateTitle = true,
     children,
     id,
     defaultExpanded = true,
@@ -77,9 +80,10 @@ export const Section = memo(
     // ADR-330: 선택마다 다시 만들어지는 Design 구획의 몫 (하니스 카운터).
     usePanelMountCount("panelSectionMounts");
     const i18n = useOptionalI18n();
-    const displayTitle = i18n
-      ? translateKey(i18n.t, semanticLabelKeys[title] ?? title, title)
-      : title;
+    const displayTitle =
+      i18n && translateTitle
+        ? translateKey(i18n.t, semanticLabelKeys[title] ?? title, title)
+        : title;
     const resetLabel = i18n
       ? translateKey(
           i18n.t,

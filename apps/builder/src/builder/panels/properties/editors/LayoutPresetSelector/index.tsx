@@ -35,7 +35,7 @@ import type { ExistingSlotInfo, PresetApplyMode, PreviewArea } from "./types";
 import type { BreakpointName } from "@composition/shared";
 import "./styles.css";
 import { iconEditProps } from "../../../../../utils/ui/uiConstants";
-import { useI18n } from "@/i18n";
+import { translateKey, useI18n } from "@/i18n";
 
 /**
  * 아이콘 이름 → 컴포넌트 조회 (ADR-168 P-5).
@@ -82,6 +82,12 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
   scope?: "frame" | "content";
 }) {
   const { t } = useI18n();
+  const presetName = (key: string) =>
+    translateKey(
+      t,
+      `editor.layoutPresets.${key}`,
+      LAYOUT_PRESETS[key]?.name ?? "",
+    );
   // 선택된 프리셋 상태
   const [selectedPresetKey, setSelectedPresetKey] = useState<string | null>(
     null,
@@ -171,7 +177,13 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
                 size={iconEditProps.size}
                 className="list-subgroup-icon"
               />
-              <span className="list-subgroup-title">{meta.label}</span>
+              <span className="list-subgroup-title">
+                {translateKey(
+                  t,
+                  `editor.layoutPresetCategory.${categoryKey}`,
+                  meta.label,
+                )}
+              </span>
               <span className="list-subgroup-count">{presetKeys.length}</span>
             </div>
 
@@ -199,7 +211,9 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
                       height={PRESET_PREVIEW_HEIGHT}
                     />
                     <span className="preset-card__name-row">
-                      <span className="list-item-name">{preset.name}</span>
+                      <span className="list-item-name">
+                        {presetName(presetKey)}
+                      </span>
                       {isApplied && (
                         <span
                           className="list-item-badge applied"
@@ -223,9 +237,7 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
       <ExistingSlotDialog
         isOpen={dialogOpen}
         existingSlots={existingSlots}
-        presetName={
-          selectedPresetKey ? LAYOUT_PRESETS[selectedPresetKey]?.name || "" : ""
-        }
+        presetName={selectedPresetKey ? presetName(selectedPresetKey) : ""}
         onConfirm={handleDialogConfirm}
         onClose={handleDialogClose}
       />

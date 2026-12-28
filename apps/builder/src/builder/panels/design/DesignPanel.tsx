@@ -72,6 +72,7 @@ export function DesignPanelView() {
   const view = useDesignPanelView((s) => s.view);
   const setView = useDesignPanelView((s) => s.setView);
   const selection = useCatalogPropertiesSelection();
+  const localizeTitle = useSemanticLabel();
   const styleView = isStyleView(view);
   // The Canvas layer clears the track selection when the selection changes — no session read here
   // (ADR-246 select count).
@@ -92,7 +93,13 @@ export function DesignPanelView() {
             strokeWidth={iconProps.strokeWidth}
           />
         }
-        title={selection.title ?? t("panels.properties")}
+        title={
+          selection.title === undefined
+            ? t("panels.properties")
+            : selection.named
+              ? selection.title
+              : localizeTitle(selection.title)
+        }
         panelId="properties"
         actions={
           styleView ? (

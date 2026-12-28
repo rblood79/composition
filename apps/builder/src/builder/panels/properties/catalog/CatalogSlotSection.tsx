@@ -8,7 +8,7 @@ import {
 } from "react";
 import { Button as RACButton } from "react-aria-components/Button";
 import { Minus } from "lucide-react";
-import { useI18n } from "@/i18n";
+import { useI18n, useLabelPhrase } from "@/i18n";
 import type {
   DefinitionId,
   EditTarget,
@@ -113,6 +113,7 @@ export const CatalogSlotSection = memo(function CatalogSlotSection({
   identity?: string;
 }) {
   const { t } = useI18n();
+  const phrase = useLabelPhrase();
   const workspace = useCatalogWorkspace();
   const run = useCatalogCommandRunner();
   const graph = workspace.runtime.graph;
@@ -388,7 +389,7 @@ export const CatalogSlotSection = memo(function CatalogSlotSection({
                   <div className="list-row__actions">
                     <RACButton
                       className="list-row__action"
-                      aria-label={`Remove ${item.label}`}
+                      aria-label={phrase("removeItem", item.label, true)}
                       onPress={() =>
                         setSuggested(
                           (slot.suggested ?? []).filter((id) => id !== item.id),

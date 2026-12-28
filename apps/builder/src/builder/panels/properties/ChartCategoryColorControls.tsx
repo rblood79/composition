@@ -127,6 +127,7 @@ export const ChartCategoryColorControls = memo(
               <div className="fieldset-row chart-item-row">
                 <PropertySelect
                   label={item.label}
+                  translateLabel={false}
                   value={
                     token !== undefined &&
                     (isChartToneToken(token) ||

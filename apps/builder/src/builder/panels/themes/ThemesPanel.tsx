@@ -34,7 +34,7 @@ import { ThemePaletteSuggestions } from "./ThemePaletteSuggestions";
 import { ThemeListSection } from "./ThemeListSection";
 import { ThemeDesignSystemsSection } from "./ThemeDesignSystemsSection";
 import { ThemeTokensSection } from "./ThemeTokensSection";
-import { useI18n, useSemanticLabel } from "../../../i18n";
+import { useI18n, useLabelPhrase, useSemanticLabel } from "../../../i18n";
 import { adaptiveAccentHex } from "../../../../../../packages/shared/src/catalog/runtime/accentPresets";
 import { useThemesHost } from "./themesHost";
 import { FontFamilyPicker } from "../fonts/FontFamilyPicker";
@@ -134,6 +134,8 @@ const CustomAccentSwatch = memo(function CustomAccentSwatch({
   fallbackHex: string;
   onCommit: (hex: string) => void;
 }) {
+  const textLabel = useSemanticLabel();
+  const phrase = useLabelPhrase();
   const commit = useCallback(
     (color: string) => {
       const parsed = tryParseRacColor(color);
@@ -141,7 +143,9 @@ const CustomAccentSwatch = memo(function CustomAccentSwatch({
     },
     [onCommit],
   );
-  const label = hex ? `Custom accent ${hex}` : "Add custom accent color";
+  const label = hex
+    ? phrase("customAccent", hex, true)
+    : textLabel("Add custom accent color");
   const pickerHex = hex ?? fallbackHex;
   return (
     <DialogTrigger>

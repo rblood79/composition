@@ -5,6 +5,7 @@
  * 각 패밀리 = section, 각 face = PropertyListItem (PropertyUnitInput 구조 재사용)
  */
 
+import { fontWeightLabel } from "../../../fonts/customFonts";
 import { Button } from "react-aria-components/Button";
 import type { FontFaceAsset } from "@composition/shared";
 import { ACTION_ICONS } from "../../../config/actionIcons";
@@ -17,22 +18,6 @@ interface FontFamilyGroupProps {
   family: string;
   faces: FontFaceAsset[];
   onDelete: (faceId: string) => void;
-}
-
-const WEIGHT_LABELS: Record<string, string> = {
-  "100": "Thin",
-  "200": "Extra Light",
-  "300": "Light",
-  "400": "Regular",
-  "500": "Medium",
-  "600": "Semi Bold",
-  "700": "Bold",
-  "800": "Extra Bold",
-  "900": "Black",
-};
-
-function weightLabel(weight?: string): string {
-  return weight ? (WEIGHT_LABELS[weight] ?? weight) : "Regular";
 }
 
 export function FontFamilyGroup({
@@ -51,7 +36,12 @@ export function FontFamilyGroup({
       </div>
       <div className="font-face-list" role="list">
         {faces.map((face) => {
-          const label = `${weightLabel(face.weight)}${face.style === "italic" ? " Italic" : ""}`;
+          const label = [
+            fontWeightLabel(face.weight ?? "400", t),
+            face.style === "italic" ? t("fonts.italic") : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
           const meta = [face.weight ?? "400", face.format]
             .filter(Boolean)
             .join(" · ");

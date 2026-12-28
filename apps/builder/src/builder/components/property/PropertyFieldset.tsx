@@ -6,6 +6,8 @@ import { useSemanticLabel } from "../../../i18n";
 
 interface PropertyFieldsetProps {
   legend?: string;
+  /** `false` — legend 가 사용자가 지은 이름이라 그대로 보인다. */
+  translateLegend?: boolean;
   icon?: React.ComponentType<{
     color?: string;
     size?: number;
@@ -27,6 +29,7 @@ interface PropertyFieldsetProps {
 
 export function PropertyFieldset({
   legend,
+  translateLegend = true,
   icon: Icon,
   children,
   afterControl,
@@ -35,7 +38,7 @@ export function PropertyFieldset({
   suffixLabel,
 }: PropertyFieldsetProps) {
   const localize = useSemanticLabel();
-  const displayLegend = legend && localize(legend);
+  const displayLegend = legend && translateLegend ? localize(legend) : legend;
   const suffix = labelMode === "suffix";
   const hideLegend = labelMode !== "legend";
   // The legend names the group, not the text control inside it — a control with no name of its own

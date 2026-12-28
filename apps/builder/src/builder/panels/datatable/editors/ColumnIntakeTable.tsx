@@ -128,6 +128,7 @@ export function ColumnIntakeTable({
               <PropertySelect
                 className="datatable-intake-column"
                 label={column.key}
+                translateLabel={false}
                 value={choiceId(current)}
                 optionValueMode="literal"
                 translateOptions={false}

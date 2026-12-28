@@ -7,11 +7,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import {
-  semanticLabelKeys,
-  translateKey,
-  useOptionalI18n,
-} from "../../../i18n";
+import { useOptionalI18n } from "../../../i18n";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { togglePanelWorkspace } from "../../hooks/usePanelLayout";
 import type { PanelId } from "../../panels/core/types";
@@ -21,6 +17,7 @@ import { isImeComposing } from "@/builder/utils/imeComposition";
 
 export interface PanelHeaderProps {
   /** 헤더 제목 */
+  /** 보이는 그대로의 제목 — 번역은 부르는 쪽이 한다 (표 · API · 요소처럼 사용자가 지은 이름도 온다). */
   title: string;
   /** 제목 앞에 표시할 아이콘 (ReactNode) */
   icon?: ReactNode;
@@ -86,9 +83,6 @@ export function PanelHeader({
   }, [renaming]);
   const handleClose =
     onClose ?? (panelId ? () => togglePanelWorkspace(panelId) : undefined);
-  const resolvedTitle = i18n
-    ? translateKey(i18n.t, semanticLabelKeys[title] ?? title, title)
-    : title;
 
   return (
     <div className={`panel-header ${className}`.trim()}>
@@ -101,7 +95,7 @@ export function PanelHeader({
             ref={renameInputRef}
             className="panel-title-text panel-title-input"
             aria-label={renameLabel}
-            defaultValue={resolvedTitle}
+            defaultValue={title}
             autoFocus
             data-shortcut-local="undo redo"
             onKeyDown={(e) => {
@@ -123,10 +117,10 @@ export function PanelHeader({
         ) : onTitleCommit ? (
           <span
             className="panel-title-text panel-title-renamable"
-            title={`${resolvedTitle} — ${renameLabel}`}
+            title={`${title} — ${renameLabel}`}
             role="button"
             tabIndex={0}
-            aria-label={`${resolvedTitle} — ${renameLabel}`}
+            aria-label={`${title} — ${renameLabel}`}
             onDoubleClick={() => setRenaming(true)}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === "F2") {
@@ -135,11 +129,11 @@ export function PanelHeader({
               }
             }}
           >
-            {resolvedTitle}
+            {title}
           </span>
         ) : (
-          <span className="panel-title-text" title={resolvedTitle}>
-            {resolvedTitle}
+          <span className="panel-title-text" title={title}>
+            {title}
           </span>
         )}
       </h3>

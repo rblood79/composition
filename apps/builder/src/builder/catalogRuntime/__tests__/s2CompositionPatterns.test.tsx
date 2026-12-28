@@ -300,6 +300,7 @@ it("a default bound SelectBox Text keeps its role without a RAC slot editor in P
         contract,
         targets: [position.target],
         title: "Text",
+        named: false,
         subpartOwner,
         graph: h.graph(),
         workspace: h.workspace,

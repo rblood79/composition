@@ -2,6 +2,8 @@ import type React from "react";
 
 export interface PropertySwitchProps {
   label: string;
+  /** `false` — 라벨이 사용자가 지은 이름 (필드 · 페이지 · 계열) 이라 그대로 보인다. */
+  translateLabel?: boolean;
   isSelected: boolean;
   onChange: (isSelected: boolean) => void;
   /**

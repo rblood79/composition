@@ -34,6 +34,13 @@ const HOMONYMS = new Set([
   "Column", // Display 방향 토글의 세로 쌓기 (styles.layout.direction.column) ↔ grid 의 열 (styles.layout.columnTrack)
   "Row", // Display 방향 토글의 가로 쌓기 (styles.layout.direction.row) ↔ grid 의 행 (styles.layout.rowTrack)
   "Rows", // 행 수 (TextArea · grid 의 개수 칸, properties.rows) ↔ grid 의 「행」 절 제목 (styles.layout.gridRows)
+  // 2026-12-28 — 글꼴 굵기 · 혼합 모드 · 레이아웃 이름과 겹치는 단어.
+  "Light", // 글꼴 굵기 300 ↔ 밝은 테마
+  "Black", // 글꼴 굵기 900 ↔ 검정
+  "Screen", // 혼합 모드 ↔ 화면 (Design 패널의 보기)
+  "Normal", // 기본 단계 (혼합 · 줄바꿈) ↔ 한계 안의 정상 상태
+  "Justify", // CSS justify-content 축 정렬 ↔ 양끝 맞춤
+  "Index", // 레이아웃 프리셋 (검색 + 표) ↔ 목록의 위치 번호
 ]);
 
 /**

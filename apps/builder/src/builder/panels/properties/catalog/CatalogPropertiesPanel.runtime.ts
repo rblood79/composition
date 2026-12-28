@@ -61,6 +61,14 @@ export function useCatalogPropertiesSelection() {
         : undefined;
     return (entry?.kind === "node" && entry.name) || contract.type;
   });
+  /** The title is a name the user gave — shown as written, not translated. */
+  const named = useCatalogStepReading(workspace, () => {
+    const entry =
+      first?.target.kind === "node"
+        ? graph.getEntry(first.target.id)
+        : undefined;
+    return entry?.kind === "node" && !!entry.name;
+  });
   // A delegated sub-part (a field's Label · Input · FieldError …): its parent composes it, so its
   // own fields reach nothing — the owner notice instead (ADR-923, the old panel's).
   // (One root read shared by the panel's parts — ADR-246 count.)
@@ -73,6 +81,7 @@ export function useCatalogPropertiesSelection() {
     contract,
     targets,
     title,
+    named,
     subpartOwner,
     graph,
     workspace,

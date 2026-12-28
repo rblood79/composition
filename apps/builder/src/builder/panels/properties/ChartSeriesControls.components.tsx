@@ -178,6 +178,7 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
             <div className="fieldset-row chart-series-row">
               <PropertyInput
                 label={name}
+                translateLabel={false}
                 className="chart-series-name"
                 value={entry?.label ?? ""}
                 placeholder={series.key || t("chart.series")}

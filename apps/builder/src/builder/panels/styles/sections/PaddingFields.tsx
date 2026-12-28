@@ -21,7 +21,7 @@ import { PropertyUnitInput } from "../../../components/property/PropertyUnitInpu
 import { SPACING_PRESET_OPTIONS } from "../../../components/property/propertyUnitPresets";
 import { SwatchIconToggleButton } from "../../../components/ui/SwatchIconButton";
 import { iconProps } from "../../../../utils/ui/uiConstants";
-import { useSemanticLabel } from "../../../../i18n";
+import { useLabelPhrase, useSemanticLabel } from "../../../../i18n";
 import { useOptimizedStyleActions } from "../hooks/useOptimizedStyleActions";
 import {
   readSessionSpacingValue,
@@ -56,6 +56,7 @@ export const PaddingFields = memo(function PaddingFields({
   selectedId: string | null;
 }) {
   const localize = useSemanticLabel();
+  const phrase = useLabelPhrase();
   const { updateStylesImmediate } = useOptimizedStyleActions();
   const session = useSpacingSession();
 
@@ -107,7 +108,7 @@ export const PaddingFields = memo(function PaddingFields({
         // ADR-298 D3 · D4: spacing 토큰 (XS ~ XL) — 고르면 토큰 참조로 저장, 칸은 칩 + 값.
         presets={SPACING_PRESET_OPTIONS}
         snapScrubToPresets
-        presetAriaLabel={localize(`${label} presets`)}
+        presetAriaLabel={phrase("labelPresets", label)}
         // 빈 값 (Mixed) 을 0 으로 그리지 않는다 — 입력할 때까지 placeholder
         preserveEmptyValueOnUnitChange
         allowKeywords={false}

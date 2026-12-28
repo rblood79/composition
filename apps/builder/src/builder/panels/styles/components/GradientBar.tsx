@@ -11,6 +11,7 @@
  * @since 2026-02-10 Gradient Phase 2
  */
 
+import { useOptionalI18n } from "@/i18n";
 import { memo, useCallback, useRef, useState } from "react";
 import { imageOverChecker } from "../../../components/property/transparency";
 import type { GradientStop } from "../../../../types/builder/fill.types";
@@ -38,6 +39,7 @@ export const GradientBar = memo(function GradientBar({
   onStopAdd,
   onStopRemove,
 }: GradientBarProps) {
+  const localeText = useOptionalI18n();
   const barRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<{
     index: number;
@@ -171,7 +173,10 @@ export const GradientBar = memo(function GradientBar({
           className="gradient-bar__handle"
           role="slider"
           tabIndex={0}
-          aria-label={`Stop ${index + 1} position`}
+          aria-label={
+            localeText?.t("editor.stopPosition", { value: index + 1 }) ??
+            `Stop ${index + 1} position`
+          }
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(stop.position * 100)}

@@ -239,6 +239,7 @@ export function SettingsEditor({
           label={localize("dataEndpoint", "API endpoint")}
           value={linkedEndpointId}
           options={endpointOptions}
+          translateOptions={false}
           optionValueMode="literal"
           onChange={onEndpointChange}
         />

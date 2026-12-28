@@ -1,6 +1,7 @@
 import {
   semanticLabelKeys,
   translateKey,
+  useLabelPhrase,
   useOptionalI18n,
 } from "../../../../i18n";
 import {
@@ -27,6 +28,7 @@ export function SelectionKeysField({
   options?: readonly { value: string; label: string }[];
   onChange: (value: unknown) => void;
 }) {
+  const phrase = useLabelPhrase();
   if (options) {
     const keys =
       value === "all"
@@ -52,7 +54,7 @@ export function SelectionKeysField({
       />
       {value !== "all" && (
         <PropertyInput
-          label={`${label} IDs`}
+          label={phrase("labelIds", label)}
           value={Array.isArray(value) ? value.join(", ") : ""}
           onChange={(text) =>
             onChange(

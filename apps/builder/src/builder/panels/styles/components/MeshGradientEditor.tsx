@@ -151,7 +151,7 @@ export const MeshGradientEditor = memo(function MeshGradientEditor({
             onCommit={handleRowsChange}
             min={2}
             max={6}
-            label="Rows"
+            label={textLabel("Rows")}
             className="mesh-gradient-editor__scrub"
           />
           <span className="mesh-gradient-editor__x">&times;</span>
@@ -160,7 +160,7 @@ export const MeshGradientEditor = memo(function MeshGradientEditor({
             onCommit={handleColumnsChange}
             min={2}
             max={6}
-            label="Columns"
+            label={textLabel("Columns")}
             className="mesh-gradient-editor__scrub"
           />
         </div>

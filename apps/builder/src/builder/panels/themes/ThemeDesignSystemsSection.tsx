@@ -238,6 +238,7 @@ export function ThemeDesignSystemsSection() {
         value={designSystem}
         onChange={pickStyle}
         options={styleOptions}
+        translateOptions={false}
       />
       {sets.length > 0 && (
         <div className="theme-list">

@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { LayoutPresetGrid } from ".";
 import { LAYOUT_PRESETS } from "./presetDefinitions";
 
-vi.mock("@/i18n", () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock("@/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/i18n")>()),
+  useI18n: () => ({ t: (key: string) => key }),
+}));
 
 describe("LayoutPresetGrid", () => {
   // The "applied" mark is read from the slots' names and display, so an edited layout can carry

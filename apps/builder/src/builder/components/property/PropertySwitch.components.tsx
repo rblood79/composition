@@ -21,11 +21,13 @@ export const PropertySwitchControl = memo(
     icon,
     className,
     labelMode = "legend",
+    translateLabel = true,
   }: PropertySwitchProps) {
     const i18n = useOptionalI18n();
-    const displayLabel = i18n
-      ? translateKey(i18n.t, semanticLabelKeys[label] ?? label, label)
-      : label;
+    const displayLabel =
+      i18n && translateLabel
+        ? translateKey(i18n.t, semanticLabelKeys[label] ?? label, label)
+        : label;
     // 라벨은 legend 한 번 — 종전엔 Switch 안에 같은 글자가 한 번 더 있었다.
     //   접근 이름은 aria-label 로 유지한다 (getByLabelText 그대로).
     if (labelMode === "inline") {
@@ -48,7 +50,12 @@ export const PropertySwitchControl = memo(
       );
     }
     return (
-      <PropertyFieldset legend={label} icon={icon} className={className}>
+      <PropertyFieldset
+        legend={label}
+        translateLegend={translateLabel}
+        icon={icon}
+        className={className}
+      >
         <AriaSwitch
           className={"react-aria-Switch"}
           isSelected={isSelected}

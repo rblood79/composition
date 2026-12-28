@@ -113,6 +113,7 @@ export function CollectionPeriodsSection({ table }: { table: DataTable }) {
               value={period.start}
               optionValueMode="literal"
               options={fieldOptions}
+              translateOptions={false}
               onChange={(start) => patch(index, { start })}
             />
             <PropertySelect
@@ -120,6 +121,7 @@ export function CollectionPeriodsSection({ table }: { table: DataTable }) {
               value={period.end}
               optionValueMode="literal"
               options={fieldOptions}
+              translateOptions={false}
               onChange={(end) => patch(index, { end })}
             />
           </div>

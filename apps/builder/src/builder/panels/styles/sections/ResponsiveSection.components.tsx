@@ -35,7 +35,11 @@ import { memo, useCallback, useMemo } from "react";
 
 import type { Key } from "react-aria-components/Collection";
 
-import { useOptionalI18n, useSemanticLabel } from "../../../../i18n";
+import {
+  useLabelPhrase,
+  useOptionalI18n,
+  useSemanticLabel,
+} from "../../../../i18n";
 
 import { BREAKPOINT_ORDER } from "../../../../types/builder/responsive.types";
 
@@ -72,6 +76,7 @@ import {
 export const ResponsiveSection = memo(function ResponsiveSection() {
   const i18n = useOptionalI18n();
   const localize = useSemanticLabel();
+  const phrase = useLabelPhrase();
   /** 패널 자체 문구 — provider 밖(격리 렌더)이면 키를 그대로 돌려준다. */
   const t = (
     key: string,
@@ -172,7 +177,7 @@ export const ResponsiveSection = memo(function ResponsiveSection() {
     <PropertyRowMenu
       quiet
       icon={AddIcon}
-      label={`Add ${bpLabel} override`}
+      label={phrase("addOverrideFor", BP_LABEL[activeBreakpoint])}
       items={availableToAdd}
       isDisabled={availableToAdd.length === 0}
       onAction={handleAddOverride}
@@ -258,7 +263,7 @@ export const ResponsiveSection = memo(function ResponsiveSection() {
                 <div className="fieldset-actions actions-icon">
                   <SwatchIconButton
                     onPress={() => handleRemoveOverride(row.key)}
-                    aria-label={`Remove ${localize(row.label)} override`}
+                    aria-label={phrase("removeOverrideFor", row.label)}
                   >
                     <X
                       size={iconSmall.size}

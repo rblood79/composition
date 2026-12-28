@@ -1,3 +1,4 @@
+import { useLabelPhrase } from "@/i18n";
 import { PropertyNumberInput } from "../../../components/property/PropertyNumberInput";
 import { catalogNumberRangeFits } from "../../../../../../../packages/shared/src/catalog/document/numberRangeValue";
 
@@ -11,11 +12,12 @@ export function NumberRangeField({
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  const phrase = useLabelPhrase();
   const range = catalogNumberRangeFits(value) ? value : { start: 0, end: 100 };
   return (
     <div data-number-range="">
       <PropertyNumberInput
-        label={`${label} Start`}
+        label={phrase("labelStart", label)}
         value={range.start}
         max={range.end}
         allowEmpty={false}
@@ -25,7 +27,7 @@ export function NumberRangeField({
         }}
       />
       <PropertyNumberInput
-        label={`${label} End`}
+        label={phrase("labelEnd", label)}
         value={range.end}
         min={range.start}
         allowEmpty={false}

@@ -2,6 +2,7 @@
  * px 로 읽는 수 칸 — 값은 수, 표시는 `Npx`. 라벨을 끌면 Style 탭처럼 프리셋 값에 걸리고, 끄는 동안은
  * `onPreview` 로 그림에만 보인다.
  */
+import { useLabelPhrase } from "../../../i18n";
 import { PropertyUnitInput } from "./PropertyUnitInput";
 import type { PropertyUnitPreset } from "./propertyUnitPresets";
 
@@ -25,6 +26,7 @@ export function PxNumberInput({
   onPreview?: (value: number | undefined) => void;
   onCommit: (value: number | undefined) => void;
 }) {
+  const phrase = useLabelPhrase();
   const read = (next: string): number | undefined => {
     const parsed = Number.parseFloat(next);
     return Number.isFinite(parsed)
@@ -46,7 +48,7 @@ export function PxNumberInput({
       min={min}
       max={max}
       presets={presets}
-      presetAriaLabel={`${label} presets`}
+      presetAriaLabel={phrase("labelPresets", label)}
       snapScrubToPresets
       onDrag={(next) => {
         const dragged = read(next);

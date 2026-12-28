@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { useI18n } from "@/i18n";
+import { useI18n, useLabelPhrase, useSemanticLabel } from "@/i18n";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { CatalogPropertyGroup } from "./CatalogPropertyGroup";
 import { PropertyRowMenu } from "../../../components/property/PropertyRowMenu";
@@ -65,15 +65,17 @@ function CatalogItemInsertContent({
   inHeader: boolean;
 }) {
   const { t } = useI18n();
+  const textLabel = useSemanticLabel();
+  const phrase = useLabelPhrase();
   const run = useCatalogCommandRunner();
   const { choices } = useCatalogItemInsertSnapshot(identity)!;
   if (!choices.length) return null;
+  const label = (type: string) => {
+    const known = INSERT_LABELS[type];
+    return known ? t(known) : type;
+  };
   if (choices.length > 1) {
     if (!inHeader) return null;
-    const label = (type: string) => {
-      const known = INSERT_LABELS[type];
-      return known ? t(known) : type;
-    };
     return (
       <span data-item-insert>
         <PropertyRowMenu
@@ -98,17 +100,17 @@ function CatalogItemInsertContent({
       group="item-insert"
       title={t("propertiesPanel.slotAddContent")}
     >
-      <div aria-label="Items" className="frame-slot-list">
+      <div aria-label={textLabel("Items")} className="frame-slot-list">
         {choices.map((choice) => (
           <div className="list-row frame-slot-item" key={choice.type}>
             <div className="list-row__body">
               <span className="list-row__label frame-slot-item-label">
-                {choice.type}
+                {label(choice.type)}
               </span>
             </div>
             <div className="list-row__actions">
               <Button
-                aria-label={`Insert ${choice.type}`}
+                aria-label={phrase("insertItem", label(choice.type), true)}
                 className="list-row__action frame-slot-insert"
                 onPress={() => run(choice.build())}
               >

@@ -35,6 +35,7 @@ export const PropertySelectControl = memo(
     onChange,
     options,
     translateOptions = true,
+    translateLabel = true,
     optionValueMode = "legacy",
     swatches,
     grid = false,
@@ -51,9 +52,10 @@ export const PropertySelectControl = memo(
     popoverWidthMode = "fit-content",
   }: PropertySelectProps) {
     const i18n = useOptionalI18n();
-    const displayLabel = i18n
-      ? translateKey(i18n.t, semanticLabelKeys[label] ?? label, label)
-      : label;
+    const displayLabel =
+      i18n && translateLabel
+        ? translateKey(i18n.t, semanticLabelKeys[label] ?? label, label)
+        : label;
     // 🚀 Fix: 명시적 isOpen 관리로 "reset" 선택 시 팝업 닫힘 보장
     // React Aria의 controlled Select에서 onSelectionChange 내 onChange("") 호출이
     // 상태 변경을 유발하여 팝업 자동 닫힘을 방해하는 문제 해결

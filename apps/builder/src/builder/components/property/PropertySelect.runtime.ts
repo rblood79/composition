@@ -13,6 +13,8 @@ export interface PropertySelectProps {
   options: ReadonlyArray<{ value: string; label: string }>;
   /** 컬렉션 컬럼명 등 사용자 데이터는 번역하지 않는다. */
   translateOptions?: boolean;
+  /** `false` — 라벨이 사용자가 지은 이름 (필드 · 페이지 · 계열) 이라 그대로 보인다. */
+  translateLabel?: boolean;
   /**
    * 옵션 값의 해석 모드 (기본 `legacy`).
    *

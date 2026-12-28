@@ -10,7 +10,7 @@ import {
   subscribeCanvasFramePresentation,
 } from "../canvasFramePresentation";
 import type { CameraState } from "../skia/types";
-import { useSemanticLabel } from "../../../../i18n";
+import { useLabelPhrase } from "../../../../i18n";
 import "../overlay/spacing/SpacingInlineInput.css";
 import { isImeComposing } from "@/builder/utils/imeComposition";
 
@@ -26,12 +26,12 @@ interface CatalogSpacingInputProps {
 /** Accessible name — e.g. "Top padding", "Horizontal gap" (ADR-222 breakdown §4.1). */
 function accessibleName(
   band: SpacingBand,
-  localize: (key: string) => string,
+  phrase: ReturnType<typeof useLabelPhrase>,
 ): string {
   if (band.kind === "gap")
-    return `${localize(band.axis === "x" ? "Horizontal" : "Vertical")} gap`;
+    return phrase("sideGap", band.axis === "x" ? "Horizontal" : "Vertical");
   const side = band.side ?? "top";
-  return `${localize(side.charAt(0).toUpperCase() + side.slice(1))} padding`;
+  return phrase("sidePadding", side.charAt(0).toUpperCase() + side.slice(1));
 }
 
 /**
@@ -46,7 +46,7 @@ export const CatalogSpacingInput = memo(function CatalogSpacingInput({
   onCommit,
   onCancel,
 }: CatalogSpacingInputProps) {
-  const localize = useSemanticLabel();
+  const phrase = useLabelPhrase();
   const closedRef = useRef(false);
   /** The value RAC committed last (typed text on Enter / blur, or an arrow / wheel step). */
   const valueRef = useRef(startValue);
@@ -96,7 +96,7 @@ export const CatalogSpacingInput = memo(function CatalogSpacingInput({
       onPointerDown={(event) => event.stopPropagation()}
     >
       <NumberField
-        aria-label={accessibleName(band, localize)}
+        aria-label={accessibleName(band, phrase)}
         defaultValue={startValue}
         minValue={0}
         step={1}

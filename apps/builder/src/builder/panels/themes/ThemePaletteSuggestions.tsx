@@ -1,4 +1,4 @@
-import { useSemanticLabel } from "@/i18n";
+import { translateKey, useOptionalI18n, useSemanticLabel } from "@/i18n";
 import { memo, useId, useMemo } from "react";
 import type { AppliedThemePalette } from "@composition/shared";
 import { Checkbox } from "@composition/shared/components/list";
@@ -16,6 +16,7 @@ export const ThemePaletteSuggestions = memo(function ThemePaletteSuggestions({
   onChange: (palette: AppliedThemePalette | null) => void;
 }) {
   const textLabel = useSemanticLabel();
+  const t = useOptionalI18n()?.t;
   const palettes = useMemo(
     () => suggestedPalettes(accent, tone),
     [accent, tone],
@@ -39,7 +40,13 @@ export const ThemePaletteSuggestions = memo(function ThemePaletteSuggestions({
             >
               <fieldset className="properties-aria">
                 <legend className="fieldset-legend" id={labelId}>
-                  {palette.name}
+                  {t
+                    ? translateKey(
+                        t,
+                        `editor.palette.${palette.name}`,
+                        palette.name,
+                      )
+                    : palette.name}
                 </legend>
                 <div className="tint-grid theme-palette-strip">
                   {palette.colors.map((hex, index) => (

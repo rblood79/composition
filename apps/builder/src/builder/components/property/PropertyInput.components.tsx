@@ -11,6 +11,7 @@ import React, {
 
 import { useLatestCallbacks } from "./latestCallbacks";
 
+import { useSemanticLabel } from "../../../i18n";
 import { PropertyFieldset } from "./PropertyFieldset";
 
 import "./PropertyInput.css";
@@ -41,7 +42,9 @@ export const PropertyInputControl = memo(
     afterControl,
     startControl,
     endControl,
+    translateLabel = true,
   }: PropertyInputProps) {
+    const textLabel = useSemanticLabel();
     const selection = usePropertySelection();
     const selectedElementId = selection.useSelectedId();
     // Local state for input value (debounced save)
@@ -276,7 +279,7 @@ export const PropertyInputControl = memo(
         id={listId}
         className="property-input-suggest"
         role="listbox"
-        aria-label="{{ variables"
+        aria-label={textLabel("Available variables")}
       >
         {suggest.items.map((name, i) => (
           <li
@@ -301,6 +304,7 @@ export const PropertyInputControl = memo(
     return (
       <PropertyFieldset
         legend={label}
+        translateLegend={translateLabel}
         icon={icon}
         labelMode={labelMode}
         suffixLabel={suffixLabel}
@@ -362,6 +366,7 @@ export const PropertyInputControl = memo(
     // ⭐ 커스텀 비교: onChange 함수 참조는 무시하고 실제 값만 비교
     return (
       prevProps.label === nextProps.label &&
+      prevProps.translateLabel === nextProps.translateLabel &&
       prevProps.value === nextProps.value &&
       prevProps.type === nextProps.type &&
       prevProps.placeholder === nextProps.placeholder &&

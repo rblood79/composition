@@ -1597,6 +1597,7 @@ function ReferenceTarget({
         label={dt("fieldReferenceCollection")}
         value={reference?.collectionId ?? ""}
         optionValueMode="literal"
+        translateOptions={false}
         options={[
           ...(reference
             ? []
@@ -1642,6 +1643,7 @@ function ReferenceTarget({
           value={reference?.keyField ?? ""}
           optionValueMode="literal"
           options={keyOptions}
+          translateOptions={false}
           onChange={(value) =>
             onChange({
               ...reference,

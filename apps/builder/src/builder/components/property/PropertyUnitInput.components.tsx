@@ -18,6 +18,7 @@ import {
 import { Popover } from "react-aria-components/Popover";
 
 import {
+  localizeSemanticLabel,
   semanticLabelKeys,
   translateKey,
   useOptionalI18n,
@@ -73,8 +74,21 @@ function presetGroups(presets: readonly PropertyUnitPreset[]) {
 }
 
 /** A preset's accessible name — the group joins it (「Heading M」) so two groups' 「M」 differ. */
-const presetName = (preset: PropertyUnitPreset) =>
-  preset.group ? `${preset.group} ${preset.label}` : preset.label;
+const presetName = (
+  preset: PropertyUnitPreset,
+  i18n: Parameters<typeof localizeSemanticLabel>[0],
+) => {
+  const label = presetText(preset, i18n);
+  return preset.group ? `${preset.group} ${label}` : label;
+};
+/** 단계 이름 (XS · M) 은 그대로, 「Reset」 만 번역한다. */
+const presetText = (
+  preset: PropertyUnitPreset,
+  i18n: Parameters<typeof localizeSemanticLabel>[0],
+) =>
+  preset.id === "reset"
+    ? localizeSemanticLabel(i18n, preset.label)
+    : preset.label;
 
 export const PropertyUnitInputControl = memo(
   function PropertyUnitInput({
@@ -1070,15 +1084,15 @@ export const PropertyUnitInputControl = memo(
                                 key={preset.id}
                                 id={preset.id}
                                 className="react-aria-ListBoxItem"
-                                textValue={presetName(preset)}
-                                aria-label={presetName(preset)}
+                                textValue={presetName(preset, i18n)}
+                                aria-label={presetName(preset, i18n)}
                               >
                                 {/* 「XS · 4」 — 토큰 이름 + 풀린 px (Border 프리셋 메뉴와 같은 표기).
                               이름이 곧 값이면 (Grid Columns 「3」) 하나만 — 「3 · 3」 금지 */}
                                 {preset.value.trim() === "" ||
                                 preset.label ===
                                   getPresetDisplayValue(preset.value)
-                                  ? preset.label
+                                  ? presetText(preset, i18n)
                                   : `${preset.label} · ${getPresetDisplayValue(preset.value)}`}
                               </ListBoxItem>
                             ));
