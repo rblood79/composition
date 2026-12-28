@@ -19,9 +19,17 @@
  * or `enabled` reads a variable, and the controls whose rules set that variable. Re-entering edits
  * that condition; it never makes a second variable or rule.
  */
-import { FIELD_ID_PATH_JOIN } from "@composition/rendering";
+import {
+  chartBrushMode,
+  chartRangeToolsOn,
+  chartSyncRangeRole,
+  FIELD_ID_PATH_JOIN,
+} from "@composition/rendering";
+import { chartRange } from "../../../../../packages/shared/src/interactions/concepts/chart";
+import { readPropSource } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import { fieldReferenceOf } from "../../../../../packages/shared/src/collections/fieldReference";
 import { catalogGroupSelectionStoreProp } from "../../../../../packages/shared/src/catalog/runtime/groupSelection";
+import { catalogReferenceTargets } from "../../../../../packages/shared/src/catalog/runtime/referenceTargets";
 import { catalogActionsDeep } from "../../../../../packages/shared/src/catalog/document/interactionActions";
 import { registerCodeViewActions } from "./codeViewActions";
 import {
@@ -110,6 +118,7 @@ import {
 } from "./rowTemplate";
 import {
   catalogNodePage,
+  catalogVariableCommands,
   catalogVariableNameConflict,
   catalogVariableOwner,
 } from "./stateVariables";
@@ -127,7 +136,7 @@ export type CatalogFilterShape =
  * derivation from the interaction registry, as breakdown §1 asked — 「손 표 금지」).
  */
 export interface CatalogFilterControl {
-  /** `<type>`, or `<type>:input` for a ComboBox's typed text (its other value is the chosen key). */
+  /** `<type>`, or `<type>:input` for a ComboBox's typed text (its other value is the chosen key) and `Chart:range`. */
   readonly id: string;
   /** The palette type placed (or picked). */
   readonly type: string;
@@ -152,6 +161,11 @@ export interface CatalogFilterControl {
    * author already made.
    */
   readonly insertable: boolean;
+  /**
+   * ADR-352 G7 — a state the page only observes (a Chart's `visibleRange`): the variable follows it
+   * (`StateVariableEntry.source`), so no rule writes it and no prop reads it back.
+   */
+  readonly follows?: string;
 }
 
 /** The picker's 「전체」 item key — the value that skips the condition. */
@@ -260,10 +274,73 @@ export const CATALOG_FILTER_CONTROLS: readonly CatalogFilterControl[] = (() => {
       });
     }
   }
+  // (A Chart's zoomed range — `{ start, end }` of its axis values and their list. Its other value is
+  //  the chosen marks.)
+  out.push({
+    id: "Chart:range",
+    type: "Chart",
+    trigger: chartRange.state.callback,
+    arg: "value",
+    shape: "range",
+    valueType: "object",
+    insertable: false,
+    follows: chartRange.state.prop,
+  });
   return out.sort(
     (a, b) => SHAPE_ORDER.indexOf(a.shape) - SHAPE_ORDER.indexOf(b.shape),
   );
 })();
+
+/** Whether a node reads the shared view a list's conditions go in (its range would filter itself). */
+function readsListView(
+  reader: CatalogReader,
+  nodeId: NodeId,
+  listId: NodeId,
+): boolean {
+  const viewIdOf = (id: NodeId) => {
+    const node = reader.getEntry(id);
+    return node?.kind === "node" ? node.binding?.viewId : undefined;
+  };
+  const shared = viewIdOf(listId);
+  if (!shared) return false;
+  for (let id = viewIdOf(nodeId); id;) {
+    if (id === shared) return true;
+    const view = reader.getEntry(id);
+    id =
+      view?.kind === "view" && "viewId" in view.source
+        ? view.source.viewId
+        : undefined;
+  }
+  return false;
+}
+
+/** Whether a Chart draws its marks by value, not along its axis. */
+const chartSorted = (sort: unknown): boolean =>
+  sort !== undefined && sort !== "none";
+
+/** Whether a Chart's viewer can narrow its range (the drag zoom · the range buttons · a linked one). */
+function chartNarrows(reader: CatalogReader, nodeId: NodeId): boolean {
+  const props = Object.fromEntries(
+    [
+      "chartType",
+      "brush",
+      "zoomControls",
+      "rangePresets",
+      "syncId",
+      "syncRange",
+    ].map((key) => [
+      key,
+      readPropSource(reader, { kind: "node", id: nodeId }, key).value,
+    ]),
+  ) as unknown as Parameters<typeof chartRangeToolsOn>[0] &
+    Parameters<typeof chartBrushMode>[0] &
+    Parameters<typeof chartSyncRangeRole>[0];
+  return (
+    chartRangeToolsOn(props) ||
+    chartBrushMode(props) === "zoom" ||
+    chartSyncRangeRole(props) !== null
+  );
+}
 
 /** A filter control by id. */
 export function catalogFilterControl(
@@ -375,6 +452,8 @@ export function catalogFilterCondition(
   field: CatalogFilterField,
   variableRef: string,
   checkValue?: string,
+  /** A Chart's range — it also lists its values (`sorted`: drawn by value, not along the axis). */
+  chart?: { readonly sorted: boolean },
 ): Omit<ViewCondition, "id" | "fields"> {
   const shape =
     catalogFilterControl(kind)?.shape ?? (kind as CatalogFilterShape);
@@ -406,6 +485,13 @@ export function catalogFilterCondition(
     case "date":
       return { op: "equals", value: variableRef };
     case "range":
+      // (A text field has no order to be between, and what is picked in a Chart sorted by value is
+      //  no span of its axis: the range's values, one by one.)
+      if (chart && (chart.sorted || !allowed.includes("between")))
+        return {
+          op: fieldKind === "list" ? "containsAny" : "oneOf",
+          value: `${variableRef}.values`,
+        };
       return {
         op: pick("between"),
         value: [`${variableRef}.start`, `${variableRef}.end`],
@@ -492,7 +578,8 @@ export interface CatalogFilterPlan {
 export interface CatalogFilterCreated {
   readonly controlId: NodeId;
   readonly variableId: EntryId<"stateVariable">;
-  readonly ruleId: EntryId<"interaction">;
+  /** Absent = the variable follows the control's own state (no rule writes it). */
+  readonly ruleId?: EntryId<"interaction">;
   readonly conditionId: string;
 }
 
@@ -770,6 +857,24 @@ function variableName(
   }
 }
 
+/** The page's variable that follows a node's state (`StateVariableEntry.source`), if one is named. */
+function catalogFollowedVariable(
+  reader: CatalogReader,
+  nodeId: NodeId,
+  prop: string,
+): EntryId<"stateVariable"> | undefined {
+  for (const id of reader.referrersOf(nodeId)) {
+    const entry = reader.getEntry(id);
+    if (
+      entry?.kind === "stateVariable" &&
+      entry.source?.nodeId === nodeId &&
+      entry.source.prop === prop
+    )
+      return entry.id;
+  }
+  return undefined;
+}
+
 /**
  * 「검색 추가」 (a new control) · 「이 컨트롤로 거르기」 (an existing one) as one command. `created`
  * holds the ids it makes (the confirmation screen opens on them).
@@ -783,7 +888,11 @@ export function catalogFilterCommand(
   if (!spec) throw new Error(`NOT_A_FILTER_CONTROL: ${plan.kind}`);
   const controlId =
     "nodeId" in plan.control ? plan.control.nodeId : (newId("node") as NodeId);
-  const reuse = plan.reuseVariableId;
+  const follows = spec.follows;
+  // (A state already named on the page is that variable — a second list reads the same range.)
+  const reuse =
+    plan.reuseVariableId ??
+    (follows ? catalogFollowedVariable(graph, controlId, follows) : undefined);
   const variableId = (reuse ??
     newId("stateVariable")) as EntryId<"stateVariable">;
   const conditionId = `filter-${(reuse ? newId("stateVariable") : variableId).slice(-8)}`;
@@ -893,6 +1002,15 @@ export function catalogFilterCommand(
     const ownerId =
       catalogNodePage(stage as never, plan.listId) ??
       catalogVariableOwner(stage as never, plan.listId);
+    if (follows)
+      return catalogVariableCommands.nameSource(
+        ownerId as EntryId<"page">,
+        controlId,
+        { prop: follows, type: "object" },
+        undefined,
+        variableName(stage, ownerId, plan.field),
+        (() => variableId) as NewId,
+      );
     return addRecord({
       entry: {
         kind: "stateVariable",
@@ -918,7 +1036,7 @@ export function catalogFilterCommand(
     newId,
   );
   steps.push((stage) =>
-    reuse
+    reuse || follows
       ? undefined
       : catalogInteractionsCommand(
           owner,
@@ -938,6 +1056,17 @@ export function catalogFilterCommand(
             plan.field,
             variableRef,
             plan.values[0],
+            follows
+              ? {
+                  sorted: chartSorted(
+                    readPropSource(
+                      stage,
+                      { kind: "node", id: controlId },
+                      "sort",
+                    ).value,
+                  ),
+                }
+              : undefined,
           ),
         } as ViewCondition,
       ]),
@@ -947,7 +1076,7 @@ export function catalogFilterCommand(
   // pair `selectedKeys={cycles} onSelectionChange={setCycles}`): a rule that writes the variable
   // (a 「Clear filters」 button) moves the control too, as the plants reference.
   steps.push((stage) => {
-    if (reuse) return undefined;
+    if (reuse || follows) return undefined;
     const control = stage.getEntry(controlId);
     if (control?.kind !== "node") return undefined;
     const state = conceptStateOf(
@@ -974,10 +1103,14 @@ export function catalogFilterCommand(
       controlId,
       variableId,
       // (A reused variable keeps the control's own rule.)
-      ruleId: reuse
-        ? ((catalogFilterRuleOf(graph, controlId, reuse) ??
-            rule.id) as EntryId<"interaction">)
-        : rule.id,
+      ...(follows
+        ? {}
+        : {
+            ruleId: reuse
+              ? ((catalogFilterRuleOf(graph, controlId, reuse) ??
+                  rule.id) as EntryId<"interaction">)
+              : rule.id,
+          }),
       conditionId,
     },
   };
@@ -1215,7 +1348,8 @@ export interface CatalogFilterConnection {
   readonly variable?: StateVariableEntry;
   readonly controls: readonly {
     readonly nodeId: NodeId;
-    readonly ruleId: EntryId<"interaction">;
+    /** Absent = the variable follows the control's own state (`StateVariableEntry.source`). */
+    readonly ruleId?: EntryId<"interaction">;
   }[];
 }
 
@@ -1252,10 +1386,13 @@ export function catalogFilterConnections(
     // (ADR-343 — a period condition has no field · control: `catalogPeriodConditions` lists it.)
     if (item.period !== undefined) return;
     let variable: StateVariableEntry | undefined;
-    const controls: { nodeId: NodeId; ruleId: EntryId<"interaction"> }[] = [];
+    const controls: { nodeId: NodeId; ruleId?: EntryId<"interaction"> }[] = [];
     for (const variableId of conditionVariables(item)) {
       const entry = reader.getEntry(variableId);
-      if (entry?.kind === "stateVariable") variable ??= entry;
+      if (entry?.kind === "stateVariable") {
+        variable ??= entry;
+        if (entry.source) controls.push({ nodeId: entry.source.nodeId });
+      }
       // (A project variable (`data:variable:`) is outside the reference index — Phase 0 probe 3:
       // its writers are found among the page's rules.)
       const writers = variableId.startsWith("data:variable:")
@@ -1332,10 +1469,14 @@ export function catalogFilterControlsOnPage(
     } catch {
       return [];
     }
-    return catalogFilterControlsOfType(type).map((control) => ({
-      nodeId,
-      kind: control.id,
-    }));
+    return catalogFilterControlsOfType(type)
+      .filter(
+        (control) =>
+          !control.follows ||
+          (chartNarrows(reader, nodeId) &&
+            !readsListView(reader, nodeId, listId)),
+      )
+      .map((control) => ({ nodeId, kind: control.id }));
   });
 }
 
@@ -1400,6 +1541,77 @@ export function catalogEditFilterCondition(
         where: edit(query.where) as ViewConditionGroup,
       })),
   ]);
+}
+
+/** The kind of the field a condition compares, from its list's stored collection. */
+function conditionFieldKind(
+  reader: CatalogReader,
+  listId: NodeId,
+  condition: ViewCondition,
+): ReturnType<typeof viewFieldKind> {
+  const list = reader.getEntry(listId);
+  const table =
+    list?.kind === "node" && list.binding
+      ? reader.getEntry(list.binding.collectionId)
+      : undefined;
+  return viewFieldKind(
+    table?.kind === "collection"
+      ? viewFieldOf(
+          condition.fields[0] ?? [],
+          viewRunSchema(table.schema as Parameters<typeof viewRunSchema>[0]),
+          catalogReferenceTargets(reader),
+        )?.type
+      : undefined,
+  );
+}
+
+/**
+ * A Chart's Sort changed: the conditions its range feeds follow — what is picked in a Chart drawn by
+ * value is no span of its axis (`catalogFilterCondition`). Only the two forms made for the range move;
+ * a comparison the author changed stays. The panel runs these in the same step as the Sort.
+ */
+export function catalogChartSortCommands(
+  reader: CatalogReader,
+  chartId: NodeId,
+  sort: unknown,
+): CatalogCommand[] {
+  const variableId = catalogFollowedVariable(
+    reader,
+    chartId,
+    chartRange.state.prop,
+  );
+  const pageId = variableId && catalogNodePage(reader as never, chartId);
+  if (!pageId) return [];
+  const ref = `!var.${variableId}`;
+  const span = [`${ref}.start`, `${ref}.end`];
+  const picked = `${ref}.values`;
+  const sorted = chartSorted(sort);
+  // (Lists that share a view hold one condition.)
+  const seen = new Set<string>();
+  return catalogFilterTargets(reader, pageId).flatMap((listId) =>
+    catalogFilterConnections(reader, listId).flatMap(({ condition }) => {
+      const { op, value } = condition;
+      const from = sorted
+        ? op === "between" && JSON.stringify(value) === JSON.stringify(span)
+        : // (A text field's stays the list of values — it has no order to be between.)
+          op === "oneOf" &&
+          value === picked &&
+          VIEW_COMPARISONS_BY_KIND[
+            conditionFieldKind(reader, listId, condition)
+          ].includes("between");
+      if (!from || seen.has(condition.id)) return [];
+      seen.add(condition.id);
+      return [
+        catalogEditFilterCondition(
+          listId,
+          condition.id,
+          sorted
+            ? { op: "oneOf", value: picked }
+            : { op: "between", value: span },
+        ),
+      ];
+    }),
+  );
 }
 
 /**

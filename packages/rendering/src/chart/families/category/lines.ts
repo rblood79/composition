@@ -190,7 +190,12 @@ export function sparklineScene(ctx: CategoryContext) {
     shape === "bar"
       ? [Math.min(0, mn), Math.max(0, mx) || (mn < 0 ? 0 : 1)]
       : [mn, mx === mn ? mn + 1 : mx];
-  const y = linearScale(domain, [outer.y + outer.h - 4, outer.y + 5]);
+  // 위아래 여백 (5 · 4) 은 낮은 상자에서 높이의 절반까지만 — 표의 칸처럼 낮으면 위아래가 뒤바뀌어 오르는 값이 내려갔다.
+  const tight = Math.min(1, outer.h / 18);
+  const y = linearScale(domain, [
+    outer.y + outer.h - 4 * tight,
+    outer.y + 5 * tight,
+  ]);
   // 예산 — 2px 에 점 하나보다 촘촘하면 묶음마다 대표 하나 (마지막 · 0 에서 먼 값).
   const per = Math.max(1, Math.ceil(n / Math.max(1, (x1 - x0) / 2)));
   const bw = Math.max(1, ((x1 - x0) / Math.max(1, n)) * per * 0.7);
@@ -276,7 +281,7 @@ export function sparklineScene(ctx: CategoryContext) {
     const pointIds = idx.map((k) => `point-${k}`);
     const line = curveCommands(points, curve, "vertical", true);
     if (shape === "area" && points.length > 1) {
-      const floor = r2(outer.y + outer.h - 2);
+      const floor = r2(outer.y + outer.h - 2 * tight);
       // reaviz `AreaSparklineChart` gradient — 바닥 10 % 지점 0 → 80 % 지점 1 (2026-12-01 기본값 맞추기, 그전 기본
       //   면과 같은 0.3 → 1).
       const peak = Math.min(...points.map((p) => p.across));
@@ -395,7 +400,11 @@ export function sparklineScene(ctx: CategoryContext) {
       {
         label: "Value",
         text: input.formatValue(vals[k]),
-        paint: "accent",
+        // (색 띠 = 그 점의 그림 색 — 추세 · 부호 색을 켜면 그 색이다.)
+        paint:
+          shape === "bar" && props.signColors === true
+            ? signed(vals[k]!)
+            : accent,
         ...(detail ? { raw: vals[k], si: 0 } : {}),
       },
     ],

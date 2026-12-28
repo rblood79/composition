@@ -78,6 +78,23 @@ describe("catalog data binding badges", () => {
     ]);
   });
 
+  it("a node a data row repeats carries it on the first row only", () => {
+    const rows = ["r1", "r1#row:pro", "r1#row:team"];
+    const places = new Map(rows.map((id, i) => [id, box(0, i * 50)]));
+    const badges = createCatalogBadges({
+      data: () => ({
+        collections: new Map([["users", table("users", 2)]]),
+        apiEndpoints: new Map(),
+        apiRuns: new Map(),
+      }),
+      bindingsOf: () => new Set(["n1"]),
+      recordsOf: () => rows,
+    });
+    expect(
+      badges.targets(places, places).map((target) => target.recordId),
+    ).toEqual(["r1"]);
+  });
+
   it("clips to what the ancestors show and skips a record they hide", () => {
     const { badges } = setup({ "data:collection:users": ["n1"] });
     const visible = new Map([["r1", box(10, 5, 50, 20)]]);

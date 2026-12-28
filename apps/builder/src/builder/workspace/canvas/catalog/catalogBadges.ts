@@ -30,17 +30,14 @@ export interface CatalogBadgeInputs {
   bindingsOf: (collectionRef: string) => ReadonlySet<string>;
   /** The drawn records of a node. */
   recordsOf: (sourceId: string) => readonly string[];
-  /**
-   * ADR-310 ①: a node repeated over its own binding — its run's first row carries the badge (one per
-   * run, as a bound list's one), not every data row.
-   */
-  repeatsOwnRows?: (sourceId: string) => boolean;
 }
 
 /**
  * ADR-248 Phase 4e: the data binding badges (ADR-212 Phase 6) over the catalog document — each
  * drawn record of a node bound to a data collection gets the collection's badge at its top left,
- * clipped to what its ancestors show. The collection's state is the Data panel list's
+ * clipped to what its ancestors show. A node a data row repeats carries it on the first row only: its
+ * own binding's run (ADR-310 ①) and one bound inside another list's row (ADR-352 G7 — the badge
+ * covered the small Chart of every Table row). The collection's state is the Data panel list's
  * (`resolveCollectionBadgeStatus`); it is worked out again only when the data store's maps change.
  */
 export function createCatalogBadges(inputs: CatalogBadgeInputs) {
@@ -110,9 +107,8 @@ export function createCatalogBadges(inputs: CatalogBadgeInputs) {
         const nodes = inputs.bindingsOf(catalogCollectionId(table.id));
         if (!nodes.size) continue;
         for (const node of nodes) {
-          const run = inputs.repeatsOwnRows?.(node) ?? false;
           for (const record of inputs.recordsOf(node)) {
-            if (run && record.includes("#row:")) continue;
+            if (record.includes("#row:")) continue;
             const box = bounds.get(record);
             const shown = visible.get(record);
             const clipped = box && shown ? intersectBoxes(box, shown) : null;

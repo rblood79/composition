@@ -188,3 +188,40 @@ it("차트가 화면 밖으로 나가면 툴팁을 감추고, 돌아오면 다�
   );
   expect(tip.querySelectorAll("[data-chart-tooltip-row]")).toHaveLength(3);
 });
+
+it("값 한 줄도 못 넣는 낮은 그림 (표의 칸) 은 툴팁을 자르지 않고 화면 맨 위 층에 띄운다", async () => {
+  const { move } = mount(1, 24);
+  host.style.overflow = "hidden";
+  const plot = host.firstElementChild as HTMLElement;
+  const box = plot.getBoundingClientRect();
+  move(60, 12);
+  const tip = await vi.waitFor(() => {
+    const found = plot.querySelector<HTMLElement>(".react-aria-Chart-tooltip");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
+  const rect = tip.getBoundingClientRect();
+  const row = tip.querySelector("[data-chart-tooltip-row]")!;
+  const own = row.getBoundingClientRect();
+  expect(own.bottom).toBeLessThanOrEqual(rect.bottom);
+  expect(row.textContent).toContain("98760");
+  expect(rect.height).toBeGreaterThan(box.height);
+  // 같은 자리 식 — 포인터의 오른쪽, 화면 안.
+  expect(rect.left).toBeCloseTo(box.left + 72, 0);
+  expect(rect.top).toBeGreaterThanOrEqual(0);
+  expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+});
+
+it("보통 높이의 툴팁은 그림 안에 그대로 있다", async () => {
+  const { move } = mount(1, 180);
+  const plot = host.firstElementChild as HTMLElement;
+  const box = plot.getBoundingClientRect();
+  move(60, 90);
+  const tip = await vi.waitFor(() => {
+    const found = plot.querySelector<HTMLElement>(".react-aria-Chart-tooltip");
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  expect(tip.hasAttribute("popover")).toBe(false);
+});

@@ -23,7 +23,8 @@ const HOOKS = ["chartTargets.tsx", "source/useLargePointing.tsx"] as const;
 describe.each(HOOKS)("ADR-327 — the Chart plot area's D1 list · %s", (file) => {
   const hook = code(file);
   it("roles · ARIA = listbox · option · multiselectable · activedescendant · selected · posinset · setsize · disabled", () => {
-    expect(uniq(hook.match(/role(?:=|: )"[a-z]+"/g))).toEqual([
+    // (Written ones — `[role="gridcell"]` is a selector that finds RAC's own cell.)
+    expect(uniq(hook.match(/(?<!\[)role(?:=|: )"[a-z]+"/g))).toEqual([
       'role: "listbox"',
       'role="option"',
     ]);
@@ -35,8 +36,13 @@ describe.each(HOOKS)("ADR-327 — the Chart plot area's D1 list · %s", (file) =
       "aria-selected",
       "aria-setsize",
     ]);
-    // (No `setAttribute` — React writes the list, nothing writes behind it.)
+    // (No `setAttribute` — React writes the list, nothing writes behind it. One property is set: the
+    //  drawing of a Chart in a grid cell is `inert`, so RAC's arrows stop at the plot area alone —
+    //  ADR-352 G7.)
     expect(hook).not.toMatch(/setAttribute\(/);
+    expect(uniq(hook.match(/\S+\.inert = \w+/g))).toEqual(
+      file === "chartTargets.tsx" ? ["plot.inert = true"] : [],
+    );
   });
 
   // (ADR-335 Phase 3 — Home · End added to the list, 사용자 답 7(c) 2026-12-07: the first · last

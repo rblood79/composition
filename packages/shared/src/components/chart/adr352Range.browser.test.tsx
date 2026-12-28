@@ -2,6 +2,7 @@
  * ADR-352 G3 — 구간: 상세 둘과 개요, 끌기 경계 (3.9 / 4 / 4.1 px), 역방향 · 끝 충돌 · 취소 · 키보드 · 초기화, Ctrl/Cmd + 휠,
  * 이동, 표와의 행 연결. 실제 브라우저에 그린 Preview DOM 을 본다.
  */
+import { useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Chart } from "../Chart";
@@ -523,5 +524,155 @@ describe("ADR-352 Phase 3 — 가리킨 값의 알림", () => {
     key(surface(0), "Escape");
     await vi.waitFor(() => expect(said.at(-1)?.title).toBe("2026-04-12"));
     expect(said).toHaveLength(3);
+  });
+});
+
+describe("ADR-352 G7 — 구간 상태가 목록의 조건이 읽을 값을 낸다", () => {
+  const said = () => {
+    const seen: Record<string, unknown>[] = [];
+    return {
+      seen,
+      last: () => seen[seen.length - 1]!,
+      onVisibleRangeChange: (value: Record<string, unknown>) =>
+        void seen.push(value),
+    };
+  };
+  it("전체를 볼 때는 글자뿐이고, 기간 버튼은 그 기간의 원본 날짜를 낸다 — 되돌리면 비운다", async () => {
+    const { last, onVisibleRangeChange } = said();
+    await mount([
+      { zoomControls: true, rangePresets: ["7"], onVisibleRangeChange },
+    ]);
+    await vi.waitFor(() => expect(last()).toMatchObject({ count: 24 }));
+    expect(last()).not.toHaveProperty("start");
+    expect(last()).not.toHaveProperty("values");
+    tool(0, "last-7").click();
+    await vi.waitFor(() =>
+      expect(last()).toMatchObject({
+        count: 7,
+        start: ROWS[17]!.day,
+        end: ROWS[23]!.day,
+        values: ROWS.slice(17).map((row) => row.day),
+      }),
+    );
+    tool(0, "all").click();
+    await vi.waitFor(() => expect(last()).toMatchObject({ count: 24 }));
+    expect(last()).not.toHaveProperty("start");
+  });
+  it("개요는 전체를 그리면서 고른 구간의 값을 낸다", async () => {
+    const { last, onVisibleRangeChange } = said();
+    await mount([
+      { syncId: "v", syncRange: "overview", onVisibleRangeChange },
+      { syncId: "v", syncRange: "detail" },
+    ]);
+    drag(surface(0), 120, 350);
+    await vi.waitFor(() => expect(last()).toHaveProperty("start"));
+    const { start, end, count, values } = last() as {
+      start: string;
+      end: string;
+      count: number;
+      values: string[];
+    };
+    expect(values).toHaveLength(count);
+    expect([values[0], values[count - 1]]).toEqual([start, end]);
+    expect(points(1)).toBe(count);
+    expect(points(0)).toBe(24);
+  });
+  it("이름이 범주인 막대는 고른 범주를 낸다 (순서가 없어 처음 · 끝은 없다)", async () => {
+    const { last, onVisibleRangeChange } = said();
+    await mount(
+      [
+        {
+          chartType: "bar",
+          dimension: "plan",
+          dimensionScale: "category",
+          brush: "zoom",
+          onVisibleRangeChange,
+        },
+      ],
+      ["Starter", "Pro", "Team", "Enterprise"].map((plan, i) => ({
+        plan,
+        value: 10 + i,
+      })),
+    );
+    drag(surface(0), 180, 320);
+    await vi.waitFor(() => expect(last()).toHaveProperty("values"));
+    expect(last().values).toEqual(["Pro", "Team"]);
+    expect(last()).not.toHaveProperty("start");
+  });
+  it("제 구간으로 거른 행을 다시 읽는 차트는 한 번 풀리고 멈춘다 (확대와 해제를 오가지 않는다)", async () => {
+    const seen: string[] = [];
+    const Self = () => {
+      const [range, setRange] = useState<Record<string, unknown>>({});
+      const rows = range.start
+        ? ROWS.filter(
+            (row) =>
+              String(row.day) >= String(range.start) &&
+              String(row.day) <= String(range.end),
+          )
+        : ROWS;
+      return (
+        <Chart
+          {...(BASE as object)}
+          data={rows}
+          style={STYLE as object}
+          {...({
+            rangePresets: ["7"],
+            zoomControls: true,
+            onVisibleRangeChange: (value: Record<string, unknown>) => {
+              seen.push(`${String(value.start)} ${String(value.count)}`);
+              setRange(value);
+            },
+          } as object)}
+        />
+      );
+    };
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    root.render(<Self />);
+    await vi.waitFor(() => expect(points(0)).toBe(24), { timeout: 8000 });
+    tool(0, "last-7").click();
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThan(1));
+    await new Promise((done) => setTimeout(done, 400));
+    const settled = seen.length;
+    expect(settled).toBeLessThan(6);
+    await new Promise((done) => setTimeout(done, 300));
+    expect(seen).toHaveLength(settled);
+    expect(points(0)).toBe(24);
+  });
+  it("받은 구간에 이 차트의 행이 없으면 그 구간을 낸다 — 「전체」 와 다르다", async () => {
+    const { last, onVisibleRangeChange } = said();
+    const later = ROWS.map((row, i) => ({
+      ...row,
+      day: new Date(Date.UTC(2027, 0, 1) + i * DAY).toISOString().slice(0, 10),
+    }));
+    await mount([
+      { syncId: "w", syncRange: "overview" },
+      { syncId: "w", syncRange: "detail", data: later, onVisibleRangeChange },
+    ]);
+    drag(surface(0), 120, 350);
+    await vi.waitFor(() => expect(last()).toHaveProperty("start"));
+    expect(String(last().start)).toMatch(/^2026-0[34]/);
+    expect(last().end! >= last().start!).toBe(true);
+  });
+  it("달만 적은 날짜는 마지막 달의 끝 날까지다", async () => {
+    const { last, onVisibleRangeChange } = said();
+    await mount(
+      [
+        {
+          chartType: "bar",
+          dimensionScale: "category",
+          rangePresets: ["2"],
+          zoomControls: true,
+          onVisibleRangeChange,
+        },
+      ],
+      Array.from({ length: 6 }, (_, i) => ({
+        day: `2026-0${i + 1}`,
+        value: 10 + i,
+      })),
+    );
+    tool(0, "last-2").click();
+    await vi.waitFor(() => expect(last()).toHaveProperty("end"));
+    expect(last()).toMatchObject({ start: "2026-05", end: "2026-06-30" });
   });
 });

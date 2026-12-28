@@ -2332,9 +2332,27 @@ class Generator {
       if (variable)
         return {
           code: [variable.name, ...path].join("."),
-          ...(path.length ? {} : { variable }),
+          // (A part of a value that starts as `null` — nothing there skips, as the run does.)
+          ...(path.length
+            ? { skip: [`!${variable.name}?.${path.join("?.")}`] }
+            : { variable }),
         };
       return { code: "undefined" };
+    }
+    // (A range's two ends — `between` a variable's `start` · `end`.)
+    if (
+      Array.isArray(value) &&
+      value.length > 0 &&
+      value.every(
+        (cell) => typeof cell === "string" && cell.startsWith("!var."),
+      )
+    ) {
+      const cells = value.map((cell) => this.conditionValue(cell));
+      if (cells.every((cell) => cell.skip))
+        return {
+          code: `[${cells.map((cell) => cell.code).join(", ")}]`,
+          skip: [cells.flatMap((cell) => cell.skip!).join(" && ")],
+        };
     }
     if (Array.isArray(value)) return { code: literal(value) };
     return { code: literal(value) };

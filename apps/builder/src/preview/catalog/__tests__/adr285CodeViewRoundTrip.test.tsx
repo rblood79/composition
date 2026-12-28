@@ -1135,3 +1135,53 @@ describe("ADR-285 G3 — snippets: a snippet's code is its panel action's docume
     expect(documentShape(h)).toEqual(documentShape(panel));
   });
 });
+
+describe("ADR-352 G7 — a range condition reads back from the request", () => {
+  it("another parameter removed, the range stays as it was", async () => {
+    const h = await open(["ListBox", "Chart"], [USERS_API]);
+    const [list, chart] = h.body() as [NodeId, NodeId];
+    h.bind(list, "users");
+    h.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: chart }],
+        props: {
+          chartType: { kind: "set", value: "line" },
+          zoomControls: { kind: "set", value: true },
+        },
+      }),
+    );
+    h.workspace.execute(
+      catalogFilterCommand(
+        h.graph(),
+        {
+          listId: list,
+          field: { id: "u-age", key: "age", type: "number" },
+          kind: "Chart:range",
+          control: { nodeId: chart },
+          values: [],
+          allLabel: "All",
+        },
+        h.workspace.newId,
+      ).command,
+    );
+    h.search(list, USERS_API);
+    const [range] = conditions(viewOf(h, list)?.where);
+    const session = begin(h);
+    expect(session.code).toContain(
+      "if (!(!ageFilter?.start && !ageFilter?.end)) url.searchParams.append('age_gte'",
+    );
+    const line = lineWith(session.code, "append('name");
+    expect(applyCode(h, session, [replace(session.code, line, "")])).toEqual({
+      applied: true,
+      reasons: [],
+    });
+    const left = conditions(viewOf(h, list)?.where);
+    expect(left).toHaveLength(1);
+    expect(left[0]).toMatchObject({
+      fields: range!.fields,
+      op: "between",
+      value: range!.value,
+    });
+    expect(left[0]).not.toHaveProperty("skip");
+  });
+});

@@ -868,7 +868,10 @@ class ViewPlanner {
         /^\[[\w$.]+\.map\(row => row\.([\w$.]+)\)\.toSorted\(\)\[0\], [\w$.]+\.map\(row => row\.\1\)\.toSorted\(\)\.at\(-1\)\]$/,
         "extent",
       ],
-      [/^\[\.\.\.new Set\([\w$.]+\.map\(row => row\.([\w$.]+)\)\)\]$/, "unique"],
+      [
+        /^\[\.\.\.new Set\([\w$.]+\.map\(row => row\.([\w$.]+)\)\)\]$/,
+        "unique",
+      ],
       [
         /^new Set\([\w$.]+\.map\(row => row\.([\w$.]+)\)\)\.size$/,
         "uniqueCount",
@@ -1077,6 +1080,16 @@ class ViewPlanner {
           out.enabled = `!var.${id}`;
           continue;
         }
+        // (`!(!dayFilter?.start && !dayFilter?.end)` — a value's parts: nothing there skips, the default.)
+        const parts = /^!\((.+)\)$/.exec(part)?.[1]?.split(" && ");
+        if (
+          parts?.every((item) =>
+            this.input.variables.has(
+              /^!([\w$]+)(?:\?\.[\w$]+)+$/.exec(item)?.[1] ?? "",
+            ),
+          )
+        )
+          continue;
         const value = /^([\w$]+) !== (.+)$/.exec(part);
         if (value && this.input.variables.has(value[1]!)) {
           const literal = value[2]!;

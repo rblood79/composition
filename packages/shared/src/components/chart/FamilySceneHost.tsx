@@ -107,6 +107,7 @@ import type { RenderChartWindowTrack } from "./windowTrack";
 import {
   chartOptionName,
   chartPartPoint,
+  useChartInCell,
   useChartTargets,
   type ChartTargetSelection,
 } from "./chartTargets";
@@ -306,6 +307,7 @@ export function FamilySceneHost({
   );
   const { zoomKey, rowIndexOf: toRow } = zoom;
   const [surfaceEl, setSurfaceEl] = useState<HTMLElement | null>(null);
+  const inCell = useChartInCell(surfaceEl);
   const motion = resolveChartAnimation(props);
   // ADR-352 Phase 2 — gauge 는 값이 바뀌면 이전 값에서 새 값으로 이어 돈다.
   const viewRows = useRowTween(
@@ -989,7 +991,9 @@ export function FamilySceneHost({
         }}
         onBlur={pointing.handlers.onBlur}
         // (경로 표시줄에서 온 초점 — 나온 가지에 이어서 선다.)
-        {...(source?.drill ? { onFocus: pointing.handlers.onFocus } : {})}
+        {...(source?.drill || inCell
+          ? { onFocus: pointing.handlers.onFocus }
+          : {})}
         onKeyDown={pointing.handlers.onKeyDown}
       >
         {chart}

@@ -4,8 +4,10 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  chartRangeRows,
   chartSyncGroup,
   fieldKey,
+  readField,
   type ChartLargeField,
   type ChartProps,
   type ChartRangeAxis,
@@ -149,6 +151,73 @@ const activeReport = (
       }
     : {};
 
+/**
+ * 달 · 해만 적은 날짜 (「2026-09」) — 축은 범주로 읽지만 날짜 필드의 값이다. 끝은 그 기간의 마지막 날이라, 날 단위 목록이
+ * 1일에서 잘리지 않는다.
+ */
+const PERIOD = /^((?:19|20)\d{2})(?:-(\d{2}))?$/;
+const periodOf = (value: unknown) =>
+  typeof value === "string" ? PERIOD.exec(value) : null;
+function chartRangeEnd(value: unknown): unknown {
+  const period = periodOf(value);
+  return period
+    ? new Date(Date.UTC(Number(period[1]), Number(period[2] ?? 12), 0))
+        .toISOString()
+        .slice(0, 10)
+    : value;
+}
+
+/**
+ * 좁힌 구간의 축 값 (ADR-352 G7) — 목록의 조건이 읽는다. 화면 글자 (「Sep 3」) 는 날짜 필드와 맞지 않아, 구간 안 행의
+ * 원본 값에서 처음 · 끝 (`start` · `end`) 과 서로 다른 값 (`values`) 을 낸다. 전체를 보면 빈 값이라 거르지 않는다.
+ */
+function chartRangeValues(
+  { axis, range, role, rowIndexOf }: ChartView,
+  rows: readonly ChartRow[],
+  dimension: ChartProps["dimension"],
+  large: boolean,
+): Readonly<Record<string, unknown>> {
+  if (!axis || !range) return {};
+  const inside = large
+    ? []
+    : role === "overview"
+      ? chartRangeRows(axis, range).map((at) => [rows[at], at] as const)
+      : rows.map((row, r) => [row, rowIndexOf(r)] as const);
+  const values = new Set<unknown>();
+  let [low, high] = [Infinity, -Infinity];
+  let start: unknown;
+  let end: unknown;
+  for (const [row, at] of inside) {
+    if (!row) continue;
+    const raw = readField(row, dimension);
+    if (raw === undefined || raw === null) continue;
+    values.add(raw);
+    const own = axis.values[at];
+    const v =
+      typeof own === "number"
+        ? own
+        : periodOf(raw)
+          ? Date.parse(`${raw}`)
+          : NaN;
+    if (Number.isNaN(v)) continue;
+    if (v < low) [low, start] = [v, raw];
+    if (v > high) [high, end] = [v, raw];
+  }
+  if (values.size)
+    return {
+      ...(start !== undefined ? { start, end: chartRangeEnd(end) } : {}),
+      values: [...values],
+    };
+  // 구간 안에 행이 없거나 (다른 차트가 고른 기간) 행을 넘겨받지 않는다 (대량 파일) — 구간 그 자체를 말한다. 비우면 목록이
+  //   「전체」 로 읽는다.
+  if (range.scale === "category")
+    return { values: range.keys.map((key) => key.slice(2)) };
+  const [from, to] = [range.from, range.to].map((v) =>
+    range.scale === "time" ? new Date(v).toISOString() : v,
+  );
+  return { start: from, end: to, ...(large ? {} : { values: [from, to] }) };
+}
+
 /** 가리킨 값 · 보이는 구간을 밖 (이름 붙인 상태) 에 알린다. 같은 내용은 다시 알리지 않는다. */
 function useChartReports(
   { onActiveChange, onVisibleRangeChange }: ChartReports,
@@ -156,6 +225,7 @@ function useChartReports(
   target: ChartTarget | null,
   targets: readonly ChartTarget[],
   shown: BrushRange | null,
+  inside: Readonly<Record<string, unknown>>,
   count = targets.length,
 ): void {
   const said = useRef(["", ""]);
@@ -189,8 +259,9 @@ function useChartReports(
             from: from.axisLabel ?? from.title,
             to: to.axisLabel ?? to.title,
             count: shown ? shown.to - shown.from + 1 : count,
+            ...inside,
           }
-        : {},
+        : inside,
     );
   });
 }
@@ -290,12 +361,21 @@ export function ChartLink({
         : targets,
     [field, targets],
   );
+  const inside = useMemo(
+    () =>
+      reports?.onVisibleRangeChange
+        ? chartRangeValues(view, rows, props.dimension, !!field)
+        : {},
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reports, axis, range, role, rowIndexOf, rows, props.dimension, field],
+  );
   useChartReports(
     reports ?? {},
     props.chartType,
     target,
     ends,
     shown,
+    inside,
     field?.count,
   );
   return null;

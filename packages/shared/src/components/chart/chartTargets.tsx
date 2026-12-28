@@ -3,7 +3,7 @@
  * `FamilySceneHost` · 기존 7 종류의 `RechartsChart`) 가 scene 의 `targets` 를 같은 판정 · 같은 키 · 같은 툴팁으로 다룬다 —
  * Recharts 의 `Tooltip` · `accessibilityLayer` 는 쓰지 않는다 (가리키는 대상이 둘이 되지 않게 — R1).
  */
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   CSSProperties,
   FocusEvent,
@@ -475,6 +475,23 @@ function pinnedIndex(
   return found.length === 1 ? found[0]! : -1;
 }
 
+/**
+ * 표 · 목록의 칸 안 차트 (ADR-352 G7). 칸 안의 방향키는 RAC 의 grid 가 갖는다 — 칸 안의 초점 자리를 하나씩 지나 다음 칸으로
+ * 간다. Recharts 는 그림 안 층마다 `tabIndex: -1` 을 둬 그 층이 모두 자리가 되고, 그림 상자가 초점을 되찾는 차트에서는 다음
+ * 칸으로 나갈 수 없다. 그림을 `inert` 로 두면 자리는 그림 상자 하나다 (가리킴은 좌표로 읽어 그대로다). 그림 안에 제 조작
+ * 요소가 있으면 (개요 막대) 두지 않는다.
+ */
+const GRID_CELL = '[role="gridcell"], [role="rowheader"]';
+export function useChartInCell(surface: HTMLElement | null): boolean {
+  const inCell = !!surface?.closest(GRID_CELL);
+  useLayoutEffect(() => {
+    if (!inCell) return;
+    const plot = surface!.querySelector<HTMLElement>(".recharts-wrapper");
+    if (plot && !plot.querySelector('[tabindex="0"]')) plot.inert = true;
+  });
+  return inCell;
+}
+
 /** 이 거리 (CSS px) 만큼 움직이면 누르기가 아니다 — 누른 점에서 가장 멀리 간 거리로 잰다 (§6 포인터). */
 const PRESS_SLOP = 4;
 
@@ -861,7 +878,8 @@ export function useChartTargets(
         const landed = refind?.landing?.(options) ?? -1;
         if (landed >= 0) hold(landed, "keys");
         if (
-          focusFirst &&
+          // (칸 안에서는 방향키가 오지 않는다 — 초점만으로 값을 말한다.)
+          (focusFirst || event.currentTarget.closest(GRID_CELL)) &&
           event.target === event.currentTarget &&
           event.currentTarget.matches(":focus-visible") &&
           options.length > 0 &&

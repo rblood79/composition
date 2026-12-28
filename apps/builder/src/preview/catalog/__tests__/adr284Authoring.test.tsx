@@ -10,6 +10,8 @@ import { insertNodes } from "../../../../../../packages/shared/src/catalog/comma
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands/fields";
 import { definitionTypeName } from "../../../../../../packages/shared/src/catalog/commands/context";
 import { catalogBindingRef } from "../../../builder/catalogRuntime/dataBinding";
+import { setDataEntries } from "../../../../../../packages/shared/src/catalog/commands/data";
+import { composeCommands } from "../../../../../../packages/shared/src/catalog/commands/compose";
 import { catalogBindingCommand } from "../../../builder/catalogRuntime/dataBindingCommand";
 import { catalogPaletteDefinitionId } from "../../../builder/catalogRuntime/paletteInsert";
 import {
@@ -17,9 +19,11 @@ import {
   CATALOG_FILTER_CONTROLS,
   catalogControlFilterConnections,
   catalogFilterControlsOfType,
+  catalogChartSortCommands,
   catalogEditFilterCondition,
   catalogFilterCommand,
   catalogFilterConnections,
+  catalogFilterControlsOnPage,
   catalogOrFilterCondition,
   catalogRemoveFilterCondition,
   catalogShareView,
@@ -173,7 +177,7 @@ describe("ADR-284 G3 — 「검색 추가」 makes the filter in one action", ()
       valueType: "string",
       defaultValue: "",
     });
-    expect(graph.getEntry(created.ruleId)).toMatchObject({
+    expect(graph.getEntry(created.ruleId!)).toMatchObject({
       ownerId: created.controlId,
       trigger: "onChange",
       actions: [
@@ -213,7 +217,7 @@ describe("ADR-284 G3 — 「검색 추가」 makes the filter in one action", ()
     const after = h.workspace.runtime.graph;
     expect(after.getEntry(created.controlId)).toBeUndefined();
     expect(after.getEntry(created.variableId)).toBeUndefined();
-    expect(after.getEntry(created.ruleId)).toBeUndefined();
+    expect(after.getEntry(created.ruleId!)).toBeUndefined();
     expect(catalogFilterConnections(after, h.list)).toEqual([]);
     h.view.unmount();
   });
@@ -290,7 +294,7 @@ describe("ADR-284 G3 — 「검색 추가」 makes the filter in one action", ()
     expect(graph().getEntry(tags.variableId)).toMatchObject({
       valueType: "array",
     });
-    expect(graph().getEntry(tags.ruleId)).toMatchObject({
+    expect(graph().getEntry(tags.ruleId!)).toMatchObject({
       trigger: "onSelectionChange",
       actions: [{ value: "!event.keys" }],
     });
@@ -404,7 +408,7 @@ describe("ADR-284 G3 — the control entry point, re-entry, edit, unlink", () =>
     const fromList = a.add("RadioGroup");
     const listSide = {
       variable: a.graph().getEntry(fromList.variableId),
-      rule: a.graph().getEntry(fromList.ruleId),
+      rule: a.graph().getEntry(fromList.ruleId!),
       condition: catalogFilterConnections(a.graph(), a.list)[0]!.condition,
     };
     a.view.unmount();
@@ -415,7 +419,7 @@ describe("ADR-284 G3 — the control entry point, re-entry, edit, unlink", () =>
     expect(fromControl.controlId).toBe(radio);
     const controlSide = {
       variable: b.graph().getEntry(fromControl.variableId),
-      rule: b.graph().getEntry(fromControl.ruleId),
+      rule: b.graph().getEntry(fromControl.ruleId!),
       condition: catalogFilterConnections(b.graph(), b.list)[0]!.condition,
     };
     expect(shape(controlSide)).toEqual(shape(listSide));
@@ -479,7 +483,7 @@ describe("ADR-284 G3 — the control entry point, re-entry, edit, unlink", () =>
     expect(catalogFilterConnections(h.graph(), h.list)).toEqual([]);
     // (The variable, the rule and the control stay — deleting them is their own action.)
     expect(h.graph().getEntry(created.variableId)).toBeDefined();
-    expect(h.graph().getEntry(created.ruleId)).toBeDefined();
+    expect(h.graph().getEntry(created.ruleId!)).toBeDefined();
     expect(h.graph().getEntry(created.controlId)).toBeDefined();
     expect(h.shown()).toEqual(["Kim", "Park", "Lee"]);
     h.view.unmount();
@@ -647,7 +651,7 @@ describe("ADR-284 G3 — 「정렬 따라가기」 and the Table that keeps its 
       name: "tableSort",
       valueType: "object",
     });
-    expect(h.graph().getEntry(created.ruleId)).toMatchObject({
+    expect(h.graph().getEntry(created.ruleId!)).toMatchObject({
       ownerId: tableId,
       trigger: "onSortChange",
       actions: [{ value: "!event.descriptor" }],
@@ -946,7 +950,7 @@ describe("ADR-284 G8 follow-up — 「검색 추가」 offers every value contro
         definitionTypeName(graph, (node as NodeEntry).definitionId),
         control.id,
       ).toBe(control.type);
-      expect(graph.getEntry(made.ruleId), control.id).toMatchObject({
+      expect(graph.getEntry(made.ruleId!), control.id).toMatchObject({
         trigger: control.trigger,
         actions: [{ value: `!event.${control.arg}` }],
       });
@@ -1024,10 +1028,10 @@ describe("ADR-284 G8 follow-up — 「검색 추가」 offers every value contro
     };
     visit(picked.controlId);
     expect(items).toEqual([CATALOG_FILTER_ALL, "male", "female"]);
-    expect(graph.getEntry(picked.ruleId)).toMatchObject({
+    expect(graph.getEntry(picked.ruleId!)).toMatchObject({
       trigger: "onSelectionChange",
     });
-    expect(graph.getEntry(typed.ruleId)).toMatchObject({
+    expect(graph.getEntry(typed.ruleId!)).toMatchObject({
       trigger: "onInputChange",
       actions: [{ value: "!event.value" }],
     });
@@ -1108,5 +1112,194 @@ describe("ADR-284 G8 follow-up — 「변수로 정하기」 reads a control's v
       });
     }
     h.view.unmount();
+  });
+});
+
+describe("ADR-352 G7 — a Chart's range filters a list", () => {
+  const setProps = (
+    h: Awaited<ReturnType<typeof boundList>>,
+    id: NodeId,
+    props: Record<string, unknown>,
+  ) =>
+    h.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id }],
+        props: Object.fromEntries(
+          Object.entries(props).map(([key, value]) => [
+            key,
+            { kind: "set" as const, value: value as never },
+          ]),
+        ),
+        label: "Chart",
+      }),
+    );
+  it("offered only when its viewer can narrow it; the variable follows the Chart — no rule, no prop", async () => {
+    const h = await boundList(["GridList", "Chart"]);
+    const chart = h.ids[1] as NodeId;
+    const offered = () =>
+      catalogFilterControlsOnPage(h.graph(), h.list).map((item) => item.kind);
+    setProps(h, chart, { chartType: "line" });
+    expect(offered()).not.toContain("Chart:range");
+    setProps(h, chart, { zoomControls: true });
+    expect(offered()).toContain("Chart:range");
+    setProps(h, chart, { chartType: "pie" });
+    expect(offered()).not.toContain("Chart:range");
+    setProps(h, chart, { chartType: "line" });
+
+    const rules = () =>
+      [...h.graph().referrersOf(chart)].filter(
+        (id) => h.graph().getEntry(id)?.kind === "interaction",
+      );
+    const before = JSON.stringify(
+      (h.graph().getEntry(chart) as NodeEntry).props,
+    );
+    const made = h.add("Chart:range", JOINED, { nodeId: chart });
+    expect(made.ruleId).toBeUndefined();
+    expect(rules()).toEqual([]);
+    expect(JSON.stringify((h.graph().getEntry(chart) as NodeEntry).props)).toBe(
+      before,
+    );
+    expect(h.graph().getEntry(made.variableId)).toMatchObject({
+      name: "joinedFilter",
+      valueType: "object",
+      source: { nodeId: chart, prop: "visibleRange" },
+    });
+    const [connection] = catalogFilterConnections(h.graph(), h.list);
+    expect(connection).toMatchObject({
+      condition: {
+        op: "between",
+        value: [`!var.${made.variableId}.start`, `!var.${made.variableId}.end`],
+      },
+      controls: [{ nodeId: chart }],
+    });
+    // (The whole range = both ends empty: every row stays.)
+    await settle();
+    expect(h.shown()).toEqual(["Kim", "Park", "Lee"]);
+
+    // A second condition reads the same variable; a text field lists the range's values.
+    const second = h.add("Chart:range", NAME, { nodeId: chart });
+    expect(second.variableId).toBe(made.variableId);
+    expect(catalogFilterConnections(h.graph(), h.list)[1]).toMatchObject({
+      condition: { op: "oneOf", value: `!var.${made.variableId}.values` },
+      controls: [{ nodeId: chart }],
+    });
+  });
+  it("a Chart sorted by value lists what was picked; one that reads the list's shared view is not offered", async () => {
+    const h = await boundList(["GridList", "Chart"]);
+    const chart = h.ids[1] as NodeId;
+    setProps(h, chart, {
+      chartType: "bar",
+      brush: "zoom",
+      sort: "value-desc",
+    });
+    const made = h.add("Chart:range", JOINED, { nodeId: chart });
+    expect(catalogFilterConnections(h.graph(), h.list)[0]).toMatchObject({
+      condition: { op: "oneOf", value: `!var.${made.variableId}.values` },
+    });
+    const offered = () =>
+      catalogFilterControlsOnPage(h.graph(), h.list).map((item) => item.kind);
+    expect(offered()).toContain("Chart:range");
+    h.workspace.execute(
+      catalogBindingCommand(
+        [{ kind: "node", id: chart }],
+        catalogBindingRef({
+          source: "dataTable",
+          collectionId: "users",
+          name: "Users",
+        })!,
+      ),
+    );
+    expect(offered()).toContain("Chart:range");
+    h.workspace.execute(
+      catalogShareView(
+        { listId: h.list, name: "Shared", otherIds: [chart] },
+        h.workspace.newId,
+      ),
+    );
+    expect(offered()).not.toContain("Chart:range");
+  });
+
+  it("sorting the Chart afterwards rewrites the condition it feeds, and back", async () => {
+    const h = await boundList(["GridList", "Chart"]);
+    const chart = h.ids[1] as NodeId;
+    // (The field's kind is read from the stored collection.)
+    h.workspace.execute(
+      setDataEntries({
+        puts: [
+          {
+            kind: "collection",
+            id: "data:collection:users",
+            name: "Users",
+            schema: [{ id: "f-id", key: "id", type: "string" }, NAME, JOINED],
+            mockData: [],
+            useMockData: true,
+          } as never,
+        ],
+      }),
+    );
+    setProps(h, chart, { chartType: "bar", brush: "zoom" });
+    const made = h.add("Chart:range", JOINED, { nodeId: chart });
+    const span = {
+      op: "between",
+      value: [`!var.${made.variableId}.start`, `!var.${made.variableId}.end`],
+    };
+    const picked = { op: "oneOf", value: `!var.${made.variableId}.values` };
+    const condition = () =>
+      catalogFilterConnections(h.graph(), h.list)[0].condition;
+    const edit = (sort: string) => {
+      const before = h.graph();
+      h.workspace.execute(() =>
+        composeCommands(before, "Edit properties", [
+          setFields({
+            targets: [{ kind: "node", id: chart }],
+            props: { sort: { kind: "set", value: sort } },
+          }),
+          ...catalogChartSortCommands(before, chart, sort),
+        ]),
+      );
+    };
+    expect(condition()).toMatchObject(span);
+    edit("value-desc");
+    expect(condition()).toMatchObject(picked);
+    // (One step: the undo takes the sort and the condition back together.)
+    h.workspace.undo();
+    expect(condition()).toMatchObject(span);
+    expect((h.graph().getEntry(chart) as NodeEntry).props.sort).not.toBe(
+      "value-desc",
+    );
+    edit("value-desc");
+    h.add("Chart:range", NAME, { nodeId: chart });
+    edit("none");
+    expect(condition()).toMatchObject(span);
+    // (A text field's condition stays the list of values.)
+    expect(
+      catalogFilterConnections(h.graph(), h.list)[1].condition,
+    ).toMatchObject(picked);
+  });
+
+  it("Code view: the terms skip while nothing is narrowed (the state starts as null)", async () => {
+    const h = await boundList(["GridList", "Chart"]);
+    const chart = h.ids[1] as NodeId;
+    setProps(h, chart, { chartType: "line", zoomControls: true });
+    h.add("Chart:range", JOINED, { nodeId: chart });
+    h.add("Chart:range", NAME, { nodeId: chart });
+    const graph = h.graph();
+    const { code } = generateCodeView({
+      reader: graph,
+      pageId: (
+        graph.getEntry(graph.projectId) as unknown as { pageIds: string[] }
+      ).pageIds[0],
+      collections: [
+        {
+          id: "users",
+          name: "users",
+          schema: [NAME, JOINED],
+        },
+      ],
+    } as never);
+    expect(code).toContain("(!joinedFilter?.start && !joinedFilter?.end ||");
+    expect(code).toContain("!joinedFilter?.values ||");
+    expect(code).not.toContain('"!var.');
+    expect(code).not.toContain("'!var.");
   });
 });

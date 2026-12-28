@@ -178,6 +178,7 @@ import { FamilySceneHost } from "./FamilySceneHost";
 import { ChartLegendToggles, type ChartLegendToggle } from "./legendToggles";
 import {
   chartPartPoint,
+  useChartInCell,
   useChartTargets,
   type ChartTargetSelection,
 } from "./chartTargets";
@@ -856,6 +857,7 @@ function SeriesRechartsChart({
   //   바뀌면 `resetKey` 로 풀린다).
   const zoom = useChartZoom(rows, rowsKey, resetKey, props);
   const [surfaceEl, setSurfaceEl] = useState<HTMLElement | null>(null);
+  useChartInCell(surfaceEl);
   const { viewRows, zoomKey } = zoom;
   // ADR-211 — Canvas 와 같은 `resolveChartModel` 경로: 행 상한 `R` · 슬롯 예산 `fit` · 창을
   //   같은 입력 (`size` · metrics) 으로 푼다. 창 `start` 만 두 leg 가 갈린다 (Canvas 0).

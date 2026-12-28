@@ -719,7 +719,11 @@ function ConnectionRow({
     op: op(condition.op),
     control: controls.join(", ") || t("dataView.noControl"),
   });
-  const ops = VIEW_COMPARISONS_BY_KIND[viewFieldKind(field?.type)];
+  const offered = VIEW_COMPARISONS_BY_KIND[viewFieldKind(field?.type)];
+  // (A comparison the kind does not offer — a sorted Chart's picked days — still shows as it is.)
+  const ops = offered.includes(condition.op)
+    ? offered
+    : [condition.op, ...offered];
   const edit = (patch: Parameters<typeof catalogEditFilterCondition>[2]) =>
     run(catalogEditFilterCondition(listId, condition.id, patch));
   const skip =
@@ -1633,9 +1637,17 @@ function SharedView({ listId }: { listId: NodeId }) {
     const binding = node?.kind === "node" ? node.binding : undefined;
     const own = binding?.view;
     const pageId = catalogNodePage(graph as never, listId);
+    // (A Chart whose range filters this list cannot read the same view — it would filter itself.)
+    const followed = new Set(
+      catalogFilterConnections(graph, listId).flatMap((connection) =>
+        connection.controls.flatMap((control) =>
+          control.ruleId ? [] : [control.nodeId],
+        ),
+      ),
+    );
     const others = pageId
       ? catalogFilterTargets(graph, pageId as EntryId<"page">).filter((id) => {
-          if (id === listId) return false;
+          if (id === listId || followed.has(id)) return false;
           const entry = graph.getEntry(id);
           // (A list on the same data — not a one-item read such as a result count's Text.)
           return (

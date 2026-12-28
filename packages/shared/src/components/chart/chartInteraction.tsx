@@ -309,6 +309,10 @@ export function useChartZoom(
     /** 이 차트가 정했다 (받은 것이 아니다) — 묶음에 알린다. */
     own: boolean;
   } | null>(null);
+  // 이 차트가 정한 구간은 데이터가 바뀌면 버린다 — 가려만 두면 옛 데이터가 돌아올 때 되살아난다. 이 구간으로 거른 행을
+  //   다시 읽는 차트 (표와 보기를 같이 쓰는 차트, ADR-352 G7) 는 확대와 해제를 끝없이 오갔다.
+  if (zoom?.own && zoom.range && zoom.key !== resetKey)
+    setZoom({ key: resetKey, range: null, own: true });
   const used =
     group !== "" || chartBrushMode(props) !== null || chartRangeToolsOn(props);
   const axis = useMemo<ChartRangeAxis | null>(
@@ -900,7 +904,12 @@ const singleLine = {
   whiteSpace: "nowrap",
 } as const;
 
-/** 그림과 화면이 겹치는 부분을 그림 좌표로 바꾼다. 한 줄은 시리즈명·값 또는 남은 개수다. */
+/**
+ * 그림과 화면이 겹치는 부분을 그림 좌표로 바꾼다. 한 줄은 시리즈명·값 또는 남은 개수다.
+ *
+ * 값 한 줄도 들어가지 않는 낮은 그림 (표의 칸 안 sparkline — ADR-352 G7) 은 툴팁을 화면의 맨 위 층 (`popover`) 에 올린다:
+ * 그림과 칸이 자르지 않고, 자리는 같은 식으로 화면 안에 잡는다.
+ */
 function useTooltipBounds(size?: ChartSize) {
   const ref = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState(CHART_TOOLTIP_MAX_ROWS + 1);
@@ -912,6 +921,25 @@ function useTooltipBounds(size?: ChartSize) {
     const win = tip?.ownerDocument.defaultView;
     if (!tip || !plot || !win || !width || !height) return;
     const viewport = win.visualViewport;
+    let lifted = false;
+    const lift = (on: boolean) => {
+      if (on === lifted || !tip.showPopover) return;
+      lifted = on;
+      if (on) {
+        tip.popover = "manual";
+        Object.assign(tip.style, {
+          position: "fixed",
+          right: "auto",
+          bottom: "auto",
+          margin: "0",
+        });
+        tip.showPopover();
+      } else {
+        tip.hidePopover();
+        tip.popover = null;
+        Object.assign(tip.style, { position: "absolute", left: "0", top: "0" });
+      }
+    };
     const fit = () => {
       const box = plot.getBoundingClientRect();
       if (!box.width || !box.height) return;
@@ -923,10 +951,10 @@ function useTooltipBounds(size?: ChartSize) {
         x + (viewport?.width ?? win.document.documentElement.clientWidth);
       const bottom =
         y + (viewport?.height ?? win.document.documentElement.clientHeight);
-      const minX = Math.max(0, (x - box.left) * sx);
-      const minY = Math.max(0, (y - box.top) * sy);
-      const maxX = Math.min(width, (right - box.left) * sx);
-      const maxY = Math.min(height, (bottom - box.top) * sy);
+      let minX = Math.max(0, (x - box.left) * sx);
+      let minY = Math.max(0, (y - box.top) * sy);
+      let maxX = Math.min(width, (right - box.left) * sx);
+      let maxY = Math.min(height, (bottom - box.top) * sy);
       // 그림이 화면 밖이면 감춘다 — 겹친 영역이 없어 눌린 「…N more」 조각이 화면 끝에 남는다.
       const offscreen = maxX <= minX || maxY <= minY;
       tip.style.visibility = offscreen ? "hidden" : "";
@@ -936,7 +964,17 @@ function useTooltipBounds(size?: ChartSize) {
       if (title && row?.height) {
         // 위아래 같은 padding + border. 줄 높이에는 테마·폰트·시리즈 색 띠가 모두 반영된다.
         const inset = title.top - tip.getBoundingClientRect().top;
-        const space = (maxY - minY) / sy - 2 * inset - title.height;
+        const around = 2 * inset + title.height;
+        lift(box.height < around + row.height);
+        if (lifted) {
+          tip.style.left = `${box.left}px`;
+          tip.style.top = `${box.top}px`;
+          minX = x - box.left;
+          minY = y - box.top;
+          maxX = right - box.left;
+          maxY = bottom - box.top;
+        }
+        const space = (maxY - minY) / (lifted ? 1 : sy) - around;
         setCapacity(
           Math.min(
             CHART_TOOLTIP_MAX_ROWS + 1,
@@ -960,6 +998,7 @@ function useTooltipBounds(size?: ChartSize) {
     viewport?.addEventListener("scroll", fit);
     viewport?.addEventListener("resize", fit);
     return () => {
+      lift(false);
       observer?.disconnect();
       win.removeEventListener("scroll", fit, true);
       win.removeEventListener("resize", fit);

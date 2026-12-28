@@ -590,10 +590,6 @@ export function CatalogCanvas({
       sceneVersion: () => cellsVersion,
       data: () => useDataStore.getState(),
       bindingsOf: (ref) => workspace.runtime.graph.bindingsOf(ref),
-      repeatsOwnRows: (id) => {
-        const entry = workspace.runtime.graph.getEntry(id);
-        return entry?.kind === "node" && entry.repeat === true;
-      },
       // (A context is a document node's records, or one template position's record identity.)
       recordsOf: (id) => {
         const records = workspace.root.recordsOfSource(id);
