@@ -117,11 +117,14 @@ export function SearchablePicker({
         ? { selectionMode: "none" as const, onAction }
         : {
             selectionMode: "single" as const,
-            disallowEmptySelection: true,
+            escapeKeyBehavior: "none" as const,
             selectedKeys: selectedKey === null ? [] : [selectedKey],
             onSelectionChange: (keys: "all" | Set<Key>) => {
               const next = keys === "all" ? undefined : [...keys][0];
               if (next != null) onAction?.(next);
+              // 지금 값을 다시 고르면 값은 그대로 두고 닫는다 (RAC 는 해제로 알린다 —
+              // `disallowEmptySelection` 이면 아무것도 알리지 않아 목록이 열린 채였다).
+              else onOpenChange(false);
             },
           }),
   };

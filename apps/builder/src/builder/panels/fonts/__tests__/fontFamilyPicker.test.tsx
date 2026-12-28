@@ -164,4 +164,23 @@ describe("공용 폰트 선택창의 Theme·Design 경계", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [
+      "누르면",
+      async (user: ReturnType<typeof userEvent.setup>) =>
+        user.click(screen.getByRole("option", { name: "Inter" })),
+    ],
+    [
+      "Enter 를 치면",
+      async (user: ReturnType<typeof userEvent.setup>) =>
+        user.keyboard("{Enter}"),
+    ],
+  ])("지금 글꼴을 다시 %s 값은 그대로 두고 닫힌다", async (_, choose) => {
+    const { user, onChange } = renderPicker("element", "Inter");
+    await user.click(screen.getByRole("button", { name: "Font family" }));
+    await choose(user);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
