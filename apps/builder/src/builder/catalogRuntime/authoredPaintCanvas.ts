@@ -6,6 +6,7 @@ import {
   colorIntToFloat32,
   cssColorToAlpha,
   cssColorToHex,
+  shadowsReadTextColor,
 } from "../workspace/canvas/styleConversion/styleConverter";
 import {
   CATALOG_RADIUS_CSS,
@@ -39,13 +40,15 @@ export function catalogCssColorRgba(value: string): Float32Array {
  * Canvas: overlay the authored paint on a binding's node data. The same CSS record (plus the
  * resolved fill/border that the old builder needs to place fills and per-side strokes) runs through
  * the old `buildBoxNodeData`; fill channels, radii, side widths, effects, transform and stacking
- * are taken from its result.
+ * are taken from its result. `textColor` answers the node's text color — a shadow without a color is
+ * CSS `currentColor` (read only for such a shadow).
  */
 export function applyCatalogAuthoredPaint(
   input: Pick<CatalogConsumerNode, "id" | "visual" | "fills" | "ruleId">,
   data: SkiaNodeData,
   rect: { x: number; y: number; width: number; height: number },
   theme: "light" | "dark" = "light",
+  textColor?: () => string,
 ): SkiaNodeData {
   // 생성 CSS와 같은 catalog elevation을 소비한다. 저작한 값(none 포함)이 우선한다.
   // rule shape에는 그림자가 없고 authored paint만 변환하면 기본 elevation이 빠진다.
@@ -71,7 +74,7 @@ export function applyCatalogAuthoredPaint(
             shadow === undefined ? visual : { ...visual, boxShadow: shadow },
         };
   const painted = hasCatalogAuthoredPaint(node)
-    ? authoredPaint(node, data, rect, theme)
+    ? authoredPaint(node, data, rect, theme, textColor)
     : data;
   return gradient ? withGradientLayer(painted, gradient, rect) : painted;
 }
@@ -128,6 +131,7 @@ function authoredPaint(
   data: SkiaNodeData,
   rect: { x: number; y: number; width: number; height: number },
   theme: "light" | "dark",
+  textColor: (() => string) | undefined,
 ): SkiaNodeData {
   const visual = node.visual;
   const style: Record<string, string | number> = {
@@ -147,6 +151,7 @@ function authoredPaint(
         : {}),
     ...(visual.radius !== undefined ? { borderRadius: px(visual.radius) } : {}),
   };
+  if (textColor && shadowsReadTextColor(style)) style.color = textColor();
   // Per-corner radius longhands must follow the shorthand they refine.
   for (const cssKey of Object.values(CATALOG_RADIUS_CSS))
     if (cssKey in style) {

@@ -977,4 +977,26 @@ describe("PropertyUnitInput labelMode=suffix — suffix 가 단위 메뉴 트리
     fireEvent.keyDown(input, { key: "Enter" });
     expect(onChange).not.toHaveBeenCalledWith("fill");
   });
+
+  it("라벨 끌기: 미리보기가 value 를 먼저 바꿔도 놓을 때 저장한다 (그림자 blur · offset)", () => {
+    const onChange = vi.fn();
+    function Previewed() {
+      const [value, setValue] = useState("20px");
+      return (
+        <PropertyUnitInput
+          label="Blur"
+          value={value}
+          units={["px"]}
+          onChange={onChange}
+          onDrag={setValue}
+        />
+      );
+    }
+    render(<Previewed />);
+    const label = screen.getByText("Blur");
+    fireEvent.pointerDown(label, { button: 0, clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(label, { clientX: 20, pointerId: 1 });
+    fireEvent.pointerUp(label, { clientX: 20, pointerId: 1 });
+    expect(onChange.mock.calls).toEqual([["40px"]]);
+  });
 });

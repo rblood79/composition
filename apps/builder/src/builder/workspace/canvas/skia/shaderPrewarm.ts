@@ -298,11 +298,7 @@ export function prewarmSpecimens(): SkiaNodeData[] {
     // Card — 그림자 셋을 겹친 둥근 상자.
     node("box", 160, 96, {
       box: { fillColor: white, borderRadius: 10 },
-      effects: [
-        shadow(2, 3.4, 0.08),
-        shadow(1, 1.7, 0.04),
-        shadow(0, 0.42, 0.08),
-      ],
+      effects: [shadow(2, 4, 0.08), shadow(1, 2, 0.04), shadow(0, 0.5, 0.08)],
     }),
     // Table 행 — 변 하나만 있는 테두리.
     node("box", 160, 32, {

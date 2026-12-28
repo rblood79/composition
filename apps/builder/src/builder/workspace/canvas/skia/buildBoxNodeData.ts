@@ -87,6 +87,7 @@ export function buildBoxNodeData(input: BoxBuildInput): SkiaNodeData | null {
       : style;
   const skiaEffects = buildSkiaEffects(
     effectsStyle as Parameters<typeof buildSkiaEffects>[0],
+    style.color as string | undefined,
   );
   const presentationShadowTargets = skiaEffects.effects
     ?.filter((effect) => effect.type === "drop-shadow")

@@ -13,10 +13,7 @@ import { insertNodes } from "../../../../../../../../packages/shared/src/catalog
 import { CatalogTextEditor } from "../CatalogTextEditor";
 // ADR-299 — these cases read the field before the ProseMirror chunk (the lazy editor) arrives: the
 // textarea the edit opens with. The chunk is held pending (its own tests: tests/text-edit).
-vi.mock(
-  "../textEditor/EditorField",
-  () => new Promise(() => undefined),
-);
+vi.mock("../textEditor/EditorField", () => new Promise(() => undefined));
 import { newCatalogProjectDocument } from "../../../../catalogRuntime/project";
 import { CatalogStorage } from "../../../../catalogRuntime/storage";
 import { CatalogWorkspace } from "../../../../catalogRuntime/workspace";
@@ -113,8 +110,12 @@ describe("CatalogTextEditor — 외부 종료 · 프레임 구독", () => {
     expect(pending.getAttribute("aria-busy")).toBe("true");
     expect(pending.getAttribute("aria-readonly")).toBe("true");
     expect(pending.textContent).toBe("first\nBIG\nsmall");
-    expect(pending.querySelector<HTMLElement>('[data-text-run="1"]')?.style.fontSize).toBe("64px");
-    expect(pending.querySelector<HTMLElement>('[data-text-run="2"]')?.style.fontSize).toBe("24px");
+    expect(
+      pending.querySelector<HTMLElement>('[data-text-run="1"]')?.style.fontSize,
+    ).toBe("64px");
+    expect(
+      pending.querySelector<HTMLElement>('[data-text-run="2"]')?.style.fontSize,
+    ).toBe("24px");
     const globalKey = vi.fn();
     document.addEventListener("keydown", globalKey);
     fireEvent.keyDown(pending, { key: "Backspace" });
@@ -327,7 +328,7 @@ describe("CatalogTextEditor — 글자 상자 배치", () => {
       expect(style.textIndent).toBe("8px");
       expect(style.fontVariant).toBe("small-caps");
       expect(field()!.getAttribute("style")).toContain(
-        "text-shadow: 1px 2px 2.355px rgba(0, 0, 255, 0.5)",
+        "text-shadow: 1px 2px 2px rgba(0, 0, 255, 0.5)",
       );
     } finally {
       unregisterSkiaNode(item.identity);

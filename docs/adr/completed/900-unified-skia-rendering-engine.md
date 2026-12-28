@@ -117,6 +117,7 @@ Zustand Store
 - **G1 shadow+border-radius** (HIGH) — shadow를 RRect로 직접 draw. 현재 직사각형 bounds 렌더 → radius 윤곽 준수로 수정
 - **G2 box-shadow spread** (MEDIUM) — dilate/erode 근사 → RRect 크기 확대로 정확한 spread 처리 (G1과 통합)
 - **G3 blur sigma 공식** (1줄) — `radius/2` → `radius/2.355` (W3C Gaussian 정확 공식)
+  - **정정 (2026-12-28)**: 이 항목은 되돌렸다. 명세 (CSS Backgrounds 3 `shadow-blur`) 와 Blink 는 `radius/2` 다 — 2.355 는 표준편차를 반치폭으로 바꾸는 값이라 그림자 blur 와 관계가 없고, Canvas 그림자가 Preview 보다 약 15% 선명했다. `filter: drop-shadow()` 의 값은 표준편차 자체라 변환하지 않는다. 지금 코드는 `apps/builder/src/builder/workspace/canvas/skia/blurSigma.ts`, 근거는 [Chromium 대조 §4-1](../../explanation/research/CHROMIUM_CANVAS_PARITY_2026-10.md)
 - **G4 text-shadow** (MEDIUM) — 미구현 → 2-pass 렌더링으로 구현 (~50줄)
 - **G5 repeating-gradient** (LOW) — TileMode.Clamp → Repeat 분기 (~10줄)
 - **G6 radial-gradient 키워드** (LOW) — closest-side/farthest-corner → 수치 변환 (~30줄)

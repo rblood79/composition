@@ -168,7 +168,7 @@ export interface LayerBlurEffect {
  * CSS backdrop-filter: blur() saturate() brightness() 등 — 요소 뒤 배경에 복합 필터를 적용한다.
  *
  * saveLayer + ImageFilter.MakeBlur + ColorFilter.MakeMatrix 조합으로 구현.
- * sigma는 CSS blur 반지름을 2.355로 나눈 값(표준편차)이다.
+ * sigma는 `blur()` 의 값 그대로다 (CSS filter 의 값이 표준편차다).
  * colorMatrix는 saturate/brightness/contrast 등 색상 함수들을 합성한 4x5 행렬이다.
  */
 export interface BackdropFilterEffect {
@@ -212,13 +212,13 @@ export type EffectStyle =
 /**
  * CSS text-shadow 단일 항목.
  *
- * sigma는 CSS blur-radius를 2.355로 나눈 표준편차 값이다.
+ * sigma는 CSS blur-radius의 절반이다 (`blurSigma.ts`).
  * (blur-radius 0 → sigma 0 → 블러 없음)
  */
 export interface TextShadow {
   offsetX: number;
   offsetY: number;
-  /** 가우시안 블러 시그마 (cssBlurPx / 2.355). 0이면 블러 없음 */
+  /** 가우시안 블러 시그마 (cssBlurPx / 2). 0이면 블러 없음 */
   sigma: number;
   /** CanvasKit Color4f [r, g, b, a] 0-1 범위 */
   color: Float32Array;

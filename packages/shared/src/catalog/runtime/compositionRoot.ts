@@ -308,6 +308,7 @@ import {
   catalogTextTypography,
   catalogGlyphSize,
   type CatalogLength,
+  type CatalogTextTypography,
 } from "./boxModel";
 import {
   catalogComposedParts,
@@ -2606,6 +2607,8 @@ export interface CatalogTagShowAll {
   readonly fontSize: number;
   readonly lineHeight: number;
   readonly fontWeight: number;
+  /** The button's own typeface — the theme's (`font-family: var(--font-sans)`), not the group's. */
+  readonly typography: Pick<CatalogTextTypography, "fontFamily" | "locale">;
   readonly paddingX: number;
   readonly paddingY: number;
   readonly borderWidth: number;
@@ -7508,7 +7511,20 @@ export class CatalogCompositionRoot {
     const height = num(tag.visual.height, 32);
     const paddingX = (height * 3) / 8;
     const paddingY = (height - fontSize * lineHeight) / 2;
+    const locale = list.inheritedText?.fontLocale as string | undefined;
+    const base = installedBaseFontFamily();
+    const family = catalogLocaleFontFamily(
+      base ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily,
+      locale,
+    );
+    const typography = {
+      ...(base !== undefined || family !== DEFAULT_BASE_TYPOGRAPHY.fontFamily
+        ? { fontFamily: family }
+        : {}),
+      ...(locale !== undefined ? { locale } : {}),
+    };
     const measured = this.textMeasure?.(text, {
+      ...typography,
       fontSize,
       fontWeight,
       lineHeight,
@@ -7521,6 +7537,7 @@ export class CatalogCompositionRoot {
       fontSize,
       lineHeight,
       fontWeight,
+      typography,
       paddingX,
       paddingY,
       borderWidth: 0,
@@ -9060,6 +9077,12 @@ export class CatalogCompositionRoot {
       }
     }
     return errors;
+  }
+  /** The record as the document has it — without the preview a gesture shows on it. */
+  recordBeforePreview(id: string): CatalogConsumerNode | undefined {
+    return this.previewing(id)
+      ? this.previews.get(id)!.base
+      : this.records.get(id);
   }
   /** Whether a preview is on the record (a step that replaced the record since ended it). */
   previewing(id: string): boolean {

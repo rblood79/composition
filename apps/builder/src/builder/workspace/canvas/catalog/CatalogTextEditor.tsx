@@ -50,6 +50,7 @@ import { catalogTextBinding } from "../../../catalogRuntime/textBinding";
 import { catalogPropertyTextTarget } from "../../../catalogRuntime/componentProperties";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
 import type { BoundingBox } from "../selection/types";
+import { sigmaToCssBlur } from "../skia/blurSigma";
 import { subscribeCanvasFrames } from "../skia/frameScheduler";
 import {
   cssColorOf,
@@ -629,11 +630,10 @@ function skiaTextCss(text: TextEditBox["source"]): CSSProperties {
   if (text.fontVariant && text.fontVariant !== "normal")
     css.fontVariant = text.fontVariant;
   if (text.textShadows?.length) {
-    // `sigma` = CSS blur radius / 2.355 (`types.ts` `TextShadow`).
     css.textShadow = text.textShadows
       .map(
         (shadow) =>
-          `${shadow.offsetX}px ${shadow.offsetY}px ${+(shadow.sigma * 2.355).toFixed(3)}px ${cssColorOf(shadow.color) ?? "transparent"}`,
+          `${shadow.offsetX}px ${shadow.offsetY}px ${+sigmaToCssBlur(shadow.sigma).toFixed(3)}px ${cssColorOf(shadow.color) ?? "transparent"}`,
       )
       .join(", ");
   }

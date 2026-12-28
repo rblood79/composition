@@ -171,6 +171,7 @@ import {
   applyTransformOrigin,
   parseTextDecoration,
   parseTransform,
+  shadowsReadTextColor,
 } from "../workspace/canvas/styleConversion/styleConverter";
 import {
   CATALOG_SIDE_WIDTH_KEYS,
@@ -1838,9 +1839,58 @@ function paintedRestNode(
         ),
         rect,
         root.colorMode,
+        () => textColorOf(root, node),
       ),
     ),
   );
+}
+
+/** Boxes whose authored `color` the DOM does not write (`catalogDomStyle` — their Text carries its own). */
+const COLORLESS_BOXES: ReadonlySet<string> = new Set([
+  "frame",
+  "group",
+  "rectangle",
+  "slot",
+]);
+const ownTextColor = (node: CatalogConsumerNode): unknown =>
+  COLORLESS_BOXES.has(node.bindingId ?? "")
+    ? undefined
+    : (node.derivedProps?.color ?? node.visual.color);
+
+/**
+ * The node's CSS `color`: its own, else the nearest ancestor's (`color` inherits — the records hold
+ * only a node's own), else the document's text color (`Body.css` `color: var(--fg)`).
+ */
+function textColorOf(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+): string {
+  for (
+    let at: CatalogConsumerNode | undefined = node;
+    at;
+    at = root.canvasInputs.get(at.parentId)
+  ) {
+    const color = ownTextColor(at);
+    if (typeof color === "string" && color !== "inherit")
+      return String(cssVarColor(color, root.colorMode));
+  }
+  return String(cssVarColor("var(--fg)", root.colorMode));
+}
+
+/** The descendants of `node` whose shadow draws in the text color they inherit from it. */
+function inheritedColorShadows(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+): string[] {
+  const found: string[] = [];
+  const visit = (id: string) => {
+    const child = root.canvasInputs.get(id);
+    if (!child || ownTextColor(child) !== undefined) return;
+    if (shadowsReadTextColor(child.visual)) found.push(id);
+    child.children.forEach(visit);
+  };
+  node.children.forEach(visit);
+  return found;
 }
 
 /**
@@ -2454,7 +2504,8 @@ function tagShowAllData(showAll: CatalogTagShowAll, rect: Rect): SkiaNodeData {
     box: { fillColor: rgba(undefined), borderRadius: showAll.radius },
     text: {
       content: showAll.text,
-      fontFamilies: ["Pretendard"],
+      fontFamilies: catalogFontFamilies(showAll.typography.fontFamily),
+      locale: showAll.typography.locale,
       fontSize: showAll.fontSize,
       fontWeight: showAll.fontWeight,
       lineHeight: showAll.fontSize * showAll.lineHeight,
@@ -3715,6 +3766,9 @@ function bindInColorMode(
         // (ADR-303: a part's owner-state shadow — quiet Card's CardPreview)
         if (owner)
           for (const shadowed of ownerPartShadowParts(root, owner))
+            dirty.add(shadowed);
+        if (owner && owner.visual.color !== bound.get(id)?.visual.color)
+          for (const shadowed of inheritedColorShadows(root, owner))
             dirty.add(shadowed);
       }
       /** Changed engine results (parent-relative rects) against the bound layout map. */

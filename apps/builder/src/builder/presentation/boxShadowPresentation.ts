@@ -3,6 +3,10 @@ import {
   cssColorToHex,
   parseBoxShadowEffects,
 } from "../workspace/canvas/styleConversion/styleConverter";
+import {
+  cssBlurToSigma,
+  sigmaToCssBlur,
+} from "../workspace/canvas/skia/blurSigma";
 import type { DropShadowEffect } from "../workspace/canvas/skia/types";
 
 /**
@@ -10,12 +14,7 @@ import type { DropShadowEffect } from "../workspace/canvas/skia/types";
  * topology change (the presentation owner refuses it — canonical commit only).
  */
 export type BoxShadowPresentationField =
-  | "offsetX"
-  | "offsetY"
-  | "blur"
-  | "spread"
-  | "color"
-  | "inset";
+  "offsetX" | "offsetY" | "blur" | "spread" | "color" | "inset";
 
 /** One parsed shadow layer. Values use CSS blur radius (not Skia sigma). */
 export interface BoxShadowPresentationLayer {
@@ -30,8 +29,6 @@ export interface BoxShadowPresentationLayer {
 export interface BoxShadowPresentationValue {
   readonly layers: readonly BoxShadowPresentationLayer[];
 }
-
-const CSS_BLUR_TO_SKIA_SIGMA = 2.355;
 
 function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return "0";
@@ -74,7 +71,7 @@ export function parseBoxShadowPresentation(
     layers: effects.map((effect) => ({
       offsetX: effect.dx,
       offsetY: effect.dy,
-      blur: effect.sigmaX * CSS_BLUR_TO_SKIA_SIGMA,
+      blur: sigmaToCssBlur(effect.sigmaX),
       spread: effect.spread ?? 0,
       color: effectColorToCss(effect.color),
       inset: effect.inner,
@@ -91,8 +88,8 @@ export function boxShadowPresentationToEffects(
       type: "drop-shadow",
       dx: layer.offsetX,
       dy: layer.offsetY,
-      sigmaX: layer.blur / CSS_BLUR_TO_SKIA_SIGMA,
-      sigmaY: layer.blur / CSS_BLUR_TO_SKIA_SIGMA,
+      sigmaX: cssBlurToSigma(layer.blur),
+      sigmaY: cssBlurToSigma(layer.blur),
       color,
       inner: layer.inset,
       spread: layer.spread,

@@ -988,6 +988,9 @@ const shadowBounds = expandRect(node.bounds, shadow.spread);
 #### G3: blur sigma 공식 (1줄 수정)
 
 **현재**: `sigma = radius / 2`
+
+> **정정 (2026-12-28)**: 아래 공식은 틀렸다. 명세와 Blink 는 `radius / 2` 이고 지금 코드도 그렇다 (`skia/blurSigma.ts`). 이 문서의 `/ 2.355` 예시는 당시 기록으로 남긴다.
+
 **CSS W3C**: `sigma = radius / (2 * sqrt(2 * ln(2)))` ≈ `radius / 2.355`
 
 ```typescript

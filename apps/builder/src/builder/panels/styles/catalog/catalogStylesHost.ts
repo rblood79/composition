@@ -852,17 +852,25 @@ export function createCatalogStylesHost(
       }
       if (Object.keys(fields).length) {
         const breakpoint = workspace.session.getSnapshot().breakpoint;
-        commands.push(
-          setFields({
-            targets,
-            ...(breakpoint === "desktop" ? {} : { breakpoint }),
-            ...catalogStyleWritesOf(fields, {
-              fontSize: fontSizeOf(workspace, items[0].identity),
-              visual: workspace.root.domInputs.get(items[0].identity)?.visual,
-            }),
-            label: "Edit style",
-          } as Parameters<typeof setFields>[0]),
+        // A border edit adds the axes a box lacks (`catalogBorderCompanionWrites`): each box is
+        // read on its own, and without the drag's preview — that already shows those axes, and a
+        // width saved without a color is one neither consumer can draw.
+        const border = Object.keys(fields).some((key) =>
+          key.startsWith("border"),
         );
+        for (const group of border ? items.map((item) => [item]) : [items])
+          commands.push(
+            setFields({
+              targets: group.map((item) => item.target),
+              ...(breakpoint === "desktop" ? {} : { breakpoint }),
+              ...catalogStyleWritesOf(fields, {
+                fontSize: fontSizeOf(workspace, items[0].identity),
+                visual: workspace.root.recordBeforePreview(group[0]!.identity)
+                  ?.visual,
+              }),
+              label: "Edit style",
+            } as Parameters<typeof setFields>[0]),
+          );
         // A glyph's Font Size is its one size (`glyphSize.ts`): the authored px box would win over
         // it, so it goes — unless this write is the box itself.
         if (

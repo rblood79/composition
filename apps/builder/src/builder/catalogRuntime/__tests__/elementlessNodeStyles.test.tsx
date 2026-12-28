@@ -2,10 +2,12 @@
 import "fake-indexeddb/auto";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
   EntryId,
+  NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { I18nProvider } from "../../../i18n";
@@ -172,5 +174,65 @@ describe("a border preview keeps the border's other axes", () => {
     host.cancelPreview?.();
     host.previewStyle("borderColor", "#00ff00");
     expect(visual()).toMatchObject({ borderWidth: 4, borderColor: "#00ff00" });
+  });
+
+  // 2026-12-28: 끌기 미리보기가 기록에 색 · 선 종류를 이미 보여 준 탓에 커밋이 「있다」 고 읽고 두께만 저장했다 —
+  // 색 없는 두께는 Canvas · DOM 이 거절해 프로젝트가 다시 열리지 않았다.
+  it("a width drag on a box without a border commits the color and style with it", async () => {
+    const { workspace, host, select } = await open();
+    const frames = ["one", "two"].map((key) => `project:node:${key}` as NodeId);
+    act(() => {
+      workspace.execute(
+        insertNodes({
+          parent: { kind: "node", id: BODY },
+          entries: frames.map(
+            (id) =>
+              ({
+                kind: "node",
+                id,
+                definitionId: "lib:definition:type-frame",
+                children: [],
+                props: {},
+                visual: {},
+                sizing: {},
+                descendantOverrides: [],
+              }) as NodeEntry,
+          ),
+          rootIds: frames,
+          newId: workspace.newId,
+        }),
+      );
+    });
+    const records = frames.map(
+      (id) =>
+        [...workspace.root.domInputs.values()].find((r) => r.sourceId === id)!
+          .id,
+    );
+    const written = (index: number) =>
+      (workspace.runtime.graph.getEntry(frames[index]!) as NodeEntry).visual;
+    const border = {
+      borderStyle: { kind: "set", value: "solid" },
+      borderColor: {
+        kind: "set",
+        value: { kind: "token", tokenId: "lib:token:color_border" },
+      },
+    };
+    select(records[0]!);
+    act(() => {
+      host.previewStyle("borderWidth", "2px");
+      host.previewStyle("borderWidth", "4px");
+      host.updateStyles({ borderWidth: "4px" });
+    });
+    expect(written(0)).toMatchObject({
+      ...border,
+      borderWidth: { kind: "set", value: 4 },
+    });
+    // Each selected box gets the axes it lacks (the first one's border does not stand for the rest).
+    act(() => workspace.selectRecords(records));
+    act(() => host.updateStyles({ borderWidth: "6px" }));
+    expect(written(1)).toMatchObject({
+      ...border,
+      borderWidth: { kind: "set", value: 6 },
+    });
   });
 });

@@ -5,6 +5,7 @@
  * CanvasKit/Skia 렌더러가 이해하는 SkiaNodeData로 변환한다.
  */
 
+import { cssBlurToSigma } from "./blurSigma";
 import { cssDashPattern } from "./nodeRendererShapes";
 import type { Shape, ColorValue } from "@composition/rendering";
 import {
@@ -1213,8 +1214,8 @@ export function specShapesToSkia(
             type: "drop-shadow",
             dx: shape.offsetX,
             dy: shape.offsetY,
-            sigmaX: shape.blur / 2,
-            sigmaY: shape.blur / 2,
+            sigmaX: cssBlurToSigma(shape.blur),
+            sigmaY: cssBlurToSigma(shape.blur),
             color: shadowColor,
             inner: shape.inset ?? false,
             // M-2: spread → dilate/erode filter 근사

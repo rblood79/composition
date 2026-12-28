@@ -456,8 +456,9 @@ const BORDER_FIELDS = new Set<string>([
   "borderColor",
   "borderStyle",
 ]);
-/** The old store's companion defaults — `lightColors.border` (neutral-300), 1 px, solid. */
-export const BORDER_COMPANION_COLOR = "#d4d4d4";
+/** The companion defaults — the theme's border color (the token, so it follows dark and the design
+ *  system), 1 px, solid. */
+const BORDER_COMPANION_COLOR = "var(--border)";
 const BORDER_COMPANION_WIDTH = 1;
 
 /**
@@ -489,7 +490,7 @@ export function catalogBorderCompanionWrites(
   if (BORDER_WIDTH_FIELDS.every((key) => after(key) == null))
     companions.borderWidth = set(BORDER_COMPANION_WIDTH);
   if (after("borderColor") == null)
-    companions.borderColor = set(BORDER_COMPANION_COLOR);
+    companions.borderColor = set(panelTokenUse(BORDER_COMPANION_COLOR)!);
   return Object.keys(companions).length
     ? { ...writes, visual: { ...companions, ...writes.visual } }
     : writes;

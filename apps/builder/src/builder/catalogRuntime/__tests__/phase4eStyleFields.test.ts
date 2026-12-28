@@ -13,7 +13,6 @@ import {
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { newCatalogProjectDocument } from "../project";
 import {
-  BORDER_COMPANION_COLOR,
   catalogAuthoredValues,
   CatalogStyleValueError,
   catalogStyleView,
@@ -239,7 +238,8 @@ describe("ADR-248 Phase 4e-4d style fields", () => {
     ).toEqual({
       visual: {
         borderStyle: set("solid"),
-        borderColor: set(BORDER_COMPANION_COLOR),
+        // (테마 토큰 — 고정 회색이면 dark · 디자인 시스템을 따르지 않는다.)
+        borderColor: set({ kind: "token", tokenId: "lib:token:color_border" }),
         borderWidth: set(3),
         borderTopWidth: REMOVE,
         borderRightWidth: REMOVE,

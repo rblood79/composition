@@ -726,10 +726,9 @@ export const PropertyUnitInputControl = memo(
             event.currentTarget.releasePointerCapture?.(event.pointerId);
             if (!scrub?.moved) return;
             syncAfterPresetRef.current = true;
-            if (
-              scrub.next !== scrub.original &&
-              scrub.next !== lastSavedValueRef.current
-            ) {
+            // (Against the value the drag began with: a preview that reaches `value` syncs
+            //  `lastSavedValueRef` to the dragged value, and the release looked like no change.)
+            if (scrub.next !== scrub.original) {
               lastSavedValueRef.current = scrub.next;
               onChange(scrub.next);
             } else {

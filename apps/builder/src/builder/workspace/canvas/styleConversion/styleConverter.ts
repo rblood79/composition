@@ -22,6 +22,7 @@ import type {
   DropShadowEffect,
   EffectStyle,
 } from "../skia/types";
+import { cssBlurToSigma } from "../skia/blurSigma";
 import { resolveCSSSizeValue } from "../layout/engines/cssValueParser";
 import {
   effectiveStrokeWidth,
@@ -1130,9 +1131,12 @@ interface SkiaEffectsResult {
  * - filter: hue-rotate() → ColorMatrixEffect
  * - backdropFilter: blur() → BackgroundBlurEffect
  * - mixBlendMode → blendMode string
+ *
+ * @param textColor - 색을 쓰지 않은 그림자 (`currentColor`) 의 색 — 요소의 글자색
  */
 export function buildSkiaEffects(
   style: CSSStyle | undefined,
+  textColor?: string,
 ): SkiaEffectsResult {
   if (!style) return {};
 
@@ -1148,7 +1152,7 @@ export function buildSkiaEffects(
 
   // 2. boxShadow → DropShadowEffect (다중 shadow 지원)
   if (style.boxShadow && style.boxShadow !== "none") {
-    const shadows = parseAllBoxShadows(style.boxShadow);
+    const shadows = parseBoxShadowEffects(style.boxShadow, textColor);
     for (const shadow of shadows) {
       effects.push(shadow);
     }
@@ -1156,7 +1160,7 @@ export function buildSkiaEffects(
 
   // 3. filter → LayerBlurEffect + ColorMatrixEffect
   if (style.filter) {
-    const filterEffects = parseCSSFilter(style.filter);
+    const filterEffects = parseCSSFilter(style.filter, textColor);
     for (const fe of filterEffects) {
       effects.push(fe);
     }
@@ -1187,86 +1191,110 @@ export function buildSkiaEffects(
   };
 }
 
-/**
- * 다중 CSS boxShadow를 파싱하여 DropShadowEffect 배열로 변환
- *
- * 쉼표로 분리하되, 괄호 내부의 쉼표(rgb() 등)는 무시한다.
- */
-function parseAllBoxShadows(raw: string): DropShadowEffect[] {
-  const parts = raw.split(/,(?![^(]*\))/);
-  return parts
-    .map((s) => parseOneShadow(s.trim()))
-    .filter((s): s is DropShadowEffect => s !== null);
+/** 괄호 밖의 `separator` 에서 나눈다 — `rgb(0, 0, 0)` · `color-mix(…, rgb(…))` 는 한 조각이다. */
+function splitTopLevel(raw: string, separator: RegExp): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let part = "";
+  for (const char of raw) {
+    if (char === "(") depth += 1;
+    else if (char === ")") depth -= 1;
+    if (depth === 0 && separator.test(char)) {
+      parts.push(part);
+      part = "";
+    } else part += char;
+  }
+  parts.push(part);
+  return parts.map((entry) => entry.trim()).filter(Boolean);
+}
+
+const SHADOW_LENGTH = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?[a-z]*$/i;
+
+interface ShadowValue {
+  inset: boolean;
+  /** offset-x · offset-y · blur · spread (px) — 앞의 둘은 늘 있다. */
+  lengths: number[];
+  /** 쓰지 않았으면 undefined (CSS 는 `currentColor`). */
+  color: string | undefined;
+}
+
+/** `[inset] <length>{2,4} [color]` — 순서는 자유다. 이 모양이 아니면 null (`none` · `var(…)`). */
+function parseShadowValue(raw: string): ShadowValue | null {
+  const lengths: number[] = [];
+  let inset = false;
+  let color: string | undefined;
+  for (const token of splitTopLevel(raw, /\s/)) {
+    if (token.toLowerCase() === "inset") inset = true;
+    else if (SHADOW_LENGTH.test(token))
+      lengths.push(parseCSSSize(token, undefined, parseFloat(token)));
+    else if (color === undefined) color = token;
+    else return null;
+  }
+  return lengths.length >= 2 && lengths.length <= 4
+    ? { inset, lengths, color }
+    : null;
+}
+
+const isTextColor = (color: string | undefined) =>
+  color === undefined || color.toLowerCase() === "currentcolor";
+
+function shadowColor(
+  color: string | undefined,
+  textColor: string | undefined,
+): Float32Array {
+  const css = isTextColor(color) ? (textColor ?? "#000000") : color;
+  return colorIntToFloat32(cssColorToHex(css, 0x000000), cssColorToAlpha(css));
+}
+
+/** 이 스타일의 그림자가 글자색을 읽는가 — 글자색을 찾는 비용은 그럴 때만 낸다. */
+export function shadowsReadTextColor(style: {
+  readonly boxShadow?: unknown;
+  readonly filter?: unknown;
+}): boolean {
+  const reads = (raw: string) => {
+    const value = parseShadowValue(raw);
+    return value !== null && isTextColor(value.color);
+  };
+  return (
+    (typeof style.boxShadow === "string" &&
+      splitTopLevel(style.boxShadow, /,/).some(reads)) ||
+    (typeof style.filter === "string" &&
+      cssFunctions(style.filter).some(
+        ([name, arg]) => name === "drop-shadow" && reads(arg),
+      ))
+  );
 }
 
 /**
+ * 다중 CSS box-shadow → Skia 효과.
+ *
  * ADR-187 Phase 5: materialized box-shadow presentation target을 만들 때도
  * canonical Skia parser와 같은 CSS 해석을 사용한다. 호출자는 반환된 effect를
  * 기존 node.effects slot에 덮어쓸 수 있을 때만 paint lane을 선택한다.
- */
-export function parseBoxShadowEffects(raw: string): DropShadowEffect[] {
-  return parseAllBoxShadows(raw);
-}
-
-/**
- * 단일 CSS boxShadow 값을 파싱하여 DropShadowEffect로 변환
  *
- * 지원 포맷: [inset] offsetX offsetY [blurRadius [spreadRadius]] [color]
+ * @param textColor - 색을 쓰지 않은 층의 색 (요소의 글자색)
  */
-function parseOneShadow(raw: string): DropShadowEffect | null {
-  if (!raw || raw === "none") return null;
-
-  const inner = /\binset\b/.test(raw);
-  let cleaned = raw.replace(/\binset\b/, "").trim();
-
-  // 색상 추출 (rgb/rgba/hsl/hsla/#hex)
-  let colorStr = "rgba(0,0,0,1)";
-  const colorPatterns = [
-    /rgba?\([^)]+\)/,
-    /hsla?\([^)]+\)/,
-    /#[0-9a-fA-F]{3,8}/,
-  ];
-  for (const pattern of colorPatterns) {
-    const match = cleaned.match(pattern);
-    if (match) {
-      colorStr = match[0];
-      cleaned = cleaned.replace(match[0], "").trim();
-      break;
-    }
-  }
-
-  // 숫자값 추출 (px 단위 선택적)
-  const nums = cleaned.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
-  if (nums.length < 2) return null;
-
-  const dx = nums[0];
-  const dy = nums[1];
-  const blurRadius = nums[2] ?? 0;
-  const spread = nums[3] ?? 0;
-  // CSS blur-radius → Skia sigma (W3C: σ = radius / 2.355)
-  const sigma = blurRadius / 2.355;
-
-  // 색상 → Float32Array
-  const hex = cssColorToHex(colorStr, 0x000000);
-  const alpha = cssColorToAlpha(colorStr);
-  const color = Float32Array.of(
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-    alpha,
-  );
-
-  return {
-    type: "drop-shadow",
-    source: "box-shadow",
-    dx,
-    dy,
-    sigmaX: sigma,
-    sigmaY: sigma,
-    color,
-    inner,
-    spread,
-  };
+export function parseBoxShadowEffects(
+  raw: string,
+  textColor?: string,
+): DropShadowEffect[] {
+  return splitTopLevel(raw, /,/).flatMap((layer) => {
+    const value = parseShadowValue(layer);
+    if (!value) return [];
+    const [dx, dy, blur = 0, spread = 0] = value.lengths as [number, number];
+    const sigma = cssBlurToSigma(blur);
+    return {
+      type: "drop-shadow",
+      source: "box-shadow",
+      dx,
+      dy,
+      sigmaX: sigma,
+      sigmaY: sigma,
+      color: shadowColor(value.color, textColor),
+      inner: value.inset,
+      spread,
+    } satisfies DropShadowEffect;
+  });
 }
 
 // ============================================
@@ -1762,66 +1790,43 @@ function sepiaMatrix(amount: number): Float32Array {
   );
 }
 
-/**
- * CSS filter: drop-shadow() 인자를 파싱하여 DropShadowEffect로 변환한다.
- *
- * 포맷: "offsetX offsetY [blurRadius [spread]] [color]"
- * - spread는 CSS filter drop-shadow에서 무시된다 (box-shadow와 다름).
- * - color는 colord로 파싱하여 Float32Array로 변환한다.
- *
- * @param arg - drop-shadow() 괄호 안쪽 문자열
- * @returns DropShadowEffect 또는 null
- */
-function parseDropShadowFilterArgs(arg: string): DropShadowEffect | null {
-  if (!arg) return null;
-
-  let cleaned = arg.trim();
-
-  // 색상 추출 (rgb/rgba/hsl/hsla/#hex) — box-shadow 파서와 동일한 패턴
-  let colorStr = "rgba(0,0,0,1)";
-  const colorPatterns = [
-    /rgba?\([^)]+\)/,
-    /hsla?\([^)]+\)/,
-    /#[0-9a-fA-F]{3,8}/,
-  ];
-  for (const pattern of colorPatterns) {
-    const match = cleaned.match(pattern);
-    if (match) {
-      colorStr = match[0];
-      cleaned = cleaned.replace(match[0], "").trim();
-      break;
+/** `blur(3px) drop-shadow(0 1px rgb(0, 0, 0))` → 함수 이름과 인자 (인자 안의 괄호까지). */
+function cssFunctions(value: string): [name: string, arg: string][] {
+  const functions: [string, string][] = [];
+  let depth = 0;
+  let start = 0;
+  let name = "";
+  for (let i = 0; i < value.length; i += 1) {
+    if (value[i] === "(" && depth++ === 0) {
+      name = value.slice(start, i).trim().toLowerCase();
+      start = i + 1;
+    } else if (value[i] === ")" && --depth === 0) {
+      functions.push([name, value.slice(start, i).trim()]);
+      start = i + 1;
     }
   }
+  return functions;
+}
 
-  // 숫자값 추출: offsetX offsetY [blurRadius [spread]]
-  const nums = cleaned.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
-  if (nums.length < 2) return null;
-
-  const dx = nums[0];
-  const dy = nums[1];
-  const blurRadius = nums[2] ?? 0;
-  // CSS blur-radius → Skia sigma (W3C: σ = radius / 2.355)
-  const sigma = blurRadius / 2.355;
-  // nums[3]은 spread — filter drop-shadow에서는 무시
-
-  // 색상 → Float32Array (box-shadow 파서와 동일한 변환)
-  const hex = cssColorToHex(colorStr, 0x000000);
-  const alpha = cssColorToAlpha(colorStr);
-  const color = Float32Array.of(
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-    alpha,
-  );
-
+/**
+ * CSS `filter: drop-shadow()` 인자 → Skia 효과. 셋째 값은 blur 반지름이 아니라 **표준편차 자체** 라
+ * (Filter Effects 1) box-shadow 와 달리 변환하지 않는다. spread · inset 은 문법에 없다.
+ */
+function parseDropShadowFilterArgs(
+  arg: string,
+  textColor: string | undefined,
+): DropShadowEffect | null {
+  const value = parseShadowValue(arg);
+  if (!value || value.inset) return null;
+  const [dx, dy, sigma = 0] = value.lengths as [number, number];
   return {
     type: "drop-shadow",
     dx,
     dy,
     sigmaX: sigma,
     sigmaY: sigma,
-    color,
-    inner: false, // CSS filter drop-shadow는 항상 외부 그림자
+    color: shadowColor(value.color, textColor),
+    inner: false,
   };
 }
 
@@ -1842,23 +1847,18 @@ function parseDropShadowFilterArgs(arg: string): DropShadowEffect | null {
  * 여러 color matrix 함수가 있으면 하나의 합성 행렬로 병합하여
  * 단일 ColorMatrixEffect로 출력한다 (GPU pass 최소화).
  */
-function parseCSSFilter(filter: string): EffectStyle[] {
+function parseCSSFilter(filter: string, textColor?: string): EffectStyle[] {
   const results: EffectStyle[] = [];
-  const funcRegex = /([\w-]+)\(([^)]*)\)/g;
   let composedMatrix: Float32Array | null = null;
-  let funcMatch: RegExpExecArray | null;
 
-  while ((funcMatch = funcRegex.exec(filter)) !== null) {
-    const fn = funcMatch[1];
-    const arg = funcMatch[2].trim();
-
+  for (const [fn, arg] of cssFunctions(filter)) {
     if (fn === "blur") {
       const sigma = parseFloat(arg);
       if (!isNaN(sigma) && sigma > 0) {
         results.push({ type: "layer-blur", sigma });
       }
     } else if (fn === "drop-shadow") {
-      const shadow = parseDropShadowFilterArgs(arg);
+      const shadow = parseDropShadowFilterArgs(arg, textColor);
       if (shadow) results.push(shadow);
     } else {
       composedMatrix = composeColorMatrixFromFn(fn, arg, composedMatrix);
@@ -1884,15 +1884,10 @@ function parseCSSFilter(filter: string): EffectStyle[] {
  * 아무 함수도 없으면 null 반환.
  */
 function parseCSSBackdropFilter(filter: string): BackdropFilterEffect | null {
-  const funcRegex = /([\w-]+)\(([^)]*)\)/g;
-  let funcMatch: RegExpExecArray | null;
   let sigma = 0;
   let composedMatrix: Float32Array | null = null;
 
-  while ((funcMatch = funcRegex.exec(filter)) !== null) {
-    const fn = funcMatch[1];
-    const arg = funcMatch[2].trim();
-
+  for (const [fn, arg] of cssFunctions(filter)) {
     if (fn === "blur") {
       const px = parseFloat(arg);
       if (!isNaN(px) && px > 0) sigma = px;

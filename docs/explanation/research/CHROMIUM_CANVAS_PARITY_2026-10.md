@@ -249,6 +249,8 @@ Canvas 2D 의 `fontVariantCaps` 와 numeric feature 는 같은 API 표면이 아
 
 ### 4-1. C01 · C02 그림자 sigma
 
+> **수정됨 (2026-12-28)**: box-shadow 는 `radius / 2`, `drop-shadow()` 는 변환 없음 (`skia/blurSigma.ts` · `styleConverter.ts`). text-shadow 는 지금 Canvas 가 만드는 경로가 없어 편집 상자의 역변환만 맞췄다. 실제 Builder 비교 모드에서 외부 · inset · 음수 spread · 투명도 · `drop-shadow()` 의 그림자 농도가 Preview 와 채널값 3 이내였다. 아래는 수정 전 기록이다.
+
 - **Chromium** `core/style/shadow_data.h`:
 
   ```cpp
