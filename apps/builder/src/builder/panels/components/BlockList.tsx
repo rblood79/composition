@@ -11,7 +11,7 @@ export function BlockList() {
   const textLabel = useSemanticLabel();
   return (
     <EmptyState
-      icon={<Blocks size={32} />}
+      icon={<Blocks />}
       message={textLabel("No blocks yet")}
       description={textLabel(
         "Blocks add a ready-made combination of components in one step.",

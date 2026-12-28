@@ -754,7 +754,7 @@
        동기 강조. isDisabled 로 잠긴 동안만. */
     .property-unit-input--session-active .react-aria-Input {
       color: var(--canvas-selection-strong);
-      font-weight: 600;
+      font-weight: var(--font-weight-semibold);
       opacity: 1;
     }
     .property-unit-input--session-active .react-aria-Group {

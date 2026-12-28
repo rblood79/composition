@@ -8,7 +8,7 @@ import type {
   EditTarget,
   LibraryDefinitionId,
 } from "../../../../../../../packages/shared/src/catalog/document/types";
-import { iconProps } from "../../../../utils/ui/uiConstants";
+import { iconProps, iconEditProps } from "../../../../utils/ui/uiConstants";
 import {
   catalogComponentCommands,
   catalogComponentState,
@@ -232,7 +232,7 @@ export const CatalogComponentSection = memo(function CatalogComponentSection({
             className="component-semantics-identity"
             data-role={instanceOf ? "instance" : "origin"}
           >
-            <ComponentIcon aria-hidden="true" size={14} />
+            <ComponentIcon aria-hidden="true" size={iconEditProps.size} />
             <span
               className="component-semantics-identity-name"
               title={component.name}

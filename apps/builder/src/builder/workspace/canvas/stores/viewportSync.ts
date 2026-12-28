@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
+import { CANVAS_VIEWPORT } from "../../../../../../../packages/shared/src/catalog/runtime/canvasBreakpoints";
 import { clampViewportZoom } from "../viewport/zoomLimits";
 import type { CanvasViewportSnapshot } from "./types";
 
@@ -34,7 +35,7 @@ const initialViewportState = {
   zoom: 1,
   panOffset: { x: 0, y: 0 },
   containerSize: { width: 0, height: 0 },
-  canvasSize: { width: 1920, height: 1080 },
+  canvasSize: CANVAS_VIEWPORT.desktop,
   cameraGestureActive: false,
   pageContentHeights: new Map<string, number>() as ReadonlyMap<string, number>,
 };

@@ -24,7 +24,7 @@
     font-size: 14px;
     border-radius: 8px;
     line-height: calc(1.25 / 0.875);
-    font-weight: 400;
+    font-weight: var(--font-weight-normal);
     border-width: var(--border-width-thick);
     min-height: 30px;
   }

@@ -61,7 +61,7 @@ export const GradientStopList = memo(function GradientStopList({
         />
       ))}
       <Button className="gradient-stop-list__add-btn" onPress={onStopAdd}>
-        <AddIcon size={12} strokeWidth={1} />
+        <AddIcon size={iconSmall.size} strokeWidth={1} />
         {textLabel("Add Stop")}
       </Button>
     </div>

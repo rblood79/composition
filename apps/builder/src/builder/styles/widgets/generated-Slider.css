@@ -17,8 +17,8 @@
     font-size: 14px;
     border-radius: 9999px;
     line-height: calc(1.25 / 0.875);
-    gap: 4px;
-    column-gap: 16px;
+    gap: var(--spacing-xs);
+    column-gap: var(--spacing-lg);
   }
 
   .react-aria-Slider.react-aria-Slider:where([data-focus-visible]):where(

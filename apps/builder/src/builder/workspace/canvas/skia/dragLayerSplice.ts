@@ -32,9 +32,7 @@ import {
   getSubtreeElementIds,
   hasSameIds,
 } from "./subtreeCommandPatch";
-
-const CMD_ELEMENT_BEGIN = 0;
-const CMD_CHILDREN_END = 3;
+import { CMD_CHILDREN_END, CMD_ELEMENT_BEGIN } from "./renderCommandKinds";
 
 export type DragLayerRefusal =
   | "no-roots"

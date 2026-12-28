@@ -130,7 +130,7 @@ export function DataCheckView({ check }: { check: DataCheckState }) {
       </div>
       {total === 0 ? (
         <EmptyState
-          icon={<ShieldCheck size={32} />}
+          icon={<ShieldCheck />}
           message={
             result.valid > 0
               ? t("dataCheck.allClear", { count: result.valid })

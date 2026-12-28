@@ -139,6 +139,7 @@ import {
   useCatalogGlobalShortcuts,
 } from "./useCatalogGlobalShortcuts";
 import { useCatalogProjectFiles } from "./useCatalogProjectFiles";
+import { TOAST_ACTION_MS } from "../components/feedback/toastDurations";
 // 패널 공용 CSS (panel-system · inspector-layout · form-controls · list-group) — 구 BuilderCore 는
 // `../components` barrel 의 side effect 로 실었다 (4e-7-1 barrel 정리로 끊겼던 경로).
 import "../components/styles";
@@ -633,7 +634,7 @@ export function CatalogBuilderCore() {
         useToastStore
           .getState()
           .showToast("error", t("header.storageQuotaExceeded"), {
-            duration: 12000,
+            duration: TOAST_ACTION_MS,
           }),
       requestPersistence: () => void requestPersistenceOnce(),
     });

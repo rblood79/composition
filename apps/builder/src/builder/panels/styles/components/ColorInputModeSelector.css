@@ -9,7 +9,7 @@
      종전 pad 2 로 버튼 24) */
   .color-input-mode-selector {
     display: flex;
-    gap: 2px;
+    gap: var(--spacing-2xs);
     box-sizing: border-box;
     block-size: var(--control-size);
     flex: 1;
@@ -36,7 +36,9 @@
     cursor: pointer;
     text-align: center;
     line-height: var(--text-2xs--line-height);
-    transition: background 0.15s ease, color 0.15s ease;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
 
     /* 상태는 RAC ToggleButton 의 data 속성 */
     &[data-hovered] {

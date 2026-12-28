@@ -424,9 +424,9 @@ export function DataGrid({ table, virtualized = true }: DataGridProps) {
         : searchable.filter(({ haystack }) => haystack.includes(term));
     const sortField = sort ? resolveField(schema, sort.key) : null;
     return sortField
-      ? sortGridItems(filtered, sortField, sort!.direction)
+      ? sortGridItems(filtered, sortField, sort!.direction, i18n?.locale)
       : filtered;
-  }, [searchable, filterText, sort, schema]);
+  }, [searchable, filterText, sort, schema, i18n?.locale]);
 
   // Frozen columns come first (after the checkbox column) so a pinned column sticks at its own
   // left offset — the layout pins them (`FrozenTableLayout`). Keys of deleted fields drop out.

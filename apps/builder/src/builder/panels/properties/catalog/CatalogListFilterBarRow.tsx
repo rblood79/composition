@@ -19,6 +19,7 @@ import {
   useCatalogWorkspace,
 } from "../../../catalogRuntime/react.runtime";
 import { ACTION_ICONS } from "../../../config/actionIcons";
+import { iconEditProps } from "../../../../utils/ui/uiConstants";
 
 const AddIcon = ACTION_ICONS.add;
 
@@ -54,7 +55,7 @@ export function CatalogListFilterBarRow({ listId }: { listId: NodeId }) {
         run(catalogAddFilterBarCommand({ listId }, workspace.newId).command)
       }
     >
-      <AddIcon size={14} aria-hidden />
+      <AddIcon size={iconEditProps.size} aria-hidden />
       {t("filterBar.add")}
     </Button>
   );

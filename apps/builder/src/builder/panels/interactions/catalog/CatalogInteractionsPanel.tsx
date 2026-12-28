@@ -92,7 +92,7 @@ function CatalogInteractionsContent() {
         />
         <PanelContents>
           <EmptyState
-            icon={<SquareMousePointer size={32} />}
+            icon={<SquareMousePointer />}
             message={t("interactions.selectElement")}
           />
         </PanelContents>
@@ -449,14 +449,14 @@ function CatalogRules({
                 tooltip={t("interactions.addEvent")}
                 onPress={handleAdd}
               >
-                <AddIcon size={16} />
+                <AddIcon size={iconProps.size} />
               </ActionIconButton>
             ) : undefined
           }
         >
           {view.triggers.length === 0 ? (
             <EmptyState
-              icon={<SquareMousePointer size={32} />}
+              icon={<SquareMousePointer />}
               message={t("interactions.noTriggers", {
                 type: view.componentType,
               })}
@@ -465,7 +465,7 @@ function CatalogRules({
             <>
               {view.rules.length === 0 && (
                 <EmptyState
-                  icon={<SquareMousePointer size={32} />}
+                  icon={<SquareMousePointer />}
                   message={t("interactions.noEvents")}
                 />
               )}

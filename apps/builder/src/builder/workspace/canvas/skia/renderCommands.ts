@@ -104,14 +104,16 @@ import {
   paintGridReach,
   setPaintGrid,
 } from "./paintGrid";
+import {
+  CMD_CHILDREN_BEGIN,
+  CMD_CHILDREN_END,
+  CMD_DRAW,
+  CMD_ELEMENT_BEGIN,
+  CMD_ELEMENT_END,
+} from "./renderCommandKinds";
 
 // ── Command 타입 ──────────────────────────────────────────────────────
 
-const CMD_ELEMENT_BEGIN = 0 as const;
-const CMD_DRAW = 1 as const;
-const CMD_CHILDREN_BEGIN = 2 as const;
-const CMD_CHILDREN_END = 3 as const;
-const CMD_ELEMENT_END = 4 as const;
 export const DRAG_ELEMENT_ALPHA = 0.9;
 
 /**

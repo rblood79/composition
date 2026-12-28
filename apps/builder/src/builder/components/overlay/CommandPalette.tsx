@@ -449,7 +449,7 @@ export function CommandPalette({
                 </ListBox>
               ) : (
                 <EmptyState
-                  icon={<SearchX size={32} />}
+                  icon={<SearchX />}
                   message={t("commandPalette.noResults", { query: search })}
                 />
               )}

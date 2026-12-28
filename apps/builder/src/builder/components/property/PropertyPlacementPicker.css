@@ -18,7 +18,7 @@
     display: grid;
     grid-template-columns: repeat(3, var(--spacing-xl));
     grid-template-rows: repeat(3, var(--spacing-xl));
-    gap: 4px;
+    gap: var(--spacing-xs);
     justify-items: center;
     align-items: center;
     width: auto;

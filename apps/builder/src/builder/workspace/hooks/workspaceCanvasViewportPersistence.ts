@@ -1,8 +1,7 @@
+import { MAX_ZOOM, MIN_ZOOM } from "../canvas/viewport/zoomLimits";
+
 export const WORKSPACE_CANVAS_VIEWPORT_STORAGE_KEY =
   "builder.workspace.breakpoint-viewports.v1";
-
-const MIN_CANVAS_ZOOM = 0.1;
-const MAX_CANVAS_ZOOM = 5;
 
 export interface WorkspaceCanvasViewport {
   x: number;
@@ -23,8 +22,8 @@ function isValidViewport(value: unknown): value is WorkspaceCanvasViewport {
     Number.isFinite(candidate.y) &&
     typeof candidate.scale === "number" &&
     Number.isFinite(candidate.scale) &&
-    candidate.scale >= MIN_CANVAS_ZOOM &&
-    candidate.scale <= MAX_CANVAS_ZOOM
+    candidate.scale >= MIN_ZOOM &&
+    candidate.scale <= MAX_ZOOM
   );
 }
 

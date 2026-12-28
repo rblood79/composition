@@ -133,7 +133,7 @@ export function DataSurfaceBody({ mode, close, check }: DataSurfaceBodyProps) {
         if (!dataTable)
           return (
             <EmptyState
-              icon={<Table2 size={32} />}
+              icon={<Table2 />}
               message={localize("tableNotFound", "Table not found")}
             />
           );
@@ -148,7 +148,7 @@ export function DataSurfaceBody({ mode, close, check }: DataSurfaceBodyProps) {
         if (!endpoint)
           return (
             <EmptyState
-              icon={<Globe size={32} />}
+              icon={<Globe />}
               message={localize("apiNotFound", "API not found")}
             />
           );

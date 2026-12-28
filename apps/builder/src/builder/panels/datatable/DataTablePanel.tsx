@@ -54,13 +54,14 @@ import { PanelSplitter } from "../../layout/PanelSplitter";
 import "../navigator/NavigatorPanel.css";
 import "./DataTablePanel.css";
 import { useDataTableI18n } from "./useDataTableI18n";
+import { PANEL_MIN_WIDTH } from "../../layout/panelWidth";
 import { useDataCheck } from "./hooks/useDataCheck";
 
 /** Below this width the list and the body take turns (one column). */
 export const DATA_SURFACE_NARROW_MAX = 459;
 
 /** The list column — a panel's standard width (`panelConfigs` 228, 사용자 G6 2026-10-28). */
-export const DATA_SURFACE_LIST_WIDTH = 228;
+export const DATA_SURFACE_LIST_WIDTH = PANEL_MIN_WIDTH;
 /** The list column never goes under a panel's `minWidth` (200) and leaves the body this much. */
 export const DATA_SURFACE_LIST_MIN = 200;
 export const DATA_SURFACE_BODY_MIN = 320;
@@ -224,7 +225,7 @@ function DataTablePanelContent() {
           panelId="datatable"
         />
         <EmptyState
-          icon={<Database size={32} />}
+          icon={<Database />}
           message={localize("noProject", "Select a project")}
         />
       </div>
@@ -286,7 +287,7 @@ function DataTablePanelContent() {
             ) : (
               <div className="datatable-surface-empty">
                 <EmptyState
-                  icon={<FileEdit size={32} />}
+                  icon={<FileEdit />}
                   message={localize(
                     "selectEditorItem",
                     "Select an item to edit",

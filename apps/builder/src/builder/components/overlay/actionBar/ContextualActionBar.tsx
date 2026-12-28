@@ -40,6 +40,7 @@ import { ACTION_ICONS } from "../../../config/actionIcons";
 const ResetIcon = ACTION_ICONS.reset;
 import { useActionBarPlacement } from "./useActionBarPlacement";
 import "./actionBar.css";
+import { iconSmall } from "../../../../utils/ui/uiConstants";
 
 const ICON_SIZE = 16;
 const MENU_ICON_SIZE = 14;
@@ -143,7 +144,7 @@ const AlignPopover = memo(function AlignPopover({
         preventFocusOnPress
       >
         <ItemIcon item={item} />
-        <ChevronDown size={12} aria-hidden="true" />
+        <ChevronDown size={iconSmall.size} aria-hidden="true" />
       </ActionButton>
       <Popover
         placement="top"

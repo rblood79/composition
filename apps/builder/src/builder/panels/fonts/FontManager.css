@@ -231,7 +231,7 @@
     flex: 1;
     margin: 0;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--fg);
   }
 

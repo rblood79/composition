@@ -25,7 +25,7 @@ export function FontManagerBody() {
 
       {faceCount === 0 ? (
         <EmptyState
-          icon={<Type size={32} />}
+          icon={<Type />}
           message={t("fonts.emptyMessage")}
           description={t("fonts.emptyDescription")}
         />

@@ -171,7 +171,7 @@ export function CatalogPropertiesBody({
   if (!first || !contract.type)
     return (
       <EmptyState
-        icon={<Settings2 size={32} />}
+        icon={<Settings2 />}
         message={t("propertiesPanel.selectElement")}
       />
     );
@@ -181,7 +181,7 @@ export function CatalogPropertiesBody({
       : subpartOwner;
     const notice = (
       <EmptyState
-        icon={<Settings2 size={32} />}
+        icon={<Settings2 />}
         message={t("propertiesPanel.delegatedSubpartMessage")}
         description={t(
           styleOwner

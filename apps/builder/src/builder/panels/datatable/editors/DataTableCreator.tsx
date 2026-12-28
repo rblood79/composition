@@ -117,6 +117,7 @@ import { ToggleButton } from "react-aria-components/ToggleButton";
 import { Input } from "react-aria-components/Input";
 import { TextArea } from "react-aria-components/TextArea";
 import "./DataTableCreator.css";
+import { iconEditProps, iconProps } from "../../../../utils/ui/uiConstants";
 
 // ============================================
 // Icon Mapping
@@ -771,7 +772,7 @@ export function DataTableCreator({
                     className="creator-method"
                     data-method={entry.id}
                   >
-                    <entry.icon size={16} />
+                    <entry.icon size={iconProps.size} />
                     <span title={label}>{label}</span>
                   </Radio>
                 );
@@ -946,7 +947,7 @@ export function DataTableCreator({
                   aria-label={localize("clearFile", "Remove file")}
                   onPress={() => setFileRows(null)}
                 >
-                  <X size={14} />
+                  <X size={iconEditProps.size} />
                 </Button>
               </div>
             ) : null}

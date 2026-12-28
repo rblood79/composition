@@ -20,6 +20,7 @@ import { withoutComponentPages } from "../../../../../packages/shared/src/catalo
 import type { CatalogDocument } from "../../../../../packages/shared/src/catalog/document/types";
 import { openCatalogPublish } from "./openCatalogPublish";
 import { catalogUnsetTargetRuleCount } from "../catalogRuntime/targetRef";
+import { TOAST_REASON_MS } from "../components/feedback/toastDurations";
 import {
   DIRECTORY_LINK_EVENT,
   DOCUMENT_PERSISTED_EVENT,
@@ -116,7 +117,7 @@ export function useCatalogProjectFiles(options: {
         t("header.exportProjectFailed", {
           message: error instanceof Error ? error.message : String(error),
         }),
-        8000,
+        TOAST_REASON_MS,
       ),
     [t, toast],
   );
@@ -232,7 +233,7 @@ export function useCatalogProjectFiles(options: {
           toast(
             "warning",
             t("header.importFontsSkipped", { count: skipped }),
-            8000,
+            TOAST_REASON_MS,
           );
       }
       reopen(result.pageId);
@@ -253,7 +254,7 @@ export function useCatalogProjectFiles(options: {
           : t("header.importProjectFailed", {
               message: error instanceof Error ? error.message : String(error),
             }),
-        8000,
+        TOAST_REASON_MS,
       ),
     [t, toast],
   );
@@ -269,7 +270,11 @@ export function useCatalogProjectFiles(options: {
         if (await projectFile.isProjectZipFile(file)) {
           const read = await projectFile.readProjectV2Zip(file);
           if (read.recovered)
-            toast("warning", t("header.importRecoveredGeneration"), 8000);
+            toast(
+              "warning",
+              t("header.importRecoveredGeneration"),
+              TOAST_REASON_MS,
+            );
           await applyContent(read.data as ProjectContentV2);
           return;
         }

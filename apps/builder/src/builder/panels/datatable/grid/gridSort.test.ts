@@ -33,4 +33,12 @@ describe("sortGridItems", () => {
     ]);
     expect(order(rows)).toEqual([0, 1, 2, 3]);
   });
+
+  it("글자 열의 순서는 앱 언어를 따른다 — 한국어는 한글이 먼저, 영어는 로마자가 먼저", () => {
+    const rows = items(["Bravo", "가동", "alpha", "나중"]);
+    const by = (locale: string) =>
+      order(sortGridItems(rows, field("string"), "ascending", locale));
+    expect(by("ko-KR")).toEqual([1, 3, 2, 0]);
+    expect(by("en-US")).toEqual([2, 0, 1, 3]);
+  });
 });

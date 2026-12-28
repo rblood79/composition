@@ -136,9 +136,8 @@ import {
   gridTrackList,
   gridTrackListTemplate,
 } from "../panels/styles/utils/gridTracks";
+import { DRAG_START_PX } from "../utils/dragStart";
 
-/** Screen px a press must travel before it becomes a drag (the old Builder's threshold). */
-export const CATALOG_DRAG_THRESHOLD_PX = 3;
 /** The page grid's synthetic root: a record under it is a page root (the page body). */
 const PAGE_GRID = "catalog:root";
 const STRUCTURAL = containerTypeSet("structural", { lowercase: true });
@@ -887,10 +886,7 @@ export class CatalogCanvasGestures {
     if (!gesture) return false;
     let dx = x - gesture.startX;
     let dy = y - gesture.startY;
-    if (
-      !gesture.active &&
-      Math.hypot(dx, dy) * zoom < CATALOG_DRAG_THRESHOLD_PX
-    )
+    if (!gesture.active && Math.hypot(dx, dy) * zoom < DRAG_START_PX)
       return false;
     gesture.active = true;
     if (gesture.kind === "spacing") {

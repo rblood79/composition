@@ -11,6 +11,7 @@ import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import postcss, { type Rule } from "postcss";
 import { describe, expect, it } from "vitest";
+import { PANEL_MIN_WIDTH } from "../../layout/panelWidth";
 import { cssOfHtmlEntry, REPO } from "./cssEntryGraph";
 
 const BUILDER = join(REPO, "apps/builder/src/builder");
@@ -191,5 +192,48 @@ describe("빌더 CSS 의 색은 시맨틱 토큰이다", () => {
       "currentColor",
       "currentColor",
     ]);
+  });
+});
+
+describe("빌더 CSS 의 글자 굵기 · 여백은 토큰이다", () => {
+  it("font-weight 에 숫자가 없다", () => {
+    expect(
+      CSS.flatMap((file) =>
+        declarations(file)
+          .filter((d) => d.prop === "font-weight" && /^\d/.test(d.value))
+          .map((d) => `${at(file, d.line)} ${d.value}`),
+      ),
+    ).toEqual([]);
+  });
+
+  // 단에 없는 값 (6 · 10 …) 과 단이 섞인 줄은 그대로 둔다 — 값이 바뀌므로 디자인 결정이다.
+  it("모든 값이 여백 단과 같은 padding · margin · gap 은 --spacing-* 로 쓴다", () => {
+    /** 캔버스 위 표시 — Skia · JS 기하와 짝인 px. */
+    const OVER_CANVAS =
+      /(SpacingInlineInput|CatalogGridTrackLayer|PageHeaderLayer|CatalogTargetPickOverlay)\.css$/;
+    const SPACE = /^(?:padding|margin)(?:-[a-z]+){0,2}$|^(?:row-|column-)?gap$/;
+    const STEP = new Set(["2px", "4px", "8px", "12px", "16px", "24px", "40px"]);
+    const hits = CSS.filter((file) => !OVER_CANVAS.test(file)).flatMap((file) =>
+      declarations(file)
+        .filter((d) => {
+          if (!SPACE.test(d.prop) || /calc|\(.*\dpx/.test(d.value))
+            return false;
+          const px = d.value.split(/\s+/).filter((v) => /^[1-9]\d*px$/.test(v));
+          return px.length > 0 && px.every((v) => STEP.has(v));
+        })
+        .map((d) => `${at(file, d.line)} ${d.prop}: ${d.value}`),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it("패널 팝오버 폭은 패널의 최소 폭이다 (TS · CSS 두 자리)", () => {
+    const theme = join(
+      REPO,
+      "packages/shared/src/components/styles/theme/builder-system.css",
+    );
+    expect(
+      declarations(theme).find((d) => d.prop === "--field-popover-width")
+        ?.value,
+    ).toBe(`${PANEL_MIN_WIDTH}px`);
   });
 });

@@ -22,7 +22,7 @@ export function CatalogChartAuthoringNotices({
 }: {
   identity: string;
 }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const workspace = useCatalogWorkspace();
   const notices = useCatalogStepReading(workspace, () =>
     chartAuthoringNotices(workspace, identity),
@@ -46,7 +46,7 @@ export function CatalogChartAuthoringNotices({
             notices.rows === "incomplete"
               ? t("chartNotice.rowsIncomplete")
               : t("chartNotice.rowsRefused", {
-                  cap: VIEW_LOCAL_LOAD_CAP.toLocaleString(),
+                  cap: formatNumber(VIEW_LOCAL_LOAD_CAP),
                 }),
           ] as [string, string],
         ]

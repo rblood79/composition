@@ -63,7 +63,7 @@
             display: grid;
             grid-template-columns: repeat(3, var(--spacing-xl));
             grid-template-rows: repeat(3, var(--spacing-xl));
-            gap: 4px;
+            gap: var(--spacing-xs);
             justify-items: center;
             border-radius: var(--radius-md);
             padding: var(--spacing-2xs);
@@ -392,7 +392,7 @@
       .position-mode .react-aria-ToggleButtonGroup .react-aria-ToggleButton {
         flex: 1 1 auto;
         min-width: 0;
-        padding-inline: 2px;
+        padding-inline: var(--spacing-2xs);
         font-size: var(--text-2xs, 10px);
       }
 

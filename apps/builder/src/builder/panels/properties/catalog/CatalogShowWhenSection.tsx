@@ -27,6 +27,7 @@ import {
   type ShowWhenConditionView,
 } from "./showWhenView";
 import { Button } from "react-aria-components/Button";
+import { iconEditProps, iconSmall } from "../../../../utils/ui/uiConstants";
 
 const AddIcon = ACTION_ICONS.add;
 const MAX_CONDITIONS = 3;
@@ -149,7 +150,7 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
                     write(view.conditions.filter((_, at) => at !== index))
                   }
                 >
-                  <Minus size={12} />
+                  <Minus size={iconSmall.size} />
                 </Button>
               </div>
             </div>
@@ -239,7 +240,7 @@ export const CatalogShowWhenSection = memo(function CatalogShowWhenSection({
             ])
           }
         >
-          <AddIcon size={14} />
+          <AddIcon size={iconEditProps.size} />
           <span>{textLabel("Add condition")}</span>
         </Button>
       )}

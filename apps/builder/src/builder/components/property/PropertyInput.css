@@ -11,8 +11,8 @@
     right: 0;
     top: 100%;
     z-index: 20;
-    margin: 2px 0 0;
-    padding: 4px;
+    margin: var(--spacing-2xs) 0 0;
+    padding: var(--spacing-xs);
     list-style: none;
     max-height: 160px;
     overflow-y: auto;
@@ -23,9 +23,9 @@
   }
 
   .property-input-suggest-item {
-    padding: 4px 12px;
+    padding: var(--spacing-xs) var(--spacing-md);
     border-radius: var(--radius-md);
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     font-family: var(--font-mono);
     font-size: 11px;
     cursor: pointer;

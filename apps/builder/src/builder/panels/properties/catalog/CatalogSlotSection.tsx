@@ -36,7 +36,7 @@ import { ActionTooltipTrigger, SwatchIconButton } from "../../../components/ui";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import type { CatalogSwapCandidate } from "../../../catalogRuntime/swapInstance";
-import { iconProps } from "../../../../utils/ui/uiConstants";
+import { iconProps, iconSmall } from "../../../../utils/ui/uiConstants";
 import { CatalogComponentPicker } from "./CatalogSwapPicker";
 import "./CatalogSlotSection.css";
 import { SelectChevron } from "../../../components/property/PanelSelect";
@@ -396,7 +396,7 @@ export const CatalogSlotSection = memo(function CatalogSlotSection({
                         )
                       }
                     >
-                      <Minus size={12} />
+                      <Minus size={iconSmall.size} />
                     </RACButton>
                   </div>
                 </div>

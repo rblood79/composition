@@ -26,6 +26,7 @@ import {
   parseTokenNumber,
   type DesignSystemTokenPath,
 } from "../../catalogRuntime/storedDesignSystems";
+import { iconSmall } from "../../../utils/ui/uiConstants";
 
 const GROUP_LABEL: Record<string, string> = {
   radius: "Radius",
@@ -165,7 +166,7 @@ const SetRow = memo(function SetRow({
               }) ?? `Duplicate design system: ${view.name}`
             }
           >
-            <ACTION_ICONS.duplicate size={12} />
+            <ACTION_ICONS.duplicate size={iconSmall.size} />
           </Button>
           <Button
             className="list-row__action"
@@ -176,7 +177,7 @@ const SetRow = memo(function SetRow({
               `Edit design system: ${view.name}`
             }
           >
-            <Pencil size={12} />
+            <Pencil size={iconSmall.size} />
           </Button>
           <Button
             className="list-row__action"
@@ -187,7 +188,7 @@ const SetRow = memo(function SetRow({
               }) ?? `Delete design system: ${view.name}`
             }
           >
-            <Minus size={12} />
+            <Minus size={iconSmall.size} />
           </Button>
         </div>
       </div>

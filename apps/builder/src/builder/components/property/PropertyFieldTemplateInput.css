@@ -80,6 +80,6 @@
   }
 
   .react-aria-Menu.field-picker-menu .react-aria-MenuItem {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
 }

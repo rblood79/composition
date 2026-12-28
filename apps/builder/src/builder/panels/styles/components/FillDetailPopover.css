@@ -11,8 +11,8 @@
   .fill-detail-popover {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 8px;
+    gap: var(--spacing-sm);
+    padding: var(--spacing-sm);
   }
 
   .fill-detail-popover__divider {

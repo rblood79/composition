@@ -9,6 +9,7 @@ import {
   SearchablePickerSection,
 } from "../../../components/property/SearchablePicker";
 import "./CatalogTargetPicker.css";
+import { iconEditProps, iconSmall } from "../../../../utils/ui/uiConstants";
 
 /** ADR-283 G2 — past this many candidates the list draws only the rows in view (RAC Virtualizer). */
 export const TARGET_PICKER_VIRTUALIZE_AT = 50;
@@ -151,7 +152,7 @@ export const CatalogTargetPicker = memo(function CatalogTargetPicker({
               >
                 {value ?? t("interactions.targetUnset")}
               </span>
-              <ChevronDown aria-hidden="true" size={12} />
+              <ChevronDown aria-hidden="true" size={iconSmall.size} />
             </RACButton>
           }
         >
@@ -195,7 +196,7 @@ export const CatalogTargetPicker = memo(function CatalogTargetPicker({
             data-active={aiming || undefined}
             onPress={onAim}
           >
-            <Crosshair aria-hidden="true" size={14} />
+            <Crosshair aria-hidden="true" size={iconEditProps.size} />
           </RACButton>
         )}
       </div>

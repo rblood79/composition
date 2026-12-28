@@ -53,7 +53,7 @@
 
   .schema-table th {
     background: var(--bg-inset);
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--fg);
     white-space: nowrap;
   }

@@ -7,7 +7,7 @@ import type {
   NodeId,
 } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { definitionTypeName } from "../../../../../../../packages/shared/src/catalog/commands/context";
-import { iconProps } from "../../../../utils/ui/uiConstants";
+import { iconProps, iconSmall } from "../../../../utils/ui/uiConstants";
 import { catalogTextKey } from "../../../catalogRuntime/canvasText";
 import {
   catalogPropertyCommands,
@@ -316,7 +316,7 @@ function CatalogPreferredComponents({
                     onChange(preferred.filter((item) => item !== id))
                   }
                 >
-                  <Minus size={12} />
+                  <Minus size={iconSmall.size} />
                 </RACButton>
               </div>
             </div>

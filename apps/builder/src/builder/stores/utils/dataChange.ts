@@ -37,6 +37,7 @@ import {
   fieldMeaningProblem,
   fieldTypeCannotName,
 } from "../../../../../../packages/shared/src/catalog/document/fieldMeaningValues";
+import { DEFAULT_API_TIMEOUT_MS } from "./apiTimeout";
 import type {
   ApiEndpoint,
   DataField,
@@ -710,7 +711,7 @@ function reduceDefineEndpoint(
       ? { uploadDryRun: draft.uploadDryRun }
       : {}),
     executionMode: "client",
-    timeout: 30000,
+    timeout: DEFAULT_API_TIMEOUT_MS,
     retryCount: 0,
     created_at: stamp,
     updated_at: stamp,

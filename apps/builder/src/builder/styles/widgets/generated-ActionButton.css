@@ -34,7 +34,7 @@
     font-size: 14px;
     border-radius: 8px;
     line-height: calc(1.25 / 0.875);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     border-width: 0px;
     min-width: 30px;
     min-height: 30px;
@@ -80,7 +80,7 @@
     font-size: 14px;
     border-radius: 8px;
     line-height: calc(1.25 / 0.875);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     border-width: 0px;
     min-width: 30px;
     min-height: 30px;

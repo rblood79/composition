@@ -47,7 +47,7 @@
     min-width: 0;
   }
   .datatable-check-object {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     overflow-wrap: anywhere;
   }
   .datatable-check-value {

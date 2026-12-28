@@ -53,6 +53,7 @@ import {
   triggerLabel,
 } from "../labels";
 import type { ActionChoice } from "../types";
+import { iconEditProps } from "../../../../utils/ui/uiConstants";
 
 const DeleteIcon = ACTION_ICONS.delete;
 const AddIcon = ACTION_ICONS.add;
@@ -409,7 +410,11 @@ export const CatalogEventRow = memo(function CatalogEventRow({
             }}
             aria-expanded={expanded}
           >
-            {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            {expanded ? (
+              <ChevronDown size={iconEditProps.size} />
+            ) : (
+              <ChevronRight size={iconEditProps.size} />
+            )}
             <span className="interaction-rule-text">
               {more > 0
                 ? t("interactions.summaryMoreDos", { summary, count: more })
@@ -421,7 +426,7 @@ export const CatalogEventRow = memo(function CatalogEventRow({
             onPress={onRemove}
             aria-label={t("interactions.deleteEvent")}
           >
-            <DeleteIcon size={14} />
+            <DeleteIcon size={iconEditProps.size} />
           </Button>
         </div>
       )}
@@ -475,7 +480,7 @@ export const CatalogEventRow = memo(function CatalogEventRow({
                     setDoIndex(Math.max(0, at - 1));
                   }}
                 >
-                  <DeleteIcon size={14} />
+                  <DeleteIcon size={iconEditProps.size} />
                 </Button>
               </div>
             </div>
@@ -703,7 +708,7 @@ export const CatalogEventRow = memo(function CatalogEventRow({
                         }
                       }}
                     >
-                      <AddIcon size={14} />
+                      <AddIcon size={iconEditProps.size} />
                       {t("interactions.addToastActionDo")}
                     </Button>
                   )}
@@ -1022,7 +1027,7 @@ export const CatalogEventRow = memo(function CatalogEventRow({
               setDoIndex(rule.actions.length);
             }}
           >
-            <AddIcon size={14} />
+            <AddIcon size={iconEditProps.size} />
             {t("interactions.addDo")}
           </Button>
         </div>

@@ -53,6 +53,7 @@ import { useSectionCollapse } from "../../../components/panel/useSectionCollapse
 import { Input } from "react-aria-components/Input";
 import "../state/StateSection.css";
 import { isImeComposing } from "@/builder/utils/imeComposition";
+import { iconProps } from "../../../../utils/ui/uiConstants";
 
 const AddIcon = ACTION_ICONS.add;
 const STATE_SECTION_ID = "property-state";
@@ -178,7 +179,7 @@ function StateSourceField({
                 } else inputRef.current?.focus();
               }}
             >
-              <Minus size={16} />
+              <Minus size={iconProps.size} />
             </SwatchIconButton>
           </ActionTooltipTrigger>
         </div>
@@ -514,7 +515,7 @@ export const CatalogStateSection = memo(function CatalogStateSection({
             tooltip={t("propertiesPanel.stateAdd")}
             onPress={add}
           >
-            <AddIcon size={16} />
+            <AddIcon size={iconProps.size} />
           </ActionIconButton>
         }
       >

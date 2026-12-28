@@ -430,12 +430,12 @@ describe("PageHeaderLayer — 헤더 폭 티어 (ADR-226 Decision 2)", () => {
     );
     const base = css.match(/\n\s*\.page-header \{[\s\S]*?\n\s*\}/)?.[0] ?? "";
     expect(base).toContain("font-size: 12px;");
-    expect(base).toContain("font-weight: 600;");
+    expect(base).toContain("font-weight: var(--font-weight-semibold);");
     const input =
       css.match(
         /\.page-header \.page-title-edit-input \{[\s\S]*?\n\s*\}/,
       )?.[0] ?? "";
-    expect(input).toContain("font-weight: 700;");
+    expect(input).toContain("font-weight: var(--font-weight-bold);");
     const compact =
       css.match(/\.page-header\[data-lod="compact"\] \{[\s\S]*?\n\s*\}/)?.[0] ??
       "";

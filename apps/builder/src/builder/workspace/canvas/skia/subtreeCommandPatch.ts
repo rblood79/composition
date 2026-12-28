@@ -17,9 +17,7 @@ import {
   type SubtreeSpan,
 } from "./renderCommands";
 import { invalidateNodePicture } from "./nodePictureCache";
-
-const CMD_ELEMENT_BEGIN = 0;
-const CMD_ELEMENT_END = 4;
+import { CMD_ELEMENT_BEGIN, CMD_ELEMENT_END } from "./renderCommandKinds";
 
 export type SubtreePatchRejectReason =
   | "stale-revision"

@@ -19,11 +19,12 @@ import {
 } from "./renderCommands";
 import { renderCounters } from "./renderCounters";
 import { getSkiaNode } from "./useSkiaNode";
-
-const CMD_ELEMENT_BEGIN = 0;
-const CMD_CHILDREN_BEGIN = 2;
-const CMD_CHILDREN_END = 3;
-const CMD_ELEMENT_END = 4;
+import {
+  CMD_CHILDREN_BEGIN,
+  CMD_CHILDREN_END,
+  CMD_ELEMENT_BEGIN,
+  CMD_ELEMENT_END,
+} from "./renderCommandKinds";
 
 export type SubtreeTranslateRejectReason =
   | "subtree-context"

@@ -6,7 +6,11 @@ import type {
   DefinitionId,
   EditTarget,
 } from "../../../../../../../packages/shared/src/catalog/document/types";
-import { iconProps } from "../../../../utils/ui/uiConstants";
+import {
+  iconProps,
+  iconEditProps,
+  iconSmall,
+} from "../../../../utils/ui/uiConstants";
 import {
   catalogComponentLabel,
   catalogInstancePropertyCandidates,
@@ -111,14 +115,14 @@ export const CatalogInstancePropertiesRows = memo(
                 open={open === row.key}
                 onOpenChange={(next) => setOpen(next ? row.key : undefined)}
               >
-                <ComponentIcon aria-hidden="true" size={14} />
+                <ComponentIcon aria-hidden="true" size={iconEditProps.size} />
                 <span
                   className="component-semantics-identity-name"
                   title={row.label}
                 >
                   {row.label}
                 </span>
-                <ChevronDown aria-hidden="true" size={12} />
+                <ChevronDown aria-hidden="true" size={iconSmall.size} />
               </CatalogComponentPicker>
             </fieldset>
             {!row.isDefault && (

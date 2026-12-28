@@ -83,7 +83,7 @@
       var(--spacing-xl);
     font-size: var(--text-2xs);
     line-height: var(--text-2xs--line-height);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--fg-muted);
   }
 

@@ -12,7 +12,7 @@
   .scrub-input {
     display: flex;
     align-items: center;
-    gap: 2px;
+    gap: var(--spacing-2xs);
     box-sizing: border-box;
     block-size: var(--control-size);
     min-width: 0;

@@ -319,7 +319,7 @@ export function VariableList({ group = "project" }: VariableListProps) {
         {rows.length === 0 ? (
           isProject || legacyEntries.length === 0 ? (
             <EmptyState
-              icon={<Variable size={32} />}
+              icon={<Variable />}
               message={localize(
                 "variableEmpty",
                 "No variables. Add a new variable.",

@@ -26,6 +26,7 @@ import {
 } from "../../../components/property/SearchablePicker";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import "./CatalogSwapPicker.css";
+import { iconEditProps, iconSmall } from "../../../../utils/ui/uiConstants";
 
 const ComponentIcon = ACTION_ICONS.component;
 const GROUPS = ["preferred", "related", "local", "library"] as const;
@@ -159,14 +160,14 @@ export const CatalogSwapPicker = memo(function CatalogSwapPicker({
       open={open}
       onOpenChange={setOpen}
     >
-      <ComponentIcon aria-hidden="true" size={14} />
+      <ComponentIcon aria-hidden="true" size={iconEditProps.size} />
       <span className="component-semantics-identity-name" title={name}>
         {name}
       </span>
       <span className="component-semantics-identity-role">
         {t("properties.instance")}
       </span>
-      <ChevronDown aria-hidden="true" size={12} />
+      <ChevronDown aria-hidden="true" size={iconSmall.size} />
     </CatalogComponentPicker>
   );
 });

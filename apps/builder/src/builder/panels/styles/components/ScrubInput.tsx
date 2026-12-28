@@ -16,6 +16,7 @@ import "./ScrubInput.css";
 import { useStylesHost, useStylesSelectedId } from "../stylesHost";
 import { Input } from "react-aria-components/Input";
 import { isImeComposing } from "@/builder/utils/imeComposition";
+import { DRAG_START_PX } from "@/builder/utils/dragStart";
 
 export interface ScrubInputProps {
   value: number;
@@ -32,9 +33,6 @@ export interface ScrubInputProps {
   label?: string;
   className?: string;
 }
-
-/** 드래그 시작 판정 거리 (px) */
-const DRAG_THRESHOLD = 3;
 
 export const ScrubInput = memo(function ScrubInput({
   value,
@@ -195,7 +193,7 @@ export const ScrubInput = memo(function ScrubInput({
 
         // 아직 threshold 미달이면 pointerLock 시도 안 함
         if (!hasMoved.current) {
-          if (Math.abs(dx) < DRAG_THRESHOLD) return;
+          if (Math.abs(dx) < DRAG_START_PX) return;
           hasMoved.current = true;
           // pointerLock 시도 (지원 시)
           try {

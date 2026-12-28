@@ -24,13 +24,13 @@ export interface EmptyStateProps {
  *
  * @example
  * ```tsx
- * <EmptyState icon={<Settings2 size={32} />} message="요소를 선택하세요" />
+ * <EmptyState icon={<Settings2 />} message="요소를 선택하세요" />
  * ```
  *
  * @example
  * ```tsx
  * <EmptyState
- *   icon={<FileQuestion size={48} />}
+ *   icon={<FileQuestion />}
  *   message="데이터를 찾을 수 없습니다"
  *   description="다른 데이터 소스를 선택해주세요"
  * />

@@ -16,7 +16,7 @@
     align-items: center;
     font-size: 14px;
     border-radius: 0;
-    gap: 8px;
+    gap: var(--spacing-sm);
   }
 
   .react-aria-ToggleButtonGroup:where(
@@ -32,7 +32,7 @@
     ) {
     font-size: 14px;
     border-radius: 0;
-    gap: 8px;
+    gap: var(--spacing-sm);
   }
 
   .react-aria-ToggleButtonGroup.react-aria-ToggleButtonGroup:where(

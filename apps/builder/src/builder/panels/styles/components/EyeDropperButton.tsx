@@ -14,6 +14,7 @@ import { memo, useCallback, useState } from "react";
 import { Pipette } from "lucide-react";
 
 import "./EyeDropperButton.css";
+import { iconEditProps } from "../../../../utils/ui/uiConstants";
 
 /** EyeDropper API 브라우저 타입 */
 interface EyeDropperAPI {
@@ -66,7 +67,7 @@ export const EyeDropperButton = memo(function EyeDropperButton({
         aria-label={textLabel("Pick color from screen")}
         data-picking={picking || undefined}
       >
-        <Pipette size={14} strokeWidth={1} />
+        <Pipette size={iconEditProps.size} strokeWidth={1} />
       </Button>
     </ActionTooltipTrigger>
   );

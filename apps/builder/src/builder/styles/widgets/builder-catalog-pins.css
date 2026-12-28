@@ -38,8 +38,8 @@
     [data-document="builder"] *
   ) {
     min-height: auto;
-    padding-top: 4px;
-    padding-bottom: 4px;
+    padding-top: var(--spacing-xs);
+    padding-bottom: var(--spacing-xs);
   }
 
   .react-aria-ComboBox:where(
@@ -64,7 +64,7 @@
     .react-aria-ToggleButton
     > span {
     transition: scale 200ms;
-    gap: 8px;
+    gap: var(--spacing-sm);
   }
 
   .react-aria-ToggleButtonGroup[data-indicator="true"]:where(
@@ -84,16 +84,16 @@
       [data-document="builder"],
       [data-document="builder"] *
     ) {
-    padding-top: 4px;
-    padding-bottom: 4px;
+    padding-top: var(--spacing-xs);
+    padding-bottom: var(--spacing-xs);
   }
 
   .react-aria-ToggleButton[data-size="S"]:where(
       [data-document="builder"],
       [data-document="builder"] *
     ) {
-    padding-top: 2px;
-    padding-bottom: 2px;
+    padding-top: var(--spacing-2xs);
+    padding-bottom: var(--spacing-2xs);
   }
 
   .react-aria-ToggleButtonGroup:where(
@@ -112,7 +112,7 @@
       [data-document="builder"],
       [data-document="builder"] *
     ) {
-    gap: 8px;
+    gap: var(--spacing-sm);
   }
 
   .react-aria-ToggleButtonGroup:where(

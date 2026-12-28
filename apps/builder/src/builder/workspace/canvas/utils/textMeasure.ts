@@ -72,6 +72,7 @@ import {
   collapsesSegmentBreaks,
 } from "./textWhiteSpace";
 import { setSpecWrappedTextHeightMeasurer } from "@composition/rendering";
+import { GENERIC_FONT_FAMILIES } from "../../../../../../../packages/shared/src/catalog/runtime/fontDefaults";
 import { applyFontVariantCaps } from "./smallCapsSynthesis";
 import { applyCanvasTextLocale as applyMeasureLocale } from "./canvasTextLocale";
 
@@ -495,18 +496,8 @@ const _fontBoxCache = new Map<
   { ascent: number; descent: number; xHeight: number }
 >();
 
-const GENERIC_FAMILIES = new Set([
-  "serif",
-  "sans-serif",
-  "monospace",
-  "cursive",
-  "fantasy",
-  "system-ui",
-  "ui-sans-serif",
-  "ui-serif",
-  "ui-monospace",
-  "-apple-system",
-]);
+/** The CSS generics, and the one named face browsers take without quotes. */
+const GENERIC_FAMILIES = new Set([...GENERIC_FONT_FAMILIES, "-apple-system"]);
 
 /** A CSS `font-family` list of the families (named families quoted, generic keywords bare). */
 export function cssFontFamilyList(families: readonly string[]): string {

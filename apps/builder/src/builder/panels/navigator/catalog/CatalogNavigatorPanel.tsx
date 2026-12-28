@@ -235,7 +235,7 @@ function NavigatorSections({
             title={t("navigator.layers")}
           >
             <EmptyState
-              icon={<Box size={32} />}
+              icon={<Box />}
               message={t(
                 tab === "pages"
                   ? "navigator.selectPage"

@@ -8,13 +8,13 @@
   .mesh-gradient-editor {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--spacing-sm);
   }
 
   .mesh-gradient-editor__grid-controls {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 4px 8px;
+    gap: var(--spacing-xs) var(--spacing-sm);
     align-items: center;
   }
 
@@ -26,7 +26,7 @@
 
   .mesh-gradient-editor__grid-row {
     display: flex;
-    gap: 4px;
+    gap: var(--spacing-xs);
     align-items: center;
   }
 
@@ -44,7 +44,7 @@
   .mesh-gradient-editor__point-grid {
     display: grid;
     gap: 3px;
-    padding: 4px;
+    padding: var(--spacing-xs);
     background: var(--bg-overlay);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -56,7 +56,9 @@
     border: 2px solid transparent;
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: border-color 0.1s, transform 0.1s;
+    transition:
+      border-color 0.1s,
+      transform 0.1s;
 
     &:hover {
       transform: scale(1.1);

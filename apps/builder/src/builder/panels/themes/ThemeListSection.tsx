@@ -13,7 +13,7 @@ import { ACTION_ICONS } from "../../config/actionIcons";
 import type { ThemesCollection } from "@composition/shared";
 import { getActiveTheme } from "@composition/shared";
 import { useI18n } from "../../../i18n";
-import { iconProps } from "../../../utils/ui/uiConstants";
+import { iconProps, iconSmall } from "../../../utils/ui/uiConstants";
 import { ActionIconButton } from "../../components/ui/ActionIconButton";
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { Section as PropertySection } from "../../components/panel/Section";
@@ -99,7 +99,7 @@ const ThemeRow = memo(function ThemeRow({
             isSelected={isActive}
             data-selected={isActive || undefined}
           >
-            {isActive ? <Check size={12} strokeWidth={1} /> : null}
+            {isActive ? <Check size={iconSmall.size} strokeWidth={1} /> : null}
           </ToggleButton>
           <span className="list-row__label theme-row-name">{theme.name}</span>
           <span className="list-row__meta theme-row-meta">
@@ -112,7 +112,7 @@ const ThemeRow = memo(function ThemeRow({
             onPress={duplicate}
             aria-label={`${t("themes.duplicate")}: ${theme.name}`}
           >
-            <ACTION_ICONS.duplicate size={12} />
+            <ACTION_ICONS.duplicate size={iconSmall.size} />
           </Button>
           <Button
             className="list-row__action theme-row-rename"
@@ -120,7 +120,7 @@ const ThemeRow = memo(function ThemeRow({
             aria-expanded={editing}
             aria-label={`${t("themes.rename")}: ${theme.name}`}
           >
-            <Pencil size={12} />
+            <Pencil size={iconSmall.size} />
           </Button>
           <DisabledReason reason={isLast ? t("themes.deleteLast") : undefined}>
             <Button
@@ -129,7 +129,7 @@ const ThemeRow = memo(function ThemeRow({
               isDisabled={isLast}
               aria-label={`${t("themes.delete")}: ${theme.name}`}
             >
-              <Minus size={12} />
+              <Minus size={iconSmall.size} />
             </Button>
           </DisabledReason>
         </div>

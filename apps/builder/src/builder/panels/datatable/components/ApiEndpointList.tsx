@@ -109,7 +109,7 @@ export function ApiEndpointList({ projectId }: ApiEndpointListProps) {
     >
       {apiEndpoints.length === 0 ? (
         <EmptyState
-          icon={<Globe size={32} />}
+          icon={<Globe />}
           message={localize("apiEmpty", "No API endpoints. Add a new API.")}
         />
       ) : (

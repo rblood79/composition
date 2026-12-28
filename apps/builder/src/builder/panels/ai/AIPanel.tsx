@@ -26,7 +26,11 @@ import type { KeyboardEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { CompilerProposal } from "../../../services/ai/compiler/contracts";
 import type { ChatMessage as ChatMessageType } from "../../../types/integrations/chat.types";
-import { iconProps } from "../../../utils/ui/uiConstants";
+import {
+  iconProps,
+  iconEditProps,
+  iconSmall,
+} from "../../../utils/ui/uiConstants";
 import { PanelContents } from "../../components/panel/PanelContents";
 import { PanelHeader } from "../../components/panel/PanelHeader";
 import { ActionIconButton } from "../../components/ui/ActionIconButton";
@@ -74,7 +78,11 @@ function ChatMessage({ message }: ChatMessageProps) {
   return (
     <div className="ai-message" data-role={role} data-status={status}>
       <div className="ai-message-avatar" aria-hidden="true">
-        {role === "user" ? <UserRound size={14} /> : <Bot size={14} />}
+        {role === "user" ? (
+          <UserRound size={iconEditProps.size} />
+        ) : (
+          <Bot size={iconEditProps.size} />
+        )}
       </div>
 
       <div className="ai-message-content">
@@ -361,7 +369,7 @@ function AIPanelContent() {
                 aria-label={t("ai.agentStop")}
                 tooltip={t("ai.agentStop")}
               >
-                <Square size={12} />
+                <Square size={iconSmall.size} />
               </ActionIconButton>
             )}
             {isAgentRunning && (

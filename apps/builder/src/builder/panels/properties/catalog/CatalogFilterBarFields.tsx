@@ -49,6 +49,7 @@ import { PropertyInput } from "../../../components/property/PropertyInput";
 import { PropertyRowMenu } from "../../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../../components/property/PropertySelect";
 import "../generic/ValidationRulesField.css";
+import { iconEditProps } from "../../../../utils/ui/uiConstants";
 
 const AddIcon = ACTION_ICONS.add;
 
@@ -289,7 +290,7 @@ function TreeEditor({
         isDisabled={!fields.length}
         onPress={add}
       >
-        <AddIcon size={14} aria-hidden />
+        <AddIcon size={iconEditProps.size} aria-hidden />
         {t("filterBar.addCondition")}
       </Button>
     </div>
@@ -435,7 +436,7 @@ function FilterPresetsField({
           isDisabled={!bar?.fields.length}
           onPress={add}
         >
-          <AddIcon size={14} aria-hidden />
+          <AddIcon size={iconEditProps.size} aria-hidden />
           {t("filterBar.addPreset")}
         </Button>
       </div>

@@ -9,6 +9,7 @@ import {
   CatalogItemInsertSnapshotProvider,
   useCatalogItemInsertSnapshot,
 } from "./catalogItemInsertSnapshot";
+import { iconSmall } from "../../../../utils/ui/uiConstants";
 
 const AddIcon = ACTION_ICONS.add;
 
@@ -114,7 +115,7 @@ function CatalogItemInsertContent({
                 className="list-row__action frame-slot-insert"
                 onPress={() => run(choice.build())}
               >
-                <AddIcon aria-hidden="true" size={12} />
+                <AddIcon aria-hidden="true" size={iconSmall.size} />
               </Button>
             </div>
           </div>

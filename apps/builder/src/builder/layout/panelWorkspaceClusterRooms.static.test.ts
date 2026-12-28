@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { PANEL_MIN_WIDTH } from "./panelWidth";
 import { REGISTERED_PANEL_SIZES } from "./panelWorkspaceClusterRooms.testFixtures";
 import { PANEL_WORKSPACE_GAP } from "./panelWorkspaceLayoutV2";
 
@@ -31,7 +32,11 @@ describe("ADR-354 — 등록 패널 크기 fixture", () => {
       const sizes: Record<string, unknown> = { id: match[1] };
       for (const field of FIELDS) {
         const value = new RegExp(`\\n {4}${field}: ([^,\\n]+),`).exec(block);
-        if (value) sizes[field] = JSON.parse(value[1]!);
+        if (!value) continue;
+        sizes[field] =
+          value[1] === "PANEL_MIN_WIDTH"
+            ? PANEL_MIN_WIDTH
+            : JSON.parse(value[1]!);
       }
       return sizes;
     },

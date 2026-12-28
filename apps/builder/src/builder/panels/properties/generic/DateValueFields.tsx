@@ -12,6 +12,7 @@ import { useI18n } from "../../../../i18n";
 import { isDateValueText } from "../../../../../../../packages/shared/src/state/dateValue";
 import { catalogDateRangeFits } from "../../../../../../../packages/shared/src/catalog/document/dateRangeValue";
 import "./DateValueFields.css";
+import { iconEditProps } from "../../../../utils/ui/uiConstants";
 
 /**
  * ADR-309 Decision 5 — the date family's fields (Value · Min · Max · Placeholder), all one input:
@@ -244,7 +245,7 @@ export function DateListField({
             aria-label={t("propertiesPanel.dateRemove")}
             onPress={() => write(dates.filter((_, at) => at !== index))}
           >
-            <DeleteIcon size={14} aria-hidden="true" />
+            <DeleteIcon size={iconEditProps.size} aria-hidden="true" />
           </Button>
         </div>
       ))}
@@ -267,7 +268,7 @@ export function DateListField({
           data-variant="add"
           onPress={() => setAdding(true)}
         >
-          <AddIcon size={14} aria-hidden="true" />
+          <AddIcon size={iconEditProps.size} aria-hidden="true" />
           {t("propertiesPanel.dateAdd")}
         </Button>
       )}

@@ -168,21 +168,21 @@
   }
 
   .schema-field-name {
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     color: var(--fg);
     font-family: var(--font-mono);
   }
 
   .schema-field-required {
     color: var(--negative);
-    margin-left: 2px;
+    margin-left: var(--spacing-2xs);
   }
 
   .schema-field-type {
     color: var(--fg-muted);
     font-family: var(--font-mono);
     font-size: 10px;
-    padding: 2px 4px;
+    padding: var(--spacing-2xs) var(--spacing-xs);
     background: var(--bg-muted);
     border-radius: var(--radius-xs);
     text-align: center;

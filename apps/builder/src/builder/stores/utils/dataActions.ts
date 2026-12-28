@@ -41,6 +41,7 @@ import {
   tusResumableVersion,
 } from "./uploadEndpointProbe";
 import { getDB } from "../../../lib/db";
+import { DEFAULT_API_TIMEOUT_MS } from "./apiTimeout";
 import type {
   DataTable,
   DataTableCreate,
@@ -417,7 +418,7 @@ export const createCreateApiEndpointAction =
         ...(targetCollectionId ? { targetCollectionId } : {}),
         executionMode: data.executionMode || "client",
         ...(data.serverConfig ? { serverConfig: data.serverConfig } : {}),
-        timeout: data.timeout || 30000,
+        timeout: data.timeout || DEFAULT_API_TIMEOUT_MS,
         retryCount: data.retryCount || 0,
       };
       commitDataDefinitions({
@@ -728,7 +729,7 @@ export const createExecuteApiEndpointAction =
       const controller = new AbortController();
       const timeoutId = setTimeout(
         () => controller.abort(),
-        endpoint.timeout || 30000,
+        endpoint.timeout || DEFAULT_API_TIMEOUT_MS,
       );
 
       // Fetch 요청

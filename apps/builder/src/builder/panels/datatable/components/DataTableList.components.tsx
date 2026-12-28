@@ -161,7 +161,7 @@ export function DataTableList({
       )}
       {collections.length === 0 ? (
         <EmptyState
-          icon={<Table2 size={32} />}
+          icon={<Table2 />}
           message={localize("tableEmpty", "No tables. Add a new table.")}
         />
       ) : (

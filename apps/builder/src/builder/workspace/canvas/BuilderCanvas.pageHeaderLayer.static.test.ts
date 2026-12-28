@@ -22,7 +22,7 @@ describe("BuilderCanvas — 페이지 헤더 DOM 층 배선", () => {
       /\.page-header \.page-title-edit-input\s*\{[\s\S]*?\n\}/,
     );
     expect(editor).not.toBeNull();
-    expect(editor?.[0]).toContain("font-weight: 700;");
+    expect(editor?.[0]).toContain("font-weight: var(--font-weight-bold);");
     expect(editor?.[0]).toContain("padding: 0;");
     expect(editor?.[0]).toContain("appearance: none;");
     expect(workspaceCss).not.toContain(".page-title-edit-input");

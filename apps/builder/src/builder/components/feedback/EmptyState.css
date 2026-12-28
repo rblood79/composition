@@ -30,7 +30,7 @@
     color: color-mix(in srgb, var(--fg-disabled) 70%, transparent);
   }
 
-  /* 아이콘 28 (호출부가 32/48 을 넘겨도 한 크기) · 글자 12/18 — 패널 본문 램프 (14 는
+  /* 아이콘 28 (크기는 여기서만 정한다) · 글자 12/18 — 패널 본문 램프 (14 는
      다이얼로그 제목뿐) */
   .builder-empty-state-icon svg {
     inline-size: var(--control-size);

@@ -8,6 +8,7 @@ import {
 import type { CatalogCanvasTargetPick } from "../../../catalogRuntime/targetPick";
 import { formatShortcut } from "../../../hooks/useKeyboardShortcutsRegistry";
 import "./CatalogTargetPickOverlay.css";
+import { iconEditProps } from "../../../../utils/ui/uiConstants";
 
 /** The tag the pointer carries while picking a rule's target (screen px in the canvas box). */
 export interface CatalogTargetPickTag {
@@ -65,7 +66,7 @@ export function CatalogTargetPickOverlay() {
   return (
     <>
       <div className="catalog-target-pick-banner" role="status">
-        <Crosshair aria-hidden="true" size={14} />
+        <Crosshair aria-hidden="true" size={iconEditProps.size} />
         {t("interactions.targetPickBanner")}
         {" · "}
         {t("interactions.targetPickDeep", {

@@ -5,6 +5,7 @@
 import { Square } from "lucide-react";
 import { ActionIconButton } from "../../../components/ui/ActionIconButton";
 import { useI18n } from "@/i18n";
+import { iconSmall } from "../../../../utils/ui/uiConstants";
 
 interface AgentControlsProps {
   currentTurn: number;
@@ -26,7 +27,7 @@ export function AgentControls({ currentTurn, onStop }: AgentControlsProps) {
         aria-label={t("ai.agentStop")}
         tooltip={t("ai.agentStop")}
       >
-        <Square size={12} />
+        <Square size={iconSmall.size} />
       </ActionIconButton>
     </div>
   );

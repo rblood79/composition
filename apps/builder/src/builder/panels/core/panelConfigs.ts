@@ -25,6 +25,7 @@ import { ACTION_ICONS } from "../../config/actionIcons";
 import { CatalogComponentsPanel } from "../components/CatalogComponentsPanel";
 import { AIPanel } from "../ai/lazyAIPanel";
 import { lazyPanel, preloadLazyPanels } from "./lazyPanel";
+import { PANEL_MIN_WIDTH } from "../../layout/panelWidth";
 
 // Editor panels
 import { DesignPanel } from "../design/DesignPanel";
@@ -94,7 +95,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: ListTree,
     component: CatalogNavigatorPanel,
     defaultPosition: "left",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 320,
     description: "페이지, 프레임 및 레이어 구조 탐색",
@@ -106,7 +107,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: ACTION_ICONS.component,
     component: CatalogComponentsPanel,
     defaultPosition: "left",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 520,
     description: "컴포넌트 라이브러리",
@@ -118,7 +119,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: Database,
     component: DataTablePanel,
     defaultPosition: "left",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: "100%",
     // ADR-288 (사용자 2026-10-28 「패널 사이즈를 100% 로」) — 데이터 표면은 이 패널 하나: 첫 열림에
     // 작업 영역 전체 폭 (캔버스를 덮는다 — 폭을 줄이면 나란히). 저장된 폭은 그대로 (R4).
@@ -137,7 +138,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: SwatchBook,
     component: CatalogThemesPanel,
     defaultPosition: "left",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 520,
     description: "Tint 프리셋 및 테마 설정",
@@ -152,9 +153,9 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: Settings,
     component: SettingsPanel,
     defaultPosition: "left",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 1000,
-    defaultWidth: 228,
+    defaultWidth: PANEL_MIN_WIDTH,
     defaultHeight: 500,
     description: "앱 설정 및 환경설정",
     shortcutId: "openSettings",
@@ -170,7 +171,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: Globe,
     component: SitePanel,
     defaultPosition: "left",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: "100%",
     defaultWidth: 280,
     defaultHeight: 560,
@@ -187,7 +188,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: Bot,
     component: AIPanel,
     defaultPosition: "right",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 800,
     defaultWidth: 360,
     defaultHeight: 500,
@@ -208,7 +209,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: PaintRoller,
     component: DesignPanel,
     defaultPosition: "right",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 520,
     description: "요소 속성 · 스타일 편집",
@@ -222,7 +223,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: SquareMousePointer,
     component: CatalogInteractionsPanel,
     defaultPosition: "right",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 800,
     defaultHeight: 520,
     description: "한 줄 규칙으로 요소 동작 정의",
@@ -236,7 +237,7 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     icon: History,
     component: CatalogHistoryPanel,
     defaultPosition: "right",
-    minWidth: 228,
+    minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultWidth: 320,
     defaultHeight: 450,

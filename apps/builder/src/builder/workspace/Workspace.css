@@ -380,7 +380,7 @@
     z-index: 10;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: var(--spacing-md);
     padding: 6px 16px;
     background-color: color-mix(in srgb, var(--fg-emphasis) 75%, transparent);
     backdrop-filter: blur(8px);
@@ -393,13 +393,13 @@
   .workflow-canvas-toggles .react-aria-Checkbox {
     color: var(--fg-on-accent);
     font-size: var(--text-xs);
-    gap: 4px;
+    gap: var(--spacing-xs);
   }
 
   .workflow-toggle-label {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--spacing-xs);
   }
 
   .workflow-toggle-label svg {
@@ -539,7 +539,7 @@
     block-size: var(--control-size);
     padding: 0 var(--spacing-md);
     font-size: var(--text-xs);
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     line-height: 1;
     background-color: var(--accent);
     color: var(--fg-on-accent);

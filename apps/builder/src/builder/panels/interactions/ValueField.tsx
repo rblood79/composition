@@ -44,6 +44,7 @@ import {
 import type { PanelDateEmptyType } from "../../components/property/PanelDatePicker";
 import type { StoredDateFormat } from "../properties/generic/DateValueFields";
 import "./ValueField.css";
+import { iconEditProps } from "../../../utils/ui/uiConstants";
 
 const GROUPS: readonly CatalogValueGroup[] = [
   "event",
@@ -129,7 +130,7 @@ function ValuePicker({
           aria-label={`${label}: ${t("interactions.valuePick")}`}
           isDisabled={!options.length}
         >
-          <Braces aria-hidden="true" size={14} />
+          <Braces aria-hidden="true" size={iconEditProps.size} />
         </RACButton>
       }
     >
@@ -230,7 +231,7 @@ export const ValueField = memo(function ValueField({
             )
           }
         >
-          <X aria-hidden="true" size={14} />
+          <X aria-hidden="true" size={iconEditProps.size} />
         </RACButton>
         {picker}
       </PropertyFieldset>

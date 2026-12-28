@@ -8,7 +8,7 @@
   .gradient-stop-list {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--spacing-xs);
   }
 
   /* 스톱 행 28 = swatch 16 · 위치 scrub (28 상자, 안에 %) · 삭제 28 (hover) */

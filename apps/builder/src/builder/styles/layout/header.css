@@ -164,7 +164,7 @@
   }
 
   .header_contents .project-name {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     color: var(--fg);
   }
 
@@ -308,7 +308,7 @@
     color: var(--fg);
     font-size: var(--text-xs);
     line-height: var(--text-xs--line-height);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     text-align: center;
     cursor: pointer;
     outline: none;

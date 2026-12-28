@@ -33,6 +33,7 @@ import {
   setByokKey,
   setPersistOptIn,
 } from "../../../../services/ai/providers/byokKeyStore";
+import { OLLAMA_BASE_URL } from "../../../../services/ai/providers/ollama";
 import { useI18n } from "@/i18n";
 import {
   PanelSelect,
@@ -148,7 +149,7 @@ export function AgentProfileSettings() {
                 className="ai-profile-input"
                 type="text"
                 value={config.baseUrl}
-                placeholder="http://localhost:11434/v1…"
+                placeholder={`${OLLAMA_BASE_URL}…`}
                 onChange={(e) => update(id, { baseUrl: e.target.value })}
               />
             </label>

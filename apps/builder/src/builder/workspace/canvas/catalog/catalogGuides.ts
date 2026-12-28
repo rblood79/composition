@@ -45,9 +45,7 @@ import {
   renderGuideExtension,
   renderPageGuides,
 } from "../skia/guideRenderer";
-
-/** Click vs drag (screen px) — the old guide drag's threshold. */
-const GUIDE_DRAG_THRESHOLD_PX = 3;
+import { DRAG_START_PX } from "../../../utils/dragStart";
 
 type ScenePoint = { x: number; y: number };
 
@@ -105,8 +103,8 @@ export function bindCatalogGuides(options: {
     let moved = false;
     const passed = (x: number, y: number) =>
       (moved ||=
-        Math.abs(x - clientX) > GUIDE_DRAG_THRESHOLD_PX ||
-        Math.abs(y - clientY) > GUIDE_DRAG_THRESHOLD_PX);
+        Math.abs(x - clientX) > DRAG_START_PX ||
+        Math.abs(y - clientY) > DRAG_START_PX);
     const publishAt = (x: number, y: number) => {
       const drag = getGuideDrag();
       if (!drag) return;

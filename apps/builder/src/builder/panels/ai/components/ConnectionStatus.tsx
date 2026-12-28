@@ -13,7 +13,9 @@ import { getRoutingReport } from "../../../../services/ai/createAgentRunner";
 import { getAgentProfileRegistry } from "../../../../services/ai/providers/agentProfiles";
 import { isClosedNetworkProfile } from "../../../../services/ai/routing/AgentProfileRouter";
 import type { AgentTask } from "../../../../services/ai/routing/AgentProfileRouter";
+import { OLLAMA_BASE_URL } from "../../../../services/ai/providers/ollama";
 import { useI18n } from "@/i18n";
+import { iconEditProps } from "../../../../utils/ui/uiConstants";
 
 /** task → 라벨 **키** (ADR-200 어법). */
 const TASK_LABEL_KEYS: Readonly<Record<AgentTask, string>> = {
@@ -31,12 +33,11 @@ export function ConnectionStatus() {
   if (!report.ready) {
     return (
       <div className="ai-connection ai-connection-empty">
-        <WifiOff size={14} />
+        <WifiOff size={iconEditProps.size} />
         <div>
           <p className="ai-connection-title">{t("ai.profileMissing")}</p>
           <p className="ai-connection-hint">
-            {t("ai.profileMissingHintLead")}{" "}
-            <code>http://localhost:11434/v1</code>
+            {t("ai.profileMissingHintLead")} <code>{OLLAMA_BASE_URL}</code>
             {t("ai.profileMissingHintTail")}
           </p>
         </div>

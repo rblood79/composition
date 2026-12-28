@@ -13,6 +13,7 @@
  * **모델이 비어 있으면 미구성** 으로 판정하고, 비어 있는 채로는 provider 를 만들지 않는다.
  */
 import { AnthropicProvider } from "./AnthropicProvider";
+import { OLLAMA_BASE_URL } from "./ollama";
 import { OpenAICompatibleProvider } from "./OpenAICompatibleProvider";
 import type {
   LLMProvider,
@@ -55,13 +56,10 @@ export type AgentProfilePresetId = "anthropic" | "openai" | "local-ollama";
 const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
 const OPENAI_BASE_URL = "https://api.openai.com/v1";
 /**
- * Ollama 의 OpenAI 호환 endpoint — 전용 어댑터 없이 base URL 로 포섭한다.
- *
- * 프리셋의 빠른 경로 (main · executor · fast) 는 `reasoningEffort: "none"` 으로 thinking 을
+ * 로컬 Ollama (`OLLAMA_BASE_URL`) — 프리셋의 빠른 경로 (main · executor · fast) 는 `reasoningEffort: "none"` 으로 thinking 을
  * 끈다. "버튼 생성해" 한 줄이 prompt 평가 22.5초 + 기본 thinking 약 8초였다 (2026-09-01).
  * planner · verifier 는 모델 기본값을 둔다.
  */
-const OLLAMA_BASE_URL = "http://localhost:11434/v1";
 
 /**
  * 프리셋 3종 (R2 온보딩 완화).

@@ -533,7 +533,7 @@ function CatalogTableTotalsSwitch({ listId }: { listId: NodeId }) {
  * said). The session's own judgment (`catalogTableSliceServable` `loaded`).
  */
 function CatalogTableWholeRowsNotice({ listId }: { listId: NodeId }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const workspace = useCatalogWorkspace();
   const revision = useGraphRevision();
   const table = useBoundTable(listId);
@@ -602,7 +602,7 @@ function CatalogTableWholeRowsNotice({ listId }: { listId: NodeId }) {
   return (
     <p className="datatable-api-hint" role="status">
       {t("dataView.tableWholeRows", {
-        cap: serializer.VIEW_LOCAL_LOAD_CAP.toLocaleString(),
+        cap: formatNumber(serializer.VIEW_LOCAL_LOAD_CAP),
       })}
     </p>
   );
@@ -1929,7 +1929,7 @@ function ConnectionRun({
   connection: CatalogFilterConnection;
   table: DataTable | undefined;
 }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const workspace = useCatalogWorkspace();
   const graph = workspace.runtime.graph;
   const endpoints = useDataStore((state) => state.apiEndpoints);
@@ -1987,7 +1987,7 @@ function ConnectionRun({
             endpoint.method,
             serializer.endpointUrlKeys(endpoint),
           ),
-          cap: serializer.VIEW_LOCAL_LOAD_CAP.toLocaleString(),
+          cap: formatNumber(serializer.VIEW_LOCAL_LOAD_CAP),
         }
       : undefined;
   const request = served?.request;

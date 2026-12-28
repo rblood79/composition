@@ -124,17 +124,14 @@ export const StylesTabBody = memo(function StylesTabBody({
 
   if (!hasSelectedElement) {
     return (
-      <EmptyState
-        icon={<PaintRoller size={32} />}
-        message={t("styles.selectElement")}
-      />
+      <EmptyState icon={<PaintRoller />} message={t("styles.selectElement")} />
     );
   }
 
   if (delegatedSubpart && selectedElement) {
     return (
       <EmptyState
-        icon={<PaintRoller size={32} />}
+        icon={<PaintRoller />}
         message={t("styles.delegatedSubpartMessage")}
         description={t("styles.delegatedSubpartDescription", {
           type: selectedElement.type,
@@ -149,7 +146,7 @@ export const StylesTabBody = memo(function StylesTabBody({
   if (view !== "screen" && selectedElement && elementless) {
     return (
       <EmptyState
-        icon={<PaintRoller size={32} />}
+        icon={<PaintRoller />}
         message={t("styles.elementlessMessage")}
         description={t("styles.elementlessDescription", {
           type: selectedElement.type,

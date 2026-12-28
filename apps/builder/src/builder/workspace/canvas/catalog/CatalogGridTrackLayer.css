@@ -44,7 +44,7 @@
     color: var(--fg-muted);
     font-family: var(--font-sans);
     font-size: 12px;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     font-variant-numeric: tabular-nums;
     line-height: 16px;
     white-space: nowrap;
@@ -107,7 +107,6 @@
       }
     }
 
-
     .grid-track-box {
       left: calc(var(--s) * var(--zoom) * 1px + var(--pan-x));
       width: calc(var(--l) * var(--zoom) * 1px);
@@ -150,7 +149,6 @@
         inset: 3px 0;
       }
     }
-
 
     .grid-track-box {
       top: calc(var(--s) * var(--zoom) * 1px + var(--pan-y));
@@ -210,7 +208,6 @@
     border: 1px solid var(--canvas-selection);
     pointer-events: none;
   }
-
 
   .grid-track-insertion {
     position: absolute;

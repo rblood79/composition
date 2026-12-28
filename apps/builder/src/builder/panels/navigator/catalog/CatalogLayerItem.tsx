@@ -16,6 +16,7 @@ import { ACTION_ICONS } from "../../../config/actionIcons";
 import { ICON_EDIT_PROPS } from "../tree/helpers";
 import { LayerIndent } from "../tree/LayerTree/IndentGuides";
 import { CatalogLayerIcon } from "./CatalogLayerIcon";
+import { iconSmall } from "../../../../utils/ui/uiConstants";
 
 const DeleteIcon = ACTION_ICONS.delete;
 
@@ -126,7 +127,7 @@ function CatalogLayerItemBody({
         {node.repeat && (
           <Repeat
             className="layer-repeat-icon"
-            size={12}
+            size={iconSmall.size}
             strokeWidth={ICON_EDIT_PROPS.stroke}
             aria-label={t("navigator.repeat")}
           />
@@ -136,7 +137,7 @@ function CatalogLayerItemBody({
         {node.columnHidden && (
           <EyeOff
             className="layer-hidden-icon"
-            size={12}
+            size={iconSmall.size}
             strokeWidth={ICON_EDIT_PROPS.stroke}
             role="img"
             aria-label={t("navigator.hiddenColumn")}
@@ -152,7 +153,7 @@ function CatalogLayerItemBody({
         {conflict && (
           <TriangleAlert
             className="layer-repeat-conflict"
-            size={12}
+            size={iconSmall.size}
             strokeWidth={ICON_EDIT_PROPS.stroke}
             role="img"
             aria-label={conflict}

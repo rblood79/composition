@@ -141,7 +141,7 @@ function CatalogHistoryContent() {
         >
           {labels.length === 0 ? (
             <EmptyState
-              icon={<History size={32} />}
+              icon={<History />}
               message={t("history.emptyMessage")}
               description={t("history.emptyDescription")}
             />

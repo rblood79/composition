@@ -188,7 +188,7 @@ export const ComponentList = memo(function ComponentList({
       {/* 검색 결과 없음 — 섹션이 아니라 빈 상태 하나 (다른 패널과 같이 스크롤 영역에 직접) */}
       {categoryKeys.length === 0 && (
         <EmptyState
-          icon={<SearchX size={32} />}
+          icon={<SearchX />}
           message={textLabel("No components found")}
           description={textLabel("Try 'button', 'input', or 'table'")}
         />

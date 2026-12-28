@@ -23,6 +23,7 @@ import {
   forwardPreviewWheel,
   readPreviewWheelMessage,
 } from "../../../../preview/catalog/catalogPreviewWheel";
+import { iconProps } from "../../../../utils/ui/uiConstants";
 
 const PREVIEW_PANE_ID = "workspace-compare-panel-css";
 
@@ -283,7 +284,7 @@ export function CatalogCompareLayout({
           onResizeEnd={handleResizeEnd}
         />
         <span className="workspace-compare-grip" aria-hidden="true">
-          <ArrowLeftRight size={16} />
+          <ArrowLeftRight size={iconProps.size} />
         </span>
       </div>
       <div className="workspace-compare-panel workspace-compare-panel--right">

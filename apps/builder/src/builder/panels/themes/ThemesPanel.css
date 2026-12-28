@@ -103,7 +103,7 @@
   }
 
   .theme-row[data-active] .theme-row-name {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
   }
 
   .theme-token-empty,

@@ -9,7 +9,7 @@
   .image-fill-editor {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--spacing-sm);
   }
 
   .image-fill-editor__preview {
@@ -69,7 +69,7 @@
   .image-fill-editor__url-row {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 8px;
+    gap: var(--spacing-sm);
     align-items: center;
   }
 
@@ -106,17 +106,17 @@
   .image-fill-editor__mode-row {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 8px;
+    gap: var(--spacing-sm);
     align-items: center;
   }
 
   /* Mode seg 28 — ColorInputModeSelector 와 같은 상자 (pad 2, 버튼이 세로를 채움) */
   .image-fill-editor__mode-group {
     display: flex;
-    gap: 2px;
+    gap: var(--spacing-2xs);
     box-sizing: border-box;
     block-size: var(--control-size);
-    padding: 2px;
+    padding: var(--spacing-2xs);
     background: var(--bg-overlay);
     border-radius: var(--radius-sm);
   }

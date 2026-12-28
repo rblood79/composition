@@ -41,6 +41,10 @@ import {
   publishPatchedCommandStreamSnapshot,
   type SubtreeBuildContext,
 } from "../workspace/canvas/skia/renderCommands";
+import {
+  CMD_ELEMENT_BEGIN,
+  CMD_ELEMENT_END,
+} from "../workspace/canvas/skia/renderCommandKinds";
 import { applyCommitSubtreeCommandPatch } from "../workspace/canvas/skia/subtreeCommandPatch";
 import {
   enterDragLayer,
@@ -2732,10 +2736,6 @@ const unionBox = (
     height: Math.max(left.y + left.height, right.y + right.height) - y,
   };
 };
-/** Command kinds the ADR-264 Phase 0 count walks (`renderCommands.ts` CMD_*). */
-const CMD_ELEMENT_BEGIN = 0;
-const CMD_ELEMENT_END = 4;
-
 const sameRect = (left: Rect | undefined, right: Rect | undefined) =>
   !!left &&
   !!right &&

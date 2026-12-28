@@ -18,6 +18,7 @@ import "../editors/styles/propertyEditors.css";
 import "./ItemsManager.css";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { useSelectionState } from "../../../components/property/propertySelection";
+import { iconEditProps, iconSmall } from "../../../../utils/ui/uiConstants";
 /** 여러 화면에 공통으로 나오는 액션의 아이콘 정본 (`config/actionIcons.ts`). */
 const AddIcon = ACTION_ICONS.add;
 
@@ -50,7 +51,11 @@ function ListRow({
           isSelected={expanded}
           onChange={onExpandedChange}
         >
-          {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {expanded ? (
+            <ChevronDown size={iconSmall.size} />
+          ) : (
+            <ChevronRight size={iconSmall.size} />
+          )}
         </AriaToggleButton>
         <span className="list-row__label">{label}</span>
       </div>
@@ -60,7 +65,7 @@ function ListRow({
           aria-label={removeLabel}
           onPress={onRemove}
         >
-          <Minus size={12} />
+          <Minus size={iconSmall.size} />
         </AriaButton>
       </div>
     </div>
@@ -288,7 +293,7 @@ export const ItemsManager = memo(function ItemsManager({
           data-variant="add"
           onPress={handleAdd}
         >
-          <AddIcon size={14} />
+          <AddIcon size={iconEditProps.size} />
           {i18n?.t("itemsManager.addItem", {
             type: localizeSemanticLabel(i18n, itemLabel),
           }) ?? `Add ${itemLabel}`}

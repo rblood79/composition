@@ -39,8 +39,7 @@ import { registerSkiaCacheDestroy } from "./disposable";
 import { WASM_FLAGS } from "../wasm-bindings/featureFlags";
 import { MIN_ZOOM } from "../viewport/zoomLimits";
 import * as spatialIndex from "../wasm-bindings/spatialIndex";
-
-const CMD_ELEMENT_BEGIN = 0;
+import { CMD_ELEMENT_BEGIN } from "./renderCommandKinds";
 
 /** 후보 사각형 = 최소 줌의 culling 넓이 × 이 배수 (가로세로 각각) — 줌 기준점이 화면 가장자리여도 덮는다. */
 const WARMUP_REACH = 2;

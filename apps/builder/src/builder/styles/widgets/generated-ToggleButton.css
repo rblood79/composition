@@ -32,11 +32,11 @@
     font-size: 14px;
     border-radius: 8px;
     line-height: calc(1.25 / 0.875);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     border-width: 0px;
     min-width: 30px;
     min-height: 30px;
-    gap: 8px;
+    gap: var(--spacing-sm);
     --icon-size: 18px;
   }
 
@@ -64,7 +64,7 @@
     font-size: 12px;
     border-radius: 7px;
     line-height: calc(1 / 0.75);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     border-width: 0px;
     min-width: 22px;
     min-height: 22px;
@@ -80,11 +80,11 @@
     font-size: 14px;
     border-radius: 8px;
     line-height: calc(1.25 / 0.875);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     border-width: 0px;
     min-width: 30px;
     min-height: 30px;
-    gap: 8px;
+    gap: var(--spacing-sm);
     --icon-size: 18px;
   }
 

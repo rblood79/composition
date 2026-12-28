@@ -120,7 +120,7 @@
   .box-shadow-editor {
     gap: var(--spacing-sm);
     /* 공용 Popover 는 안쪽 여백이 없다 — 내용이 갖는다 (Fill 팝오버와 같은 8) */
-    padding: 8px;
+    padding: var(--spacing-sm);
   }
 
   /* X · Y / Blur · Spread 2열 */

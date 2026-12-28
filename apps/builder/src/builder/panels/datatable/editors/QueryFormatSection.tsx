@@ -43,6 +43,7 @@ import { catalogBindingViews } from "../../../../../../../packages/shared/src/ca
 import { catalogCollectionId } from "../../../../../../../packages/shared/src/catalog/runtime/dataBinding";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
 import { catalogTargetTypeName } from "../../../catalogRuntime/interactions";
+import { useOptionalI18n } from "../../../../i18n";
 import { useOptionalCatalogWorkspace } from "../../../catalogRuntime/react.runtime";
 import { Section } from "../../../components/panel/Section";
 import { PropertySelect } from "../../../components/property/PropertySelect";
@@ -237,6 +238,7 @@ export function QueryFormatSection({
   save: (patch: Partial<ApiEndpoint>) => Promise<void>;
   dt: DtFn;
 }) {
+  const i18n = useOptionalI18n();
   const workspace = useOptionalCatalogWorkspace();
   const format = useMemo<EndpointQuerySerialization>(
     () => endpoint.querySerialization ?? { kind: "none" },
@@ -317,7 +319,7 @@ export function QueryFormatSection({
       comparison: warning.comparison ?? "",
       field: warning.field ?? "",
       aggregate: warning.aggregate ?? "",
-      cap: VIEW_LOCAL_LOAD_CAP.toLocaleString(),
+      cap: i18n?.formatNumber(VIEW_LOCAL_LOAD_CAP) ?? VIEW_LOCAL_LOAD_CAP,
     });
 
   return (

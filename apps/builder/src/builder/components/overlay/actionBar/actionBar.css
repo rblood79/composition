@@ -62,7 +62,7 @@
   }
 
   .contextual-action-bar-options {
-    padding: 4px;
+    padding: var(--spacing-xs);
     outline: none;
     min-width: 160px;
   }
@@ -70,7 +70,7 @@
   .contextual-action-bar-option {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--spacing-sm);
     padding: 6px 8px;
     border-radius: var(--radius-md);
     color: var(--fg);
@@ -126,19 +126,19 @@
     /* 다중 컨텍스트의 정렬 popover 트리거 — 아이콘 + 캐럿 */
     width: auto;
     padding: 0 6px;
-    gap: 2px;
+    gap: var(--spacing-2xs);
   }
 
   .contextual-action-bar-separator {
     width: 1px;
     height: 18px;
-    margin: 0 2px;
+    margin: 0 var(--spacing-2xs);
     background: var(--border);
   }
 
   /* 정렬 popover — 8 아이콘 4×2 그리드 */
   .contextual-action-bar-align-popover {
-    padding: 4px;
+    padding: var(--spacing-xs);
     z-index: var(--z-overlay);
     outline: none;
   }
@@ -146,7 +146,7 @@
   .contextual-action-bar-align-grid {
     display: grid;
     grid-template-columns: repeat(4, var(--control-size));
-    gap: 2px;
+    gap: var(--spacing-2xs);
     outline: none;
   }
 

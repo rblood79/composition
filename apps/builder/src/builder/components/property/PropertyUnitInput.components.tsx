@@ -54,9 +54,9 @@ import {
 import { useControlPopoverMetrics } from "./useControlPopoverMetrics";
 import { BUILDER_POPUP_LIST_CLASS } from "../../styles/modules/builderPopupList";
 import { isImeComposing } from "@/builder/utils/imeComposition";
+import { DRAG_START_PX } from "@/builder/utils/dragStart";
 
-/** ADR-298 D6 — scrub: px of pointer travel before a drag starts, and per ladder step. */
-const SCRUB_THRESHOLD_PX = 3;
+/** ADR-298 D6 — scrub: px of pointer travel per ladder step. */
 const SCRUB_STRIDE_PX = 8;
 /** A unit row's key in the combined step + unit menu (a preset id never starts with it). */
 const UNIT_KEY = "unit:";
@@ -702,7 +702,7 @@ export const PropertyUnitInputControl = memo(
             const scrub = scrubRef.current;
             if (!scrub) return;
             const dx = event.clientX - scrub.x;
-            if (!scrub.moved && Math.abs(dx) < SCRUB_THRESHOLD_PX) return;
+            if (!scrub.moved && Math.abs(dx) < DRAG_START_PX) return;
             scrub.moved = true;
             let next: string;
             if (scrub.snapSteps && !event.altKey) {

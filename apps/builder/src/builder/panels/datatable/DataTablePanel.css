@@ -57,7 +57,7 @@
   .datatable-panel .panel-contents.datatable-surface {
     display: grid;
     /* 목록 열 = 패널 기본 폭 228 (사용자 G6) — 오른쪽 가장자리의 PanelSplitter 로 조절 */
-    grid-template-columns: var(--datatable-list-width, 228px) minmax(0, 1fr);
+    grid-template-columns: var(--datatable-list-width) minmax(0, 1fr);
     padding: 0;
     overflow: hidden;
     animation: none;
@@ -234,7 +234,7 @@
 
   /* Method Badge */
   .datatable-panel .list-item-badge.method {
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     font-family: var(--font-mono);
   }
 
@@ -286,7 +286,7 @@
     align-items: center;
     padding: 2px 6px;
     font-size: 10px;
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
     border-radius: var(--radius-sm);
   }
 

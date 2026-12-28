@@ -19,7 +19,7 @@
     border-bottom: 1px solid var(--border);
     display: flex;
     box-sizing: border-box;
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
     justify-content: space-between;
     min-block-size: var(--control-size);
     padding: 0 var(--spacing-sm);
@@ -29,7 +29,7 @@
 
   .data-diff-count {
     color: var(--fg-muted);
-    font-weight: 400;
+    font-weight: var(--font-weight-normal);
   }
 
   .data-diff-list {
@@ -88,13 +88,13 @@
 
   .data-diff-detail {
     color: var(--fg-muted);
-    padding-left: 2px;
+    padding-left: var(--spacing-2xs);
   }
 
   .data-diff-sample-label {
     color: var(--fg-muted);
     font-size: var(--text-2xs);
-    margin-bottom: 2px;
+    margin-bottom: var(--spacing-2xs);
   }
 
   .data-diff-sample-scroll {
@@ -121,7 +121,7 @@
   .data-diff-sample th {
     background: var(--bg);
     color: var(--fg-muted);
-    font-weight: 500;
+    font-weight: var(--font-weight-medium);
   }
 
   .data-diff-usage {

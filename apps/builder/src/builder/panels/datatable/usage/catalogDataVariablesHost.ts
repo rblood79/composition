@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useOptionalI18n } from "../../../../i18n";
 import { useCatalogRevision } from "../../../catalogRuntime/react";
 import type { DataChange, DataOp, VisibleVariable } from "@composition/shared";
 import type { EntryId } from "../../../../../../../packages/shared/src/catalog/document/types";
@@ -56,6 +57,7 @@ export function createCatalogDataVariablesHost(
     },
     useView(legacyPageVariables, projectDefs) {
       const revision = useCatalogRevision(workspace);
+      const locale = useOptionalI18n()?.locale;
       const pageTitle = useCallback(
         (pageId: string) => {
           void revision;
@@ -113,9 +115,9 @@ export function createCatalogDataVariablesHost(
           groupFor(pageId).entries.push({ kind: "legacy", variable, conflict });
         }
         return [...byPage.values()].sort((a, b) =>
-          a.title.localeCompare(b.title),
+          a.title.localeCompare(b.title, locale),
         );
-      }, [legacyPageVariables, pageTitle, revision]);
+      }, [legacyPageVariables, locale, pageTitle, revision]);
       return { usageCount, groups, pageTitle };
     },
     jumpToOwner(entry) {
