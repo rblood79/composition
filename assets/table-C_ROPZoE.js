@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./table-DfLewl4C.js";
