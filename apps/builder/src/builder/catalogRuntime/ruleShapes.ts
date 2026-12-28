@@ -118,8 +118,10 @@ import {
   parseTextDecoration,
 } from "../workspace/canvas/styleConversion/styleConverter";
 import {
+  catalogBoxDisplay,
   catalogBoxModel,
   catalogTextTypography,
+  type CatalogTextTypography,
 } from "../../../../../packages/shared/src/catalog/runtime/boxModel";
 import { applyTextTransform } from "../../../../../packages/shared/src/catalog/runtime/textTransform";
 import { catalogOverflowClips } from "./canvasOverflow";
@@ -1096,8 +1098,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
       loading || chartUnconnected(props, chartRowsOf(props)),
     );
   }
-  const binding = getPrimitiveBinding(type)?.skiaPrimitive;
-  const keys = binding ? (Array.isArray(binding) ? binding : [binding]) : [];
+  const keys = skiaPrimitiveKeys(type);
   for (const key of keys) {
     if (getSkiaPrimitiveMode(key) !== "replace") continue;
     if (key === input.childPrimitive) return [];
@@ -1146,6 +1147,12 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
   return composeCatalogShapes(base, prepend, append);
 }
 
+/** The Skia primitives a component type draws with. */
+function skiaPrimitiveKeys(type: string) {
+  const binding = getPrimitiveBinding(type)?.skiaPrimitive;
+  return binding ? (Array.isArray(binding) ? binding : [binding]) : [];
+}
+
 function eachText(
   data: SkiaNodeData,
   visit: (text: NonNullable<SkiaNodeData["text"]>) => void,
@@ -1156,11 +1163,40 @@ function eachText(
 
 /** Every text of `data` paints an ellipsis at its box and clips there. */
 function ellipsize(data: SkiaNodeData): void {
-  if (data.text) {
-    data.text.textOverflow = "ellipsis";
-    data.text.clipText = true;
-  }
-  for (const child of data.children ?? []) ellipsize(child);
+  eachText(data, (text) => {
+    text.textOverflow = "ellipsis";
+    text.clipText = true;
+  });
+}
+
+/** CSS `font-style` as the paragraph's slant; undefined for an upright one. */
+export function skiaFontSlant(
+  fontStyle: string | undefined,
+): 1 | 2 | undefined {
+  return fontStyle === "italic" ? 1 : fontStyle === "oblique" ? 2 : undefined;
+}
+
+/**
+ * CSS word breaking as the paragraph takes it. `word-break: break-word` (legacy) breaks a long word
+ * as `overflow-wrap` does; an authored `overflow-wrap` wins over it.
+ */
+export function skiaWordBreaks({
+  wordBreak,
+  overflowWrap,
+}: Pick<CatalogTextTypography, "wordBreak" | "overflowWrap">): Pick<
+  NonNullable<SkiaNodeData["text"]>,
+  "wordBreak" | "overflowWrap"
+> {
+  return {
+    ...(wordBreak === "break-all" || wordBreak === "keep-all"
+      ? { wordBreak }
+      : {}),
+    ...(overflowWrap === "break-word" || overflowWrap === "anywhere"
+      ? { overflowWrap }
+      : overflowWrap === undefined && wordBreak === "break-word"
+        ? { overflowWrap: "break-word" as const }
+        : {}),
+  };
 }
 
 /**
@@ -1178,17 +1214,17 @@ function applyRuleTypography(
   const type = catalogTextTypography(
     input.type === "Input" ? { visual: node.visual } : node,
   );
-  const display = catalogBoxModel(node).display;
   // (Text in a flex box is an item of its own size — the box's `justify-content` places it, and
   //  `text-align` · `text-overflow` move nothing.)
-  const flex = /flex|grid/.test(display);
-  const { textAlign, textTransform, overflowWrap, wordBreak } = type;
+  const flex = /flex|grid/.test(catalogBoxDisplay(node));
+  const { textAlign, textTransform } = type;
   // (A Link's own decoration is its rule's state — `catalogTextDecoration`.)
   const decoration =
     input.type === "Link" && node.visual.textDecoration !== undefined
       ? 0
       : parseTextDecoration(type.textDecoration);
-  const slant = { italic: 1, oblique: 2 }[type.fontStyle ?? ""];
+  const slant = skiaFontSlant(type.fontStyle);
+  const breaks = skiaWordBreaks(type);
   const ellipsis =
     !flex &&
     type.textOverflow === "ellipsis" &&
@@ -1196,12 +1232,13 @@ function applyRuleTypography(
     catalogOverflowClips(node.visual.overflow);
   // (A primitive that draws the whole component places its own words — a Chart's labels, a calendar's
   //  days; a table cell's are `alignTableText`'s.)
-  const primitives = getPrimitiveBinding(input.type)?.skiaPrimitive ?? [];
   const aligns =
     !flex &&
     input.type !== "Cell" &&
     input.type !== "Column" &&
-    ![primitives].flat().some((key) => getSkiaPrimitiveMode(key) === "replace");
+    !skiaPrimitiveKeys(input.type).some(
+      (key) => getSkiaPrimitiveMode(key) === "replace",
+    );
   eachText(data, (text) => {
     text.content = applyTextTransform(text.content, textTransform);
     if (slant) text.fontStyle ??= slant;
@@ -1215,17 +1252,9 @@ function applyRuleTypography(
           : textAlign === "right" || textAlign === "end"
             ? "right"
             : "left";
-    if (wordBreak === "break-all" || wordBreak === "keep-all")
-      text.wordBreak = wordBreak;
-    if (overflowWrap === "break-word" || overflowWrap === "anywhere")
-      text.overflowWrap = overflowWrap;
-    else if (overflowWrap === undefined && wordBreak === "break-word")
-      text.overflowWrap = "break-word";
-    if (ellipsis) {
-      text.textOverflow = "ellipsis";
-      text.clipText = true;
-    }
+    Object.assign(text, breaks);
   });
+  if (ellipsis) ellipsize(data);
 }
 
 /** CanvasKit node data for one rule-backed node. */

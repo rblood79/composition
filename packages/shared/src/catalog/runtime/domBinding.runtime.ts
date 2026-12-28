@@ -2429,7 +2429,6 @@ export function catalogDomRendersNode(
   return true;
 }
 
-/** Authored visual writes → inline CSS for rule-backed nodes (library values are class CSS). */
 const TYPOGRAPHY_KEYS: ReadonlySet<string> = new Set([
   "fontFamily",
   "fontStyle",
@@ -2455,6 +2454,7 @@ const typographyCss = (key: string, value: unknown): CSSProperties => {
   return { fontFamily: family, "--font-sans": family } as CSSProperties;
 };
 
+/** Authored visual writes → inline CSS for rule-backed nodes (library values are class CSS). */
 const AUTHORED_CSS: Readonly<
   Record<string, (value: unknown) => CSSProperties>
 > = {
@@ -6042,15 +6042,16 @@ export function renderNode(
   //  decoration: a Text's `none` could not remove an ancestor's line — the component in it takes it,
   //  `authoredStyle`.)
   if (bound)
-    for (const [key, value] of Object.entries(
-      catalogAuthoredVisual(root, node),
-    ))
+    for (const key of TYPOGRAPHY_KEYS) {
       if (
-        TYPOGRAPHY_KEYS.has(key) &&
-        key !== "textDecoration" &&
-        bound[key as keyof typeof bound] === undefined
+        key === "textDecoration" ||
+        node.visual[key] === undefined ||
+        bound[key as keyof typeof bound] !== undefined
       )
-        Object.assign(bound, typographyCss(key, value));
+        continue;
+      const value = catalogAuthoredVisual(root, node)[key];
+      if (value !== undefined) Object.assign(bound, typographyCss(key, value));
+    }
   // ADR-295 Phase 2: a font size the resolver read from a typography token goes out as the token's
   //   variable, so the touch set reaches it as it reaches the generated sheets (a literal stays px). An
   //   Icon's font size is its glyph size, not a text step (S2 icon sizes — Phase 3).

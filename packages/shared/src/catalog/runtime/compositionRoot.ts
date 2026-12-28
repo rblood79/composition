@@ -306,6 +306,8 @@ import {
   catalogBoxModel,
   CATALOG_LINE_FIT_SLACK,
   catalogTextBreaksWords,
+  catalogBoxDisplay,
+  catalogTextTypeface,
   catalogTextTypography,
   catalogGlyphSize,
   type CatalogLength,
@@ -537,7 +539,7 @@ export interface CatalogConsumerNode {
   readonly rowWindow?: CatalogRowWindowKeys;
 }
 /** Text keys a text leaf takes from its nearest declaring ancestor (CSS inherited properties). */
-export const CATALOG_INHERITED_TEXT_KEYS = [
+const CATALOG_INHERITED_TEXT_KEYS = [
   "fontFamily",
   "fontStyle",
   "lineHeight",
@@ -583,15 +585,10 @@ function stopsDecoration(
   // (A date input is an item of its field's control box, a flex line in the sheet — the record's Group
   //  says `block`.)
   if (node.bindingId === "dateinput") return false;
-  const display =
-    node.layout.display ??
-    (node.bindingId === "button" || node.bindingId === "togglebutton"
-      ? "inline-flex"
-      : "");
-  if (!display.startsWith("inline-")) return false;
+  if (!node.layout.display?.startsWith("inline-")) return false;
   let parent = get(node.parentId);
   while (parent?.layout.display === "contents") parent = get(parent.parentId);
-  return !parent || !/flex|grid/.test(catalogBoxModel(parent).display);
+  return !parent || !/flex|grid/.test(catalogBoxDisplay(parent));
 }
 /**
  * ADR-300 — the type a SideNav row's · header's Text takes from its owner (the record `derivedProps`
@@ -688,6 +685,16 @@ function textInheritors(
   for (const id of node.children) visit(id);
   return out;
 }
+/** Of those, the ones a display change moves a decoration to or from (`stopsDecoration`). */
+const decorationInheritors = (
+  node: CatalogConsumerNode,
+  get: (id: string) => CatalogConsumerNode | undefined,
+): CatalogConsumerNode[] =>
+  textInheritors(node, get).filter(
+    (child) =>
+      inheritedTextOf(child, get)?.textDecoration !==
+      child.inheritedText?.textDecoration,
+  );
 /** Inputs of a record's own box that its fill children project against. */
 const boxInputsChanged = (
   left: CatalogConsumerNode | undefined,
@@ -709,9 +716,7 @@ const textKeysChanged = (
   CATALOG_INHERITED_TEXT_KEYS.some(
     // lineHeight has its own pruned dependency walk (lineHeightInheritors).
     (key) => key !== "lineHeight" && left?.visual[key] !== right.visual[key],
-  ) ||
-  // (Whether a decoration reaches a button in it — `stopsDecoration`.)
-  left?.layout.display !== right.layout.display;
+  );
 /**
  * The author's DOM attributes of a collapsed composite instance: the instance node's (the element
  * the author edits), else its template root's.
@@ -1615,13 +1620,7 @@ function textLeaf(
           ? standaloneWeight
           : visualWeight,
       lineHeight: lineHeight > 0 ? lineHeight : 0,
-      ...(typography.locale ? { locale: typography.locale } : {}),
-      ...(typography.fontFamily !== undefined
-        ? { fontFamily: typography.fontFamily }
-        : {}),
-      ...(typography.fontStyle !== undefined
-        ? { fontStyle: typography.fontStyle }
-        : {}),
+      ...catalogTextTypeface(typography),
       ...(typography.letterSpacing !== undefined
         ? { letterSpacing: typography.letterSpacing }
         : {}),
@@ -1705,16 +1704,10 @@ function catalogStrut(
       : (inheritedLineHeight ?? base.lineHeight);
   const typography = catalogTextTypography(node);
   const font: CatalogTextFont = {
-    ...(typography.locale ? { locale: typography.locale } : {}),
+    ...catalogTextTypeface(typography),
     fontSize,
     fontWeight: domFontOf?.fontWeight ?? 400,
     lineHeight: ratio,
-    ...(typography.fontFamily !== undefined
-      ? { fontFamily: typography.fontFamily }
-      : {}),
-    ...(typography.fontStyle !== undefined
-      ? { fontStyle: typography.fontStyle }
-      : {}),
   };
   const box = measure.fontBox?.(font);
   if (!box) return undefined;
@@ -1784,39 +1777,26 @@ export interface CatalogDateSegmentRun {
   readonly placeholder?: boolean;
 }
 
-/** The font a DateInput's segments inherit (its own size and weight, the nearest line height). */
-function segmentFont(
+/**
+ * The RAC segment row: each part is its own inline span (editable parts padded), a range repeats
+ * the row around its separator with the trigger gap. `width` is the row's extent. The segments
+ * inherit the DateInput's font (its own size and weight, the nearest line height).
+ */
+function segmentRuns(
   node: CatalogConsumerNode,
   segmentText: CatalogDateSegments,
-) {
+  measure: CatalogTextMeasure,
+): { runs: CatalogDateSegmentRun[]; width: number; height: number } {
   const typography = catalogTextTypography(node);
-  return {
-    ...(typography.fontFamily !== undefined
-      ? { fontFamily: typography.fontFamily }
-      : {}),
-    ...(typography.locale !== undefined ? { locale: typography.locale } : {}),
+  const font: CatalogTextFont = {
+    ...catalogTextTypeface(typography),
     fontSize: Number(node.visual.fontSize),
     fontWeight: Number(node.visual.fontWeight ?? 400),
     lineHeight: segmentText.lineHeight ?? 0,
-    ...(typography.fontStyle !== undefined
-      ? { fontStyle: typography.fontStyle }
-      : {}),
     ...(typography.letterSpacing !== undefined
       ? { letterSpacing: typography.letterSpacing }
       : {}),
   };
-}
-
-/**
- * The RAC segment row: each part is its own inline span (editable parts padded), a range repeats
- * the row around its separator with the trigger gap. `width` is the row's extent.
- */
-function segmentRuns(
-  segmentText: CatalogDateSegments,
-  measure: CatalogTextMeasure,
-  font: CatalogTextFont,
-  textTransform?: string,
-): { runs: CatalogDateSegmentRun[]; width: number; height: number } {
   // The empty editable segments take the owner's placeholder font style (DateField italic).
   const placeholderFont = segmentText.placeholderFontStyle
     ? { ...font, fontStyle: segmentText.placeholderFontStyle }
@@ -1836,7 +1816,7 @@ function segmentRuns(
       // end (ko-KR `". "` is 3.6px in the DOM, not the 7.1px of `". "` — no-break spaces stay).
       const text = applyTextTransform(
         part.text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, ""),
-        textTransform,
+        typography.textTransform,
       );
       const placeholder = part.editable && part.placeholder !== false;
       runs.push({
@@ -1987,12 +1967,7 @@ function styleOf(
   const segments =
     measure && segmentText && Number(node.visual.fontSize) > 0
       ? (() => {
-          const { width, height } = segmentRuns(
-            segmentText,
-            measure,
-            segmentFont(node, segmentText),
-            catalogTextTypography(node).textTransform,
-          );
+          const { width, height } = segmentRuns(node, segmentText, measure);
           return {
             contentMinWidth: width,
             contentMaxWidth: width,
@@ -2377,11 +2352,8 @@ function chWidth(
   n: number,
 ): string | undefined {
   if (!measure || !(Number(node.visual.fontSize) > 0)) return undefined;
-  const { fontFamily, fontStyle, locale } = catalogTextTypography(node);
   const zero = measure("0", {
-    ...(fontFamily !== undefined ? { fontFamily } : {}),
-    ...(fontStyle !== undefined ? { fontStyle } : {}),
-    ...(locale !== undefined ? { locale } : {}),
+    ...catalogTextTypeface(catalogTextTypography(node)),
     fontSize: Number(node.visual.fontSize),
     fontWeight: Number(node.visual.fontWeight ?? 400),
     lineHeight: 0,
@@ -7299,12 +7271,7 @@ export class CatalogCompositionRoot {
     if (!record || !this.textMeasure) return undefined;
     const segmentText = this.segmentText(record);
     if (!segmentText || !(Number(record.visual.fontSize) > 0)) return undefined;
-    const { runs } = segmentRuns(
-      segmentText,
-      this.textMeasure,
-      segmentFont(record, segmentText),
-      catalogTextTypography(record).textTransform,
-    );
+    const { runs } = segmentRuns(record, segmentText, this.textMeasure);
     // (The padding the engine laid the record out with, as its border — a DateInput laid into a field
     //  box keeps none of its own, `fieldBoxLayout`.)
     const box = catalogBoxModel(record);
@@ -10805,7 +10772,10 @@ export class CatalogCompositionRoot {
         ...(update.record.children.length > 0 &&
         textKeysChanged(this.records.get(update.id), update.record)
           ? textInheritors(update.record, get)
-          : []),
+          : this.records.get(update.id)?.layout.display !==
+              update.record.layout.display
+            ? decorationInheritors(update.record, get)
+            : []),
         // A fill child projects against this box (and its grandchildren against their parent).
         ...(update.record.children.length > 0 &&
         boxInputsChanged(this.records.get(update.id), update.record)

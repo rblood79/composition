@@ -126,8 +126,8 @@ export interface CatalogBoxModel {
  */
 export const CATALOG_BINDING_VISUAL_KEYS: ReadonlySet<string> = new Set([
   ...CATALOG_AUTHORED_PAINT_KEYS,
-  // Typography (Phase 4a-3c): text bindings paint and measure it; other nodes pass the inherited
-  // keys down (`CatalogConsumerNode.inheritedText`).
+  // Typography (Phase 4a-3c): whatever draws words paints and measures it, and every node passes the
+  // inherited keys down (`CatalogConsumerNode.inheritedText`).
   "aspectRatio",
   "fontFamily",
   "fontStyle",
@@ -193,6 +193,16 @@ function treeCellStart(
   return typeof start === "number" || start === undefined
     ? (start ?? 0) + glyph.reserve + glyph.indent
     : start;
+}
+
+/** The display a node lays out with: its own, else its binding's. */
+export function catalogBoxDisplay(
+  node: Pick<CatalogConsumerNode, "layout" | "bindingId">,
+): string {
+  return (
+    node.layout.display ??
+    (blockBindings.has(node.bindingId ?? "") ? "block" : "flex")
+  );
 }
 
 export function catalogBoxModel(
@@ -286,9 +296,7 @@ export function catalogBoxModel(
   const paddingY =
     center("paddingY") ?? length(node.visual.paddingY ?? node.visual.padding);
   const model: CatalogBoxModel = {
-    display:
-      layout.display ??
-      (blockBindings.has(node.bindingId ?? "") ? "block" : "flex"),
+    display: catalogBoxDisplay(node),
   };
   const flexDirection =
     layout.flexDirection ??
@@ -446,6 +454,22 @@ export function catalogTextTypography(
   if (node.visual.textOverflow !== undefined)
     typography.textOverflow = String(node.visual.textOverflow);
   return typography;
+}
+
+/** The typeface of `catalogTextTypography` as a text measure's font fields. */
+export function catalogTextTypeface({
+  locale,
+  fontFamily,
+  fontStyle,
+}: CatalogTextTypography): Pick<
+  CatalogTextTypography,
+  "locale" | "fontFamily" | "fontStyle"
+> {
+  return {
+    ...(locale ? { locale } : {}),
+    ...(fontFamily !== undefined ? { fontFamily } : {}),
+    ...(fontStyle !== undefined ? { fontStyle } : {}),
+  };
 }
 
 /**

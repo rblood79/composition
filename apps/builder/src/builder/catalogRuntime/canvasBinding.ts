@@ -107,11 +107,12 @@ import type {
   CatalogTagShowAll,
 } from "./compositionRoot";
 import { catalogTextRunStyles } from "../../../../../packages/shared/src/catalog/runtime/textRunStyles";
-import {} from "./compositionRoot";
 import {
   catalogCalendarGridPaintProps,
   catalogDateInputPaintProps,
   catalogRuleNodeData,
+  skiaFontSlant,
+  skiaWordBreaks,
 } from "./ruleShapes";
 import {
   catalogItemRowContent,
@@ -674,13 +675,9 @@ function canvasTextRuns(
       ...(style.fontWeight !== undefined
         ? { fontWeight: style.fontWeight }
         : {}),
-      ...(style.fontStyle === "italic"
-        ? { fontStyle: 1 }
-        : style.fontStyle === "oblique"
-          ? { fontStyle: 2 }
-          : style.fontStyle !== undefined
-            ? { fontStyle: 0 }
-            : {}),
+      ...(style.fontStyle !== undefined
+        ? { fontStyle: skiaFontSlant(style.fontStyle) ?? 0 }
+        : {}),
       ...(style.fontSize !== undefined ? { fontSize: style.fontSize } : {}),
       ...(style.color !== undefined ? { color: rgba(style.color) } : {}),
       ...(style.textDecoration !== undefined
@@ -868,6 +865,7 @@ const bindings: Readonly<Record<string, Binding>> = {
     const metrics = catalogTextMetrics(node, parent);
     const fontSize = metrics.fontSize;
     const inset = textInset(node);
+    const slant = skiaFontSlant(metrics.fontStyle);
     const layoutWhiteSpace =
       wraps &&
       (!CATALOG_NOWRAP_TEXT_BINDINGS.has(node.bindingId ?? "") ||
@@ -888,11 +886,7 @@ const bindings: Readonly<Record<string, Binding>> = {
           fontFamilies: catalogFontFamilies(metrics.fontFamily),
           locale: metrics.locale,
           fontSize,
-          ...(metrics.fontStyle === "italic"
-            ? { fontStyle: 1 }
-            : metrics.fontStyle === "oblique"
-              ? { fontStyle: 2 }
-              : {}),
+          ...(slant ? { fontStyle: slant } : {}),
           ...(metrics.letterSpacing !== undefined
             ? { letterSpacing: metrics.letterSpacing }
             : {}),
@@ -907,19 +901,7 @@ const bindings: Readonly<Record<string, Binding>> = {
             (metrics.textDecoration !== undefined
               ? { decoration: parseTextDecoration(metrics.textDecoration) }
               : {})),
-          ...(metrics.wordBreak === "break-all" ||
-          metrics.wordBreak === "keep-all"
-            ? { wordBreak: metrics.wordBreak }
-            : {}),
-          // CSS `word-break: break-word` (legacy) breaks a long word as `overflow-wrap` does; an
-          // authored `overflow-wrap` wins over it.
-          ...(metrics.overflowWrap === "break-word" ||
-          metrics.overflowWrap === "anywhere"
-            ? { overflowWrap: metrics.overflowWrap }
-            : metrics.overflowWrap === undefined &&
-                metrics.wordBreak === "break-word"
-              ? { overflowWrap: "break-word" as const }
-              : {}),
+          ...skiaWordBreaks(metrics),
           // `text-overflow: ellipsis` shows on a box that clips its one line (CSS: overflow other
           // than visible + nowrap); the paragraph paints the ellipsis at the box width.
           ...(metrics.textOverflow === "ellipsis"
@@ -1050,7 +1032,6 @@ export const CATALOG_CANVAS_BINDING_IDS: ReadonlySet<string> = new Set(
   Object.keys(bindings),
 );
 
-/** Canvas node data for a rule-backed node (`ruleShapes.ts`). */
 /**
  * Part type → the owner rule primitive it paints in its own box (2026-10-04; the part relation
  * itself is `OWNER_DRAWN_PART_OWNERS`): a toggle's `*Indicator` runs the toggle's replace
@@ -1428,6 +1409,7 @@ function fieldBoxShapeInput(
   };
 }
 
+/** Canvas node data for a rule-backed node (`ruleShapes.ts`). */
 function ruleNodeData(
   root: CatalogCompositionRoot,
   node: CatalogConsumerNode,
