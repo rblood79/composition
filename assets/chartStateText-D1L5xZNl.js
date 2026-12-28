@@ -1,1 +1,0 @@
-import{n as e,t}from"./sceneStates-bK8r90Qi.js";import{t as n}from"./skeletonScene-CjJoh9cp.js";import{t as r}from"./componentStrings-B-EydDaN.js";var i={[e]:`chartNoData`,[n]:`chartUnconnected`,[t]:`chartInvalid`},a=e=>/^ko\b/i.test(e??``)?`ko-KR`:`en-US`;function o(e,t){let n=i[e];return n?r[a(t)][n]:e}export{a as n,o as t};

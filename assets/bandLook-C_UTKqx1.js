@@ -1,0 +1,1 @@
+var e={dashed:[6,4],dotted:[1.5,4]},t=t=>t===`dashed`||t===`dotted`?{dash:e[t]}:{},n=.18;function r(e,t,r,i,a){return e===`stripes`?{fillPattern:`stripes`,fillOpacity:n*3}:e===`gradient`?{fillGradient:{...i?{x1:r,y1:a.y,x2:t,y2:a.y}:{x1:a.x,y1:r,x2:a.x,y2:t},stops:[{offset:0,opacity:n*2},{offset:1,opacity:.02}]}}:{fillOpacity:n}}export{t as n,r as t};

@@ -1,0 +1,1 @@
+var e={sample:()=>[],sampleProps:()=>({})};export{e as t};

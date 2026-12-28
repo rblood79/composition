@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-BJMhSit2.js";

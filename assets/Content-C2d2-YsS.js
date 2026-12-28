@@ -1,0 +1,1 @@
+import{mo as e,no as t}from"./publish-DQvdOgxb.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,className:`react-aria-Text`})}export{r as t};
