@@ -271,4 +271,78 @@ describe("typography on a component whose rule draws its words", () => {
     h.workspace.execute(swapInstance({ id, definitionId }));
     expect(h.words("Badge")[0]!.fontFamilies[0]).toBe("Inter");
   });
+
+  const into = (h: ReturnType<typeof open>, id: NodeId, parent: NodeId) =>
+    h.workspace.execute(
+      moveNodes({
+        ids: [id],
+        parent: { kind: "node", id: parent },
+        newId: h.workspace.newId,
+      }),
+    );
+
+  it.each(["Button", "ToggleButton", "ActionButton"])(
+    "a %s's words take the font of the frame around it, on the Canvas and in the DOM",
+    (type) => {
+      const h = open();
+      const frame = h.place("frame")!;
+      // (An ActionButton's count is a Badge: its rule draws the words, not a Text.)
+      const badge = type === "ActionButton";
+      into(h, h.place(type, badge ? { badge: 3 } : {})!, frame);
+      const words = () =>
+        ["Text", ...(badge ? ["Badge"] : [])].map((part) => h.words(part)[0]!);
+      /** The first family of each `font-family` the DOM writes in the frame. */
+      const written = () =>
+        [
+          ...renderToStaticMarkup(
+            renderCatalogDom(
+              h.root,
+              h.ofType("frame").find((record) => record.sourceId === frame)!.id,
+            ) as ReactElement,
+          ).matchAll(/font-family:(?:&quot;|&#x27;|["'])?([\w ]+)/g),
+        ].map((match) => match[1]);
+      const before = words().map((text) => text.fontFamilies[0]);
+      h.style(frame, { fontFamily: "Inter", letterSpacing: "3px" });
+      for (const text of words()) expect(text.fontFamilies[0]).toBe("Inter");
+      expect(new Set(written())).toEqual(new Set(["Inter"]));
+      // (A native button resets the spacing — `mixedButtonText`; a Button forwards it.)
+      if (type !== "Button") expect(words()[0]!.letterSpacing).toBeUndefined();
+      h.workspace.undo();
+      expect(words().map((text) => text.fontFamilies[0])).toEqual(before);
+    },
+  );
+
+  it.each([
+    ["a Link", {}, false, 1],
+    [
+      "a quiet standalone Link",
+      { isQuiet: true, isStandalone: true },
+      false,
+      0,
+    ],
+    ["a crumb's Link", {}, true, 0],
+  ] as const)(
+    "%s draws the line its author wrote, else its rule's",
+    (_name, props, inCrumb, rest) => {
+      const h = open();
+      const id = h.place("Link", props)!;
+      if (inCrumb) {
+        h.place("Breadcrumbs");
+        into(h, id, h.ofType("Breadcrumb")[0]!.sourceId as NodeId);
+      }
+      const line = () => h.words("Link")[0]!.decoration ?? 0;
+      expect(line()).toBe(rest);
+      for (const [value, drawn] of [
+        ["underline", 1],
+        ["line-through", 4],
+        ["none", 0],
+      ] as const) {
+        h.style(id, { textDecoration: value });
+        expect(line()).toBe(drawn);
+        expect(authoredStyle(h.root, h.ofType("Link")[0]!)).toMatchObject({
+          textDecoration: value,
+        });
+      }
+    },
+  );
 });

@@ -553,12 +553,13 @@ const CATALOG_INHERITED_TEXT_KEYS = [
   // Decoration §1.2) — read the same way; an atomic inline box (a button) stops it.
   "textDecoration",
 ] as const;
-// ToggleButton's native <button> and catalog font-family own these defaults. Unlike the
-// bound Button (which explicitly forwards resolved text CSS), its rule DOM does not inherit
-// them from a wrapper. Descendant text must stop at the same CSS inheritance boundary.
+// ToggleButton's native <button> owns these defaults (the UA sheet). Unlike the bound Button (which
+// explicitly forwards resolved text CSS), its rule DOM does not inherit them from a wrapper.
+// Descendant text must stop at the same CSS inheritance boundary. Not the family: the generated
+// sheet reads `--font-sans`, which a wrapper's written font sets (`domBinding.runtime.ts`
+// `typographyCss`).
 const NO_KEYS: ReadonlySet<string> = new Set();
 const TOGGLE_OWN_TEXT_DEFAULTS: ReadonlySet<string> = new Set([
-  "fontFamily",
   "fontStyle",
   "letterSpacing",
   "textAlign",

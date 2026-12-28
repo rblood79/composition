@@ -1129,7 +1129,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     paint,
     shellProps,
     sizeSpec,
-    // The node's own decoration (authored) over the rule's; a crumb's Link rests without it.
+    // The node's own decoration (authored) over the rule's.
     catalogTextDecoration(props, input.node.visual, rule.textDecoration),
     type,
   );
@@ -1496,17 +1496,21 @@ export function catalogCalendarGridPaintProps(
   );
 }
 
-/** A rule node's text decoration: off for a crumb's Link, the node's own, else the rule's. */
+/**
+ * A rule node's text decoration: the node's own (the DOM writes it inline, over every state of the
+ * sheet), else none for a Link that rests without its line, else the rule's.
+ */
 export function catalogTextDecoration(
   props: Readonly<Record<string, unknown>>,
   visual: unknown,
   ruleDecoration: string | undefined,
 ): string | undefined {
+  const own = (visual as Record<string, unknown> | undefined)?.textDecoration;
+  if (own !== undefined)
+    return String(own) === "none" ? undefined : String(own);
   if (props._noUnderline === true) return undefined;
   // S2 Link: a standalone quiet Link rests without its underline (the Link rule's state tree — the
   // DOM's generated sheet; its hover · focus underline is the Preview's). An inline one keeps it.
   if (props.isQuiet === true && props.isStandalone === true) return undefined;
-  const own = (visual as Record<string, unknown> | undefined)?.textDecoration;
-  if (own === undefined) return ruleDecoration;
-  return String(own) === "none" ? undefined : String(own);
+  return ruleDecoration;
 }
