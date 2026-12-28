@@ -9,6 +9,7 @@
  */
 import {
   CHART_OTHERS_COLOR_INDEX,
+  chartToneOfColor,
   chartInkComposite,
   chartInkGradientMean,
   chartInkIsWhite,
@@ -154,10 +155,13 @@ export function computeChartInks(
   const base = backdropOf(root);
   const out = new Map<string, string>();
   for (const { index, alpha = 1 } of spots) {
+    const tone = chartToneOfColor(index);
     const value = style.getPropertyValue(
       index === CHART_OTHERS_COLOR_INDEX
         ? "--chart-others"
-        : `--chart-series-${index + 1}`,
+        : tone
+          ? `--chart-paint-${tone}`
+          : `--chart-series-${index + 1}`,
     );
     const fill = rgbaOf(value) ?? rgbaOf(style.color);
     if (!fill) continue;

@@ -3,6 +3,8 @@ import { useLocale } from "react-aria-components/I18nProvider";
 import { chartStateText } from "../../i18n/chartStateText";
 import {
   CHART_OTHERS_COLOR_INDEX,
+  chartToneOfColor,
+  CHART_PATTERN_TILES,
   CHART_STRIPE_SPACING,
   CHART_STRIPE_WIDTH,
   activeDotGlyphPath,
@@ -20,6 +22,7 @@ import type {
   ChartGlowSpec,
   ChartMetrics,
   ChartHint,
+  ChartMarkPattern,
   ChartPaintRole,
   ChartScene,
   ChartSpotlight,
@@ -43,6 +46,8 @@ export function seriesVar(index: number): string {
   // ADR-211 others 범주 (`CHART_OTHERS_COLOR_INDEX` −1) — 팔레트가 아니라 `--chart-others`.
   if (index === CHART_OTHERS_COLOR_INDEX)
     return "var(--chart-others, currentColor)";
+  const tone = chartToneOfColor(index);
+  if (tone) return paintVar(tone);
   return `var(--chart-series-${index + 1}, currentColor)`;
 }
 
@@ -354,7 +359,7 @@ export function chartFocusAttrs(
 /**
  * 차트 hover 강조의 표시 (`Mark.brighten` — reaviz 대조, 사용자 2026-11-30): 가리킨 대상이 목록에 있으면 Recharts
  * 막대 · 호와 같은 밝기 filter (`ChartBrightenFilter`) 를 걸고 `data-chart-hot` 을 단다. filter 는 요소의 다른
- * filter (번짐) 를 대신한다 — family mark 는 번짐을 싣지 않는다.
+ * filter 를 대신하므로, 번짐을 실은 mark 는 `renderMark` 가 묶음 요소에 건다.
  */
 export type ChartHotAttrs = { filter: string; "data-chart-hot": "" };
 
@@ -537,8 +542,8 @@ export function GradientRect({
   className?: string;
   stroke?: string;
   strokeWidth?: number | string;
-  /** 빗금 — mask 를 여기서 만든다 (scene 의 막대). */
-  stripes?: boolean;
+  /** 무늬 — mask 를 여기서 만든다 (scene 의 막대). */
+  stripes?: ChartMarkPattern;
   /** 빗금 mask id (`ChartStripesDefs` — `fillPattern: "stripes"`) — 막대들이 하나를 같이 쓴다 (Recharts). */
   stripesMask?: string;
   /** 둘레 번짐 (`glow`) */
@@ -563,7 +568,9 @@ export function GradientRect({
         {gradient ? (
           <AreaGradient id={id} gradient={gradient} color={fill} />
         ) : null}
-        {stripes ? <ChartStripesDefs id={`${id}-mask`} /> : null}
+        {stripes ? (
+          <ChartStripesDefs id={`${id}-mask`} pattern={stripes} />
+        ) : null}
         {glow ? (
           <ChartGlowDefs
             id={`${id}-glow`}
@@ -651,23 +658,42 @@ export function ChartGlowDefs({
  * 4 × 4 tile · `rotate(45)` · 폭 1 rect). 칠한 요소에 `mask="url(#id)"` 를 주면 빗금에만 칠이 남는다 — Skia 는
  * 같은 줄을 `chartStripeLines` 로 긋는다. mask 영역은 좌표 전체 (`userSpaceOnUse`, 큰 상자).
  */
-export function ChartStripesDefs({ id }: { id: string }): React.ReactElement {
+export function ChartStripesDefs({
+  id,
+  pattern = "stripes",
+}: {
+  id: string;
+  /** 다른 무늬 (ADR-352 Phase 7-B) — Skia 가 되풀이하는 것과 같은 칸 (`CHART_PATTERN_TILES`). */
+  pattern?: ChartMarkPattern;
+}): React.ReactElement {
   const big = 100000;
+  const tile = pattern === "stripes" ? null : CHART_PATTERN_TILES[pattern];
   return (
     <>
-      <pattern
-        id={`${id}-pattern`}
-        width={CHART_STRIPE_SPACING}
-        height={CHART_STRIPE_SPACING}
-        patternUnits="userSpaceOnUse"
-        patternTransform="rotate(45)"
-      >
-        <rect
-          width={CHART_STRIPE_WIDTH}
+      {tile ? (
+        <pattern
+          id={`${id}-pattern`}
+          width={tile.w}
+          height={tile.h}
+          patternUnits="userSpaceOnUse"
+        >
+          <path d={tile.d} fill="white" />
+        </pattern>
+      ) : (
+        <pattern
+          id={`${id}-pattern`}
+          width={CHART_STRIPE_SPACING}
           height={CHART_STRIPE_SPACING}
-          fill="white"
-        />
-      </pattern>
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <rect
+            width={CHART_STRIPE_WIDTH}
+            height={CHART_STRIPE_SPACING}
+            fill="white"
+          />
+        </pattern>
+      )}
       <mask
         id={id}
         maskUnits="userSpaceOnUse"
@@ -782,7 +808,7 @@ function GradientPathMark({
   //   채우기 그리기에만 빗금). gradient 없는 단색 칠도 같다 (bubble 원 — 2026-12-01, Skia `withinStripes` 는 칠마다).
   //   번짐 (`glow`) 은 선을 긋는 요소에, 선이 없으면 칠에 (Skia `withGlow` 는 칠 · 선 그리기 둘 다 — 선 없는
   //   bubble 원 · funnel 조각이 DOM 에서만 번짐이 빠졌다, Codex 판독 2026-12-01).
-  const stripes = fill !== "none" && mark.fillPattern === "stripes";
+  const stripes = fill !== "none" ? mark.fillPattern : undefined;
   const strokeD =
     mark.strokeD ?? (stripes && stroke !== "none" ? mark.d : undefined);
   const glowColor = stroke !== "none" ? stroke : fill;
@@ -850,7 +876,9 @@ function GradientPathMark({
               color={stroke}
             />
           ) : null}
-          {stripes ? <ChartStripesDefs id={`${id}-mask`} /> : null}
+          {stripes ? (
+            <ChartStripesDefs id={`${id}-mask`} pattern={stripes} />
+          ) : null}
           {glow ? (
             <ChartGlowDefs
               id={`${id}-glow`}
@@ -891,6 +919,12 @@ export function renderMark(
     mark.kind === "text"
       ? undefined
       : chartHotAttrs(mark.brighten, active, brightenFilter);
+  if (hot && mark.kind !== "text" && mark.kind !== "line" && mark.glow)
+    return (
+      <g key={key} {...hot}>
+        {renderMark(mark, key, inkOf, active)}
+      </g>
+    );
   switch (mark.kind) {
     case "rect": {
       const fill =
@@ -917,7 +951,7 @@ export function renderMark(
             fill={fill}
             gradient={mark.fillGradient}
             fillOpacity={fillOpacity}
-            stripes={mark.fillPattern === "stripes"}
+            stripes={mark.fillPattern}
             glow={mark.glow}
             grow={mark.grow}
             focus={focus}

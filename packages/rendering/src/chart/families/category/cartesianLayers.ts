@@ -21,10 +21,15 @@ import { boundsOfPoints } from "../../geometry";
 import { withChartPropMetrics } from "../../computeChartScene";
 import { chartHiddenSet } from "../../hiddenSeries";
 import type { CartesianLayerHook, ChartLayerModel } from "../../layerModel";
-import { resolveChartLayers, type ResolvedChartLayer } from "../../layers";
+import {
+  resolveChartLayers,
+  layerColorTokens,
+  type ResolvedChartLayer,
+} from "../../layers";
 import { chartNumberText, chartTickLimit, limitTicks } from "../../layout";
 import type { LegendEntry } from "../../legend";
 import { buildAreaMarks } from "../../marks/area";
+import { bandFillLook, lineDash } from "../../marks/bandLook";
 import { buildBarMarks, chartBarStyle } from "../../marks/bar";
 import {
   buildSelectionDotMarks,
@@ -35,6 +40,7 @@ import {
 } from "../../marks/dots";
 import { withChartEffects } from "../../marks/effects";
 import { chartEdgeFade } from "../../marks/gradientStops";
+import { withoutStroke } from "../../marks/seriesStyle";
 import {
   bandCenter,
   buildLineMarks,
@@ -45,7 +51,6 @@ import { layerColorSlots } from "../../colorSlots";
 import {
   chartValueFormatter,
   resolveChartPresentation,
-  seriesTokenIndex,
 } from "../../presentation";
 import { polarPoint } from "../../polar";
 import { resolveChartRoleDefaults } from "../../roles";
@@ -101,11 +106,33 @@ function reduce(values: readonly number[], aggregate: string): number {
   return aggregate === "mean" ? sum / values.length : sum;
 }
 
+/** 둘째 축의 끝을 정한 값으로 — 데이터 안쪽 끝은 무시한다. 끝과 반 칸보다 가까운 눈금은 뺀다. */
+function withFixedEnds(
+  nice: TickResult,
+  lo: number | undefined,
+  hi: number | undefined,
+  values: readonly number[],
+): TickResult {
+  const own = values.filter((v) => v !== 0);
+  const d0 =
+    lo !== undefined && own.every((v) => v >= lo) ? lo : nice.domain[0];
+  const d1 =
+    hi !== undefined && own.every((v) => v <= hi) ? hi : nice.domain[1];
+  if ((d0 === nice.domain[0] && d1 === nice.domain[1]) || d0 >= d1) return nice;
+  const count = Math.max(2, nice.ticks.length);
+  const step = (d1 - d0) / (count - 1);
+  const again = niceTicks(d0, d1, count).ticks.filter(
+    (t) => t > d0 + step / 2 && t < d1 - step / 2,
+  );
+  return { domain: [d0, d1], ticks: [d0, ...again, d1] };
+}
+
 export const cartesianLayers: CartesianLayerHook = (
   props,
   allRows,
   metrics,
   hiddenSeries,
+  ahead,
 ) => {
   // 레이어는 모델이 읽는 행만 본다 (`capRows` — 행 상한 밖의 행은 그리지 않는다): 레이어 판정 (값 열이 있는가) ·
   //   값 · key 가 모두 그 범위다. 극좌표 묶음 (`radialLayers` — `ctx.rows`) · 항목 (`cappedLayerItems`) 과 같은 범위.
@@ -217,14 +244,17 @@ export const cartesianLayers: CartesianLayerHook = (
         ci === grid.othersIndex ? "sum" : aggregate,
       );
     });
-    // 계산 선 — 기타 묶음은 계산에 넣지 않고 값도 없다 (범주가 아니다 — 판독 L1: 추세가 그 칸에 값을 냈다).
+    // 계산 선 — 기타 묶음은 계산에 넣지 않고 값도 없다 (범주가 아니다 — 판독 L1: 추세가 그 칸에 값을 냈다). 앞으로
+    //   이으려고 붙인 빈 칸 (`projection` — 원본 행이 없다) 도 같다: 표 · 가리킬 대상에 없는 날짜가 생기지 않게.
+    const outside = (ci: number) =>
+      ci === grid.othersIndex || ahead?.has(grid.categories[ci]!) === true;
     const values =
       layer.derive && field === layer.value
         ? deriveValues(
-            read.map((v, ci) => (ci === grid.othersIndex ? NaN : v)),
+            read.map((v, ci) => (outside(ci) ? NaN : v)),
             layer.derive,
             grid.positions,
-          ).map((v, ci) => (ci === grid.othersIndex ? NaN : v))
+          ).map((v, ci) => (outside(ci) ? NaN : v))
         : read;
     byLayer.set(key, values);
     return values;
@@ -241,6 +271,33 @@ export const cartesianLayers: CartesianLayerHook = (
     // (행 순서 — 솎기 · 대상 id 의 기준.)
     return points.sort((a, b) => a.row - b.row);
   };
+  /**
+   * 쌓는 막대 레이어 (`stack`) 의 바닥 — base 막대 (시리즈 하나 또는 누적) 와 앞의 쌓는 레이어의 합. 쌓을 수 없으면
+   * undefined (나란히 막대 · 다른 종류 · 둘째 축). 음수가 섞인 칸도 양수끼리만 잇는다 (ADR-352 Phase 7-B).
+   */
+  const stackBase = (
+    grid: SeriesGrid,
+    layer: ResolvedChartLayer,
+    aggregate: string,
+  ): number[] | undefined => {
+    if (
+      layer.type !== "bar" ||
+      layer.layer.stack !== true ||
+      isSecondary(layer) ||
+      props.chartType !== "bar" ||
+      (grid.series.length > 1 && props.stackType !== "stacked")
+    )
+      return undefined;
+    const before = shown
+      .slice(0, shown.indexOf(layer))
+      .filter((own) => stackBase(grid, own, aggregate));
+    return grid.categories.map((_, ci) =>
+      [
+        ...grid.series.map((series) => series.values.get(ci) ?? 0),
+        ...before.map((own) => categoryValues(grid, own, aggregate)[ci]!),
+      ].reduce((sum, v) => sum + (v > 0 ? v : 0), 0),
+    );
+  };
   /** 그 축 (첫째 · 둘째) 의 레이어 값 전부. */
   const axisValues = (
     grid: SeriesGrid,
@@ -253,7 +310,10 @@ export const cartesianLayers: CartesianLayerHook = (
       if (isSecondary(layer) !== secondary || layer.radius) continue;
       const values = isPoint(layer)
         ? pointsOf(grid, layer).map((p) => p.value)
-        : categoryValues(grid, layer, aggregate).filter(Number.isFinite);
+        : ((own, floor) => own.map((v, ci) => v + (floor?.[ci] ?? 0)))(
+            categoryValues(grid, layer, aggregate),
+            stackBase(grid, layer, aggregate),
+          ).filter(Number.isFinite);
       if (values.length === 0) continue;
       out.push(Math.min(...values), Math.max(...values));
       if (layer.valueLow !== undefined) {
@@ -279,7 +339,13 @@ export const cartesianLayers: CartesianLayerHook = (
     const max = Math.max(0, ...values);
     // 값 눈금 상한 (`tickDensity`) 은 첫째 축과 같이 지킨다.
     return limitTicks(tickCount, chartTickLimit(props, metrics), (count) =>
-      niceTicks(min, max === min ? min + 1 : max, count),
+      // (끝을 정했으면 첫째 축과 같은 규칙 — 데이터를 자르는 끝은 읽지 않는다.)
+      withFixedEnds(
+        niceTicks(min, max === min ? min + 1 : max, count),
+        props.secondaryMin,
+        props.secondaryMax,
+        values,
+      ),
     );
   };
   const secondText = (ticks: TickResult) =>
@@ -420,9 +486,7 @@ export const cartesianLayers: CartesianLayerHook = (
         (props.chartType === "bar" || props.chartType === "area") &&
         colorsUsed > 1;
       const slots = layerColorSlots(
-        resolved.layers.map(
-          (l) => seriesTokenIndex(l.layer.colorToken, palette) ?? undefined,
-        ),
+        layerColorTokens(resolved.layers, palette),
         colorsUsed,
         baseColors,
         palette,
@@ -501,12 +565,15 @@ export const cartesianLayers: CartesianLayerHook = (
       const { orientation } = axes;
       const aggregate = model.presentation.budget.aggregate;
       const diagnostics: ChartDiagnostic[] = [];
-      const marks: Mark[] = [];
+      const front: Mark[] = [];
+      const under: Mark[] = [];
       // 선 · 면 레이어의 끝 흐림 (ADR-352) — 끝 흐림을 읽는 base (line · area) 에서만, base 와 같은 stop.
-      const edgeFade =
-        props.chartType === "line" || props.chartType === "area"
+      const fadeOf = (own: ChartProps["edgeFade"]) =>
+        own !== undefined ||
+        props.chartType === "line" ||
+        props.chartType === "area"
           ? chartEdgeFade({
-              edgeFade: props.edgeFade,
+              edgeFade: own ?? props.edgeFade,
               plot,
               orientation,
               points: grid.categories.length,
@@ -542,7 +609,14 @@ export const cartesianLayers: CartesianLayerHook = (
       let z = n * Math.max(1, grid.series.length);
       for (const layer of shown) {
         const color = colors.get(layer.id) ?? 0;
-        const options: ChartProps = { ...props, ...layer.options };
+        const marks = layer.layer.behind === true ? under : front;
+        const edgeFade = fadeOf(layer.options.edgeFade);
+        const options: ChartProps = {
+          ...props,
+          // (base 의 모양 설정은 레이어가 물려받지 않는다 — 적은 것만.)
+          fillPattern: layer.layer.pattern ?? props.fillPattern,
+          ...layer.options,
+        };
         const scale = isSecondary(layer) && secondScale ? secondScale : value;
         if (isPoint(layer)) {
           const { points, keys, out } = pointsToDraw(
@@ -718,16 +792,44 @@ export const cartesianLayers: CartesianLayerHook = (
           showZeroStroke: options.showZeroStroke !== false,
           lineGradient: options.lineGradient === true,
         };
+        const floor = stackBase(grid, layer, aggregate);
         if (layer.type === "bar") {
           const bar = buildBarMarks({
             ...shared,
+            ...(floor
+              ? {
+                  grid: {
+                    ...one,
+                    series: [
+                      {
+                        ...series,
+                        id: "",
+                        values: new Map(
+                          [...values.keys()].map((ci) => [ci, floor[ci]!]),
+                        ),
+                      },
+                      series,
+                    ],
+                    ...(out ? { unselected: [out, out] } : {}),
+                  },
+                }
+              : {}),
             band: barBand,
-            stackMode: "none",
+            stackMode: floor ? "stacked" : "none",
             colorBy: "series",
             seriesCount: metrics.seriesCount,
             style: chartBarStyle({ ...options, stackType: "dodged" }, metrics),
           });
-          marks.push(...withChartEffects(bar.marks, options), ...bar.ranges);
+          // (쌓은 막대는 바닥 칸 없이 자기 칸만 그린다.)
+          marks.push(
+            ...withChartEffects(
+              floor
+                ? bar.marks.filter((_, i) => bar.cells[i]!.si === 1)
+                : bar.marks,
+              options,
+            ),
+            ...(floor ? [] : bar.ranges),
+          );
         } else if (layer.type === "area" && layer.valueLow !== undefined) {
           // 범위 띠 — 아래 값 → 위 값 사이만 채운다 (선 없음). 둘 중 하나라도 빈 범주에서 끊는다.
           const points = [...values.keys()]
@@ -745,6 +847,34 @@ export const cartesianLayers: CartesianLayerHook = (
           const runs = (
             options.connectNulls === true ? [points] : splitRuns(points)
           ).filter((run) => run.length > 1);
+          const lines = (
+            type: ChartProps["bandUpperLine"],
+            end: "hi" | "lo",
+          ) => {
+            if (!type || type === "none" || runs.length === 0) return;
+            marks.push({
+              kind: "path",
+              d: runs
+                .map((run) =>
+                  curveCommands(
+                    run.map((p) => p[end]),
+                    lineOptions.curve,
+                    orientation,
+                    true,
+                  ),
+                )
+                .join(" "),
+              bbox: { ...plot },
+              strokeSeries: paint,
+              strokeWidth: 1,
+              ...lineDash(type),
+              ...(edgeFade ? { fade: edgeFade } : {}),
+            });
+          };
+          const across = runs.flatMap((run) =>
+            run.flatMap((p) => [p.lo.across, p.hi.across]),
+          );
+          const [near, far] = [Math.min(...across), Math.max(...across)];
           if (runs.length > 0)
             marks.push(
               ...withChartEffects(
@@ -777,12 +907,19 @@ export const cartesianLayers: CartesianLayerHook = (
                     ),
                     fillSeries: paint,
                     fillOpacity: RANGE_BAND_OPACITY,
+                    ...(layer.options.bandFill
+                      ? orientation === "horizontal"
+                        ? bandFillLook(options.bandFill, near, far, true, plot)
+                        : bandFillLook(options.bandFill, far, near, false, plot)
+                      : {}),
                     ...(edgeFade ? { fade: edgeFade } : {}),
                   },
                 ],
                 options,
               ),
             );
+          lines(layer.options.bandUpperLine, "hi");
+          lines(layer.options.bandLowerLine, "lo");
         } else if (layer.type === "area") {
           const area = buildAreaMarks({
             ...shared,
@@ -793,7 +930,14 @@ export const cartesianLayers: CartesianLayerHook = (
             uniformFill: options.shapeGradient === false,
             fade: edgeFade,
           });
-          marks.push(...withChartEffects(area.marks, options));
+          marks.push(
+            ...withChartEffects(
+              layer.options.showLine === false
+                ? area.marks.map(withoutStroke)
+                : area.marks,
+              options,
+            ),
+          );
         } else {
           const line = buildLineMarks({
             ...shared,
@@ -801,7 +945,15 @@ export const cartesianLayers: CartesianLayerHook = (
             band,
             fade: edgeFade,
           });
-          marks.push(...withChartEffects(line.marks, options));
+          marks.push(
+            ...withChartEffects(
+              line.marks.map((mark) => ({
+                ...mark,
+                ...lineDash(layer.layer.lineType),
+              })),
+              options,
+            ),
+          );
         }
         if (layer.type !== "bar" && options.showDots) {
           const points = seriesAxialPoints(one, 0, band, scale);
@@ -848,7 +1000,8 @@ export const cartesianLayers: CartesianLayerHook = (
           ? { ...grid, series: [...grid.series, ...lineSeries] }
           : grid;
       return {
-        marks,
+        marks: front,
+        ...(under.length > 0 ? { under } : {}),
         axes: layerAxes,
         tipGrid,
         diagnostics,

@@ -103,24 +103,39 @@ const itemsOf = (
   const isPoint = (type: string) => /catter$/.test(type);
   /** 범주 레이어의 항목 — 그 범주 값의 행들: 범주 열 + 레이어 값의 합 (box base 는 그린 값과 같이 평균). */
   const mean = props.chartType === "box";
-  const categoryItem = (label: string, value: string) => {
+  const categoryItem = (label: string, layer: (typeof layers)[number]) => {
     let first: (typeof rows)[number] | undefined;
-    let total: number | null = null;
-    let count = 0;
+    // (radial 의 띠는 아래 값도 그린 값이다 — ADR-352 Phase 7-B.)
+    const keys =
+      layer.type === "radialArea" && layer.valueLow
+        ? [layer.value, layer.valueLow]
+        : [layer.value];
+    const sums = keys.map((key) => ({
+      key,
+      total: null as number | null,
+      count: 0,
+    }));
     for (let i = 0; i < rows.length; i += 1) {
       const row = rows[i]!;
       if (!drawn(i) || readLabel(row, dimension) !== label) continue;
       first ??= row;
-      const n = toFiniteNumber(row[value]);
-      if (n === null) continue;
-      total = (total ?? 0) + n;
-      count++;
+      for (const sum of sums) {
+        const n = toFiniteNumber(row[sum.key]);
+        if (n === null) continue;
+        sum.total = (sum.total ?? 0) + n;
+        sum.count++;
+      }
     }
     return first
       ? [
           {
             ...(dimension !== null ? { [dimension]: first[dimension] } : {}),
-            [value]: mean && total !== null ? total / count : total,
+            ...Object.fromEntries(
+              sums.map(({ key, total, count }) => [
+                key,
+                mean && total !== null ? total / count : total,
+              ]),
+            ),
           },
         ]
       : [];
@@ -144,7 +159,7 @@ const itemsOf = (
             drawn(i) ? [readLabel(row, dimension)] : [],
           ),
         ))
-          items.push(...categoryItem(label, layer.value));
+          items.push(...categoryItem(label, layer));
     }
   else
     for (const key of new Set(wanted)) {
@@ -162,7 +177,7 @@ const itemsOf = (
         rows.forEach((row, i) => {
           if (drawn(i) && rowKeys[i] === head) items.push({ ...row });
         });
-      else items.push(...categoryItem(head as string, layer.value));
+      else items.push(...categoryItem(head as string, layer));
     }
   return {
     items,

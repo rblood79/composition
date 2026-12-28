@@ -21,7 +21,6 @@ import { calendarScene, heatmapScene } from "./grid";
 import { parallelScene } from "./parallel";
 import { candlestickScene } from "./price";
 import { withRowPolicy } from "../rowPolicy";
-import { layerItems } from "../category/layerItems";
 
 export const MATRIX_TYPES = [
   "heatmap",
@@ -46,7 +45,6 @@ const SCENES: Record<
 export const matrixFamily: ChartFamily = {
   id: "matrix",
   // ADR-328 Phase 4 — candlestick base 의 레이어 표식 항목 (`!item`).
-  layerItems,
   buildScene: withRowPolicy((props, rows, size, metrics) => {
     const type = props.chartType as FamilyChartType;
     if (!isMatrix(type)) {

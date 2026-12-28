@@ -74,12 +74,7 @@ describe("ADR-312 G4 — 적용 대상 표", () => {
       "parallel",
     ] as ChartType[])
       expect(chartSeriesKind(type), type).toBeDefined();
-    for (const type of [
-      "gauge",
-      "lollipop",
-      "heatmap",
-      "treemap",
-    ] as ChartType[])
+    for (const type of ["gauge", "lollipop", "heatmap"] as ChartType[])
       expect(chartSeriesKind(type), type).toBeUndefined();
   });
 });

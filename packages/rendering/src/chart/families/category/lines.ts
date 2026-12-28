@@ -4,6 +4,7 @@
  * stream · bump 는 시리즈 격자 (`buildSeriesGrid` — 같은 (범주, 시리즈) 는 합산) 를 지난다
  * (breakdown §4.2 — category family 만 격자를 쓴다).
  */
+import { isChartMarkPattern } from "../../markPatterns";
 import { chartSyncGroup } from "../../brushKinds";
 import {
   chartDetailOn,
@@ -12,8 +13,19 @@ import {
 } from "../../hoverKinds";
 import { hoverStrokeMark } from "../../marks/seriesStyle";
 import { areaFillGradient } from "../../marks/area";
+import {
+  AREA_FILL_BASE_OPACITY,
+  uniformFillGradient,
+} from "../../marks/gradientStops";
+import { chartItemLooks } from "../../marks/itemLook";
+import { chartSignIdentity } from "../../presentation";
 import { chartActiveForm } from "../../roles";
-import { highlightColor, highlightIndex, highlightSet } from "../../highlight";
+import {
+  hasHighlight,
+  highlightColor,
+  highlightIndex,
+  highlightSet,
+} from "../../highlight";
 import { curveCommands } from "../../curves";
 import { circlePath } from "../../marks/dots";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
@@ -33,6 +45,7 @@ import type {
   ChartTargetPart,
   LineMark,
   Mark,
+  PathFillGradient,
   PathMark,
   TextMark,
 } from "../../types";
@@ -138,7 +151,9 @@ export function sparklineScene(ctx: CategoryContext) {
   //   (`AreaSparklineChart` 의 빗금) → `fillPattern` · `glow` → `glow` (선 · 막대).
   const curve = CURVES.includes(props.curve) ? props.curve : "monotone";
   // 면은 아래로 사라지는 옅은 채움 (ADR-352 — 참조 `sparkline-area`), 빗금은 고른 때만.
-  const stripes = props.fillPattern === "stripes";
+  const pattern = isChartMarkPattern(props.fillPattern)
+    ? props.fillPattern
+    : null;
   const glow = props.glow === true;
   const vals = model.values;
   const n = vals.length;
@@ -148,8 +163,18 @@ export function sparklineScene(ctx: CategoryContext) {
   const first = vals.find((v) => Number.isFinite(v)) ?? 0;
   const signed = (v: number): ChartPaintRole =>
     v > 0 ? "positive" : v < 0 ? "negative" : "neutral";
+  // (줄어드는 쪽이 좋은 값 — `betterWhen` — 은 추세의 뜻만 뒤집는다. 값의 부호는 그대로다.)
   const accent: ChartPaintRole =
-    props.trendColor === true ? signed(vals[model.last]! - first) : "accent";
+    props.trendColor === true
+      ? signed(
+          (vals[model.last]! - first) * (props.betterWhen === "lower" ? -1 : 1),
+        )
+      : "accent";
+  /** 채움의 명암 — 끄면 (`shapeGradient: false`) 고른 불투명도. */
+  const shade = (gradient: PathFillGradient, opacity: number) =>
+    props.shapeGradient === false
+      ? uniformFillGradient(gradient, opacity)
+      : gradient;
   const valPaint =
     props.signColors === true
       ? signed(vals[model.last]!)
@@ -228,18 +253,21 @@ export function sparklineScene(ctx: CategoryContext) {
             : k === model.mark
               ? accent
               : "neutral",
-        ...(stripes ? { fillPattern: "stripes" as const } : {}),
+        ...(pattern ? { fillPattern: pattern } : {}),
         ...(glow ? { glow: true } : {}),
         // 기본 막대와 같은 gradient (바닥선 쪽 0.3 → 80 % 지점 1 — 사용자 결정 2026-11-30 family gradient).
-        fillGradient: areaFillGradient(
-          {
-            x: r2(bx - bw / 2),
-            y: r2(Math.min(yy, y0)),
-            w: r2(bw),
-            h: r2(Math.abs(y0 - yy)),
-          },
-          "vertical",
-          y0,
+        fillGradient: shade(
+          areaFillGradient(
+            {
+              x: r2(bx - bw / 2),
+              y: r2(Math.min(yy, y0)),
+              w: r2(bw),
+              h: r2(Math.abs(y0 - yy)),
+            },
+            "vertical",
+            y0,
+          ),
+          1,
         ),
       });
     }
@@ -259,15 +287,19 @@ export function sparklineScene(ctx: CategoryContext) {
         // (ADR-327 Phase 2-e — 면 · 선은 모든 점을 잇는다: 점 하나라도 고르면 제 색.)
         ...markSelectTargets(props, pointIds),
         fillPaint: accent,
-        ...(stripes ? { fillPattern: "stripes" as const } : {}),
-        fillGradient: {
-          ...areaFillGradient(
-            { x: bbox.x, y: r2(peak), w: bbox.w, h: r2(floor - peak) },
-            "vertical",
-            floor,
-          ),
-          stops: stripes ? SPARKLINE_AREA_STOPS : SPARKLINE_FADE_STOPS,
-        },
+        ...(pattern ? { fillPattern: pattern } : {}),
+        fillGradient: shade(
+          {
+            ...areaFillGradient(
+              { x: bbox.x, y: r2(peak), w: bbox.w, h: r2(floor - peak) },
+              "vertical",
+              floor,
+            ),
+            stops: pattern ? SPARKLINE_AREA_STOPS : SPARKLINE_FADE_STOPS,
+          },
+          // (무늬는 사이가 비어 있어 옅게 하면 보이지 않는다.)
+          pattern ? 1 : AREA_FILL_BASE_OPACITY,
+        ),
       });
     }
     marks.push({
@@ -372,7 +404,7 @@ export function sparklineScene(ctx: CategoryContext) {
   if (!spotlight || shape === "bar") return scene;
   // ADR-352 Phase 2 — 가리킴 강조: 선 · 면을 흐리고 가리킨 구간만 다시 긋는다 (직교 선과 같은 표시, DOM 전용).
   const at = marks.findIndex(
-    (m) => m.kind === "path" && m.strokePaint === "accent",
+    (m) => m.kind === "path" && m.strokePaint === accent,
   );
   const mark = hoverStrokeMark(marks[at] as PathMark);
   return {
@@ -745,7 +777,14 @@ export function streamScene(ctx: CategoryContext) {
 
 export interface BumpModel {
   categories: string[];
-  lines: { name: string; ranks: number[]; hi: boolean }[];
+  lines: {
+    name: string;
+    ranks: number[];
+    hi: boolean;
+    /** 시리즈 표에서 색을 정했으면 그 색 자리 (ADR-352 Phase 7-B). */
+    color?: number;
+    lineWidth?: number;
+  }[];
   maxRank: number;
   /** ADR-327 Phase 2 — 시점 `k` 의 항목 선 `s` 의 선택 key (선택을 켠 Chart 만 — `SeriesTable.keyOf`). */
   keyOf?: SeriesTable["keyOf"];
@@ -768,10 +807,12 @@ export function bumpModel(ctx: CategoryContext): BumpModel | null {
   for (let k = 0; k < nk; k++) {
     if (byRank) table.values.forEach((row, s) => (rk[s][k] = row[k]));
     else {
+      // (값이 없는 항목은 어느 쪽 순서에서든 끝이다.)
+      const ascending = props.rankOrder === "ascending";
       const col = table.values.map((row) =>
-        Number.isFinite(row[k]) ? row[k] : -Infinity,
+        Number.isFinite(row[k]) ? row[k] : ascending ? Infinity : -Infinity,
       );
-      const r = ranks(col, true);
+      const r = ranks(col, !ascending);
       table.values.forEach(
         (row, s) => (rk[s][k] = Number.isFinite(row[k]) ? r[s] : NaN),
       );
@@ -782,15 +823,32 @@ export function bumpModel(ctx: CategoryContext): BumpModel | null {
     const b = [...r].reverse().find(Number.isFinite) ?? 0;
     return a - b;
   });
+  const looks = chartItemLooks(props, ctx.metrics.seriesCount);
+  // (범례에는 숨긴 계열도 남는다 — 그린 것만 세야 이름 · 값과 자리가 맞다.)
+  const drawn = table.legend.filter((item) => !item.hidden);
   const hi = highlightIndex(
     ctx.props.highlight,
     table.names,
     improve,
-    argMax(improve),
+    // (항목의 색을 정한 차트는 저절로 강조하지 않는다.)
+    [...looks.values()].some((look) => look.paletteIndex !== undefined)
+      ? -1
+      : argMax(improve),
   );
   return {
     categories: table.categories,
-    lines: table.names.map((name, s) => ({ name, ranks: rk[s], hi: s === hi })),
+    lines: table.names.map((name, s) => {
+      const look = looks.get(drawn[s]?.id ?? "");
+      return {
+        name,
+        ranks: rk[s],
+        hi: s === hi,
+        ...(look?.paletteIndex !== undefined
+          ? { color: look.paletteIndex }
+          : {}),
+        ...(look?.lineWidth ? { lineWidth: look.lineWidth } : {}),
+      };
+    }),
     maxRank: Math.max(table.names.length, ...rk.flat().filter(Number.isFinite)),
     ...(table.keyOf ? { keyOf: table.keyOf } : {}),
     rowsOf: table.rowsOf,
@@ -857,8 +915,10 @@ export function bumpScene(ctx: CategoryContext) {
           props,
           pts.map((p) => keyAt(p.k)),
         ),
-        strokePaint: l.hi ? "accent" : "neutral",
-        strokeWidth: l.hi ? 3.4 : 2,
+        ...(l.color !== undefined
+          ? { strokeSeries: l.color }
+          : { strokePaint: l.hi ? "accent" : "neutral" }),
+        strokeWidth: l.lineWidth ?? (l.hi ? 3.4 : 2),
       });
     const rr = l.hi ? 4.6 : 3.4;
     for (const p of pts)
@@ -874,7 +934,9 @@ export function bumpScene(ctx: CategoryContext) {
           w: rr * 2,
           h: rr * 2,
         },
-        fillPaint: l.hi ? "accent" : "neutral",
+        ...(l.color !== undefined
+          ? { fillSeries: l.color }
+          : { fillPaint: l.hi ? "accent" : "neutral" }),
       });
     // 줄 간격이 글자보다 좁으면 이름 라벨이 포개진다 — 내지 않는다 (툴팁에 남는다).
     if (props.showValueLabels !== false && rowH >= fontSize * 1.1) {
@@ -934,7 +996,9 @@ export function bumpScene(ctx: CategoryContext) {
       .map((l) => ({
         label: l.name,
         text: `#${l.ranks[k]}`,
-        paint: l.hi ? ("accent" as const) : ("neutral" as const),
+        ...(l.color !== undefined
+          ? { series: l.color }
+          : { paint: l.hi ? ("accent" as const) : ("neutral" as const) }),
       })),
   }));
   const axes: AxisScene[] = [
@@ -1101,7 +1165,25 @@ export function slopeScene(ctx: CategoryContext) {
     top,
     bottom,
   );
-  const hiItem = model.items[model.hi];
+  // ADR-352 Phase 7-B — 증감의 뜻 (`betterWhen`) 이나 부호의 색을 적은 차트는 저절로 강조하지 않는다: 가장 많이 오른 항목이
+  //   나쁜 쪽일 수 있다. 칠의 순서는 고른 강조 > 항목의 색 > 부호의 색 > 기본.
+  const lower = props.betterWhen === "lower";
+  const looks = chartItemLooks(props, ctx.metrics.seriesCount);
+  const signColor = (it: SlopeItem) =>
+    it.b === it.a
+      ? undefined
+      : looks.get(chartSignIdentity(it.b > it.a ? "up" : "down"))?.paletteIndex;
+  const meant = lower || items.some((it) => signColor(it) !== undefined);
+  const hiItem =
+    meant && !hasHighlight(props.highlight) ? undefined : model.items[model.hi];
+  /** 팔레트 색으로 칠할 항목 (`colored`) — 아니면 역할 칠 (`paintOf`). */
+  const colorOf = (it: SlopeItem): ChartSeriesItem | undefined => {
+    if (!meant || (it !== hiItem && it.series?.colored)) return it.series;
+    const seriesIndex = signColor(it);
+    return it === hiItem || !it.series || seriesIndex === undefined
+      ? undefined
+      : { ...it.series, seriesIndex, colored: true };
+  };
   const grid: LineMark[] = [
     {
       kind: "line",
@@ -1149,17 +1231,23 @@ export function slopeScene(ctx: CategoryContext) {
   const paintOf = (it: (typeof items)[number]): ChartPaintRole =>
     it === hiItem
       ? "accent"
-      : it.b < it.a
-        ? "negative"
-        : it.b > it.a
-          ? "positive"
-          : "neutral";
+      : lower
+        ? it.b < it.a
+          ? "accent"
+          : "neutral"
+        : it.b < it.a
+          ? "negative"
+          : it.b > it.a
+            ? "positive"
+            : "neutral";
   // 선 굵기 — 그리기와 히트 (`ChartTarget.strokeWidth`) 가 같은 값.
-  const lineWidth = (hi: boolean) => (hi ? 2.8 : 1.6);
+  const lineWidth = (it: SlopeItem) =>
+    looks.get(it.series?.id ?? "")?.lineWidth ?? (it === hiItem ? 2.8 : 1.6);
   const dotRadius = (hi: boolean) => (hi ? 4 : 3);
   for (const { it, k } of ordered) {
     const hi = it === hiItem;
     const paint = paintOf(it);
+    const series = colorOf(it);
     const ya = r2(y(it.a));
     const yb = r2(y(it.b));
     const rr = dotRadius(hi);
@@ -1167,7 +1255,7 @@ export function slopeScene(ctx: CategoryContext) {
     const brighten = [`item-${k}`];
     marks.push(
       // 표에서 색을 정한 항목은 팔레트 색 선 (path — 선 마크는 역할 칠만 받는다).
-      it.series?.colored
+      series?.colored
         ? {
             kind: "path",
             brighten,
@@ -1178,8 +1266,8 @@ export function slopeScene(ctx: CategoryContext) {
               w: Math.abs(xb - xa),
               h: Math.abs(yb - ya),
             },
-            ...chartSeriesStroke(it.series, "accent"),
-            strokeWidth: lineWidth(hi),
+            ...chartSeriesStroke(series, "accent"),
+            strokeWidth: lineWidth(it),
           }
         : {
             kind: "line",
@@ -1190,21 +1278,21 @@ export function slopeScene(ctx: CategoryContext) {
             y2: yb,
             role: "grid",
             paint,
-            width: lineWidth(hi),
+            width: lineWidth(it),
           },
       {
         kind: "path",
         brighten,
         d: circlePath(xa, ya, rr),
         bbox: { x: r2(xa - rr), y: r2(ya - rr), w: rr * 2, h: rr * 2 },
-        ...chartSeriesFill(it.series, paint),
+        ...chartSeriesFill(series, paint),
       },
       {
         kind: "path",
         brighten,
         d: circlePath(xb, yb, rr),
         bbox: { x: r2(xb - rr), y: r2(yb - rr), w: rr * 2, h: rr * 2 },
-        ...chartSeriesFill(it.series, paint),
+        ...chartSeriesFill(series, paint),
       },
     );
   }
@@ -1243,7 +1331,7 @@ export function slopeScene(ctx: CategoryContext) {
       path: `M${xa},${r2(y(it.a))}L${xb},${r2(y(it.b))}`,
       stroke: CHART_LINE_HIT,
       // 그린 굵기 · 그린 순서 — 거의 포갠 선 · 교차점에서는 화면에 보이는 (위에 그린) 선이 맞는다.
-      strokeWidth: lineWidth(it === hiItem),
+      strokeWidth: lineWidth(it),
       dotR: dotRadius(it === hiItem),
       z: ordered.findIndex((o) => o.k === k),
       rows: it.rows,
@@ -1253,7 +1341,7 @@ export function slopeScene(ctx: CategoryContext) {
         {
           label: model.periods[1],
           text: fx(it.b),
-          ...chartSeriesSwatch(it.series, paintOf(it)),
+          ...chartSeriesSwatch(colorOf(it), paintOf(it)),
         },
         {
           label: "Change",

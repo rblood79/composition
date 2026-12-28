@@ -228,6 +228,9 @@ const NO_HIGHLIGHT: ReadonlySet<ChartType> = new Set([
  * 범례를 그리는 종류는 자리 (`legendPosition`) 도 읽는다 (`placeLegend`).
  */
 export const LEGEND_FAMILY: ReadonlySet<ChartType> = new Set([
+  // `color` 로 나눈 묶음 (ADR-352 Phase 7-B).
+  "box",
+  "beeswarm",
   // 묶음이 둘일 때의 이름 (ADR-352 Phase 7).
   "histogram",
   "radialArea",
@@ -401,6 +404,99 @@ function commonOptions(
   ];
 }
 
+/**
+ * ADR-352 Phase 7-B — P1 로 배정한 예제의 모양 설정. 종류마다 읽는 것만 (비면 지금 그림).
+ */
+const SHAPE_OPTIONS: Partial<
+  Record<ChartType, readonly (keyof ChartProps & string)[]>
+> = {
+  area: [
+    "areaFade",
+    "areaPeak",
+    "areaBase",
+    "valueLabelFit",
+    "bandSource",
+    "bandPeriod",
+    "bandWidth",
+    "confidenceLevels",
+    "bandFill",
+    "bandUpperLine",
+    "bandLowerLine",
+    "bandCenterLine",
+    "secondaryMin",
+    "secondaryMax",
+    "betterWhen",
+    "showLine",
+  ],
+  bar: [
+    "valueLabelFit",
+    "barShape",
+    "barTrack",
+    "colorRamp",
+    "secondaryMin",
+    "secondaryMax",
+    "signColors",
+    "baseline",
+  ],
+  beeswarm: ["itemLayout"],
+  box: ["orientation"],
+  bump: ["rankOrder"],
+  calendar: ["quarterSplit", "weekdayLabels", "legendStyle"],
+  candlestick: ["tickLabelAxis", "barPadding", "yAxisPosition"],
+  dumbbell: ["itemLayout", "guideBar"],
+  funnel: ["gridStripes"],
+  gauge: [
+    "colorRamp",
+    "needle",
+    "needleTip",
+    "needleLength",
+    "gaugeScale",
+    "scaleLabels",
+    "sectorFill",
+    "outerRing",
+    "dotRings",
+    "centerDisc",
+    "bandArc",
+    ...GLOW_OPTIONS,
+  ],
+  histogram: ["stackType"],
+  line: [
+    "fillAbove",
+    "valueLabelFit",
+    "bandSource",
+    "bandPeriod",
+    "bandWidth",
+    "confidenceLevels",
+    "bandShape",
+    "bandFill",
+    "bandUpperLine",
+    "bandLowerLine",
+    "bandCenterLine",
+    "secondaryMin",
+    "secondaryMax",
+    "betterWhen",
+    "showLine",
+  ],
+  meter: ["colorRamp"],
+  pie: ["fillPattern", ...GLOW_OPTIONS],
+  radar: ["ringLabels", "showLine"],
+  radial: ["angleTicks"],
+  radialColumn: ["previousPattern"],
+  sankey: ["linkColor", "nodeLabelAngle"],
+  scatter: [
+    "dotBorder",
+    "ringGap",
+    "ringWidth",
+    "secondaryMin",
+    "secondaryMax",
+  ],
+  slope: ["betterWhen"],
+  sparkline: ["betterWhen", "shapeGradient"],
+  treemap: ["tileLayout", "labelAmount"],
+  sunburst: ["labelAmount", "labelInside"],
+  waffle: ["cellShape"],
+};
+
 function kind(
   chartType: ChartType,
   label: string,
@@ -409,7 +505,11 @@ function kind(
   return {
     chartType,
     label,
-    options: [...options, ...commonOptions({ chartType, options })],
+    options: [
+      ...options,
+      ...(SHAPE_OPTIONS[chartType] ?? []),
+      ...commonOptions({ chartType, options }),
+    ],
   };
 }
 

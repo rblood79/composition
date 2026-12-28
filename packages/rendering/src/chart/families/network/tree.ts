@@ -14,9 +14,11 @@ import { chartSelecting } from "../../selection";
 import { hasHighlight, highlightIndex } from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
 import type {
+  ChartPaintRole,
   ChartProps,
   ChartTarget,
   Mark,
+  PathMark,
   RectMark,
   TextMark,
 } from "../../types";
@@ -39,10 +41,18 @@ import { dodgeVertical, fitText, wrapWords } from "../shapes";
 import { polarXY, ringArcPath } from "./flow";
 import { gradientAlphaAt, shapeFillGradient } from "../../marks/gradientStops";
 import {
+  chartItemLooks,
+  withItemLook,
+  type ChartItemLook,
+} from "../../marks/itemLook";
+import { chartPathIdentity } from "../../presentation";
+import {
+  binaryTiles,
   buildTree,
   drillTree,
   leaves,
   partitionAngles,
+  sliceTiles,
   sortTree,
   squarify,
   treeHeight,
@@ -119,21 +129,49 @@ export function treeModel(
 /**
  * 칠 — 가장 위 묶음 (깊이 1 조상) 마다 팔레트 색 (reaviz `TreeMap` · `Sunburst` — 사용자 결정 2026-11-30, 그전 중립 +
  * 강조 하나). 묶음이 없는 평평한 트리는 잎마다 다른 색. `highlight` 를 주면 그 잎 (sunburst 는 조상도) 밖은 옅게.
+ * ADR-352 Phase 7-B — 경로에 적은 색 (`seriesConfig`) 은 하위가 물려받고 (가까운 쪽이 이긴다), 무늬 · 이어지는 색은 그
+ * 조각만.
  */
 function branchPaint(
   ctx: CategoryContext,
   model: Pick<TreeModel, "whole">,
 ): {
   color: (n: TreeNode) => number;
+  look: (n: TreeNode) => ChartItemLook | undefined;
+  /** 툴팁 견본 — 색을 적은 가지는 그 색, 아니면 강조 · 중립. */
+  swatch: (
+    n: TreeNode,
+    hot: boolean,
+  ) => { series: number } | { paint: ChartPaintRole };
   dim: (hot: boolean) => number;
 } {
   const palette = Math.max(1, ctx.metrics.seriesCount);
   const picked = hasHighlight(ctx.props.highlight);
+  const looks = chartItemLooks(ctx.props, palette);
+  const look = (n: TreeNode) =>
+    looks.size > 0
+      ? looks.get(chartPathIdentity(JSON.parse(treePathKey(n))))
+      : undefined;
+  const read = (n: TreeNode) => {
+    let q = n.from ?? n;
+    let given = look(q)?.paletteIndex;
+    while (q.parent && q.parent.depth > 0) {
+      q = q.parent;
+      given ??= look(q)?.paletteIndex;
+    }
+    return { given, top: q };
+  };
   return {
     color: (n) => {
-      let q = n.from ?? n;
-      while (q.parent && q.parent.depth > 0) q = q.parent;
-      return Math.max(0, model.whole.children.indexOf(q)) % palette;
+      const { given, top } = read(n);
+      return given ?? Math.max(0, model.whole.children.indexOf(top)) % palette;
+    },
+    look,
+    swatch: (n, hot) => {
+      const { given } = read(n);
+      return given === undefined
+        ? { paint: hot ? "accent" : "neutral" }
+        : { series: given };
     },
     dim: (hot) => (picked && !hot ? 0.35 : 1),
   };
@@ -181,7 +219,27 @@ function withBranchLegend(ctx: CategoryContext, model: TreeModel) {
     ),
   );
   return {
-    legend: placed.legend,
+    legend: placed.legend && {
+      ...placed.legend,
+      items: placed.legend.items.map((item) => {
+        const { swatch } = item;
+        const branch = model.root.children[item.focusKey!];
+        const { x, y, w } = swatch;
+        return {
+          ...item,
+          swatch: withItemLook(
+            swatch,
+            // (treemap 은 잎만 그린다 — 묶음에 적은 무늬는 그림에 없다.)
+            ctx.props.chartType === "treemap" && branch.children.length > 0
+              ? undefined
+              : paint.look(branch),
+            swatch.seriesIndex,
+            [x, y],
+            [x + w, y],
+          ),
+        };
+      }),
+    },
     ctx: placed.ctx,
     /** 이 노드가 든 항목. */
     keyOf: (n: TreeNode) => {
@@ -221,12 +279,13 @@ export function treemapLayout(
   gap = GAP,
   /** 묶음 안쪽 여백 (px — reaviz `TreeMap` `paddingOuter`, 2026-12-01). 머리글 아래 · 묶음 네 변. */
   outer = 0,
+  tile = squarify,
 ): { cells: TreemapCell[]; groups: TreemapCell[] } {
   const cells: TreemapCell[] = [];
   const groups: TreemapCell[] = [];
   const grouped = model.root.children.some((c) => c.children.length > 0);
   const place = (node: TreeNode, box: Box) => {
-    const rects = squarify(
+    const rects = tile(
       node.children.map((k) => k.value),
       box,
     );
@@ -275,7 +334,18 @@ export function treemapScene(given: CategoryContext) {
     0,
     20,
   );
-  const { cells, groups } = treemapLayout(model, outer, head, gap, inset);
+  const { cells, groups } = treemapLayout(
+    model,
+    outer,
+    head,
+    gap,
+    inset,
+    props.tileLayout === "binary"
+      ? binaryTiles
+      : props.tileLayout === "slice"
+        ? sliceTiles
+        : squarify,
+  );
   // 칸 안 글자 가로 자리 — reaviz `TreeMapLabel` `placement` (start · middle · end, 2026-12-01).
   const align =
     props.tileLabelAlign === "middle" || props.tileLabelAlign === "end"
@@ -307,10 +377,26 @@ export function treemapScene(given: CategoryContext) {
       ...keyOf?.(c.node),
       ...(paint.dim(hot) < 1 ? { fillOpacity: paint.dim(hot) } : {}),
     };
-    marks.push(rect);
+    const look = paint.look(c.node);
+    marks.push(
+      withItemLook(
+        rect,
+        look,
+        rect.seriesIndex,
+        [rect.x, rect.y],
+        [rect.x, r2(rect.y + rect.h)],
+      ),
+    );
     const share = pct((c.node.value / total) * 100);
-    // 칸 안 글자 — 팔레트 칠 위 대비 큰 쪽 (흰 · 검정), 흐린 칸은 바탕 글자 색 (흐린 칠은 바탕에 가깝다).
-    const ink = paint.dim(hot) < 1 ? {} : { inkOn: paint.color(c.node) };
+    // (잘린 금액은 다른 수로 읽힌다 — 다 들어가지 않으면 적지 않는다.)
+    const amountOf = (room: number) => {
+      if (props.labelAmount !== true) return fitText(share, room, fontSize);
+      const amount = fx(c.node.value);
+      return approxTextWidth(amount, fontSize) <= room ? amount : "";
+    };
+    // 칸 안 글자 — 팔레트 칠 위 대비 큰 쪽 (흰 · 검정), 흐린 칸 · 무늬 칸은 바탕 글자 색 (흐린 칠 · 무늬 틈은 바탕이다).
+    const ink =
+      paint.dim(hot) < 1 || look?.pattern ? {} : { inkOn: rect.seriesIndex };
     if (labels) {
       const pad = Math.min(7, fontSize * 0.6);
       const room = w - pad * 2;
@@ -323,7 +409,7 @@ export function treemapScene(given: CategoryContext) {
       const lines = !one
         ? []
         : shareOnly
-          ? [share]
+          ? [amountOf(room)].filter((text) => text !== "")
           : wrapWords(c.node.label, room, fontSize, Math.max(1, fits - 1));
       const tx =
         align === "middle"
@@ -347,7 +433,7 @@ export function treemapScene(given: CategoryContext) {
         });
       lines.forEach(line);
       if (!shareOnly && lines.length > 0 && lines.length + 1 <= fits) {
-        const second = fitText(share, room, fontSize);
+        const second = amountOf(room);
         if (second) line(second, lines.length);
       }
     }
@@ -369,7 +455,7 @@ export function treemapScene(given: CategoryContext) {
         {
           label: "Value",
           text: fx(c.node.value),
-          paint: hot ? "accent" : "neutral",
+          ...paint.swatch(c.node, hot),
         },
         { label: "Share", text: share },
       ],
@@ -398,7 +484,11 @@ export function treemapScene(given: CategoryContext) {
         ...openKey(g.node),
         title: titleOf(g.node),
         entries: [
-          { label: "Value", text: fx(g.node.value), paint: "neutral" },
+          {
+            label: "Value",
+            text: fx(g.node.value),
+            ...paint.swatch(g.node, false),
+          },
           { label: "Share", text: pct((g.node.value / total) * 100) },
         ],
       });
@@ -560,8 +650,10 @@ export function sunburstScene(given: CategoryContext) {
     (a) => a.depth === levels && !a.node.children.length && a.node.value > 0,
   );
   const outsideText = (a: (typeof arcs)[number]) =>
-    `${a.node.label} ${pct((a.node.value / total) * 100)}`;
-  const labelW = labels
+    `${a.node.label} ${props.labelAmount === true ? fx(a.node.value) : pct((a.node.value / total) * 100)}`;
+  // (바깥 이름을 조각 안에 적으면 바깥 자리를 비우지 않아 원이 커진다.)
+  const outside = labels && props.labelInside !== true;
+  const labelW = outside
     ? Math.min(
         outer.w * 0.3,
         outerLeaves.reduce(
@@ -612,13 +704,18 @@ export function sunburstScene(given: CategoryContext) {
     const isHot = hot.has(a.node);
     // 세로 gradient (reaviz `SunburstArc` `gradient` — 5단계 D5d, 기본 꺼짐) — 조각 자기 상자 기준 (reaviz
     //   `objectBoundingBox`), 강조 밖 흐리기는 stop 에 곱한다.
-    const fillGradient = props.shapeGradient
-      ? shapeFillGradient(
-          sectorBounds(cx, cy, r0, r1, a0, a1),
-          paint.dim(isHot),
-        )
-      : undefined;
-    marks.push({
+    const look = paint.look(a.node);
+    const color = paint.color(a.node);
+    const box =
+      props.shapeGradient || look
+        ? sectorBounds(cx, cy, r0, r1, a0, a1)
+        : { x: 0, y: 0, w: 0, h: 0 };
+    // (이어지는 색을 적은 조각은 그 색의 변화가 앞선다.)
+    const fillGradient =
+      props.shapeGradient && !look?.ramp
+        ? shapeFillGradient(box, paint.dim(isHot))
+        : undefined;
+    const arc: PathMark = {
       kind: "path",
       brighten: [`arc-${i}`],
       d,
@@ -628,11 +725,20 @@ export function sunburstScene(given: CategoryContext) {
         w: r2(r1 * 2),
         h: r2(r1 * 2),
       },
-      fillSeries: paint.color(a.node),
+      fillSeries: color,
       ...keyOf?.(a.node),
       ...(fillGradient ? { fillGradient } : { fillOpacity: paint.dim(isHot) }),
       fillRule: "evenodd",
-    });
+    };
+    marks.push(
+      withItemLook(
+        arc,
+        look,
+        color,
+        [box.x, box.y],
+        [box.x, r2(box.y + box.h)],
+      ),
+    );
     const [tx, ty] = polarXY(cx, cy, rm, (a.a0 + a.a1) / 2);
     const share = pct((a.node.value / total) * 100);
     targets.push({
@@ -660,15 +766,18 @@ export function sunburstScene(given: CategoryContext) {
         {
           label: "Value",
           text: fx(a.node.value),
-          paint: isHot ? "accent" : "neutral",
+          ...paint.swatch(a.node, isHot),
         },
         { label: "Share", text: share },
       ],
     });
     // 안쪽 조각 이름 (바깥 고리 잎은 바깥 이름표).
-    if (!labels || (a.depth === levels && !a.node.children.length)) return;
+    if (!labels || (outside && a.depth === levels && !a.node.children.length))
+      return;
     const arcLen = (a.a1 - a.a0) * rm;
-    if (arcLen < 26 || r1 - r0 < fontSize * 1.3) return;
+    // (조각 안의 이름은 반지름을 따라 눕기도 한다 — 호가 글자 높이만 넘으면 된다.)
+    if (arcLen < (outside ? 26 : fontSize * 1.2) || r1 - r0 < fontSize * 1.3)
+      return;
     const { room, angle } = arcLabel(
       r0,
       r1,
@@ -690,14 +799,17 @@ export function sunburstScene(given: CategoryContext) {
       baseline: "middle",
       role: "value",
       ...(keyOf ? { colorKey: keyOf(a.node).legendKey } : {}),
-      ...(paint.dim(isHot) < 1 ? {} : { inkOn: paint.color(a.node) }),
+      // (무늬의 틈은 바탕이라 바탕 글자 색, 이어지는 색은 이름이 선 가운데의 색.)
+      ...(paint.dim(isHot) < 1 || look?.pattern
+        ? {}
+        : { inkOn: look?.ramp?.[0] ?? color }),
       ...(paint.dim(isHot) >= 1 && fillGradient
         ? { inkAlpha: r2(gradientAlphaAt(fillGradient, tx, ty)) }
         : {}),
     });
   });
   // 바깥 이름표 — 오른쪽 · 왼쪽으로 나눠 세로로 밀어낸다. 이름표 칸이 글자보다 좁으면 내지 않는다.
-  if (labels && labelW >= fontSize * 3) {
+  if (outside && labelW >= fontSize * 3) {
     const list = outerLeaves.map((a) => {
       const mid = (a.a0 + a.a1) / 2;
       const [x, onArc] = polarXY(cx, cy, R + 8, mid);
@@ -734,7 +846,13 @@ export function sunburstScene(given: CategoryContext) {
         const nearV = nearVertical(l.mid) && poles(l) < 2;
         const room =
           side > 0 ? outer.x + outer.w - (l.x + 2) : l.x - 2 - outer.x;
-        const text = fitText(outsideText(l.a), nearV ? labelW : room, fontSize);
+        const space = nearV ? labelW : room;
+        const cut = fitText(outsideText(l.a), space, fontSize);
+        // (금액이 잘리면 이름만.)
+        const text =
+          props.labelAmount === true && cut.endsWith("…")
+            ? fitText(l.a.node.label, space, fontSize)
+            : cut;
         if (!text) return;
         const x = l.x + (nearV ? 0 : side * 2);
         const w = approxTextWidth(text, fontSize);

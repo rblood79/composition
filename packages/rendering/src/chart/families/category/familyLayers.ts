@@ -14,16 +14,21 @@
 import { withChartPropMetrics } from "../../computeChartScene";
 import { toScreen } from "../../curves";
 import { chartHiddenSet } from "../../hiddenSeries";
-import { resolveChartLayers, type ResolvedChartLayer } from "../../layers";
+import {
+  resolveChartLayers,
+  layerColorTokens,
+  type ResolvedChartLayer,
+} from "../../layers";
 import {
   buildDotMarks,
   chartDotPosition,
   chartDotRing,
   dotsAt,
 } from "../../marks/dots";
+import { lineDash } from "../../marks/bandLook";
+import { chartEdgeFade } from "../../marks/gradientStops";
 import { buildLineMarks } from "../../marks/line";
 import { layerColorSlots } from "../../colorSlots";
-import { seriesTokenIndex } from "../../presentation";
 import type { BandScale, LinearScale } from "../../scales";
 import {
   chartRowKeys,
@@ -79,19 +84,6 @@ export interface FamilyLayerPlan {
   draw(coords: FamilyLayerCoords): { marks: Mark[]; targets: ChartTarget[] };
 }
 
-/** 값 범위에 레이어 값을 합친다 (레이어가 없으면 그대로). */
-export function withLayerExtent(
-  plan: FamilyLayerPlan | null,
-  min: number,
-  max: number,
-  slotRows?: readonly (readonly number[])[],
-): [number, number] {
-  const extent = plan?.extent(slotRows);
-  return extent
-    ? [Math.min(min, extent[0]), Math.max(max, extent[1])]
-    : [min, max];
-}
-
 export function planFamilyLayers(
   input: CategoryContext,
   /**
@@ -99,6 +91,8 @@ export function planFamilyLayers(
    * 값 축이 행 하나의 값이라 합은 그 축에 놓이지 않는다.
    */
   reduce: "sum" | "mean" = "sum",
+  /** base 가 이미 쓴 색의 범례 항목 — 레이어 항목 앞에 서고, 레이어는 그 뒤의 빈 색을 받는다. */
+  own: readonly FamilyLegendItem[] = [],
 ): FamilyLayerPlan | null {
   if (
     input.props.layers == null ||
@@ -124,21 +118,22 @@ export function planFamilyLayers(
   const palette = Math.max(1, metrics.seriesCount);
   // (family base 는 역할 색으로 칠한다 — 팔레트 자리는 레이어가 처음부터 쓴다.)
   const slots = layerColorSlots(
-    resolved.layers.map(
-      (l) => seriesTokenIndex(l.layer.colorToken, palette) ?? undefined,
-    ),
-    0,
-    [],
+    layerColorTokens(resolved.layers, palette),
+    own.length,
+    own.map((item) => item.seriesIndex),
     palette,
   );
   const colorOf = (layer: ResolvedChartLayer) =>
     slots[resolved.layers.indexOf(layer)]!;
-  const items: FamilyLegendItem[] = resolved.layers.map((layer) => ({
-    label: layer.name,
-    seriesIndex: colorOf(layer),
-    id: layer.identity,
-    ...(hidden?.has(layer.identity) ? { hidden: true } : {}),
-  }));
+  const items: FamilyLegendItem[] = [
+    ...own,
+    ...resolved.layers.map((layer) => ({
+      label: layer.name,
+      seriesIndex: colorOf(layer),
+      id: layer.identity,
+      ...(hidden?.has(layer.identity) ? { hidden: true } : {}),
+    })),
+  ];
   const placed = seriesLegend(input, items);
   const ctx = placed.ctx;
   const dimension = fieldKey(props.dimension) ?? "";
@@ -424,9 +419,29 @@ export function planFamilyLayers(
           lineGradient: options.lineGradient === true,
         });
         const selectKeys = keys.filter((k): k is string => k !== undefined);
+        // 끝 흐림 — 그림 영역은 자리들의 처음 ~ 끝 (family base 는 plot 을 넘기지 않는다, ADR-352 Phase 7-B).
+        const [from, to] = [
+          Math.min(...centers) - step / 2,
+          Math.max(...centers) + step / 2,
+        ];
+        const { outer } = ctx.frame;
+        const fade = chartEdgeFade({
+          edgeFade: layer.options.edgeFade,
+          plot:
+            orientation === "horizontal"
+              ? { ...outer, y: from, h: to - from }
+              : { ...outer, x: from, w: to - from },
+          orientation,
+          points: n,
+          span: metrics.edgeFade,
+          minZone: metrics.minPointGap,
+        });
         for (const mark of line.marks)
           marks.push({
             ...mark,
+            ...(mark.kind === "path"
+              ? { ...lineDash(layer.layer.lineType), ...(fade ? { fade } : {}) }
+              : {}),
             ...(options.glow === true ? { glow: true } : {}),
             // (계산 선은 선택이 색을 바꾸지 않는다 — key 를 싣지 않는다.)
             ...(selecting && !layer.derive ? { selectKeys } : {}),

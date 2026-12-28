@@ -2,7 +2,7 @@
 
 [결정과 게이트](../352-chart-presentation-interaction-data.md) · [실측 비교](#기본-디자인-비교-표본) · [Property 재현표](#기존-property-재현-결과) · [활성점 수리](#phase-0r-활성점-결함-선행-수리) · [구현 순서](#4-단계별-구현과-검증) · [G-Visual](#g-visual-디자인-완성도-판정) · [신규 표현 10종](#phase-6-신규-표현-10종) · [331개 예제 대응표](#6-예제별-대응표) · [실행 기록](#7-실행-기록)
 
-2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)·Phase 2(G2)·Phase 3(G3)·Phase 4(G4a·G4b·G4c)·Phase 5(G5)·Phase 6(G6)은 닫혔다. Phase 7은 실행을 마쳤지만 P1로 배정한 예제 93건이 구현되지 않아 G7은 열려 있다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
+2026-12-24 제안, 2026-12-25 착수. 갤러리는 2026-12-23 조사본, 기존 수리 기준은 `975e6a6612`, Property·호버 재조사는 `25390f4785` 기준이다. 아래 **현재**와 **제안**을 구별한다. 진행 상태는 [§7 실행 기록](#7-실행-기록)에 둔다 — G0·G-Active·Phase 1(G1·G-Visual)·Phase 2(G2)·Phase 3(G3)·Phase 4(G4a·G4b·G4c)·Phase 5(G5)·Phase 6(G6)은 닫혔다. Phase 7과 7-B(P1로 배정한 예제 93건)는 실행을 마쳤다. `sparkline-table`과 「차트 기간으로 표의 행 거르기」 확인이 남아 G7은 열려 있다. 예제 판정은 실행 결과가 아니며, 공개 전에 각 행에 근거를 붙인다.
 
 ## 1. 선행 결정과 범위
 
@@ -1739,3 +1739,73 @@ evaluator 가 적은 것 가운데 바꾸지 않은 것: 값 칸이 글자 열�
 - WebKit · 실제 터치 기기 · 실제 화면 읽기 프로그램은 확인하지 않았다.
 
 **검증**: rendering 4,191 · shared 5,060 · builder unit 13,065 · publish 124 통과 · chart 1,276 · chart-a11y 309 브라우저 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder · Publish 하니스 (최종 코드): Phase 7 15/15 와 상태 5단계 · Phase 6 44/44 · Phase 5 30/30 · 실시간 13/13 · 데이터 파일 12/12 · 모양 4/4 · Phase 3 18/18 · Phase 2 30/30 · 활성점 (G-Active) 28/28. 활성점과 Phase 2 하니스는 옛 표식을 찾고 있어 찾는 자리만 고쳤다. `gate:perf-ratchet` 은 커밋 `5a20d08c04` 에서 첫 실행에 통과했다 (A 등급 초과 0, B 등급 경고 0). 기준보다 낮아진 지표 54 와 새 지표 9 는 기준 파일에 기록하지 않았다.
+
+#### Phase 7-B — P1 로 배정한 예제 93건 (2026-12-28, 사용자 지시 「P1 예제 93건 이어서 구현」)
+
+저장 계약 118 → **119** (한 번). 새 키는 모두 선택값이고, 적지 않으면 지금 그림이다. 화면은 run 폴더 `artifacts/p8` (참조 · Publish 밝음 · 가리킴 · 어두움을 나란히 놓은 `sheets/F-a` ~ `F-h`), 독립 확인은 `artifacts/p8-evaluator`.
+
+**결과** — 93건 모두 빠졌던 설정을 넣었고, 실제 Builder 문서에 93개를 놓아 Canvas 와 Publish 에서 그렸다. 참조의 예제 스크립트는 받지 못해 원래 값을 모른다. 그래서 이 93건은 **비슷한 모양의 다른 데이터**로 나란히 봤고, 같은 데이터 비교가 아니다.
+
+**묶음과 저장한 것**
+
+| 원인                                | 저장한 것                                                                                                                                                                                                                                                                                                                                                                                             | 푸는 예제                                                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. 항목마다의 모양을 둘 자리가 없다 | `seriesConfig[]` 에 `pattern` · `colorToken2` · `colorToken3` (이어지는 색) · `lineWidth`. key 에 부호 · 단계 · 경로 항목. 뜻 있는 색 `--chart-neutral` · `-positive` · `-negative`. 막대의 `colorRamp`                                                                                                                                                                                               | area-gradient-fill · area-mixed · line-threshold · pie-pattern · -presets · -tile · pie-patterns · pie-gradients · funnel-colors · -pattern · -gradient · heatmap-patterns · sunburst-segment-colors · sunburst-patterns · sankey-category-colors · -pattern-lines · -patterns · ridgeline-colors |
+| B. 증가 · 감소의 색과 뜻이 고정이다 | 부호 항목의 색 · 무늬, `signColors` 를 bar 에도, `betterWhen`                                                                                                                                                                                                                                                                                                                                         | bar-profit-loss · line-profit-loss · composed-profit-loss · candlestick-colors · -pattern · slope-response-time                                                                                                                                                                                   |
+| C. 띠를 꾸미거나 계산하지 못한다    | `bandSource` · `bandPeriod` · `bandWidth` · `errorField` · `confidenceLevels` · `bandShape` · `bandFill` · `bandUpperLine` · `bandLowerLine` · `bandCenterLine`, line · area 의 `showLine`                                                                                                                                                                                                            | line-band-range · -bollinger · -fill · -edges · line-bollinger · uncertainty-default · -forest · -forecast                                                                                                                                                                                        |
+| D. 주석이 한 모양이다               | 주석 종류 `deadline` · `projection` (`steps`), 주말 · 기한의 `pattern`, 추세선의 `lineType` · `colorToken` · `fade`                                                                                                                                                                                                                                                                                   | area-date-highlights · area-trend · line-projection · line-weekends · line-deadline · line-deadline-fills · line-trend · composed-date-highlights                                                                                                                                                 |
+| E. 레이어가 따로따로다              | 레이어의 `stack` · `behind` · `lineType` · `edgeFade` · `pattern` · `shapeGradient` · 띠 모양, 면의 계산 선, `secondaryMin` · `secondaryMax`, radialArea 레이어의 `valueLow`                                                                                                                                                                                                                          | composed-target · -stacked · -band · -trend · -y-domains · radial-temperature                                                                                                                                                                                                                     |
+| F. 면 · 막대 · 점의 세부            | `areaFade` · `areaBase` · `areaPeak` · `fillAbove` · `valueLabelFit` · `barShape` · `barTrack` · `dotBorder` · `ringGap` · `ringWidth`, sparkline `shapeGradient`                                                                                                                                                                                                                                     | area-fill · area-fade-bottom · area-value-labels · line-glow · bar-values · bar-squares · scatter-outline · sparkline-area-solid                                                                                                                                                                  |
+| G. 방향 · 묶음                      | `itemLayout` (dumbbell · beeswarm), box 의 `orientation` · `color`, beeswarm 의 `color`, histogram 의 `stackType`, `stackType: "centered"`, `rankOrder`                                                                                                                                                                                                                                               | dumbbell-vertical · beeswarm-series · -vertical · violin-horizontal · -grouped · box-plot-horizontal · -grouped · histogram-stacked · diverging-default · bump-ascending                                                                                                                          |
+| H. gauge 의 부품                    | `needle` · `needleTip` · `needleLength` · `gaugeScale` · `scaleLabels` · `sectorFill` · `outerRing` · `dotRings` · `centerDisc` · `bandArc` · `shape: "none"` · `glow` · `colorRamp`                                                                                                                                                                                                                  | gauge 13건 (linear-gradient · dial · ruler · needles · needle-tips · sectors · progress-ring · dots · glow · center-disc · fan-duty · speedometer · throughput)                                                                                                                                   |
+| I. 종류 하나의 칸                   | pie `glow` · radial `angleTicks` · radar `showLine` · `ringLabels` · radialColumn `previousPattern` · candlestick `tickLabelAxis` · `barPadding` · `yAxisPosition` · funnel `gridStripes` · calendar `quarterSplit` · `weekdayLabels` · `legendStyle` · sankey `linkColor` · `nodeLabelAngle` · treemap `tileLayout` · treemap · sunburst `labelAmount` · sunburst `labelInside` · waffle `cellShape` | pie-glow · ring-grid · radar-fill-only · radar-grid-only · radial-patterned-dots · candlestick-minimal · funnel-grid · heatmap-quarters · -gradient-legend · -separators-solid · -separators-dashed · sankey-vertical-labels · -solid-links · -single-color · treemap-portfolio · waffle-progress |
+
+**지킨 것**
+
+- bar · line · area · scatter · pie · radar · radial 에서 새 모양을 켜면 DOM 도 scene 을 그대로 그린다 (레이어 · 나눈 차트와 같은 길). Recharts 쪽에 같은 그림을 다시 만들지 않았다.
+- 새 그리기 코드는 켠 차트만 받는 묶음에 두었다: 기본 7종의 모양 `families/art.ts` (구현 `marks/art.ts`), gauge 의 부품 `families/dial.ts`. 레이어의 조립은 `layers` 묶음으로 옮겼다. 받기 전에는 상자만 그린다.
+- 뜻 있는 색은 팔레트 밖의 음수 색 번호 하나로 다룬다 (`chartToneColor`). 두 consumer 가 그 번호를 역할 토큰으로 칠한다. 다른 항목의 색을 밀지 않고 여러 항목이 같이 쓴다.
+- 기존 종류에 더하는 역할 (box · beeswarm 의 `color`, `errorField`) 은 적었을 때만 읽는다.
+- dumbbell · beeswarm 은 지금 가로인데 `orientation` 의 기본값이 `vertical` 이라 따로 `itemLayout` 을 두었다.
+
+**저장본의 그림이 바뀌는 예외** (새 키 없이) — 종류를 바꿔도 앞 종류의 값은 남고, 새 종류가 읽는 값이면 적용된다는 지금 규칙 그대로다. 이번에 읽기 시작한 기존 키가 남아 있으면 그림이 바뀐다: histogram 의 `stackType` (색 필드가 있을 때) · box 의 `orientation: "horizontal"` 과 `color` · ridgeline 의 `colorBy: "category"` · candlestick 의 `yAxisPosition` · `barPadding` · `tickLabelAxis` · bar 의 `signColors`. 이관 코드는 두지 않는다.
+
+**참조와 남은 차이** (꾸밈 — 예제의 중심 설정은 된다)
+
+- 팔레트가 다르다. 참조는 한 색의 농담이고 우리는 테마의 계열색이다. 색은 항목마다 고를 수 있다.
+- line-glow: 가리킨 자리를 따라다니는 광원이 없다.
+- radial-temperature: 달 사이의 구분선과 가운데 여러 줄 글자가 없다.
+- funnel 4건: 첫 단계의 100 % 알약과 단계 사이의 틈이 없고, 옆선이 곡선이 아니다.
+- bump-ascending: 왼쪽에 순위 대신 이름이 선다. 표를 겸한 범례가 없다.
+- ridgeline-colors: 분포의 꼬리가 축 끝까지 이어진다.
+- heatmap 5건: 범례가 오른쪽 아래에 서고, 칸이 참조보다 작다.
+- dumbbell-vertical: 연결선이 점에 닿고 회색이다.
+- treemap-portfolio: 묶음 이름이 칸 위에 서고, 이름이 긴 작은 칸은 금액을 생략한다.
+- gauge: 참조는 한 화면에 변형 둘 ~ 넷을 보인다. 우리는 변형마다 차트 하나이고 대표 하나만 찍었다. 나머지 변형은 장면 계산 시험이 본다.
+
+**판독 1회 · 수리 검증 1회** — 두 영역으로 나눠 판독했다. HIGH 3 · MEDIUM 12. HIGH 는 (1) 뜻 있는 색에 손익 색이나 예측을 겹치면 선이 사라짐, (2) 고르지 않은 항목이 회색이 되지 않음, (3) 나눈 차트에서 뜻 있는 색 · 부호 색이 빠짐이다. 셋 다 색을 역할 칠로 바꾸던 단계가 원인이라 그 단계를 없앴다. MEDIUM 은 11건을 고쳤고, 1건 (남은 기존 키를 읽는 종류) 은 위 예외로 적었다. 수리 검증에서 HIGH 2 · MEDIUM 1 이 더 나와 모두 고쳤다: 예측을 겹치면 손익 대상이 아닌 계열도 증가 색이 됨 · 계열을 숨기면 데이터에 없는 날짜가 대상에 나옴 · 종류를 바꾼 뒤 남은 범주 항목의 무늬가 radar · radial 의 계열에 칠해짐. 모두 `adr352P1Review` 가 고정하고 (고치기 전 코드에서 실패한다) 마지막 셋은 다시 판독하지 않았다.
+
+고치지 않은 LOW: `signColors` 와 `trendColor` 를 함께 켜면 선과 툴팁의 색이 다름 · gauge 이어지는 색의 툴팁 견본 · gauge 안쪽 눈금 숫자를 바늘이 덮는 자리 · treemap 묶음 항목의 무늬 칸 · sunburst 안쪽 이름과 금액을 같이 켰을 때 금액이 없음 · 28일에 끝나는 월 단위 데이터가 말일로 이어지지 않음.
+
+**독립 확인 (evaluator)** — 10개 기준 가운데 첫 회 8 통과 · 2 실패. 둘 다 그림은 되는데 패널에 고를 칸이 없었다: 손익 색을 켠 막대 · 선의 증가 · 감소 색, histogram 의 누적. 원인은 항목 칸의 계산이 일부 필드만 읽은 것 (열을 직접 고른 sankey 의 노드 칸도 같은 원인으로 비었다) 과, 읽는 표에만 종류를 더하고 표시 조건을 빠뜨린 것이다. 이어서 93건이 쓰는 설정 (차트 · 항목 · 레이어 · 주석의 키) 을 모두 패널 칸과 대조했다. 하나가 더 나왔다: 선 바탕에 얹은 막대 · 면 레이어의 명암을 끌 칸이 없어 (composed-profit-loss) 레이어 옵션에 `shapeGradient` 를 넣었다. 「종류가 읽는 옵션은 패널에서 고를 수 있다」 는 `chartReadsVisible` 이 모든 종류에서 본다. 바늘 이름이 「Line chart」 로 나오던 것과 부호 색 막대의 범례 견본이 그림에 없는 색이던 것도 고쳤다. 재확인은 모두 통과했다. 레이어의 명암 칸은 그 뒤에 넣어 구현자만 실제 Builder 에서 눌러 봤다.
+
+evaluator 가 적은 것 가운데 바꾸지 않은 것: 막대는 모든 계열이 증가 · 감소 색이라 두 계열이면 색으로 나뉘지 않는다 (선 · 면은 강조한 계열만) · 둘째 색을 준 항목의 범례 견본은 첫 색만 보인다 · 겹친 histogram 은 묶음 둘까지만 그리고 알리지 않는다 (전부터 — 누적은 모두 그린다).
+
+**§6 의 331건** — Phase 7 의 표에서 93건을 옮긴다. 예제마다의 판정은 run 폴더 `artifacts/p8/ledger.tsv` (로컬).
+
+| 판정          | 건수 | 근거                                                                                        |
+| ------------- | ---: | ------------------------------------------------------------------------------------------- |
+| 설정으로 된다 |  326 | Phase 7 의 233 + 이번 93 (다른 데이터로 참조와 나란히 비교 · 장면 계산 시험 · 실제 Builder) |
+| 안 된다       |    1 | `sparkline-table` (P3) — 표의 칸에는 차트를 넣을 수 없다. 칸은 값과 형식만 그린다           |
+| 차트 밖       |    4 | Gantt 4건은 Table 의 일정 열이다                                                            |
+
+**G7 은 아직 열려 있다** — 남은 것은 둘이고 이번 범위 (P1 예제 93건) 밖이다. 이어서 할지, 차이로 받아들일지는 사용자가 정한다.
+
+1. `sparkline-table`: 표의 칸 안에 작은 차트. Table 의 칸 형식을 넓히는 일이다.
+2. 카드 안 차트의 기간으로 표의 행을 거르는 연결: Phase 7 에서 확인하지 못했다.
+
+**Publish 크기** — 전체 팔레트 고정 문서 **1,482,141 B**, 한도 1,484,059 B 까지 1,918 B. 한도는 그대로다. 레이어의 조립과 gauge 의 부품을 켠 차트만 받는 묶음으로 나눠 맞췄다.
+
+**검증**: rendering 4,367 · shared 5,060 · builder unit 13,084 (레이어 명암 칸을 넣은 뒤에는 닿는 2,748 만 다시) · publish 124 통과 · chart 1,284 (3회 연속) · chart-a11y 309 브라우저 통과 · g3 ratchet 1,197 실패 0 · `codex:preflight` 13/13. 실제 Builder: 93건 배치와 Canvas · Publish 밝음 · 가리킴 · 어두움 279장, 패널 조작 13/13 (되돌리기 · 새로고침 포함) 과 수리한 칸 10/10, 콘솔 오류 0. `gate:perf-ratchet` 은 커밋한 뒤에만 잴 수 있어 아직 재지 않았다. WebKit 과 터치 기기는 확인하지 않았다.
+
+마지막 단계에서 chart 브라우저 검사가 두 번에 한 번꼴로 1건씩 실패했다. 시험끼리 같이 쓰는 포인터를 새 시험이 차트 자리에 두고 끝난 탓이라, 포인터를 치우고 radar 점을 세는 시험이 활성점을 빼게 고쳤다.

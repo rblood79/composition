@@ -28,6 +28,7 @@ import type { ChartFamily, ChartSceneOf } from "./types";
 const SHAPE_KEYS: readonly (keyof ChartProps)[] = [
   "chartType",
   "orientation",
+  "itemLayout",
   "stackType",
   "curve",
   "showDots",

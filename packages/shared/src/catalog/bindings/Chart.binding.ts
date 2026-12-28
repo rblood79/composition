@@ -436,6 +436,7 @@ export const chartBinding: PrimitiveBinding = {
           { value: "ticks", label: "Ticks", visibleWhen: GAUGE },
           // 자유 각도 (reaviz `RadialGauge` `startAngle` · `endAngle`, 4단계 D4d) — Start · End Angle 칸.
           { value: "custom", label: "Custom Angle", visibleWhen: GAUGE },
+          { value: "none", label: "No Arc", visibleWhen: GAUGE },
           { value: "tall", label: "Tall", visibleWhen: SEGMENTED },
           { value: "thin", label: "Thin", visibleWhen: SEGMENTED },
           {
@@ -1210,7 +1211,23 @@ export const chartBinding: PrimitiveBinding = {
         defaultWhen: [
           { when: { key: "chartType", equals: "radialColumn" }, value: true },
         ],
-        visibleWhen: barShaped("guideBar"),
+        // (dumbbell 은 세로로 세웠을 때만 — ADR-352 Phase 7-B.)
+        visibleWhen: {
+          any: [
+            {
+              all: [
+                barShaped("guideBar"),
+                { key: "chartType", notEquals: "dumbbell" },
+              ],
+            },
+            {
+              all: [
+                { key: "chartType", equals: "dumbbell" },
+                { key: "itemLayout", equals: "columns" },
+              ],
+            },
+          ],
+        },
       },
       rangeLines: {
         kind: "boolean",
@@ -1462,8 +1479,15 @@ export const chartBinding: PrimitiveBinding = {
         label: "Fill Pattern",
         section: "appearance",
         options: [
-          { value: "solid", label: "Solid" },
+          { value: "solid", label: "Solid Fill" },
           { value: "stripes", label: "Stripes" },
+          { value: "lines", label: "Horizontal Lines" },
+          { value: "dots", label: "Dots" },
+          { value: "grid", label: "Grid" },
+          { value: "checks", label: "Checks" },
+          { value: "crosses", label: "Crosses" },
+          { value: "waves", label: "Waves" },
+          { value: "dashes", label: "Dashes" },
         ],
         // 기본값을 두지 않는다 (binding 기본값은 모든 종류의 해석 props 에 들어간다) — 모든 종류가 단색으로 시작한다.
         defaultWhen: [{ when: readingIs("fillPattern"), value: "solid" }],
@@ -2163,6 +2187,9 @@ export const chartBinding: PrimitiveBinding = {
             { key: "key", type: "string", label: "Series" },
             { key: "label", type: "string", label: "Display Name" },
             { key: "colorToken", type: "string", label: "Palette Color" },
+            { key: "colorToken2", type: "string", label: "Second Color" },
+            { key: "colorToken3", type: "string", label: "Third Color" },
+            { key: "pattern", type: "string", label: "Fill Pattern" },
           ],
           labelKey: "label",
         },
@@ -2439,15 +2466,39 @@ export const chartBinding: PrimitiveBinding = {
           {
             value: "expand",
             label: "Stacked 100%",
-            visibleWhen: { key: "chartType", notEquals: "radialColumn" },
+            visibleWhen: {
+              key: "chartType",
+              oneOf: ["bar", "area", "pie", "radial"],
+            },
+          },
+          {
+            value: "centered",
+            label: "Centered 100%",
+            visibleWhen: { key: "chartType", equals: "bar" },
           },
         ],
         // radar (ADR-207 R8) · line 은 무시한다 — line 은 값을 쌓지 않아 축만 누적 범위가 되면 선이
         //   plot 밖에 놓였다 (layout.ts 누적 모드, 사용자 결정 2026-11-29). pie 도 읽는다 —
         //   값 축이 없어 링 분할을 따로 판정하는 자리가 있다. cartesian 은 bar · area.
+        //   histogram 은 막대 모양일 때만 쌓는다 (ADR-352 Phase 7-B).
         visibleWhen: {
-          key: "chartType",
-          oneOf: ["bar", "area", "pie", "radial", "radialColumn"],
+          any: [
+            {
+              key: "chartType",
+              oneOf: ["bar", "area", "pie", "radial", "radialColumn"],
+            },
+            {
+              all: [
+                HISTOGRAM,
+                {
+                  any: [
+                    { key: "shape", equals: "bar" },
+                    { key: "shape", truthy: false },
+                  ],
+                },
+              ],
+            },
+          ],
         },
       },
       // ADR-352 Phase 2 — 같은 x 의 점을 벌린다.
@@ -2558,7 +2609,8 @@ export const chartBinding: PrimitiveBinding = {
         //   요구다 — `colorBy` 는 bar 만 읽는다 (computeChartScene legend/buildBarMarks).
         visibleWhen: {
           all: [
-            { key: "chartType", equals: "bar" },
+            // (ridgeline 은 행마다 팔레트 차례 — ADR-352 Phase 7-B.)
+            { key: "chartType", oneOf: ["bar", "ridgeline"] },
             {
               any: [
                 { key: "dataMode", equals: "group" },
@@ -2627,7 +2679,7 @@ export const chartBinding: PrimitiveBinding = {
             {
               all: [
                 { key: "chartType", equals: "gauge" },
-                { key: "shape", equals: "custom" },
+                { key: "shape", oneOf: ["custom", "none"] },
               ],
             },
           ],
@@ -2653,7 +2705,7 @@ export const chartBinding: PrimitiveBinding = {
             {
               all: [
                 { key: "chartType", equals: "gauge" },
-                { key: "shape", equals: "custom" },
+                { key: "shape", oneOf: ["custom", "none"] },
               ],
             },
           ],
@@ -3079,9 +3131,20 @@ export const chartBinding: PrimitiveBinding = {
         options: [
           { value: "start", label: "Left" },
           { value: "end", label: "Right" },
-          { value: "center", label: "Center" },
+          {
+            value: "center",
+            label: "Center",
+            visibleWhen: { key: "chartType", notEquals: "candlestick" },
+          },
         ],
-        defaultWhen: [{ when: readingIs("yAxisPosition"), value: "start" }],
+        // (캔들의 가격 축은 오른쪽이 기본이다.)
+        defaultWhen: [
+          {
+            when: { key: "chartType", equals: "candlestick" },
+            value: "end",
+          },
+          { when: readingIs("yAxisPosition"), value: "start" },
+        ],
         visibleWhen: {
           all: [readingIs("yAxisPosition"), { key: "showAxis", truthy: true }],
         },
@@ -3260,14 +3323,14 @@ export const chartBinding: PrimitiveBinding = {
               key: "chartType",
               oneOf: [...SERIES_TYPES, ...reading("showLegend")],
             },
-            // 히스토그램의 범례는 묶음의 이름이다 — 묶음이 없으면 낼 것이 없다.
+            // 히스토그램 · 상자 · 벌떼의 범례는 묶음의 이름이다 — 묶음이 없으면 낼 것이 없다.
             {
               any: [
                 { key: "color", truthy: true },
                 {
                   key: "chartType",
                   oneOf: [...SERIES_TYPES, ...reading("showLegend")].filter(
-                    (t) => t !== "histogram",
+                    (t) => !/^(?:histogram|box|beeswarm)$/.test(t),
                   ),
                 },
               ],
@@ -3369,6 +3432,629 @@ export const chartBinding: PrimitiveBinding = {
         ],
         defaultWhen: [{ when: readingIs("pieSpan"), value: "full" }],
         visibleWhen: readingIs("pieSpan"),
+      },
+      // ADR-352 Phase 7-B — P1 로 배정한 예제의 모양 (모두 선택값, 비면 지금 그림).
+      areaFade: {
+        kind: "number",
+        label: "Fade Start (%)",
+        section: "appearance",
+        min: 0,
+        max: 100,
+        step: 5,
+        visibleWhen: readingIs("areaFade"),
+      },
+      areaPeak: {
+        kind: "number",
+        label: "Fill Opacity (%)",
+        section: "appearance",
+        min: 0,
+        max: 100,
+        step: 5,
+        visibleWhen: readingIs("areaPeak"),
+      },
+      areaBase: {
+        kind: "number",
+        label: "Base Opacity (%)",
+        section: "appearance",
+        min: 0,
+        max: 100,
+        step: 5,
+        visibleWhen: readingIs("areaBase"),
+      },
+      fillAbove: {
+        kind: "boolean",
+        label: "Fill Above",
+        section: "appearance",
+        visibleWhen: readingIs("fillAbove"),
+      },
+      valueLabelFit: {
+        kind: "enum",
+        label: "Value Label Fit",
+        section: "appearance",
+        options: [
+          { value: "all", label: "All" },
+          { value: "auto", label: "Avoid Overlap" },
+        ],
+        defaultWhen: [{ when: readingIs("valueLabelFit"), value: "all" }],
+        visibleWhen: {
+          all: [
+            readingIs("valueLabelFit"),
+            { key: "showValueLabels", truthy: true },
+          ],
+        },
+      },
+      barShape: {
+        kind: "enum",
+        label: "Bar Shape",
+        section: "appearance",
+        options: [
+          { value: "solid", label: "Solid Fill" },
+          { value: "blocks", label: "Blocks" },
+        ],
+        defaultWhen: [{ when: readingIs("barShape"), value: "solid" }],
+        visibleWhen: readingIs("barShape"),
+      },
+      barTrack: {
+        kind: "boolean",
+        label: "Bar Track",
+        section: "appearance",
+        visibleWhen: readingIs("barTrack"),
+      },
+      colorRamp: {
+        kind: "boolean",
+        label: "Color Ramp",
+        section: "appearance",
+        visibleWhen: readingIs("colorRamp"),
+      },
+      dotBorder: {
+        kind: "number",
+        label: "Dot Border",
+        section: "appearance",
+        min: 0,
+        max: 8,
+        step: 0.5,
+        visibleWhen: readingIs("dotBorder"),
+      },
+      ringGap: {
+        kind: "number",
+        label: "Ring Gap",
+        section: "appearance",
+        min: 0,
+        max: 20,
+        step: 0.5,
+        visibleWhen: {
+          all: [readingIs("ringGap"), { key: "dotRing", notEquals: false }],
+        },
+      },
+      ringWidth: {
+        kind: "number",
+        label: "Ring Width",
+        section: "appearance",
+        min: 0.5,
+        max: 8,
+        step: 0.5,
+        visibleWhen: {
+          all: [readingIs("ringWidth"), { key: "dotRing", notEquals: false }],
+        },
+      },
+      bandSource: {
+        kind: "enum",
+        label: "Band Source",
+        section: "appearance",
+        options: [
+          { value: "fields", label: "Fields" },
+          { value: "bollinger", label: "Bollinger" },
+          { value: "confidence", label: "Confidence" },
+        ],
+        defaultWhen: [{ when: readingIs("bandSource"), value: "fields" }],
+        visibleWhen: readingIs("bandSource"),
+      },
+      bandPeriod: {
+        kind: "number",
+        label: "Band Period",
+        section: "appearance",
+        min: 2,
+        max: 200,
+        step: 1,
+        visibleWhen: {
+          all: [
+            readingIs("bandPeriod"),
+            { key: "bandSource", equals: "bollinger" },
+          ],
+        },
+      },
+      bandWidth: {
+        kind: "number",
+        label: "Band Deviations",
+        section: "appearance",
+        min: 0.5,
+        max: 5,
+        step: 0.5,
+        visibleWhen: {
+          all: [
+            readingIs("bandWidth"),
+            { key: "bandSource", equals: "bollinger" },
+          ],
+        },
+      },
+      confidenceLevels: {
+        kind: "string-array",
+        label: "Confidence Levels (%)",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("confidenceLevels"),
+            { key: "bandSource", equals: "confidence" },
+          ],
+        },
+      },
+      bandShape: {
+        kind: "enum",
+        label: "Band Shape",
+        section: "appearance",
+        options: [
+          { value: "area", label: "Area" },
+          { value: "whiskers", label: "Error Bars" },
+        ],
+        defaultWhen: [{ when: readingIs("bandShape"), value: "area" }],
+        visibleWhen: {
+          all: [
+            readingIs("bandShape"),
+            {
+              any: [BAND_DEFINED, { key: "bandSource", equals: "confidence" }],
+            },
+          ],
+        },
+      },
+      bandFill: {
+        kind: "enum",
+        label: "Band Fill",
+        section: "appearance",
+        options: [
+          { value: "solid", label: "Solid Fill" },
+          { value: "gradient", label: "Gradient" },
+          { value: "stripes", label: "Stripes" },
+        ],
+        defaultWhen: [{ when: readingIs("bandFill"), value: "solid" }],
+        visibleWhen: {
+          all: [
+            readingIs("bandFill"),
+            {
+              all: [
+                {
+                  any: [
+                    BAND_DEFINED,
+                    { key: "bandSource", oneOf: ["bollinger", "confidence"] },
+                  ],
+                },
+                { key: "bandShape", notEquals: "whiskers" },
+              ],
+            },
+          ],
+        },
+      },
+      bandUpperLine: {
+        kind: "enum",
+        label: "Band Upper Line",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "solid", label: "Solid" },
+          { value: "dashed", label: "Dashed" },
+          { value: "dotted", label: "Dotted" },
+        ],
+        defaultWhen: [{ when: readingIs("bandUpperLine"), value: "none" }],
+        visibleWhen: {
+          all: [
+            readingIs("bandUpperLine"),
+            {
+              all: [
+                {
+                  any: [
+                    BAND_DEFINED,
+                    { key: "bandSource", oneOf: ["bollinger", "confidence"] },
+                  ],
+                },
+                { key: "bandShape", notEquals: "whiskers" },
+              ],
+            },
+          ],
+        },
+      },
+      bandLowerLine: {
+        kind: "enum",
+        label: "Band Lower Line",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "solid", label: "Solid" },
+          { value: "dashed", label: "Dashed" },
+          { value: "dotted", label: "Dotted" },
+        ],
+        defaultWhen: [{ when: readingIs("bandLowerLine"), value: "none" }],
+        visibleWhen: {
+          all: [
+            readingIs("bandLowerLine"),
+            {
+              all: [
+                {
+                  any: [
+                    BAND_DEFINED,
+                    { key: "bandSource", oneOf: ["bollinger", "confidence"] },
+                  ],
+                },
+                { key: "bandShape", notEquals: "whiskers" },
+              ],
+            },
+          ],
+        },
+      },
+      bandCenterLine: {
+        kind: "enum",
+        label: "Band Center Line",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "solid", label: "Solid" },
+          { value: "dashed", label: "Dashed" },
+          { value: "dotted", label: "Dotted" },
+        ],
+        defaultWhen: [{ when: readingIs("bandCenterLine"), value: "dashed" }],
+        visibleWhen: {
+          all: [
+            readingIs("bandCenterLine"),
+            { key: "bandSource", equals: "bollinger" },
+          ],
+        },
+      },
+      secondaryMin: {
+        kind: "number",
+        label: "Secondary Min",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("secondaryMin"),
+            { key: "layers.length", truthy: true },
+          ],
+        },
+      },
+      secondaryMax: {
+        kind: "number",
+        label: "Secondary Max",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("secondaryMax"),
+            { key: "layers.length", truthy: true },
+          ],
+        },
+      },
+      itemLayout: {
+        kind: "enum",
+        label: "Item Layout",
+        section: "appearance",
+        options: [
+          { value: "rows", label: "Rows" },
+          { value: "columns", label: "Columns" },
+        ],
+        defaultWhen: [{ when: readingIs("itemLayout"), value: "rows" }],
+        visibleWhen: readingIs("itemLayout"),
+      },
+      rankOrder: {
+        kind: "enum",
+        label: "Rank Order",
+        section: "appearance",
+        options: [
+          { value: "descending", label: "Highest First" },
+          { value: "ascending", label: "Lowest First" },
+        ],
+        defaultWhen: [{ when: readingIs("rankOrder"), value: "descending" }],
+        // (순위 필드가 있으면 그 순위를 그대로 쓴다.)
+        visibleWhen: {
+          all: [readingIs("rankOrder"), { key: "rankField", truthy: false }],
+        },
+      },
+      betterWhen: {
+        kind: "enum",
+        label: "Better When",
+        section: "appearance",
+        options: [
+          { value: "higher", label: "Higher" },
+          { value: "lower", label: "Lower" },
+        ],
+        defaultWhen: [{ when: readingIs("betterWhen"), value: "higher" }],
+        // (slope 는 늘 부호로 읽고, 나머지는 증감 색을 켰을 때만.)
+        visibleWhen: {
+          all: [
+            readingIs("betterWhen"),
+            {
+              any: [
+                { key: "chartType", equals: "slope" },
+                { key: "trendColor", truthy: true },
+              ],
+            },
+          ],
+        },
+      },
+      needle: {
+        kind: "enum",
+        label: "Needle",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          // (「Line」 은 패널에서 차트 종류의 이름으로 번역된다.)
+          { value: "line", label: "Straight Needle" },
+          { value: "gradient", label: "Gradient" },
+          { value: "triangle", label: "Triangle" },
+          { value: "polygon", label: "Polygon" },
+        ],
+        defaultWhen: [{ when: readingIs("needle"), value: "none" }],
+        visibleWhen: readingIs("needle"),
+      },
+      needleTip: {
+        kind: "enum",
+        label: "Needle Tip",
+        section: "appearance",
+        options: [
+          { value: "inner", label: "Inside Arc" },
+          { value: "outer", label: "On Arc" },
+          { value: "edge", label: "Outer Edge" },
+        ],
+        defaultWhen: [{ when: readingIs("needleTip"), value: "inner" }],
+        visibleWhen: {
+          all: [
+            readingIs("needleTip"),
+            {
+              key: "needle",
+              oneOf: ["line", "gradient", "triangle", "polygon"],
+            },
+          ],
+        },
+      },
+      needleLength: {
+        kind: "number",
+        label: "Needle Length (%)",
+        section: "appearance",
+        min: 5,
+        max: 100,
+        step: 5,
+        visibleWhen: {
+          all: [
+            readingIs("needleLength"),
+            {
+              key: "needle",
+              oneOf: ["line", "gradient", "triangle", "polygon"],
+            },
+          ],
+        },
+      },
+      gaugeScale: {
+        kind: "enum",
+        label: "Ruler",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "inside", label: "Inside" },
+          { value: "outside", label: "Outside" },
+        ],
+        defaultWhen: [{ when: readingIs("gaugeScale"), value: "none" }],
+        visibleWhen: readingIs("gaugeScale"),
+      },
+      scaleLabels: {
+        kind: "enum",
+        label: "Ruler Labels",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "ends", label: "Ends" },
+          { value: "all", label: "All" },
+        ],
+        defaultWhen: [{ when: readingIs("scaleLabels"), value: "ends" }],
+        // (눈금자가 없으면 호의 끝 글자 — 한 바퀴 도는 고리에는 끝이 없다.)
+        visibleWhen: {
+          all: [
+            readingIs("scaleLabels"),
+            {
+              any: [
+                { key: "shape", notEquals: "ring" },
+                { key: "gaugeScale", oneOf: ["inside", "outside"] },
+              ],
+            },
+          ],
+        },
+      },
+      sectorFill: {
+        kind: "enum",
+        label: "Sector Fill",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "conic", label: "Along Arc" },
+          { value: "radial", label: "Outward" },
+          { value: "stripes", label: "Stripes" },
+        ],
+        defaultWhen: [{ when: readingIs("sectorFill"), value: "none" }],
+        visibleWhen: readingIs("sectorFill"),
+      },
+      outerRing: {
+        kind: "boolean",
+        label: "Outer Ring",
+        section: "appearance",
+        visibleWhen: readingIs("outerRing"),
+      },
+      dotRings: {
+        kind: "number",
+        label: "Dot Rings",
+        section: "appearance",
+        min: 0,
+        max: 8,
+        step: 1,
+        visibleWhen: readingIs("dotRings"),
+      },
+      centerDisc: {
+        kind: "boolean",
+        label: "Center Disc",
+        section: "appearance",
+        visibleWhen: readingIs("centerDisc"),
+      },
+      bandArc: {
+        kind: "boolean",
+        label: "Alert Arc",
+        section: "appearance",
+        visibleWhen: {
+          all: [readingIs("bandArc"), { key: "bands.length", truthy: true }],
+        },
+      },
+      angleTicks: {
+        kind: "boolean",
+        label: "Percent Ticks",
+        section: "appearance",
+        visibleWhen: readingIs("angleTicks"),
+      },
+      ringLabels: {
+        kind: "boolean",
+        label: "Ring Labels",
+        section: "appearance",
+        visibleWhen: {
+          all: [readingIs("ringLabels"), { key: "showAxis", truthy: true }],
+        },
+      },
+      previousPattern: {
+        kind: "enum",
+        label: "Comparison Pattern",
+        section: "appearance",
+        options: [
+          { value: "solid", label: "Solid Fill" },
+          { value: "stripes", label: "Stripes" },
+          { value: "lines", label: "Horizontal Lines" },
+          { value: "dots", label: "Dots" },
+          { value: "grid", label: "Grid" },
+          { value: "checks", label: "Checks" },
+          { value: "crosses", label: "Crosses" },
+          { value: "waves", label: "Waves" },
+          { value: "dashes", label: "Dashes" },
+        ],
+        defaultWhen: [{ when: readingIs("previousPattern"), value: "solid" }],
+        visibleWhen: {
+          all: [
+            readingIs("previousPattern"),
+            { key: "previousField", truthy: true },
+          ],
+        },
+      },
+      quarterSplit: {
+        kind: "enum",
+        label: "Quarter Split",
+        section: "appearance",
+        options: [
+          { value: "none", label: "None" },
+          { value: "gap", label: "Gap" },
+          { value: "solid", label: "Solid Line" },
+          { value: "dashed", label: "Dashed Line" },
+        ],
+        defaultWhen: [{ when: readingIs("quarterSplit"), value: "none" }],
+        visibleWhen: readingIs("quarterSplit"),
+      },
+      weekdayLabels: {
+        kind: "enum",
+        label: "Weekday Labels",
+        section: "appearance",
+        options: [
+          { value: "short", label: "Short" },
+          { value: "narrow", label: "One Letter" },
+          { value: "none", label: "None" },
+        ],
+        defaultWhen: [{ when: readingIs("weekdayLabels"), value: "short" }],
+        visibleWhen: readingIs("weekdayLabels"),
+      },
+      labelAmount: {
+        kind: "boolean",
+        label: "Label Amounts",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("labelAmount"),
+            { key: "showValueLabels", notEquals: false },
+          ],
+        },
+      },
+      labelInside: {
+        kind: "boolean",
+        label: "Labels Inside",
+        section: "appearance",
+        visibleWhen: {
+          all: [
+            readingIs("labelInside"),
+            { key: "showValueLabels", notEquals: false },
+          ],
+        },
+      },
+      legendStyle: {
+        kind: "enum",
+        label: "Legend Style",
+        section: "appearance",
+        options: [
+          { value: "steps", label: "Steps" },
+          { value: "gradient", label: "Gradient" },
+        ],
+        defaultWhen: [{ when: readingIs("legendStyle"), value: "steps" }],
+        visibleWhen: {
+          all: [readingIs("legendStyle"), { key: "showLegend", truthy: true }],
+        },
+      },
+      linkColor: {
+        kind: "enum",
+        label: "Link Color",
+        section: "appearance",
+        options: [
+          { value: "gradient", label: "Source to Target" },
+          { value: "source", label: "Source" },
+          { value: "target", label: "Target Node" },
+          { value: "single", label: "Single Color" },
+        ],
+        defaultWhen: [{ when: readingIs("linkColor"), value: "gradient" }],
+        visibleWhen: readingIs("linkColor"),
+      },
+      nodeLabelAngle: {
+        kind: "enum",
+        label: "Node Label Direction",
+        section: "appearance",
+        options: [
+          { value: "horizontal", label: "Horizontal" },
+          { value: "vertical", label: "Vertical" },
+        ],
+        defaultWhen: [
+          { when: readingIs("nodeLabelAngle"), value: "horizontal" },
+        ],
+        visibleWhen: {
+          all: [
+            readingIs("nodeLabelAngle"),
+            { key: "showValueLabels", notEquals: false },
+          ],
+        },
+      },
+      tileLayout: {
+        kind: "enum",
+        label: "Tile Layout",
+        section: "appearance",
+        options: [
+          { value: "squarify", label: "Squarish" },
+          { value: "binary", label: "Halves" },
+          { value: "slice", label: "Slices" },
+        ],
+        defaultWhen: [{ when: readingIs("tileLayout"), value: "squarify" }],
+        visibleWhen: readingIs("tileLayout"),
+      },
+      cellShape: {
+        kind: "enum",
+        label: "Cell Shape",
+        section: "appearance",
+        options: [
+          { value: "square", label: "Square" },
+          { value: "circle", label: "Circle" },
+        ],
+        defaultWhen: [{ when: readingIs("cellShape"), value: "square" }],
+        visibleWhen: readingIs("cellShape"),
       },
       hintText: {
         kind: "string",

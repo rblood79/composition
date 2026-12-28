@@ -5,6 +5,7 @@
  * Preview/Publish(SVG) 가 이 하나를 호출하고, 좌표를 복사만 한다 — "CSS 가 기준"
  * 도 "Skia 가 기준" 도 아니고 이 함수가 기준이다 (ssot-hierarchy §1 D3 대칭).
  */
+import { readLabel } from "./fieldRef";
 import { chartRowKeyDiagnostics, withChartSelectKeys } from "./selection";
 import {
   applyChartSelection,
@@ -18,7 +19,7 @@ import type { SeriesPaths } from "./marks/seriesDecor";
 import { CHART_GRID_FADE_FAMILY } from "./gridFadeKinds";
 import { buildAxes, fadeGridRows } from "./axes";
 import type { AxesInput } from "./axes";
-import { buildPolarAxes } from "./polarAxes";
+import { RADAR_RINGS, buildPolarAxes } from "./polarAxes";
 import { angleScale, radiusScale } from "./polar";
 import { toScreen } from "./curves";
 import { buildLegend } from "./legend";
@@ -63,6 +64,7 @@ import {
   chartFamilyAvailable,
   chartLook,
   getChartFamily,
+  chartArt,
 } from "./families/registry";
 import { buildAreaMarks } from "./marks/area";
 import {
@@ -88,7 +90,11 @@ import {
   buildPolarReferenceLineMarks,
   buildReferenceLineMarks,
 } from "./marks/referenceLine";
-import { buildSeriesExtraMarks, scatterSizeRadius } from "./marks/seriesExtras";
+import {
+  bandStartIndex,
+  buildSeriesExtraMarks,
+  scatterSizeRadius,
+} from "./marks/seriesExtras";
 import {
   buildLineMarks,
   pointValueLabel,
@@ -136,6 +142,7 @@ import {
 import type { ChartTimeAxisModel } from "./timeAxis";
 import {
   CHART_LAYER_OPEN_BASES,
+  chartArtNeeded,
   chartHasLayers,
   chartFaceted,
   chartPartsMissing,
@@ -306,6 +313,12 @@ function computePolarScene(
   // 각도 레이블이 바깥으로 나가므로 그만큼 반지름을 줄인다 (radar 만). 식은 예산
   //   `fit` 이 읽는 `polarGeometry` 와 같은 것이다 (ADR-211 — 한 곳).
   const radius = polarGeometry(props.chartType, plot, fontSize, props);
+  // (비율 눈금은 호 바깥에 서므로 그만큼 줄인다 — ADR-352 Phase 7-B.)
+  if (props.chartType === "radial" && props.angleTicks === true) {
+    const room = Math.max(0.5, 1 - (fontSize * 1.8) / radius.outer);
+    radius.outer *= room;
+    radius.inner *= room;
+  }
   if (radius.outer <= 0) return emptyScene(size, outer);
 
   const center = {
@@ -336,7 +349,19 @@ function computePolarScene(
   const value = radiusScale(ticks.domain, [center.inner, center.outer]);
 
   const marks: Mark[] = [];
-  const labels: Mark[] = [];
+  const art = chartArtNeeded(props) ? chartArt() : undefined;
+  const toned = (scene: ChartScene): ChartScene =>
+    art?.artTones({ props, grid, metrics, stacked: false }, scene) ?? scene;
+  const labels: Mark[] =
+    art?.artRingLabels(
+      props,
+      center,
+      ticks.domain,
+      Math.floor(props.gridRings) > 0
+        ? Math.floor(props.gridRings)
+        : RADAR_RINGS,
+      input.formatValue,
+    ) ?? [];
 
   if (props.chartType === "radar") {
     const radar = buildRadarMarks({
@@ -353,7 +378,10 @@ function computePolarScene(
       labelText,
       fontSize,
     });
-    marks.push(...radar.marks);
+    marks.push(
+      ...(art?.artPolar({ props, grid, metrics }, radar.marks, center) ??
+        radar.marks),
+    );
     labels.push(...radar.labels);
     if (input.cell)
       radar.vertices.forEach((points, si) =>
@@ -403,8 +431,15 @@ function computePolarScene(
       totalText: input.formatValue,
       fontSize,
     });
-    marks.push(...radial.marks);
-    labels.push(...radial.labels);
+    marks.push(
+      ...(art?.artPolar({ props, grid, metrics }, radial.marks, center) ??
+        radial.marks),
+    );
+    labels.push(
+      ...radial.labels,
+      ...(art?.artAngleTicks(props, grid, radial.rings, center, fontSize) ??
+        []),
+    );
     radialRings = radial.rings;
     labels.push(
       ...radialHalfLabels(
@@ -473,7 +508,7 @@ function computePolarScene(
   if (over) marks.push(...over.marks);
   const noted = over ? [...diagnostics, ...over.diagnostics] : diagnostics;
 
-  return {
+  return toned({
     size,
     plot,
     marks: [...reference.back, ...marks, ...labels, ...reference.front],
@@ -492,7 +527,7 @@ function computePolarScene(
       : polarHover()),
     empty: false,
     ...(noted.length > 0 ? { diagnostics: noted } : {}),
-  };
+  });
 
   function polarHover(): Pick<ChartScene, "tooltip" | "targets"> {
     if (!chartWantsTargets(props)) return { tooltip: null };
@@ -538,7 +573,10 @@ function withRoleWarnings(
  */
 export function withChartPropMetrics(
   metrics: ChartMetrics,
-  props: Pick<ChartProps, "lineWidth" | "dotRadius" | "dotRing"> &
+  props: Pick<
+    ChartProps,
+    "lineWidth" | "dotRadius" | "dotRing" | "ringGap" | "ringWidth"
+  > &
     ChartToolProps,
 ): ChartMetrics {
   const num = (v: unknown, lo: number, hi: number) =>
@@ -554,11 +592,17 @@ export function withChartPropMetrics(
     props.chartType === "scatter" &&
     props.dotRing === false &&
     metrics.pointRing !== 0;
+  // 고리의 간격 · 두께 (ADR-352 Phase 7-B) — rule 의 비율 대신 px.
+  const ringed = props.chartType === "scatter" && !solid;
+  const gap = ringed ? num(props.ringGap, 0, 20) : null;
+  const ringWidth = ringed ? num(props.ringWidth, 0.5, 8) : null;
   // ADR-352 Phase 3 — 구간 도구 줄의 자리 (그림 위 한 줄).
   const tools = chartToolsOn(props);
   if (
     !tools &&
     !solid &&
+    gap === null &&
+    ringWidth === null &&
     (line === null || line === metrics.lineWidth) &&
     (dot === null || dot === metrics.pointRadius)
   )
@@ -568,6 +612,15 @@ export function withChartPropMetrics(
     ...(line !== null ? { lineWidth: line } : {}),
     ...(dot !== null ? { pointRadius: dot } : {}),
     ...(solid ? { pointRing: 0 } : {}),
+    ...(ringWidth !== null ? { ringWidth } : {}),
+    ...(gap !== null
+      ? {
+          pointRing:
+            1 +
+            (gap + (ringWidth ?? metrics.strokeWidth) / 2) /
+              (dot ?? metrics.pointRadius),
+        }
+      : {}),
     ...(tools ? { padding: withToolsRow(metrics.padding) } : {}),
   };
 }
@@ -675,7 +728,7 @@ export function computeChartScene(
 
 function computeSceneOf(
   inputProps: ChartProps,
-  rows: readonly ChartRow[],
+  given: readonly ChartRow[],
   size: ChartSize,
   inputMetrics: ChartMetrics,
   view?: {
@@ -691,7 +744,10 @@ function computeSceneOf(
   const metrics = withChartPropMetrics(inputMetrics, inputProps);
   // ADR-312 Decision 8 — 값이 없는 역할은 기본 열 이름으로 읽는다 (역할 표 한 곳 — 두 consumer 공통).
   //   pie · radial 의 구멍은 호 두께 (`arcWidth`) 에서 낸다 — 같은 함수를 Recharts leg 도 지난다.
-  const props = withChartArcHole(resolveChartRoleDefaults(inputProps, rows));
+  const props = withChartArcHole(resolveChartRoleDefaults(inputProps, given));
+  // ADR-352 Phase 7-B — 기본 종류에 얹는 모양 (켠 차트만 — 아직 받지 못했으면 아래에서 상자만 그린다).
+  const art = chartArtNeeded(props) ? chartArt() : undefined;
+  const rows = art?.artRows(props, given) ?? given;
   // ADR-306 — family 종류는 시리즈 격자를 지나지 않는다 (breakdown §4.3). 로드되지 않았으면 상자만
   //   (pending), 이 build 에 chunk 가 없으면 설정 오류. 기존 7 종의 경로는 아래 그대로다.
   if (isFamilyChartType(props.chartType)) {
@@ -721,7 +777,7 @@ function computeSceneOf(
     const familyProps = view?.windowStart
       ? { ...hiddenProps, firstColumn: view.windowStart }
       : hiddenProps;
-    if (family) {
+    if (family && chartPartsMissing(props).length === 0) {
       const drawn = family.buildScene(familyProps, rows, size, metrics);
       // 격자 끝 흐림 (ADR-352 `gridFade`) — family 의 가로 격자선 (`axes[].grid`) 에도 직교 차트와 같은 stop.
       const faded =
@@ -770,9 +826,17 @@ function computeSceneOf(
     chartHasLayers(props) && CHART_LAYER_OPEN_BASES.has(props.chartType)
       ? getChartFamily("layers")?.cartesianLayers?.(
           props,
-          rows,
+          // (앞으로 이으려고 붙인 빈 행은 레이어의 것이 아니다 — 계산 선이 없는 범주에 값을 내지 않게.)
+          given,
           metrics,
           view?.hiddenSeries,
+          rows.length > given.length
+            ? new Set(
+                rows
+                  .slice(given.length)
+                  .map((row) => readLabel(row, props.dimension ?? null)),
+              )
+            : undefined,
         )
       : undefined;
   // ADR-211 — 모델 층 (행 상한 · 예산 · 창) 은 DOM leg 와 같은 `resolveChartModel` 이다.
@@ -814,6 +878,11 @@ function computeSceneOf(
     windowTrack,
     axisGutters,
   } = model.layout;
+  const toned = (scene: ChartScene): ChartScene =>
+    art?.artTones(
+      { props, grid, metrics, stacked: stackMode !== "none" },
+      scene,
+    ) ?? scene;
   const { ticks } = model;
   const withDiagnostics = diagnostics.length > 0 ? { diagnostics } : {};
   const cell: CellSink | undefined =
@@ -892,12 +961,21 @@ function computeSceneOf(
       // 파이의 링 분할은 값 축이 없어 여기서 따로 판정한다 (bar/area 의 stackMode
       //   는 축 계산 뒤에 나온다 — 파이 분기는 그보다 앞이다).
       stackMode:
-        grid.series.length > 1 && props.stackType !== "dodged"
+        grid.series.length > 1 &&
+        props.stackType !== "dodged" &&
+        props.stackType !== "centered"
           ? props.stackType
           : "none",
       fontSize,
     });
     if (pie.marks.length === 0) return emptyScene(normalizedSize, outer);
+    if (art && pie.hit)
+      pie.marks = art.artPolar(
+        { props, grid, metrics },
+        pie.marks,
+        pie.hit.center,
+        pie.cells,
+      ) as typeof pie.marks;
     if (cell && pie.hit)
       for (const slice of pie.cells)
         cell(`band-${slice.ci}`, slice.ci, slice.si, {
@@ -910,7 +988,7 @@ function computeSceneOf(
             a1: radians(slice.start + slice.sweep),
           },
         });
-    return {
+    return toned({
       size: normalizedSize,
       plot,
       marks: [
@@ -966,7 +1044,7 @@ function computeSceneOf(
       })(),
       empty: false,
       ...withDiagnostics,
-    };
+    });
   }
 
   // ── 극좌표 (radar/radial) 는 직교 축이 없다 ──────────────────────────────
@@ -1014,7 +1092,9 @@ function computeSceneOf(
     layers ? layers.range(model, categoryRange) : categoryRange,
     model.linear,
     // (ADR-328 §5.2 — 막대 레이어가 있으면 선 · 면 base 도 칸 배치.)
-    chartEdgeToEdge(props.chartType) && !presentation.layers?.band,
+    chartEdgeToEdge(props.chartType) &&
+      !presentation.layers?.band &&
+      props.bandShape !== "whiskers",
     chartBarPadding(props, grid.series.length),
     chartJitter(props),
   );
@@ -1022,6 +1102,16 @@ function computeSceneOf(
     ticks.domain,
     horizontal ? [plot.x, r2(plot.x + plot.w)] : [r2(plot.y + plot.h), plot.y],
   );
+
+  const place = {
+    props,
+    grid,
+    band,
+    value,
+    plot,
+    metrics,
+    stacked: stackMode !== "none",
+  };
 
   // 값 라벨이 놓일 수 있는 영역 — 밖으로 나가는 라벨은 막대 안 · 점 반대쪽으로 (두 consumer 같은 함수).
   const labelBox = chartValueLabelBox(
@@ -1140,6 +1230,10 @@ function computeSceneOf(
     marks = neutralDotsFirst(marks);
     // 가리킴 강조 — 가리킨 대상이 있으면 점 전체가 옅게 흐려진다 (가리킨 점은 DOM 이 위에 다시 그린다).
     if (dim) for (const mark of marks) dim.set(mark, { kind: "point" });
+    if (art) {
+      marks = [...art.artDotBorder(place), ...marks];
+      labels = art.artLabels(place, labels);
+    }
   } else if (cartesianType === "bar") {
     const bar = buildBarMarks({
       grid,
@@ -1151,7 +1245,17 @@ function computeSceneOf(
       colorBy: props.colorBy,
       seriesCount: metrics.seriesCount,
       showValueLabels: props.showValueLabels,
-      labelText,
+      // (가운데 맞춤은 길이가 비중이다 — 글자도 비중.)
+      labelText:
+        stackMode === "centered"
+          ? (ci, raw) => {
+              const whole = grid.series.reduce(
+                (sum, own) => sum + Math.abs(own.values.get(ci) ?? 0),
+                0,
+              );
+              return `${Math.round((Math.abs(raw) / (whole || 1)) * 100)}%`;
+            }
+          : labelText,
       labelBox,
       fontSize,
       style: chartBarStyle(props, metrics),
@@ -1159,8 +1263,9 @@ function computeSceneOf(
     // 값 끝 선은 막대 위 (효과는 막대에만). 배경 막대 (`bar.guides`) 는 가리킨 범주에만 보인다 (reaviz `GuideBar`
     //   `active` — 2026-12-01 기본값 맞추기) — hover 가 없는 Canvas 는 그리지 않고, DOM 은 Recharts `background` 의
     //   `isActive` 로 그 범주만 그린다.
-    const bars = withChartEffects(bar.marks, props);
-    marks = [...bars, ...bar.ranges];
+    const drawn = art?.artBars(place, bar.marks, bar.cells);
+    const bars = withChartEffects(drawn?.bars ?? bar.marks, props);
+    marks = [...(drawn?.tracks ?? []), ...bars, ...bar.ranges];
     if (dim) {
       // (막대 표식과 칸은 같은 순서로 쌓인다 — `buildBarMarks` 의 `push`.)
       bars.forEach((mark, i) =>
@@ -1170,7 +1275,7 @@ function computeSceneOf(
         dim.set(mark, { kind: "bar", ci: bar.rangeCells[i]! }),
       );
     }
-    labels = bar.labels;
+    labels = art?.artLabels(place, bar.labels, bars) ?? bar.labels;
     if (cell)
       for (const c of bar.cells)
         cell(`band-${c.ci}`, c.ci, c.si, { rect: c.rect });
@@ -1236,6 +1341,14 @@ function computeSceneOf(
       fill: metrics.areaFill,
       ...(edgeFade ? { fade: edgeFade } : {}),
     });
+    if (art) {
+      area.marks = art.artSeries(
+        place,
+        area.marks,
+        area.seriesOf,
+      ) as typeof area.marks;
+      area.labels = art.artLabels(place, area.labels) as typeof area.labels;
+    }
     marks = withChartEffects(area.marks, props);
     if (dim) for (const mark of marks) dim.set(mark, { kind: "area" });
     seriesPaths = area;
@@ -1276,6 +1389,14 @@ function computeSceneOf(
       lineGradient: props.lineGradient === true,
       ...(edgeFade ? { fade: edgeFade } : {}),
     });
+    if (art) {
+      line.marks = art.artSeries(
+        place,
+        line.marks,
+        line.seriesOf,
+      ) as typeof line.marks;
+      line.labels = art.artLabels(place, line.labels) as typeof line.labels;
+    }
     marks = withChartEffects(line.marks, props);
     if (dim) for (const mark of marks) dim.set(mark, { kind: "line" });
     seriesPaths = line;
@@ -1323,8 +1444,11 @@ function computeSceneOf(
     ...(edgeFade ? { fade: edgeFade } : {}),
   });
   // 나눠 칠한 시리즈도 효과 (빗금 · 번짐) 를 싣는다 — 시리즈 path 를 대신하므로 위의 `withChartEffects` 가 닿지 않는다.
-  if (decor.series) {
-    const pieces = withChartEffects(decor.series, props);
+  const split =
+    decor.series &&
+    (art?.artSigned(place, decor.series, decor.seriesOf ?? []) ?? decor.series);
+  if (split) {
+    const pieces = withChartEffects(split, props);
     marks.splice(0, seriesPaths?.marks.length ?? 0, ...pieces);
     if (dim && seriesPaths)
       for (const mark of pieces)
@@ -1335,8 +1459,8 @@ function computeSceneOf(
   const hoverSource =
     !spotlightOn || !seriesPaths
       ? null
-      : decor.series && decor.seriesOf
-        ? { marks: decor.series, seriesOf: decor.seriesOf }
+      : split && decor.seriesOf
+        ? { marks: split, seriesOf: decor.seriesOf }
         : seriesPaths;
   const hoverLines: ChartHoverLine[] | undefined = hoverSource
     ? hoverSource.marks.flatMap((mark, i) => {
@@ -1372,6 +1496,12 @@ function computeSceneOf(
     // (크기 점이 기본 점을 대신했다 — 가리킴 강조가 흐릴 표식도 새 점으로 다시 표시한다.)
     if (dim) for (const mark of marks) dim.set(mark, { kind: "point" });
   }
+  if (art && (cartesianType === "line" || cartesianType === "area"))
+    marks = [
+      ...art.artAbove(place),
+      ...art.artBands(place, bandStartIndex(props, grid)),
+      ...marks,
+    ];
   if (extras.back.length > 0 || extras.front.length > 0)
     marks = [...extras.back, ...marks, ...extras.front];
 
@@ -1406,7 +1536,7 @@ function computeSceneOf(
     axes: axesInput,
     selected: picked,
   });
-  if (layered) marks = [...marks, ...layered.marks];
+  if (layered) marks = [...(layered.under ?? []), ...marks, ...layered.marks];
   const tipGrid = layered?.tipGrid ?? grid;
 
   // 값 레이블은 마크 뒤에 — 겹치는 자리에서 글자가 위에 온다.
@@ -1551,7 +1681,7 @@ function computeSceneOf(
       })
     : undefined;
 
-  return {
+  return toned({
     size: normalizedSize,
     plot,
     marks,
@@ -1607,7 +1737,7 @@ function computeSceneOf(
     ...(layered && layered.diagnostics.length > 0
       ? { diagnostics: [...diagnostics, ...layered.diagnostics] }
       : withDiagnostics),
-  };
+  });
 }
 
 /**

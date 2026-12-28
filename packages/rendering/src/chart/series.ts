@@ -154,6 +154,8 @@ export type SeriesGridProps = Pick<
       | "sizeField"
       | "labelField"
       | "goalField"
+      | "errorField"
+      | "bandSource"
       | "layers"
     >
   >;
@@ -301,11 +303,15 @@ export function buildSeriesGrid(
     props.chartType === "bar" && !columns ? props.goalField : undefined;
   const sizeRef = pointPerRow ? props.sizeField : undefined;
   const labelRef = pointPerRow ? props.labelField : undefined;
+  const errorRef =
+    lineLike && props.bandSource === "confidence"
+      ? props.errorField
+      : undefined;
   const fieldOf = (refs: readonly string[], series: SeriesData) =>
     columns ? refs[columnIndex.get(series) ?? -1] : refs[0];
   const addExtra = (
     series: SeriesData,
-    key: "goal" | "lower" | "upper" | "size",
+    key: "goal" | "lower" | "upper" | "size" | "error",
     ci: number,
     raw: unknown,
   ): void => {
@@ -324,6 +330,7 @@ export function buildSeriesGrid(
         addExtra(series, "upper", ci, readField(row, hi));
       }
     }
+    if (errorRef) addExtra(series, "error", ci, readField(row, errorRef));
     if (goalRef) addExtra(series, "goal", ci, readField(row, goalRef));
     if (sizeRef) addExtra(series, "size", ci, readField(row, sizeRef));
     if (labelRef) {
@@ -331,7 +338,8 @@ export function buildSeriesGrid(
       if (text) ((series.extras ??= {}).label ??= new Map()).set(ci, text);
     }
   };
-  const withExtras = banded || !!goalRef || !!sizeRef || !!labelRef;
+  const withExtras =
+    banded || !!goalRef || !!sizeRef || !!labelRef || !!errorRef;
 
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex++) {
     const row = rows[rowIndex];
@@ -589,7 +597,7 @@ export interface ValueExtent {
  * 사람이 읽는 축이 아니게 된다 — 정규화 단위를 여기서 한 번 정하면 축·마크·
  * 값 레이블이 전부 같은 단위를 쓴다.
  */
-export type StackMode = "none" | "stacked" | "expand";
+export type StackMode = "none" | "stacked" | "expand" | "centered";
 
 /** 한 범주 안에서 한 시리즈가 차지하는 누적 구간. */
 export interface StackRange {
@@ -665,7 +673,11 @@ export function valueExtent(
       if (v < min) min = v;
     }
     // ADR-306 Phase 5 — 범위 띠 경계도 축 안에 (띠가 plot 밖으로 나가지 않게).
-    for (const band of [series.extras?.lower, series.extras?.upper])
+    for (const band of [
+      series.extras?.lower,
+      series.extras?.upper,
+      ...(series.extras?.outer?.flatMap((own) => [own.lower, own.upper]) ?? []),
+    ])
       if (band)
         for (const v of band.values()) {
           if (v > max) max = v;
@@ -748,6 +760,8 @@ export function chartStackMode(
     return "none";
   if (chartType === "radial")
     return stackType === "expand" ? "expand" : "stacked";
+  // (가운데 맞춤은 막대만 — 면은 이어지는 경계가 0 을 넘나들면 읽을 수 없다.)
+  if (stackType === "centered" && chartType !== "bar") return "none";
   return stackType !== "dodged" ? stackType : "none";
 }
 
@@ -758,7 +772,27 @@ export function stackBands(
   mode: StackMode = "stacked",
 ): Array<{ series: SeriesData } & StackRange> {
   const bands: Array<{ series: SeriesData } & StackRange> = [];
-  const scale = mode === "expand" ? expandScale(grid, categoryIndex) : 1;
+  const scale =
+    mode === "expand" || mode === "centered"
+      ? expandScale(grid, categoryIndex)
+      : 1;
+  if (mode === "centered") {
+    // 가운데 계열 (홀수 개) 은 0 의 양쪽에 반씩 — 앞 계열은 왼쪽, 뒤 계열은 오른쪽 (ADR-352 Phase 7-B). 크기만 본다.
+    const sizes = grid.series.map(
+      (series) => Math.abs(series.values.get(categoryIndex) ?? 0) * scale,
+    );
+    const half = (sizes.length - 1) / 2;
+    let at = 0;
+    sizes.forEach((size, i) => {
+      at -= i < half ? size : i === half ? size / 2 : 0;
+    });
+    grid.series.forEach((series, i) => {
+      if (series.values.has(categoryIndex))
+        bands.push({ series, from: at, to: at + sizes[i]! });
+      at += sizes[i]!;
+    });
+    return bands;
+  }
   let positive = 0;
   let negative = 0;
   for (const series of grid.series) {

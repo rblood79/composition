@@ -16,6 +16,7 @@ import { chartFieldDisplayOf } from "./fieldDisplay";
  * - Recharts 를 import 하지 않는다 (Builder initial 번들에 실리면 안 된다).
  */
 import { formatTick } from "./scales";
+import { isChartMarkPattern } from "./markPatterns";
 import { SERIES_CHART_TYPES } from "./types";
 import type {
   ChartBudgetAggregate,
@@ -26,6 +27,8 @@ import type {
   ChartDiagnosticCode,
   ChartDimensionScale,
   ChartLineType,
+  ChartMarkPattern,
+  ChartPaintRole,
   ChartPercentUnit,
   ChartProps,
   ChartReferenceLayer,
@@ -34,7 +37,11 @@ import type {
   ChartValueFormat,
   ChartValueLocale,
 } from "./types";
-import { supportsBudgetMode } from "./budget";
+import {
+  type ChartToneRole,
+  chartToneColor,
+  supportsBudgetMode,
+} from "./budget";
 import type { ChartLayerModel } from "./layerModel";
 import { chartTypeHasForm, CHART_TIME_SCALE_TYPES } from "./roles";
 
@@ -85,21 +92,36 @@ export function parseSeriesIdentity(
   return null;
 }
 
-/** `chartCategoryIdentity` 의 형식인가 — 범주색 Chart 의 색 항목 key (`seriesConfig`). */
-export function isChartCategoryIdentity(id: string): boolean {
+const taggedIdentity = (id: string, tags: readonly string[]): boolean => {
   if (!id.startsWith("[")) return false;
   try {
     const parsed: unknown = JSON.parse(id);
     return (
       Array.isArray(parsed) &&
-      parsed.length === 2 &&
-      parsed[0] === "category" &&
-      typeof parsed[1] === "string"
+      parsed.length >= 2 &&
+      tags.includes(parsed[0] as string) &&
+      parsed.every((part) => typeof part === "string") &&
+      (parsed[0] === "path" || parsed.length === 2)
     );
   } catch {
     return false;
   }
+};
+
+/** `chartCategoryIdentity` 의 형식인가 — 범주색 Chart 의 색 항목 key (`seriesConfig`). */
+export function isChartCategoryIdentity(id: string): boolean {
+  return taggedIdentity(id, ["category"]);
 }
+
+/** ADR-352 Phase 7-B — 늘었는가 · 줄었는가 (캔들 · 손익 · 기울기), 색 단계 (달력), 계층의 경로도 `seriesConfig` 의 항목이다. */
+export const chartSignIdentity = (sign: "up" | "down"): string =>
+  JSON.stringify(["sign", sign]);
+export const chartLevelIdentity = (level: number): string =>
+  JSON.stringify(["level", String(level)]);
+export const chartPathIdentity = (path: readonly string[]): string =>
+  JSON.stringify(["path", ...path]);
+export const isChartShapeIdentity = (id: string): boolean =>
+  taggedIdentity(id, ["sign", "level", "path"]);
 
 // ── 팔레트 토큰 ─────────────────────────────────────────────────────────────
 
@@ -188,6 +210,12 @@ export interface ResolvedSeriesConfig {
   label?: string;
   /** 검증된 팔레트 인덱스 (토큰 N → N-1). 잘못된 토큰은 진단 후 제거. */
   paletteIndex?: number;
+  /** 이어지는 색 (둘째 · 셋째) 의 팔레트 번호 — ADR-352 Phase 7-B. */
+  ramp?: readonly number[];
+  /** 팔레트 대신 뜻 있는 색 (`--chart-positive` · `-negative` · `-neutral`). */
+  paint?: ChartPaintRole;
+  pattern?: ChartMarkPattern;
+  lineWidth?: number;
 }
 
 export interface ResolvedChartPresentation {
@@ -410,7 +438,8 @@ export function resolveSeriesConfig(
           !isRecord(entry) ||
           typeof entry.key !== "string" ||
           (parseSeriesIdentity(entry.key) === null &&
-            !isChartCategoryIdentity(entry.key)) ||
+            !isChartCategoryIdentity(entry.key) &&
+            !isChartShapeIdentity(entry.key)) ||
           (Object.hasOwn(entry, "label") && typeof entry.label !== "string") ||
           (Object.hasOwn(entry, "colorToken") &&
             typeof entry.colorToken !== "string")
@@ -433,7 +462,13 @@ export function resolveSeriesConfig(
         const resolved: ResolvedSeriesConfig = { key: entry.key };
         if (Object.hasOwn(entry, "label"))
           resolved.label = entry.label as string;
-        if (Object.hasOwn(entry, "colorToken")) {
+        const role = /^--chart-(positive|negative|neutral)$/.exec(
+          String(entry.colorToken),
+        )?.[1] as ChartToneRole | undefined;
+        if (role) {
+          resolved.paint = role;
+          resolved.paletteIndex = chartToneColor(role, seen.size);
+        } else if (Object.hasOwn(entry, "colorToken")) {
           const index = seriesTokenIndex(entry.colorToken, paletteLength);
           if (index === null) {
             warning(
@@ -445,6 +480,14 @@ export function resolveSeriesConfig(
             resolved.paletteIndex = index;
           }
         }
+        // ADR-352 Phase 7-B — 항목의 모양. 읽을 수 없는 값은 없는 것으로 본다.
+        const second = [entry.colorToken2, entry.colorToken3].flatMap(
+          (token) => seriesTokenIndex(token, paletteLength) ?? [],
+        );
+        if (second.length > 0) resolved.ramp = second;
+        if (isChartMarkPattern(entry.pattern)) resolved.pattern = entry.pattern;
+        if (typeof entry.lineWidth === "number" && entry.lineWidth > 0)
+          resolved.lineWidth = Math.min(20, entry.lineWidth);
         seriesConfig.push(resolved);
       }
     }

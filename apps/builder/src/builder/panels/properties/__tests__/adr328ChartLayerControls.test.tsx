@@ -44,6 +44,7 @@ afterEach(cleanup);
 beforeAll(async () => {
   await loadChartFamily("category");
   await loadChartFamily("layers");
+  await loadChartFamily("art");
 });
 
 /** 산점도 점의 고리까지 그리는 계산값 (기본 계산값에는 고리가 없다). */
@@ -312,13 +313,14 @@ describe("ADR-328 G5 — Layers 컨트롤: 행의 칸", () => {
     expect(cells()).not.toContain("Inner radius %");
   });
 
-  it("면 레이어 — 아래 값 필드 (계산 없음) · family base 는 축 칸이 없다 · 극좌표는 반지름 띠", () => {
+  it("면 레이어 — 아래 값 필드 · 계산 · family base 는 축 칸이 없다 · 극좌표는 반지름 띠", () => {
     mount({
       chartType: "bar",
       layers: [{ id: "L1", type: "area", value: "hi" }],
     });
     expect(cells()).toContain("Lower value field");
-    expect(cells()).not.toContain("Calculation");
+    expect(cells()).toContain("Calculation");
+    expect(hasCell("Fill pattern")).toBe(true);
     cleanup();
     mount({ chartType: "lollipop", layers: [LINE] });
     expect(cells()).not.toContain("Axis");
@@ -361,6 +363,8 @@ describe("ADR-328 G5 — Layers 컨트롤: 행의 칸", () => {
         label: "Plan",
         axis: "secondary",
         curve: "step",
+        // 면도 계산을 받는다 (ADR-352 Phase 7-B).
+        derive: { kind: "trend" },
       },
     ]);
   });
@@ -509,6 +513,11 @@ const PAIRS: Record<
   curvedBars: { a: false, b: true },
   fillArea: { a: true, b: false },
   showLine: { a: true, b: false },
+  // ADR-352 Phase 7-B — 띠의 세 칸은 아래 값이 있을 때만 선다.
+  edgeFade: { a: "none", b: "both" },
+  bandFill: { a: "solid", b: "stripes", with: { valueLow: "lo" } },
+  bandUpperLine: { a: "none", b: "dashed", with: { valueLow: "lo" } },
+  bandLowerLine: { a: "none", b: "dashed", with: { valueLow: "lo" } },
 };
 const CELLS = CHART_LAYER_TYPES.flatMap((type) =>
   BASES_OF[type].flatMap((base) =>

@@ -5,7 +5,7 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import { resolveComponentRule } from "@composition/shared";
-import { useI18n } from "@/i18n";
+import { chartTerm, useI18n } from "@/i18n";
 import {
   useResolvedSkiaTheme,
   useThemeConfigVersion,
@@ -13,11 +13,17 @@ import {
 import { readThemeTokenValue } from "../../../../../../packages/shared/src/catalog/document/themedToken";
 import { catalogFillColorOf } from "../../../../../../packages/shared/src/catalog/resolution/resolver";
 
+const TONES = [
+  { token: "--chart-neutral", role: "neutral", label: "Neutral" },
+  { token: "--chart-positive", role: "positive", label: "Positive Color" },
+  { token: "--chart-negative", role: "negative", label: "Negative Color" },
+] as const;
+
 /** 색 Select 의 선택지 — Series 표 · 범주 색 · 레이어가 같이 쓴다. 참조는 팔레트 · 테마가 바뀔 때만 바뀐다. */
 export interface ChartPaletteChoices {
   /** 「기본」 + 팔레트 순번 — 값은 저장 토큰 (`--chart-series-N`) */
   options: ReadonlyArray<{ value: string; label: string }>;
-  /** 격자 구획 — 「기본」 한 줄, 팔레트 칸 */
+  /** 격자 구획 — 「기본」 한 줄, 팔레트 칸, 뜻 있는 색 (중립 · 증가 · 감소) */
   gridSections: ReadonlyArray<readonly string[]>;
   /** 저장 토큰 → 색 견본. 「기본」 은 견본이 없다 (기본색을 모르는 자리). */
   swatches: Readonly<Record<string, string>>;
@@ -51,11 +57,22 @@ export function useChartPaletteChoices(
           )
         : undefined,
     );
-    const swatches = Object.fromEntries(
-      numbers.flatMap((i) =>
+    const paint = resolveComponentRule("Chart")?.chart?.paint;
+    const swatches = Object.fromEntries([
+      ...numbers.flatMap((i) =>
         colors[i] ? [[seriesTokenName(i), colors[i]]] : [],
       ),
-    );
+      // ADR-352 Phase 7-B — 뜻 있는 색 (중립 · 증가 · 감소).
+      ...TONES.flatMap(({ token, role }) => {
+        const own = paint?.[role];
+        const color = own
+          ? catalogFillColorOf(
+              readThemeTokenValue(own as TokenRef, "color", mode),
+            )
+          : undefined;
+        return color ? [[token, color]] : [];
+      }),
+    ]);
     return {
       options: [
         // 기본 항목은 PropertySelect legacy 규약의 `"reset"` — `value ""` 를 그 항목으로 표시하고 선택 시
@@ -65,8 +82,16 @@ export function useChartPaletteChoices(
           value: seriesTokenName(i),
           label: `${t("chart.seriesColor")} ${i + 1}`,
         })),
+        ...TONES.map(({ token, label }) => ({
+          value: token,
+          label: chartTerm(t, label),
+        })),
       ],
-      gridSections: [["reset"], numbers.map(seriesTokenName)],
+      gridSections: [
+        ["reset"],
+        numbers.map(seriesTokenName),
+        TONES.map(({ token }) => token),
+      ],
       swatches,
       swatchesWithDefault: colors.map((color) =>
         color ? { ...swatches, reset: color } : swatches,

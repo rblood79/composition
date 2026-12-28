@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import type { ChartMarkPattern } from "../chart/types";
 import type { TokenRef } from "./token.types";
 
 /**
@@ -518,10 +519,10 @@ export interface PathShape {
     stops: { offset: number; alpha: number; color?: ColorValue }[];
   };
   /**
-   * 채우기를 45° 빗금 (원점 기준 `(x + y) / √2` 가 4px 마다 1px — Chart `chartStripeLines`) 에만 남긴다 (Chart
+   * 채우기를 무늬에만 남긴다 — `stripes` 는 45° 빗금 (원점 기준 `(x + y) / √2` 가 4px 마다 1px — Chart `chartStripeLines`) 에만 남긴다 (Chart
    * 막대 · 면 — 2026-11-30). 좌표는 `d` 와 같다 (offset 전).
    */
-  fillPattern?: "stripes";
+  fillPattern?: ChartMarkPattern;
   /**
    * 칠 · 선 둘레 번짐 (Chart `glow` — `chartGlow`, DOM `feDropShadow` 와 같은 값): Gaussian σ · 자리 · 불투명도.
    */
@@ -533,6 +534,7 @@ export interface PathShape {
    * `fillGradient` 와 같은 모양 · 좌표계.
    */
   strokeGradient?: {
+    shape?: "radial";
     x1: number;
     y1: number;
     x2: number;

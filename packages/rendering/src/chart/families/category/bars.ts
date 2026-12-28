@@ -7,11 +7,17 @@
  * 색: 하나만 강조하는 종류 (lollipop · funnel · pareto) 는 paint 역할 accent / neutral, 증감은
  * positive / negative, 항목마다 색이 필요한 종류 (segmented · waffle) 는 시리즈 팔레트 (`seriesIndex`).
  */
+import { CHART_GRID_STRIPE_OPACITY } from "../../axes";
 import { chartFunnelOrientation } from "../../chartKinds";
 import { gridLineStroke } from "../../gridLine";
 import { areaFillGradient } from "../../marks/area";
 import { applyBarMinLength, chartBarOptions } from "../../marks/bar";
 import { circlePath } from "../../marks/dots";
+import {
+  chartItemLooks,
+  withItemLook,
+  type ChartItemLook,
+} from "../../marks/itemLook";
 import { monotoneTangents } from "../../curves";
 import {
   firstHighlight,
@@ -23,22 +29,21 @@ import {
   recordHighlightCandidates,
 } from "../../highlight";
 import { LEGEND_CHART_GAP, legendPositionOf } from "../../legend";
+import { seriesIdentity } from "../../presentation";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
+  ChartProps,
   ChartRateBase,
   ChartTarget,
   LineMark,
   Mark,
+  PathMark,
   Rect,
   TextMark,
 } from "../../types";
 import { fieldKey, readLabel, readNumber, requireField } from "../fields";
-import {
-  planFamilyLayers,
-  withLayerExtent,
-  type FamilyLayerPlan,
-} from "./familyLayers";
+import type { FamilyLayerPlan } from "./familyLayers";
 import { fitDomain, niceDomain, ticksFor } from "../niceScale";
 import {
   allocateCells,
@@ -68,7 +73,9 @@ import {
   valueAxisX,
   valueAxisY,
   type CategoryContext,
+  withLayerExtent,
 } from "./common";
+import { chartLayerParts } from "../registry";
 import { chartSeriesLookup, chartSeriesItems } from "../../seriesItems";
 
 /** segmented 목록 줄의 색 견본 한 변 (범례 띠와 별개 — 목록은 이름 · 비율 · 값이 한 줄이다). */
@@ -141,7 +148,7 @@ export function lollipopModel(
 
 export function lollipopScene(given: CategoryContext) {
   // ADR-328 Phase 4 — 레이어 (선 · 점): 범례를 뗀 frame 에 그리고 값 축에 레이어 값을 합친다. 없으면 지금 그대로.
-  const layers = planFamilyLayers(given);
+  const layers = chartLayerParts()?.planFamilyLayers?.(given) ?? null;
   const ctx = layers?.ctx ?? given;
   const model = lollipopModel(ctx, layers);
   if (model === null) return invalidScene(ctx);
@@ -755,7 +762,10 @@ export function waffleScene(ctx: CategoryContext) {
     x1: -Infinity,
     y1: -Infinity,
   }));
-  const radius = Math.min(cell * 0.22, 4);
+  const cellPath = (x: number, y: number) =>
+    props.cellShape === "circle"
+      ? circlePath(x + cell / 2, y + cell / 2, cell / 2)
+      : roundRectPath(x, y, cell, cell, Math.min(cell * 0.22, 4));
   // 항목마다 칸 사각형을 모은 히트 영역 — 칸이 줄을 넘어 이어지면 둘레 상자가 다른 항목 칸을 덮는다 (Codex 판독).
   const hits = model.items.map(() => "");
   for (let idx = 0; idx < cells; idx++) {
@@ -764,7 +774,7 @@ export function waffleScene(ctx: CategoryContext) {
     const y = gy + Math.floor(idx / cols) * (cell + gap);
     const bbox = { x: r2(x), y: r2(y), w: r2(cell), h: r2(cell) };
     // 칸 모양 — 그림과 히트 영역이 같은 문자열 (둥근 모서리 밖은 가리키지 않는다 — Codex 판독).
-    const d = roundRectPath(x, y, cell, cell, radius);
+    const d = cellPath(x, y);
     marks.push(
       k >= 0
         ? {
@@ -777,7 +787,7 @@ export function waffleScene(ctx: CategoryContext) {
           }
         : {
             kind: "path",
-            d: roundRectPath(x, y, cell, cell, radius),
+            d,
             bbox,
             fillRole: "grid",
           },
@@ -900,17 +910,18 @@ export function funnelScene(ctx: CategoryContext) {
   if (model.stages.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
   // ADR-352 Phase 2 — 단계 범례 (기본 꺼짐): 색이 하나라 항목은 단계 번호로 잇는다.
+  const looks = funnelStageLooks(ctx, model);
   const { legend, ctx: inner } = seriesLegend(
     ctx,
     model.stages.map((s, i) => ({
       label: s.label,
-      seriesIndex: 0,
+      seriesIndex: looks[i].color ?? 0,
       amount: s.value,
       focusKey: i,
     })),
     model.stages[0].value,
   );
-  const scene = funnelFlowScene(inner, model, legend !== null);
+  const scene = funnelFlowScene(inner, model, looks, legend !== null);
   return legend ? { ...scene, legend } : scene;
 }
 
@@ -938,6 +949,32 @@ function funnelAlphaAt(u: number, u0: number, u1: number): number {
 
 /** 겹친 깔때기 (`shape: "layered"`) 의 층 — 높이 배율 (reaviz `FunnelSeries` — 높이에서 ¼ 씩 줄인 셋). */
 const FUNNEL_LAYERS = [1, 0.75, 0.5] as const;
+/** 색을 정한 단계의 층마다 불투명도 — 바깥 후광은 옅고 가운데 몸통은 제 색 (참조 `funnel-gradient`). */
+const FUNNEL_HALO_OPACITY = [0.2, 0.5, 1] as const;
+
+const funnelLayers = (props: ChartProps): readonly number[] =>
+  props.shape === "layered" ? FUNNEL_LAYERS : FUNNEL_LAYERS.slice(0, 1);
+
+/** 단계마다의 모양 (ADR-352 Phase 7-B). `color` 가 있으면 모든 층이 그 색이고 흐름을 따라 옅어지지 않는다. */
+interface FunnelStageLook {
+  look?: ChartItemLook;
+  color?: number;
+}
+
+function funnelStageLooks(
+  { props, metrics }: CategoryContext,
+  model: FunnelModel,
+): FunnelStageLook[] {
+  const looks = chartItemLooks(props, metrics.seriesCount);
+  return model.stages.map((s) => {
+    const look = looks.get(seriesIdentity("group", s.label));
+    // 이어지는 색만 적었으면 첫 색은 몸통의 지금 색.
+    const color =
+      look?.paletteIndex ??
+      (look?.ramp ? funnelLayers(props).length - 1 : undefined);
+    return { look, color };
+  });
+}
 
 /**
  * 깔때기 = reaviz `FunnelChart` (사용자 결정 2026-12-01 — 그전 11-30 의 세로 한 면을 대신한다). 방향 (`orientation`) 과
@@ -965,6 +1002,7 @@ const FUNNEL_LAYERS = [1, 0.75, 0.5] as const;
 function funnelFlowScene(
   ctx: CategoryContext,
   model: FunnelModel,
+  looks: readonly FunnelStageLook[],
   keyed: boolean,
 ) {
   const { outer, fontSize } = ctx.frame;
@@ -976,8 +1014,8 @@ function funnelFlowScene(
     props.curve === "linear" || props.curve === "step"
       ? props.curve
       : "monotone";
-  const layers =
-    props.shape === "layered" ? FUNNEL_LAYERS : FUNNEL_LAYERS.slice(0, 1);
+  const layers = funnelLayers(props);
+  const body = layers.length - 1;
   const position =
     props.stageLabelPosition === "top" ||
     props.stageLabelPosition === "bottom" ||
@@ -1046,6 +1084,33 @@ function funnelFlowScene(
       opacity: stop.opacity * dim,
     })),
   });
+  /** 단계 i 의 층 k 불투명도 (색을 정한 단계). */
+  const haloOf = (k: number) => (k === body ? 1 : FUNNEL_HALO_OPACITY[k]);
+  /** 단계 i 의 층 k 위 글자가 u 자리에서 딛는 칠. 무늬는 사이가 비어 그 아래 층, 층이 없으면 바탕. */
+  const inkAt = (
+    i: number,
+    k: number,
+    u: number,
+    dim: number,
+  ): Pick<TextMark, "inkOn" | "inkAlpha"> => {
+    const { look, color } = looks[i];
+    if (look?.pattern && k === body)
+      return k > 0 ? inkAt(i, k - 1, u, dim) : {};
+    if (color === undefined)
+      return {
+        inkOn: k,
+        inkAlpha: r2(funnelAlphaAt(u, flow0, flow0 + flowLen) * dim),
+      };
+    const ramp = k === body ? [color, ...(look?.ramp ?? [])] : [color];
+    let clear = 1;
+    for (let j = 0; j <= k; j++) clear *= 1 - haloOf(j) * dim;
+    // (낮은 줄의 글자는 단계 밖으로 걸칠 수 있다.)
+    const t = Math.min(1, Math.max(0, (u - along[i]) / step));
+    return {
+      inkOn: ramp[Math.round(t * (ramp.length - 1))],
+      inkAlpha: r2(1 - clear),
+    };
+  };
   /** 단계 i 안 u 자리의 반높이 (배율 1 층) — 곡선 모양마다 그린 경계와 같은 식. */
   const halfAt = (i: number, u: number) => {
     const t = Math.min(
@@ -1097,22 +1162,45 @@ function funnelFlowScene(
   const lines: Mark[] = [];
   const labels: Mark[] = [];
   const targets: ChartTarget[] = [];
+  // 단계 칸 하나 걸러 옅은 바탕 — 막대의 줄무늬와 같은 칠.
+  if (props.gridStripes === true)
+    for (let i = 0; i < n; i += 2)
+      marks.push({
+        kind: "rect",
+        x: r2(vertical ? outer.x : along[i]),
+        y: r2(vertical ? along[i] : outer.y),
+        w: r2(vertical ? outer.w : step),
+        h: r2(vertical ? step : outer.h),
+        seriesIndex: 0,
+        fillPaint: "neutral",
+        fillOpacity: CHART_GRID_STRIPE_OPACITY,
+      });
   // 층은 바깥 (큰 것) 부터 — 안쪽 층이 위에 그려진다 (reaviz 의 그리는 순서).
   layers.forEach((f, k) => {
     stages.forEach((s, i) => {
+      const { look, color } = looks[i];
       const dim = picked !== null && picked !== i ? 0.35 : 1;
       // 곡선은 끝 높이 사이에 머문다 (단조) — 두 끝 중 큰 반높이의 상자가 상위집합.
       const hh = Math.max(half[i], half[i + 1]) * f;
-      marks.push({
+      const mark: PathMark = {
         kind: "path",
         brighten: [`row-${s.row}`],
         d: pieceOf(i, f),
         bbox: rectOf(along[i], along[i + 1] - along[i], hh),
-        fillSeries: k,
+        fillSeries: color ?? k,
         ...(keyed ? { legendKey: i } : {}),
-        fillGradient: gradient(dim),
+        ...(color === undefined
+          ? { fillGradient: gradient(dim) }
+          : { fillOpacity: r2(haloOf(k) * dim) }),
         ...effects,
-      });
+      };
+      const at = (u: number): [number, number] =>
+        vertical ? [r2(mid), r2(u)] : [r2(u), r2(mid)];
+      marks.push(
+        k === body
+          ? withItemLook(mark, look, color ?? k, at(along[i]), at(along[i + 1]))
+          : mark,
+      );
     });
   });
   const boundary = gridLineStroke(props.gridLine, ctx.metrics.gridDash);
@@ -1175,11 +1263,7 @@ function funnelFlowScene(
       for (let k = layers.length - 1; k >= 0; k--) {
         const inside = lo * layers[k] >= reach;
         const inner = k + 1 < layers.length ? hi * layers[k + 1] > near : false;
-        if (inside && !inner)
-          return {
-            inkOn: k,
-            inkAlpha: r2(funnelAlphaAt(uHi, flow0, flow0 + flowLen) * dim),
-          };
+        if (inside && !inner) return inkAt(i, k, uHi, dim);
         if (inside || hi * layers[k] > near) return {};
       }
       return {};
@@ -1226,12 +1310,7 @@ function funnelFlowScene(
           layers.filter((f) => deep * f >= (vertical ? w / 2 : lift)).length -
           1;
         const ink =
-          "inkOn" in own || under < 0
-            ? own
-            : {
-                inkOn: under,
-                inkAlpha: r2(funnelAlphaAt(uc, flow0, flow0 + flowLen) * dim),
-              };
+          "inkOn" in own || under < 0 ? own : inkAt(i, under, uc, dim);
         put(mid + (vertical ? 0 : side * lift), text, role, {
           ...ink,
           ...(vertical ? { y: r2(uc + side * lift) } : {}),
@@ -1441,7 +1520,7 @@ function funnelFlowScene(
       }
     }
     const entries: ChartTarget["entries"][number][] = [
-      { label: "Count", text: valueText, series: 0 },
+      { label: "Count", text: valueText, series: looks[i].color ?? 0 },
     ];
     if (s.rate !== null)
       entries.push({
@@ -1752,7 +1831,7 @@ export function waterfallModel(
 
 export function waterfallScene(given: CategoryContext) {
   // ADR-328 Phase 4 — 레이어 (선 · 점). 없으면 지금 그대로.
-  const layers = planFamilyLayers(given);
+  const layers = chartLayerParts()?.planFamilyLayers?.(given) ?? null;
   const ctx = layers?.ctx ?? given;
   const model = waterfallModel(ctx, layers);
   if (model === null) return invalidScene(ctx);

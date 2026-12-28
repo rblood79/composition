@@ -7,6 +7,8 @@
  * 편차: ztd 의 기준선 `side` (below) · 이름은 받지 않는다 — 기준값을 넘는 쪽이 나쁜 쪽이다 (`threshold`
  * 숫자 하나, pareto 의 같은 prop). 분위 · 기준 이름표의 바탕 (panel 색) 은 그리지 않는다.
  */
+import { CHART_OTHERS_COLOR_INDEX } from "../../budget";
+import { chartItemLooks, withItemLook } from "../../marks/itemLook";
 import { chartActiveForm } from "../../roles";
 import { highlightIndex, highlightSet } from "../../highlight";
 import { circlePath } from "../../marks/dots";
@@ -58,6 +60,7 @@ import {
   chartSeriesSwatch,
   type ChartSeriesItem,
 } from "../../seriesItems";
+import { toneColor, toneFill, toneStroke, type Tone } from "./plane";
 
 export interface HistogramBin {
   x0: number;
@@ -81,11 +84,13 @@ export interface HistogramSample {
 export interface HistogramModel {
   bins: HistogramBin[];
   samples: HistogramSample[];
-  /** 데이터의 그룹 수 (그리는 것은 앞의 `HISTOGRAM_MAX_GROUPS`) */
+  /** 데이터의 그룹 수 (겹치면 그리는 것은 앞의 `HISTOGRAM_MAX_GROUPS`) */
   groupCount: number;
   binned: boolean;
   log: boolean;
-  /** 그룹마다 분위 선 (`percentiles` 순) · 중앙값 */
+  /** 묶음을 쌓는다 (`stackType: stacked` — 막대만). */
+  stacked: boolean;
+  /** 그룹마다 분위 선 (`percentiles` 순) · 중앙값 — 쌓으면 전체 하나 */
   quantiles: { median: number; marks: { p: number; v: number }[] }[];
   threshold: number | null;
   /** ADR-312 Phase 4 — 묶음의 표시 이름 · 색 (`seriesConfig`, key = 묶음 값) */
@@ -93,6 +98,7 @@ export interface HistogramModel {
 }
 
 const DEFAULT_MARKS = [50, 95];
+const sum = (values: readonly number[]) => values.reduce((a, v) => a + v, 0);
 
 /** 분위 (0~100). 원시 표본은 `percentile`, 사전 집계는 구간 안을 선형 (log 면 로그) 으로 나눠 어림. */
 export function histogramQuantile(
@@ -133,6 +139,13 @@ export function histogramModel(ctx: CategoryContext): HistogramModel | null {
   const group = fieldKey(props.color);
   const groupOf = (i: number) =>
     group === null ? "" : readLabel(rows[i], group);
+  const stacked =
+    group !== null &&
+    props.stackType === "stacked" &&
+    props.shape !== "dots" &&
+    props.shape !== "step";
+  // (겹치면 채움 하나 · 윤곽 하나라 둘까지. 쌓은 높이는 구간의 합이라 묶음을 빼지 않는다.)
+  const most = stacked ? undefined : HISTOGRAM_MAX_GROUPS;
   const names: string[] = [];
   const seen = new Map<string, number>();
   // ADR-312 Phase 4 — 묶음의 순서 · 이름 · 색은 시리즈 표시 표 (표의 항목이 앞, 나머지는 출현 순서).
@@ -175,7 +188,7 @@ export function histogramModel(ctx: CategoryContext): HistogramModel | null {
       cell.by.set(g, (cell.by.get(g) ?? 0) + n);
       cell.rows.push(i);
     });
-    names.push(...inSeriesOrder(seen.keys()).slice(0, HISTOGRAM_MAX_GROUPS));
+    names.push(...inSeriesOrder(seen.keys()).slice(0, most));
     for (const cell of [...cells.values()].sort(
       (a, b) => a.x0 - b.x0 || a.x1 - b.x1,
     )) {
@@ -220,7 +233,7 @@ export function histogramModel(ctx: CategoryContext): HistogramModel | null {
         s.rows.push(i);
       }
     });
-    names.push(...inSeriesOrder(by.keys()).slice(0, HISTOGRAM_MAX_GROUPS));
+    names.push(...inSeriesOrder(by.keys()).slice(0, most));
     for (const g of by.keys()) seen.set(g, seen.size);
     const edgeList = numberList(props.edges);
     const edges = names.length
@@ -284,8 +297,22 @@ export function histogramModel(ctx: CategoryContext): HistogramModel | null {
       ? numberList(props.percentiles)
       : DEFAULT_MARKS
   ).filter((p) => p >= 0 && p <= 100);
-  const base = { bins, samples, binned, log };
-  const quantiles = samples.map((_, k) => {
+  // 쌓은 그림의 분위는 묶음을 합친 표본의 것이다.
+  const base = stacked
+    ? {
+        bins: bins.map((b) => ({ ...b, counts: [sum(b.counts)] })),
+        samples: [
+          {
+            ...samples[0],
+            n: sum(samples.map((s) => s.n)),
+            values: samples.flatMap((s) => s.values),
+          },
+        ],
+        binned,
+        log,
+      }
+    : { bins, samples, binned, log };
+  const quantiles = base.samples.map((_, k) => {
     const marks = marksP.map((p) => ({ p, v: histogramQuantile(base, k, p) }));
     return {
       median:
@@ -303,6 +330,7 @@ export function histogramModel(ctx: CategoryContext): HistogramModel | null {
     groupCount: seen.size,
     binned,
     log,
+    stacked,
     quantiles,
     threshold,
     series,
@@ -404,6 +432,7 @@ export function histogramScene(given: CategoryContext) {
   const model = histogramModel(given);
   if (model === null) return invalidScene(given);
   const { bins, samples, log } = model;
+  const looks = chartItemLooks(given.props, given.metrics.seriesCount);
   const lookup = chartSeriesLookup(model.series);
   /** 묶음 k 의 표 항목 (묶음이 하나면 없음 — 표시 표는 묶음을 가르는 색에만) */
   const groupItem = (k: number) =>
@@ -414,6 +443,7 @@ export function histogramScene(given: CategoryContext) {
   const { props, input } = given;
   const fx = input.formatValue;
   const grouped = samples.length > 1;
+  const stacked = grouped && model.stacked;
   const shape =
     props.shape === "dots" || props.shape === "step" ? props.shape : "bar";
   const dots = shape === "dots" && !grouped;
@@ -439,6 +469,11 @@ export function histogramScene(given: CategoryContext) {
         kde(s.values.map(T), xs).map((d) => d * s.n * w),
       ),
     };
+    // 쌓은 막대의 곡선도 쌓는다 — 막대의 위 끝을 따라간다.
+    if (stacked)
+      density.curves.forEach((cv, k, all) => {
+        if (k > 0) cv.forEach((_, j) => (cv[j] += all[k - 1][j]));
+      });
   }
 
   // 강조: 그룹이 있으면 첫 그룹 (윤곽), 없으면 기준을 넘은 구간 · 기준이 없으면 가장 높은 구간.
@@ -449,11 +484,16 @@ export function histogramScene(given: CategoryContext) {
         props.highlight,
         samples.map((s) => s.name),
         samples.map((s) => s.n),
-        0,
+        // (쌓으면 묶음마다 팔레트 색 — 적은 강조만.)
+        stacked ? -1 : 0,
       )
     : -1;
   const counts0 = bins.map((b) => b.counts[0]);
-  const maxCount = Math.max(0, ...bins.flatMap((b) => b.counts));
+  /** 구간의 그린 높이 — 쌓으면 합, 겹치면 가장 큰 묶음. */
+  const tallest = bins.map((b) =>
+    stacked ? sum(b.counts) : Math.max(...b.counts),
+  );
+  const maxCount = Math.max(0, ...tallest);
   // 지정한 강조는 기준 (`threshold`) 의 넘는 쪽 칠보다 앞선다 (기준선은 그대로) — ztd 는 기준이 있으면
   //   강조를 무시하지만, 그러면 패널의 칸이 아무 일도 하지 않는다.
   const picked = !grouped
@@ -470,6 +510,15 @@ export function histogramScene(given: CategoryContext) {
   const lineK = grouped ? 1 - fillK : 0;
   const paintOf = (k: number) =>
     k === hiGroup ? ("accent" as const) : ("neutral" as const);
+  /** 쌓은 묶음의 색 — 적은 강조 밖이면 중립 (무늬도 없다). */
+  const off = (k: number) => stacked && hiGroup >= 0 && k !== hiGroup;
+  const stackTone = (k: number): Tone => ({
+    series: off(k)
+      ? CHART_OTHERS_COLOR_INDEX
+      : (groupItem(k)?.seriesIndex ?? k),
+  });
+  const lookOf = (k: number) =>
+    off(k) ? undefined : looks.get(groupItem(k)?.id ?? "");
   // 묶음의 이름 — 채운 막대와 윤곽선이 어느 쪽인지 정지 화면에서 읽힌다 (ADR-352 Phase 7).
   const { legend, ctx } = seriesLegend(
     given,
@@ -481,7 +530,7 @@ export function histogramScene(given: CategoryContext) {
             seriesIndex: item?.seriesIndex ?? k,
             amount: s.n,
             focusKey: k,
-            ...(item?.colored ? {} : { fillPaint: paintOf(k) }),
+            ...(stacked || item?.colored ? {} : { fillPaint: paintOf(k) }),
           };
         })
       : [],
@@ -520,10 +569,17 @@ export function histogramScene(given: CategoryContext) {
         at: X(m.v),
         text: `p${m.p} ${fx(m.v)}`,
         dash: dashOf(m.p),
-        accent: grouped,
+        accent: grouped && !stacked,
       })),
     ...(th !== null && inDomain(th)
-      ? [{ key: "threshold", at: X(th), text: fx(th), accent: !grouped }]
+      ? [
+          {
+            key: "threshold",
+            at: X(th),
+            text: fx(th),
+            accent: !grouped || stacked,
+          },
+        ]
       : []),
   ];
   // 이름표는 값 글자를 켰고 그림이 글자 10 줄보다 높을 때만 (작은 상자는 선만).
@@ -573,7 +629,47 @@ export function histogramScene(given: CategoryContext) {
   // 3단계 D3c — 공용 Bar 옵션 (`familyBarStyle` — 모서리 · 최소 길이 · 빗금 · 번짐 · 배경 막대). 구간은 값 축 위에 붙어
   //   있어 범주 틈 (`barPadding`) 은 읽지 않는다.
   const barStyle = familyBarStyle(props, ctx.metrics);
-  if (!step && !dots)
+  if (stacked)
+    bins.forEach((b, i) => {
+      const xa = X(b.x0) + 0.5;
+      const w = X(b.x1) - 0.5 - xa;
+      if (w <= 0) return;
+      const { corners: c } = barStyle;
+      const round = typeof c === "number" ? { tl: c, tr: c, br: c, bl: c } : c;
+      const filled = b.counts.flatMap((cnt, k) => (cnt > 0 ? [k] : []));
+      let total = 0;
+      let foot = base;
+      for (const k of filled) {
+        total += b.counts[k];
+        const at = y(total);
+        const bbox = { x: r2(xa), y: r2(at), w: r2(w), h: r2(foot - at) };
+        const tone = stackTone(k);
+        marks.push(
+          withItemLook<PathMark>(
+            {
+              kind: "path",
+              brighten: [`bin-${i}`],
+              // 바깥 모서리만 둥글다 — 묶음이 맞닿는 변은 곧다.
+              d: roundRectPath(xa, at, w, foot - at, {
+                ...(k === filled.at(-1) ? { tl: round.tl, tr: round.tr } : {}),
+                ...(k === filled[0] ? { bl: round.bl, br: round.br } : {}),
+              }),
+              bbox,
+              ...barStyle.effects,
+              ...keyed(k),
+              ...toneFill(tone),
+              fillOpacity: 1,
+            },
+            lookOf(k),
+            toneColor(tone),
+            [bbox.x, r2(foot)],
+            [bbox.x, bbox.y],
+          ),
+        );
+        foot = at;
+      }
+    });
+  else if (!step && !dots)
     bins.forEach((b, i) => {
       const xa = X(b.x0) + 0.5;
       const xb = X(b.x1) - 0.5;
@@ -600,19 +696,25 @@ export function histogramScene(given: CategoryContext) {
         fillGradient: areaFillGradient(bbox(x, ww), "vertical", base),
       });
       if (sh <= 0 || sh >= 1 || tpx === null) {
-        marks.push({
-          kind: "path",
-          brighten: [`bin-${i}`],
-          d: roundRectPath(xa, at, w, base - at, r),
-          bbox: bbox(xa, w),
-          ...gradient(xa, w),
-          ...barStyle.effects,
-          ...keyed(fillK),
-          ...chartSeriesFill(
-            groupItem(fillK),
-            sh >= 1 || hiBins.has(i) ? "accent" : "neutral",
+        const paint = sh >= 1 || hiBins.has(i) ? "accent" : "neutral";
+        marks.push(
+          withItemLook<PathMark>(
+            {
+              kind: "path",
+              brighten: [`bin-${i}`],
+              d: roundRectPath(xa, at, w, base - at, r),
+              bbox: bbox(xa, w),
+              ...gradient(xa, w),
+              ...barStyle.effects,
+              ...keyed(fillK),
+              ...chartSeriesFill(groupItem(fillK), paint),
+            },
+            lookOf(fillK),
+            toneColor(chartSeriesSwatch(groupItem(fillK), paint)),
+            [r2(xa), r2(base)],
+            [r2(xa), r2(at)],
           ),
-        });
+        );
         return;
       }
       const cut = Math.max(xa, Math.min(xb, tpx));
@@ -690,7 +792,9 @@ export function histogramScene(given: CategoryContext) {
   const outlines = grouped
     ? step
       ? [fillK, lineK]
-      : [lineK]
+      : stacked
+        ? []
+        : [lineK]
     : step
       ? [0]
       : [];
@@ -737,11 +841,13 @@ export function histogramScene(given: CategoryContext) {
       bbox: bounds,
       strokeWidth: 1.6,
       ...(grouped ? keyed(k) : {}),
-      ...(groupItem(k)?.colored
-        ? chartSeriesStroke(groupItem(k), "accent")
-        : grouped && k === hiGroup
-          ? { strokePaint: "accent" as const }
-          : { role: "axis" as const }),
+      ...(stacked
+        ? toneStroke(stackTone(k))
+        : groupItem(k)?.colored
+          ? chartSeriesStroke(groupItem(k), "accent")
+          : grouped && k === hiGroup
+            ? { strokePaint: "accent" as const }
+            : { role: "axis" as const }),
     };
     marks.push(path);
   });
@@ -846,7 +952,6 @@ export function histogramScene(given: CategoryContext) {
   const share = (k: number, v: number) =>
     samples[k].n ? `${Math.round((v / samples[k].n) * 1000) / 10}%` : "0%";
   const targets: ChartTarget[] = bins.map((b, i) => {
-    const tallest = Math.max(...b.counts);
     const xa = X(b.x0) + 0.5;
     const xw = X(b.x1) - 0.5 - xa;
     return {
@@ -860,7 +965,7 @@ export function histogramScene(given: CategoryContext) {
         : {}),
       id: `bin-${i}`,
       x: r2((X(b.x0) + X(b.x1)) / 2),
-      y: r2(dots ? base - Math.ceil(tallest / unit) * pitch : y(tallest)),
+      y: r2(dots ? base - Math.ceil(tallest[i] / unit) * pitch : y(tallest[i])),
       rect: {
         x: r2(X(b.x0)),
         y: r2(top),
@@ -868,6 +973,8 @@ export function histogramScene(given: CategoryContext) {
         h: r2(base - top),
       },
       rows: b.rows,
+      // (범례는 묶음 번호로 이어진다 — 색을 바꾼 묶음도 자기 항목이 흐려지지 않게.)
+      ...(stacked && legend ? { legendKeys: samples.map((_, k) => k) } : {}),
       // ADR-327 Decision 3 — 계산 표식의 항목 (`!item` — 구간 시작 · 끝 · 개수). 선택을 켠 Chart 만 (HC1).
       ...(selecting
         ? {
@@ -883,12 +990,16 @@ export function histogramScene(given: CategoryContext) {
         {
           label: grouped ? lookup.nameOf(s.name) : "Count",
           text: `${b.counts[k]} · ${share(k, b.counts[k])}`,
-          ...chartSeriesSwatch(
-            groupItem(k),
-            (grouped ? k === hiGroup : isHot(i)) ? "accent" : "neutral",
-          ),
+          ...(stacked
+            ? { series: groupItem(k)?.seriesIndex ?? k }
+            : chartSeriesSwatch(
+                groupItem(k),
+                (grouped ? k === hiGroup : isHot(i)) ? "accent" : "neutral",
+              )),
         },
-        { label: "Cumulative", text: share(k, cums[k][i]) },
+        ...(stacked
+          ? []
+          : [{ label: "Cumulative", text: share(k, cums[k][i]) }]),
       ]),
     };
   });

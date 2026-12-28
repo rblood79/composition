@@ -42,6 +42,7 @@ import "./ChartAuthoringControls.css";
 import type { moveItem as MoveItem } from "./chartPresentationPatch";
 import type { ChartPaletteChoices } from "./useChartPaletteChoices";
 import type { evaluateVisibility as EvaluateVisibility } from "./generic/evaluateVisibility";
+import { CHART_PATTERN_OPTIONS } from "./ChartItemLookCells";
 import { ICON_SEG } from "./generic/fieldEditor";
 
 /** 저장 항목 — 값만 있는 객체 (키는 `chartLayerKeys(type)` 로 닫힌다). */
@@ -79,6 +80,12 @@ function readLayers(raw: unknown): StoredLayer[] {
       typeof (item as StoredLayer).type === "string",
   );
 }
+/** 범위 띠일 때만 읽는 옵션 (ADR-352 Phase 7-B). */
+const BAND_KEYS: ReadonlySet<string> = new Set([
+  "bandFill",
+  "bandUpperLine",
+  "bandLowerLine",
+]);
 const isLayerType = (type: string): type is ChartLayerType =>
   Object.hasOwn(CHART_LAYER_OPTIONS, type);
 
@@ -318,6 +325,15 @@ export const ChartLayerControls = memo(function ChartLayerControls({
       : []),
     ...valueOptions,
   ];
+  // 레이어의 색 — 증가 · 감소는 부호의 색이라 빼고 중립만 둔다 (`layers.ts` 의 닫힌 어휘).
+  const isLayerTone = (token: string) =>
+    token !== "--chart-positive" && token !== "--chart-negative";
+  const colorOptions = choices.options.filter(({ value }) =>
+    isLayerTone(value),
+  );
+  const colorSections = choices.gridSections.map((section) =>
+    section.filter(isLayerTone),
+  );
   const seriesBase = SERIES_BASES.has(chartType);
   const selecting =
     typeof props.selectionMode === "string" && props.selectionMode !== "none";
@@ -339,7 +355,17 @@ export const ChartLayerControls = memo(function ChartLayerControls({
         // (추세 선은 직선이다 — scene 이 곡선을 읽지 않으므로 그 칸을 내지 않는다.)
         const optionKeys: readonly string[] = (
           type ? CHART_LAYER_OPTIONS[type] : []
-        ).filter((key) => !(key === "curve" && derive?.kind === "trend"));
+        ).filter(
+          (key) =>
+            !(key === "curve" && derive?.kind === "trend") &&
+            !(BAND_KEYS.has(key) && typeof layer.valueLow !== "string") &&
+            // (범위 띠는 윤곽선 · 명암 대신 띠의 채움 · 경계선 칸을 쓴다.)
+            !(
+              (key === "showLine" || key === "shapeGradient") &&
+              typeof layer.valueLow === "string"
+            ),
+        );
+        const readsKey = new Set(type ? chartLayerKeys(type) : []);
         const effective = chartLayerOptionValues(
           layer,
           optionKeys,
@@ -362,13 +388,14 @@ export const ChartLayerControls = memo(function ChartLayerControls({
               label={t("chart.seriesColor")}
               value={
                 typeof layer.colorToken === "string" &&
-                seriesTokenIndex(layer.colorToken, palette) !== null
+                (layer.colorToken === "--chart-neutral" ||
+                  seriesTokenIndex(layer.colorToken, palette) !== null)
                   ? layer.colorToken
                   : ""
               }
-              options={choices.options}
+              options={colorOptions}
               grid
-              gridSections={choices.gridSections}
+              gridSections={colorSections}
               disabledKeys={usedColorTokens(users, layer.id, palette)}
               translateOptions={false}
               swatches={choices.swatches}
@@ -433,7 +460,7 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                 />
               </>
             ) : null}
-            {type === "area" && seriesBase ? (
+            {readsKey.has("valueLow") && (seriesBase || polar) ? (
               <PropertySelect
                 label={t("chart.layerValueLow")}
                 value={
@@ -455,7 +482,7 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                 }
               />
             ) : null}
-            {type === "line" ? (
+            {readsKey.has("derive") ? (
               <>
                 <PropertySelect
                   label={t("chart.layerDerive")}
@@ -498,9 +525,44 @@ export const ChartLayerControls = memo(function ChartLayerControls({
                 ) : null}
               </>
             ) : null}
+            {readsKey.has("lineType") ? (
+              <PropertySelect
+                label={t("chart.referenceLineType")}
+                value={typeof layer.lineType === "string" ? layer.lineType : ""}
+                options={[
+                  { value: "", label: t("chart.formatAuto") },
+                  { value: "solid", label: t("chart.lineSolid") },
+                  { value: "dashed", label: t("chart.lineDashed") },
+                  { value: "dotted", label: t("chart.lineDotted") },
+                ]}
+                translateOptions={false}
+                onChange={(next) => set(index, "lineType", next || undefined)}
+              />
+            ) : null}
+            {readsKey.has("pattern") ? (
+              <PropertySelect
+                label={term("Fill Pattern")}
+                value={
+                  typeof layer.pattern === "string" ? layer.pattern : "solid"
+                }
+                options={CHART_PATTERN_OPTIONS.map((option) => ({
+                  ...option,
+                  label: term(option.label),
+                }))}
+                translateOptions={false}
+                onChange={(next) =>
+                  set(index, "pattern", next === "solid" ? undefined : next)
+                }
+              />
+            ) : null}
             {optionKeys.map((key) => {
               const field = fieldOf(key);
-              if (!field || !evaluateVisibility(field.visibleWhen, effective))
+              // (띠의 칸은 위에서 아래 값으로 갈렸다 — 계약의 조건은 Chart 의 범위 필드를 본다.)
+              if (
+                !field ||
+                (!BAND_KEYS.has(key) &&
+                  !evaluateVisibility(field.visibleWhen, effective))
+              )
                 return null;
               const value = effective[key];
               // boolean 은 칸이 아니라 아래 칩 한 묶음.
@@ -546,19 +608,36 @@ export const ChartLayerControls = memo(function ChartLayerControls({
             })}
           </>,
         );
-        const chips = optionKeys.flatMap((key) => {
-          const field = fieldOf(key);
-          return field?.kind === "boolean" &&
-            evaluateVisibility(field.visibleWhen, effective)
-            ? [
-                {
-                  key,
-                  label: term(field.label),
-                  selected: effective[key] === true,
-                },
-              ]
-            : [];
-        });
+        const chips = [
+          // 쌓기는 막대 위의 막대만, 뒤에 놓기는 직교 base 만.
+          ...(["stack", "behind"] as const)
+            .filter(
+              (key) =>
+                readsKey.has(key) &&
+                seriesBase &&
+                (key === "behind" || chartType === "bar"),
+            )
+            .map((key) => ({
+              key: key as string,
+              label: t(
+                key === "stack" ? "chart.layerStack" : "chart.layerBehind",
+              ),
+              selected: layer[key] === true,
+            })),
+          ...optionKeys.flatMap((key) => {
+            const field = fieldOf(key);
+            return field?.kind === "boolean" &&
+              evaluateVisibility(field.visibleWhen, effective)
+              ? [
+                  {
+                    key,
+                    label: term(field.label),
+                    selected: effective[key] === true,
+                  },
+                ]
+              : [];
+          }),
+        ];
         const rows: ReactNode[][] = [];
         for (let i = 0; i < cells.length; i += 2)
           rows.push(cells.slice(i, i + 2));
@@ -637,7 +716,15 @@ export const ChartLayerControls = memo(function ChartLayerControls({
               <PropertyChipGroup
                 ariaLabel={name}
                 chips={chips}
-                onToggle={(key, selected) => set(index, key, selected)}
+                onToggle={(key, selected) =>
+                  set(
+                    index,
+                    key,
+                    selected || (key !== "stack" && key !== "behind")
+                      ? selected
+                      : undefined,
+                  )
+                }
               />
             ) : null}
           </div>

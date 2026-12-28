@@ -4,9 +4,15 @@
  * 하나 (sankey 는 마지막 열의 가장 큰 노드, chord 는 가장 큰 마디) 와 그에 닿는 흐름 (accent), 나머지 중립.
  */
 import { CHART_ARC_ROOM, resolveChartArcWidth } from "../../arcWidth";
-import { highlightIndex } from "../../highlight";
+import { hasHighlight, highlightIndex } from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
-import type { ChartTarget, Mark, PathMark, TextMark } from "../../types";
+import type {
+  ChartTarget,
+  Mark,
+  PathMark,
+  RectMark,
+  TextMark,
+} from "../../types";
 import {
   invalidScene,
   noDataScene,
@@ -16,6 +22,8 @@ import {
 } from "../category/common";
 import { numberOption, readLabel, readNumber, requireField } from "../fields";
 import { fitText } from "../shapes";
+import { chartItemLooks, withItemLook } from "../../marks/itemLook";
+import { seriesIdentity } from "../../presentation";
 import {
   chordLayout,
   polarXY,
@@ -26,6 +34,8 @@ import {
   sankeyPlace,
   type FlowLinkIn,
   type SankeyGraph,
+  type SankeyLink,
+  type SankeyNode,
 } from "./flow";
 import { pct } from "./tree";
 import { markSelectTargets } from "../../selectionPaint";
@@ -58,6 +68,9 @@ export const SANKEY_LINK_OPACITY = 32;
 
 // ── sankey ──────────────────────────────────────────────────────────────
 
+/** 노드 막대 ↔ 이름표 (px). */
+const SANKEY_LABEL_GAP = 6;
+
 export function sankeyModel(ctx: CategoryContext): SankeyGraph | null {
   const links = flowLinks(ctx);
   if (links === null) return null;
@@ -88,13 +101,19 @@ export function sankeyScene(given: CategoryContext) {
   if (graph === null) return invalidScene(given);
   // ADR-352 Phase 2 — 출발 노드 범례 (기본 꺼짐): 항목을 가리키면 그 노드에서 나온 흐름이 남는다.
   const roots = graph.nodes.filter((n) => n.inLinks.length === 0);
+  // 노드마다 팔레트 색 (reaviz `Sankey` — 사용자 결정 2026-11-30, 그전 중립 + 강조 하나), 적은 색이 있으면 그 색.
+  const palette = Math.max(1, given.metrics.seriesCount);
+  const looks = chartItemLooks(given.props, palette);
+  const lookOf = (n: SankeyNode) => looks.get(seriesIdentity("group", n.id));
+  const nodeColor = (n: SankeyNode) =>
+    lookOf(n)?.paletteIndex ?? n.index % palette;
   const { legend, ctx } = seriesLegend(
     given,
     graph.links.length === 0
       ? []
       : roots.map((n) => ({
           label: n.id,
-          seriesIndex: n.index % Math.max(1, given.metrics.seriesCount),
+          seriesIndex: nodeColor(n),
           amount: n.value,
           focusKey: n.index,
         })),
@@ -114,21 +133,27 @@ export function sankeyScene(given: CategoryContext) {
   //   노드 왼쪽).
   //   기본 = inside (reaviz `Sankey` `labelPosition = 'inside'`, 2026-12-01 기본값 맞추기 — 그전 outside).
   const inside = props.nodeLabelPosition !== "outside";
+  // ADR-352 Phase 7-B — 세로 이름표는 막대를 따라 서서 폭이 두 줄 높이다.
+  const vertical = props.nodeLabelAngle === "vertical";
+  const lineH = fontSize * 1.2;
+  const uprightW = SANKEY_LABEL_GAP + lineH * 2;
   const widthOf = (layer: number) =>
     labels && !inside
       ? Math.min(
           outer.w * 0.22,
-          graph.nodes
-            .filter((n) => n.layer === layer)
-            .reduce(
-              (m, n) =>
-                Math.max(
-                  m,
-                  approxTextWidth(n.id, fontSize),
-                  approxTextWidth(fx(n.value), fontSize),
-                ),
-              0,
-            ) + 10,
+          vertical
+            ? uprightW
+            : graph.nodes
+                .filter((n) => n.layer === layer)
+                .reduce(
+                  (m, n) =>
+                    Math.max(
+                      m,
+                      approxTextWidth(n.id, fontSize),
+                      approxTextWidth(fx(n.value), fontSize),
+                    ),
+                  0,
+                ) + 10,
         )
       : 0;
   // 열마다 노드 폭 두 배는 남아야 띠가 거꾸로 서지 않는다 — 이름 칸까지 들어가지 않으면 이름을 빼고
@@ -138,7 +163,9 @@ export function sankeyScene(given: CategoryContext) {
   let nodeWidth = numberOption(props.nodeWidth, SANKEY_NODE_WIDTH, 2, 40);
   let lw = widthOf(0);
   let rw = maxLayer > 0 ? widthOf(maxLayer) : 0;
-  const showNames = outer.w - lw - rw >= nLayers * nodeWidth * 2;
+  const showNames =
+    outer.w - lw - rw >=
+    nLayers * Math.max(nodeWidth * 2, vertical ? nodeWidth + uprightW : 0);
   if (!showNames) {
     lw = 0;
     rw = 0;
@@ -195,10 +222,16 @@ export function sankeyScene(given: CategoryContext) {
       ]),
     ]),
   ];
-  // 노드마다 팔레트 색 · 흐름은 출발 → 도착 노드 색 gradient (reaviz `Sankey` — 사용자 결정 2026-11-30, 그전 중립 +
-  //   강조 하나). 강조 (`highlight`) 는 흐름의 불투명도로 남는다.
-  const palette = Math.max(1, ctx.metrics.seriesCount);
-  const nodeColor = (index: number) => index % palette;
+  // 흐름은 출발 → 도착 노드 색 gradient (reaviz `Sankey` — 사용자 결정 2026-11-30). 강조 (`highlight`) 는 흐름의
+  //   불투명도로 남는다. ADR-352 Phase 7-B — `linkColor` 는 한 색, 도착 노드의 무늬는 그 흐름에 도착 노드 색으로.
+  const toneOf = (l: SankeyLink) => {
+    const mode = props.linkColor;
+    if (mode === "single") return "accent" as const;
+    if (mode === "source") return nodeColor(l.source);
+    return mode === "target" || lookOf(l.target)?.pattern
+      ? nodeColor(l.target)
+      : undefined;
+  };
   // 흐름 불투명도 — reaviz `SankeyLink` `opacity` (2026-12-01, % · 기본 32 — 그전 값), 강조 흐름은 +23 (그전 0.55).
   const rest =
     numberOption(props.linkOpacity, SANKEY_LINK_OPACITY, 5, 100) / 100;
@@ -213,7 +246,13 @@ export function sankeyScene(given: CategoryContext) {
   ];
   for (const l of ordered) {
     if (!(l.width > 0)) continue;
-    const hot = hotLink(l);
+    const tone = toneOf(l);
+    // 색을 정한 흐름은 한 색으로 읽히게 저절로 정한 강조 (가장 큰 노드) 를 따르지 않는다.
+    const hot =
+      hotLink(l) && (tone === undefined || hasHighlight(props.highlight));
+    const pattern = lookOf(l.target)?.pattern;
+    // (무늬는 칠이 성겨 같은 불투명도면 거의 보이지 않는다.)
+    const opacity = Math.min(1, (hot ? hotOpacity : rest) * (pattern ? 2 : 1));
     const top0 = Math.min(l.y0, l.y1) - l.width / 2;
     const d = sankeyLinkPath(l);
     const path: PathMark = {
@@ -228,26 +267,25 @@ export function sankeyScene(given: CategoryContext) {
         w: r2(l.target.x0 - l.source.x1),
         h: r2(Math.abs(l.y1 - l.y0) + l.width),
       },
-      fillSeries: nodeColor(l.source.index),
+      ...(tone === "accent"
+        ? { fillPaint: tone }
+        : { fillSeries: tone ?? nodeColor(l.source) }),
       ...(legend ? { legendKey: rootOf(l) } : {}),
-      fillGradient: {
-        x1: r2(l.source.x1),
-        y1: r2((l.y0 + l.y1) / 2),
-        x2: r2(l.target.x0),
-        y2: r2((l.y0 + l.y1) / 2),
-        stops: [
-          {
-            offset: 0,
-            opacity: hot ? hotOpacity : rest,
-            series: nodeColor(l.source.index),
-          },
-          {
-            offset: 1,
-            opacity: hot ? hotOpacity : rest,
-            series: nodeColor(l.target.index),
-          },
-        ],
-      },
+      ...(tone !== undefined
+        ? { fillOpacity: opacity }
+        : {
+            fillGradient: {
+              x1: r2(l.source.x1),
+              y1: r2((l.y0 + l.y1) / 2),
+              x2: r2(l.target.x0),
+              y2: r2((l.y0 + l.y1) / 2),
+              stops: [
+                { offset: 0, opacity, series: nodeColor(l.source) },
+                { offset: 1, opacity, series: nodeColor(l.target) },
+              ],
+            },
+          }),
+      ...(pattern ? { fillPattern: pattern } : {}),
     };
     marks.push(path);
     targets.push({
@@ -263,7 +301,9 @@ export function sankeyScene(given: CategoryContext) {
         {
           label: "Flow",
           text: fx(l.value),
-          paint: hot ? "accent" : "neutral",
+          ...(typeof tone === "number"
+            ? { series: tone }
+            : { paint: tone ?? (hot ? "accent" : "neutral") }),
         },
         {
           label: `Share of ${l.source.id}`,
@@ -276,7 +316,8 @@ export function sankeyScene(given: CategoryContext) {
     const h = n.y1 - n.y0;
     const hot = n.index === top;
     const focus = nodeFocus(n);
-    marks.push({
+    const look = lookOf(n);
+    const bar: RectMark = {
       focus,
       kind: "rect",
       ...markSelectTargets(props, [`node-${n.index}`]),
@@ -284,12 +325,22 @@ export function sankeyScene(given: CategoryContext) {
       y: r2(n.y0),
       w: r2(n.x1 - n.x0),
       h: r2(Math.max(1, h)),
-      seriesIndex: nodeColor(n.index),
+      seriesIndex: nodeColor(n),
       ...(legend && n.inLinks.length === 0 ? { legendKey: n.index } : {}),
       // reaviz `SankeyNode` `opacity` — 쉴 때 0.9, 가리킨 노드 · 그 노드에 닿는 흐름을 가리킬 때 1 (5단계 D5d).
       fillOpacity: SANKEY_NODE_OPACITY,
       activeFillOpacity: 1,
-    });
+    };
+    marks.push(
+      withItemLook(
+        bar,
+        // (무늬는 들어오는 흐름의 것이다.)
+        look && { ...look, pattern: undefined },
+        bar.seriesIndex,
+        [bar.x, bar.y],
+        [bar.x, r2(bar.y + bar.h)],
+      ),
+    );
     targets.push({
       id: `node-${n.index}`,
       x: r2((n.x0 + n.x1) / 2),
@@ -312,14 +363,43 @@ export function sankeyScene(given: CategoryContext) {
         {
           label: "Total",
           text: fx(n.value),
-          paint: hot ? "accent" : "neutral",
+          ...(look?.paletteIndex !== undefined
+            ? { series: look.paletteIndex }
+            : { paint: hot ? "accent" : "neutral" }),
         },
       ],
     });
     if (!labels || !showNames || h < fontSize * 0.8) continue;
     const first = inside
       ? (n.x0 + n.x1) / 2 > outer.x + outer.w / 2
-      : n.layer === 0;
+      : vertical
+        ? n.layer < maxLayer
+        : n.layer === 0;
+    if (vertical) {
+      // 왼쪽 이름표는 아래에서 위로, 오른쪽은 위에서 아래로 읽는다. 값은 막대 길이에 다 들 때만 (수는 자르지 않는다).
+      const value = fx(n.value);
+      const name = fitText(n.id, h, fontSize);
+      // 세 글자도 못 남긴 이름은 읽히지 않는다 — 툴팁에 맡긴다 (sunburst 와 같다).
+      if (!name || (name.endsWith("…") && name.length < 4)) continue;
+      [name, approxTextWidth(value, fontSize) <= h ? value : ""].forEach(
+        (text, k) => {
+          const out = SANKEY_LABEL_GAP + lineH * (k + 0.5);
+          if (text)
+            texts.push({
+              kind: "text",
+              x: r2(first ? n.x0 - out : n.x1 + out),
+              y: r2((n.y0 + n.y1) / 2),
+              angle: first ? -90 : 90,
+              text,
+              anchor: "middle",
+              baseline: "middle",
+              role: k === 0 ? "value" : "tick",
+              focus,
+            });
+        },
+      );
+      continue;
+    }
     const room = inside
       ? Math.max(40, outer.w * 0.18)
       : first
@@ -329,7 +409,7 @@ export function sankeyScene(given: CategoryContext) {
           : Math.max(40, outer.w * 0.18);
     const name = fitText(n.id, room, fontSize);
     if (!name) continue;
-    const x = first ? n.x0 - 6 : n.x1 + 6;
+    const x = first ? n.x0 - SANKEY_LABEL_GAP : n.x1 + SANKEY_LABEL_GAP;
     const anchor = first ? "end" : "start";
     const cy = (n.y0 + n.y1) / 2;
     const both = h >= fontSize * 2.4;

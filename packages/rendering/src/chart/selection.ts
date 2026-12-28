@@ -13,7 +13,7 @@
  * 번들에 들지 않는다 (HC4).
  */
 import { chartPropsWantTargets } from "./brushKinds";
-import { getChartFamily } from "./families/registry";
+import { chartLayerParts } from "./families/registry";
 import { chartHasLayers } from "./layerModel";
 import { chartOptions } from "./options";
 import { fieldKey, readLabel } from "./fieldRef";
@@ -24,7 +24,6 @@ import {
 } from "./roles";
 import type { ChartRoleDef } from "./roles";
 import { toFiniteNumber } from "./finite";
-import { chartFamilyOf } from "./types";
 import type {
   ChartDiagnostic,
   ChartProps,
@@ -462,12 +461,9 @@ export function chartItemsOf(
   wanted: readonly string[] | "all",
   targets?: readonly ChartTarget[],
 ): Record<string, unknown>[] {
-  // ADR-328 §6.2 — 레이어 표식의 항목은 조립 chunk 가 낸다 (점 = 원본 행, 범주 레이어 = 범주 열 + 그 값의 합). chunk 는
-  //   그 Chart 를 그린 것 — family base (box · candlestick) 는 자기 family, 그 밖은 `category`.
+  // ADR-328 §6.2 — 레이어 표식의 항목은 조립 chunk 가 낸다 (점 = 원본 행, 범주 레이어 = 범주 열 + 그 값의 합).
   const layered = chartHasLayers(inputProps)
-    ? getChartFamily(
-        chartFamilyOf(inputProps.chartType) ?? "category",
-      )?.layerItems?.(inputProps, rows, wanted, targets)
+    ? chartLayerParts()?.layerItems?.(inputProps, rows, wanted, targets)
     : undefined;
   if (!layered) return baseItemsOf(inputProps, rows, wanted, targets);
   // (레이어 key 만 고른 선택 — base 항목은 없다.)

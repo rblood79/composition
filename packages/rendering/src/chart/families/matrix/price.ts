@@ -15,10 +15,13 @@ import {
   resolveAnnotations,
 } from "../../marks/annotations";
 import { gridLineStroke } from "../../gridLine";
-import { highlightIndex } from "../../highlight";
+import { hasHighlight, highlightIndex } from "../../highlight";
+import { chartItemLooks, withItemLook } from "../../marks/itemLook";
+import { chartSignIdentity } from "../../presentation";
 import { approxTextWidth, linearScale, r2 } from "../../scales";
 import type {
   AxisScene,
+  ChartPaintRole,
   ChartTarget,
   LineMark,
   Mark,
@@ -31,11 +34,13 @@ import {
   noDataScene,
   sceneOf,
   type CategoryContext,
+  withLayerExtent,
 } from "../category/common";
-import { planFamilyLayers, withLayerExtent } from "../category/familyLayers";
+import { chartLayerParts } from "../registry";
 import {
   fieldKey,
   numberList,
+  numberOption,
   readLabel,
   readNumber,
   requireField,
@@ -181,7 +186,7 @@ export function candlestickModel(
 
 export function candlestickScene(given: CategoryContext) {
   // ADR-328 Phase 4 — 레이어 (선 · 점): 가격 축에 그린다. 합친 봉의 선 값은 그 봉에 든 시점들의 평균. 없으면 지금 그대로.
-  const layers = planFamilyLayers(given);
+  const layers = chartLayerParts()?.planFamilyLayers?.(given) ?? null;
   const ctx = layers?.ctx ?? given;
   const model = candlestickModel(ctx);
   if (model === null) return invalidScene(ctx);
@@ -221,7 +226,10 @@ export function candlestickScene(given: CategoryContext) {
     cs.map((q) => q.rows),
   );
   const top = outer.y + 10;
-  const bottomRoom = fontSize + 10;
+  // 숨긴 쪽 눈금 글자의 자리도 없앤다 (`tickLabelAxis`, ADR-352 Phase 7-B).
+  const showX = props.tickLabelAxis !== "y";
+  const showY = props.tickLabelAxis !== "x";
+  const bottomRoom = showX ? fontSize + 10 : 4;
   const base = outer.y + outer.h - bottomRoom;
   // 작은 상자 (Library 표본 칸 · 좁은 카드) 는 가격 봉만 — 거래량 띠 · 이동평균 이름이 그림을 덮는다.
   const roomy = outer.h >= fontSize * 14;
@@ -245,14 +253,28 @@ export function candlestickScene(given: CategoryContext) {
   const yTicks = ticksFor(dom[0], dom[1], yCount);
   const right =
     Math.max(
-      Math.max(...yTicks.map((t) => approxTextWidth(fx(t), fontSize)), 8) + 8,
-      approxTextWidth(fx(hi), fontSize) + 14,
+      showY
+        ? Math.max(...yTicks.map((t) => approxTextWidth(fx(t), fontSize)), 8) +
+            8
+        : 0,
+      // (강조한 봉의 가격 글자는 눈금을 숨겨도 이 자리에 선다.)
+      showY || hasHighlight(props.highlight)
+        ? approxTextWidth(fx(hi), fontSize) + 14
+        : 0,
     ) + 4;
-  const x0 = outer.x + 4;
-  const x1 = outer.x + outer.w - right;
+  // 가격 축의 자리 — 기본 오른쪽 (ADR-352 Phase 7-B 의 `yAxisPosition: start` 는 왼쪽).
+  const left = props.yAxisPosition === "start";
+  const x0 = outer.x + (left ? right : 4);
+  const x1 = outer.x + outer.w - (left ? 4 : right);
+  const priceX = (gap: number) => r2(left ? x0 - gap : x1 + gap);
+  const priceAnchor = left ? "end" : "start";
   if (x1 - x0 < 8) return sceneOf(ctx, { marks: [] });
   const step = (x1 - x0) / n;
-  const bodyW = Math.max(1, Math.min(18, step * 0.64));
+  const padding = numberOption(props.barPadding, -1, 0, 90);
+  const bodyW = Math.max(
+    1,
+    padding < 0 ? Math.min(18, step * 0.64) : step * (1 - padding / 100),
+  );
   const cx = (k: number) => x0 + step * (k + 0.5);
   const y = linearScale(dom, [priceBottom, top]);
   const vy = (v: number) =>
@@ -277,12 +299,13 @@ export function candlestickScene(given: CategoryContext) {
         role: "grid",
         ...stroke,
       });
+    if (!showY) continue;
     ticks.push({
       kind: "text",
-      x: r2(x1 + 6),
+      x: priceX(6),
       y: ty,
       text: fx(t),
-      anchor: "start",
+      anchor: priceAnchor,
       baseline: "middle",
       role: "tick",
     });
@@ -300,9 +323,15 @@ export function candlestickScene(given: CategoryContext) {
 
   // ADR-352 Phase 2 — 봉 방향 색의 안내선 (`guideLine` 을 정한 차트만) · 몸통의 세로 색 변화 (`shapeGradient`).
   const guided = props.guideLine !== undefined && props.guideLine !== "auto";
+  const looks = chartItemLooks(props, ctx.metrics.seriesCount);
   cs.forEach((q, k) => {
     const rising = q.c >= q.o;
-    const paint = rising ? "accent" : "neutral";
+    const paint: ChartPaintRole = rising ? "accent" : "neutral";
+    // ADR-352 Phase 7-B — 상승 · 하락에 적은 색은 몸통 · 심지 · 거래량 · 툴팁이 같이 따르고 무늬는 몸통에만.
+    const look = looks.get(chartSignIdentity(rising ? "up" : "down"));
+    const color = look?.paletteIndex;
+    const stroke =
+      color === undefined ? { strokePaint: paint } : { strokeSeries: color };
     const xx = cx(k);
     // 가리킨 봉의 거래량 막대 · 심지 · 몸통이 밝아진다 (사용자 2026-12-01).
     const brighten = [`candle-${k}`];
@@ -315,25 +344,42 @@ export function candlestickScene(given: CategoryContext) {
         y: r2(vTop),
         w: r2(bodyW),
         h: r2(Math.max(0, base - vTop)),
-        seriesIndex: 0,
-        fillPaint: paint,
+        ...(color === undefined
+          ? { seriesIndex: 0, fillPaint: paint }
+          : { seriesIndex: color }),
         fillOpacity: 0.32,
       });
     }
-    marks.push({
-      kind: "line",
-      brighten,
-      x1: r2(xx),
-      y1: r2(y(q.h)),
-      x2: r2(xx),
-      y2: r2(y(q.l)),
-      role: "axis",
-      paint,
-      width: 1,
-    });
     const bodyTop = Math.min(y(q.o), y(q.c));
     const bodyH = Math.max(1, Math.abs(y(q.c) - y(q.o)));
-    marks.push({
+    const [highY, lowY] = [r2(y(q.h)), r2(y(q.l))];
+    marks.push(
+      look?.pattern || color !== undefined
+        ? {
+            kind: "path",
+            brighten,
+            // 무늬의 틈으로 심지가 비치지 않게 몸통 위 · 아래만 긋는다.
+            d: look?.pattern
+              ? `M${r2(xx)},${highY}L${r2(xx)},${r2(bodyTop)}M${r2(xx)},${r2(bodyTop + bodyH)}L${r2(xx)},${lowY}`
+              : `M${r2(xx)},${highY}L${r2(xx)},${lowY}`,
+            bbox: { x: r2(xx - 0.5), y: highY, w: 1, h: r2(lowY - highY) },
+            ...stroke,
+            strokeWidth: 1,
+            strokeCap: "butt" as const,
+          }
+        : {
+            kind: "line",
+            brighten,
+            x1: r2(xx),
+            y1: highY,
+            x2: r2(xx),
+            y2: lowY,
+            role: "axis",
+            paint,
+            width: 1,
+          },
+    );
+    const body: PathMark = {
       kind: "path",
       brighten,
       d: roundRectPath(
@@ -349,7 +395,10 @@ export function candlestickScene(given: CategoryContext) {
         w: r2(bodyW),
         h: r2(bodyH),
       },
-      fillPaint: paint,
+      ...(color === undefined
+        ? { fillPaint: paint }
+        : { fillSeries: color, fillOpacity: 1 }),
+      ...(look?.pattern ? { ...stroke, strokeWidth: 1 } : {}),
       ...(props.shapeGradient === true
         ? {
             fillGradient: areaFillGradient(
@@ -364,7 +413,16 @@ export function candlestickScene(given: CategoryContext) {
             ),
           }
         : {}),
-    });
+    };
+    marks.push(
+      withItemLook(
+        body,
+        look,
+        color ?? paint,
+        [r2(xx), r2(bodyTop)],
+        [r2(xx), r2(bodyTop + bodyH)],
+      ),
+    );
     const prevClose = k > 0 ? cs[k - 1].c : NaN;
     const change =
       Number.isFinite(prevClose) && prevClose !== 0
@@ -383,13 +441,30 @@ export function candlestickScene(given: CategoryContext) {
         h: r2(base - top),
       },
       rows: q.rows,
-      ...(guided ? { guide: { y0: r2(top), y1: r2(base), paint } } : {}),
+      ...(guided
+        ? {
+            guide: {
+              y0: r2(top),
+              y1: r2(base),
+              // (팔레트 색을 적은 봉의 안내선은 축 색 — 뜻 있는 색은 그 색.)
+              ...(color === undefined
+                ? { paint }
+                : look?.paint
+                  ? { paint: look.paint }
+                  : {}),
+            },
+          }
+        : {}),
       title: q.label,
       entries: [
         { label: "Open", text: fx(q.o) },
         { label: "High", text: fx(q.h) },
         { label: "Low", text: fx(q.l) },
-        { label: "Close", text: fx(q.c), paint },
+        {
+          label: "Close",
+          text: fx(q.c),
+          ...(color === undefined ? { paint } : { series: color }),
+        },
         ...(change !== null
           ? [
               {
@@ -438,6 +513,12 @@ export function candlestickScene(given: CategoryContext) {
     if (!roomy) return;
     const lastV = vals[vals.length - 1];
     const text = `MA${d} ${Number.isFinite(lastV) ? fx(lastV) : "-"}`;
+    const wide = approxTextWidth(text, fontSize);
+    // (상자 밖으로 나가는 이름부터는 적지 않는다 — 잘린 숫자는 다른 값으로 읽힌다.)
+    if (maX + wide > outer.x + outer.w) {
+      maX = Infinity;
+      return;
+    }
     texts.push({
       kind: "text",
       x: r2(maX),
@@ -447,14 +528,14 @@ export function candlestickScene(given: CategoryContext) {
       baseline: "middle",
       role: "legend",
     });
-    maX += approxTextWidth(text, fontSize) + 10;
+    maX += wide + 10;
   });
 
   // 날짜 글자는 상자 안에 들 때만 (가장자리 봉의 가운데 정렬 글자가 상자 밖으로 나가 잘린다).
   const dateAxis = categoryLabels(
     ctx,
     // 합친 봉의 축 글자는 첫 기간 — 「a ~ b」 범위는 툴팁 제목에 둔다.
-    cs.map((q) => q.label.split(" ~ ")[0]),
+    showX ? cs.map((q) => q.label.split(" ~ ")[0]) : [],
     cs.map((_, k) => cx(k)),
     base + fontSize * 0.5 + 5,
   );
@@ -497,19 +578,19 @@ export function candlestickScene(given: CategoryContext) {
     const yc = r2(y(cs[markK].c));
     marks.push({
       kind: "line",
-      x1: r2(cx(markK)),
+      x1: r2(left ? x0 : cx(markK)),
       y1: yc,
-      x2: r2(x1),
+      x2: r2(left ? cx(markK) : x1),
       y2: yc,
       role: "reference",
       dash: [3, 3],
     });
     texts.push({
       kind: "text",
-      x: r2(x1 + 4),
+      x: priceX(4),
       y: yc,
       text: fx(cs[markK].c),
-      anchor: "start",
+      anchor: priceAnchor,
       baseline: "middle",
       role: "reference",
     });

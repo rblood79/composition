@@ -44,6 +44,9 @@ beforeAll(async () => {
 
 /** 범례를 그리는 family 종류 — 고정 목록 (descriptor 에서 읽으면 옵션이 빠질 때 검사도 같이 사라진다). */
 const LEGEND_TYPES: FamilyChartType[] = [
+  // ADR-352 Phase 7-B — `color` 로 나눈 묶음.
+  "box",
+  "beeswarm",
   "funnel",
   "sankey",
   "calendar",
@@ -79,6 +82,8 @@ const LEGEND_TYPES: FamilyChartType[] = [
 /** 표본에 묶음이 없는 종류의 묶음 열 — 묶음이 있어야 범례가 있다. */
 const GROUP_OF: Partial<Record<FamilyChartType, string>> = {
   ecdf: "squadron",
+  box: "squadron",
+  beeswarm: "squadron",
   density2d: "squadron",
   histogram: "squadron",
   globe: "region",
@@ -306,7 +311,10 @@ describe("legend keeps 16px from the chart on every side", () => {
   };
   // (계층은 잰 상자가 그림의 끝이 아니다 — 칸은 묶음 안쪽 여백만큼, 원은 가운데 정렬만큼 안에 있다.)
   // (ADR-352 Phase 6 — 표식을 축 글자에서 들인 산포 · 화살표, 노드의 반지름만큼 들인 관계망, 비율이 정해진 지도 · 구도 같다.)
+  // (상자 · 벌떼는 범주 칸의 여백과 중앙값 줄만큼 안에 있다.)
   const inside = new Set<string>([
+    "box",
+    "beeswarm",
     "treemap",
     "sunburst",
     "hexbin",

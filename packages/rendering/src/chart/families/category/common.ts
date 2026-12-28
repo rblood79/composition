@@ -2,6 +2,8 @@
  * ADR-306 Phase 3 — category family 공용 조각: 상태 scene · 행 예산 · 값 축 · 범주 라벨 · 범례.
  * family 마다 축 자리를 스스로 정하므로 (breakdown §4.2) 시리즈 경로의 `axes.ts` 를 쓰지 않는다.
  */
+import type { FamilyLayerPlan } from "./familyLayers";
+import { isChartMarkPattern } from "../../markPatterns";
 import { chartPropsWantTargets } from "../../brushKinds";
 import { chartFrame, type ChartFrame } from "../../frame";
 import { gridLineStroke } from "../../gridLine";
@@ -11,6 +13,7 @@ import {
   CHART_NO_DATA_TEXT,
   chartEmptyScene,
 } from "../../sceneStates";
+import type { ChartMarkPattern } from "../../types";
 import type {
   AxisScene,
   ChartMetrics,
@@ -438,7 +441,7 @@ export interface FamilyBarStyle {
   minHeight: number;
   guide: boolean;
   /** 막대 path 에 싣는 효과 (`fillPattern` 빗금 · `glow` 번짐 — family host · Skia 가 path 에서 읽는다). */
-  effects: { fillPattern?: "stripes"; glow?: boolean };
+  effects: { fillPattern?: ChartMarkPattern; glow?: boolean };
 }
 
 export function familyBarStyle(
@@ -456,8 +459,8 @@ export function familyBarStyle(
     minHeight: style.minHeight,
     guide: style.guide,
     effects: {
-      ...(props.fillPattern === "stripes"
-        ? { fillPattern: "stripes" as const }
+      ...(isChartMarkPattern(props.fillPattern)
+        ? { fillPattern: props.fillPattern }
         : {}),
       ...(props.glow === true ? { glow: true } : {}),
     },
@@ -501,3 +504,16 @@ export function evenX(
 }
 
 export { linearScale };
+
+/** 값 범위에 레이어 값을 합친다 (레이어가 없으면 그대로). */
+export function withLayerExtent(
+  plan: FamilyLayerPlan | null,
+  min: number,
+  max: number,
+  slotRows?: readonly (readonly number[])[],
+): [number, number] {
+  const extent = plan?.extent(slotRows);
+  return extent
+    ? [Math.min(min, extent[0]), Math.max(max, extent[1])]
+    : [min, max];
+}

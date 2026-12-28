@@ -10,6 +10,15 @@ import {
   CHART_REFERENCE_LINE_TYPES_SUPPORTED,
   capRows,
   chartCategoryColorItems,
+  chartItemLookKeys,
+  chartReadsSigns,
+  chartSeriesFixedOrder,
+  chartSeriesItems,
+  chartSeriesKind,
+  chartSignIdentity,
+  type ChartCategoryColorItem,
+  type ChartItemLookKey,
+  type ChartSeriesItem,
   chartForms,
   chartLegendToggleItems,
   chartTypeAcceptsColumns,
@@ -161,9 +170,25 @@ const UNSTACKED_AREA_FIELDS: ReadonlySet<string> = new Set([
   "lowerFields",
   "upperFields",
   "bandFrom",
+  "bandSource",
+  "bandPeriod",
+  "bandWidth",
+  "bandShape",
+  "bandFill",
+  "bandUpperLine",
+  "bandLowerLine",
+  "bandCenterLine",
+  "confidenceLevels",
+  "errorField",
   "outside",
   "showZeroStroke",
 ]);
+const NO_LOOKS: readonly ChartItemLookKey[] = [];
+/** 부호 항목의 이름 (`chartSignIdentity`). */
+const FIXED_ITEM_LABELS: Readonly<Record<string, string>> = {
+  up: "Increase",
+  down: "Decrease",
+};
 /** 데이터 파일이 읽지 않는 칸 (`largeChartProps`) — 표본 행과, 줄인 행으로는 틀리는 것. */
 const NO_FILE_FIELDS: ReadonlySet<string> = new Set([
   "data",
@@ -181,6 +206,11 @@ const NO_FILE_FIELDS: ReadonlySet<string> = new Set([
   "upperFields",
   "bandFrom",
   "outside",
+  "errorField",
+  "bandSource",
+  "bandPeriod",
+  "bandWidth",
+  "confidenceLevels",
   "jitter",
   "hoverStyle",
   "axisBadge",
@@ -486,17 +516,62 @@ export function useChartPropertyExtras({
       ),
     [chartControlFields, drawnRows, chartPaletteLength],
   );
-  const seriesControls = categoryItems ? (
-    categoryItems.length > 0 ? (
+  // ADR-352 Phase 7-B — 순서와 이름이 데이터의 것인 항목 (깔때기 단계 · 생키 노드 · 계층 경로 · 달력 단계 · 캔들의 부호) 과
+  //   손익 색의 두 부호. 범주 색과 같은 칸으로 색 · 무늬만 정한다.
+  //   (역할 필드 · 부호 색 켜기까지 읽으므로 값 전체에서 계산하고, 항목이 같으면 같은 배열을 넘긴다.)
+  const fixedItemsNow = useMemo(() => {
+    const props = chartValues as unknown as ChartProps;
+    const itemOf = ({ id, key, seriesIndex }: ChartSeriesItem) => ({
+      id,
+      label: FIXED_ITEM_LABELS[key]
+        ? chartTerm(t, FIXED_ITEM_LABELS[key])
+        : chartSeriesKind(props.chartType) === "levels"
+          ? `${chartTerm(t, "Step")} ${Number(key) + 1}`
+          : key,
+      seriesIndex,
+      defaultIndex: seriesIndex,
+    });
+    return {
+      own: chartSeriesFixedOrder(props.chartType)
+        ? chartSeriesItems(props, drawnRows, chartPaletteLength, {
+            natural: true,
+          }).map(itemOf)
+        : null,
+      signs: chartReadsSigns(props)
+        ? (["up", "down"] as const).map((sign, seriesIndex) =>
+            itemOf({ id: chartSignIdentity(sign), key: sign, seriesIndex }),
+          )
+        : null,
+    };
+  }, [chartValues, drawnRows, chartPaletteLength, t]);
+  const fixedItemsKey = JSON.stringify(fixedItemsNow);
+  const fixedItems = useMemo(
+    () => fixedItemsNow,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 내용 (key) 이 같으면 같은 배열
+    [fixedItemsKey],
+  );
+  const itemControls = (
+    items: readonly ChartCategoryColorItem[] | null,
+    lookKeys: readonly ChartItemLookKey[],
+    rolePainted: boolean,
+  ) =>
+    items && items.length > 0 ? (
       <ChartCategoryColorControls
         elementId={elementId}
         fields={chartControlFields}
-        items={categoryItems}
+        items={items}
         choices={paletteChoices}
+        lookKeys={lookKeys}
+        rolePainted={rolePainted}
         isRefInstance={isRefInstance}
         onPatch={handleChartPatch}
       />
-    ) : null
+    ) : null;
+  const lookKeys = chartItemLookKeys(chartValues.chartType);
+  const mainControls = fixedItems.own ? (
+    itemControls(fixedItems.own, lookKeys, true)
+  ) : categoryItems ? (
+    itemControls(categoryItems, lookKeys, false)
   ) : seriesApplies ? (
     <ChartSeriesControls
       elementId={elementId}
@@ -508,6 +583,13 @@ export function useChartPropertyExtras({
       onPatch={handleChartPatch}
     />
   ) : null;
+  const seriesControls =
+    mainControls || fixedItems.signs ? (
+      <>
+        {mainControls}
+        {itemControls(fixedItems.signs, NO_LOOKS, true)}
+      </>
+    ) : null;
   // ADR-327 Phase 4 — 처음 숨긴 범례 항목 (`defaultHiddenSeries`): 범례 토글 · Do 가 다루는 항목 (`chartLegendToggleItems`)
   //   중에서 고른다. 숨길 수 있는 범례를 그리지 않는 종류는 칸이 없다.
   // area 의 범례 후보 수 = 누적 판정에 쓰는 숨기기 전 계열 수. 연결된 보기와 표시 예산의 행 상한을 따른다.
@@ -645,6 +727,7 @@ export function useChartPropertyExtras({
     !family && CHART_ANNOTATION_TYPES_READING.has(chartType) ? (
       <ChartAnnotationControls
         fields={chartControlFields}
+        choices={paletteChoices}
         onPatch={handleChartPatch}
       />
     ) : null;

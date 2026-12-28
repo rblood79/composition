@@ -103,6 +103,19 @@ function baseProps(chartType: ChartType): ChartProps {
  * 그 종류에서 **소비된다**.
  */
 const ALTERNATIVES: Record<string, unknown[]> = {
+  // ADR-352 Phase 7-B — P1 예제의 모양. 띠의 채움 · 선 (띠) · 겹침 피하기 (빽빽한 이름표) · 고리 두께 (고리를 그리는
+  //   rule 계산값) 는 이 표본에서 갈리지 않아 `adr352P1Base.test.ts` 가 본다.
+  areaFade: [30],
+  areaPeak: [80],
+  areaBase: [40],
+  fillAbove: [true],
+  barShape: ["blocks"],
+  barTrack: [true],
+  colorRamp: [true],
+  dotBorder: [3],
+  ringGap: [6],
+  angleTicks: [true],
+  ringLabels: [true],
   orientation: ["horizontal"],
   stackType: ["stacked", "expand"],
   curve: ["monotone", "step"],
@@ -245,6 +258,11 @@ function visibleFor(chartType: ChartType): Set<string> {
   return visible;
 }
 
+// (얹는 모양은 받은 뒤에 그린다 — 받기 전의 빈 상자와 견주면 모두 「소비」 로 보인다.)
+beforeAll(async () => {
+  await loadChartFamily("art");
+});
+
 describe("ADR-208 G2 ① — 소비되는 prop 은 반드시 보인다", () => {
   for (const chartType of CHART_TYPES) {
     it(`${chartType} — 값을 바꿔 scene 이 달라지는 prop 이 전부 패널에 보인다`, () => {
@@ -270,6 +288,8 @@ describe("ADR-208 G2 ① — 소비되는 prop 은 반드시 보인다", () => {
           contracts[k] !== undefined &&
           !DOM_ONLY.has(k) &&
           ALTERNATIVES[k] !== undefined &&
+          // (막대의 부호 색은 음수가 있을 때 갈린다 — 이 표본은 모두 양수다.)
+          !(chartType === "bar" && k === "signColors") &&
           !consumed.has(k),
       );
       expect(visibleButInert).toEqual([]);
@@ -305,6 +325,27 @@ const FAMILY_TYPES = CHART_DESCRIPTORS.filter(
     d.family === "geo",
 ).map((d) => d.chartType as FamilyChartType);
 const FAMILY_ALTERNATIVES: Record<string, unknown[]> = {
+  // ADR-352 Phase 7-B — P1 예제의 모양 · 배치.
+  itemLayout: ["columns"],
+  rankOrder: ["ascending"],
+  needle: ["line"],
+  gaugeScale: ["inside", "outside"],
+  scaleLabels: ["none"],
+  sectorFill: ["conic"],
+  outerRing: [true],
+  dotRings: [4],
+  centerDisc: [true],
+  colorRamp: [true],
+  quarterSplit: ["gap"],
+  weekdayLabels: ["none"],
+  legendStyle: ["gradient"],
+  linkColor: ["source"],
+  nodeLabelAngle: ["vertical"],
+  tileLayout: ["slice"],
+  cellShape: ["circle"],
+  labelAmount: [true],
+  labelInside: [true],
+  yAxisPosition: ["start"],
   orientation: ["vertical", "horizontal"],
   sort: ["none", "ascending"],
   shape: ["thin", "line", "bar", "dots", "violin", "semi", "ring", "layered"],
@@ -438,6 +479,8 @@ describe("ADR-306 G2 ① — category · distribution · matrix family: 소비�
       "matrix",
       "network",
       "geo",
+      "dial",
+      "look",
     ] as const)
       families.set(id, await loadChartFamily(id));
   });
@@ -711,7 +754,7 @@ describe("값에 달린 칸 — 그 값이 있을 때만 보인다", () => {
       true,
       true,
     ]);
-    expect(has({ chartType: "pie", glow: true })).toEqual([
+    expect(has({ chartType: "sunburst", glow: true })).toEqual([
       false,
       false,
       false,

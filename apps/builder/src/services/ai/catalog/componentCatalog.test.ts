@@ -230,7 +230,7 @@ describe("프롬프트 직렬화", () => {
       "  - parallel: columns(valueFields*, labelField=label, invertFields) row",
     );
     expect(text).toContain(
-      "  - box: group(dimension*=category, metric*=value) sample",
+      "  - box: group(dimension*=category, metric*=value, color=series) sample",
     );
   });
 });

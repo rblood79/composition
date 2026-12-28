@@ -1,8 +1,14 @@
 import type { CanvasKit, Canvas, Paint, Path, Shader } from "canvaskit-wasm";
-import { CHART_STRIPE_WIDTH, chartStripeLines } from "@composition/rendering";
+import {
+  CHART_PATTERN_TILES,
+  CHART_STRIPE_WIDTH,
+  chartStripeLines,
+  type ChartMarkPattern,
+} from "@composition/rendering";
 import { buildPath } from "./buildPath";
 import type { SkiaNodeData } from "./nodeRendererTypes";
 import type { ScrollbarGeometry } from "./propertyNodes";
+import { registerSkiaCacheDestroy } from "./disposable";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
 import { getCacheMetrics } from "./cacheMetrics";
 import { resolveCssCornerRadii } from "../styleConversion/borderGeometry";
@@ -579,8 +585,11 @@ export function renderPath(
         withGlow(ck, paint, node.path!.glow, () =>
           canvas.drawPath(path, paint),
         );
-      if (node.path.fillPattern === "stripes")
+      const pattern = node.path.fillPattern;
+      if (pattern === "stripes")
         withinStripes(ck, canvas, path, node.path.glow, draw);
+      else if (pattern)
+        withinPattern(ck, canvas, path, pattern, node.path.glow, draw);
       else draw();
     }
     if (shader || faded) paint.setShader(null);
@@ -784,6 +793,66 @@ function withinStripes(
   releasePooledPaint(erase);
   canvas.restore();
   outside.delete();
+}
+
+/** 무늬 칸의 SVG path → CanvasKit path (한 번 읽는다 — 앱이 사는 동안 일곱 개뿐이다). */
+const patternPaths = new Map<string, Path>();
+registerSkiaCacheDestroy("chartPatterns", () => {
+  for (const path of patternPaths.values()) path.delete();
+  patternPaths.clear();
+});
+
+/**
+ * 빗금 밖의 무늬 (ADR-352 Phase 7-B) — 칠 · 번짐을 layer 에 그린 뒤, 칸 (`CHART_PATTERN_TILES`) 을 원점에서 되풀이하는 shader 로
+ * `DstIn` 한다. DOM 의 `<pattern>` mask 와 같은 칸 · 같은 원점 · 같은 순서 (번짐 먼저, 무늬 나중) 다.
+ */
+function withinPattern(
+  ck: CanvasKit,
+  canvas: Canvas,
+  path: Path,
+  pattern: Exclude<ChartMarkPattern, "stripes">,
+  glow: NonNullable<SkiaNodeData["path"]>["glow"],
+  draw: () => void,
+): void {
+  const tile = CHART_PATTERN_TILES[pattern];
+  let ink = patternPaths.get(pattern);
+  if (!ink) {
+    const made = ck.Path.MakeFromSVGString(tile.d);
+    if (!made) return draw();
+    ink = made;
+    patternPaths.set(pattern, ink);
+  }
+  const b = path.getBounds();
+  const pad = glow
+    ? glow.sigma * 3 + Math.max(Math.abs(glow.dx), Math.abs(glow.dy)) + 1
+    : 1;
+  const cell = ck.XYWHRect(0, 0, tile.w, tile.h);
+  const recorder = new ck.PictureRecorder();
+  const paint = acquirePooledPaint(ck);
+  paint.setAntiAlias(true);
+  paint.setStyle(ck.PaintStyle.Fill);
+  paint.setColor(ck.BLACK);
+  recorder.beginRecording(cell).drawPath(ink, paint);
+  const picture = recorder.finishRecordingAsPicture();
+  const shader = picture.makeShader(
+    ck.TileMode.Repeat,
+    ck.TileMode.Repeat,
+    ck.FilterMode.Linear,
+    undefined,
+    cell,
+  );
+  const box = ck.LTRBRect(b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad);
+  canvas.saveLayer(undefined, box);
+  draw();
+  paint.setShader(shader);
+  paint.setBlendMode(ck.BlendMode.DstIn);
+  canvas.drawRect(box, paint);
+  paint.setShader(null);
+  canvas.restore();
+  releasePooledPaint(paint);
+  shader.delete();
+  picture.delete();
+  recorder.delete();
 }
 
 /** The overlay scrollbar thumb's color, by the color scheme it is drawn on. */

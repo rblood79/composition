@@ -18,7 +18,45 @@ export const GAUGE_SHAPES: readonly ChartShape[] = [
   "ring",
   "ticks",
   "custom",
+  "none",
 ];
+
+/** gauge 의 호 기하 — 12시 = 0°, 시계 방향 (pie 규약). */
+export interface GaugeGeometry {
+  cx: number;
+  cy: number;
+  radius: number;
+  thickness: number;
+  /** 시작 각도 (도) */
+  start: number;
+  /** 호가 도는 각도 (도) */
+  sweep: number;
+}
+
+/** 눈금으로 그리는 모양 — semi 는 위쪽 반원 눈금 (참조 gauge-semicircle). */
+export function isTickShape(shape: ChartShape): boolean {
+  return shape === "ticks" || shape === "semi";
+}
+
+/** 단위 반지름 호 (중심 포함 — 가운데 숫자 자리) 의 상자 — 12 시 = 0°, 시계 방향. */
+export function unitArcBox(start: number, sweep: number) {
+  const pts: [number, number][] = [[0, 0]];
+  const at = (deg: number) => {
+    const r = (deg * Math.PI) / 180;
+    pts.push([Math.sin(r), -Math.cos(r)]);
+  };
+  at(start);
+  at(start + sweep);
+  for (let k = Math.ceil(start / 90); k * 90 <= start + sweep; k++) at(k * 90);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  return {
+    x0: Math.min(...xs),
+    x1: Math.max(...xs),
+    y0: Math.min(...ys),
+    y1: Math.max(...ys),
+  };
+}
 
 export interface GaugeModel {
   /** 값을 읽은 원본 행 */
@@ -38,6 +76,10 @@ export interface GaugeModel {
   bands: number[];
   shape: ChartShape;
 }
+
+/** `colorRamp` 의 색 — 막대와 같은 팔레트 앞쪽 세 자리. */
+export const rampColors = (seriesCount: number): number[] =>
+  [0, 1, 2].map((i) => i % Math.max(1, seriesCount));
 
 export const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 

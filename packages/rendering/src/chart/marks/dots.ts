@@ -116,10 +116,11 @@ export interface ChartDotRing {
  * 고리는 큰 점 하나로 읽힌다.
  */
 export function chartDotRing(
-  metrics: Pick<ChartMetrics, "pointRadius" | "pointRing" | "strokeWidth">,
+  metrics: Pick<ChartMetrics, "pointRadius" | "pointRing" | "strokeWidth"> &
+    Partial<Pick<ChartMetrics, "ringWidth">>,
 ): ChartDotRing | undefined {
   const radius = metrics.pointRadius * metrics.pointRing;
-  const width = metrics.strokeWidth;
+  const width = metrics.ringWidth ?? metrics.strokeWidth;
   if (!(width > 0) || !(radius - width / 2 > metrics.pointRadius))
     return undefined;
   return { radius, width };

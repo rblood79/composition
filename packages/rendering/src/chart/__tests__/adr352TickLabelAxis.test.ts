@@ -71,10 +71,11 @@ describe("ADR-352 tickLabelAxis", () => {
     expect(off).toEqual(scene({ tickLabels: false }));
   });
 
-  it("직교 4 종이 읽고, 새 차트에 싣지 않는다", () => {
-    expect(chartTypesReading("tickLabelAxis")).toEqual(
-      chartTypesReading("tickLabels"),
-    );
+  it("직교 4 종과 캔들이 읽고, 새 차트에 싣지 않는다", () => {
+    expect(chartTypesReading("tickLabelAxis")).toEqual([
+      ...chartTypesReading("tickLabels"),
+      "candlestick",
+    ]);
     expect(createChartInitialProps().tickLabelAxis).toBeUndefined();
   });
 });

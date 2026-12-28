@@ -11,12 +11,16 @@
  * 레이어가 없으면 `planRadialLayers` 가 null 이고 base scene 은 이 모듈을 지나지 않는다 (HC1).
  */
 import { chartHiddenSet } from "../../hiddenSeries";
-import { resolveChartLayers, type ResolvedChartLayer } from "../../layers";
+import {
+  resolveChartLayers,
+  layerColorTokens,
+  type ResolvedChartLayer,
+} from "../../layers";
 import { polarPoint } from "../../polar";
 import { layerColorSlots } from "../../colorSlots";
-import { seriesTokenIndex } from "../../presentation";
 import { r2 } from "../../scales";
 import { chartRowKeys, chartSelecting } from "../../selection";
+import { markSelectKeys } from "../../selectionPaint";
 import type {
   ChartProps,
   ChartTarget,
@@ -29,6 +33,7 @@ import {
   RADIAL_POINT_RADIUS,
   RADIAL_COLUMN_INNER,
   radialAreaMarks,
+  radialBandMark,
   radialColumnBarMark,
   radialDomain,
   radialPointMark,
@@ -86,7 +91,12 @@ export interface BoundRadialLayers {
   hasValues: boolean;
   /** 점 표식 하나의 몫 (base 의 점 포함) — base 가 자기 점을 이 수로 솎는다. */
   pointShare: number;
-  draw(coords: RadialLayerCoords): { marks: Mark[]; targets: ChartTarget[] };
+  /** `under` 는 base 표식보다 먼저 그릴 것 (범위 띠 — 바탕 선이 그 위로 지난다). */
+  draw(coords: RadialLayerCoords): {
+    under: Mark[];
+    marks: Mark[];
+    targets: ChartTarget[];
+  };
 }
 
 export interface RadialLayerPlan {
@@ -106,6 +116,8 @@ interface CategoryData {
   color: number;
   /** 격자 자리마다 값 (없으면 NaN). */
   values: number[];
+  /** 범위 띠의 아래 값 (`valueLow`). */
+  low?: number[];
   rows: number[][];
 }
 interface PointData {
@@ -131,7 +143,9 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
 
   return {
     // (숨긴 레이어도 범주는 남긴다 — base 의 숨긴 시리즈와 같다.)
-    valueKeys: resolved.layers.map((l) => l.value),
+    valueKeys: resolved.layers.flatMap((l) =>
+      l.valueLow ? [l.value, l.valueLow] : l.value,
+    ),
     limit(box) {
       const size = Math.max(24, Math.round(Math.min(box.w, box.h)));
       // 범주 레이어 하나 = 범주 수만큼의 점. base 시리즈 하나의 자리를 남기도록 범주 수를 먼저 줄인다.
@@ -147,9 +161,7 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
     bind(grid) {
       const n = grid.categories.length;
       const slots = layerColorSlots(
-        resolved.layers.map(
-          (l) => seriesTokenIndex(l.layer.colorToken, palette) ?? undefined,
-        ),
+        layerColorTokens(resolved.layers, palette),
         grid.colorsUsed,
         grid.baseColors,
         palette,
@@ -183,30 +195,36 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
         }
         budget -= n;
         // 범주마다 합 (base 의 격자와 같은 규칙), 묶은 구간은 유한한 범주 합의 평균.
-        const sums = new Map<string, number>();
-        const rowsAt: number[][] = Array.from({ length: n }, () => []);
-        rows.forEach((row, i) => {
-          const value = readNumber(row, layer.value);
-          if (!Number.isFinite(value)) return;
-          const label = readLabel(row, dimension);
-          const k = grid.indexOf(label);
-          if (k === undefined) return;
-          sums.set(label, (sums.get(label) ?? 0) + value);
-          rowsAt[k]!.push(i);
-        });
-        const total = new Array<number>(n).fill(0);
-        const count = new Array<number>(n).fill(0);
-        for (const [label, sum] of sums) {
-          const k = grid.indexOf(label)!;
-          total[k]! += sum;
-          count[k]!++;
-        }
+        const read = (key: string) => {
+          const sums = new Map<string, number>();
+          const rowsAt: number[][] = Array.from({ length: n }, () => []);
+          rows.forEach((row, i) => {
+            const value = readNumber(row, key);
+            if (!Number.isFinite(value)) return;
+            const label = readLabel(row, dimension);
+            const k = grid.indexOf(label);
+            if (k === undefined) return;
+            sums.set(label, (sums.get(label) ?? 0) + value);
+            rowsAt[k]!.push(i);
+          });
+          const total = new Array<number>(n).fill(0);
+          const count = new Array<number>(n).fill(0);
+          for (const [label, sum] of sums) {
+            const k = grid.indexOf(label)!;
+            total[k]! += sum;
+            count[k]!++;
+          }
+          return {
+            values: total.map((v, k) => (count[k]! > 0 ? v / count[k]! : NaN)),
+            rows: rowsAt,
+          };
+        };
         data.push({
           kind: "category",
           layer,
           color,
-          values: total.map((v, k) => (count[k]! > 0 ? v / count[k]! : NaN)),
-          rows: rowsAt,
+          ...read(layer.value),
+          ...(layer.valueLow ? { low: read(layer.valueLow).values } : {}),
         });
       }
       if (dropped > 0)
@@ -235,7 +253,7 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
       }
       const valuesOf = (d: CategoryData | PointData) =>
         d.kind === "category"
-          ? d.values.filter(Number.isFinite)
+          ? [...d.values, ...(d.low ?? [])].filter(Number.isFinite)
           : d.points.map((p) => p.value);
       const hasValues = data.some((d) => valuesOf(d).length > 0);
 
@@ -247,6 +265,7 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
         draw(coords) {
           const { cx, cy, outer } = coords;
           const marks: Mark[] = [];
+          const under: Mark[] = [];
           // base 대상 — 범주 대상은 레이어 항목을 얹으므로 복사해 둔다.
           const targets: ChartTarget[] = coords.targets.map((t) => ({ ...t }));
           const categoryAt = new Map<number, ChartTarget>();
@@ -360,7 +379,41 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
             let shapeOf: (
               k: number,
             ) => Omit<ChartTargetPart, "selectKey" | "series"> | null;
-            if (layer.type === "radialArea") {
+            const low = d.low;
+            if (low) {
+              const band = radialBandMark(
+                options,
+                { cx, cy, y },
+                coords.angleOf,
+                Math.abs(coords.windowOf(0)[1] - coords.windowOf(0)[0]),
+                low,
+                d.values,
+                color,
+              );
+              if (band)
+                under.push({
+                  ...band,
+                  ...markSelectKeys(
+                    props,
+                    d.values.map((_, k) => keyOf(k)),
+                  ),
+                });
+              shapeOf = (k) => {
+                const [a, b] = [low[k]!, d.values[k]!];
+                if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+                const [a0, a1] = coords.windowOf(k);
+                return {
+                  arc: {
+                    cx: r2(cx),
+                    cy: r2(cy),
+                    r0: r2(y(Math.min(a, b))),
+                    r1: r2(y(Math.max(a, b))),
+                    a0: a0 * DEG,
+                    a1: a1 * DEG,
+                  },
+                };
+              };
+            } else if (layer.type === "radialArea") {
               // 값이 하나도 없으면 면이 없다 (빈 값을 0 자리에 놓은 원을 그리지 않는다 — base 의 「No data」 와 같다).
               const drawn = !d.values.some(Number.isFinite)
                 ? { areas: [], dots: [] }
@@ -425,11 +478,14 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
             for (let k = 0; k < n; k++) {
               const target = categoryAt.get(k)!;
               const v = d.values[k]!;
+              const span = low ? [low[k]!, v] : [v];
               const entries = [
                 ...(target.entries ?? []),
                 {
                   label: layer.name,
-                  text: Number.isFinite(v) ? input.formatValue(v) : "–",
+                  text: span.every(Number.isFinite)
+                    ? span.map((x) => input.formatValue(x)).join(" – ")
+                    : "–",
                   series: color,
                 },
               ];
@@ -451,6 +507,7 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
           // 방향키 순서 — 범주 대상 뒤에 그 범주의 점 레이어 대상 (breakdown §6.1). 범주 대상이 없으면 base 뒤에 차례로.
           if (categoryAt.size === 0)
             return {
+              under,
               marks,
               targets: [...targets, ...pointTargets.map((p) => p.target)],
             };
@@ -464,7 +521,7 @@ export function planRadialLayers(ctx: CategoryContext): RadialLayerPlan | null {
               for (const p of pointTargets)
                 if (p.k === k) ordered.push(p.target);
           }
-          return { marks, targets: ordered };
+          return { under, marks, targets: ordered };
         },
       };
     },

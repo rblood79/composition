@@ -1342,6 +1342,8 @@ export interface TranslationKeys {
     layerDerive: string;
     layerMovingAverage: string;
     layerWindow: string;
+    layerStack: string;
+    layerBehind: string;
     layerInner: string;
     layerOuter: string;
     layersMaxHint: string;
@@ -1354,6 +1356,10 @@ export interface TranslationKeys {
     annotationForecast: string;
     annotationTrend: string;
     annotationWeekends: string;
+    annotationDeadline: string;
+    annotationProjection: string;
+    annotationGoal: string;
+    annotationSteps: string;
     annotationMinDayWidth: string;
     annotationX: string;
     annotationXEnd: string;

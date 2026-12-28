@@ -33,6 +33,8 @@ const LOADERS: Partial<Record<ChartFamilyId, Loader>> = {
   graph: () => import("./graph").then((module) => module.graphFamily),
   atlas: () => import("./atlas").then((module) => module.atlasFamily),
   look: () => import("./look").then((module) => module.lookFamily),
+  art: () => import("./art").then((module) => module.artFamily),
+  dial: () => import("./dial").then((module) => module.dialFamily),
   facets: () => import("./facets").then((module) => module.facetsFamily),
   skeleton: () => import("./skeleton").then((module) => module.skeletonFamily),
 };
@@ -60,6 +62,15 @@ export function getChartFamily(id: ChartFamilyId): ChartFamily | undefined {
 
 /** 마지막 값 · 증감 색 · 바탕 무늬의 그림 — 켠 차트가 없으면 받지 않아 undefined 다. */
 export const chartLook = () => loaded.get("look")?.look;
+
+/** 기본 종류에 얹는 모양 (ADR-352 Phase 7-B) — 켠 차트가 없으면 받지 않아 undefined 다. */
+export const chartArt = () => loaded.get("art")?.art;
+
+/** gauge 의 부품 — 켠 차트가 없으면 받지 않아 undefined 다. */
+export const chartDial = () => loaded.get("dial")?.dial;
+
+/** 표식 레이어의 조립 — 레이어가 있는 차트만 받는다 (`chartPartsNeeded`). */
+export const chartLayerParts = () => loaded.get("layers");
 
 /** 마지막 로드 실패 (다시 시도하면 지워진다). */
 export function chartFamilyError(id: ChartFamilyId): unknown {

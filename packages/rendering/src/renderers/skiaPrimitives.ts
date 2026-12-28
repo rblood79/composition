@@ -60,6 +60,7 @@ import type {
 import {
   CHART_DEFAULT_PROPS,
   CHART_OTHERS_COLOR_INDEX,
+  chartToneOfColor,
   CHART_OTHERS_FALLBACK_TOKEN,
   CHART_REFERENCE_FALLBACK_TOKEN,
   chartPaintToken,
@@ -95,6 +96,7 @@ import type {
   ChartPaintRole,
   PolarGridType,
   Mark,
+  PathFillGradient,
   TextMark,
 } from "../chart";
 import {
@@ -3318,6 +3320,8 @@ const chartScene: SkiaPrimitiveDrawFn = ({
     // ADR-211 others 범주 — 시리즈 팔레트가 아니라 `chart.others` 토큰 (DOM 은 `--chart-others`).
     if (index === CHART_OTHERS_COLOR_INDEX)
       return (channel?.others ?? CHART_OTHERS_FALLBACK_TOKEN) as TokenRef;
+    const tone = chartToneOfColor(index);
+    if (tone) return chartPaintToken(channel, tone) as TokenRef;
     if (palette.length === 0) return "{color.accent}" as TokenRef;
     return palette[index % palette.length] as TokenRef;
   };
@@ -3433,12 +3437,32 @@ const chartScene: SkiaPrimitiveDrawFn = ({
   // 번짐 한 벌 (5단계 D5b — `glowBlur` · `glowX` · `glowY` · `glowOpacity`, DOM `ChartGlowDefs` 와 같은 값).
   const glow = chartGlow(props as Partial<ChartProps>);
   const glowPad = chartGlowPad(glow);
+  /** stop 이 든 색 (팔레트 자리 · 역할) 까지 옮긴다 — 없으면 표식의 색이다. DOM `AreaGradient` 와 같은 우선순위. */
+  const gradientOf = (
+    given: PathFillGradient,
+  ): NonNullable<PathShape["fillGradient"]> => ({
+    ...(given.shape ? { shape: given.shape } : {}),
+    x1: given.x1,
+    y1: given.y1,
+    x2: given.x2,
+    y2: given.y2,
+    stops: given.stops.map((stop) => ({
+      offset: stop.offset,
+      alpha: stop.opacity,
+      ...(stop.paint !== undefined
+        ? { color: paintToken(stop.paint) }
+        : stop.series !== undefined
+          ? { color: seriesToken(stop.series) }
+          : {}),
+    })),
+  });
   const pushMark = (mark: Mark): void => {
     switch (mark.kind) {
       case "rect":
         // 막대 gradient (2026-11-29) — rect shape 는 gradient 가 없어 같은 상자의 path 로 그린다 (면과 같은
         //   linear gradient shader). 불투명도는 stop 의 값 (`fillAlpha` 1).
-        if (mark.fillGradient) {
+        //   무늬 · 번짐 · 모서리도 path 만 받는다 (rect shape 는 읽지 않아 Canvas 에서만 빠졌다 — ADR-352 Phase 7-B).
+        if (mark.fillGradient || mark.fillPattern || mark.glow || mark.radius) {
           shapes.push({
             type: "path",
             d: barRectPath(mark.x, mark.y, mark.w, mark.h, mark.radius),
@@ -3453,22 +3477,10 @@ const chartScene: SkiaPrimitiveDrawFn = ({
               mark.fillPaint !== undefined
                 ? paintToken(mark.fillPaint)
                 : seriesToken(mark.seriesIndex),
-            fillAlpha: 1,
-            fillGradient: {
-              x1: mark.fillGradient.x1,
-              y1: mark.fillGradient.y1,
-              x2: mark.fillGradient.x2,
-              y2: mark.fillGradient.y2,
-              stops: mark.fillGradient.stops.map((stop) => ({
-                offset: stop.offset,
-                alpha: stop.opacity,
-                ...(stop.paint !== undefined
-                  ? { color: paintToken(stop.paint) }
-                  : stop.series !== undefined
-                    ? { color: seriesToken(stop.series) }
-                    : {}),
-              })),
-            },
+            fillAlpha: mark.fillGradient ? 1 : (mark.fillOpacity ?? 1),
+            ...(mark.fillGradient
+              ? { fillGradient: gradientOf(mark.fillGradient) }
+              : {}),
           } satisfies PathShape);
           return;
         }
@@ -3548,16 +3560,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({
           ...(mark.strokeGradient &&
           (mark.strokeSeries !== undefined || mark.strokePaint !== undefined)
             ? {
-                strokeGradient: {
-                  x1: mark.strokeGradient.x1,
-                  y1: mark.strokeGradient.y1,
-                  x2: mark.strokeGradient.x2,
-                  y2: mark.strokeGradient.y2,
-                  stops: mark.strokeGradient.stops.map((stop) => ({
-                    offset: stop.offset,
-                    alpha: stop.opacity,
-                  })),
-                },
+                strokeGradient: gradientOf(mark.strokeGradient),
               }
             : {}),
           // 끝 흐림 (ADR-352 Phase 1-C — DOM 은 같은 두 점 · 같은 stop 의 mask). 채움 · 선 shape 둘 다 싣는다.
@@ -3596,24 +3599,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({
           ...(mark.fillRule ? { fillRule: mark.fillRule } : {}),
           ...(mark.fillGradient
             ? {
-                fillGradient: {
-                  ...(mark.fillGradient.shape
-                    ? { shape: mark.fillGradient.shape }
-                    : {}),
-                  x1: mark.fillGradient.x1,
-                  y1: mark.fillGradient.y1,
-                  x2: mark.fillGradient.x2,
-                  y2: mark.fillGradient.y2,
-                  stops: mark.fillGradient.stops.map((stop) => ({
-                    offset: stop.offset,
-                    alpha: stop.opacity,
-                    ...(stop.paint !== undefined
-                      ? { color: paintToken(stop.paint) }
-                      : stop.series !== undefined
-                        ? { color: seriesToken(stop.series) }
-                        : {}),
-                  })),
-                },
+                fillGradient: gradientOf(mark.fillGradient),
               }
             : {}),
         };

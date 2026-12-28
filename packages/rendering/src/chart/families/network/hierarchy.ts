@@ -196,6 +196,47 @@ export function squarify(values: readonly number[], box: Box): Box[] {
   return out;
 }
 
+/** 한 줄 — 긴 변을 따라 값의 비율로 (`squarify` 와 같은 계약 — 입력 순서, 값 0 은 빈 상자). */
+export function sliceTiles(values: readonly number[], box: Box): Box[] {
+  const total = values.reduce((s, v) => s + v, 0);
+  const wide = box.w >= box.h;
+  let at = 0;
+  return values.map((v) => {
+    const t = total > 0 ? v / total : 0;
+    const from = at;
+    at += t;
+    return wide
+      ? { ...box, x: box.x + box.w * from, w: box.w * t }
+      : { ...box, y: box.y + box.h * from, h: box.h * t };
+  });
+}
+
+/** 반씩 — 순서를 지키며 합이 반에 가장 가까운 자리에서 긴 변을 나눈다 (d3 `treemapBinary` 의 뜻). */
+export function binaryTiles(values: readonly number[], box: Box): Box[] {
+  const out: Box[] = values.map(() => ({ x: box.x, y: box.y, w: 0, h: 0 }));
+  const order = values.flatMap((v, i) => (v > 0 ? [i] : []));
+  const sums = [0];
+  for (const i of order) sums.push(sums[sums.length - 1] + values[i]);
+  const split = (from: number, to: number, b: Box) => {
+    if (to - from < 2) {
+      if (to > from) out[order[from]] = b;
+      return;
+    }
+    const half = (sums[from] + sums[to]) / 2;
+    let k = from + 1;
+    while (k < to - 1 && sums[k] < half) k++;
+    if (k > from + 1 && half - sums[k - 1] < sums[k] - half) k--;
+    const [head, tail] = sliceTiles(
+      [sums[k] - sums[from], sums[to] - sums[k]],
+      b,
+    );
+    split(from, k, head);
+    split(k, to, tail);
+  };
+  split(0, order.length, box);
+  return out;
+}
+
 export interface ArcSpan {
   node: TreeNode;
   /** 라디안, 12 시 = 0 · 시계 방향. */

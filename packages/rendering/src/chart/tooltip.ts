@@ -327,11 +327,10 @@ export interface PolarBandTooltipInput {
 export function buildPolarBandTooltip(
   input: PolarBandTooltipInput,
 ): TooltipScene | null {
-  const { grid, angle, center, seriesCount } = input;
+  const { grid, angle, center } = input;
   const formatValue = input.formatValue ?? formatTick;
   const count = grid.categories.length;
   if (count === 0 || center.outer <= 0) return null;
-  const palette = Math.max(1, seriesCount);
   const half = angle.step / 2;
 
   const bands: TooltipBand[] = [];
@@ -344,7 +343,7 @@ export function buildPolarBandTooltip(
       if (raw === undefined) continue;
       entries.push({
         label: seriesLabel(series),
-        colorIndex: series.seriesIndex % palette,
+        colorIndex: series.seriesIndex,
         text: formatValue(raw),
         ...(input.withRaw ? { raw, si } : {}),
       });

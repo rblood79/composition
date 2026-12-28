@@ -15,6 +15,7 @@ import { chartPropsWantTargets } from "../brushKinds";
 import { highlightSet } from "../highlight";
 import { placeLegend, withLegendValues } from "../legend";
 import { chartFrame } from "../frame";
+import { barRectPath } from "../marks/bar";
 import { circlePath } from "../marks/dots";
 import { roundedSlicePath } from "../marks/pie";
 import { polarPoint } from "../polar";
@@ -41,7 +42,7 @@ import type {
   Rect,
   TextMark,
 } from "../types";
-import { chartLook } from "./registry";
+import { chartDial, chartLook } from "./registry";
 import type { ChartFamily } from "./types";
 import { SAMPLES } from "./kpiSamples";
 import {
@@ -65,20 +66,19 @@ import {
   type ChartSeriesItem,
 } from "../seriesItems";
 import { markSelectTargets } from "../selectionPaint";
-import { type GaugeModel, gaugeModel } from "./gaugeModel";
-export { GAUGE_SHAPES, type GaugeModel, gaugeModel } from "./gaugeModel";
-
-/** gauge 의 호 기하 — 12시 = 0°, 시계 방향 (pie 규약). */
-export interface GaugeGeometry {
-  cx: number;
-  cy: number;
-  radius: number;
-  thickness: number;
-  /** 시작 각도 (도) */
-  start: number;
-  /** 호가 도는 각도 (도) */
-  sweep: number;
-}
+import {
+  type GaugeGeometry,
+  type GaugeModel,
+  gaugeModel,
+  isTickShape,
+  unitArcBox,
+} from "./gaugeModel";
+export {
+  GAUGE_SHAPES,
+  type GaugeGeometry,
+  type GaugeModel,
+  gaugeModel,
+} from "./gaugeModel";
 
 /**
  * `arcWidth` 프리셋의 고정 두께 (px) — thin 5 = reaviz `RadialGaugeSeries` `arcWidth` 기본값. thick 은
@@ -101,31 +101,6 @@ export function gaugeAngles(props: {
   const raw = end - start;
   const sweep = raw > 0 ? Math.min(360, raw) : ((raw % 360) + 360) % 360 || 360;
   return { start, sweep };
-}
-
-/** 눈금으로 그리는 모양 — semi 는 위쪽 반원 눈금 (참조 gauge-semicircle). */
-function isTickShape(shape: ChartShape): boolean {
-  return shape === "ticks" || shape === "semi";
-}
-
-/** 단위 반지름 호 (중심 포함 — 가운데 숫자 자리) 의 상자 — 12 시 = 0°, 시계 방향. */
-function unitArcBox(start: number, sweep: number) {
-  const pts: [number, number][] = [[0, 0]];
-  const at = (deg: number) => {
-    const r = (deg * Math.PI) / 180;
-    pts.push([Math.sin(r), -Math.cos(r)]);
-  };
-  at(start);
-  at(start + sweep);
-  for (let k = Math.ceil(start / 90); k * 90 <= start + sweep; k++) at(k * 90);
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  return {
-    x0: Math.min(...xs),
-    x1: Math.max(...xs),
-    y0: Math.min(...ys),
-    y1: Math.max(...ys),
-  };
 }
 
 export function gaugeGeometry(
@@ -259,6 +234,7 @@ function drawGauge(
   baseFontSize: number,
   input: FamilyInput,
   id: string,
+  seriesCount: number,
   /** 툴팁 제목 (여럿이면 범주 이름 — 없으면 가운데 설명 · 값 필드) */
   title?: string,
 ): { marks: Mark[]; target: ChartTarget } | null {
@@ -266,19 +242,52 @@ function drawGauge(
   const z = roomScale(outer);
   const fontSize = baseFontSize * z;
   const scaled = z > 1 ? { fontScale: r2(z) } : {};
-  const g = gaugeGeometry(
-    model.shape,
-    outer,
-    fontSize,
-    props.arcWidth,
-    props.arcWidthValue,
-    gaugeAngles(props),
-  );
+  const angles = gaugeAngles(props);
+  // 호가 없는 모양은 각도만 정한다 — 적은 각도가 한 바퀴가 아니면 그 각도, 아니면 240° 호와 같다.
+  const shape =
+    model.shape !== "none"
+      ? model.shape
+      : angles.sweep < 360
+        ? "custom"
+        : "arc";
+  const fit = (box: Rect, endFont: number) =>
+    gaugeGeometry(
+      shape,
+      box,
+      endFont,
+      props.arcWidth,
+      props.arcWidthValue,
+      angles,
+    );
+  const bigOf = (radius: number) =>
+    Math.max(18, Math.min(42 * z, radius * 0.42));
+  // 가운데 설명 — 게이지가 여럿이면 범주 이름이 아래에 붙어 (reaviz `RadialGaugeLabel`) 같은 설명을 게이지마다 겹쳐
+  //   싣지 않는다 (4단계 D4d — `title` 이 있으면 여럿).
+  const centerLabel = title ? "" : (props.centerLabel ?? "");
+  // ADR-352 Phase 7-B — 부품 (바늘 · 눈금자 · 고리 …). 켠 것이 없으면 null 이고 아래는 지금 그림이다.
+  const dial = chartDial();
+  const parts = dial?.gaugeParts(props, model, seriesCount) ?? null;
+  const layout =
+    dial &&
+    parts &&
+    dial.layoutGaugeParts({
+      parts,
+      model,
+      props,
+      outer,
+      fontSize,
+      zoom: z,
+      say: input.formatValue,
+      fit,
+      bigOf,
+      label: centerLabel,
+    });
+  const g = layout?.g ?? fit(outer, fontSize);
   if (g.radius <= 0) return null;
   const { cx, cy, radius, thickness, start, sweep } = g;
   // 한 바퀴 (ring · 한 바퀴 custom) — 끝 글자 · 목표 글자 없음, 가운데 숫자는 원 가운데.
   const full = sweep >= 360;
-  const inner = Math.max(0, radius - thickness);
+  const inner = layout?.inner ?? Math.max(0, radius - thickness);
   const at = (frac: number) => start + sweep * frac;
   const paint =
     chartLook()?.gaugeBandPaint(props.bandColors, model.value, model.bands) ??
@@ -299,7 +308,21 @@ function drawGauge(
     h: r2(radius * 2),
   };
 
-  if (isTickShape(model.shape)) {
+  const corner = numberOption(props.cornerRadius, 0, 0, 100);
+  const drawn =
+    dial &&
+    layout &&
+    dial.drawGaugeParts({ layout, props, model, outer, paint, id });
+  if (drawn) marks.push(...drawn.under);
+  if (parts?.bare) {
+    // 호가 없으면 값을 보이는 부품 (고리 · 점열 · 부채꼴) 이 가리킴 자리다 — 없으면 전체 각도.
+    hit = {
+      ...hit,
+      r0: drawn?.lit?.[0] ?? 0,
+      r1: drawn?.lit?.[1] ?? radius,
+      ...(drawn?.lit ? {} : { a1: start + sweep }),
+    };
+  } else if (isTickShape(model.shape)) {
     // 눈금 호 — 값까지 켜진다 (ztd `TickArc`). 개수는 호 길이 / 8px 를 24 ~ 64 로.
     const length = thickness * 1.3;
     const arcLength = ((radius - length / 2) * sweep * Math.PI) / 180;
@@ -311,12 +334,22 @@ function drawGauge(
     const width = r2(Math.max(1.6, Math.min(length * 0.15, gap * 0.42)));
     const litAt = (t: number) => model.frac > 0.002 && t <= model.frac + 1e-6;
     let lastLit = -1;
+    // 번짐 · 이어지는 색은 선 하나에 실을 수 없어 켜진 눈금을 path 로 모은다.
+    const gathered = parts?.glow || parts?.ramp ? parts : null;
+    const litTicks: { t: number; d: string }[] = [];
+    // 경고 구간 — 눈금이 제 자리의 색을 갖는다 (그 앞은 accent).
+    const banded = parts !== null && parts.band >= 0;
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       const a = polarPoint(cx, cy, radius - length, at(t));
       const b = polarPoint(cx, cy, radius - 1, at(t));
       const lit = litAt(t);
       if (lit) lastLit = t;
+      if (lit && gathered) {
+        litTicks.push({ t, d: `M ${a.x} ${a.y} L ${b.x} ${b.y}` });
+        continue;
+      }
+      const alert = banded && t >= parts.band;
       marks.push({
         kind: "line",
         x1: a.x,
@@ -329,13 +362,32 @@ function drawGauge(
         // 값까지 옅게 → 진하게 (색 진행).
         ...(lit
           ? {
-              paint,
+              paint: alert ? "negative" : banded ? "accent" : paint,
               opacity: r2(0.45 + (0.55 * t) / model.frac),
               brighten: [id],
             }
-          : {}),
+          : alert
+            ? {
+                paint: "negative",
+                opacity: 0.2,
+                ...markSelectTargets(props, [id]),
+              }
+            : {}),
       });
     }
+    if (dial && gathered)
+      marks.push(
+        ...dial.gaugeTickMarks({
+          g,
+          parts: gathered,
+          ticks: litTicks,
+          frac: model.frac,
+          width,
+          radius: radius - length / 2,
+          paint: banded ? "accent" : paint,
+          id,
+        }),
+      );
     // 반 굵기 = 둥근 끝 (DOM `strokeLinecap: round`) — 반지름 · 각도 양쪽으로.
     const half = width / 2;
     const halfDeg = (half / Math.max(1, radius - length / 2)) * (180 / Math.PI);
@@ -348,7 +400,6 @@ function drawGauge(
   } else {
     // 트랙 = 전체 범위 (radial 트랙과 같은 `fillRole: grid`), 값 = accent 호. 모서리 둥글기 = reaviz
     //   `RadialGaugeArc` 의 `cornerRadius` (기본 0 — 2026-12-01).
-    const corner = numberOption(props.cornerRadius, 0, 0, 100);
     marks.push({
       kind: "path",
       d: roundedSlicePath(cx, cy, radius, inner, start, sweep, corner),
@@ -358,6 +409,8 @@ function drawGauge(
     });
     for (const band of model.bands) {
       const f = (band - model.min) / (model.max - model.min);
+      // (경고 호의 시작이 그 경계를 보인다.)
+      if (f === parts?.band) continue;
       const a = polarPoint(cx, cy, inner - 3, at(f));
       const b = polarPoint(cx, cy, radius + 2, at(f));
       marks.push({
@@ -370,7 +423,19 @@ function drawGauge(
         width: 2,
       });
     }
-    if (model.frac > 0.002)
+    if (dial && parts)
+      marks.push(
+        ...dial.gaugeValueMarks({
+          g,
+          span: [inner, radius],
+          frac: model.frac,
+          corner,
+          paint,
+          parts,
+          id,
+        }),
+      );
+    else if (model.frac > 0.002)
       marks.push({
         kind: "path",
         // 값 호 — 차트 전체가 대상 하나 (`value`) 라 가리키면 값 호가 밝아진다 (hover 강조, 2026-11-30).
@@ -389,6 +454,7 @@ function drawGauge(
         fillRule: "evenodd",
       });
   }
+  if (drawn) marks.push(...drawn.over);
   if (Number.isFinite(model.targetFrac)) {
     const a = polarPoint(cx, cy, inner - 4, at(model.targetFrac));
     const b = polarPoint(cx, cy, radius + 4, at(model.targetFrac));
@@ -402,7 +468,8 @@ function drawGauge(
       ...scaled,
       width: 2.5,
     });
-    if (props.showValueLabels && !full) {
+    // (부품이 있으면 목표 글자도 눈금자 숫자와 같이 자리를 잡았다 — `layout.texts`.)
+    if (props.showValueLabels && !full && !parts) {
       const p = polarPoint(
         cx,
         cy,
@@ -424,11 +491,9 @@ function drawGauge(
   }
 
   // 가운데 숫자 (+ 설명), 끝 글자 min · max.
-  const big = Math.max(18, Math.min(42 * z, radius * 0.42));
+  const big = layout?.big ?? bigOf(radius);
   const scale = r2(big / baseFontSize);
-  // 가운데 설명 — 게이지가 여럿이면 범주 이름이 아래에 붙어 (reaviz `RadialGaugeLabel`) 같은 설명을 게이지마다 겹쳐
-  //   싣지 않는다 (4단계 D4d — `title` 이 있으면 여럿).
-  const label = title ? "" : (props.centerLabel ?? "");
+  const label = layout?.label ?? centerLabel;
   // 반원은 지름선이 바닥이라 설명을 그 위에 두고 숫자를 설명 위에 쌓는다 (설명이 없으면 숫자만).
   const semiLabelY = cy - fontSize * 0.6;
   const valueY =
@@ -453,20 +518,32 @@ function drawGauge(
     marks.push({
       kind: "text",
       x: cx,
-      y: r2(model.shape === "semi" ? semiLabelY : cy + big * 0.5),
+      y: r2(
+        model.shape === "semi"
+          ? semiLabelY
+          : cy + (layout?.labelAt ?? big * 0.5),
+      ),
       text: label,
       anchor: "middle",
       baseline: "middle",
       role: "tick",
       ...scaled,
     });
-  if (!full) {
+  if (!full && !parts?.scale && parts?.labels !== "none") {
     const a = polarPoint(cx, cy, radius - thickness / 2, start);
     const b = polarPoint(cx, cy, radius - thickness / 2, start + sweep);
     const off = model.shape === "semi" ? fontSize : thickness / 2 + fontSize;
     // 끝 글자는 아래 남긴 자리 (`labelRoom` — 글자 2 줄) 안에 — 두꺼운 호에서 상자 밖으로 밀리지 않게.
+    //   바깥 부품 (고리 · 경고 호) 의 끝은 호의 끝보다 아래라 그만큼 더 내린다.
+    const past = layout
+      ? Math.max(
+          0,
+          polarPoint(cx, cy, layout.reach, start).y -
+            polarPoint(cx, cy, radius, start).y,
+        )
+      : 0;
     const labelY = (y: number) =>
-      r2(Math.min(y + off, outer.y + outer.h - fontSize * 0.6));
+      r2(Math.min(y + off + past, outer.y + outer.h - fontSize * 0.6));
     marks.push(
       {
         kind: "text",
@@ -491,7 +568,7 @@ function drawGauge(
     );
   }
 
-  const name = title || label || (fieldKey(props.metric) ?? "Value");
+  const name = title || centerLabel || (fieldKey(props.metric) ?? "Value");
   const entries: ChartTarget["entries"][number][] = [
     { label: "Current", text: input.formatValue(model.value), paint },
   ];
@@ -628,6 +705,7 @@ function gaugeScene(
       fontSize,
       input,
       multi ? `value-${i}` : "value",
+      metrics.seriesCount,
       multi ? m.label : undefined,
     );
     if (drawn === null) return;
@@ -1049,6 +1127,12 @@ const legendSwatch = (
     : { colorIndex: 0, fillPaint: swatch.paint };
 };
 
+/** 가리킨 열의 배경 막대 (`guideBar`) — 값 축 전체. */
+const columnBar = (bbox: Rect): NonNullable<ChartTarget["guideBar"]> => ({
+  d: barRectPath(bbox.x, bbox.y, bbox.w, bbox.h),
+  bbox,
+});
+
 function dumbbellScene(
   props: ChartProps,
   rows: readonly ChartRow[],
@@ -1135,13 +1219,54 @@ function dumbbellScene(
       })
     : { legend: null, plot: outer };
   outer = placed.plot;
+  const columns = props.itemLayout === "columns";
+  const bothEnds =
+    props.showValueLabels === true && props.valueLabelEnds === "both";
   // 범례 쪽 가장자리는 자기 여백 없이 — 범례 ↔ 그림 간격은 `LEGEND_CHART_GAP` (16) 하나 (사용자 결정 2026-11-16).
   //   위: 눈금선 위끝 (top − 4) 이 영역 경계, 아래: 눈금 글자 아래끝이 영역 경계.
   const legendSide = placed.legend?.position;
   const top = legendSide === "top" ? 4 : fontSize * 0.5;
   const bottom = fontSize + (legendSide === "bottom" ? 3.5 : 7);
-  const minRow = Math.max(14, fontSize * 1.4);
-  const fit = Math.max(0, Math.floor((outer.h - top - bottom) / minRow));
+  const tickValues = ticksFor(
+    model.domain[0],
+    model.domain[1],
+    Math.max(
+      2,
+      Math.round(
+        columns ? (outer.h - top - bottom) / (fontSize * 4) : outer.w / 120,
+      ),
+    ),
+  );
+  // 항목이 늘어선 축 — 줄은 위아래, 열은 값 눈금 글자를 뺀 가로.
+  // (열은 이름 세 글자와 값 글자가 이웃 열에 닿지 않을 폭.)
+  const minBand = columns
+    ? Math.max(
+        fontSize * 3.2,
+        ...(props.showValueLabels
+          ? model.rows.map(
+              (r) =>
+                4 +
+                Math.max(
+                  ...(bothEnds ? [r.start, r.end] : [r.end]).map((v) =>
+                    approxTextWidth(input.formatValue(v), fontSize),
+                  ),
+                ),
+            )
+          : []),
+      )
+    : Math.max(14, fontSize * 1.4);
+  const tickText = Math.max(
+    ...tickValues.map((t) => approxTextWidth(input.formatValue(t), fontSize)),
+    0,
+  );
+  // (다 들지 않으면 눈금 글자 열 아래에 「+N」 이 선다 — 첫 이름과 겹치지 않을 폭.)
+  const crowded =
+    model.rows.length * minBand > outer.w - tickText - 8
+      ? approxTextWidth(`+${model.rows.length}`, fontSize)
+      : 0;
+  const tickW = columns ? Math.max(tickText, crowded) + 8 : 0;
+  const run = columns ? outer.w - tickW : outer.h - top - bottom;
+  const fit = Math.max(0, Math.floor(run / minBand));
   const shown = model.rows.slice(0, fit);
   if (shown.length < model.rows.length)
     input.warning(
@@ -1167,8 +1292,6 @@ function dumbbellScene(
     Math.max(...shown.map((r) => approxTextWidth(r.label, fontSize)), 24) +
       (legendSide === "left" ? 0 : 10),
   );
-  const bothEnds =
-    props.showValueLabels === true && props.valueLabelEnds === "both";
   const valueW = (sides: readonly ("start" | "end")[]) =>
     Math.max(
       ...shown.flatMap((r) =>
@@ -1182,14 +1305,10 @@ function dumbbellScene(
   // (양 끝 값은 가장 왼쪽 점의 글자가 행 이름에 닿지 않게 왼쪽 자리도 뗀다.)
   const left =
     outer.x + labelW + 10 + (bothEnds ? valueW(["start", "end"]) - 4 : 0);
-  const band = (outer.h - top - bottom) / shown.length;
-  const yOf = (k: number) => outer.y + top + band * k + band / 2;
+  const band = run / shown.length;
+  const itemAt = (k: number) =>
+    (columns ? outer.x + tickW : outer.y + top) + band * k + band / 2;
   const radius = Math.max(3, Math.min(5.5, band * 0.22));
-  const tickValues = ticksFor(
-    model.domain[0],
-    model.domain[1],
-    Math.max(2, Math.round(outer.w / 120)),
-  );
   const right = Math.max(
     left,
     legendSide === "right"
@@ -1215,26 +1334,45 @@ function dumbbellScene(
         })
       : outer.x + outer.w - valPad,
   );
-  const x = linearScale(model.domain, [left, right]);
+  // 열은 값 글자가 점 위 · 아래에 서므로 그 한 줄을 양 끝에 남긴다.
+  const lift = radius + fontSize * 0.7;
+  const floor = outer.y + outer.h - bottom;
+  // (낮은 상자에서 두 끝이 엇갈리지 않게 축 길이의 ⅓ 까지만.)
+  const headroom =
+    columns && props.showValueLabels
+      ? Math.min(lift + fontSize / 2, Math.max(0, floor - outer.y - top) / 3)
+      : 0;
+  const value = linearScale(
+    model.domain,
+    columns
+      ? [floor - headroom, Math.min(floor, outer.y + Math.max(top, headroom))]
+      : [left, right],
+  );
+  /** (값 축 자리, 항목 축 자리) → 화면 */
+  const at = (v: number, item: number) =>
+    columns ? { x: item, y: v } : { x: v, y: item };
 
   const grid: LineMark[] = [];
   const ticks: TextMark[] = [];
   for (const t of tickValues) {
-    const tx = r2(x(t));
+    const v = r2(value(t));
+    const from = at(v, r2(columns ? outer.x + tickW : outer.y + top - 4));
+    const to = at(v, r2(columns ? outer.x + outer.w : floor));
     grid.push({
       kind: "line",
-      x1: tx,
-      y1: r2(outer.y + top - 4),
-      x2: tx,
-      y2: r2(outer.y + outer.h - bottom),
+      x1: from.x,
+      y1: from.y,
+      x2: to.x,
+      y2: to.y,
       role: "grid",
     });
     ticks.push({
       kind: "text",
-      x: tx,
-      y: r2(outer.y + outer.h - bottom + 3.5 + fontSize / 2),
+      ...(columns
+        ? { x: r2(outer.x + tickW - 8), y: v }
+        : { x: v, y: r2(floor + 3.5 + fontSize / 2) }),
       text: input.formatValue(t),
-      anchor: "middle",
+      anchor: columns ? "end" : "middle",
       baseline: "middle",
       role: "tick",
     });
@@ -1249,19 +1387,30 @@ function dumbbellScene(
     shown.map((r) => r.end - r.start),
   );
   shown.forEach((r, k) => {
-    const cy = r2(yOf(k));
-    const xa = r2(x(r.start));
-    const xb = r2(x(r.end));
+    const item = r2(itemAt(k));
+    const va = r2(value(r.start));
+    const vb = r2(value(r.end));
+    const a = at(va, item);
+    const b = at(vb, item);
+    const dot = (p: { x: number; y: number }, size: number) => ({
+      d: circlePath(p.x, p.y, size),
+      bbox: {
+        x: r2(p.x - radius),
+        y: r2(p.y - radius),
+        w: r2(radius * 2),
+        h: r2(radius * 2),
+      },
+    });
     // 가리킨 줄의 연결선 · 두 점이 밝아진다 (사용자 2026-12-01).
     const brighten = [`row-${r.row}`];
     marks.push(
       {
         kind: "line",
         brighten,
-        x1: xa,
-        y1: cy,
-        x2: xb,
-        y2: cy,
+        x1: a.x,
+        y1: a.y,
+        x2: b.x,
+        y2: b.y,
         role: "grid",
         paint: picked?.has(k) ? "accent" : "neutral",
         width: 4,
@@ -1270,26 +1419,14 @@ function dumbbellScene(
         kind: "path",
         brighten,
         ...(linked ? { legendKey: 0 } : {}),
-        d: circlePath(xa, cy, radius * 0.82),
-        bbox: {
-          x: r2(xa - radius),
-          y: r2(cy - radius),
-          w: r2(radius * 2),
-          h: r2(radius * 2),
-        },
+        ...dot(a, radius * 0.82),
         ...chartSeriesFill(startItem, "neutral"),
       },
       {
         kind: "path",
         brighten,
         ...(linked ? { legendKey: 1 } : {}),
-        d: circlePath(xb, cy, radius),
-        bbox: {
-          x: r2(xb - radius),
-          y: r2(cy - radius),
-          w: r2(radius * 2),
-          h: r2(radius * 2),
-        },
+        ...dot(b, radius),
         ...(picked && !picked.has(k)
           ? { fillPaint: "neutral" as const }
           : chartSeriesFill(endItem, "accent")),
@@ -1297,44 +1434,72 @@ function dumbbellScene(
     );
     labels.push({
       kind: "text",
-      x: r2(outer.x + labelW),
-      y: cy,
-      text: fitText(r.label, labelW, fontSize),
-      anchor: "end",
+      ...(columns
+        ? { x: item, y: r2(floor + (bottom - fontSize / 2)) }
+        : { x: r2(outer.x + labelW), y: item }),
+      text: fitText(r.label, columns ? band - 4 : labelW, fontSize),
+      anchor: columns ? "middle" : "end",
       baseline: "middle",
       role: "legend",
     });
     if (props.showValueLabels) {
-      const rightward = xb >= xa;
-      labels.push({
+      // 끝 값은 시작 값의 반대쪽 바깥에 — 줄은 좌우, 열은 위아래.
+      const onward = vb > va || (vb === va && !columns);
+      const beside = columns ? lift : 10;
+      const valueText = (
+        side: "start" | "end",
+        v: number,
+        after: boolean,
+        legendKey: number,
+      ): TextMark => ({
         kind: "text",
-        x: r2(rightward ? xb + 10 : xb - 10),
-        y: cy,
-        text: input.formatValue(r.end),
-        anchor: rightward ? "start" : "end",
+        ...at(r2(after ? v + beside : v - beside), item),
+        text: input.formatValue(r[side]),
+        anchor: columns ? "middle" : after ? "start" : "end",
         baseline: "middle",
         role: "value",
-        ...(linked ? { legendKey: 1 } : {}),
+        ...(linked ? { legendKey } : {}),
       });
+      labels.push(valueText("end", vb, onward, 1));
       // ADR-352 Phase 2 — 시작 값도 반대쪽 바깥에 (`valueLabelEnds: "both"`).
-      if (bothEnds)
-        labels.push({
-          kind: "text",
-          x: r2(rightward ? xa - 10 : xa + 10),
-          y: cy,
-          text: input.formatValue(r.start),
-          anchor: rightward ? "end" : "start",
-          baseline: "middle",
-          role: "value",
-          ...(linked ? { legendKey: 0 } : {}),
-        });
+      if (bothEnds) labels.push(valueText("start", va, !onward, 0));
     }
     const diff = r.end - r.start;
     targets.push({
       id: `row-${r.row}`,
-      x: r2(Math.max(xa, xb)),
-      y: r2(cy - radius),
-      rect: { x: outer.x, y: r2(cy - band / 2), w: outer.w, h: r2(band) },
+      ...(columns
+        ? {
+            x: item,
+            y: r2(Math.min(va, vb) - radius),
+            rect: {
+              x: r2(item - band / 2),
+              y: outer.y,
+              w: r2(band),
+              h: outer.h,
+            },
+            // 가리킨 열의 안내선.
+            guide: { y0: r2(outer.y + top), y1: r2(floor), solid: true },
+            ...(props.guideBar === true
+              ? {
+                  guideBar: columnBar({
+                    x: r2(item - band / 2),
+                    y: r2(outer.y + top),
+                    w: r2(band),
+                    h: r2(Math.max(0, floor - outer.y - top)),
+                  }),
+                }
+              : {}),
+          }
+        : {
+            x: r2(Math.max(va, vb)),
+            y: r2(item - radius),
+            rect: {
+              x: outer.x,
+              y: r2(item - band / 2),
+              w: outer.w,
+              h: r2(band),
+            },
+          }),
       rows: [r.row],
       title: r.label,
       entries: [
@@ -1356,20 +1521,21 @@ function dumbbellScene(
     });
   });
 
+  const more = model.rows.length - shown.length;
   labels.push(
-    ...moreByAxis(
-      model.rows.length - shown.length,
-      ticks,
-      [outer.x, outer.x + labelW],
-      fontSize,
-    ),
+    ...(columns
+      ? more > 0
+        ? // 눈금 글자 열의 아래 — 이름 줄에서 늘 비어 있는 자리.
+          [moreText(more, outer.x, floor + (bottom - fontSize / 2))]
+        : []
+      : moreByAxis(more, ticks, [outer.x, outer.x + labelW], fontSize)),
   );
   // 범례 — 이전 (중립) · 이후 (accent), 이름은 필드 이름.
   return {
     size: frame.size,
     plot: outer,
     marks: [...marks, ...labels],
-    axes: [{ axis: "x", line: null, grid, ticks }],
+    axes: [{ axis: columns ? "y" : "x", line: null, grid, ticks }],
     legend: placed.legend,
     tooltip: null,
     empty: false,

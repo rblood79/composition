@@ -31,7 +31,6 @@ import {
 import { categoryContext, type CategoryContext } from "./common";
 import { bumpScene, slopeScene, sparklineScene, streamScene } from "./lines";
 import { withRowPolicy } from "../rowPolicy";
-import { cappedLayerItems } from "./layerItems";
 
 export const CATEGORY_TYPES = [
   "lollipop",
@@ -81,7 +80,6 @@ const SCENES: Record<
 
 export const categoryFamily: ChartFamily = {
   id: "category",
-  layerItems: cappedLayerItems,
   buildScene: withRowPolicy((props, rows, size, metrics) => {
     const type = props.chartType as FamilyChartType;
     if (!isCategory(type)) {

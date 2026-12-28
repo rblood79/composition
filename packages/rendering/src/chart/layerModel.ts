@@ -9,7 +9,8 @@ import type { ChartModel } from "./model";
 import type { BandScale, LinearScale } from "./scales";
 import type { SeriesGrid } from "./series";
 import { chartFamilyAvailable, getChartFamily } from "./families/registry";
-import { CHART_FACET_TYPES, chartFamilyOf } from "./types";
+import { isChartMarkPattern } from "./markPatterns";
+import { CHART_FACET_TYPES, SERIES_CHART_TYPES, chartFamilyOf } from "./types";
 import type { ChartFamilyId } from "./types";
 import type {
   AxisScene,
@@ -71,6 +72,8 @@ type Hover = Pick<ChartScene, "tooltip" | "targets">;
 export interface ChartLayerDrawn {
   /** 레이어 표식 — base 표식 뒤 (위), 값 이름표 앞. */
   marks: Mark[];
+  /** base 표식 뒤에 그리는 레이어 (`behind`). */
+  under?: Mark[];
   /** 둘째 값 축 (없으면 빈 배열). */
   axes: AxisScene[];
   /** 툴팁 격자 — base 시리즈 뒤에 범주 레이어를 시리즈로 이은 것. */
@@ -120,6 +123,8 @@ export type CartesianLayerHook = (
   rows: readonly ChartRow[],
   metrics: ChartMetrics,
   hiddenSeries: readonly string[] | undefined,
+  /** 앞으로 이으려고 축에만 붙인 범주 이름 (`projection`) — 원본 행이 없다. */
+  ahead?: ReadonlySet<string>,
 ) => CartesianLayerPlan;
 
 /** `layers` 에 항목이 있는가 (틀린 모양도 「있다」 — 조립부가 진단한다). 없음 · 빈 배열은 현행 그대로. */
@@ -157,6 +162,73 @@ export const chartFaceted = (props: {
   props.facetField !== "" &&
   CHART_FACET_TYPES.has(props.chartType as string);
 
+/** 모양을 켠 것으로 보지 않는 값 — 그 밖의 값이 있으면 `art` 가 그린다. */
+const ART_OFF: Readonly<Record<string, unknown>> = {
+  areaFade: undefined,
+  areaPeak: undefined,
+  areaBase: undefined,
+  dotBorder: undefined,
+  ringGap: undefined,
+  ringWidth: undefined,
+  showLine: true,
+  fillAbove: false,
+  barTrack: false,
+  colorRamp: false,
+  angleTicks: false,
+  ringLabels: false,
+  valueLabelFit: "all",
+  barShape: "solid",
+  bandSource: "fields",
+  bandShape: "area",
+  bandFill: "solid",
+  bandUpperLine: "none",
+  bandLowerLine: "none",
+};
+const ART_ITEM = ["pattern", "colorToken2", "colorToken3", "lineWidth"];
+const some = (
+  list: unknown,
+  test: (item: Record<string, unknown>) => boolean,
+) =>
+  Array.isArray(list) &&
+  list.some((item) => !!item && typeof item === "object" && test(item));
+
+/**
+ * ADR-352 Phase 7-B — 기본 종류에 얹는 모양을 켰는가. 켜면 DOM 도 scene 을 그대로 그린다 (레이어 · 나눈 차트와 같은 길) — 같은
+ * 그림을 Recharts 로 다시 만들지 않는다.
+ */
+export function chartArtNeeded(props: object): boolean {
+  const read = props as Readonly<Record<string, unknown>>;
+  const type = read.chartType as string;
+  if (!(SERIES_CHART_TYPES as readonly string[]).includes(type)) return false;
+  return (
+    Object.keys(ART_OFF).some(
+      (key) => read[key] !== undefined && read[key] !== ART_OFF[key],
+    ) ||
+    (type === "bar" &&
+      (read.stackType === "centered" || read.signColors === true)) ||
+    (type === "pie" && read.glow === true) ||
+    (isChartMarkPattern(read.fillPattern) &&
+      (type === "pie" || read.fillPattern !== "stripes")) ||
+    some(
+      read.seriesConfig,
+      (item) =>
+        ART_ITEM.some((key) => item[key] !== undefined) ||
+        (typeof item.key === "string" && item.key.startsWith('["sign"')),
+    ) ||
+    some(
+      read.annotations,
+      (item) =>
+        item.type === "deadline" ||
+        item.type === "projection" ||
+        (item.type === "weekends" && item.pattern !== undefined) ||
+        (item.type === "trend" &&
+          ["lineType", "colorToken", "fade"].some(
+            (key) => item[key] !== undefined,
+          )),
+    )
+  );
+}
+
 /**
  * 이 Chart 를 그리려면 필요한 family chunk — family 종류면 그것, 레이어가 있는 직교 종류면 조립이 든 `layers`.
  * 로드를 거는 곳 (Canvas `ensureChartFamily` · DOM `Chart.tsx`) 이 `chartFamilyOf` 대신 읽는다.
@@ -172,7 +244,9 @@ export function chartFamilyNeeded(props: {
     (chartHasLayers(props) &&
     CHART_LAYER_OPEN_BASES.has(props.chartType as string)
       ? "layers"
-      : null)
+      : chartArtNeeded(props)
+        ? "art"
+        : null)
   );
 }
 
@@ -190,6 +264,28 @@ const chartLookNeeded = (
   (Array.isArray(props.annotations) &&
     props.annotations.some((item) => item?.pattern === "lines"));
 
+const DIAL_KEYS = [
+  "needle",
+  "gaugeScale",
+  "sectorFill",
+  "outerRing",
+  "dotRings",
+  "centerDisc",
+  "bandArc",
+  "glow",
+  "colorRamp",
+];
+/** gauge 의 부품을 켰는가 (`families/gaugeParts.ts`). */
+const chartDialNeeded = (props: object): boolean => {
+  const read = props as Readonly<Record<string, unknown>>;
+  return (
+    read.chartType === "gauge" &&
+    (read.shape === "none" ||
+      (read.scaleLabels ?? "ends") !== "ends" ||
+      DIAL_KEYS.some((key) => !!read[key] && read[key] !== "none"))
+  );
+};
+
 /** 그리기 전에 받을 chunk 전부 — 로드를 거는 두 곳이 읽는다. host 를 고르는 판정은 `chartFamilyNeeded` 다. */
 export function chartPartsNeeded(
   props: Parameters<typeof chartFamilyNeeded>[0] &
@@ -198,6 +294,13 @@ export function chartPartsNeeded(
   const family = chartFamilyNeeded(props);
   return [
     ...(family ? [family] : []),
+    ...(family !== "layers" &&
+    chartHasLayers(props) &&
+    CHART_LAYER_OPEN_BASES.has(props.chartType as string)
+      ? (["layers"] as const)
+      : []),
+    ...(chartDialNeeded(props) ? (["dial"] as const) : []),
+    ...(family !== "art" && chartArtNeeded(props) ? (["art"] as const) : []),
     ...(chartLookNeeded(props) ? (["look"] as const) : []),
   ];
 }

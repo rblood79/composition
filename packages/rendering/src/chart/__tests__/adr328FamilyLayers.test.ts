@@ -27,6 +27,7 @@ import type {
 beforeAll(async () => {
   for (const id of new Set(Object.values(CHART_FAMILY_OF)))
     await loadChartFamily(id);
+  await loadChartFamily("layers");
 });
 
 const SIZE = { width: 420, height: 320 };

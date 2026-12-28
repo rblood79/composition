@@ -10,6 +10,8 @@ import {
 import type {
   ChartAnnotation,
   ChartAnnotationType,
+  ChartEdgeFade,
+  ChartLineType,
   ChartType,
 } from "@composition/rendering";
 import type { ResolvedField } from "@composition/shared";
@@ -18,7 +20,8 @@ import { PropertyInput } from "../../components/property/PropertyInput";
 import { PropertyNumberInput } from "../../components/property/PropertyNumberInput";
 import { PropertyRowMenu } from "../../components/property/PropertyRowMenu";
 import { PropertySelect } from "../../components/property/PropertySelect";
-import { useI18n } from "@/i18n";
+import { chartTerm, useI18n } from "@/i18n";
+import type { ChartPaletteChoices } from "./useChartPaletteChoices";
 
 /** 저장 배열을 읽는다 — 종류가 없는 칸은 버린다 (scene 과 같은 판정 `isChartAnnotation`, 상한은 「+」 메뉴가). */
 function readAnnotations(raw: unknown): ChartAnnotation[] {
@@ -42,13 +45,17 @@ const toNumber = (v: unknown): number | undefined =>
  * 전체 교체 한 번 — 빈 배열은 키를 지운다 (기준선 편집과 같은 규약). 주석을 읽는 종류에서만 보인다.
  *
  * 칸: band — X · X 끝 (범주 · 날짜 구간) 또는 값 · 값 끝 (값 구간), event — X, forecast — X (시작),
- * trend · weekends — 이름만.
+ * trend — 선 모양 · 색 · 끝 흐림, weekends — 최소 폭 · 채움, deadline — X · 채움, projection — 목표 값 · 칸 수 · 선 모양
+ * (ADR-352 Phase 7-B).
  */
 export const ChartAnnotationControls = memo(function ChartAnnotationControls({
   fields,
+  choices,
   onPatch,
 }: {
   fields: ResolvedField[];
+  /** 색 Select 의 선택지 · 견본. */
+  choices: ChartPaletteChoices;
   onPatch: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useI18n();
@@ -81,11 +88,62 @@ export const ChartAnnotationControls = memo(function ChartAnnotationControls({
     forecast: t("chart.annotationForecast"),
     trend: t("chart.annotationTrend"),
     weekends: t("chart.annotationWeekends"),
+    deadline: t("chart.annotationDeadline"),
+    projection: t("chart.annotationProjection"),
   };
   const typeOptions = CHART_ANNOTATION_TYPES.map((value) => ({
     value,
     label: typeLabel[value],
   }));
+  /** 종류마다 비운 값의 채움 — 비우면 key 를 지운다. */
+  const fillCell = (
+    index: number,
+    value: ChartAnnotation["pattern"],
+    choicesOf: readonly NonNullable<ChartAnnotation["pattern"]>[],
+  ) => (
+    <PropertySelect
+      label={t("chart.annotationFill")}
+      value={value ?? "solid"}
+      options={choicesOf.map((key) => ({
+        value: key,
+        label: {
+          solid: t("chart.annotationSolid"),
+          lines: t("chart.annotationLines"),
+          gradient: chartTerm(t, "Gradient"),
+        }[key],
+      }))}
+      translateOptions={false}
+      onChange={(next) =>
+        update(index, {
+          pattern:
+            next === "solid"
+              ? undefined
+              : (next as NonNullable<ChartAnnotation["pattern"]>),
+        })
+      }
+    />
+  );
+  const lineCell = (
+    index: number,
+    value: ChartLineType | undefined,
+    natural: ChartLineType,
+  ) => (
+    <PropertySelect
+      label={t("chart.referenceLineType")}
+      value={value ?? natural}
+      options={[
+        { value: "solid", label: t("chart.lineSolid") },
+        { value: "dashed", label: t("chart.lineDashed") },
+        { value: "dotted", label: t("chart.lineDotted") },
+      ]}
+      translateOptions={false}
+      onChange={(next) =>
+        update(index, {
+          lineType: next === natural ? undefined : (next as ChartLineType),
+        })
+      }
+    />
+  );
   return (
     <div
       className="chart-annotations"
@@ -97,7 +155,8 @@ export const ChartAnnotationControls = memo(function ChartAnnotationControls({
         const readsX =
           item.type === "band" ||
           item.type === "event" ||
-          item.type === "forecast";
+          item.type === "forecast" ||
+          item.type === "deadline";
         // 인스펙터 행은 칸 둘 + 아이콘 칸 (`--inspector-row-columns`) — 칸 둘씩 줄을 나눈다.
         return (
           <div
@@ -203,21 +262,77 @@ export const ChartAnnotationControls = memo(function ChartAnnotationControls({
             {item.type === "band" ? (
               // ADR-352 Phase 4 — 구간의 빗금 채움.
               <div className="fieldset-row chart-annotation-row">
-                <PropertySelect
-                  label={t("chart.annotationFill")}
-                  value={item.pattern ?? "solid"}
-                  options={[
-                    { value: "solid", label: t("chart.annotationSolid") },
-                    { value: "lines", label: t("chart.annotationLines") },
-                  ]}
-                  translateOptions={false}
-                  onChange={(value) =>
-                    update(index, {
-                      pattern: value === "lines" ? "lines" : undefined,
-                    })
-                  }
-                />
+                {fillCell(index, item.pattern, ["solid", "lines"])}
               </div>
+            ) : null}
+            {item.type === "weekends" || item.type === "deadline" ? (
+              <div className="fieldset-row chart-annotation-row">
+                {fillCell(
+                  index,
+                  item.pattern,
+                  item.type === "deadline"
+                    ? ["solid", "lines", "gradient"]
+                    : ["solid", "lines"],
+                )}
+              </div>
+            ) : null}
+            {item.type === "trend" ? (
+              <>
+                <div className="fieldset-row chart-annotation-row">
+                  {lineCell(index, item.lineType, "dashed")}
+                  <PropertySelect
+                    label={t("chart.seriesColor")}
+                    value={item.colorToken ?? ""}
+                    options={choices.options}
+                    grid
+                    gridSections={choices.gridSections.slice(0, 2)}
+                    translateOptions={false}
+                    swatches={choices.swatches}
+                    onChange={(next) => update(index, { colorToken: next })}
+                  />
+                </div>
+                <div className="fieldset-row chart-annotation-row">
+                  <PropertySelect
+                    label={chartTerm(t, "Edge Fade")}
+                    value={item.fade ?? "none"}
+                    options={[
+                      { value: "none", label: t("chart.none") },
+                      { value: "start", label: chartTerm(t, "Start") },
+                      { value: "end", label: chartTerm(t, "End") },
+                      { value: "both", label: chartTerm(t, "Both") },
+                    ]}
+                    translateOptions={false}
+                    onChange={(next) =>
+                      update(index, {
+                        fade:
+                          next === "none" ? undefined : (next as ChartEdgeFade),
+                      })
+                    }
+                  />
+                </div>
+              </>
+            ) : null}
+            {item.type === "projection" ? (
+              <>
+                <div className="fieldset-row chart-annotation-row">
+                  <PropertyNumberInput
+                    label={t("chart.annotationGoal")}
+                    value={toNumber(item.y)}
+                    onChange={(value) => update(index, { y: value })}
+                  />
+                  <PropertyNumberInput
+                    label={t("chart.annotationSteps")}
+                    value={item.steps}
+                    min={1}
+                    max={60}
+                    step={1}
+                    onChange={(value) => update(index, { steps: value })}
+                  />
+                </div>
+                <div className="fieldset-row chart-annotation-row">
+                  {lineCell(index, item.lineType, "dotted")}
+                </div>
+              </>
             ) : null}
           </div>
         );

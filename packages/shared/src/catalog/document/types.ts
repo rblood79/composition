@@ -321,9 +321,13 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      (`centerLabel` · `cornerRadius`), 묶은 히스토그램의 범례 (`showLegend`), 단색 점 (`dotRing`), 음영 없는 예측
  *      (`annotations[].shade`), 깔때기 글자의 가운데 모음 (`stageLabelPosition: "center"`) 이 는다. 옛 117 문서는 변환 없이
  *      거절한다.
+ * 119 — ADR-352 Phase 7-B: Chart 가 P1 로 배정한 예제의 모양을 저장한다. 계열 표의 항목이 무늬 · 이어지는 색 · 선 두께를 갖고
+ *      (`seriesConfig[].pattern` · `colorToken2` · `colorToken3` · `lineWidth`), 부호 · 단계 · 경로도 항목이 된다. 무늬 어휘가
+ *      여덟으로 는다. 범위 띠의 계산과 모양, 새 주석 (`deadline` · `projection`), 레이어의 누적 · 앞뒤, 게이지의 부품, 분포 종류의
+ *      방향 · 묶음, 달력의 분기 따위가 는다 (목록은 `ChartProps` 의 「Phase 7-B」 절). 옛 118 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 118 as const;
+export const LIBRARY_CONTRACT_VERSION = 119 as const;
 
 export type EntryKind =
   | "project"

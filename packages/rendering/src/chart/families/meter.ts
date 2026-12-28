@@ -15,6 +15,7 @@
 import { fitText, roomScale } from "./shapes";
 import { chartPropsWantTargets } from "../brushKinds";
 import { barRectPath } from "../marks/bar";
+import { rampGradient } from "../marks/itemLook";
 import { r2 } from "../scales";
 import {
   CHART_INVALID_SETTINGS_TEXT,
@@ -31,7 +32,7 @@ import type {
   Mark,
 } from "../types";
 import { familyInput, fieldKey, numberOption, readLabel } from "./fields";
-import { gaugeModel } from "./gaugeModel";
+import { gaugeModel, rampColors } from "./gaugeModel";
 import { ticksFor } from "./niceScale";
 
 /** 칸 높이 · 칸 사이 기본 (reaviz `MeterColumn` `height` · `Meter` `gap`). */
@@ -131,6 +132,9 @@ export function meterScene(
       text(name, METER_VALUE_SCALE + 0.75, "tick", 1),
     );
   }
+  // ADR-352 Phase 7-B — 켜진 칸마다 앞 색에서 뒤 색으로 이어진다 (막대의 `colorRamp` 와 같은 세 색).
+  const ramp =
+    props.colorRamp === true ? rampColors(metrics.seriesCount) : null;
   let lit = 0;
   ticks.forEach((t, i) => {
     const x = outer.x + i * (w + fitGap);
@@ -142,7 +146,19 @@ export function meterScene(
       d: barRectPath(box.x, box.y, box.w, box.h),
       bbox: box,
       ...(on
-        ? { fillSeries: 0, brighten: ["value"] }
+        ? {
+            fillSeries: 0,
+            ...(ramp
+              ? {
+                  fillGradient: rampGradient(
+                    ramp,
+                    [box.x, box.y],
+                    [r2(box.x + box.w), box.y],
+                  ),
+                }
+              : {}),
+            brighten: ["value"],
+          }
         : { fillRole: "grid" as const }),
     });
   });

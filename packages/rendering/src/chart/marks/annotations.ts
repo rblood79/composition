@@ -27,7 +27,7 @@ import type {
 import { CHART_ANNOTATIONS_MAX, CHART_ANNOTATION_TYPES } from "../types";
 import { linearFit } from "./fit";
 import { circlePath } from "./dots";
-import { chartLook } from "../families/registry";
+import { chartArt, chartLook } from "../families/registry";
 
 /** 읽을 수 있는 주석 칸인가 — 객체이고 아는 종류 (패널 편집기도 같은 판정). */
 export function isChartAnnotation(item: unknown): item is ChartAnnotation {
@@ -104,6 +104,7 @@ export function valueIncludes(
       : referenceValues(presentation, props.chartType);
   if (!isAnnotatedType(props.chartType)) return base;
   const extra = annotationValues(resolveAnnotations(props.annotations));
+  if (grid) extra.push(...(chartArt()?.projectionValues(props, grid) ?? []));
   if (signColorsOn(props, stackMode)) extra.push(signBaseline(props));
   return extra.length === 0 ? base : [...base, ...extra];
 }
@@ -206,6 +207,8 @@ export interface AnnotationInput {
   edge?: boolean;
   /** 같은 자리의 사건을 한 이름표로 (`groupEvents`). */
   groupEvents?: boolean;
+  /** 그리는 격자 — 이어 그은 선 (`projection`) 과 막대의 주말이 읽는다 (ADR-352 Phase 7-B). */
+  grid?: SeriesGrid;
 }
 
 export interface AnnotationMarks {
@@ -319,7 +322,24 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
     }
   }
   const rows: number[] = []; // 사건 이름표 줄마다 오른쪽 끝 (겹치면 아랫줄)
+  const art = chartArt();
   list.forEach((a) => {
+    const own = art?.artNote(a, {
+      axis,
+      plot,
+      horizontal,
+      value,
+      fontSize,
+      trendPoints: input.trendPoints,
+      categories: input.grid?.categories,
+      grid: input.grid,
+    });
+    if (own) {
+      // (막대는 칸을 거의 채운다 — 구간의 무늬가 막대 위를 지나야 보인다.)
+      (input.edge ? over : under).push(...own.under);
+      over.push(...own.over);
+      return;
+    }
     const x = str(a.x);
     const xEnd = str(a.xEnd);
     if (a.type === "band" && x === undefined) {
@@ -333,7 +353,7 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
       const c1 = clampC(Math.max(ya, yb));
       const area = rect(axis.lo, axis.hi, c0, c1);
       under.push(
-        (a.pattern && chartLook()?.bandPatternMark(area)) || {
+        (a.pattern === "lines" && chartLook()?.bandPatternMark(area)) || {
           kind: "rect",
           ...area,
           seriesIndex: 0,
@@ -364,7 +384,7 @@ export function buildAnnotationMarks(input: AnnotationInput): AnnotationMarks {
       // 범주 · 날짜 구간 — neutral 음영.
       const r = xRange(x, xEnd ?? x);
       if (!r) return;
-      shade(r[0], r[1], a.pattern);
+      shade(r[0], r[1], a.pattern === "lines" ? a.pattern : undefined);
       if (a.label)
         over.push(
           text(

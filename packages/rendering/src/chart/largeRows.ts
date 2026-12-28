@@ -88,6 +88,9 @@ export function largeChartProps(props: ChartProps): ChartProps {
     // (원행을 가리키는 자리가 그림 영역 하나다 — `chartFacetProps` 와 같은 답.)
     facetField: _facetField,
     facetColumns: _facetColumns,
+    // (띠를 계산할 값이 줄인 행에 없다.)
+    errorField: _errorField,
+    bandSource: _bandSource,
     annotations,
     ...rest
   } = props;

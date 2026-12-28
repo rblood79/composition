@@ -29,6 +29,14 @@ const SCALAR_KEYS = new Set([
   "curvedBars",
   "fillArea",
   "showLine",
+  "edgeFade",
+  "bandFill",
+  "bandUpperLine",
+  "bandLowerLine",
+  "lineType",
+  "stack",
+  "behind",
+  "pattern",
 ]);
 export const CHART_LAYER_VALUE_KEYS: ReadonlySet<string> = new Set([
   "id",

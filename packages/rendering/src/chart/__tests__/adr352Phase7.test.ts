@@ -17,7 +17,7 @@ import {
 } from "../index";
 
 beforeAll(async () => {
-  for (const id of ["kpi", "category", "matrix", "layers", "facets"])
+  for (const id of ["kpi", "category", "matrix", "layers", "look", "facets"])
     await loadChartFamily(id as ChartFamilyId);
 });
 

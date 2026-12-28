@@ -117,8 +117,10 @@ export * from "./hoverGeometry";
 export * from "./targetDetail";
 export * from "./seriesItems";
 export {
+  CHART_TONE_TOKENS,
   chartColorUsers,
   defaultColorSlots,
+  isChartToneToken,
   layerColorClaims,
   layerColorSlots,
   releaseChartColor,
@@ -176,6 +178,10 @@ export {
   chartCategoryIdentity,
   isChartCategoryIdentity,
   chartLayerIdentity,
+  chartLevelIdentity,
+  chartPathIdentity,
+  chartSignIdentity,
+  isChartShapeIdentity,
   parseSeriesIdentity,
   resolveChartPresentation,
   seriesIdentity,
@@ -224,6 +230,8 @@ export {
   withChartEffects,
 } from "./marks/effects";
 export type { ChartGlowSpec } from "./marks/effects";
+export { CHART_PATTERN_TILES } from "./marks/pattern";
+export { CHART_MARK_PATTERNS, isChartMarkPattern } from "./markPatterns";
 export type { BarMarks } from "./marks/bar";
 export {
   bandCenter,
@@ -390,6 +398,8 @@ export type { ChartLayout, SkiaTextGeometry } from "./computeChartScene";
 // ADR-211 — 표시 예산 · 모델 층
 export {
   CHART_OTHERS_COLOR_INDEX,
+  chartToneColor,
+  chartToneOfColor,
   CHART_OTHERS_FALLBACK_TOKEN,
   CHART_OTHERS_KEY,
   aggregateBuckets,

@@ -27,7 +27,7 @@ const circlePath = (cx: number, cy: number, radius: number): string => {
 
 /** 마지막 두 값의 방향 — 값이 하나뿐이거나 같으면 보합. 비면 (끔 · 누적) null. */
 export function chartTrendPaint(
-  props: Pick<ChartProps, "chartType" | "trendColor">,
+  props: Pick<ChartProps, "chartType" | "trendColor" | "betterWhen">,
   grid: Pick<SeriesGrid, "categories" | "series">,
   si: number | undefined,
   stackMode: StackMode,
@@ -46,12 +46,13 @@ export function chartTrendPaint(
     if (v !== undefined) last.push(v);
   }
   const by = last.length < 2 ? 0 : last[0]! - last[1]!;
-  return by > 0 ? "positive" : by < 0 ? "negative" : "neutral";
+  const good = props.betterWhen === "lower" ? -by : by;
+  return good > 0 ? "positive" : good < 0 ? "negative" : "neutral";
 }
 
 /** 가리킨 점 · 툴팁 줄도 그린 선과 같은 색으로. */
 export function paintTrendTargets(
-  props: Pick<ChartProps, "chartType" | "trendColor">,
+  props: Pick<ChartProps, "chartType" | "trendColor" | "betterWhen">,
   grid: Pick<SeriesGrid, "categories" | "series">,
   own: number | undefined,
   stackMode: StackMode,

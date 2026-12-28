@@ -119,6 +119,8 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
       "finite.ts",
       "ink.ts",
       "layerModel.ts",
+      // (ADR-352 Phase 7-B — 무늬 이름 목록 (0.5 KB). 받을 묶음을 고르는 판정이 읽는다.)
+      "markPatterns.ts",
       "options.ts",
       "roles.ts",
       "selection.ts",

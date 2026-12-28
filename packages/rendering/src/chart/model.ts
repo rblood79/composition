@@ -10,6 +10,7 @@
  * m4). `layout` 은 input 격자로 푼다 — 축 여백 (가장 긴 범주 라벨) 이 창 위치에 따라 변하면
  * `plot` → `fit` → 창이 서로를 다시 정하는 순환이 생긴다.
  */
+import { chartArt } from "./families/registry";
 import { chartBudgetDiagnostics, chartFoldDiagnostics } from "./fieldRules";
 import { valueIncludes } from "./marks/annotations";
 import { applyGridHighlight, resolveGridHighlight } from "./highlightGrid";
@@ -249,11 +250,13 @@ export function resolveChartModel(
     validateChartRoles(props, rows),
   );
   const capped = capRows(rows, metrics.rowCap);
-  const built = withRadialGoals(
+  const base = withRadialGoals(
     props,
     buildSeriesGrid(capped.rows, props, metrics.seriesCount, rolePresentation),
     capped.rows,
   );
+  // ADR-352 Phase 7-B — 계산한 범위 띠 (이동평균 · 신뢰구간) 는 축을 정하기 전에 격자에 싣는다.
+  const built = chartArt()?.artGrid(props, base) ?? base;
   // ADR-341 Phase 4 — a cell that folds rows its field refuses to fold: the settings error (not drawn).
   const folded = chartFoldDiagnostics(props, built, capped.rows);
   const checked = folded.length

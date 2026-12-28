@@ -10,6 +10,7 @@
  * - reaviz 프로퍼티 → 우리 prop: `Bubble` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow`, `BubbleLabel` 표시 →
  *   `showValueLabels`, `tooltip` → `showTooltip`.
  */
+import { isChartMarkPattern } from "../../markPatterns";
 import { hasHighlight, highlightIndex } from "../../highlight";
 import { circlePath } from "../../marks/dots";
 import { gradientAlphaAt, shapeFillGradient } from "../../marks/gradientStops";
@@ -86,9 +87,11 @@ export function bubbleScene(ctx: CategoryContext) {
     : null;
   const labels = props.showValueLabels !== false;
   // reaviz `Bubble` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow` (2026-12-01).
-  const striped = props.fillPattern === "stripes";
+  const pattern = isChartMarkPattern(props.fillPattern)
+    ? props.fillPattern
+    : null;
   const effects = {
-    ...(striped ? { fillPattern: "stripes" as const } : {}),
+    ...(pattern ? { fillPattern: pattern } : {}),
     ...(props.glow === true ? { glow: true } : {}),
   };
   const marks: Mark[] = [];
@@ -130,7 +133,7 @@ export function bubbleScene(ctx: CategoryContext) {
     const share = pct(total > 0 ? (item.value / total) * 100 : 0);
     if (labels) {
       // 원 안 글자 — 칠 위 대비 글자색. 빗금 칠은 칠이 대부분 비어 바탕 글자색이다 (흐린 원도 바탕에 가깝다).
-      const ink = dim < 1 || striped ? {} : { inkOn: color };
+      const ink = dim < 1 || pattern ? {} : { inkOn: color };
       const lineH = fontSize * 1.25;
       // 글자 칸 = 가운데 가로줄의 80 %, 쌓을 수 있는 줄 = 지름의 70 % 높이 (원 둘레에 닿지 않게).
       const room = r * 1.6;

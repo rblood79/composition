@@ -76,14 +76,22 @@ export function chartColumnCandidates(
 
 function sameEntry(a: unknown, b: unknown): boolean {
   if (!isRecord(a) || !isRecord(b)) return a === b;
-  for (const key of ["key", "label", "colorToken"] as const) {
+  for (const key of [
+    "key",
+    "label",
+    "colorToken",
+    "colorToken2",
+    "colorToken3",
+    "pattern",
+    "lineWidth",
+  ] as const) {
     if (Object.hasOwn(a, key) !== Object.hasOwn(b, key)) return false;
     if (a[key] !== b[key]) return false;
   }
   return true;
 }
 
-/** 순서 + entry 의 key/label/colorToken + 속성 존재 여부. 객체 참조·키 나열 순서는 무관. */
+/** 순서 + entry 의 key/label/색/무늬/두께 + 속성 존재 여부. 객체 참조·키 나열 순서는 무관. */
 export function sameSeriesConfig(a: unknown, b: unknown): boolean {
   if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
   return a.length === b.length && a.every((item, i) => sameEntry(item, b[i]));

@@ -6,6 +6,7 @@
  * 빈 번호가 없으면 (항목이 팔레트보다 많다) 기본색 그대로 — 그때는 겹침을 피할 수 없다.
  */
 import { CHART_LAYER_OPEN_BASES } from "./layerModel";
+import { chartToneColor } from "./budget";
 import {
   isChartCategoryIdentity,
   seriesTokenIndex,
@@ -14,6 +15,15 @@ import {
 import type { ChartSeriesConfig } from "./types";
 
 const NONE: ReadonlySet<number> = new Set();
+
+/** 팔레트 밖의 뜻 있는 색 — 항목의 `colorToken` 에 쓸 수 있다 (레이어는 `--chart-neutral` 만). */
+export const CHART_TONE_TOKENS = [
+  "--chart-neutral",
+  "--chart-positive",
+  "--chart-negative",
+] as const;
+export const isChartToneToken = (token: unknown): boolean =>
+  (CHART_TONE_TOKENS as readonly unknown[]).includes(token);
 
 type ColorOwners = {
   chartType?: unknown;
@@ -58,7 +68,9 @@ export function releaseChartColor(
   palette: number,
 ): { seriesConfig?: ChartSeriesConfig[]; layers?: ColorLayer[] } {
   const layers = layersOf(props);
-  if (!token || shown.size + layers.length > palette) return {};
+  // (뜻 있는 색은 팔레트 밖이다 — 여러 항목이 같이 쓴다.)
+  if (!token || isChartToneToken(token) || shown.size + layers.length > palette)
+    return {};
   const config = (
     Array.isArray(props.seriesConfig) ? props.seriesConfig : []
   ) as ChartSeriesConfig[];
@@ -71,10 +83,12 @@ export function releaseChartColor(
       ? {
           seriesConfig: config.flatMap((entry) => {
             if (!held(entry)) return [entry];
-            // 범주 항목은 색뿐이라 통째로 지운다. 시리즈 항목은 이름 · 순서를 남긴다.
-            if (isChartCategoryIdentity(entry.key)) return [];
             const { colorToken: _drop, ...rest } = entry;
-            return [rest];
+            // 색뿐이던 범주 항목은 통째로 지운다. 무늬 · 두 색이 남으면 그것은 남긴다. 시리즈 항목은 이름 · 순서를 남긴다.
+            return isChartCategoryIdentity(entry.key) &&
+              Object.keys(rest).length === 1
+              ? []
+              : [rest];
           }),
         }
       : {}),
@@ -170,8 +184,10 @@ export function chartColorUsers(
 ): ChartColorUser[] {
   const layers = layersOf(props);
   const slots = layerColorSlots(
-    layers.map(
-      (layer) => seriesTokenIndex(layer.colorToken, palette) ?? undefined,
+    layers.map((layer, at) =>
+      layer.colorToken === "--chart-neutral"
+        ? chartToneColor("neutral", 100 + at)
+        : (seriesTokenIndex(layer.colorToken, palette) ?? undefined),
     ),
     base.length,
     base.map((item) => item.seriesIndex),

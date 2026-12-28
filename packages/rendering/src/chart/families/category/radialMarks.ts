@@ -159,6 +159,82 @@ export function radialAreaMarks(
   return { areas: marks, dots };
 }
 
+/** 띠의 채움 (직교 범위 띠 `RANGE_BAND_OPACITY` 와 같은 값) — 겹친 띠는 겹친 곳이 진하다. */
+const RADIAL_BAND_OPACITY = 0.18;
+
+/**
+ * 두 경계 사이의 띠 (radialArea 레이어의 `valueLow` — ADR-352 Phase 7-B). 한 바퀴가 다 차면 고리, 아니면 둘 다 값이 있는
+ * 구간마다 조각이다 — 빈 값을 0 자리에 모으는 면 (`radialAreaMarks`) 과 달리 띠는 끊는다.
+ */
+export function radialBandMark(
+  props: ChartProps,
+  { cx, cy, y }: { cx: number; cy: number; y: (v: number) => number },
+  angleOf: (k: number) => number,
+  /** 범주 하나의 각도 (도) — 범주 전부가 한 바퀴를 채우는가. */
+  step: number,
+  low: readonly number[],
+  high: readonly number[],
+  color: number,
+): PathMark | null {
+  const smooth = props.curve !== "linear" && props.curve !== "step";
+  const n = high.length;
+  const ok = (k: number) => Number.isFinite(low[k]) && Number.isFinite(high[k]);
+  const full = step * n > 360 - 1e-6;
+  const gap = high.findIndex((_, k) => !ok(k));
+  const ring = full && gap < 0 && n > 2;
+  // (한 바퀴면 끊긴 다음 범주부터 센다 — 마지막 범주와 첫 범주는 이웃이다.)
+  const from = full && gap >= 0 ? gap + 1 : 0;
+  const runs: number[][] = [[]];
+  for (let i = 0; i < n; i++) {
+    const k = (from + i) % n;
+    if (ok(k)) runs[runs.length - 1]!.push(k);
+    else runs.push([]);
+  }
+  const boxes: Rect[] = [];
+  /** 한쪽 경계. 열린 구간은 양 끝 점을 겹쳐 두고 닫는 마디를 뗀다 (끝에서 접선이 0). */
+  const edge = (run: readonly number[], pick: typeof Math.min) => {
+    const pts = run.map((k) =>
+      polarPoint(cx, cy, y(pick(low[k]!, high[k]!)), angleOf(k)),
+    );
+    const { d, bbox } = radarCurve(
+      ring || !smooth ? pts : [pts[0]!, ...pts, pts[pts.length - 1]!],
+      smooth,
+    );
+    boxes.push(bbox);
+    return ring ? d : d.slice(0, d.lastIndexOf(smooth ? " C" : " Z"));
+  };
+  const d = runs
+    .filter((run) => run.length > 1)
+    .map((run) =>
+      ring
+        ? `${edge(run, Math.max)} ${edge(run, Math.min)}`
+        : `${edge(run, Math.max)} L${edge([...run].reverse(), Math.min).slice(1)} Z`,
+    )
+    .join(" ");
+  return d === ""
+    ? null
+    : {
+        kind: "path",
+        d,
+        fillRule: "evenodd",
+        bbox: unionRect(boxes),
+        fillSeries: color,
+        fillOpacity: RADIAL_BAND_OPACITY,
+        colorKey: color,
+      };
+}
+
+export function unionRect(boxes: readonly Rect[]): Rect {
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return {
+    x,
+    y,
+    w: r2(Math.max(...boxes.map((b) => b.x + b.w)) - x),
+    h: r2(Math.max(...boxes.map((b) => b.y + b.h)) - y),
+  };
+}
+
 /** 점 하나 (radial scatter 의 점 · ADR-328 레이어의 점) — 가리키면 그 대상 (`id`) 이 밝아진다. */
 export function radialPointMark(
   at: { x: number; y: number },
@@ -331,6 +407,16 @@ export function radialColumnPath(
 export const RADIAL_DOTS_INNER = 0.45;
 
 /**
+ * 무늬를 읽을 수 있는 큰 점의 간격 — 칸 하나에 한 줄 (참조 `radial-patterned-dots`: 바깥 반지름의 1/10), 칸이 좁으면 그 폭.
+ * 바깥 반지름에 줄이 딱 맞게 나눈다.
+ */
+export function radialDotPitch(inner: number, outer: number, cell: number) {
+  const length = outer - inner;
+  const fit = Math.max(6, Math.min(outer / 10, cell * DEG * inner));
+  return length / Math.max(1, Math.ceil(length / fit));
+}
+
+/**
  * 점열 막대 (`shape: "dots"` — ADR-352, shadcn `radial-default`): 막대 칸 [a0, a1] (도) 을 같은 간격의 점으로 채운다.
  * 막대 하나 = path 하나 (점은 subpath). 간격은 원 크기에 비례하고 (바닥 6px), 줄 수는 안 호 길이로 정한다 — 칸이
  * 간격보다 좁으면 한 줄이고 점이 칸을 넘지 않게 작아진다. 칠은 안쪽이 옅고 막대 끝이 진하다.
@@ -344,15 +430,20 @@ export function radialColumnDotsMark(
   gradient: boolean,
   color: number,
   id: string,
+  /** 큰 점 (`radialDotPitch`) — 줄 [from, to) 만 그린다 (쌓은 계열은 앞 계열이 끝난 줄부터). */
+  large?: { pitch: number; from: number; to: number },
 ): PathMark | null {
   if (!(radius > inner)) return null;
-  const pitch = Math.max(6, outer / 30);
+  const pitch = large?.pitch ?? Math.max(6, outer / 30);
   const arc = (a1 - a0) * DEG * inner;
-  const columns = Math.max(1, Math.round(arc / pitch));
-  const rows = Math.max(1, Math.round((radius - inner) / pitch));
-  const r = Math.max(0.5, Math.min(pitch * 0.24, (arc / columns) * 0.45));
+  const columns = Math.max(1, (large ? Math.floor : Math.round)(arc / pitch));
+  const rows = large?.to ?? Math.max(1, Math.round((radius - inner) / pitch));
+  const r = Math.max(
+    0.5,
+    Math.min(pitch * (large ? 0.45 : 0.24), (arc / columns) * 0.45),
+  );
   let d = "";
-  for (let i = 0; i < rows; i++)
+  for (let i = large?.from ?? 0; i < rows; i++)
     for (let c = 0; c < columns; c++) {
       const p = onCircle(
         cx,
@@ -362,6 +453,8 @@ export function radialColumnDotsMark(
       );
       d += circlePath(p.x, p.y, r);
     }
+  // (쌓은 계열이 바깥 끝까지 찼으면 남은 줄이 없다.)
+  if (d === "") return null;
   return {
     kind: "path",
     brighten: [id],

@@ -8,6 +8,9 @@
  */
 import { fieldKey, readLabel } from "./fieldRef";
 import {
+  chartLevelIdentity,
+  chartPathIdentity,
+  chartSignIdentity,
   resolveSeriesConfig,
   seriesIdentity,
   type ChartSeriesSource,
@@ -31,9 +34,24 @@ import {
  * - `category` — 범주 (`dimension`) 값 하나하나가 색 조각 (segmented · waffle).
  * - `startEnd` — 앞 · 뒤 값 열 (dumbbell).
  * - `valueFields` — 값 열 목록 (parallel 의 축).
+ * ADR-352 Phase 7-B — 순서가 데이터의 것이라 모양만 정하는 종류:
+ * - `stages` — 범주 (funnel 의 단계 · ridgeline 의 행).
+ * - `nodes` — 출발 · 도착 이름 (sankey).
+ * - `paths` — 계층의 경로 (sunburst · treemap).
+ * - `levels` — 색 단계 0 ~ 4 (calendar).
+ * - `signs` — 늘었다 · 줄었다 (candlestick).
  */
 export type ChartSeriesKind =
-  "grid" | "color" | "category" | "startEnd" | "valueFields";
+  | "grid"
+  | "color"
+  | "category"
+  | "startEnd"
+  | "valueFields"
+  | "stages"
+  | "nodes"
+  | "paths"
+  | "levels"
+  | "signs";
 
 const GRID_FAMILY: readonly ChartType[] = [
   "stream",
@@ -62,7 +80,30 @@ const CHART_SERIES_KIND: Partial<Record<ChartType, ChartSeriesKind>> = {
   waffle: "category",
   dumbbell: "startEnd",
   parallel: "valueFields",
+  box: "color",
+  beeswarm: "color",
+  funnel: "stages",
+  ridgeline: "stages",
+  sankey: "nodes",
+  sunburst: "paths",
+  treemap: "paths",
+  calendar: "levels",
+  candlestick: "signs",
 };
+
+const FIXED_ORDER: ReadonlySet<ChartSeriesKind> = new Set([
+  "stages",
+  "nodes",
+  "paths",
+  "levels",
+  "signs",
+]);
+
+/** 항목의 순서와 이름이 데이터의 것인가 — 색 · 무늬만 정한다 (패널이 이름 칸과 순서 메뉴를 내지 않는다). */
+export function chartSeriesFixedOrder(type: unknown): boolean {
+  const kind = chartSeriesKind(type);
+  return kind !== undefined && FIXED_ORDER.has(kind);
+}
 
 /** 그 종류가 `seriesConfig` 를 읽는가 (패널 Series 섹션을 여는 조건). */
 export function chartSeriesKind(type: unknown): ChartSeriesKind | undefined {
@@ -131,9 +172,60 @@ function naturalItems(
       const key = fieldKey(ref);
       return key === null ? [] : [{ ref: ref as string, key }];
     });
+  const plain = (id: string, key: string, i: number): ChartSeriesItem => ({
+    id,
+    key,
+    seriesIndex: i % palette,
+  });
   switch (kind) {
+    case "levels":
+      return [0, 1, 2, 3, 4].map((level) =>
+        plain(chartLevelIdentity(level), String(level), level),
+      );
+    case "signs":
+      return (["up", "down"] as const).map((sign, i) =>
+        plain(chartSignIdentity(sign), sign, i),
+      );
+    case "paths": {
+      const keys = (Array.isArray(props.pathFields) ? props.pathFields : [])
+        .map(fieldKey)
+        .filter((key): key is string => key !== null);
+      const seen = new Map<string, readonly string[]>();
+      const parents = new Set<string>();
+      const ended = new Map<string, readonly string[]>();
+      for (const row of rows) {
+        // (빈 단계는 트리가 뺀다 — `buildTree`. 하위가 있는 가지에서 끝난 행만 빈 이름의 잎을 따로 갖는다.)
+        const path = keys
+          .map((key) => readLabel(row, key))
+          .filter((part) => part !== "");
+        path.forEach((_, i) => {
+          const own = path.slice(0, i + 1);
+          const id = chartPathIdentity(own);
+          if (!seen.has(id)) seen.set(id, own);
+          if (i < path.length - 1) parents.add(id);
+          else ended.set(id, own);
+        });
+      }
+      for (const [id, own] of ended)
+        if (parents.has(id))
+          seen.set(chartPathIdentity([...own, ""]), [...own, own.at(-1)!]);
+      // (부모 다음에 자식 — 그림의 순서와 같게.)
+      return [...seen]
+        .map(([id, path]) => ({ id, path, sort: path.join("\u0000") }))
+        .sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0))
+        .map(({ id, path }, i) => plain(id, path.join(" › "), i));
+    }
+    case "nodes": {
+      const source = fieldKey(props.sourceField);
+      const target = fieldKey(props.targetField);
+      refs = [
+        ...new Set([...distinct(rows, source), ...distinct(rows, target)]),
+      ].map((key) => ({ ref: key, key }));
+      break;
+    }
     case "color":
     case "category":
+    case "stages":
       refs = distinct(
         rows,
         fieldKey(kind === "color" ? props.color : props.dimension),
@@ -226,9 +318,18 @@ export function chartSeriesNameOnly(type: unknown): boolean {
   return chartSeriesKind(type) === "valueFields";
 }
 
-/** 색을 정하지 않은 항목을 역할 칠 (accent · neutral) 로 그리는 종류 — 팔레트 번호가 기본색이 아니다 (`chartSeriesFill`). */
-export function chartSeriesRolePainted(type: unknown): boolean {
-  return type === "dumbbell" || type === "histogram" || type === "slope";
+/** 색을 정하지 않은 항목을 역할 칠 (accent · neutral) 로 그리는 차트 — 팔레트 번호가 기본색이 아니다 (`chartSeriesFill`). */
+export function chartSeriesRolePainted(
+  props: Pick<ChartProps, "chartType" | "stackType" | "colorBy">,
+): boolean {
+  const type = props.chartType;
+  return (
+    type === "dumbbell" ||
+    (type === "histogram" && props.stackType !== "stacked") ||
+    type === "slope" ||
+    (chartSeriesFixedOrder(type) &&
+      !(type === "ridgeline" && props.colorBy === "category"))
+  );
 }
 
 /** 항목 표시 이름 (설정 이름, 없으면 원본 값). */
@@ -293,3 +394,39 @@ export function chartSeriesSwatch(
 ): { paint: ChartPaintRole } | { series: number } {
   return item?.colored ? { series: item.seriesIndex } : { paint };
 }
+
+export type ChartItemLookKey =
+  "pattern" | "colorToken2" | "colorToken3" | "lineWidth";
+
+/** ADR-352 Phase 7-B — 그 종류의 항목이 읽는 모양 (패널의 칸). 부호 항목은 무늬를 캔들만 읽는다. */
+const ITEM_LOOKS: Partial<Record<ChartType, readonly ChartItemLookKey[]>> = {
+  line: ["lineWidth", "colorToken2", "colorToken3"],
+  area: ["pattern", "lineWidth", "colorToken2", "colorToken3"],
+  bar: ["pattern", "colorToken2", "colorToken3"],
+  pie: ["pattern", "colorToken2"],
+  radial: ["pattern", "colorToken2"],
+  radar: ["pattern"],
+  radialColumn: ["pattern", "colorToken2"],
+  funnel: ["pattern", "colorToken2"],
+  ridgeline: ["pattern"],
+  sankey: ["pattern"],
+  sunburst: ["pattern", "colorToken2"],
+  treemap: ["pattern", "colorToken2"],
+  calendar: ["pattern"],
+  candlestick: ["pattern"],
+  histogram: ["pattern", "colorToken2"],
+  box: ["pattern", "colorToken2"],
+  slope: ["lineWidth"],
+  bump: ["lineWidth"],
+};
+export const chartItemLookKeys = (type: unknown): readonly ChartItemLookKey[] =>
+  ITEM_LOOKS[type as ChartType] ?? [];
+
+/** 늘었다 · 줄었다의 색을 따로 정할 수 있는가 — 손익 색을 켠 막대 · 선 · 면, 기울기 (`candlestick` 은 항목이 부호다). */
+export const chartReadsSigns = (props: {
+  chartType?: unknown;
+  signColors?: unknown;
+}): boolean =>
+  props.chartType === "slope" ||
+  (props.signColors === true &&
+    ["bar", "line", "area"].includes(props.chartType as string));

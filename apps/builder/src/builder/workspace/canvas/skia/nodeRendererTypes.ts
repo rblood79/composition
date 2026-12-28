@@ -1,4 +1,5 @@
 import type { StickyConstraints } from "../../../../../../../packages/shared/src/catalog/runtime/engineTypes";
+import type { ChartMarkPattern } from "@composition/rendering";
 import type { EmbindEnumEntity, Image as SkImage } from "canvaskit-wasm";
 import type { ClipPathShape } from "../styleConversion/styleConverter";
 import type { SideWidths } from "../styleConversion/borderGeometry";
@@ -268,7 +269,7 @@ export interface SkiaNodeData {
       positions: number[];
     };
     /** 채우기를 45° 빗금에만 (PathShape `fillPattern` — `d` 를 자르고 빗금 선을 긋는다). */
-    fillPattern?: "stripes";
+    fillPattern?: ChartMarkPattern;
     /**
      * 둘레 번짐 (PathShape `glow` — 같은 칠 · 선을 σ 로 흐려 dx · dy 만큼 옮기고 불투명도를 곱해 먼저 그린다).
      */

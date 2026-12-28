@@ -107,7 +107,10 @@ export type ChartFamilyId =
   // 이것도 — 데이터가 없는 차트의 자리 모양 (`families/skeleton.ts`, 그릴 때만 받는다 — ADR-352 Phase 7).
   | "skeleton"
   // 이것도 — 한 필드로 나눈 작은 차트 여럿 (`families/facets.ts`).
-  | "facets";
+  | "facets"
+  // 이것도 — 기본 종류에 얹는 모양 (항목마다의 무늬 · 띠 · 막대 단위 …, `marks/art.ts` — 켠 차트만, ADR-352 Phase 7-B).
+  | "art"
+  | "dial";
 
 /**
  * ADR-306 — 새 종류 → family. 첫 화면 번들에 드는 것은 이 표와 등록 기구뿐이다 (사용자 결정 2 —
@@ -223,7 +226,8 @@ export type ChartCurve = "linear" | "monotone" | "step";
  * RSC `Bar.type` + shadcn `stacked-expand`. 다중 시리즈에서만 의미가 있다.
  * `expand` 는 범주별 합을 100 으로 정규화해 쌓는다 (비중 비교용).
  */
-export type ChartStackType = "stacked" | "dodged" | "expand";
+/** `centered` (ADR-352 Phase 7-B) — 가운데 계열을 0 의 양쪽에 반씩 두고 앞 계열은 왼쪽, 뒤 계열은 오른쪽으로 쌓는다 (bar, 합 = 100 %). */
+export type ChartStackType = "stacked" | "dodged" | "expand" | "centered";
 
 /**
  * 색을 무엇으로 가르는가. `series` 는 시리즈별(기본), `category` 는 범주별
@@ -278,6 +282,13 @@ export interface ChartSeriesConfig {
   key: string;
   label?: string;
   colorToken?: string;
+  /** ADR-352 Phase 7-B — 이어지는 둘째 · 셋째 색 (채움이 두 색 이상으로 변한다). */
+  colorToken2?: string;
+  colorToken3?: string;
+  /** 이 항목의 채우기 무늬. */
+  pattern?: ChartFillPattern;
+  /** 이 계열의 선 두께 px (line · area). */
+  lineWidth?: number;
 }
 
 /** 숫자 표시 형식. `auto`/미설정은 기존 `formatTick` 문자열 그대로다. */
@@ -1090,6 +1101,103 @@ export interface ChartProps {
   arrowLength?: number;
   /** 방문자가 옮긴 자리 — DOM host 의 뷰 상태 (저장하지 않는다). */
   visit?: ChartVisitView;
+  // ── ADR-352 Phase 7-B — P1 로 배정한 예제의 모양 (모두 선택값, 비면 지금 그림).
+  /** 값의 표준오차 필드 (line · area — `bandSource: confidence`). */
+  errorField?: string;
+  /** 면 채움이 옅어지기 시작하는 자리 — 값 쪽 끝에서 바닥선까지의 % (area, 0 ~ 100). 비면 처음부터. */
+  areaFade?: number;
+  /** 값 쪽 끝의 채움 불투명도 % (area, 0 ~ 100). 비면 rule `chart.areaFill.peak`. */
+  areaPeak?: number;
+  /** 바닥선의 채움 불투명도 % (area, 0 ~ 100). 비면 rule `chart.areaFill.base`. */
+  areaBase?: number;
+  /** 선 위쪽을 선에서 멀수록 옅게 칠한다 (line). */
+  fillAbove?: boolean;
+  /** 값 글자가 겹칠 때 — `auto` 는 막대에서는 돌려 보고 그래도 넘치면 빼고, 선 · 면에서는 위아래로 비켜 보고 겹치면 뺀다 (bar · line · area). */
+  valueLabelFit?: "all" | "auto";
+  /** 막대를 둥근 사각 단위로 쌓는다 (bar 나란히 · 시리즈마다). */
+  barShape?: "solid" | "blocks";
+  /** 막대 자리의 값 축 전체에 옅은 바탕 막대를 늘 그린다 (bar). */
+  barTrack?: boolean;
+  /** 채움이 팔레트의 앞 색에서 뒤 색으로 이어진다 (bar 는 막대 길이 · gauge 는 호 · meter 는 칸을 따라). */
+  colorRamp?: boolean;
+  /** 점 테두리 px — 점과 고리 사이의 바탕색 띠 (scatter, 0 ~ 8). */
+  dotBorder?: number;
+  /** 점과 바깥 고리의 간격 px (scatter, 0 ~ 20). 비면 rule 의 고리 비율. */
+  ringGap?: number;
+  /** 바깥 고리의 두께 px (scatter, 0.5 ~ 8). 비면 기본 선 두께. */
+  ringWidth?: number;
+  /** 범위 띠를 어디서 얻나 (line · area) — `fields` 는 상 · 하한 열 (기본), `bollinger` 는 이동평균 ± 표준편차, `confidence` 는 오차 열 (`errorField`) 과 신뢰 수준. */
+  bandSource?: "fields" | "bollinger" | "confidence";
+  /** `bollinger` 의 이동 구간 (점 수, 2 ~ 200 · 기본 20). 앞 구간은 띠가 없다. */
+  bandPeriod?: number;
+  /** `bollinger` 의 표준편차 배수 (0.5 ~ 5 · 기본 2). */
+  bandWidth?: number;
+  /** `confidence` 의 신뢰 수준 % (기본 [95]) — 수준마다 띠 하나. */
+  confidenceLevels?: readonly (number | string)[];
+  /** 띠의 모양 (line) — `whiskers` 는 범주마다 오차 막대이고 범주를 칸 가운데에 둔다. */
+  bandShape?: "area" | "whiskers";
+  /** 띠의 채움 (line · area) — `gradient` 는 위에서 아래로 옅다. */
+  bandFill?: "solid" | "gradient" | "stripes";
+  /** 띠의 위 경계선 (line · area, 기본 none). */
+  bandUpperLine?: "none" | "solid" | "dashed" | "dotted";
+  /** 띠의 아래 경계선 (line · area, 기본 none). */
+  bandLowerLine?: "none" | "solid" | "dashed" | "dotted";
+  /** `bollinger` 의 가운데 (이동평균) 선 (기본 dashed). */
+  bandCenterLine?: "none" | "solid" | "dashed" | "dotted";
+  /** 둘째 값 축 (레이어) 의 하한. */
+  secondaryMin?: number;
+  /** 둘째 값 축 (레이어) 의 상한. */
+  secondaryMax?: number;
+  /** 항목을 늘어놓는 방향 (dumbbell · beeswarm) — `rows` 는 가로 값 축 (기본), `columns` 는 세로 값 축. 공용 `orientation` 은 기본값 (vertical) 이 모든 종류에 들어가 지금 가로인 종류의 방향을 알 수 없다. */
+  itemLayout?: "rows" | "columns";
+  /** 값으로 낸 순위의 1위 (bump) — 큰 값 (기본) · 작은 값. */
+  rankOrder?: "descending" | "ascending";
+  /** 어느 쪽이 좋은 변화인가 — 증감 색의 뜻 (slope · sparkline · line · area). 기본 higher. */
+  betterWhen?: "higher" | "lower";
+  /** 값을 가리키는 바늘 (gauge). */
+  needle?: "none" | "line" | "gradient" | "triangle" | "polygon";
+  /** 바늘 끝의 자리 (gauge) — 호의 안쪽 (기본) · 호 위 · 호의 바깥 끝. */
+  needleTip?: "inner" | "outer" | "edge";
+  /** 바늘 길이 — 반지름의 % (gauge, 5 ~ 100 · 기본 40). */
+  needleLength?: number;
+  /** 눈금자 (gauge) — 호의 안쪽 · 바깥쪽에 큰 눈금과 작은 눈금. */
+  gaugeScale?: "none" | "inside" | "outside";
+  /** 눈금자의 숫자 (gauge) — 양 끝 (기본) · 큰 눈금마다. */
+  scaleLabels?: "none" | "ends" | "all";
+  /** 값까지의 부채꼴 채움 (gauge) — 각도를 따라 · 바깥으로 갈수록 · 빗금. */
+  sectorFill?: "none" | "conic" | "radial" | "stripes";
+  /** 호 바깥의 가는 진행 고리 (gauge). */
+  outerRing?: boolean;
+  /** 호 안쪽의 동심 점열 수 (gauge, 0 ~ 8) — 값까지 켜진다. */
+  dotRings?: number;
+  /** 가운데 숫자를 두르는 원판 (gauge). */
+  centerDisc?: boolean;
+  /** 마지막 구간 (`bands` 의 끝 경계부터 상한까지) 을 경고색 호로 보인다 (gauge). */
+  bandArc?: boolean;
+  /** 호 바깥의 비율 눈금 0 · 25 · 50 · 75 · 100 % (radial). */
+  angleTicks?: boolean;
+  /** 동심선마다의 값 글자 (radar). */
+  ringLabels?: boolean;
+  /** 비교 값 (`previousField`) 을 채우는 무늬 (radialColumn). */
+  previousPattern?: ChartFillPattern;
+  /** 분기 사이를 벌리고 제목 (Q1 ~ Q4) 을 단다 (calendar) — 간격만 · 실선 · 점선. */
+  quarterSplit?: "none" | "gap" | "solid" | "dashed";
+  /** 요일 글자 (calendar) — Mon (기본) · M · 없음. */
+  weekdayLabels?: "short" | "narrow" | "none";
+  /** 색 범례의 모양 (calendar) — 단계 칸 (기본) · 이어진 띠. */
+  legendStyle?: "steps" | "gradient";
+  /** 흐름의 색 (sankey) — 출발 → 도착 (기본) · 출발 노드 색 · 도착 노드 색 · 모두 한 색. */
+  linkColor?: "gradient" | "source" | "target" | "single";
+  /** 노드 이름표의 방향 (sankey). */
+  nodeLabelAngle?: "horizontal" | "vertical";
+  /** 타일을 나누는 방식 (treemap) — 정사각에 가깝게 (기본) · 반씩 · 한 줄로. */
+  tileLayout?: "squarify" | "binary" | "slice";
+  /** 칸의 모양 (waffle). */
+  cellShape?: "square" | "circle";
+  /** 이름 옆 (아래) 의 비율 대신 값을 적는다 (treemap · sunburst). */
+  labelAmount?: boolean;
+  /** 바깥 고리의 이름을 조각 안에 적는다 (sunburst). */
+  labelInside?: boolean;
 }
 
 export type ChartTreeLayout = "horizontal" | "vertical" | "radial";
@@ -1134,13 +1242,22 @@ export type ChartFit = "none" | "linear";
 
 /** ADR-306 Phase 6 — 주석 종류 (ztd `Annotation.type`, 가로 기준선 `line` 은 `referenceLines` 가 맡는다). */
 export type ChartAnnotationType =
-  "band" | "event" | "forecast" | "trend" | "weekends";
+  | "band"
+  | "event"
+  | "forecast"
+  | "trend"
+  | "weekends"
+  // ADR-352 Phase 7-B
+  | "deadline"
+  | "projection";
 export const CHART_ANNOTATION_TYPES: readonly ChartAnnotationType[] = [
   "band",
   "event",
   "forecast",
   "trend",
   "weekends",
+  "deadline",
+  "projection",
 ];
 export const CHART_ANNOTATIONS_MAX = 8;
 
@@ -1150,7 +1267,9 @@ export const CHART_ANNOTATIONS_MAX = 8;
  * - `event`: `x` 의 세로 표시 + 이름.
  * - `forecast`: `x` 부터 예측 (선이 파선, 구간 음영).
  * - `trend`: 강조 시리즈의 최소제곱 직선.
- * - `weekends`: 시간 축 (`dimensionScale: time`) 의 주말 음영.
+ * - `weekends`: 시간 축 (`dimensionScale: time`) 의 주말 음영. 막대는 날짜로 읽히는 범주의 칸.
+ * - `deadline`: `x` 부터 끝까지 경고색 구간 + 시작선 + 이름. 오른쪽으로 옅어진다 (ADR-352 Phase 7-B).
+ * - `projection`: 마지막 값에서 앞으로 이어 그은 점선. 축이 그만큼 길어진다.
  */
 export interface ChartAnnotation {
   type: ChartAnnotationType;
@@ -1160,11 +1279,20 @@ export interface ChartAnnotation {
   yEnd?: number | string;
   label?: string;
   /** 구간 (`band`) 의 채움 — 비면 옅은 면, `lines` 는 빗금 (ADR-352 Phase 4). */
-  pattern?: "lines";
+  pattern?: "lines" | "gradient" | "solid";
   /** 주말 (`weekends`) — 하루가 이보다 좁으면 그리지 않는다 (px). 확대해 읽을 만해지면 선다 (ADR-352 Phase 7). */
   minDayWidth?: number;
   /** `forecast` — 끄면 음영 · 시작선 없이 점선만 (이름은 적었을 때만). */
   shade?: boolean;
+  // ADR-352 Phase 7-B.
+  /** `trend` · `projection` 의 선 모양 (비면 파선 · 점선). */
+  lineType?: ChartLineType;
+  /** `trend` 의 색 (`--chart-series-N`). 비면 기준선 색. */
+  colorToken?: string;
+  /** `trend` 의 양 끝 흐림. */
+  fade?: ChartEdgeFade;
+  /** `projection` — 마지막 값에서 몇 칸 앞까지 (1 ~ 60, 기본 7). `y` 를 적으면 그 값에 닿고, 비면 지금 추세로 간다. */
+  steps?: number;
 }
 
 export type ChartPlotPattern = "none" | "lines" | "dots";
@@ -1177,7 +1305,17 @@ export type ChartRateBase = "previous" | "first";
 export type ChartStreamOffset = "wiggle" | "silhouette";
 export type ChartTexture = "front" | "all" | "none";
 /** 막대 · 면 채우기 무늬 (`ChartProps.fillPattern`). */
-export type ChartFillPattern = "solid" | "stripes";
+/** 무늬 — 기하는 `marks/pattern.ts` 하나이고 두 consumer 가 같은 path 를 찍는다. `stripes` 만 45° 빗금 (ADR-194 부터). */
+export type ChartMarkPattern =
+  | "stripes"
+  | "lines"
+  | "dots"
+  | "grid"
+  | "checks"
+  | "crosses"
+  | "waves"
+  | "dashes";
+export type ChartFillPattern = "solid" | ChartMarkPattern;
 export type ChartFrontRate = "label" | "strip" | "none";
 
 /**
@@ -1194,6 +1332,8 @@ export type ChartShape =
   | "ticks"
   // gauge 자유 각도 (`startAngle` · `endAngle` — reaviz `RadialGauge`, 4단계 D4d)
   | "custom"
+  // gauge — 호를 그리지 않는다 (바깥 고리 · 점열 · 바늘만, ADR-352 Phase 7-B)
+  | "none"
   // segmented
   | "tall"
   | "thin"
@@ -1285,6 +1425,8 @@ export interface ChartMetrics {
    * 0 = 고리 없음.
    */
   pointRing: number;
+  /** 바깥 고리의 두께 px — 산점도가 적었을 때만 (`ringWidth`), 없으면 `strokeWidth`. */
+  ringWidth?: number;
   /**
    * 막대 모서리 기본 px (사용자 결정 2026-12-25 — rule `chart.barRadius` 의 radius 토큰을 푼 값이라 테마의 모서리
    * 단계를 따른다). prop `barRadius` 가 있으면 그 값이 이긴다 (`chartBarStyle`).
@@ -1546,7 +1688,7 @@ export interface RectMark extends MarkSelection {
    */
   fillGradient?: PathFillGradient;
   /** 채우기를 45° 빗금에만 남긴다 (`ChartProps.fillPattern` — 두 consumer 가 같은 빗금 격자: `chartStripeLines`). */
-  fillPattern?: "stripes";
+  fillPattern?: ChartMarkPattern;
   /** 칠 둘레 번짐 (`ChartProps.glow` — `CHART_GLOW_SIGMA`). */
   glow?: boolean;
   /** 모서리 반지름 px (막대 `barRadius` · 네 방향 — Skia · DOM 둘 다 `barRectPath`). */
@@ -1614,7 +1756,7 @@ export interface PathMark extends MarkSelection {
    */
   fillGradient?: PathFillGradient;
   /** 채우기를 45° 빗금에만 남긴다 (`RectMark.fillPattern` 과 같다 — 면 차트). */
-  fillPattern?: "stripes";
+  fillPattern?: ChartMarkPattern;
   /**
    * 선 gradient (`ChartProps.lineGradient` — 5단계 D5c) — 선 색 (`strokeSeries` · `strokePaint`) 에 stop 의 불투명도.
    * 좌표는 scene px (DOM `userSpaceOnUse` · Skia linear gradient shader). 면이면 위 경계선 (`strokeD`) 에만.

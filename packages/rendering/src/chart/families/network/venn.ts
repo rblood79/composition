@@ -13,6 +13,7 @@
  * 겹친다 — 겹친 곳이 더 진해 교집합이 보인다. 영역 글자 자리는 영역 안 격자 점 중 경계에서 가장 먼 점 (venn.js
  * `computeTextCentre` 와 같은 뜻 — 격자 탐색).
  */
+import { isChartMarkPattern } from "../../markPatterns";
 import { approxTextWidth, r2 } from "../../scales";
 import { circlePath } from "../../marks/dots";
 import type { ChartTarget, Mark, TextMark } from "../../types";
@@ -389,8 +390,8 @@ export function vennScene(ctx: CategoryContext) {
   const palette = Math.max(1, ctx.metrics.seriesCount);
   // reaviz `VennArc` 의 `mask` (빗금) · `glow` → `fillPattern` · `glow` (4단계 D4b — bubble 과 같은 키).
   const effects = {
-    ...(props.fillPattern === "stripes"
-      ? { fillPattern: "stripes" as const }
+    ...(isChartMarkPattern(props.fillPattern)
+      ? { fillPattern: props.fillPattern }
       : {}),
     ...(props.glow === true ? { glow: true } : {}),
   };
@@ -653,8 +654,8 @@ function vennFixedScene(ctx: CategoryContext, model: VennModel) {
   const areaOf = new Map(model.areas.map((a) => [setsKey(a.sets), a]));
   const palette = Math.max(1, ctx.metrics.seriesCount);
   const effects = {
-    ...(props.fillPattern === "stripes"
-      ? { fillPattern: "stripes" as const }
+    ...(isChartMarkPattern(props.fillPattern)
+      ? { fillPattern: props.fillPattern }
       : {}),
     ...(props.glow === true ? { glow: true } : {}),
   };

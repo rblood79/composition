@@ -1,3 +1,4 @@
+import { isChartMarkPattern } from "../markPatterns";
 import type { ChartProps, Mark } from "../types";
 
 /**
@@ -96,18 +97,20 @@ export function withChartEffects(
   marks: readonly Mark[],
   props: Pick<ChartProps, "fillPattern" | "glow">,
 ): Mark[] {
-  const stripes = props.fillPattern === "stripes";
+  const pattern = isChartMarkPattern(props.fillPattern)
+    ? props.fillPattern
+    : undefined;
   const glow = props.glow === true;
-  if (!stripes && !glow) return [...marks];
+  if (!pattern && !glow) return [...marks];
   return marks.map((mark) => {
     if (mark.kind === "rect" && mark.fillGradient)
       return {
         ...mark,
-        ...(stripes ? { fillPattern: "stripes" as const } : {}),
+        ...(pattern ? { fillPattern: pattern } : {}),
         ...(glow ? { glow: true } : {}),
       };
     if (mark.kind === "path" && mark.role === undefined) {
-      const fill = mark.fillGradient !== undefined && stripes;
+      const fill = mark.fillGradient !== undefined && pattern !== undefined;
       // 나눠 칠한 선 (`buildSeriesDecor` — 예측 파선 · 손익 색) 은 시리즈 색 대신 paint 역할로 긋는다.
       const line =
         glow &&
@@ -115,7 +118,7 @@ export function withChartEffects(
       if (!fill && !line) return mark;
       return {
         ...mark,
-        ...(fill ? { fillPattern: "stripes" as const } : {}),
+        ...(fill ? { fillPattern: pattern } : {}),
         ...(line ? { glow: true } : {}),
       };
     }

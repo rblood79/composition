@@ -25,7 +25,7 @@ const shapeField = (): ResolvedField => {
 
 describe("withVisibleOptions — Chart shape 의 종류별 값", () => {
   it.each([
-    ["gauge", ["arc", "semi", "ring", "ticks", "custom"]],
+    ["gauge", ["arc", "semi", "ring", "ticks", "custom", "none"]],
     ["segmented", ["tall", "thin"]],
     ["sparkline", ["area", "line", "bar"]],
   ])("%s", (chartType, values) => {
@@ -69,7 +69,14 @@ describe("Chart stackType — radial 은 Dodged 를 고를 수 없다", () => {
       "expand",
     ]);
   });
-  it.each(["bar", "area", "pie"])("%s 는 그대로", (chartType) => {
+  // 가운데 맞춤 100% 는 막대만 (ADR-352 Phase 7-B).
+  it("bar 는 가운데 맞춤까지 넷", () => {
+    expect(shownFor("bar", "dodged")).toEqual([
+      ["dodged", "stacked", "expand", "centered"],
+      "dodged",
+    ]);
+  });
+  it.each(["area", "pie"])("%s 는 그대로", (chartType) => {
     expect(shownFor(chartType, "dodged")).toEqual([
       ["dodged", "stacked", "expand"],
       "dodged",

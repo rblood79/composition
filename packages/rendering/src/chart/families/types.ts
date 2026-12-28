@@ -48,6 +48,13 @@ export interface ChartFamily {
   layerItems?: ChartLayerItems;
   /** ADR-352 Phase 4 — 마지막 값 · 증감 색 · 바탕 무늬의 그림 (`look` 만). */
   look?: typeof import("../marks/live");
+  /** 직교 family base (lollipop · waterfall · box · candlestick) · 극좌표 base 의 레이어 조립 (`layers` 만). */
+  planFamilyLayers?: typeof import("./category/familyLayers").planFamilyLayers;
+  planRadialLayers?: typeof import("./category/radialLayers").planRadialLayers;
+  /** ADR-352 Phase 7-B — gauge 의 부품 (`dial` 만). */
+  dial?: typeof import("./gaugeParts");
+  /** ADR-352 Phase 7-B — 기본 종류에 얹는 모양 (`art` 만). */
+  art?: typeof import("../marks/art");
   /** ADR-352 Phase 7 — 필드로 나눈 차트 (`facets` 만). 장면 계산은 부르는 쪽이 준다. */
   facets?: (
     compute: ChartSceneOf,

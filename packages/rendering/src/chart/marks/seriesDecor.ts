@@ -49,6 +49,7 @@ export interface SeriesDecorInput {
     | "lossLabel"
     | "groupEvents"
     | "trendColor"
+    | "betterWhen"
     | "plotPattern"
     | "baseline"
     | "dimensionFormat"
@@ -180,6 +181,7 @@ export function buildSeriesDecor(input: SeriesDecorInput): SeriesDecorMarks {
     trendPoints,
     edge: t === "bar",
     groupEvents: props.groupEvents === true,
+    grid,
   });
   let series: Mark[] | null = null;
   let seriesOf: readonly number[] | null = null;

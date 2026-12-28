@@ -934,7 +934,9 @@ export function chartValueTicks(
       ? valueExtent(grid, stackMode, include, false)
       : extent;
   const barMin = props.chartType !== "bar" || stackMode === "none";
-  const barMax = props.chartType !== "bar" || stackMode !== "expand";
+  const barMax =
+    props.chartType !== "bar" ||
+    (stackMode !== "expand" && stackMode !== "centered");
   const given = props.valueDomain;
   const lo = given
     ? given[0]
@@ -988,13 +990,16 @@ export function chartNumberText(
     // expand 축만 정규화 단위다 — opt-in 형식이면 항상 퍼센트, auto 면 기존 문자열. `digits` — 값 축이 아닌
     //   숫자 축 (산점도 linear x) 이 자기 눈금의 자리를 넘긴다.
     tickText: (tick, digits = autoDigits) =>
-      numberFormat.format === "auto" && !numberFormat.fieldFormat
-        ? formatTick(tick, digits)
-        : formatChartNumber(
-            tick,
-            numberFormat,
-            stackMode === "expand" ? "normalizedPercent" : "raw",
-          ),
+      // (가운데 맞춤 축은 양쪽이 모두 비중이다 — 왼쪽도 부호 없이 적는다.)
+      stackMode === "centered"
+        ? `${formatTick(Math.abs(tick), digits)}%`
+        : numberFormat.format === "auto" && !numberFormat.fieldFormat
+          ? formatTick(tick, digits)
+          : formatChartNumber(
+              tick,
+              numberFormat,
+              stackMode === "expand" ? "normalizedPercent" : "raw",
+            ),
   };
 }
 

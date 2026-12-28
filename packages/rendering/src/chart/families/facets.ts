@@ -4,11 +4,12 @@
  *
  * `layers` 처럼 종류가 아닌 묶음이다 — 나눈 차트만 받는다. 장면 계산은 부르는 쪽이 준다 (import 하면 순환한다).
  */
-import { defaultBudgetMode } from "../budget";
+import { chartToneOfColor, defaultBudgetMode } from "../budget";
 import { chartCategoryColorItems } from "../categoryColors";
 import { chartFrame } from "../frame";
 import { resolveChartModel } from "../model";
-import { seriesTokenName } from "../presentation";
+import { isChartShapeIdentity, seriesTokenName } from "../presentation";
+import { resolveChartRoleDefaults } from "../roles";
 import { approxTextWidth, r2 } from "../scales";
 import { chartSeriesItems } from "../seriesItems";
 import { readField } from "../series";
@@ -26,6 +27,7 @@ import type {
   Rect,
   TextMark,
 } from "../types";
+import { chartArt } from "./registry";
 import { fitText } from "./shapes";
 import type { ChartFamily, ChartSceneOf } from "./types";
 
@@ -138,14 +140,25 @@ function facetScene(
       (entry: ChartSeriesConfig) => [entry?.key, entry],
     ),
   );
-  const seriesConfig = (
-    chartCategoryColorItems(props, rows, metrics.seriesCount) ??
-    chartSeriesItems(props, rows, metrics.seriesCount)
-  ).map((item): ChartSeriesConfig => ({
-    ...written.get(item.id),
-    key: item.id,
-    colorToken: seriesTokenName(item.seriesIndex),
-  }));
+  const seriesConfig = [
+    ...(
+      chartCategoryColorItems(props, rows, metrics.seriesCount) ??
+      chartSeriesItems(props, rows, metrics.seriesCount)
+    ).map((item): ChartSeriesConfig => {
+      const tone = chartToneOfColor(item.seriesIndex);
+      return {
+        ...written.get(item.id),
+        key: item.id,
+        colorToken: tone
+          ? `--chart-${tone}`
+          : seriesTokenName(item.seriesIndex),
+      };
+    }),
+    // (부호처럼 계열이 아닌 항목 — 모든 패널이 같이 읽는다.)
+    ...[...written.values()].filter((entry) =>
+      isChartShapeIdentity(entry?.key),
+    ),
+  ];
   const panels = names.map((name, k) => {
     const at = groups.get(name)!;
     const x = room.x + (k % cols) * (w + gap);
@@ -180,7 +193,10 @@ function facetScene(
   let hi = -Infinity;
   const lasts: string[] = [];
   for (const panel of panels) {
-    const model = resolveChartModel(panel.rows, panel.props, {
+    // (앞으로 이은 끝 값도 같은 축에 — 패널의 장면이 읽는 행과 같은 행.)
+    const own = resolveChartRoleDefaults(panel.props, panel.rows);
+    const rows = chartArt()?.artRows(own, panel.rows) ?? panel.rows;
+    const model = resolveChartModel(rows, panel.props, {
       size,
       metrics: panel.metrics,
     });

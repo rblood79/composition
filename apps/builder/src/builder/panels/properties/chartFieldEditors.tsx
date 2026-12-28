@@ -216,13 +216,6 @@ const SEG_HINTS: Readonly<Record<string, FieldEditor>> = {
 };
 
 const CHIP_HINTS: Readonly<Record<string, FieldEditor>> = {
-  fillPattern: {
-    type: "chip",
-    group: "Options",
-    label: "Hatch",
-    onValue: "stripes",
-    offValue: "solid",
-  },
   fit: {
     type: "chip",
     group: "Options",

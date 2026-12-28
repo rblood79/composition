@@ -7,6 +7,8 @@
  * 레이어 = 표식 종류 하나 + 값 필드 하나 + 그 종류의 표식 모양 옵션 (닫힌 어휘 — HC5). 레이어 = 시리즈 하나다
  * (레이어 안에서 색 필드로 나누지 않는다). 데이터는 Chart 의 행을 같이 읽는다 (사용자 결정 1).
  */
+import { chartToneColor } from "./budget";
+import { seriesTokenIndex } from "./presentation";
 import { isChartLayerDerive, type ChartLayerDerive } from "./layerDerive";
 import { fieldKey, hasColumn } from "./fieldRef";
 import { chartLayerIdentity } from "./presentation";
@@ -17,7 +19,13 @@ import {
   type ChartLayerGroup,
   type ChartLayerType,
 } from "./layerGroups";
-import type { ChartDiagnostic, ChartProps, ChartRow } from "./types";
+import type {
+  ChartDiagnostic,
+  ChartFillPattern,
+  ChartLineType,
+  ChartProps,
+  ChartRow,
+} from "./types";
 
 /** 레이어 수 상한 — 9 번째부터 `layers.tooMany`. */
 export const CHART_LAYERS_MAX = 8;
@@ -27,7 +35,7 @@ export const CHART_LAYERS_MAX = 8;
  * 각도 범위 · 누적) 은 들지 않는다. scene 의 실효 옵션 계산과 패널의 옵션 칸이 이 표 하나를 읽는다 (R4).
  */
 export const CHART_LAYER_OPTIONS = {
-  bar: ["barRadius"],
+  bar: ["barRadius", "shapeGradient"],
   line: [
     "curve",
     "lineWidth",
@@ -35,8 +43,21 @@ export const CHART_LAYER_OPTIONS = {
     "dotPosition",
     "connectNulls",
     "lineGradient",
+    "edgeFade",
   ],
-  area: ["curve", "lineWidth", "showDots", "dotPosition", "connectNulls"],
+  area: [
+    "curve",
+    "lineWidth",
+    "showDots",
+    "dotPosition",
+    "connectNulls",
+    "showLine",
+    "shapeGradient",
+    "edgeFade",
+    "bandFill",
+    "bandUpperLine",
+    "bandLowerLine",
+  ],
   scatter: ["dotRadius", "dotRing", "glow"],
   radialColumn: ["shapeGradient", "curvedBars"],
   radialArea: [
@@ -75,8 +96,16 @@ export type ChartLayer = {
   radius?: readonly [number, number];
   /** 직교 area — 범위 띠의 아래 값 필드 참조. */
   valueLow?: string;
-  /** 직교 line — 계산 선. */
+  /** 직교 line · area — 계산 선. */
   derive?: ChartLayerDerive;
+  /** 직교 line — 선 모양 (비면 실선, 추세는 파선 — ADR-352 Phase 7-B). */
+  lineType?: ChartLineType;
+  /** 직교 bar — base 막대 (또는 앞의 쌓는 레이어) 위에 쌓는다. */
+  stack?: boolean;
+  /** 직교 — base 표식 뒤에 그린다. */
+  behind?: boolean;
+  /** 채우기 무늬 (bar · area). */
+  pattern?: ChartFillPattern;
 } & Partial<Pick<ChartProps, ChartLayerOptionKey>>;
 
 export type { ChartLayerDerive } from "./layerDerive";
@@ -117,7 +146,7 @@ export interface ResolvedChartLayers {
 const NONE: ResolvedChartLayers = { group: null, layers: [], diagnostics: [] };
 
 const COMMON_KEYS = ["id", "type", "value", "label", "colorToken"] as const;
-const TOKEN = /^--chart-series-[1-9]\d*$/;
+const TOKEN = /^--chart-(?:series-[1-9]\d*|neutral)$/;
 const isLayerType = (type: unknown): type is ChartLayerType =>
   typeof type === "string" &&
   (CHART_LAYER_TYPES as readonly string[]).includes(type);
@@ -128,9 +157,12 @@ export function chartLayerKeys(type: ChartLayerType): readonly string[] {
     ...COMMON_KEYS,
     ...(CHART_LAYER_GROUP_OF[type] === "polar"
       ? ["radius"]
-      : ["axis", "format"]),
-    ...(type === "area" ? ["valueLow"] : []),
-    ...(type === "line" ? ["derive"] : []),
+      : ["axis", "format", "behind"]),
+    ...(type === "area" || type === "radialArea" ? ["valueLow"] : []),
+    ...(type === "line" || type === "area" ? ["derive"] : []),
+    ...(type === "line" ? ["lineType"] : []),
+    ...(type === "bar" ? ["stack"] : []),
+    ...(type === "bar" || type === "area" ? ["pattern"] : []),
     ...CHART_LAYER_OPTIONS[type],
   ];
 }
@@ -292,3 +324,14 @@ export function resolveChartLayers(
   });
   return { group: base.group, layers, diagnostics };
 }
+
+/** 레이어마다 정한 색의 번호 (없으면 undefined). 회색은 팔레트 밖의 자리라 다른 색을 밀지 않는다. */
+export const layerColorTokens = (
+  layers: readonly ResolvedChartLayer[],
+  palette: number,
+): (number | undefined)[] =>
+  layers.map(({ layer }, at) =>
+    layer.colorToken === "--chart-neutral"
+      ? chartToneColor("neutral", 100 + at)
+      : (seriesTokenIndex(layer.colorToken, palette) ?? undefined),
+  );

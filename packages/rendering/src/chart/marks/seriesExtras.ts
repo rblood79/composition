@@ -28,6 +28,7 @@ import { fittedSizeRange } from "./sizeRange";
 export { SIZE_RANGE_DEFAULT } from "./sizeRange";
 import { linearFit } from "./fit";
 import { chartLook } from "../families/registry";
+import { chartArtNeeded } from "../layerModel";
 import { primarySeries } from "./seriesDecor";
 import { bandCenter, seriesAxialPoints, splitRuns } from "./line";
 import { forecastFrom, resolveAnnotations } from "./annotations";
@@ -38,7 +39,7 @@ import { CHART_OTHERS_COLOR_INDEX, markColorIndex } from "../budget";
  * ADR-306 Phase 6 — 범위 띠를 그리기 시작하는 범주 (ztd `bandStartIndex`). `forecast` 면 예측 주석의 시작
  * x 이상인 첫 범주 — 그런 범주가 없으면 범주 수 (띠 없음, ztd 와 같음). 비면 0.
  */
-function bandStartIndex(
+export function bandStartIndex(
   props: Pick<
     ChartProps,
     "bandFrom" | "annotations" | "dimensionFormat" | "valueLocale"
@@ -267,7 +268,10 @@ function lineExtras(input: SeriesExtraInput): SeriesExtraMarks {
           hi: { along, across: value(Math.max(a, b)) },
         });
       }
-      const runs = splitRuns(pts).filter((run) => run.length > 1);
+      // (띠의 모양을 정한 차트는 `art` 가 그린다 — ADR-352 Phase 7-B.)
+      const runs = chartArtNeeded(props)
+        ? []
+        : splitRuns(pts).filter((run) => run.length > 1);
       if (runs.length === 0) return;
       const d = runs
         .map(

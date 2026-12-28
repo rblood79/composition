@@ -443,18 +443,16 @@ function ChartView(input: ChartViewProps): React.ReactElement {
   const reporting = !!(onActiveChange || onVisibleRangeChange);
   // ADR-306 (R1) — family 로드는 여기서 건다. epoch 가 memo 키라 로드 · 실패 뒤 다시 계산한다.
   //   (ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `category` chunk.)
-  const familyId = chartFamilyNeeded({
-    chartType,
-    layers: familyProps.layers,
-    facetField: familyProps.facetField,
-  });
+  //   (ADR-352 Phase 7-B — 얹는 모양은 목록 밖의 두 prop, 쌓기와 시리즈 표에서도 켜진다.)
+  const partProps = { ...familyProps, chartType, stackType, seriesConfig };
+  const familyId = chartFamilyNeeded(partProps);
   const familyEpoch = React.useSyncExternalStore(
     subscribeChartFamilies,
     chartFamilyEpoch,
     chartFamilyEpoch,
   );
   // (chunk 가 없는 family 는 기다릴 것이 없다 — scene 이 설정 오류를 그린다, Canvas 와 같은 결과.)
-  const missing = chartPartsMissing({ ...familyProps, chartType });
+  const missing = chartPartsMissing(partProps);
   const familyReady = missing.length === 0;
   const familyFailed = missing.some((id) => chartFamilyError(id) !== undefined);
   const loadParts = () => {

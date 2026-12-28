@@ -15,12 +15,23 @@ import {
   isRecordingHighlight,
 } from "../../highlight";
 import { approxTextWidth, r2 } from "../../scales";
+import { chartEdgeFade } from "../../marks/gradientStops";
+import {
+  chartItemLooks,
+  rampGradient,
+  withItemLook,
+  type ChartItemLook,
+} from "../../marks/itemLook";
+import { chartLevelIdentity } from "../../presentation";
 import type {
   ChartLegendPosition,
   ChartPaintRole,
   ChartTarget,
+  LineMark,
   Mark,
+  PathMark,
   Rect,
+  RectMark,
   TextMark,
 } from "../../types";
 import {
@@ -678,10 +689,54 @@ const rangeEnds = (labels: unknown): readonly [string, string] | null =>
     ? [labels[0], labels[1]]
     : null;
 
-/** 「Less ▢▢▢▢▢ More」 — 그림 아래 (자리를 위로 두면 위) 오른쪽 끝에 붙는다. 상자가 낮으면 그리지 않는다. */
+const LEVELS = [0, 1, 2, 3, 4] as const;
+const levelPaint = (k: number) => `step-${k}` as ChartPaintRole;
+type LevelLook = (k: number) => ChartItemLook | undefined;
+/** key 만 있는 항목은 적지 않은 것이다. */
+const hasShape = (look: ChartItemLook | undefined): look is ChartItemLook =>
+  !!(look?.pattern || look?.ramp || look?.paletteIndex !== undefined);
+
+/**
+ * ADR-352 Phase 7-B — 단계에 적은 색 · 무늬를 칸 (날 · 범례) 에 싣는다. 무늬의 틈에는 한 단계 옅은 칠을 깔아 칸의 모양이
+ * 남는다 (참조 `heatmap-patterns`).
+ */
+function levelMarks<M extends RectMark | PathMark>(
+  mark: M,
+  look: ChartItemLook | undefined,
+): M[] {
+  if (!hasShape(look)) return [mark];
+  const { fillPaint, ...bare } = mark;
+  const color = look.paletteIndex;
+  const shape: RectMark | PathMark = mark;
+  const box = shape.kind === "rect" ? shape : shape.bbox;
+  const painted = withItemLook(
+    color === undefined
+      ? mark
+      : ({
+          ...bare,
+          ...(mark.kind === "rect"
+            ? { seriesIndex: color }
+            : { fillSeries: color, fillOpacity: mark.fillOpacity ?? 1 }),
+        } as M),
+    look,
+    color ?? fillPaint!,
+    [box.x, box.y],
+    [box.x, r2(box.y + box.h)],
+  );
+  const under = Number(fillPaint!.slice(5)) - 1;
+  return look.pattern && under >= 0
+    ? [{ ...mark, fillPaint: levelPaint(under) }, painted]
+    : [painted];
+}
+
+/**
+ * 「Less ▢▢▢▢▢ More」 — 그림 아래 (자리를 위로 두면 위) 오른쪽 끝에 붙는다. 상자가 낮으면 그리지 않는다.
+ * `legendStyle: "gradient"` 는 다섯 칸 자리를 잇는 띠 하나다.
+ */
 function calendarRange(
   given: CategoryContext,
   [less, more]: readonly [string, string],
+  lookOf: LevelLook,
 ): { ctx: CategoryContext; marks: Mark[] } | null {
   const { outer, fontSize } = given.frame;
   const height = fontSize + LEGEND_CHART_GAP;
@@ -694,6 +749,16 @@ function calendarRange(
   const cellsW = 5 * cell + 4 * gap;
   const y = r2(box.y + (top ? fontSize / 2 : height - fontSize / 2));
   const x0 = box.x + box.w - moreW - gap * 2 - cellsW;
+  const swatch = (x: number, w: number, k: number): RectMark => ({
+    kind: "rect",
+    x: r2(x),
+    y: r2(y - cell / 2),
+    w: r2(w),
+    h: cell,
+    seriesIndex: 0,
+    fillPaint: levelPaint(k),
+    radius: r2(cell / 5),
+  });
   const word = (text: string, x: number, anchor: "start" | "end"): Mark => ({
     kind: "text",
     x: r2(x),
@@ -707,32 +772,80 @@ function calendarRange(
     ctx: withPlot(given, plot),
     marks: [
       word(less, x0 - gap * 2, "end"),
-      ...[0, 1, 2, 3, 4].map((k): Mark => ({
-        kind: "rect",
-        x: r2(x0 + k * (cell + gap)),
-        y: r2(y - cell / 2),
-        w: cell,
-        h: cell,
-        seriesIndex: 0,
-        fillPaint: `step-${k}` as ChartPaintRole,
-        radius: r2(cell / 5),
-      })),
+      ...(given.props.legendStyle === "gradient"
+        ? [
+            {
+              ...swatch(x0, cellsW, 4),
+              fillGradient: rampGradient(
+                LEVELS.map((k) => lookOf(k)?.paletteIndex ?? levelPaint(k)),
+                [r2(x0), y],
+                [r2(x0 + cellsW), y],
+              ),
+            },
+          ]
+        : LEVELS.flatMap((k) =>
+            levelMarks(swatch(x0 + k * (cell + gap), cell, k), lookOf(k)),
+          )),
       word(more, box.x + box.w, "end"),
     ],
   };
+}
+
+/** 분기 사이에 더 두는 간격 — 칸 자리 (한 주) 의 배수. 선은 그 가운데에 선다. */
+const QUARTER_GAP = { gap: 0.5, solid: 1, dashed: 1 } as const;
+const QUARTER_DASH = [4, 4] as const;
+
+interface CalendarQuarter {
+  year: number;
+  /** 첫 주. */
+  week: number;
+  /** 연속 번호 (연도 × 4 + 분기) — 해를 넘기는 한 줄에서 같은 분기 이름이 두 번 나온다. */
+  id: number;
+  /** 같은 줄에서 앞에 있는 분기 수. */
+  before: number;
+}
+
+/** 해 줄마다의 분기 — 주는 쪼개지 않는다: 새 분기의 첫날이 든 주부터 그 분기다. */
+function calendarQuarters(days: readonly CalendarDay[]): CalendarQuarter[] {
+  const out: CalendarQuarter[] = [];
+  for (const { t, year, week } of days) {
+    const date = new Date(t);
+    const id = date.getUTCFullYear() * 4 + Math.floor(date.getUTCMonth() / 3);
+    const last = out[out.length - 1];
+    if (last?.year === year && last.id === id) continue;
+    // 자료의 첫 주에 두 분기가 들면 뒤의 분기다.
+    if (last?.year === year && last.week === week) last.id = id;
+    else
+      out.push({
+        year,
+        week,
+        id,
+        before: last?.year === year ? last.before + 1 : 0,
+      });
+  }
+  return out;
 }
 
 export function calendarScene(given: CategoryContext) {
   const model = calendarModel(given);
   if (model === null) return invalidScene(given);
   // ADR-352 Phase 7 — 양 끝 이름 (`legendLabels`) 을 적으면 단계 다섯 칸을 두 이름 사이에 잇는 범위 범례다.
+  const looks = chartItemLooks(given.props, given.metrics.seriesCount);
+  const lookOf: LevelLook = (k) => looks.get(chartLevelIdentity(k));
   const ends =
     given.props.showLegend === true && model.days.length > 0
-      ? rangeEnds(given.props.legendLabels)
+      ? (rangeEnds(given.props.legendLabels) ??
+        // 이어진 띠는 양 끝이 있어야 읽힌다 — 이름을 적지 않으면 색 범위의 두 값.
+        (given.props.legendStyle === "gradient"
+          ? ([
+              given.input.formatValue(Math.min(0, model.min)),
+              given.input.formatValue(model.top),
+            ] as const)
+          : null))
       : null;
-  const range = ends ? calendarRange(given, ends) : null;
+  const range = ends ? calendarRange(given, ends, lookOf) : null;
   // ADR-352 Phase 2 — 색 단계 범례: 항목 = 단계, 가리킨 날의 단계가 남는다.
-  const { legend, ctx } = seriesLegend(
+  const { legend: steps, ctx } = seriesLegend(
     range?.ctx ?? given,
     model.days.length === 0 || range
       ? []
@@ -740,16 +853,33 @@ export function calendarScene(given: CategoryContext) {
           label: calendarStepLabel(model, k, given.input.formatValue),
           seriesIndex: 0,
           focusKey: k,
-          fillPaint: `step-${k}` as ChartPaintRole,
+          fillPaint: levelPaint(k),
         })),
   );
+  const legend = steps && {
+    ...steps,
+    items: steps.items.map((item) => ({
+      ...item,
+      swatch: levelMarks(item.swatch, lookOf(item.focusKey!)).at(-1)!,
+    })),
+  };
   const { outer, fontSize } = ctx.frame;
   if (model.days.length === 0 || outer.w <= 0 || outer.h <= 0)
     return noDataScene(ctx);
   const { props, input } = ctx;
   const fx = input.formatValue;
   const ws = model.weekStart;
-  const topH = fontSize * 1.5;
+  const month = model.view === "month";
+  // ADR-352 Phase 7-B — 분기 나누기 (해 보기만): 사이를 벌리고 달 이름 줄에 제목 줄을 더한다.
+  const split =
+    !month &&
+    (props.quarterSplit === "gap" ||
+      props.quarterSplit === "solid" ||
+      props.quarterSplit === "dashed")
+      ? props.quarterSplit
+      : null;
+  const lineH = fontSize * 1.5;
+  const topH = split ? lineH * 2 : lineH;
   // 한 해 줄이 칸 2px 도 못 담으면 뒤의 해만 (최근 해부터 남긴다).
   const perYear = topH + 4 + 7 * 2;
   const fitYears = Math.max(1, Math.floor(outer.h / perYear));
@@ -759,19 +889,39 @@ export function calendarScene(given: CategoryContext) {
   const multi = model.years.length > 1;
   const days = model.days.filter((d) => d.year >= firstYear);
   const nYears = Math.max(1, yearsShown);
-  const month = model.view === "month";
+  const weekdays = props.weekdayLabels;
+  /** 요일 줄의 글자 — `narrow` 는 첫 글자, `none` 은 없음. */
+  const dayName = (row: number) =>
+    WEEKDAYS[(row + ws) % 7]!.slice(0, weekdays === "narrow" ? 1 : 3);
+  const nameW = (rows: readonly number[], room: number) =>
+    weekdays === "none"
+      ? 0
+      : Math.max(...rows.map((r) => approxTextWidth(dayName(r), fontSize))) +
+        room;
+  const yearW = multi ? approxTextWidth("2025", fontSize) + 6 : 0;
   const leftW = Math.max(
-    22,
-    Math.max(...WEEKDAYS.map((d) => approxTextWidth(d, fontSize))) +
-      10 +
-      (multi ? approxTextWidth("2025", fontSize) + 6 : 0),
+    weekdays === "narrow" || weekdays === "none" ? 0 : 22,
+    nameW([0, 1, 2, 3, 4, 5, 6], 10) + yearW,
   );
   // 월요일 시작 = 주말이 아래 두 줄 — 칸 · 요일 이름을 함께 옅게 한다.
   const weekend = (row: number) => ws === 1 && row > 4;
   const blockH = (outer.h - (multi ? 4 : 0)) / nYears;
+  const quarters = split ? calendarQuarters(days) : [];
+  const apart = split ? QUARTER_GAP[split] : 0;
+  /** 그 주의 왼쪽 끝 — 칸 자리 단위 (앞의 분기 사이를 더한다). */
+  const columnOf = (d: Pick<CalendarDay, "year" | "week">) =>
+    d.week +
+    apart *
+      Math.max(
+        0,
+        quarters.filter((q) => q.year === d.year && q.week <= d.week).length -
+          1,
+      );
+  const columns =
+    model.weeks + apart * Math.max(0, ...quarters.map((q) => q.before));
   const room = Math.max(
     0,
-    Math.min((outer.w - leftW - 2) / model.weeks, (blockH - topH - 4) / 7),
+    Math.min((outer.w - leftW - 2) / columns, (blockH - topH - 4) / 7),
   );
   // 칸 간격 — reaviz `CalendarHeatmap` 의 `HeatmapSeries padding={0.3}` (칸 자리의 30 %, 2026-12-01 기본값 맞추기 —
   //   그전 2.5px). `cellPadding` (%) 가 바꾼다. 그전 px 간격 (`cellGap`) 은 읽지 않는다 (사용자 결정 — 칸을 붙이려면
@@ -782,7 +932,7 @@ export function calendarScene(given: CategoryContext) {
   const cell = room - gap;
   if (cell <= 0.5) return sceneOf(ctx, { marks: [] });
   const step = cell + gap;
-  const gridW = model.weeks * step;
+  const gridW = columns * step;
   // (범례가 있으면 칸 묶음을 그쪽에 붙인다 — 범례 ↔ 그림 = `LEGEND_CHART_GAP`, 원형 차트와 같은 규칙.)
   const side = legend?.position;
   // (마지막 달 이름이 칸 묶음보다 오른쪽으로 나가면 그 글자까지가 그림이다.)
@@ -792,7 +942,7 @@ export function calendarScene(given: CategoryContext) {
       ? end
       : Math.max(
           end,
-          d.week * step +
+          columnOf(d) * step +
             approxTextWidth(
               (month ? MONTHS_LONG : MONTHS)[dt.getUTCMonth()]!,
               fontSize,
@@ -801,14 +951,7 @@ export function calendarScene(given: CategoryContext) {
   }, 0);
   const x0 =
     side === "left"
-      ? outer.x +
-        6 +
-        Math.max(
-          ...[1, 3, 5].map((r) =>
-            approxTextWidth(WEEKDAYS[(r + ws) % 7]!, fontSize),
-          ),
-        ) +
-        (multi ? approxTextWidth("2025", fontSize) + 6 : 0)
+      ? outer.x + nameW([1, 3, 5], 6) + yearW
       : side === "right"
         ? outer.x + outer.w - Math.max(gridW - gap, monthEnd)
         : outer.x + leftW + Math.max(0, (outer.w - leftW - gridW) / 2);
@@ -816,7 +959,7 @@ export function calendarScene(given: CategoryContext) {
   //   상자 크기를 Layout 이 정하므로 칸 묶음을 가운데에 둔다).
   const top0 =
     side === "top"
-      ? outer.y - (topH - fontSize) / 2
+      ? outer.y - (lineH - fontSize) / 2
       : side === "bottom"
         ? outer.y + outer.h - (nYears - 1) * blockH - (topH + 7 * step - gap)
         : outer.y + Math.max(0, (blockH - (topH + 7 * step + 4)) / 2);
@@ -836,8 +979,8 @@ export function calendarScene(given: CategoryContext) {
     );
     hiDay = k >= 0 ? days[k] : null;
   }
-  const pos = (d: CalendarDay) => ({
-    x: x0 + d.week * step,
+  const pos = (d: Pick<CalendarDay, "year" | "week" | "wd">) => ({
+    x: x0 + columnOf(d) * step,
     y: top0 + (d.year - firstYear) * blockH + topH + d.wd * step,
   });
   const marks: Mark[] = [];
@@ -847,18 +990,24 @@ export function calendarScene(given: CategoryContext) {
     const q = pos(d);
     const bbox = { x: r2(q.x), y: r2(q.y), w: r2(cell), h: r2(cell) };
     const paint = calendarStep(model, d.value);
+    const look = lookOf(Number(paint.slice(5)));
     // 0 · 빈 날은 칠하지 않는다 — reaviz `CalendarHeatmap` `emptyColor="transparent"` (2026-12-01 기본값 맞추기,
     //   그전 `step-0` 옅은 칠). 가리키기 대상은 남는다. 범위 범례가 있으면 그 첫 칸과 같은 칠로 그린다 (참조 `heatmap`).
-    if (paint !== "step-0" || range)
-      marks.push({
-        kind: "path",
-        brighten: [`day-${isoDay(d.t)}`],
-        d: roundRectPath(q.x, q.y, cell, cell, rad),
-        bbox,
-        fillPaint: paint,
-        ...(legend ? { legendKey: Number(paint.slice(5)) } : {}),
-        ...(weekend(d.wd) ? { fillOpacity: CALENDAR_WEEKEND_OPACITY } : {}),
-      });
+    if (paint !== "step-0" || range || hasShape(look))
+      marks.push(
+        ...levelMarks<PathMark>(
+          {
+            kind: "path",
+            brighten: [`day-${isoDay(d.t)}`],
+            d: roundRectPath(q.x, q.y, cell, cell, rad),
+            bbox,
+            fillPaint: paint,
+            ...(legend ? { legendKey: Number(paint.slice(5)) } : {}),
+            ...(weekend(d.wd) ? { fillOpacity: CALENDAR_WEEKEND_OPACITY } : {}),
+          },
+          look,
+        ),
+      );
     targets.push({
       id: `day-${isoDay(d.t)}`,
       x: r2(q.x + cell / 2),
@@ -871,7 +1020,9 @@ export function calendarScene(given: CategoryContext) {
         {
           label: "Value",
           text: Number.isFinite(d.value) ? fx(d.value) : "-",
-          paint,
+          ...(look?.paletteIndex !== undefined
+            ? { series: look.paletteIndex }
+            : { paint }),
         },
       ],
     });
@@ -895,8 +1046,12 @@ export function calendarScene(given: CategoryContext) {
     const key = `${d.year}-${dt.getUTCMonth()}`;
     if (key === last || dt.getUTCDate() > 7) continue;
     last = key;
-    const x = x0 + d.week * step;
-    const y = top0 + (d.year - firstYear) * blockH + topH / 2;
+    const x = x0 + columnOf(d) * step;
+    // (선으로 나누면 분기 제목이 달 이름 위, 간격만이면 아래 — 참조 `heatmap-separators` · `heatmap-quarters`.)
+    const y =
+      top0 +
+      (d.year - firstYear) * blockH +
+      (split && split !== "gap" ? lineH * 1.5 : lineH / 2);
     if (prev && prev.y === y && x - prev.x < monthW) continue;
     prev = { x, y };
     // 월 보기 = 긴 이름 하나 (reaviz 는 x 축 눈금 1 개 · `month: "long"`). 자리는 해 보기처럼 위 줄 — reaviz 는 아래 축.
@@ -910,10 +1065,56 @@ export function calendarScene(given: CategoryContext) {
       role: "tick",
     });
   }
+  const rules: LineMark[] = [];
+  let titled = -Infinity;
+  for (const q of quarters) {
+    const top = top0 + (q.year - firstYear) * blockH;
+    const { x } = pos({ ...q, wd: 0 });
+    if (q.before > 0 && split !== "gap") {
+      const at = r2(x - (apart * step + gap) / 2);
+      const plot = { x: at, y: r2(top), w: 0, h: r2(topH + 7 * step - gap) };
+      const dashed = split === "dashed";
+      rules.push({
+        kind: "line",
+        x1: at,
+        y1: plot.y,
+        x2: at,
+        y2: r2(plot.y + plot.h),
+        // (끝이 옅은 점선은 격자 색으로는 보이지 않는다.)
+        role: dashed ? "reference" : "grid",
+        ...(dashed
+          ? {
+              dash: QUARTER_DASH,
+              fade: chartEdgeFade({
+                edgeFade: "both",
+                plot,
+                orientation: "horizontal",
+                points: Infinity,
+                span: ctx.metrics.edgeFade,
+                minZone: 0,
+              }),
+            }
+          : {}),
+      });
+    }
+    const text = `Q${(q.id % 4) + 1}`;
+    // 겹치는 것은 앞 분기가 자료 첫머리의 짧은 조각일 때다 — 그 제목을 뺀다.
+    if (q.before > 0 && x < titled) texts.pop();
+    titled = x + approxTextWidth(text, fontSize) + 2;
+    texts.push({
+      kind: "text",
+      x: r2(x),
+      y: r2(top + (split === "gap" ? lineH * 1.5 : lineH / 2)),
+      text,
+      anchor: "start",
+      baseline: "middle",
+      role: split === "solid" ? "legend" : "tick",
+    });
+  }
   for (let yi = 0; yi < nYears; yi++) {
     const blockTop = top0 + yi * blockH;
     // 월요일 시작은 일곱 줄 모두 — 줄이 글자보다 낮으면 한 줄 건너 셋.
-    if (step >= fontSize * 0.55)
+    if (step >= fontSize * 0.55 && weekdays !== "none")
       for (const r of ws === 1 && step >= fontSize
         ? [0, 1, 2, 3, 4, 5, 6]
         : [1, 3, 5])
@@ -921,7 +1122,7 @@ export function calendarScene(given: CategoryContext) {
           kind: "text",
           x: r2(x0 - 6),
           y: r2(blockTop + topH + r * step + cell / 2),
-          text: WEEKDAYS[(r + ws) % 7],
+          text: dayName(r),
           anchor: "end",
           baseline: "middle",
           role: "tick",
@@ -931,7 +1132,7 @@ export function calendarScene(given: CategoryContext) {
       texts.push({
         kind: "text",
         x: r2(outer.x),
-        y: r2(blockTop + topH / 2),
+        y: r2(blockTop + lineH / 2),
         text: String(model.years[firstYear + yi]),
         anchor: "start",
         baseline: "middle",
@@ -939,7 +1140,7 @@ export function calendarScene(given: CategoryContext) {
       });
   }
   return sceneOf(ctx, {
-    marks: [...marks, ...texts, ...(range?.marks ?? [])],
+    marks: [...rules, ...marks, ...texts, ...(range?.marks ?? [])],
     targets,
     legend,
   });

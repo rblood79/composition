@@ -11,6 +11,8 @@ const families: ChartFamilyId[] = [
   ...new Set(Object.values(CHART_FAMILY_OF)),
   "layers",
   "look",
+  "art",
+  "dial",
   "facets",
 ];
 

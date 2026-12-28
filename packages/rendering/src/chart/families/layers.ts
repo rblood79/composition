@@ -3,13 +3,22 @@
  * 범주 family 와 함께 두면 레이어를 쓰지 않는 문서도 이 코드를 받는다. 차트 종류가 아니라서 자기 scene · 표본은 없다.
  */
 import { cartesianLayers } from "./category/cartesianLayers";
-import { cappedLayerItems } from "./category/layerItems";
+import { planFamilyLayers } from "./category/familyLayers";
+import { cappedLayerItems, layerItems } from "./category/layerItems";
+import { planRadialLayers } from "./category/radialLayers";
+import { chartFamilyOf } from "../types";
 import type { ChartFamily } from "./types";
 
 export const layersFamily: ChartFamily = {
   id: "layers",
   cartesianLayers,
-  layerItems: cappedLayerItems,
+  planFamilyLayers,
+  planRadialLayers,
+  // (원본 전체로 그리는 family 는 행 상한이 없다.)
+  layerItems: (props, ...rest) =>
+    /^(?:distribution|matrix)$/.test(chartFamilyOf(props.chartType) ?? "")
+      ? layerItems(props, ...rest)
+      : cappedLayerItems(props, ...rest),
   buildScene: () => {
     throw new Error("CHART_LAYERS_DRAW_NO_TYPE");
   },

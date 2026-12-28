@@ -225,8 +225,10 @@ describe("ADR-327 2-c — DOM host paints the rest neutral", () => {
     // (Radar — oracle = where Recharts draws its own dots with no selection; while selecting, the overlay draws
     //   every vertex at those spots, neutral paths first.)
     draw({ chartType: "radar", showDots: true, isAnimationActive: false });
-    await settled("circle.recharts-dot", 8);
-    const spots = [...host!.querySelectorAll("circle.recharts-dot")]
+    // (An active dot is no dot of the series — as below.)
+    const own = "circle.recharts-dot:not(.recharts-active-dot *)";
+    await settled(own, 8);
+    const spots = [...host!.querySelectorAll(own)]
       .map((el) => [
         Number(el.getAttribute("cx")),
         Number(el.getAttribute("cy")),

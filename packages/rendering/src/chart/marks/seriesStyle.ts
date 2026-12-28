@@ -192,7 +192,7 @@ export function plotLine(
 }
 
 /** 채우기만 남긴다 — 선 색 · 두께와 따로 긋는 선 path (`strokeD` — 면의 위 경계선) 를 뺀다. */
-function withoutStroke(mark: PathMark): PathMark {
+export function withoutStroke(mark: PathMark): PathMark {
   const {
     strokeSeries: _s,
     strokeWidth: _w,
@@ -207,7 +207,7 @@ function withoutStroke(mark: PathMark): PathMark {
  * 선만 남긴다 — 채우기 색 · 불투명도 · gradient 를 뺀다 (gradient 가 남으면 DOM 이 색 없는 gradient 로
  * 채운다). 면은 선을 위 경계에만 긋으므로 (`strokeD`) 그 path 가 이 mark 의 `d` 가 된다.
  */
-function withoutFill(mark: PathMark): PathMark {
+export function withoutFill(mark: PathMark): PathMark {
   const {
     fillSeries: _f,
     fillOpacity: _o,

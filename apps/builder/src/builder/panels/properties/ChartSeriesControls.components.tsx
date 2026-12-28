@@ -6,7 +6,10 @@ import {
   chartSeriesNameOnly,
   chartSeriesRolePainted,
   defaultColorSlots,
+  chartItemLookKeys,
   isChartCategoryIdentity,
+  isChartShapeIdentity,
+  isChartToneToken,
   layerColorClaims,
   releaseChartColor,
   seriesTokenIndex,
@@ -20,7 +23,7 @@ import type { ResolvedField } from "@composition/shared";
 
 import { ArrowDown, ArrowUp } from "lucide-react";
 
-import { memo, useMemo } from "react";
+import { Fragment, memo, useMemo } from "react";
 
 import { PropertyInput } from "../../components/property/PropertyInput";
 
@@ -35,8 +38,17 @@ import "./ChartAuthoringControls.css";
 import { readSeriesConfig } from "./chartPresentationPatch";
 
 import { lastOrderChange, swap } from "./ChartSeriesControls.runtime";
+import {
+  ChartItemLookCells,
+  isStyledItem,
+  patchedItem,
+} from "./ChartItemLookCells";
 import { ChartSeriesConfigFooter } from "./ChartSeriesConfigFooter";
 import type { ChartPaletteChoices } from "./useChartPaletteChoices";
+
+/** 두 칸씩 한 줄 (인스펙터 격자). */
+const pairs = <T,>(items: readonly T[]): T[][] =>
+  items.flatMap((_, i) => (i % 2 === 0 ? [items.slice(i, i + 2)] : []));
 
 /**
  * ADR-210 P2 — 시리즈 표시 설정 (이름 · 팔레트 토큰 · 순서 · 항목 초기화 · 휴면 설정).
@@ -92,7 +104,7 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
       grid: { series: items },
       naturalOrder: natural.map((series) => series.id),
       // 역할 칠 (accent · neutral) 이 기본인 종류는 팔레트 번호가 기본색이 아니다 — 「기본」 에 견본을 두지 않는다.
-      defaultColor: chartSeriesRolePainted(chartProps.chartType)
+      defaultColor: chartSeriesRolePainted(chartProps)
         ? null
         : new Map(
             defaultColorSlots(
@@ -142,10 +154,7 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
     const lastMeaningful = Math.max(
       lastOrderChange(next, naturalOrder),
       next.reduce(
-        (last, entry, index) =>
-          Object.hasOwn(entry, "label") || Object.hasOwn(entry, "colorToken")
-            ? index + 1
-            : last,
+        (last, entry, index) => (isStyledItem(entry) ? index + 1 : last),
         0,
       ),
     );
@@ -159,103 +168,132 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
         const entry = entryOf(series.id);
         const token =
           entry?.colorToken !== undefined &&
-          seriesTokenIndex(entry.colorToken, paletteLength) !== null
+          (isChartToneToken(entry.colorToken) ||
+            seriesTokenIndex(entry.colorToken, paletteLength) !== null)
             ? entry.colorToken
             : "";
         const name = series.label ?? (series.key || t("chart.series"));
         return (
-          <div key={series.id} className="fieldset-row chart-series-row">
-            <PropertyInput
-              label={name}
-              className="chart-series-name"
-              value={entry?.label ?? ""}
-              placeholder={series.key || t("chart.series")}
-              onChange={(value) =>
-                write((entries) =>
-                  entries.map((e, i) =>
-                    i === index ? { ...e, label: value } : e,
-                  ),
-                )
-              }
-            />
-            {!nameOnly && (
-              <PropertySelect
-                label={t("chart.seriesColor")}
-                className="chart-series-color"
-                value={token}
-                options={choices.options}
-                grid
-                gridSections={choices.gridSections}
-                disabledKeys={usedColorTokens(users, series.id, paletteLength)}
-                translateOptions={false}
-                swatches={
-                  choices.swatchesWithDefault[
-                    defaultColor?.get(series.id) ?? -1
-                  ] ?? choices.swatches
+          <Fragment key={series.id}>
+            <div className="fieldset-row chart-series-row">
+              <PropertyInput
+                label={name}
+                className="chart-series-name"
+                value={entry?.label ?? ""}
+                placeholder={series.key || t("chart.series")}
+                onChange={(value) =>
+                  write((entries) =>
+                    entries.map((e, i) =>
+                      i === index ? { ...e, label: value } : e,
+                    ),
+                  )
                 }
-                onChange={(value) => {
-                  // 그 색을 정해 둔 다른 시리즈 · 레이어는 「기본」 으로 — 남는 색을 받는다.
-                  const { seriesConfig: released, ...layers } =
-                    releaseChartColor(
-                      props,
-                      value,
-                      series.id,
-                      visibleIds,
-                      paletteLength,
-                    );
-                  write(
-                    (entries) =>
-                      entries.map((e, i) => {
-                        if (i !== index)
-                          return released?.find((r) => r.key === e.key) ?? e;
-                        const { colorToken: _drop, ...rest } = e;
-                        return value ? { ...rest, colorToken: value } : rest;
-                      }),
-                    layers,
-                  );
-                }}
               />
-            )}
-            <div className="fieldset-actions actions-chart-series">
-              <PropertyRowMenu
-                label={`${name} ${t("chart.rowActions")}`}
-                items={[
-                  ...(nameOnly
-                    ? []
-                    : [
-                        {
-                          id: "up",
-                          label: t("chart.moveUp"),
-                          icon: ArrowUp,
-                          isDisabled: index === 0,
-                        },
-                        {
-                          id: "down",
-                          label: t("chart.moveDown"),
-                          icon: ArrowDown,
-                          isDisabled: index === grid.series.length - 1,
-                        },
-                      ]),
-                  {
-                    id: "reset",
-                    label: t("common.reset"),
-                    icon: ACTION_ICONS.reset,
-                    isDisabled: !entry,
-                  },
-                ]}
-                onAction={(id) => {
-                  if (id === "up")
-                    write((entries) => swap(entries, index, index - 1));
-                  else if (id === "down")
-                    write((entries) => swap(entries, index, index + 1));
-                  else if (id === "reset")
-                    write((entries) =>
-                      entries.map((e, i) => (i === index ? { key: e.key } : e)),
+              {!nameOnly && (
+                <PropertySelect
+                  label={t("chart.seriesColor")}
+                  className="chart-series-color"
+                  value={token}
+                  options={choices.options}
+                  grid
+                  gridSections={choices.gridSections}
+                  disabledKeys={usedColorTokens(
+                    users,
+                    series.id,
+                    paletteLength,
+                  )}
+                  translateOptions={false}
+                  swatches={
+                    choices.swatchesWithDefault[
+                      defaultColor?.get(series.id) ?? -1
+                    ] ?? choices.swatches
+                  }
+                  onChange={(value) => {
+                    // 그 색을 정해 둔 다른 시리즈 · 레이어는 「기본」 으로 — 남는 색을 받는다.
+                    const { seriesConfig: released, ...layers } =
+                      releaseChartColor(
+                        props,
+                        value,
+                        series.id,
+                        visibleIds,
+                        paletteLength,
+                      );
+                    write(
+                      (entries) =>
+                        entries.map((e, i) => {
+                          if (i !== index)
+                            return released?.find((r) => r.key === e.key) ?? e;
+                          const { colorToken: _drop, ...rest } = e;
+                          return value ? { ...rest, colorToken: value } : rest;
+                        }),
+                      layers,
                     );
-                }}
-              />
+                  }}
+                />
+              )}
+              <div className="fieldset-actions actions-chart-series">
+                <PropertyRowMenu
+                  label={`${name} ${t("chart.rowActions")}`}
+                  items={[
+                    ...(nameOnly
+                      ? []
+                      : [
+                          {
+                            id: "up",
+                            label: t("chart.moveUp"),
+                            icon: ArrowUp,
+                            isDisabled: index === 0,
+                          },
+                          {
+                            id: "down",
+                            label: t("chart.moveDown"),
+                            icon: ArrowDown,
+                            isDisabled: index === grid.series.length - 1,
+                          },
+                        ]),
+                    {
+                      id: "reset",
+                      label: t("common.reset"),
+                      icon: ACTION_ICONS.reset,
+                      isDisabled: !entry,
+                    },
+                  ]}
+                  onAction={(id) => {
+                    if (id === "up")
+                      write((entries) => swap(entries, index, index - 1));
+                    else if (id === "down")
+                      write((entries) => swap(entries, index, index + 1));
+                    else if (id === "reset")
+                      write((entries) =>
+                        entries.map((e, i) =>
+                          i === index ? { key: e.key } : e,
+                        ),
+                      );
+                  }}
+                />
+              </div>
             </div>
-          </div>
+            {pairs(
+              chartItemLookKeys(props.chartType).filter(
+                (key) => key !== "colorToken3" || entry?.colorToken2,
+              ),
+            ).map((keys) => (
+              <div key={keys[0]} className="fieldset-row chart-item-row">
+                <ChartItemLookCells
+                  keys={keys}
+                  entry={entry}
+                  choices={choices}
+                  onChange={(patch) =>
+                    write((entries) =>
+                      entries.map((e, i) =>
+                        i === index ? patchedItem(e, patch) : e,
+                      ),
+                    )
+                  }
+                />
+              </div>
+            ))}
+          </Fragment>
         );
       })}
       <ChartSeriesConfigFooter
@@ -263,7 +301,11 @@ export const ChartSeriesControls = memo(function ChartSeriesControls({
         configField={configField}
         config={config}
         // 범주 색 항목은 범주색 Chart 의 것 — 여기 내지 않는다 (저장은 `write` 가 그대로 남긴다).
-        dormant={dormant.filter((entry) => !isChartCategoryIdentity(entry.key))}
+        dormant={dormant.filter(
+          (entry) =>
+            !isChartCategoryIdentity(entry.key) &&
+            !isChartShapeIdentity(entry.key),
+        )}
         nameOf={(entry) => entry.key}
         isRefInstance={isRefInstance}
         onPatch={onPatch}

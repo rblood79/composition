@@ -742,6 +742,20 @@ export function groupOthers(
  * (Skia `seriesToken` · DOM `seriesVar`) 가 이 값을 보고 토큰을 고른다.
  */
 export const CHART_OTHERS_COLOR_INDEX = -1;
+/**
+ * 뜻 있는 색 (`seriesConfig` · 레이어의 `--chart-neutral` · `-positive` · `-negative`) 의 색 번호 — 팔레트 밖의 자리라 다른 색을 밀지
+ * 않고, 두 consumer 가 그 역할 토큰으로 칠한다 (ADR-352 Phase 7-B). 항목마다 번호가 달라 (`nth`) 같은 뜻의 두 항목도 범례 ·
+ * 강조 · 무늬가 섞이지 않는다.
+ */
+const TONES = ["neutral", "positive", "negative"] as const;
+export type ChartToneRole = (typeof TONES)[number];
+export const chartToneColor = (role: ChartToneRole, nth = 0): number =>
+  -2 - TONES.indexOf(role) - TONES.length * nth;
+/** 색 번호가 뜻 있는 색이면 그 역할. */
+export const chartToneOfColor = (index: number): ChartToneRole | undefined =>
+  index < CHART_OTHERS_COLOR_INDEX
+    ? TONES[(-2 - index) % TONES.length]
+    : undefined;
 /** rule 채널에 `others` 가 없을 때의 토큰 — 두 consumer 가 같은 상수를 본다. */
 export const CHART_OTHERS_FALLBACK_TOKEN = "{color.neutral-subdued}";
 

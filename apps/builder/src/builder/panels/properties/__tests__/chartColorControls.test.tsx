@@ -66,6 +66,7 @@ function mountCategories(names: string[], seriesConfig?: unknown) {
       fields={[field("seriesConfig", seriesConfig)]}
       items={itemsOf(names)}
       choices={choicesOf()}
+      lookKeys={[]}
       onPatch={onPatch}
     />,
     { wrapper },
@@ -79,18 +80,19 @@ describe("palette choices", () => {
       () => useChartPaletteChoices(undefined, CHART_CATEGORICAL_COUNT),
       { wrapper },
     );
+    // 팔레트 + 뜻 있는 색 셋 (중립 · 증가 · 감소 — ADR-352 Phase 7-B).
     expect(Object.keys(result.current.swatches)).toHaveLength(
-      CHART_CATEGORICAL_COUNT,
+      CHART_CATEGORICAL_COUNT + 3,
     );
-    expect(result.current.options.at(-1)?.value).toBe(
+    expect(result.current.options.at(-4)?.value).toBe(
       `--chart-series-${CHART_CATEGORICAL_COUNT}`,
     );
   });
   it("1 · every choice has the palette's own color, resolved (no CSS variable)", () => {
     const categorical = choicesOf();
     const mono = choicesOf("mono");
-    expect(Object.keys(categorical.swatches)).toHaveLength(8);
-    expect(Object.keys(mono.swatches)).toHaveLength(8);
+    expect(Object.keys(categorical.swatches)).toHaveLength(8 + 3);
+    expect(Object.keys(mono.swatches)).toHaveLength(8 + 3);
     for (const color of [
       ...Object.values(categorical.swatches),
       ...Object.values(mono.swatches),

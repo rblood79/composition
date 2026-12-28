@@ -159,6 +159,8 @@ export const CHART_ROLE_DEFS: readonly ChartRoleDef[] = [
   }),
   // ADR-352 Phase 2 — 비교 값 (전일 등). 기본 열 이름은 두지 않는다: 이름이 같은 열이 있다고 저절로 그려지면 안 된다.
   role("previousField", "field", "number", true, "Comparison Value"),
+  // ADR-352 Phase 7-B — 값의 표준오차 (`bandSource: confidence`).
+  role("errorField", "field", "number", false, "Standard Error"),
   // ADR-352 Phase 6 — 둘째 좌표 (도착지 · 표식) 와 벡터.
   role("longitudeField", "field", "number", false, "Longitude", {
     defaultField: "longitude",
@@ -202,7 +204,11 @@ const CATEGORY = use("dimension", true);
 const VALUE = use("metric", true);
 const SERIES = use("color", false);
 const VALUES = use("valueFields", true);
-const BANDS = [use("lowerFields", false), use("upperFields", false)];
+const BANDS = [
+  use("lowerFields", false),
+  use("upperFields", false),
+  use("errorField", false, { written: true }),
+];
 
 type FormRoles = Pick<ChartForm, "id" | "roles">;
 type RoleKey = ChartRoleDef["key"];
@@ -510,13 +516,23 @@ export const CHART_FORMS = {
       ["binStartField", "binEndField", "color"],
     ),
   ],
-  box: [samples(group(use("dimension", true, { label: "Groups" }), VALUE))],
+  // (`color` 는 적었을 때만 — `series` 열이 있는 저장본의 그림이 갈라지지 않게, ADR-352 Phase 7-B.)
+  box: [
+    samples(
+      group(
+        use("dimension", true, { label: "Groups" }),
+        VALUE,
+        use("color", false, { written: true }),
+      ),
+    ),
+  ],
   beeswarm: [
     samples(
       group(
         VALUE,
         use("dimension", false, { label: "Groups" }),
         use("labelField", false),
+        use("color", false, { written: true }),
       ),
     ),
   ],
