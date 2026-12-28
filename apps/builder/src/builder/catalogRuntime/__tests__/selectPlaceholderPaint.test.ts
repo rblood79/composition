@@ -78,8 +78,8 @@ async function placeSelect(size = "M", labelPosition = "top") {
 }
 
 /**
- * The Select's value shows its placeholder on the Canvas (the Canvas draws no selection — a
- * selection is the Preview's run state), so it paints in the Select rule's
+ * A Select with nothing chosen shows its placeholder on the Canvas (a chosen option's text —
+ * `selectValueCanvas.test.tsx`), so it paints in the Select rule's
  * `.react-aria-SelectValue[data-placeholder]` state, as the DOM does (S2 Picker — `color: inherit`,
  * `opacity: 1`: the trigger's text color since 71922bd0f). A color
  * the document writes on the value wins, as the DOM's inline color does over the sheet.
@@ -94,10 +94,7 @@ describe("Select placeholder paint", () => {
         const trigger = root.canvasInputs.get(value.parentId)!;
         const expected =
           Number(value.visual.fontSize) * Number(trigger.visual.lineHeight);
-        expect(valueText(value.id).lineHeight).toBeCloseTo(
-          expected,
-          4,
-        );
+        expect(valueText(value.id).lineHeight).toBeCloseTo(expected, 4);
         const target = workspace.itemOfRecord(trigger.id)!.target;
         workspace.execute(
           setFields({
@@ -111,10 +108,7 @@ describe("Select placeholder paint", () => {
         );
         workspace.undo();
         canvas.update();
-        expect(valueText(value.id).lineHeight).toBeCloseTo(
-          expected,
-          4,
-        );
+        expect(valueText(value.id).lineHeight).toBeCloseTo(expected, 4);
         // A value's own typography wins over its inherited trigger metric.
         const valueTarget = workspace.itemOfRecord(value.id)!.target;
         workspace.execute(
@@ -129,10 +123,7 @@ describe("Select placeholder paint", () => {
         );
         workspace.undo();
         canvas.update();
-        expect(valueText(value.id).lineHeight).toBeCloseTo(
-          expected,
-          4,
-        );
+        expect(valueText(value.id).lineHeight).toBeCloseTo(expected, 4);
         canvas.dispose();
       });
 

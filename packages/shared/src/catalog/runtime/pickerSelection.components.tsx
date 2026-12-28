@@ -37,6 +37,9 @@ export function CatalogPickerValueTypography({
           fontSize: "inherit",
           fontWeight: "inherit",
           lineHeight: "inherit",
+          // (…and its color: the trigger's state color — a disabled Select's value is gray, as the
+          //  Canvas's; the Text's own sheet color stayed black, 2026-12-28.)
+          color: "inherit",
         }
       : style,
   );

@@ -2,6 +2,7 @@ import type { CatalogConsumerNode } from "./compositionRoot";
 import { CATALOG_SUBMENU_TRIGGER_TYPES } from "./overlayState";
 import { selectBoxDisabledKeys } from "./selectBoxSelection";
 import { resolveStaticItemKey } from "../slotRoles";
+import { pickerSelectedCount } from "../../i18n/pickerSelectedCount";
 
 type Lookup = (id: string) => CatalogConsumerNode | undefined;
 type TypeOf = (node: CatalogConsumerNode) => string;
@@ -96,6 +97,69 @@ export function catalogComboBoxSelectedOption(
       resolveStaticItemKey(item.props as Record<string, unknown>, item.id) ===
       String(raw),
   );
+}
+
+/**
+ * The text a picker shows for a chosen option: its label part's (through layout wrappers), else its
+ * free Texts', else its `textValue`. The Canvas's reading of what RAC's SelectValue · ComboBox
+ * input write from the option — both pickers read this one.
+ */
+export function catalogPickerOptionText(
+  option: CatalogConsumerNode,
+  get: Lookup,
+): string {
+  const labels: string[] = [];
+  const free: string[] = [];
+  const visit = (node: CatalogConsumerNode) => {
+    for (const id of node.children) {
+      const child = get(id);
+      if (!child) continue;
+      const text = child.derivedProps?.children ?? child.props.children;
+      if (child.props.slot === "label") labels.push(String(text ?? ""));
+      // (Its description · selection mark are not in the trigger — S2 Picker.)
+      else if (child.props.slot) continue;
+      else if (child.children.length > 0) visit(child);
+      else if (child.bindingId === "text" && typeof text === "string")
+        free.push(text);
+    }
+  };
+  visit(option);
+  return (
+    labels.join("") || free.join("") || String(option.props.textValue ?? "")
+  );
+}
+
+/**
+ * A Select's value text on the Canvas (S2 Picker's default value — the DOM's `SelectValue` ·
+ * `CatalogPickerValueContent`): the chosen option's text, from two options up their count. Undefined
+ * = nothing chosen (a key no option has counts for nothing, as RAC's `selectedItems`): the
+ * placeholder stays.
+ *
+ * Why (2026-12-28): the value's record held its `{placeholder}` text only, so a chosen Select kept
+ * its placeholder on the Canvas while the Preview showed the option (ADR-308 「남은 비대칭」).
+ */
+export function catalogSelectValueText(
+  select: CatalogConsumerNode,
+  keys: readonly string[] | "all",
+  get: Lookup,
+  typeOf: TypeOf,
+  locale?: string,
+): string | undefined {
+  if (keys.length === 0) return undefined;
+  const chosen = new Map<string, CatalogConsumerNode>();
+  for (const option of catalogPickerOptions(select, get, typeOf)) {
+    const key = resolveStaticItemKey(
+      option.props as Record<string, unknown>,
+      option.id,
+    );
+    if ((keys === "all" || keys.includes(key)) && !chosen.has(key))
+      chosen.set(key, option);
+  }
+  const [first] = chosen.values();
+  if (!first) return undefined;
+  return chosen.size > 1
+    ? pickerSelectedCount(chosen.size, locale)
+    : catalogPickerOptionText(first, get);
 }
 
 /** 목록 항목의 실제 selection 부품. 선택 동작은 RAC 항목이 소유한다. */

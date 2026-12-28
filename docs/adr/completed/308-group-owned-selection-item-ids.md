@@ -194,7 +194,7 @@ HIGH 위험 R1 → G2 (a), R2 → G2 (b), R3 → G2 (c), R4 → G1 (b), R5 → G
 
 | 3 | `adr308-p3-live` | ListBox 놓기 → 「Selected item」 (단일 — 선택지 칩) Starred → Selection mode Multiple → 「Selected items」 체크 목록에 Starred 유지 · Archive 체크 → Canvas · Publish | PASS — Canvas Starred · Archive 칠, Publish `aria-selected` inbox false · starred true · archive true |
 
-콘솔 오류 0 (세 Phase 모두). 남은 비대칭 (이 ADR 이전부터): Canvas 의 Select trigger 는 선택한 항목 글자가 아니라 늘 placeholder 를 그린다 — SelectValue template 이 `{placeholder}` 에 묶여 있고 선택 글자를 넣는 Canvas 경로가 없다 (HEAD 동일). ToggleButtonGroup 은 Phase 2 live, 나머지 가족은 G2 (a) 단위 시험 (설치 RAC oracle) 으로.
+콘솔 오류 0 (세 Phase 모두). 남은 비대칭 (이 ADR 이전부터): Canvas 의 Select trigger 는 선택한 항목 글자가 아니라 늘 placeholder 를 그린다 — SelectValue template 이 `{placeholder}` 에 묶여 있고 선택 글자를 넣는 Canvas 경로가 없다 (HEAD 동일). **2026-12-28 해소** — `catalogSelectValueText` (`runtime/pickerSelection.ts`). ToggleButtonGroup 은 Phase 2 live, 나머지 가족은 G2 (a) 단위 시험 (설치 RAC oracle) 으로.
 
 ## Consequences
 

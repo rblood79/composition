@@ -209,7 +209,8 @@ import {
   catalogHasExplicitVisual,
 } from "./libraryVisual";
 import { catalogPickerMenuWidth } from "./pickerMenuWidth";
-import { PICKER_POPOVER_TYPES } from "./pickerSelection";
+import { LISTBOX_PICKER_TYPES, PICKER_POPOVER_TYPES } from "./pickerSelection";
+import { catalogGroupSelectionProps } from "./groupSelection";
 import {
   catalogCascaderItemDependents,
   catalogCascaderList,
@@ -11241,15 +11242,20 @@ export class CatalogCompositionRoot {
   }
   /**
    * ADR-326 §4.7: a bound Cascader's start value decides which rows its sample keeps (the start
-   * path — `cascaderKeepKeys`): a write of it reads the rows again (a structure).
+   * path — `cascaderKeepKeys`): a write of it reads the rows again (a structure). A bound Select's ·
+   * ComboBox's selection is the same (its trigger shows the chosen row).
    */
   private writesCascaderStart(op: { id: string; key: string }): boolean {
-    if (op.key !== "value" && op.key !== "defaultValue") return false;
     const node = this.runtime.graph.getEntry(op.id);
     if (node?.kind !== "node" || !node.binding) return false;
-    return (
-      this.runtime.graph.getDefinition(node.definitionId)?.name === "Cascader"
-    );
+    const type = definitionTypeName(this.runtime.graph, node.definitionId);
+    const names =
+      type === "Cascader"
+        ? ["value", "defaultValue"]
+        : LISTBOX_PICKER_TYPES.has(type)
+          ? catalogGroupSelectionProps(type)
+          : undefined;
+    return !!names?.includes(op.key);
   }
   /**
    * ADR-326 후속 — whether a step's write of a bound Cascader's start value changes which rows it

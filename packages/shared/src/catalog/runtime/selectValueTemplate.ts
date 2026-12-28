@@ -16,7 +16,7 @@ type Lookup = (id: string) => CatalogConsumerNode | undefined;
 type TypeOf = (node: CatalogConsumerNode) => string;
 
 /** The Select a SelectValue shows the value of (its trigger Button's owner). */
-function catalogSelectOfValue(
+export function catalogSelectOfValue(
   selectValue: CatalogConsumerNode,
   get: Lookup,
   typeOf: TypeOf,

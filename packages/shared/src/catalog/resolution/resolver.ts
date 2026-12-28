@@ -205,6 +205,7 @@ import {
 } from "../runtime/tableCellMerge";
 import { catalogRowSource, catalogRowListMeta } from "../runtime/dataBinding";
 import { cascaderStartKeys } from "../runtime/cascader";
+import { LISTBOX_PICKER_TYPES } from "../runtime/pickerSelection";
 import {
   CATALOG_ROW_STRIPED_PROP,
   CATALOG_ROW_STRIPE_RUNS_PROP,
@@ -524,10 +525,10 @@ export type CatalogRowSource = ((
     instancePath: readonly string[],
   ) => Readonly<Record<string, unknown>>;
   /**
-   * ADR-326 후속 — whether the Builder's height sample cut a bound Cascader's level rows at one
-   * place (`at` — the level's resolved identity), told each time the level is read: its start keys
-   * keep rows the sample would drop, so while one place is cut another start value is a structure
-   * write (`writesCascaderRows`). Absent = not told.
+   * ADR-326 후속 — whether the Builder's height sample cut a bound Cascader's level rows (a bound
+   * Select's · ComboBox's list, 2026-12-28) at one place (`at` — the level's resolved identity),
+   * told each time the level is read: its start keys keep rows the sample would drop, so while one
+   * place is cut another start value is a structure write (`writesCascaderRows`). Absent = not told.
    */
   readonly cascaderCut?: (cascaderId: string, at: string, cut: boolean) => void;
 };
@@ -2029,7 +2030,8 @@ export function resolveCatalogNode(
     const meta = rowSet as CatalogBoundRows;
     return Object.assign(rowSet.slice(0, sampleLimit), {
       total: rowCountOf(rowSet),
-      delivered: rowSet.length,
+      // (A picker's list samples what its position sampled — the count the source delivered stays.)
+      delivered: rowsShownOf(rowSet),
       ...(meta.totals ? { totals: meta.totals } : {}),
       ...(meta.loadingState !== undefined
         ? { loadingState: meta.loadingState }
@@ -2308,8 +2310,15 @@ export function resolveCatalogNode(
    * ADR-326 §4.7 — the keys a bound Cascader's sample keeps (start path preservation): its start
    * keys, then the ancestors its level tables name — deepest level first, each kept row's 「parent
    * level」 value — so the Builder's table answers the start value as the whole hierarchy does.
+   * A bound Select · ComboBox keeps its chosen rows the same way (its keys only — a flat list): its
+   * trigger shows the chosen row's text, wherever the row stands (2026-12-28).
    */
   const cascaderKeeps = new Map<string, ReadonlySet<string>>();
+  /** A field's start keys as `value` · `defaultValue` (a ComboBox names them `selectedKey`). */
+  const cascaderStartProps = (field: NodeEntry, props: Props): Props =>
+    ruleDefinitionOf(field.definitionId).name === "ComboBox"
+      ? { value: props.selectedKey, defaultValue: props.defaultSelectedKey }
+      : { value: props.value, defaultValue: props.defaultValue };
   const cascaderKeepKeys = (
     cascader: NodeEntry,
     props: Props,
@@ -2319,10 +2328,10 @@ export function resolveCatalogNode(
     const keys = new Set(
       cascaderStartKeys(
         rows?.stateProps?.(
-          { value: props.value, defaultValue: props.defaultValue },
+          cascaderStartProps(cascader, props),
           cascader.id,
           instancePath,
-        ) ?? props,
+        ) ?? cascaderStartProps(cascader, props),
       ),
     );
     cascaderKeeps.set(cascader.id, keys);
@@ -2364,6 +2373,36 @@ export function resolveCatalogNode(
       if (cascaderKeeps.has(owner)) return owner;
     return undefined;
   };
+  /**
+   * A field's rows as the height sample shows them, its start keys' rows staying past it in their
+   * place. Cut or not, the root is told, per place (`at`) — `CatalogRowSource.cascaderCut`.
+   */
+  const keptSample = (
+    own: readonly CatalogBoundRow[],
+    sampled: readonly CatalogBoundRow[],
+    owner: string | undefined,
+    at: string,
+  ): readonly CatalogBoundRow[] => {
+    if (owner === undefined) return sampled;
+    rows?.cascaderCut?.(owner, at, sampled.length < own.length);
+    const keep = cascaderKeeps.get(owner);
+    if (!keep?.size || sampled.length === own.length) return sampled;
+    const shown = new Set(sampled);
+    const kept = own.filter(
+      (row) => shown.has(row) || keep.has(row.itemKey ?? row.key),
+    );
+    return kept.length === sampled.length
+      ? sampled
+      : Object.assign(kept, catalogRowListMeta(sampled as CatalogBoundRows));
+  };
+  /**
+   * The bound picker a `ListBox` position is the list of. (The list stands at a position of the
+   * picker's template and is an instance itself: its root samples the rows again, under that
+   * position's path.)
+   */
+  const pickerOfList = (
+    instancePath: readonly (NodeId | TemplateId)[],
+  ): string | undefined => instancePath.findLast((id) => cascaderKeeps.has(id));
   const carouselPageRuns = new Set<string>();
   /** A page indicator's row marks the current page: its state flags and, when unwritten, its accent fill. */
   const applyCarouselPage = (
@@ -2447,22 +2486,12 @@ export function resolveCatalogNode(
       //  root is told, per place and parent row — one parent's rows uncut does not clear another's
       //  cut: another start value keeps other rows while a place is cut —
       //  `CatalogRowSource.cascaderCut`.)
-      const owner = level ? cascaderAbove(entry) : undefined;
-      if (owner !== undefined)
-        rows?.cascaderCut?.(
-          owner,
-          `${at}\u0000${outerRow ? (outerRow.itemKey ?? outerRow.key) : ""}`,
-          sampled.length < own.length,
-        );
-      const keep = owner === undefined ? undefined : cascaderKeeps.get(owner);
-      if (!keep?.size || sampled.length === own.length) return sampled;
-      const shown = new Set(sampled);
-      const kept = own.filter(
-        (row) => shown.has(row) || keep.has(row.itemKey ?? row.key),
+      return keptSample(
+        own,
+        sampled,
+        level ? cascaderAbove(entry) : undefined,
+        `${at}\u0000${outerRow ? (outerRow.itemKey ?? outerRow.key) : ""}`,
       );
-      return kept.length === sampled.length
-        ? sampled
-        : Object.assign(kept, catalogRowListMeta(sampled as CatalogBoundRows));
     }
     // (A Select's value shape repeats per item of its Select — before the rows passed down to it.)
     const valueRows = selectValueRows(id, instancePath);
@@ -4841,9 +4870,12 @@ export function resolveCatalogNode(
     // (A bound Table's state — the Preview's: its rows are read filtered · sorted, once its header
     //  says which field each Column shows — below, `tableRowSlices`. A view sorted by a variable
     //  keeps that sort: the state's steps aside.)
-    // (ADR-326 §4.7 — a Cascader's sample keeps its start keys' rows and their ancestors'.)
+    // (ADR-326 §4.7 — a Cascader's sample keeps its start keys' rows and their ancestors'; a
+    //  Select's · ComboBox's its chosen rows.)
     const cascaderKeep =
-      nodeBinding && rows && ownedType === "Cascader"
+      nodeBinding &&
+      rows &&
+      (ownedType === "Cascader" || LISTBOX_PICKER_TYPES.has(ownedType))
         ? cascaderKeepKeys(node, props, instancePath)
         : undefined;
     let rowSet: readonly CatalogBoundRow[] | undefined;
@@ -5849,7 +5881,8 @@ export function resolveCatalogNode(
       "rowSet" in nestedOwnRowing &&
       ownBinding?.key === undefined &&
       "kind" in template &&
-      lookupDefinition(template.definitionId).name === "Cascader"
+      (lookupDefinition(template.definitionId).name === "Cascader" ||
+        LISTBOX_PICKER_TYPES.has(ruleDefinitionOf(template.definitionId).name))
     ) {
       const keep = cascaderKeepKeys(template, props, instancePath);
       const kept = keep.length
@@ -6160,7 +6193,17 @@ export function resolveCatalogNode(
       availableRows &&
       SAMPLED_ROW_OWNERS.has(templateTypeName(templateId)) &&
       catalogGrowsWithRows(visual, sizing)
-        ? sampledRows(availableRows, `${instancePath.join("/")}::${templateId}`)
+        ? keptSample(
+            availableRows,
+            sampledRows(
+              availableRows,
+              `${instancePath.join("/")}::${templateId}`,
+            ),
+            templateTypeName(templateId) === "ListBox"
+              ? pickerOfList(instancePath)
+              : undefined,
+            `${instancePath.join("/")}::${templateId}`,
+          )
         : availableRows;
     // A Cascader's Popover owns fixed status rows. Only the list and its nested
     // items consume data rows, so the Popover must pass the rows on to the list.

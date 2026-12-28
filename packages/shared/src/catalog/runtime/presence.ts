@@ -126,8 +126,10 @@ import {
   catalogPickerOfOption,
   catalogPickerOptions,
   catalogComboBoxSelectedOption,
+  catalogPickerOptionText,
   catalogPickerSelectionItem,
   catalogPickerSelectionHidden,
+  catalogSelectValueText,
 } from "./pickerSelection";
 import {
   OVERLAY_OPEN_OWNERS,
@@ -249,6 +251,7 @@ import {
 import { racFieldHourCycle } from "../document/dateSegments";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import {
+  catalogSelectOfValue,
   catalogSelectValues,
   catalogValueTemplateHidden,
   catalogValueTemplateNodes,
@@ -5031,14 +5034,7 @@ function ownDerivedPropsBase(
       text = String(
         valueField.props.inputValue ??
           valueField.props.defaultInputValue ??
-          (selected
-            ? childrenOf(selected, get)
-                .filter((child) => child.props.slot === "label")
-                .map((child) => String(child.props.children ?? ""))
-                .join("") ||
-              selected.props.textValue ||
-              ""
-            : ""),
+          (selected ? catalogPickerOptionText(selected, get) : ""),
       );
     }
     if (valueField.props.type === "password")
@@ -5350,6 +5346,18 @@ function ownDerivedPropsBase(
     const formatted = picker && ownDerivedProps(picker, get, typeOf, locale);
     if (typeof formatted?._formatted === "string")
       return { children: formatted._formatted };
+    // (Any other Select: what is chosen — not while its value shape stands in for its text.)
+    const select = catalogSelectOfValue(node, get, typeOf);
+    if (select && !catalogValueTemplateShown(node, get, typeOf)) {
+      const text = catalogSelectValueText(
+        select,
+        catalogGroupSelection(select, get, typeOf),
+        get,
+        typeOf,
+        locale,
+      );
+      if (text !== undefined) return { children: text };
+    }
   }
   if (partType === "CalendarHeading" || partType === "CalendarGrid") {
     const calendar = catalogCalendarOf(node, get, typeOf);
@@ -5495,16 +5503,21 @@ export function catalogDerivedPropsDependents(
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
 ): CatalogConsumerNode[] {
-  // Editing a selected option or its label also changes the ComboBox input text.
-  const comboInputs: CatalogConsumerNode[] = [];
+  // Editing a selected option or its label also changes the picker's shown text (a ComboBox's input ·
+  //  a Select's value).
+  const pickerTexts: CatalogConsumerNode[] = [];
   if (["ListBoxItem", "Text"].includes(typeOf(owner))) {
     for (
       let parent = get(owner.parentId);
       parent;
       parent = get(parent.parentId)
     ) {
+      if (typeOf(parent) === "Select") {
+        pickerTexts.push(...catalogSelectValues(parent, get, typeOf));
+        break;
+      }
       if (typeOf(parent) === "ComboBox") {
-        comboInputs.push(
+        pickerTexts.push(
           ...fieldSubparts(parent, get, typeOf).filter(
             (child) => typeOf(child) === "Input",
           ),
@@ -5539,7 +5552,7 @@ export function catalogDerivedPropsDependents(
           ? scheduleHeaderOwnerOf(owner, get, typeOf)
           : undefined;
   const items = [
-    ...comboInputs,
+    ...pickerTexts,
     ...(gantt && typeOf(gantt) === "Gantt"
       ? scheduleHeaderTextParts(gantt, get, typeOf)
       : []),
@@ -5622,7 +5635,7 @@ export function catalogDerivedPropsDependents(
     ...(typeOf(owner) === "Select" || typeOf(owner) === "ComboBox"
       ? catalogPickerOptions(owner, get, typeOf)
       : []),
-    // (S2 체크리스트 §9.3: its SelectValue shows its value shape while something is selected.)
+    // (Its SelectValue shows what is chosen — its text, or its value shape: S2 체크리스트 §9.3.)
     ...(typeOf(owner) === "Select"
       ? catalogSelectValues(owner, get, typeOf)
       : []),
