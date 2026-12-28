@@ -200,8 +200,8 @@ describe("ADR-248 Phase 4e-6-31 text behavior", () => {
       textOverflow: "ellipsis",
       overflow: "hidden",
     });
-    // The container itself carries no text style inline.
-    expect(domOf(frameId).overflowWrap).toBe("");
+    // (The container carries it too — for the components in it whose rule draws their words.)
+    expect(domOf(frameId).overflowWrap).toBe("break-word");
     canvas.dispose();
     await act(async () => reactRoot.unmount());
   });

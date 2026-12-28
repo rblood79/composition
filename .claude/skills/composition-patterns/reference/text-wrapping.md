@@ -85,7 +85,7 @@ NodeEntry.visual (whiteSpace / wordBreak / overflowWrap / textOverflow …)
   → nodeRendererText.ts 렌더
 ```
 
-- rule-backed 노드 (`ruleNodeData`) 에 위 텍스트 키를 쓰면 `CATALOG_CANVAS_VISUAL_UNSUPPORTED` 로 throw — rule 실행기가 아직 칠하지 않는 키를 조용히 버리지 않는다 (`canvasBinding.ts` `RULE_UNPAINTED_TEXT_KEYS`).
+- rule 이 글자를 그리는 노드 (`ruleNodeData`) 도 글자 키를 받는다 (2026-12-29): 글꼴은 `ruleShapeContext`, 나머지는 `ruleShapes.ts` `applyRuleTypography`, DOM 은 `domBinding.runtime.ts` `typographyCss` (글꼴은 `--font-sans` 도 같이 쓴다 — 생성 시트의 `font-family: var(--font-sans)` 가 상속을 끊는다).
 - Tag / Badge / Cell / Column 기본 nowrap 은 `ruleShapes.ts` `catalogRuleShapes` 가 text shape 에 넣는다.
 
 ## CSS 상속 · 재계산 연동

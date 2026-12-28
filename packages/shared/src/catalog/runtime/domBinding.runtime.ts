@@ -197,8 +197,6 @@ import {
 import {
   CATALOG_NOWRAP_TEXT_BINDINGS,
   CATALOG_ROW_SEPARATOR,
-  CATALOG_INHERITED_TEXT_KEYS,
-  CATALOG_TEXT_STYLE_CONTAINERS,
   type CatalogCompositionRoot,
   type CatalogConsumerNode,
 } from "./compositionRoot";
@@ -2446,30 +2444,15 @@ const TYPOGRAPHY_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * ADR-257 Phase 3 — a Table cell's text box (the rule's S2 `align` · `overflowMode` blocks): the
- * Canvas paints these on a cell · column text leaf (`canvasBinding` `text`), so its DOM element
- * takes them inline too. A Badge's (ADR-257 후속 — S2 `overflowMode`) the same way: its rule
- * painter draws its text with them.
+ * A typography key as inline CSS — on any element: its own text and what inherits from it. The
+ * generated sheets give each component `font-family: var(--font-sans)`, which stops a plain inherited
+ * family: an authored one is that variable too, so a Link in a Nav takes the Nav's, as on the Canvas
+ * (`inheritedText`).
  */
-const RULE_TEXT_BOX_BINDINGS: ReadonlySet<string> = new Set([
-  "cell",
-  "column",
-  "badge",
-]);
-
-const RULE_TEXT_BOX_CSS: Readonly<
-  Record<string, (value: unknown) => CSSProperties>
-> = {
-  textAlign: (value) => ({
-    textAlign: String(value) as CSSProperties["textAlign"],
-  }),
-  whiteSpace: (value) => ({
-    whiteSpace: String(value) as CSSProperties["whiteSpace"],
-  }),
-  textOverflow: (value) => ({ textOverflow: String(value) }),
-  overflowWrap: (value) => ({
-    overflowWrap: String(value) as CSSProperties["overflowWrap"],
-  }),
+const typographyCss = (key: string, value: unknown): CSSProperties => {
+  if (key !== "fontFamily") return { [key]: value };
+  const family = catalogCssFontFamily(String(value));
+  return { fontFamily: family, "--font-sans": family } as CSSProperties;
 };
 
 const AUTHORED_CSS: Readonly<
@@ -4503,9 +4486,6 @@ export function authoredStyle(
     ? root.runtime.graph.library.rules.get(node.ruleId)
     : undefined;
   const noSheet = !!rule && !rule.structure;
-  const carriesText = CATALOG_TEXT_STYLE_CONTAINERS.has(
-    catalogTypeName(root, node),
-  );
   const localeLineHeight = Number(node.visual.lineHeight);
   if (
     rule?.localeTypography &&
@@ -4525,36 +4505,30 @@ export function authoredStyle(
       !/^none\b/.test(String(value))
     )
       continue;
-    const textCss =
-      TYPOGRAPHY_KEYS.has(key) &&
-      carriesText &&
-      CATALOG_INHERITED_TEXT_KEYS.some((inherited) => inherited === key)
-        ? (value: unknown) =>
-            ({
-              [key]:
-                key === "fontFamily"
-                  ? catalogCssFontFamily(String(value))
-                  : value,
-            }) as CSSProperties
-        : undefined;
-    const css =
-      AUTHORED_CSS[key] ??
-      textCss ??
-      // (A TextArea's Input: its part rule's `pre-wrap` and word breaking — the `<textarea>`'s.)
-      (node.bindingId === "input" &&
-      (key === "whiteSpace" || key === "overflowWrap")
-        ? RULE_TEXT_BOX_CSS[key]
-        : undefined) ??
-      (RULE_TEXT_BOX_BINDINGS.has(node.bindingId ?? "")
-        ? RULE_TEXT_BOX_CSS[key]
-        : undefined);
+    if (TYPOGRAPHY_KEYS.has(key)) {
+      Object.assign(style, typographyCss(key, value));
+      continue;
+    }
+    const css = AUTHORED_CSS[key];
     if (!css) {
-      // Typography on a rule executor is not painted by the Canvas yet: fail on both sides.
-      if (noSheet && !TYPOGRAPHY_KEYS.has(key)) continue; // paint-only catalog value
+      if (noSheet) continue; // paint-only catalog value
       throw new Error(`CATALOG_DOM_VISUAL_UNSUPPORTED:${node.id}:${key}`);
     }
     Object.assign(style, css(value));
   }
+  // A frame does not carry its decoration (`renderNode` — a Text in it writes its own): the outermost
+  // component in it takes the line, and its parts draw it as CSS propagates it — the Canvas's
+  // `inheritedText`.
+  const line = node.inheritedText?.textDecoration;
+  const holder = root.domInputs.get(node.parentId);
+  if (
+    line !== undefined &&
+    style.textDecoration === undefined &&
+    node.bindingId !== "input" &&
+    holder &&
+    bindings[holder.bindingId ?? "composite"]
+  )
+    style.textDecoration = String(line);
   // A side width with no box width (a Cell's divider · a pinned column's edge — ADR-315 Phase 4):
   // the other sides draw nothing, as on the Canvas. Under the inline `border-style` CSS would
   // draw them at `medium` (live 2026-11-20: a pinned cell stood in a 3px frame).
@@ -6063,6 +6037,20 @@ export function renderNode(
     for (const key of ["fontSize", "fontWeight", "lineHeight"] as const)
       if (authored[key] !== undefined) bound[key] = Number(authored[key]);
   }
+  // (So is a container's typography: a Text writes what it inherits itself, a component whose rule draws
+  //  its words — a Badge · a Link in the frame — reads it from the element, 2026-12-29. Not its
+  //  decoration: a Text's `none` could not remove an ancestor's line — the component in it takes it,
+  //  `authoredStyle`.)
+  if (bound)
+    for (const [key, value] of Object.entries(
+      catalogAuthoredVisual(root, node),
+    ))
+      if (
+        TYPOGRAPHY_KEYS.has(key) &&
+        key !== "textDecoration" &&
+        bound[key as keyof typeof bound] === undefined
+      )
+        Object.assign(bound, typographyCss(key, value));
   // ADR-295 Phase 2: a font size the resolver read from a typography token goes out as the token's
   //   variable, so the touch set reaches it as it reaches the generated sheets (a literal stays px). An
   //   Icon's font size is its glyph size, not a text step (S2 icon sizes — Phase 3).
@@ -6653,12 +6641,7 @@ export function catalogDomStateStyles(
       const declared = css
         ? css(value)
         : TYPOGRAPHY_KEYS.has(key)
-          ? {
-              [key]:
-                key === "fontFamily"
-                  ? catalogCssFontFamily(String(value))
-                  : value,
-            }
+          ? typographyCss(key, value)
           : key === "aspectRatio"
             ? { aspectRatio: String(value) }
             : key === "iconSize"

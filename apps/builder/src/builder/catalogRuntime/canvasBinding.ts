@@ -107,10 +107,7 @@ import type {
   CatalogTagShowAll,
 } from "./compositionRoot";
 import { catalogTextRunStyles } from "../../../../../packages/shared/src/catalog/runtime/textRunStyles";
-import {
-  CATALOG_INHERITED_TEXT_KEYS,
-  CATALOG_TEXT_STYLE_CONTAINERS,
-} from "./compositionRoot";
+import {} from "./compositionRoot";
 import {
   catalogCalendarGridPaintProps,
   catalogDateInputPaintProps,
@@ -1054,58 +1051,6 @@ export const CATALOG_CANVAS_BINDING_IDS: ReadonlySet<string> = new Set(
 );
 
 /** Canvas node data for a rule-backed node (`ruleShapes.ts`). */
-/** Typography keys a rule executor does not paint yet: explicit failure, never a silent drop. */
-const RULE_UNPAINTED_TEXT_KEYS = [
-  "fontFamily",
-  "fontStyle",
-  "letterSpacing",
-  "textAlign",
-  "textTransform",
-  "textDecoration",
-  "whiteSpace",
-  "wordBreak",
-  "overflowWrap",
-  "textOverflow",
-];
-/**
- * ADR-257 Phase 3 — text keys a rule node carries without painting text itself: a Table cell that
- * holds child nodes (or none) passes its S2 `align` · `overflowMode` values to the text inside
- * (`CATALOG_INHERITED_TEXT_KEYS` — the DOM cell's inherited CSS); its own text leaf paints them
- * (`text`).
- */
-const TABLE_CELL_CARRIED_TEXT = new Set([
-  "textAlign",
-  "whiteSpace",
-  "textOverflow",
-]);
-const RULE_CARRIED_TEXT_KEYS: Readonly<Record<string, ReadonlySet<string>>> = {
-  // (A TextArea's Input: its `pre-wrap` and its word breaking — the part rule's.)
-  Input: new Set(["whiteSpace", "overflowWrap"]),
-  // (S2 체크리스트 §4.1: a TokenInput's `pre-wrap` keeps its `\n` lines, a Token's `nowrap` its run —
-  //  the measure and the paragraph read them, as the DOM. Its `anywhere` breaks a long word.)
-  TokenInput: new Set(["whiteSpace", "overflowWrap"]),
-  Token: new Set(["whiteSpace"]),
-  ProgressBarValue: new Set(["whiteSpace"]),
-  MeterValue: new Set(["whiteSpace"]),
-  Cell: TABLE_CELL_CARRIED_TEXT,
-  Column: TABLE_CELL_CARRIED_TEXT,
-  // ADR-257 후속 — S2 Badge `overflowMode`: the rule painter reads them (`catalogRuleNodeData`).
-  Badge: new Set(["whiteSpace", "textOverflow"]),
-};
-/**
- * A rule whose variant states its own family (Code · Kbd — the code font): its painter draws that family
- * (`buildCatalogShapes` reads the variant's, `ruleShapes.ts` the record's), and the record carries it (the
- * definition's `visual.fontFamily`, as its weight) for the measure and the font load.
- */
-function ruleVariantFamily(type: string): boolean {
-  const rule = activeComponentRulesTable()[type];
-  return (
-    !!rule &&
-    Object.values(rule.variants).some(
-      (variant) => typeof variant?.fontFamily === "string",
-    )
-  );
-}
 /**
  * Part type → the owner rule primitive it paints in its own box (2026-10-04; the part relation
  * itself is `OWNER_DRAWN_PART_OWNERS`): a toggle's `*Indicator` runs the toggle's replace
@@ -1488,17 +1433,6 @@ function ruleNodeData(
   node: CatalogConsumerNode,
   rect: Rect,
 ): SkiaNodeData {
-  for (const key of RULE_UNPAINTED_TEXT_KEYS)
-    if (
-      node.visual[key] !== undefined &&
-      !(
-        CATALOG_TEXT_STYLE_CONTAINERS.has(root.typeOf(node)) &&
-        CATALOG_INHERITED_TEXT_KEYS.some((inherited) => inherited === key)
-      ) &&
-      !RULE_CARRIED_TEXT_KEYS[root.typeOf(node)]?.has(key) &&
-      !(key === "fontFamily" && ruleVariantFamily(root.typeOf(node)))
-    )
-      throw new Error(`CATALOG_CANVAS_VISUAL_UNSUPPORTED:${node.id}:${key}`);
   const input = fieldBoxShapeInput(root, node, rect);
   const data = withRuleTextRuns(
     catalogRuleNodeData(input),

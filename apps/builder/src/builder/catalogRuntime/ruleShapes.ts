@@ -115,11 +115,14 @@ import {
   colorIntToFloat32,
   cssColorToAlpha,
   cssColorToHex,
+  parseTextDecoration,
 } from "../workspace/canvas/styleConversion/styleConverter";
 import {
   catalogBoxModel,
   catalogTextTypography,
 } from "../../../../../packages/shared/src/catalog/runtime/boxModel";
+import { applyTextTransform } from "../../../../../packages/shared/src/catalog/runtime/textTransform";
+import { catalogOverflowClips } from "./canvasOverflow";
 import { catalogTreeCellGlyph } from "../../../../../packages/shared/src/catalog/runtime/tableTreeCell";
 import { catalogBorderSideWidths } from "../../../../../packages/shared/src/catalog/runtime/authoredStyle";
 import {
@@ -223,15 +226,17 @@ function ruleShapeContext(input: CatalogRuleShapeInput) {
   const painted = catalogRulePaint(input, input.rect);
   const { style, variant, size, paint, theme } = painted;
   // Text drawn from a rule inherits the document font like any DOM box: the node's, its ancestors',
-  // the locale's or the theme's. A variant's own family (Code · Kbd) stays.
+  // the locale's or the theme's. A variant's own family (Code · Kbd) stays under an authored one.
   const family = catalogTextTypography(input.node).fontFamily;
   const authored = painted.props.style as Record<string, unknown> | undefined;
-  const props =
+  const inherits =
     family !== undefined &&
-    variant?.fontFamily === undefined &&
-    authored?.fontFamily === undefined
-      ? { ...painted.props, style: { ...authored, fontFamily: family } }
-      : painted.props;
+    (variant?.fontFamily === undefined ||
+      input.authoredVisual.fontFamily !== undefined) &&
+    authored?.fontFamily === undefined;
+  const props = inherits
+    ? { ...painted.props, style: { ...authored, fontFamily: family } }
+    : painted.props;
   // ADR-295 Phase 3c-2b: a toggle's indicator carries size-map tokens · the Switch track's font ratio
   //   — the primitive draws the px under the installed maps (`catalogToggleIndicatorMetrics`).
   const indicator =
@@ -246,6 +251,8 @@ function ruleShapeContext(input: CatalogRuleShapeInput) {
     style: {
       ...resolveSize(size as Record<string, unknown>, theme),
       ...style,
+      // (A primitive reads the family here or in `props.style` — an Avatar's initials, a Chart's words.)
+      ...(inherits ? { fontFamily: family } : {}),
       indicatorColor: catalogToggleContentColor(input),
     } as Record<string, unknown>,
     theme,
@@ -681,6 +688,8 @@ export function catalogStepChromeShapes(
       y: visual.y + radius,
       maxWidth: visual.width,
       text: String(derived._stepNumber ?? ""),
+      fontFamily:
+        catalogTextTypography(input.node).fontFamily ?? DEFAULT_SANS_STACK,
       fontSize: STEP_GLYPH_SIZE[size],
       fontWeight: STEP_GLYPH_WEIGHT,
       fill: color(colors.glyph),
@@ -1120,7 +1129,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     shellProps,
     sizeSpec,
     // The node's own decoration (authored) over the rule's; a crumb's Link rests without it.
-    catalogTextDecoration(props, visual, rule.textDecoration),
+    catalogTextDecoration(props, input.node.visual, rule.textDecoration),
     type,
   );
   if (type === "Image") imageShape(base, props, rect);
@@ -1152,6 +1161,71 @@ function ellipsize(data: SkiaNodeData): void {
     data.text.clipText = true;
   }
   for (const child of data.children ?? []) ellipsize(child);
+}
+
+/**
+ * A rule node's typography on the words its rule draws — its own, else the nearest ancestor's, as CSS
+ * inherits it (the layout measured the words with the same — `catalogTextTypography`). The family is
+ * in the shapes already (`ruleShapeContext`). What a shape states for a part of its own (an empty date
+ * segment's italic) stays.
+ */
+function applyRuleTypography(
+  data: SkiaNodeData,
+  input: CatalogRuleShapeInput,
+): void {
+  const { node } = input;
+  // (A native `<input>` inherits none of these: the UA sheet resets them.)
+  const type = catalogTextTypography(
+    input.type === "Input" ? { visual: node.visual } : node,
+  );
+  const display = catalogBoxModel(node).display;
+  // (Text in a flex box is an item of its own size — the box's `justify-content` places it, and
+  //  `text-align` · `text-overflow` move nothing.)
+  const flex = /flex|grid/.test(display);
+  const { textAlign, textTransform, overflowWrap, wordBreak } = type;
+  // (A Link's own decoration is its rule's state — `catalogTextDecoration`.)
+  const decoration =
+    input.type === "Link" && node.visual.textDecoration !== undefined
+      ? 0
+      : parseTextDecoration(type.textDecoration);
+  const slant = { italic: 1, oblique: 2 }[type.fontStyle ?? ""];
+  const ellipsis =
+    !flex &&
+    type.textOverflow === "ellipsis" &&
+    (type.whiteSpace === "nowrap" || type.whiteSpace === "pre") &&
+    catalogOverflowClips(node.visual.overflow);
+  // (A primitive that draws the whole component places its own words — a Chart's labels, a calendar's
+  //  days; a table cell's are `alignTableText`'s.)
+  const primitives = getPrimitiveBinding(input.type)?.skiaPrimitive ?? [];
+  const aligns =
+    !flex &&
+    input.type !== "Cell" &&
+    input.type !== "Column" &&
+    ![primitives].flat().some((key) => getSkiaPrimitiveMode(key) === "replace");
+  eachText(data, (text) => {
+    text.content = applyTextTransform(text.content, textTransform);
+    if (slant) text.fontStyle ??= slant;
+    if (type.letterSpacing !== undefined)
+      text.letterSpacing ??= type.letterSpacing;
+    if (decoration) text.decoration ??= decoration;
+    if (aligns && node.visual.textAlign !== undefined)
+      text.align =
+        textAlign === "center"
+          ? "center"
+          : textAlign === "right" || textAlign === "end"
+            ? "right"
+            : "left";
+    if (wordBreak === "break-all" || wordBreak === "keep-all")
+      text.wordBreak = wordBreak;
+    if (overflowWrap === "break-word" || overflowWrap === "anywhere")
+      text.overflowWrap = overflowWrap;
+    else if (overflowWrap === undefined && wordBreak === "break-word")
+      text.overflowWrap = "break-word";
+    if (ellipsis) {
+      text.textOverflow = "ellipsis";
+      text.clipText = true;
+    }
+  });
 }
 
 /** CanvasKit node data for one rule-backed node. */
@@ -1237,18 +1311,11 @@ export function catalogRuleNodeData(
   }
   if ((tableText && !tableWraps) || badgeTruncates || input.truncates)
     ellipsize(data);
-  // (The record's word breaking — a TextArea's Input · a TokenInput — and a `<textarea>`'s cut at
-  //  its box: the paragraph reads them, as it does a text record's.)
-  const overflowWrap = input.node.visual.overflowWrap;
-  if (
-    input.clips ||
-    overflowWrap === "break-word" ||
-    overflowWrap === "anywhere"
-  )
+  applyRuleTypography(data, input);
+  // (A `<textarea>`'s text is cut at its box.)
+  if (input.clips)
     eachText(data, (text) => {
-      if (overflowWrap === "break-word" || overflowWrap === "anywhere")
-        text.overflowWrap = overflowWrap;
-      if (input.clips) text.clipText = true;
+      text.clipText = true;
     });
   if (tableText) alignTableText(data, input.node.visual.textAlign);
   sliderValueText(data, input.node);

@@ -551,25 +551,6 @@ export const CATALOG_INHERITED_TEXT_KEYS = [
   // Decoration §1.2) — read the same way; an atomic inline box (a button) stops it.
   "textDecoration",
 ] as const;
-/** Structural rule boxes carry typography to child text instead of painting a label. */
-export const CATALOG_TEXT_STYLE_CONTAINERS: ReadonlySet<string> = new Set([
-  "body",
-  "frame",
-  "Group",
-  "Slot",
-  "ToggleButtonGroup",
-  "SegmentedControl",
-  "SegmentedControlItem",
-  "ButtonGroup",
-  "ActionButtonGroup",
-  "ActionButton",
-  // ADR-276: a Button · ToggleButton's words are its Text child — its typography reaches them.
-  "Button",
-  "ToggleButton",
-  // S2 `Content` (2026-11-18): the owner's context styles the section, its words inherit it — an
-  //   IllustratedMessage's centred / start-aligned content (`> .react-aria-Content`).
-  "Content",
-]);
 // ToggleButton's native <button> and catalog font-family own these defaults. Unlike the
 // bound Button (which explicitly forwards resolved text CSS), its rule DOM does not inherit
 // them from a wrapper. Descendant text must stop at the same CSS inheritance boundary.
@@ -582,12 +563,36 @@ const TOGGLE_OWN_TEXT_DEFAULTS: ReadonlySet<string> = new Set([
   "textTransform",
   "whiteSpace",
 ]);
-const ownsTextDefault = (node: CatalogConsumerNode, key: string): boolean =>
-  (["togglebutton", "actionbutton"].includes(node.bindingId ?? "") &&
-    TOGGLE_OWN_TEXT_DEFAULTS.has(key)) ||
-  // (A button is an atomic inline-level box: an ancestor's text-decoration stops at it.)
-  ((node.bindingId === "button" || node.bindingId === "togglebutton") &&
-    key === "textDecoration");
+const ownsTextDefault = (
+  node: CatalogConsumerNode,
+  key: string,
+  get: (id: string) => CatalogConsumerNode | undefined,
+): boolean =>
+  key === "textDecoration"
+    ? stopsDecoration(node, get)
+    : ["togglebutton", "actionbutton"].includes(node.bindingId ?? "") &&
+      TOGGLE_OWN_TEXT_DEFAULTS.has(key);
+/**
+ * An atomic inline box (a button · a Link in a block's line) stops an ancestor's text-decoration
+ * (CSS Text Decoration §1.2). An item of a flex · grid box is block-level: the line reaches its words.
+ */
+function stopsDecoration(
+  node: CatalogConsumerNode,
+  get: (id: string) => CatalogConsumerNode | undefined,
+): boolean {
+  // (A date input is an item of its field's control box, a flex line in the sheet — the record's Group
+  //  says `block`.)
+  if (node.bindingId === "dateinput") return false;
+  const display =
+    node.layout.display ??
+    (node.bindingId === "button" || node.bindingId === "togglebutton"
+      ? "inline-flex"
+      : "");
+  if (!display.startsWith("inline-")) return false;
+  let parent = get(node.parentId);
+  while (parent?.layout.display === "contents") parent = get(parent.parentId);
+  return !parent || !/flex|grid/.test(catalogBoxModel(parent).display);
+}
 /**
  * ADR-300 — the type a SideNav row's · header's Text takes from its owner (the record `derivedProps`
  * the text measure and the Canvas paint read): the owner's size and line height, its weight — a
@@ -643,7 +648,7 @@ function inheritedTextOf(
   const out: Record<string, string | number | boolean> = {};
   if (locale) out.fontLocale = locale;
   let missing = CATALOG_INHERITED_TEXT_KEYS.filter(
-    (key) => node.visual[key] === undefined && !ownsTextDefault(node, key),
+    (key) => node.visual[key] === undefined && !ownsTextDefault(node, key, get),
   );
   for (
     let cursor = get(node.parentId);
@@ -653,7 +658,7 @@ function inheritedTextOf(
     missing = missing.filter((key) => {
       const value = cursor!.visual[key];
       if (value === undefined) {
-        if (!ownsTextDefault(cursor!, key)) return true;
+        if (!ownsTextDefault(cursor!, key, get)) return true;
         if (key === "textAlign") out[key] = "center";
         return false;
       }
@@ -704,7 +709,9 @@ const textKeysChanged = (
   CATALOG_INHERITED_TEXT_KEYS.some(
     // lineHeight has its own pruned dependency walk (lineHeightInheritors).
     (key) => key !== "lineHeight" && left?.visual[key] !== right.visual[key],
-  );
+  ) ||
+  // (Whether a decoration reaches a button in it — `stopsDecoration`.)
+  left?.layout.display !== right.layout.display;
 /**
  * The author's DOM attributes of a collapsed composite instance: the instance node's (the element
  * the author edits), else its template root's.
@@ -1791,6 +1798,12 @@ function segmentFont(
     fontSize: Number(node.visual.fontSize),
     fontWeight: Number(node.visual.fontWeight ?? 400),
     lineHeight: segmentText.lineHeight ?? 0,
+    ...(typography.fontStyle !== undefined
+      ? { fontStyle: typography.fontStyle }
+      : {}),
+    ...(typography.letterSpacing !== undefined
+      ? { letterSpacing: typography.letterSpacing }
+      : {}),
   };
 }
 
@@ -1802,6 +1815,7 @@ function segmentRuns(
   segmentText: CatalogDateSegments,
   measure: CatalogTextMeasure,
   font: CatalogTextFont,
+  textTransform?: string,
 ): { runs: CatalogDateSegmentRun[]; width: number; height: number } {
   // The empty editable segments take the owner's placeholder font style (DateField italic).
   const placeholderFont = segmentText.placeholderFontStyle
@@ -1820,7 +1834,10 @@ function segmentRuns(
       const pad = part.editable ? segmentText.paddingX : 0;
       // Each RAC segment is its own flex item: CSS drops the collapsible spaces at its start and
       // end (ko-KR `". "` is 3.6px in the DOM, not the 7.1px of `". "` — no-break spaces stay).
-      const text = part.text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
+      const text = applyTextTransform(
+        part.text.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, ""),
+        textTransform,
+      );
       const placeholder = part.editable && part.placeholder !== false;
       runs.push({
         text,
@@ -1974,6 +1991,7 @@ function styleOf(
             segmentText,
             measure,
             segmentFont(node, segmentText),
+            catalogTextTypography(node).textTransform,
           );
           return {
             contentMinWidth: width,
@@ -2359,7 +2377,11 @@ function chWidth(
   n: number,
 ): string | undefined {
   if (!measure || !(Number(node.visual.fontSize) > 0)) return undefined;
+  const { fontFamily, fontStyle, locale } = catalogTextTypography(node);
   const zero = measure("0", {
+    ...(fontFamily !== undefined ? { fontFamily } : {}),
+    ...(fontStyle !== undefined ? { fontStyle } : {}),
+    ...(locale !== undefined ? { locale } : {}),
     fontSize: Number(node.visual.fontSize),
     fontWeight: Number(node.visual.fontWeight ?? 400),
     lineHeight: 0,
@@ -2608,7 +2630,7 @@ export interface CatalogTagShowAll {
   readonly fontSize: number;
   readonly lineHeight: number;
   readonly fontWeight: number;
-  /** The button's own typeface — the theme's (`font-family: var(--font-sans)`), not the group's. */
+  /** The button's typeface — the group's authored or inherited one, else the theme's (`--font-sans`). */
   readonly typography: Pick<CatalogTextTypography, "fontFamily" | "locale">;
   readonly paddingX: number;
   readonly paddingY: number;
@@ -7281,6 +7303,7 @@ export class CatalogCompositionRoot {
       segmentText,
       this.textMeasure,
       segmentFont(record, segmentText),
+      catalogTextTypography(record).textTransform,
     );
     // (The padding the engine laid the record out with, as its border — a DateInput laid into a field
     //  box keeps none of its own, `fieldBoxLayout`.)
@@ -7542,16 +7565,10 @@ export class CatalogCompositionRoot {
     const height = num(tag.visual.height, 32);
     const paddingX = (height * 3) / 8;
     const paddingY = (height - fontSize * lineHeight) / 2;
-    const locale = list.inheritedText?.fontLocale as string | undefined;
-    const base = installedBaseFontFamily();
-    const family = catalogLocaleFontFamily(
-      base ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily,
-      locale,
-    );
+    // (The group's family — its own or inherited, else the theme's: the DOM button's `--font-sans`.)
+    const { fontFamily, locale } = catalogTextTypography(list);
     const typography = {
-      ...(base !== undefined || family !== DEFAULT_BASE_TYPOGRAPHY.fontFamily
-        ? { fontFamily: family }
-        : {}),
+      ...(fontFamily !== undefined ? { fontFamily } : {}),
       ...(locale !== undefined ? { locale } : {}),
     };
     const measured = this.textMeasure?.(text, {

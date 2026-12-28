@@ -1,0 +1,274 @@
+import "fake-indexeddb/auto";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeAll, describe, expect, it } from "vitest";
+import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
+import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
+import type {
+  EntryId,
+  NodeId,
+} from "../../../../../../packages/shared/src/catalog/document/types";
+import {
+  moveNodes,
+  setFields,
+  swapInstance,
+} from "../../../../../../packages/shared/src/catalog/commands";
+import type {
+  CatalogTextFont,
+  CatalogTextMeasure,
+} from "../../../../../../packages/shared/src/catalog/runtime/compositionRoot";
+import {
+  authoredStyle,
+  renderCatalogDom,
+} from "../../../../../../packages/shared/src/catalog/runtime/domBinding.runtime";
+import { getSkiaNode } from "../../workspace/canvas/skia/useSkiaNode";
+import type { SkiaNodeData } from "../../workspace/canvas/skia/nodeRendererTypes";
+import { CatalogCanvasScene } from "../canvasScene";
+import { catalogPaletteInsertCommand } from "../paletteInsert";
+import { newCatalogProjectDocument } from "../project";
+import { CatalogStorage } from "../storage";
+import { catalogStyleWritesOf } from "../styleFields";
+import { catalogSwapCandidates } from "../swapInstance";
+import { CatalogWorkspace } from "../workspace";
+import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
+
+/**
+ * 2026-12-29 — a component whose words its rule draws takes the author's typography. Both consumers
+ * refused it (`CATALOG_CANVAS_ · CATALOG_DOM_VISUAL_UNSUPPORTED`): a font on a Card, or a Button with
+ * a font swapped to a Badge, stopped the whole Canvas (109 of the palette's components).
+ */
+const TYPOGRAPHY = {
+  fontFamily: "Inter",
+  fontStyle: "italic",
+  letterSpacing: "3px",
+  textAlign: "right",
+  textTransform: "uppercase",
+  textDecoration: "underline",
+  whiteSpace: "nowrap",
+  wordBreak: "break-all",
+  overflowWrap: "anywhere",
+  textOverflow: "ellipsis",
+};
+
+/** 8px a letter and its spacing — enough to see what the layout measures the words with. */
+const textMeasure = ((text: string, font: CatalogTextFont) => {
+  const width = text.length * (8 + (font.letterSpacing ?? 0));
+  return {
+    width,
+    exactWidth: width,
+    height: font.lineHeight > 0 ? font.lineHeight * font.fontSize : 16,
+    minWidth: width,
+  };
+}) as unknown as CatalogTextMeasure;
+
+let library: Awaited<ReturnType<typeof buildCodeCatalogLibrary>>;
+let engine: Awaited<ReturnType<typeof nodeLayoutEngine>>;
+beforeAll(async () => {
+  library = await buildCodeCatalogLibrary();
+  engine = await nodeLayoutEngine();
+});
+
+function open() {
+  const workspace = new CatalogWorkspace(
+    new CatalogGraph(
+      newCatalogProjectDocument({
+        projectId: "project:project:rule-type" as EntryId<"project">,
+        name: "Rule typography",
+      }),
+      library,
+    ),
+    new CatalogStorage(indexedDB, `rule-type-${Math.random()}`),
+    {
+      engine,
+      viewport: { width: 1200, height: 800 },
+      autosaveSchedule: () => {},
+      textMeasure,
+    },
+  );
+  const root = workspace.root;
+  const place = (type: string, props: Record<string, unknown> = {}) => {
+    const command = catalogPaletteInsertCommand(
+      {
+        graph: workspace.runtime.graph,
+        records: root.domInputs,
+        selection: () => [],
+        itemOfRecord: (record) => workspace.itemOfRecord(record),
+        pageContent: () => ({
+          kind: "node",
+          id: "project:node:home-body" as NodeId,
+        }),
+        newId: workspace.newId,
+      },
+      type,
+      props,
+    );
+    return (
+      command && (workspace.execute(command).plan.selectAfter![0] as NodeId)
+    );
+  };
+  const style = (id: NodeId, styles: Record<string, string>) =>
+    workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id }],
+        ...catalogStyleWritesOf(styles),
+      } as Parameters<typeof setFields>[0]),
+    );
+  const ofType = (type: string) =>
+    [...root.canvasInputs.values()].filter(
+      (record) => root.typeOf(record) === type,
+    );
+  /** The words the Canvas draws on the first record of a type. */
+  const words = (type: string) => {
+    new CatalogCanvasScene(root);
+    const out: NonNullable<SkiaNodeData["text"]>[] = [];
+    const visit = (data?: SkiaNodeData) => {
+      if (data?.text) out.push(data.text);
+      for (const child of data?.children ?? []) visit(child);
+    };
+    visit(getSkiaNode(ofType(type)[0]!.id) as SkiaNodeData);
+    return out;
+  };
+  return { workspace, root, place, style, ofType, words };
+}
+
+const CHOSEN = {
+  fontFamilies: expect.arrayContaining(["Inter"]),
+  fontStyle: 1,
+  letterSpacing: 3,
+  decoration: 1,
+};
+
+describe("typography on a component whose rule draws its words", () => {
+  it("every placeable component binds with every typography key, on the Canvas and in the DOM", () => {
+    const failed: string[] = [];
+    let placed = 0;
+    for (const type of new Set(
+      [...library.definitions.values()].map(
+        (definition) =>
+          (definition as { typeName?: string }).typeName ?? definition.name,
+      ),
+    )) {
+      const h = open();
+      let id: NodeId | undefined;
+      try {
+        id = h.place(type) ?? undefined;
+      } catch {
+        // (A part has no place of its own on a page.)
+      }
+      if (!id) continue;
+      placed += 1;
+      try {
+        h.style(id, TYPOGRAPHY);
+        new CatalogCanvasScene(h.root);
+        for (const record of h.root.domInputs.values())
+          if (record.ruleId) authoredStyle(h.root, record);
+      } catch (error) {
+        failed.push(`${type}: ${(error as Error).message}`);
+      }
+    }
+    expect(failed).toEqual([]);
+    expect(placed).toBeGreaterThan(80);
+  }, 60_000);
+
+  it.each(["Badge", "Avatar", "Link"])("%s draws them", (type) => {
+    const h = open();
+    h.style(h.place(type)!, TYPOGRAPHY);
+    const [text] = h.words(type);
+    expect(text).toMatchObject(CHOSEN);
+    expect(text!.content).toBe(text!.content.toUpperCase());
+    expect(authoredStyle(h.root, h.ofType(type)[0]!)).toMatchObject({
+      fontFamily: expect.stringContaining("Inter"),
+      fontStyle: "italic",
+      letterSpacing: 3,
+      textTransform: "uppercase",
+      textDecoration: "underline",
+    });
+  });
+
+  it("a part inherits them: a Nav's Links take the Nav's font, in the DOM through `--font-sans`", () => {
+    const h = open();
+    h.style(h.place("Nav")!, { fontFamily: "Inter", letterSpacing: "3px" });
+    expect(h.words("Link")[0]).toMatchObject({
+      fontFamilies: CHOSEN.fontFamilies,
+      letterSpacing: 3,
+    });
+    // (The Link sheet's own `font-family: var(--font-sans)` stops a plain inherited family.)
+    expect(authoredStyle(h.root, h.ofType("Nav")[0]!)).toMatchObject({
+      "--font-sans": expect.stringContaining("Inter"),
+    });
+  });
+
+  it("a frame's typography is on its element, for the components in it", async () => {
+    const h = open();
+    const id = h.place("frame")!;
+    h.style(id, TYPOGRAPHY);
+    const frame = h.ofType("frame").find((record) => record.sourceId === id)!;
+    const html = renderToStaticMarkup(
+      renderCatalogDom(h.root, frame.id) as ReactElement,
+    );
+    const style = /style="([^"]*)"/.exec(html)![1]!;
+    for (const css of [
+      "--font-sans:",
+      "font-family:",
+      "font-style:italic",
+      "letter-spacing:3px",
+      "text-transform:uppercase",
+    ])
+      expect(style).toContain(css);
+    // (A line on it could not be taken off a Text with `none`: the words' own elements take it.)
+    expect(style).not.toContain("text-decoration");
+  });
+
+  it("a frame's underline is written on a component that draws its words", () => {
+    const h = open();
+    const frame = h.place("frame")!;
+    h.style(frame, { textDecoration: "underline", display: "flex" });
+    h.workspace.execute(
+      moveNodes({
+        ids: [h.place("Badge")!],
+        parent: { kind: "node", id: frame },
+        newId: h.workspace.newId,
+      }),
+    );
+    expect(h.words("Badge")[0]!.decoration).toBe(1);
+    expect(authoredStyle(h.root, h.ofType("Badge")[0]!)).toMatchObject({
+      textDecoration: "underline",
+    });
+  });
+
+  it("an ancestor's underline reaches a flex item's words, not a button's in a line of text", () => {
+    const h = open();
+    h.style(h.place("Nav")!, { textDecoration: "underline" });
+    expect(h.words("Link")[0]!.decoration).toBe(1);
+    const group = h.place("ButtonGroup")!;
+    h.style(group, { textDecoration: "underline" });
+    expect(h.words("Text")[0]!.decoration).toBe(1);
+    // (A button in a block's line of text is an atomic inline box.)
+    h.style(group, { display: "block" });
+    expect(h.words("Text")[0]!.decoration ?? 0).toBe(0);
+    h.style(h.place("DateField")!, { textDecoration: "underline" });
+    expect(h.words("DateInput")[0]!.decoration).toBe(1);
+  });
+
+  it("a date field's segments are laid out with the letter spacing they are drawn with", () => {
+    const h = open();
+    const id = h.place("DateField")!;
+    const end = () =>
+      h.root.dateSegmentPaint(h.ofType("DateInput")[0]!.id)!.runs.at(-1)!.x;
+    const before = end();
+    h.style(id, { letterSpacing: "3px" });
+    expect(end()).toBeGreaterThan(before + 6);
+  });
+
+  it("a Button with a font swapped to a Badge keeps it, and the Canvas draws the Badge", () => {
+    const h = open();
+    const id = h.place("Button")!;
+    h.style(id, { fontFamily: "Inter" });
+    const { definitionId } = catalogSwapCandidates(
+      h.workspace.runtime.graph,
+      id,
+    ).find((candidate) => candidate.label === "badge")!;
+    h.workspace.execute(swapInstance({ id, definitionId }));
+    expect(h.words("Badge")[0]!.fontFamilies[0]).toBe("Inter");
+  });
+});

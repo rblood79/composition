@@ -154,8 +154,10 @@ describe("ADR-248 Phase 4a-3c typography", () => {
     expect(host.querySelector(`[data-catalog-id="${ownsId}"]`)!.id).toBe(
       "greeting",
     );
-    // The container itself carries no typography inline (no second, cascaded source).
-    expect(domOf(frameId).fontFamily).toBe("");
+    // The container carries it for the components in it whose rule draws their words (2026-12-29), not
+    // its decoration — a Text's `none` could not remove an ancestor's line.
+    expect(domOf(frameId).fontFamily).toBe("Inter, Pretendard");
+    expect(domOf(frameId).textDecoration).toBe("");
 
     await act(async () => {
       root.dispatch("letter spacing", [
