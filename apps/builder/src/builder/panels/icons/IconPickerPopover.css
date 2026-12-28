@@ -87,35 +87,4 @@
       outline-offset: -2px;
     }
   }
-
-  .icon-picker-trigger {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-xs);
-    width: 100%;
-    height: var(--control-size);
-    padding: 0 var(--spacing-sm);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-raised);
-    color: var(--fg);
-    font-size: var(--text-xs);
-    cursor: pointer;
-
-    &:hover {
-      border-color: var(--border-hover);
-    }
-
-    &[data-pressed] {
-      border-color: var(--border-pressed);
-    }
-  }
-
-  .icon-picker-trigger-name {
-    flex: 1;
-    text-align: left;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }

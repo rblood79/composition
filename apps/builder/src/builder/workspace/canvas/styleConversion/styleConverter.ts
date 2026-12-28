@@ -151,19 +151,6 @@ export interface RenderStrokeStyle {
   widths?: [number, number, number, number];
 }
 
-export interface RenderTextStyle {
-  fontFamily: string;
-  fontSize: number;
-  fontWeight: string;
-  fontStyle: "normal" | "italic" | "oblique"; // P7.2
-  fill: number;
-  align: "left" | "center" | "right";
-  letterSpacing: number; // P7.3
-  leading: number; // P7.4: lineHeight → leading
-  wordWrap: boolean;
-  wordWrapWidth: number;
-}
-
 // ============================================
 // Color Conversion
 // ============================================
@@ -710,57 +697,6 @@ export function convertToStrokeStyle(
   };
 }
 
-/**
- * CSS 스타일을 RenderTextStyle로 변환
- * P7.2-P7.4: fontStyle, letterSpacing, lineHeight (leading) 추가
- */
-export function convertToTextStyle(
-  style: CSSStyle | undefined,
-  containerWidth = 100,
-): RenderTextStyle {
-  const fontSize = parseCSSSize(style?.fontSize, undefined, 16);
-
-  // P7.4: lineHeight → leading 변환
-  // CSS lineHeight가 배수(1.5)이면 (배수 - 1) * fontSize
-  // 픽셀 값이면 fontSize를 뺌
-  // 미지정 시 Tailwind CSS v4 기본 :root { line-height: 1.5 } 적용
-  let leading: number;
-  if (style?.lineHeight) {
-    const lh = parseCSSSize(style.lineHeight, undefined, 0);
-    // 배수 값 판별: 숫자 타입이거나 단위 없는 숫자 문자열 (예: "1.4", "1.5")
-    // CSS line-height: 숫자만 있으면 배수, px/em 등 단위가 있으면 절대값
-    const isMultiplier =
-      lh < 10 &&
-      (typeof style.lineHeight === "number" ||
-        (typeof style.lineHeight === "string" &&
-          /^\d*\.?\d+$/.test(style.lineHeight.trim())));
-    if (isMultiplier) {
-      // 배수 값 (예: 1.4, 1.5)
-      leading = (lh - 1) * fontSize;
-    } else {
-      // 픽셀 값
-      leading = Math.max(0, lh - fontSize);
-    }
-  } else {
-    // CSS 기본 line-height: 1.5 (Tailwind CSS v4 :root 상속)
-    leading = (1.5 - 1) * fontSize;
-  }
-
-  return {
-    fontFamily: style?.fontFamily || "Pretendard, sans-serif",
-    fontSize,
-    fontWeight: String(style?.fontWeight || "normal"),
-    fontStyle:
-      (style?.fontStyle as "normal" | "italic" | "oblique") || "normal", // P7.2
-    fill: cssColorToHex(style?.color, 0x000000),
-    align: (style?.textAlign as "left" | "center" | "right") || "left",
-    letterSpacing: parseCSSSize(style?.letterSpacing, undefined, 0), // P7.3
-    leading, // P7.4
-    wordWrap: true,
-    wordWrapWidth: containerWidth,
-  };
-}
-
 // ============================================
 // P7.5-P7.6: Text Transform Utilities
 // ============================================
@@ -1048,7 +984,6 @@ export interface ConvertedStyle {
   transform: RenderTransform;
   fill: RenderFillStyle;
   stroke: RenderStrokeStyle | null;
-  text: RenderTextStyle;
   borderRadius: number | [number, number, number, number];
 }
 
@@ -1086,7 +1021,6 @@ export function convertStyle(
     transform,
     fill: convertToFillStyle(processedStyle, resolvedColor),
     stroke: convertToStrokeStyle(processedStyle, resolvedColor),
-    text: convertToTextStyle(processedStyle, transform.width),
     borderRadius: convertBorderRadiusGeometry(processedStyle),
   };
 }

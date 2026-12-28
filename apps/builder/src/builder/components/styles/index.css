@@ -1,4 +1,3 @@
-@import "./panel-btn.css";
 @import "./panel-system.css";
 @import "./inspector-layout.css";
 @import "./form-controls.css";
@@ -7,90 +6,5 @@
   /* 빌더 chrome 의 focus 위치. 사용자 문서 (Preview · Publish) 는 이 시트를 싣지 않는다 (ADR-305). */
   [data-focus-visible] {
     outline-offset: -2px;
-  }
-
-  /* ========================================
-   * Style Source Indicators (Phase 9a)
-   * Webflow-style color dots for style source visualization
-   * ======================================== */
-
-  .source-dot {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    margin-left: var(--spacing-sm);
-    vertical-align: middle;
-  }
-
-  /* Inline style - User set (Blue) */
-  .source-dot.inline {
-    background: var(--accent);
-  }
-
-  /* Computed style - CSS class (Green) */
-  .source-dot.computed {
-    background: var(--color-success-500);
-  }
-
-  /* Inherited - Parent element (Orange) */
-  .source-dot.inherited {
-    background: var(--color-warning-500);
-  }
-
-  /* Default - Component default (Gray) */
-  .source-dot.default {
-    background: var(--fg-muted);
-  }
-
-  /* Source tooltip */
-  .source-tooltip {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .source-tooltip:hover::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
-    margin-left: var(--spacing);
-    padding: var(--spacing-sm) var(--spacing);
-    background: var(--accent-subtle);
-    color: var(--fg);
-    border-radius: var(--radius-sm);
-    font-size: var(--text-xs);
-    white-space: nowrap;
-    z-index: var(--z-overlay);
-    pointer-events: none;
-  }
-
-  /* Modified property indicator (Blue dot before label) */
-  .property-modified::before {
-    content: "";
-    display: inline-block;
-    width: 4px;
-    height: 4px;
-    border-radius: 50%;
-    background: var(--accent);
-    margin-right: var(--spacing-sm);
-    vertical-align: middle;
-  }
-
-  /* Spinning animation for loader */
-  .spin {
-    animation: spin 1s linear infinite;
-  }
-
-  @keyframes spin {
-    from {
-      transform: rotate(0deg);
-    }
-
-    to {
-      transform: rotate(360deg);
-    }
   }
 }

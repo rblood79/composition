@@ -4,7 +4,6 @@
     color: var(--fg-muted);
   }
 
-  .site-redirects,
   .site-sso-pages {
     display: flex;
     flex-direction: column;

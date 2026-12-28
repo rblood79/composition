@@ -42,10 +42,6 @@
     min-width: 32px;
   }
 
-  .header_contents .aria-ToggleButton {
-    padding: var(--spacing) var(--spacing-sm);
-  }
-
   /* Header First Child (Left Section) */
   .header_contents:first-child {
     justify-content: flex-start;
@@ -210,32 +206,6 @@
       right: -32px;
     }
     */
-  }
-
-  /* Dark Mode Toggle */
-  .header_contents .dark-mode-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--spacing-sm);
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: background-color 0.2s;
-  }
-
-  .dark-mode-toggle:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--bg-inset) 85%, black);
-  }
-
-  .dark-mode-toggle:active:not(:disabled) {
-    background: color-mix(in srgb, var(--bg-inset) 75%, black);
-  }
-
-  .dark-mode-toggle:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
   }
 
   /* Header Last Child (Right Section) */
@@ -409,66 +379,6 @@
     border: none;
     padding: 0;
     margin-left: var(--spacing-lg);
-  }
-
-  /* ========================================
-   * Workflow Sub-Toggle Dropdown
-   * ======================================== */
-
-  .workflow-sub-toggle-trigger {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--spacing-xs);
-    background: transparent;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: background-color 0.15s;
-  }
-
-  .workflow-sub-toggle-trigger:hover:not([data-disabled]) {
-    background: var(--accent-subtle);
-  }
-
-  .workflow-sub-toggle-trigger[data-disabled] {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  .workflow-sub-toggles {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-    padding: var(--spacing-sm) var(--spacing);
-    min-width: 180px;
-    outline: none;
-  }
-
-  .workflow-sub-toggles .react-aria-Checkbox {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-sm);
-    font-size: var(--text-xs);
-    color: var(--fg);
-    cursor: pointer;
-    white-space: nowrap;
-    padding: var(--spacing-xs) 0;
-    outline: none;
-  }
-
-  .workflow-sub-toggles .react-aria-Checkbox[data-focused] {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-    border-radius: var(--radius-sm);
-  }
-
-  .workflow-sub-toggles .react-aria-Checkbox svg {
-    flex-shrink: 0;
-  }
-
-  .workflow-sub-toggles .react-aria-Checkbox[data-selected="false"] {
-    opacity: 0.5;
   }
 
   /* ADR-235 Phase 5 — persist 거부 · 미지원: 브라우저가 프로젝트를 지울 수 있음을 상시 표시 */

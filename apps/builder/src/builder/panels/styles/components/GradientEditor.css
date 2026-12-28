@@ -11,18 +11,6 @@
     gap: var(--spacing-sm);
   }
 
-  .gradient-editor__section {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .gradient-editor__section-label {
-    font-size: var(--text-xs);
-    color: var(--fg-muted);
-    font-weight: var(--font-weight-medium);
-  }
-
   .gradient-editor__divider {
     height: 1px;
     background: var(--bg-muted);

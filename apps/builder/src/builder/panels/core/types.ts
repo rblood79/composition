@@ -106,9 +106,6 @@ export interface PanelConfig {
    */
   snapTo?: PanelId;
 
-  /** 설명 (옵션) */
-  description?: string;
-
   /**
    * 이 패널을 여는 단축키 id (옵션).
    *
@@ -236,13 +233,7 @@ export interface PanelLayoutState {
  * 최초 로드 시 또는 리셋 시 사용되는 기본 배치
  */
 export const DEFAULT_PANEL_LAYOUT: PanelLayoutState = {
-  leftPanels: [
-    "navigator",
-    "components",
-    "datatable",
-    "theme",
-    "settings",
-  ],
+  leftPanels: ["navigator", "components", "datatable", "theme", "settings"],
   rightPanels: ["properties", "events", "ai", "history"],
   activeLeftPanels: ["navigator"], // Multi toggle 지원: 배열
   activeRightPanels: ["properties"], // Multi toggle 지원: 배열

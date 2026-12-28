@@ -98,7 +98,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 320,
-    description: "페이지, 프레임 및 레이어 구조 탐색",
     shortcutId: "toggleNavigator",
   },
   {
@@ -110,7 +109,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 520,
-    description: "컴포넌트 라이브러리",
     shortcutId: "toggleComponents",
   },
   {
@@ -127,7 +125,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     // 머리글 · 탭 · 표 이름 · 상태 · 도구 줄이 180 을 쓴다 — 160 이면 표도 가져오기도 보이지 않는다.
     minHeight: 320,
     defaultHeight: 520,
-    description: "데이터 표 · API · 변수 — 목록과 편집이 한 패널",
     shortcutId: "toggleDatatable",
   },
 
@@ -141,7 +138,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 520,
-    description: "Tint 프리셋 및 테마 설정",
     shortcutId: "toggleTheme",
     // 진입점은 전체 메뉴 작업 공간 구역 · ⌥4 (사용자 2026-09-29 — 레일에서 뺌)
     hiddenFromRail: true,
@@ -157,7 +153,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     maxWidth: 1000,
     defaultWidth: PANEL_MIN_WIDTH,
     defaultHeight: 500,
-    description: "앱 설정 및 환경설정",
     shortcutId: "openSettings",
     // 진입점은 2026-08-25 에 헤더 좌측 메뉴로 옮겼다 — 저빈도 작업이라 좌측
     // 레일 한 칸을 상주로 차지할 이유가 없다. 패널 배치·토글 경로는 그대로다.
@@ -175,8 +170,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     maxWidth: "100%",
     defaultWidth: 280,
     defaultHeight: 560,
-    description:
-      "사이트 제목 · favicon · 검색 · redirect · 접근 보호 (ADR-286)",
     // 문서 값이라 Builder 환경 설정 (settings) 과 나눈다 (사용자 2026-10-28). 진입점은 전체 메뉴
     // 작업 공간 구역 — 레일 7 개는 그대로 (사용자 2026-09-29 레일 정책).
     hiddenFromRail: true,
@@ -192,7 +185,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     maxWidth: 800,
     defaultWidth: 360,
     defaultHeight: 500,
-    description: "AI 도구 및 제안",
     shortcutId: "toggleAI",
   },
 
@@ -212,7 +204,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     minWidth: PANEL_MIN_WIDTH,
     maxWidth: 640,
     defaultHeight: 520,
-    description: "요소 속성 · 스타일 편집",
     shortcutId: "toggleProperties",
   },
   {
@@ -226,7 +217,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     minWidth: PANEL_MIN_WIDTH,
     maxWidth: 800,
     defaultHeight: 520,
-    description: "한 줄 규칙으로 요소 동작 정의",
     shortcutId: "toggleEvents",
   },
   // ADR-149 Phase 2c (2026-07-19): actions 패널 제거 (HC4) — ADR-131 Phase 5 G3
@@ -241,7 +231,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     maxWidth: 640,
     defaultWidth: 320,
     defaultHeight: 450,
-    description: "변경 내역 확인 및 복원",
     shortcutId: "toggleHistory",
     // 진입점은 전체 메뉴 작업 공간 구역 · ⌥8 (사용자 2026-09-29 — 레일에서 뺌)
     hiddenFromRail: true,
@@ -256,7 +245,6 @@ export const PANEL_CONFIGS: PanelConfig[] = [
     maxWidth: "100%",
     defaultWidth: 480,
     defaultHeight: 600,
-    description: "페이지를 React Aria 코드로 보기 · 코드로 고치기 (ADR-285)",
     shortcutId: "toggleCodeView",
     hiddenFromRail: true,
   },

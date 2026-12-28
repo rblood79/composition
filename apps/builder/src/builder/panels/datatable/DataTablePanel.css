@@ -219,92 +219,6 @@
     border-color: var(--accent);
   }
 
-  /* Add Button */
-
-  /* Badge Variants (extends common .list-item-badge) */
-  .datatable-panel .list-item-badge.global {
-    background: var(--color-primary-100);
-    color: var(--color-primary-700);
-  }
-
-  .datatable-panel .list-item-badge.page {
-    background: var(--hue-purple-subtle);
-    color: var(--hue-purple);
-  }
-
-  /* Method Badge */
-  .datatable-panel .list-item-badge.method {
-    font-weight: var(--font-weight-semibold);
-    font-family: var(--font-mono);
-  }
-
-  .datatable-panel .list-item-badge.GET {
-    background: var(--color-success-100);
-    color: var(--color-success-700);
-  }
-
-  .datatable-panel .list-item-badge.POST {
-    background: var(--color-primary-100);
-    color: var(--color-primary-700);
-  }
-
-  .datatable-panel .list-item-badge.PUT {
-    background: var(--color-warning-100);
-    color: var(--color-warning-700);
-  }
-
-  .datatable-panel .list-item-badge.DELETE {
-    background: var(--color-error-100);
-    color: var(--color-error-700);
-  }
-
-  .datatable-panel .list-item-badge.PATCH {
-    background: var(--hue-purple-subtle);
-    color: var(--hue-purple);
-  }
-
-  /* DataTable Source Badge */
-  .datatable-panel .list-item-badge.local {
-    background: var(--bg-raised);
-    color: var(--fg-muted);
-  }
-
-  .datatable-panel .list-item-badge.api {
-    background: var(--color-primary-100);
-    color: var(--color-primary-700);
-  }
-
-  /* Linked API Icon */
-  .datatable-panel .linked-api-icon {
-    vertical-align: middle;
-    opacity: 0.7;
-  }
-
-  /* Level Badge */
-  .level-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 6px;
-    font-size: 10px;
-    font-weight: var(--font-weight-medium);
-    border-radius: var(--radius-sm);
-  }
-
-  .level-badge.level1 {
-    background: var(--color-success-100);
-    color: var(--color-success-700);
-  }
-
-  .level-badge.level2 {
-    background: var(--color-warning-100);
-    color: var(--color-warning-700);
-  }
-
-  .level-badge.level3 {
-    background: var(--color-error-100);
-    color: var(--color-error-700);
-  }
-
   /* Loading Overlay (목록 · 본문 위에 반투명 표시) */
   .datatable-loading-overlay {
     position: absolute;
@@ -330,21 +244,6 @@
   .datatable-panel .list-item[data-focus-visible] {
     outline: 2px solid var(--focus-ring);
     outline-offset: -2px;
-  }
-
-  .datatable-panel .list-item[data-empty] .list-item-meta {
-    color: var(--color-warning-700);
-  }
-
-  .datatable-panel .list-item-badge.error,
-  .datatable-panel .list-item-run.error {
-    background: var(--color-error-100);
-    color: var(--color-error-700);
-  }
-
-  .datatable-panel .list-item-usage,
-  .datatable-panel .list-item-linked {
-    color: var(--fg-muted);
   }
 
   /* role=status 영역 — 비어 있어도 자리를 유지하지 않는다 (내용 있을 때만 높이) */

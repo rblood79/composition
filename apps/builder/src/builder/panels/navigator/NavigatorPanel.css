@@ -385,12 +385,7 @@
   }
 
   .navigator-panel-content
-    :is(
-      .react-aria-Tree,
-      .page-tree,
-      .layout-tree,
-      .layer-tree--rac-virtualized
-    ) {
+    :is(.react-aria-Tree, .page-tree, .layer-tree--rac-virtualized) {
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -459,76 +454,6 @@
 
   .element[data-tag="Slot"] .elementItemLabel::before {
     content: "⬡ ";
-  }
-
-  /* slot_name 배지 */
-  .slot-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 var(--spacing-sm);
-    margin-left: var(--spacing-sm);
-    font-size: var(--text-2xs);
-    background-color: var(--bg-muted);
-    color: var(--fg);
-    border-radius: var(--radius-sm);
-  }
-
-  /* Layout 배지 (Page에 적용된 Layout 이름) */
-  .layout-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 var(--spacing-sm);
-    margin-left: var(--spacing-sm);
-    font-size: var(--text-2xs);
-    background-color: var(--bg-muted);
-    color: var(--fg);
-    border-radius: var(--radius-sm);
-  }
-
-  /* ========================================
- * Nested Routes - 계층 트리 들여쓰기
- * data-depth 속성에 따른 padding-left
- * ======================================== */
-
-  /*.element[data-depth="0"] .elementItem {
-  padding-left: var(--spacing-sm);
-}
-
-.element[data-depth="1"] .elementItem {
-  padding-left: calc(var(--spacing-lg) * 1 + var(--spacing-sm));
-}
-
-.element[data-depth="2"] .elementItem {
-  padding-left: calc(var(--spacing-lg) * 2 + var(--spacing-sm));
-}
-
-.element[data-depth="3"] .elementItem {
-  padding-left: calc(var(--spacing-lg) * 3 + var(--spacing-sm));
-}
-
-.element[data-depth="4"] .elementItem {
-  padding-left: calc(var(--spacing-lg) * 4 + var(--spacing-sm));
-}
-
-.element[data-depth="5"] .elementItem {
-  padding-left: calc(var(--spacing-lg) * 5 + var(--spacing-sm));
-}*/
-
-  /* Pages 트리의 자식 페이지 표시 (URL 배지) */
-  .page-url-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 var(--spacing-sm);
-    margin-left: var(--spacing-sm);
-    font-size: var(--text-2xs);
-    font-family: var(--font-mono);
-    background-color: var(--bg-raised);
-    color: var(--fg-muted);
-    border-radius: var(--radius-sm);
-    max-width: 80px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   /* 자식이 있는 페이지 (폴더 아이콘) */

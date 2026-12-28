@@ -62,7 +62,6 @@
   }
 
   /* 그룹 헤더 = legend 18 (아이콘 16 · 이름 · 우측 카운트 mono 10) */
-  .preset-card-groups .list-subgroup-header,
   .list-subgroup-header:has(.list-subgroup-count) {
     box-sizing: border-box;
     block-size: 18px;

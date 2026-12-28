@@ -256,8 +256,6 @@
     font-weight: var(--font-weight-medium);
   }
 
-  .tool-result-detail,
-  .tool-result-error,
   .tool-call-error {
     display: block;
     margin-top: var(--spacing-xs);

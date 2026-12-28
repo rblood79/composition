@@ -24,12 +24,6 @@
     will-change: transform;
   }
 
-  .canvas .canvas_overlay {
-    position: absolute;
-    transform-origin: center;
-    will-change: transform;
-  }
-
   /* Panel Header */
   .app :where(.panel-workspace) .panel-header,
   .command-palette-modal .panel-header {

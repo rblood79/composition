@@ -19,26 +19,6 @@
     overflow: clip;
   }
 
-  /* Preview(iframe) 레그 — `.canvas` 는 breakpoint 상자 (390×844 등) 그대로 두고 pane 이 더
-   작으면 스크롤한다. flex item 기본 flex-shrink:1 이 `.canvas` 를 pane 폭으로 수축시켜
-   compare 모드 desktop 의 iframe viewport 가 720 (≠ 1920) 이 되고 vw 가 pane 기준으로 풀렸다
-   (Skia 는 breakpoint 기준 — 2026-09-19). `margin: auto` 가 justify/align center 대신 — 넘칠 때
-   flex 정렬 center 는 시작 변을 잘라 스크롤로도 못 닿는다. */
-  .workSpace {
-    position: relative;
-    display: flex;
-    width: 100%;
-    height: 100%;
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
-  }
-
-  .workSpace > .canvas {
-    flex: 0 0 auto;
-    margin: auto;
-  }
-
   .canvas-container {
     --canvas-selection-tint: color-mix(
       in srgb,
@@ -353,68 +333,6 @@
     white-space: nowrap;
   }
 
-  .workspace-zoom-controls {
-    position: absolute;
-    bottom: 16px;
-    right: 50%;
-    display: flex;
-    background-color: white;
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    pointer-events: auto;
-  }
-  .zoom-control-button {
-    padding: var(--spacing-xs);
-    cursor: pointer;
-  }
-
-  /* ============================================
- * Workflow Canvas Toggles
- * ============================================ */
-
-  .workflow-canvas-toggles {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-md);
-    padding: 6px 16px;
-    background-color: color-mix(in srgb, var(--fg-emphasis) 75%, transparent);
-    backdrop-filter: blur(8px);
-    border-radius: var(--radius-lg);
-    pointer-events: auto;
-    font-size: var(--text-xs);
-    color: var(--fg-on-accent);
-  }
-
-  .workflow-canvas-toggles .react-aria-Checkbox {
-    color: var(--fg-on-accent);
-    font-size: var(--text-xs);
-    gap: var(--spacing-xs);
-  }
-
-  .workflow-toggle-label {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--spacing-xs);
-  }
-
-  .workflow-toggle-label svg {
-    width: auto;
-    height: auto;
-    flex-shrink: 0;
-  }
-
-  .workflow-toggle-divider {
-    width: 1px;
-    height: 16px;
-    background-color: var(--fg-muted);
-    flex-shrink: 0;
-  }
-
   /* ============================================
  * Compare Mode — 같은 viewport에서 CSS / Canvas를 좌우로 드러내는 비교
  * ============================================ */
@@ -581,11 +499,5 @@
        The frame is scaled by the camera, so its line is divided by that scale.) */
     outline: calc(1px / var(--catalog-preview-scale, 1)) solid
       var(--border-hover);
-  }
-
-  /* Builder Canvas 컨테이너 조정 */
-  .workspace-compare-content .builder-canvas-container {
-    width: 100%;
-    height: 100%;
   }
 }

@@ -117,20 +117,6 @@ describe("빌더 CSS 의 색은 시맨틱 토큰이다", () => {
     [/ColorPickerPanel\.css$/, /^box-shadow$/, "사용자 색 위의 손잡이"],
     [/SpacingInlineInput\.css$/, /./, "캔버스 간격 표시 색 (Skia 와 같은 값)"],
   ];
-  /**
-   * 어디서도 쓰지 않는 class 의 규칙 — 지울 후보라 색을 옮기지 않았다. 다시 쓰이면 아래 검사가 실패한다:
-   * 그때 시맨틱 토큰으로 바꾸고 여기서 뺀다.
-   */
-  const UNUSED_CLASSES = [
-    "source-dot",
-    "level-badge",
-    "error-banner",
-    "delete-row-btn",
-    "workspace-zoom-controls",
-  ];
-  /** class 는 쓰이지만 그 변형 · 상태가 쓰이지 않는 규칙. */
-  const UNUSED_VARIANTS =
-    /\.list-item-(?:badge|run)\.(?:mock|live|global|GET|POST|PUT|DELETE|api|error)\b|\.list-item\[data-empty\] \.list-item-meta/;
   const LITERAL =
     /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(\s*[\d.]|(?<![\w-])(?:white|black)(?![\w-])/i;
   const PALETTE =
@@ -147,23 +133,9 @@ describe("빌더 CSS 의 색은 시맨틱 토큰이다", () => {
           .replace(/%,\s*black\s*\)/g, "%)");
         if (!LITERAL.test(value) && !PALETTE.test(value)) continue;
         if (ALLOWED.some(([f, p]) => f.test(file) && p.test(d.prop))) continue;
-        if (
-          UNUSED_CLASSES.some((name) => d.selector.includes(`.${name}`)) ||
-          UNUSED_VARIANTS.test(d.selector)
-        )
-          continue;
         hits.push(`${at(file, d.line)} ${d.prop}: ${d.value.slice(0, 60)}`);
       }
     expect(hits).toEqual([]);
-  });
-
-  it("쓰지 않는 class 로 둔 것은 정말 쓰이지 않는다", () => {
-    const source = TS.map((file) => readFileSync(file, "utf8")).join("\n");
-    expect(
-      UNUSED_CLASSES.filter((name) =>
-        new RegExp(`["'\`\\s]${name}["'\`\\s]`).test(source),
-      ),
-    ).toEqual([]);
   });
 
   // (패널 Input 은 `border: none` — `border-color` 만 주면 오류가 보이지 않는다. 테두리는 상자가 그린다.)
@@ -235,5 +207,46 @@ describe("빌더 CSS 의 글자 굵기 · 여백은 토큰이다", () => {
       declarations(theme).find((d) => d.prop === "--field-popover-width")
         ?.value,
     ).toBe(`${PANEL_MIN_WIDTH}px`);
+  });
+});
+
+// Why (2026-12-28): 지운 화면의 규칙 120개 남짓이 남아 있었고, 원시 팔레트 색의 절반이 그 안에 있었다.
+describe("빌더 CSS 의 class 는 소스에 있다", () => {
+  /** 라이브러리가 붙이는 class · 접두 하나로 조립하는 class (ToastRegion `classPrefix`). */
+  const FROM_LIBRARY = /^(?:react-aria-|cm-|builder-toast)/;
+
+  it("쓰는 곳이 없는 class 의 규칙이 없다", () => {
+    const source = [
+      ...TS,
+      ...files(join(REPO, "packages/shared/src"), /\.tsx?$/),
+      join(REPO, "apps/builder/index.html"),
+    ]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    const words = new Set(source.match(/[A-Za-z][\w-]*/g));
+    // `spinner-${size}` · `${name}--hidden` — 조립되는 이름의 앞 · 뒤
+    const heads = new Set(
+      [...source.matchAll(/([A-Za-z][\w]*(?:-[\w-]*)?-)\$\{/g)].map(
+        (m) => m[1]!,
+      ),
+    );
+    const tails = new Set(
+      [...source.matchAll(/\}(--[a-z][\w-]*)/g)].map((m) => m[1]!),
+    );
+    const composed = (name: string) =>
+      [...name.matchAll(/-/g)].some((m) =>
+        heads.has(name.slice(0, m.index + 1)),
+      ) || [...tails].some((tail) => name.endsWith(tail));
+    const unused = new Set<string>();
+    for (const file of CSS)
+      postcss.parse(readFileSync(file, "utf8")).walkRules((rule) => {
+        for (const m of rule.selector.matchAll(/\.([A-Za-z][\w-]*)/g)) {
+          const name = m[1]!;
+          if (words.has(name) || FROM_LIBRARY.test(name)) continue;
+          if (!composed(name))
+            unused.add(`.${name} ← ${relative(BUILDER, file)}`);
+        }
+      });
+    expect([...unused]).toEqual([]);
   });
 });

@@ -13,10 +13,6 @@
     transition: transform 0.2s ease;
   }
 
-  .elementItemIcon.no-children svg {
-    opacity: 0.3;
-  }
-
   .element[data-has-children="true"] > .elementItem > .elementItemIcon {
     cursor: pointer;
   }

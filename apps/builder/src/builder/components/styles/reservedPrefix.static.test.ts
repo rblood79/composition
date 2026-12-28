@@ -30,7 +30,6 @@ import { resolve, relative } from "node:path";
 /** 구조 클래스의 정당한 정의처 (repo-relative). 여기 밖에서는 base 정의 금지. */
 const INFRA_ALLOWLIST = [
   "components/styles/panel-system.css",
-  "components/styles/panel-btn.css",
   "components/styles/inspector-layout.css",
   "components/styles/form-controls.css",
   "components/styles/list-group.css",

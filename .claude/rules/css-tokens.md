@@ -85,11 +85,10 @@ Dark: `bg(zinc-900) → raised(zinc-850) → overlay(zinc-800) → muted(zinc-70
 
 아래는 시각적/기술적 이유로 카테고리 교차 사용이 의도된 패턴:
 
-| 패턴                                       | 위치                                                              | 이유                                 |
-| ------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------ |
-| `background-color: var(--fg-on-accent)`    | 정렬 dot (`inspector-layout.css` · `PropertyPlacementPicker.css`) | CSS로 렌더링하는 작은 시각 indicator |
-| `border: … var(--bg-raised)`               | 그라데이션 스톱 thumb (`GradientBar.css`)                         | 배경색과 동일한 cutout 효과          |
-| `background: var(--fg-muted)` (source dot) | `.source-dot.default`                                             | 상태 표시 색상 indicator             |
+| 패턴                                    | 위치                                                              | 이유                                 |
+| --------------------------------------- | ----------------------------------------------------------------- | ------------------------------------ |
+| `background-color: var(--fg-on-accent)` | 정렬 dot (`inspector-layout.css` · `PropertyPlacementPicker.css`) | CSS로 렌더링하는 작은 시각 indicator |
+| `border: … var(--bg-raised)`            | 그라데이션 스톱 thumb (`GradientBar.css`)                         | 배경색과 동일한 cutout 효과          |
 
 ## 컨트롤 크기 — 2티어 + 안쪽 20px 단
 
