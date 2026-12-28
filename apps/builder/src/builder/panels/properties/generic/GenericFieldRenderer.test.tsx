@@ -501,3 +501,49 @@ describe("GenericFieldRenderer — 변수를 따르는 prop", () => {
     expect(container.textContent).toContain("age");
   });
 });
+
+/**
+ * 2026-12-28 — a group's selection field shows the keys the group reads, in its mode's shape
+ * (`valueFromBase`): the raw prop kept the other mode's (one key in multiple, a list in single) and
+ * the field showed 「—」, its next pick dropping what was chosen.
+ */
+describe("a group's selection field — the group's reading over the raw prop", () => {
+  const options = [
+    { value: "cat", label: "Cat" },
+    { value: "dog", label: "Dog" },
+  ];
+  it.each([
+    ["selection-keys", "cat", ["cat"]],
+    ["enum", ["cat", "dog"], "cat"],
+  ] as const)("%s: stored %j", (kind, stored, read) => {
+    ownerColumnsMock.mockReturnValue(null);
+    const field = {
+      key: "value",
+      kind,
+      label: "Value",
+      section: "selection",
+      origin: "semantic",
+      isOverridden: true,
+      baseValue: read,
+      currentValue: read,
+      options,
+      optionsFromData: true,
+      valueFromBase: true,
+    } as unknown as ResolvedField;
+    const { container } = renderWithI18n(
+      <FieldValueSourceContext.Provider
+        value={{ ...STUB_FIELD_VALUE_SOURCE, useValue: () => stored }}
+      >
+        <GenericFieldRenderer
+          fields={[field]}
+          onSemanticUpdate={vi.fn()}
+          onStyleUpdate={vi.fn()}
+          elementId="select-1"
+        />
+      </FieldValueSourceContext.Provider>,
+    );
+    expect(
+      container.querySelector(".react-aria-SelectValue")?.textContent,
+    ).toBe("Cat");
+  });
+});

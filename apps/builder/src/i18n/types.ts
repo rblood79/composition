@@ -938,6 +938,7 @@ export interface TranslationKeys {
   };
   propertiesPanel: {
     selectedCount: string;
+    searchItems: string;
     overrideCleared: string;
     limitFromData: string;
     itemsForkedLabel: string;

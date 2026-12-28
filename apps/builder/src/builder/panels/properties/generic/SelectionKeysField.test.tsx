@@ -12,7 +12,8 @@ import { SelectionKeysField } from "./SelectionKeysField";
 
 afterEach(cleanup);
 
-const OPTIONS = Array.from({ length: 300 }, (_, i) => ({
+// (A longer list is the searched `ItemKeysPicker` — its own test.)
+const OPTIONS = Array.from({ length: 50 }, (_, i) => ({
   value: `k${i}`,
   label: `Item ${i}`,
 }));

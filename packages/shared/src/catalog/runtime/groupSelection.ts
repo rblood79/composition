@@ -271,9 +271,17 @@ export function catalogGroupSelection(
   const raw = stored(props, names);
   switch (shape) {
     case "keys": {
-      if (catalogCollectionSelectionMode(type, props) === "none") return [];
-      if (raw === "all") return "all";
-      return keyList(raw);
+      const mode = catalogCollectionSelectionMode(type, props);
+      if (mode === "none") return [];
+      // (A single-selection collection holds one key: RAC's single mode paints every key it is
+      //  given, so a list left from multiple mode is cut here, for every consumer.)
+      if (raw === "all") {
+        if (mode !== "single") return "all";
+        const first = catalogGroupItems(group, get, typeOf)[0];
+        return first ? [catalogItemKey(first, typeOf)] : [];
+      }
+      const keys = keyList(raw);
+      return mode === "single" ? keys.slice(0, 1) : keys;
     }
     case "key": {
       const key = keyText(raw);

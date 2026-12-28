@@ -7,6 +7,7 @@
  * 목록 Popover 에는 빌더 팝업 목록 정본 class 가 붙는다.
  *
  * 쓰는 곳: Interactions 대상 · 값 고르기, 컴포넌트 교체 · 슬롯 삽입 · instance 속성 (CatalogComponentPicker),
+ * 긴 항목 목록의 선택 필드 (`ItemKeysPicker` — 하나 · 여러 개),
  * 글꼴 고르기 (`FontFamilyPicker` — 선택 ✓ (`selectedKey`) · 짧은 목록은 검색 칸 없이 (`searchable`) ·
  * 목록 아래 관리 줄 (`footer`)). 아이콘 고르기 (`IconPickerPopover`) 는 견본 격자라 대상이 아니다.
  *
@@ -39,9 +40,12 @@ export interface SearchablePickerProps {
   /** 트리거 — RAC `Button` */
   trigger: ReactNode;
   /** 항목을 고르면 — `selectedKey` 가 있으면 선택이 바뀔 때 */
-  onAction: (key: Key) => void;
-  /** 현재 값 (선택 ✓) — 주면 단일 선택 목록, 없으면 동작 목록 */
-  selectedKey?: Key;
+  onAction?: (key: Key) => void;
+  /** 현재 값 (선택 ✓) — 주면 단일 선택 목록 (`null` = 고른 것 없음), 없으면 동작 목록 */
+  selectedKey?: Key | null;
+  /** 여러 개 고르기 — 고른 key 들과 바뀐 뒤의 key 들. 고를 때마다 불리고 팝오버는 열린 채다 */
+  selectedKeys?: readonly string[];
+  onSelectionKeysChange?: (keys: string[]) => void;
   /** 검색 칸 (기본 켬) — 몇 줄짜리 목록은 훑는 쪽이 빠르다 */
   searchable?: boolean;
   /** 목록 아래 줄 (관리 진입 등) — 구분선 위 */
@@ -53,7 +57,7 @@ export interface SearchablePickerProps {
   popoverStyle?: CSSProperties;
   /** 보이는 행만 그린다 (RAC Virtualizer) — 목록은 고정 높이 상자 */
   virtualized?: boolean;
-  /** `SearchablePickerSection` 들 */
+  /** `SearchablePickerSection` 들, 또는 구역 없는 `ListBoxItem` 들 */
   children: ReactNode;
 }
 
@@ -65,6 +69,8 @@ export function SearchablePicker({
   trigger,
   onAction,
   selectedKey,
+  selectedKeys,
+  onSelectionKeysChange,
   searchable = true,
   footer,
   placement = "bottom start",
@@ -80,17 +86,28 @@ export function SearchablePicker({
     className: `react-aria-ListBox searchable-picker-list${listClassName ? ` ${listClassName}` : ""}`,
     "data-virtualized": virtualized || undefined,
     "aria-label": label,
-    ...(selectedKey === undefined
-      ? { selectionMode: "none" as const, onAction }
-      : {
-          selectionMode: "single" as const,
-          disallowEmptySelection: true,
-          selectedKeys: [selectedKey],
+    ...(selectedKeys
+      ? {
+          selectionMode: "multiple" as const,
+          // (Esc 는 팝오버를 닫을 뿐 — RAC 기본은 고른 것을 모두 지운다.)
+          escapeKeyBehavior: "none" as const,
+          selectedKeys,
           onSelectionChange: (keys: "all" | Set<Key>) => {
-            const next = keys === "all" ? undefined : [...keys][0];
-            if (next != null) onAction(next);
+            // (⌘A 의 "all" 은 무시한다 — 검색으로 거른 목록인지 전체인지 알 수 없다.)
+            if (keys !== "all") onSelectionKeysChange?.([...keys].map(String));
           },
-        }),
+        }
+      : selectedKey === undefined
+        ? { selectionMode: "none" as const, onAction }
+        : {
+            selectionMode: "single" as const,
+            disallowEmptySelection: true,
+            selectedKeys: selectedKey === null ? [] : [selectedKey],
+            onSelectionChange: (keys: "all" | Set<Key>) => {
+              const next = keys === "all" ? undefined : [...keys][0];
+              if (next != null) onAction?.(next);
+            },
+          }),
   };
   return (
     <DialogTrigger isOpen={open} onOpenChange={onOpenChange}>

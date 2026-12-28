@@ -99,6 +99,7 @@ import { GlyphSizeAction, useGlyphSize } from "./glyphSizeAction";
 import { LabeledValueField } from "./LabeledValueField";
 import { SelectionCountField } from "./SelectionCountField";
 import { SelectionKeysField } from "./SelectionKeysField";
+import { ITEM_KEYS_SEARCH_AT, ItemKeysPicker } from "./ItemKeysPicker";
 import { AutoFocusField } from "./AutoFocusField";
 import { ItemsManager } from "./ItemsManager";
 import {
@@ -180,7 +181,26 @@ function writeField(
  * 패널이 받는 필드 — 계약 필드에 패널 쪽 표시를 더할 수 있다. `optionsFromData`: 옵션이 문서 데이터의
  * 원본 키라 (Chart 의 컬럼 매핑) 번역하지 않고 값 그대로 쓰는 셀렉트 (`literal` 모드).
  */
-export type PanelField = HintedField & { optionsFromData?: boolean };
+export type PanelField = HintedField & {
+  optionsFromData?: boolean;
+  /** `baseValue` is the prop as its owner reads it (a group's selection) — shown over the raw prop. */
+  valueFromBase?: boolean;
+};
+
+const isValueFromBase = (field: ResolvedField): boolean =>
+  "valueFromBase" in field && field.valueFromBase === true;
+
+/** The value a field shows: its prop, or its owner's reading of it (not of a variable it follows). */
+function shownValue(field: ResolvedField, stored: unknown): unknown {
+  if (
+    !isValueFromBase(field) ||
+    stored === "all" ||
+    (typeof stored === "string" && stored.includes("{{")) ||
+    isVariableFollow(stored)
+  )
+    return stored;
+  return field.baseValue;
+}
 
 function isOptionsFromData(field: ResolvedField): boolean {
   return "optionsFromData" in field && field.optionsFromData === true;
@@ -1020,11 +1040,9 @@ const GenericField = memo(function GenericField({
   aside,
   requiredField,
 }: GenericFieldProps) {
-  const value = useFieldValue(
-    elementId,
-    field.origin,
-    field.key,
-    field.baseValue,
+  const value = shownValue(
+    field,
+    useFieldValue(elementId, field.origin, field.key, field.baseValue),
   );
   // origin 단일 진실로 write 분기 (semantic → props / style → props.style).
   const update = (v: unknown) =>
@@ -1204,6 +1222,16 @@ const GenericField = memo(function GenericField({
           />
         );
       }
+      if (isValueFromBase(field) && options.length > ITEM_KEYS_SEARCH_AT)
+        return (
+          <ItemKeysPicker
+            label={field.label}
+            keys={current === "" ? [] : [current]}
+            many={false}
+            options={options}
+            onChange={([key]) => update(key ?? "")}
+          />
+        );
       return (
         <PropertySelect
           label={field.label}

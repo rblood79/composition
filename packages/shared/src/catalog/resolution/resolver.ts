@@ -1383,6 +1383,22 @@ function bindRowValue(
       : row.values) as Record<string, unknown>,
   );
 }
+/**
+ * The text a row gives an item's text prop: its `{field}` template read with the row, else the row's
+ * label (a literal text is the item's sample). For a row the Canvas's sample did not build.
+ */
+export function catalogRowItemText(
+  template: unknown,
+  row: CatalogBoundRow,
+): string {
+  const bound =
+    typeof template === "string" &&
+    template.includes("{") &&
+    !template.includes("{{");
+  return String(
+    (bound ? bindRowValue(template, row, "display") : row.values.label) ?? "",
+  );
+}
 /** ADR-341 Decision 2 — the place a row template prop is (`ROW_TEMPLATE_PROP_PLACES`). */
 const rowPlaceOf = (key: string): "display" | "value" =>
   ROW_TEMPLATE_PROP_PLACES[key as keyof typeof ROW_TEMPLATE_PROP_PLACES] ===

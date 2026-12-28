@@ -22,6 +22,15 @@
     }
   }
 
+  /* 가상 목록의 행은 높이가 고정이라 (28) 긴 이름은 한 줄로 자른다 — 감기면 아래 행과 겹친다 */
+  .searchable-picker-item-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   /* 목록 아래 줄 — 구분선은 팝오버 폭 끝까지 (Dialog 안쪽 여백을 되돌린다) */
   .searchable-picker-footer {
     margin: 0 calc(-1 * var(--spacing-xs)) calc(-1 * var(--spacing-xs));

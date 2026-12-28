@@ -3740,6 +3740,36 @@ export class CatalogCompositionRoot {
     return out;
   }
   /**
+   * Every row a bound list record reads — the ones past the row window and the height sample too
+   * (the records are the sample's): the Design panel offers them as the list's items. Undefined =
+   * not a bound list. The same array while its rows are not read again.
+   */
+  boundRowsOf(recordId: string): readonly CatalogBoundRow[] | undefined {
+    const record = this.records.get(recordId);
+    const node = record && this.runtime.graph.getEntry(record.sourceId);
+    if (!record || node?.kind !== "node" || !node.binding || !this.rows)
+      return undefined;
+    const key = `${record.sourceId}|items|${record.instancePath?.join("/")}`;
+    const read = this.rowsRead.get(key);
+    if (!read) return undefined;
+    if ((read.total ?? read.length) <= read.length) return read;
+    let whole = this.wholeRows.get(read);
+    if (!whole) {
+      whole =
+        this.rows(node.binding, "items", node.id, record.instancePath, {
+          whole: true,
+        }) ?? read;
+      // (The records were resolved from the window's rows: those stay the ones read.)
+      this.rowsRead.set(key, read);
+      this.wholeRows.set(read, whole);
+    }
+    return whole;
+  }
+  private readonly wholeRows = new WeakMap<
+    readonly CatalogBoundRow[],
+    readonly CatalogBoundRow[]
+  >();
+  /**
    * ADR-315 Phase 4 — the columns of `ids` (document node ids — Tables) changed (a Table state's
    * hidden · order · pinned slices), no row did: the Tables resolve again over the rows they read
    * last — the row source is not called (HC4: a column slice never reads rows). Every row in the

@@ -341,11 +341,16 @@ const CatalogFields = memo(function CatalogFields({
     return { owner: owner!, keys: new Set(keys!.split(",")) };
   }, [ownerDecidedKey]);
   // ADR-308 Decision 5 — a group's selection · expansion field: its items (key · text) as the
-  // choices (a bound list's sample rows — 사용자 결정 4), a dropdown for one key and a check list for
+  // choices (a bound list's every row), a dropdown for one key and a check list for
   // several (사용자 결정 3), showing the keys it holds (its RAC default while it stores none).
   const groupFieldsKey = useSyncExternalStore(subscribeSteps, () =>
     targets.length === 1
-      ? JSON.stringify(catalogGroupKeysFields(workspace.root, elementId))
+      ? JSON.stringify(
+          catalogGroupKeysFields(workspace.root, elementId, (id, prop) => {
+            const target = workspace.itemOfRecord(id)?.target;
+            return target && workspace.readModel.propSource(target, prop).value;
+          }),
+        )
       : "[]",
   );
   const groupFields = useMemo(
@@ -391,11 +396,11 @@ const CatalogFields = memo(function CatalogFields({
           ],
           // (The items' own texts — a Tab named 「Data」 is not the word the app translates.)
           optionsFromData: true,
-          // (Shown while the group stores none — the renderer reads own ?? base.)
+          // (The keys the group reads, in its mode's shape — a stored list in single mode, one key in
+          //  multiple: what the Canvas · Preview show, not the raw prop.)
           baseValue: group.value,
-          ...(field.currentValue === undefined
-            ? { currentValue: group.value }
-            : {}),
+          valueFromBase: true,
+          currentValue: group.value,
         };
       });
     // (ADR-276: a Button · ToggleButton origin's words · glyph are its `label` · `icon` props —

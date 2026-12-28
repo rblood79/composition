@@ -180,7 +180,9 @@ export const CatalogTargetPicker = memo(function CatalogTargetPicker({
                         focused={isFocused}
                         onFocus={() => onHover(option)}
                       >
-                        {labels.get(option.key)}
+                        <span className="searchable-picker-item-text">
+                          {labels.get(option.key)}
+                        </span>
                       </FocusReport>
                     )}
                   </ListBoxItem>

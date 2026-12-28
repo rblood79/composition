@@ -389,6 +389,7 @@
       :is(
         .icon-picker-input-trigger,
         .font-picker-trigger,
+        .searchable-picker-trigger,
         .slot-fill-trigger,
         .component-overrides-trigger,
         .effect-layer-row__trigger,
@@ -425,6 +426,7 @@
     :is(.react-aria-Group, .react-aria-ToggleButtonGroup)
       button:not(
         .font-picker-trigger,
+        .searchable-picker-trigger,
         .icon-picker-input-trigger,
         .slot-fill-trigger,
         .component-overrides-trigger,
@@ -487,6 +489,7 @@
        하므로 정의를 하나만 두고 선택자를 나눠 쓴다. */
     .icon-picker-input-trigger,
     .font-picker-trigger,
+    .searchable-picker-trigger,
     .slot-fill-trigger,
     .component-overrides-trigger {
       display: flex;
@@ -510,6 +513,7 @@
 
       .icon-picker-value,
       .font-picker-value,
+      .searchable-picker-value,
       .slot-fill-value,
       .component-overrides-value {
         flex: 1;
@@ -523,6 +527,7 @@
       &:not(:has(.control-label)) .icon-picker-value,
       &:not(:has(.control-label)):not(:has(.field-chip)) .font-picker-value,
       &:not(:has(.control-label)) .slot-fill-value,
+      .searchable-picker-value,
       .component-overrides-value {
         padding-inline-start: var(--spacing);
       }

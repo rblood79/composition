@@ -1955,6 +1955,7 @@ const catalog: TranslationKeys = {
   propertiesPanel: {
     // (A select that takes several — S2 Picker `picker.selectedCount`, shown from 2 picked items.)
     selectedCount: "{count} items selected",
+    searchItems: "Search items…",
     overrideCleared: "'{label}' override cleared",
     limitFromData: "From the field's limit",
     itemsForkedLabel: "items (forked)",

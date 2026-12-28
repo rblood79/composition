@@ -12,6 +12,7 @@ import {
 import { PropertyChipGroup } from "../../../components/property/PropertyChipGroup";
 import { PropertyInput } from "../../../components/property/PropertyInput";
 import { useControlPopoverMetrics } from "../../../components/property/useControlPopoverMetrics";
+import { ITEM_KEYS_SEARCH_AT, ItemKeysPicker } from "./ItemKeysPicker";
 
 /**
  * A key list field. With `options` (ADR-308 — a group's items, key · text) it is a select that takes
@@ -36,6 +37,16 @@ export function SelectionKeysField({
         : Array.isArray(value)
           ? value.map(String)
           : [];
+    if (options.length > ITEM_KEYS_SEARCH_AT)
+      return (
+        <ItemKeysPicker
+          label={label}
+          keys={keys}
+          many
+          options={options}
+          onChange={onChange}
+        />
+      );
     return (
       <SelectionKeysSelect
         label={label}

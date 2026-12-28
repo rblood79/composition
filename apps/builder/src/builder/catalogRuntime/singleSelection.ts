@@ -38,6 +38,11 @@ import {
   cascaderTableOf,
 } from "../../../../../packages/shared/src/catalog/runtime/cascader";
 import { catalogStepListStates } from "../../../../../packages/shared/src/catalog/runtime/stepListState";
+import {
+  catalogRowItemText,
+  type CatalogBoundRow,
+} from "../../../../../packages/shared/src/catalog/resolution/resolver";
+import { catalogCollectionSelectionMode } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import type { CatalogWorkspace } from "./workspace";
 
 /**
@@ -73,21 +78,29 @@ export function catalogPickerSelectionOwner(
 /** A whole template binding (`{label}`) — a ListBoxItem's own `children`, not its text. */
 const TEMPLATE_BINDING = /^\{[\w.-]+\}$/;
 
-/** An item's text: its own text, else its first descendant's (a Tab's label Text). */
-function itemText(root: Root, node: CatalogConsumerNode): string {
-  for (const key of ["label", "title", "textValue", "children"]) {
-    const text = node.props[key];
+/** Where an item's text is: its own text prop, else its first descendant's (a Tab's label Text). */
+function itemTextSource(
+  root: Root,
+  node: CatalogConsumerNode,
+): { recordId: string; prop: string; text: string } | undefined {
+  for (const prop of ["label", "title", "textValue", "children"]) {
+    const text = node.props[prop];
     if (typeof text === "string" && text && !TEMPLATE_BINDING.test(text))
-      return text;
+      return { recordId: node.id, prop, text };
   }
   for (const id of node.children) {
     const child = root.canvasInputs.get(id);
-    if (!child) continue;
-    const text = itemText(root, child);
-    if (text) return text;
+    const source = child && itemTextSource(root, child);
+    if (source) return source;
   }
-  return "";
+  return undefined;
 }
+
+const itemText = (root: Root, node: CatalogConsumerNode): string =>
+  itemTextSource(root, node)?.text ?? "";
+
+/** A record's prop as authored (a row template's `{field}` text) — the workspace's read model. */
+export type CatalogAuthoredRead = (recordId: string, prop: string) => unknown;
 
 /** One group field of the Design panel's Value section (ADR-308 Decision 5). */
 export interface CatalogGroupKeysField {
@@ -95,7 +108,10 @@ export interface CatalogGroupKeysField {
   readonly key: string;
   /** Several keys (a check list) — else one (a dropdown) — 사용자 결정 3. */
   readonly many: boolean;
-  /** The group's items: their key and text (a bound list's sample rows — 사용자 결정 4). */
+  /**
+   * The group's items: their key and text. A bound list's are all its rows (2026-12-28 — ADR-308
+   * 사용자 결정 4 offered the Canvas's sample rows: a row below them could not be picked).
+   */
   readonly options: readonly { value: string; label: string }[];
   /** The keys it holds now (the group's RAC default when it stores none). */
   readonly value: string | readonly string[];
@@ -119,11 +135,76 @@ const itemOptions = (root: Root, items: readonly CatalogConsumerNode[]) => {
   });
 };
 
-const optionsOf = (root: Root, group: CatalogConsumerNode) =>
-  itemOptions(root, catalogGroupItems(group, lookup(root), typeOf(root)));
+type ItemOption = { value: string; label: string };
+
+/** A bound list's rows as choices, per rows and text template (the rows are one array per read). */
+const rowChoices = new WeakMap<
+  readonly CatalogBoundRow[],
+  Map<string, { keys: ReadonlySet<string>; options: readonly ItemOption[] }>
+>();
+function rowChoicesOf(rows: readonly CatalogBoundRow[], template: unknown) {
+  let held = rowChoices.get(rows);
+  if (!held) rowChoices.set(rows, (held = new Map()));
+  const id = typeof template === "string" ? template : "";
+  let choices = held.get(id);
+  if (!choices) {
+    const keys = new Set<string>();
+    const options: ItemOption[] = [];
+    const visit = (list: readonly CatalogBoundRow[]) => {
+      for (const row of list) {
+        // (A Table's group row is no item — its data rows are.)
+        if (!row.group && !keys.has(row.key)) {
+          keys.add(row.key);
+          options.push({
+            value: row.key,
+            label:
+              catalogRowItemText(template, row) || `Item ${options.length + 1}`,
+          });
+        }
+        if (row.children) visit(row.children);
+      }
+    };
+    visit(rows);
+    held.set(id, (choices = { keys, options }));
+  }
+  return choices;
+}
+
+/**
+ * A group's items as choices. A bound group's rows are all offered — its records are the rows the
+ * Canvas's page shows — in the place the built ones stand; its static items stay where they are.
+ */
+const optionsOf = (
+  root: Root,
+  group: CatalogConsumerNode,
+  authored?: CatalogAuthoredRead,
+): ItemOption[] => {
+  const items = catalogGroupItems(group, lookup(root), typeOf(root));
+  const built = itemOptions(root, items);
+  const rows = root.boundRowsOf(group.id);
+  const sample = items.find((item) => item.rowIndex !== undefined);
+  if (!rows?.length || !sample) return built;
+  const source = itemTextSource(root, sample);
+  const { keys, options } = rowChoicesOf(
+    rows,
+    source && authored?.(source.recordId, source.prop),
+  );
+  if (!keys.has(catalogItemKey(sample, typeOf(root)))) return built;
+  const labels = new Map(built.map((option) => [option.value, option]));
+  const at = built.findIndex((option) => keys.has(option.value));
+  return [
+    ...built.slice(0, at),
+    ...options.map((option) => labels.get(option.value) ?? option),
+    ...built.slice(at).filter((option) => !keys.has(option.value)),
+  ];
+};
 
 /** The items a group's `disabledKeys` can name. */
-const disabledKeyOptions = (root: Root, group: CatalogConsumerNode) => {
+const disabledKeyOptions = (
+  root: Root,
+  group: CatalogConsumerNode,
+  authored?: CatalogAuthoredRead,
+) => {
   const type = root.typeOf(group);
   if (type === "SideNav") return sideNavOptions(root, group);
   // (A StepList is no RAC selection group: its Steps are the state rule's.)
@@ -132,7 +213,7 @@ const disabledKeyOptions = (root: Root, group: CatalogConsumerNode) => {
       root,
       catalogStepListSteps(group, lookup(root), root.typeOf),
     );
-  return optionsOf(root, group);
+  return optionsOf(root, group, authored);
 };
 
 /** A StepList's start keys: the prop the panel stores and its controlled twin. */
@@ -181,6 +262,8 @@ const sideNavOptions = (
 export function catalogGroupKeysFields(
   root: Root,
   groupId: string,
+  /** The items' authored texts — a bound row not built reads its text template from it. */
+  authored?: CatalogAuthoredRead,
 ): CatalogGroupKeysField[] {
   const group = root.canvasInputs.get(groupId);
   if (!group) return [];
@@ -189,8 +272,14 @@ export function catalogGroupKeysFields(
   const store = catalogGroupSelectionStoreProp(type);
   if (CATALOG_SELECTION_GROUP_TYPES.has(type) && store) {
     const many = catalogGroupSelectsMany(type, group.props);
-    const keys = catalogGroupSelection(group, lookup(root), typeOf(root));
-    const options = optionsOf(root, group);
+    // (A collection that selects nothing reads empty, but keeps the key it stores: the field shows
+    //  it — a pick there would else look refused, and the next selecting mode starts from it.)
+    const stored =
+      catalogCollectionSelectionMode(type, group.props) === "none"
+        ? { ...group, props: { ...group.props, selectionMode: "single" } }
+        : group;
+    const keys = catalogGroupSelection(stored, lookup(root), typeOf(root));
+    const options = optionsOf(root, group, authored);
     const list = keys === "all" ? options.map((option) => option.value) : keys;
     fields.push({
       key: store,
@@ -208,7 +297,7 @@ export function catalogGroupKeysFields(
     fields.push({
       key: "disabledKeys",
       many: true,
-      options: disabledKeyOptions(root, group),
+      options: disabledKeyOptions(root, group, authored),
       value: [],
       choicesOnly: true,
     });
@@ -241,7 +330,7 @@ export function catalogGroupKeysFields(
     fields.push({
       key: "expandedKeys",
       many,
-      options: optionsOf(root, group),
+      options: optionsOf(root, group, authored),
       value: many ? keys : (keys[0] ?? ""),
     });
   }

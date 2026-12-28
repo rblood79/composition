@@ -1951,6 +1951,7 @@ const catalog: TranslationKeys = {
   propertiesPanel: {
     // (A select that takes several — S2 Picker `picker.selectedCount`, shown from 2 picked items.)
     selectedCount: "{count}개 항목 선택됨",
+    searchItems: "항목 검색…",
     overrideCleared: "'{label}' override 해제됨",
     limitFromData: "데이터의 한계에서 온 값",
     itemsForkedLabel: "항목 (분기됨)",
