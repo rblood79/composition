@@ -5,6 +5,9 @@
  */
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Button } from "react-aria-components/Button";
+import { ListBoxItem } from "react-aria-components/ListBox";
+import { SearchablePicker } from "../../../components/property/SearchablePicker";
 import { I18nProvider } from "../../../../i18n";
 import { ItemKeysPicker } from "./ItemKeysPicker";
 import { SelectionKeysField } from "./SelectionKeysField";
@@ -58,6 +61,60 @@ describe("ItemKeysPicker", () => {
     fireEvent.keyDown(search, { key: "Escape" });
     fireEvent.keyUp(search, { key: "Escape" });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  // (2026-12-29 — a reopened list showed its top, a far picked item only by searching it. The scroll
+  //  itself is RAC's to the item it focuses — the live run's.)
+  it.each([
+    [["k150"], false, "k150"],
+    [["k150", "k1"], true, "k150"],
+    [[], true, undefined],
+  ])("opens at the picked item %j", (keys, many, focused) => {
+    const ui = draw(
+      <SearchablePicker
+        label="Value"
+        searchLabel="Search"
+        open
+        onOpenChange={vi.fn()}
+        trigger={<Button>Open</Button>}
+        {...(many ? { selectedKeys: keys } : { selectedKey: keys[0] })}
+      >
+        {options(180).map((option) => (
+          <ListBoxItem
+            key={option.value}
+            id={option.value}
+            textValue={option.label}
+          />
+        ))}
+      </SearchablePicker>,
+    );
+    expect(document.activeElement).toBe(ui.getByRole("searchbox"));
+    expect(
+      ui.baseElement
+        .querySelector("[role=option][data-focused]")
+        ?.getAttribute("data-key") ?? undefined,
+    ).toBe(focused);
+  });
+
+  it("a search shows its results from the first", () => {
+    const ui = draw(
+      <ItemKeysPicker
+        label="Value"
+        keys={["k150"]}
+        many={false}
+        options={options(180)}
+        onChange={vi.fn()}
+      />,
+    );
+    fireEvent.click(ui.getByRole("button"));
+    const list = ui.getByRole("listbox");
+    list.scrollTop = 500;
+    // (A virtualized list learns its position from the event alone: told at once, not in the next
+    //  frame — by then it has filtered and written its old one back, 2026-12-29.)
+    const seen: number[] = [];
+    list.addEventListener("scroll", () => seen.push(list.scrollTop));
+    fireEvent.change(ui.getByRole("searchbox"), { target: { value: "8" } });
+    expect(seen).toEqual([0]);
   });
 
   it("opens with a search field; SelectionKeysField uses it past 50 items only", () => {

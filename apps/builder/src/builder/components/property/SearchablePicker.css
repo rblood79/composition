@@ -15,6 +15,9 @@
     max-height: 320px;
     overflow: auto;
     overscroll-behavior: contain;
+    /* 스크롤해 보이는 행 (열 때의 고른 항목 · 방향키) 옆에 한 행을 더 둔다 — RAC 가 팝오버가 커지는 중에
+       위치를 재서, 여백이 없으면 고른 행의 끝이 몇 px 잘린다 */
+    scroll-padding-block: var(--control-size);
 
     /* (A virtualized list needs a fixed scroll box — the Virtualizer draws the rows in view.) */
     &[data-virtualized] {

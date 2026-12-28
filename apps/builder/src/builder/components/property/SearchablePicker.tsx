@@ -14,7 +14,7 @@
  * Why: 같은 조합을 세 파일이 따로 조립했고 팝오버 · 검색 · 목록 CSS (여백 · 최대 높이 · 그림자) 도
  * 두 벌 (`interactions-target-*` · `component-swap-*`) 이었다.
  */
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { Autocomplete } from "react-aria-components/Autocomplete";
 import type { Key } from "react-aria-components/Collection";
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog";
@@ -81,11 +81,25 @@ export function SearchablePicker({
   children,
 }: SearchablePickerProps) {
   const { contains } = useFilter({ sensitivity: "base" });
+  const listRef = useRef<HTMLDivElement>(null);
+  // 걸러진 결과는 처음부터 보인다 — 고른 항목까지 내려간 스크롤이 남으면 결과의 끝이 보였다.
+  // 가상 목록은 scroll 이벤트로만 위치를 알고, 모르는 채 걸러지면 옛 위치를 다시 쓴다 (첫 결과가 그려지지
+  // 않아 방향키 · Enter 도 듣지 않는다). 브라우저의 이벤트는 다음 프레임이라 여기서 바로 알린다.
+  const showFromTop = () => {
+    const list = listRef.current;
+    if (!list) return;
+    list.scrollTop = 0;
+    list.dispatchEvent(new Event("scroll"));
+  };
   // 목록은 Popover 안에 그대로 적는다 (변수로 빼면 정적 게이트 (a) 가 Popover 안 ListBox 를 못 본다)
   const listProps = {
+    ref: listRef,
     className: `react-aria-ListBox searchable-picker-list${listClassName ? ` ${listClassName}` : ""}`,
     "data-virtualized": virtualized || undefined,
     "aria-label": label,
+    // 열면 고른 항목이 보인다 — RAC 가 그 항목에 가상 focus 를 두고 스크롤한다 (DOM focus 는 검색 칸 그대로,
+    // 방향키는 그 항목에서 시작). 고른 것이 없으면 맨 위에서 검색 칸만.
+    autoFocus: selectedKeys ? selectedKeys.length > 0 : selectedKey != null,
     ...(selectedKeys
       ? {
           selectionMode: "multiple" as const,
@@ -118,7 +132,7 @@ export function SearchablePicker({
         style={popoverStyle}
       >
         <Dialog className="searchable-picker-dialog" aria-label={label}>
-          <Autocomplete filter={contains}>
+          <Autocomplete filter={contains} onInputChange={showFromTop}>
             {searchable && (
               <SearchField
                 appearance="control"
