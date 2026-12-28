@@ -1,0 +1,1 @@
+import{Cm as e}from"./publish-CfsXp0k6.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

@@ -1,1 +1,0 @@
-export{t as registerDesignSystem}from"./register-DtZ-K9IT.js";

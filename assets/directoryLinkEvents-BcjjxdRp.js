@@ -1,0 +1,1 @@
+var e=`composition:directory-link`,t=`composition:document-persisted`,n=e=>`composition.dir-link.${e}`;export{t as n,n as r,e as t};

@@ -1,0 +1,1 @@
+var e=`composition:custom-fonts-updated`,t=`composition.font-registry.backup-ref`;export{t as n,e as t};
