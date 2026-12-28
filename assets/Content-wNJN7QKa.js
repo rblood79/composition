@@ -1,1 +1,0 @@
-import{mo as e,no as t}from"./publish-LU7KVi4d.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,className:`react-aria-Text`})}export{r as t};
