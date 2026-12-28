@@ -98,8 +98,10 @@ export function SearchablePicker({
     "data-virtualized": virtualized || undefined,
     "aria-label": label,
     // 열면 고른 항목이 보인다 — RAC 가 그 항목에 가상 focus 를 두고 스크롤한다 (DOM focus 는 검색 칸 그대로,
-    // 방향키는 그 항목에서 시작). 고른 것이 없으면 맨 위에서 검색 칸만.
-    autoFocus: selectedKeys ? selectedKeys.length > 0 : selectedKey != null,
+    // 방향키는 그 항목에서 시작). 고른 것이 없으면 맨 위에서 검색 칸만. 검색 칸이 없으면 목록이 DOM focus 를 받는다.
+    autoFocus:
+      !searchable ||
+      (selectedKeys ? selectedKeys.length > 0 : selectedKey != null),
     ...(selectedKeys
       ? {
           selectionMode: "multiple" as const,
@@ -132,7 +134,11 @@ export function SearchablePicker({
         style={popoverStyle}
       >
         <Dialog className="searchable-picker-dialog" aria-label={label}>
-          <Autocomplete filter={contains} onInputChange={showFromTop}>
+          <SearchScope
+            enabled={searchable}
+            filter={contains}
+            onInputChange={showFromTop}
+          >
             {searchable && (
               <SearchField
                 appearance="control"
@@ -148,13 +154,34 @@ export function SearchablePicker({
             ) : (
               <ListBox {...listProps}>{children}</ListBox>
             )}
-          </Autocomplete>
+          </SearchScope>
           {footer != null && (
             <div className="searchable-picker-footer">{footer}</div>
           )}
         </Dialog>
       </Popover>
     </DialogTrigger>
+  );
+}
+
+/**
+ * 검색 칸이 있을 때만 `Autocomplete` — 그 안의 목록은 가상 focus 라 키를 검색 칸에서만 받는다. 칸 없이 감싸면
+ * 방향키 · Enter 가 듣지 않는다 (글꼴이 적은 글꼴 목록, 2026-12-29).
+ */
+function SearchScope({
+  enabled,
+  children,
+  ...search
+}: {
+  enabled: boolean;
+  filter: (text: string, query: string) => boolean;
+  onInputChange: () => void;
+  children: ReactNode;
+}) {
+  return enabled ? (
+    <Autocomplete {...search}>{children}</Autocomplete>
+  ) : (
+    children
   );
 }
 

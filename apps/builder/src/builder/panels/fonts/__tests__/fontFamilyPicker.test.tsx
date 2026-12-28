@@ -134,4 +134,34 @@ describe("공용 폰트 선택창의 Theme·Design 경계", () => {
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onChange).toHaveBeenCalledExactlyOnceWith("Beta Serif");
   });
+
+  it.each([
+    ["{ArrowDown}{Enter}", 1],
+    ["{ArrowUp}{Enter}", -1],
+  ])(
+    "글꼴이 적어 검색 칸이 없으면 목록이 키를 받는다 — %s",
+    async (keys, step) => {
+      const { user, onChange } = renderPicker("element", "Pretendard");
+      await user.click(screen.getByRole("button", { name: "Font family" }));
+      expect(screen.queryByRole("searchbox")).toBeNull();
+      const options = screen.getAllByRole("option");
+      const at = options.findIndex(
+        (option) => option.getAttribute("aria-selected") === "true",
+      );
+      expect(document.activeElement).toBe(options[at]);
+      const next = options[at + step]!.getAttribute("data-key");
+      await user.keyboard(keys);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(
+        next === "reset" ? "" : next,
+      );
+    },
+  );
+
+  it("검색 칸이 없는 목록도 Esc 로 닫히고 값은 그대로다", async () => {
+    const { user, onChange } = renderPicker("element", "Pretendard");
+    await user.click(screen.getByRole("button", { name: "Font family" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
