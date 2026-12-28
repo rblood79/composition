@@ -1,0 +1,1 @@
+function e(e){let t,n,r=new Set;return{getSnapshot:()=>t,load:()=>(n??=e().then(e=>{t=e;let n=[...r];r.clear();for(let e of n)e();return e}),n),subscribe:e=>(t===void 0?r.add(e):e(),()=>{r.delete(e)})}}export{e as t};

@@ -1,0 +1,1 @@
+function e(e){let t=e.length;if(t<2)return null;let n=0,r=0;for(let t of e)n+=t.x,r+=t.y;n/=t,r/=t;let i=0,a=0;for(let t of e)i+=(t.x-n)*(t.y-r),a+=(t.x-n)**2;if(!(a>0))return null;let o=i/a;return{slope:o,at:e=>r+o*(e-n)}}export{e as t};

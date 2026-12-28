@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./tokenfield-CtY4yug0.js";
