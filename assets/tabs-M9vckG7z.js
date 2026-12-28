@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./tabs-DBaQRSH2.js";
