@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-DxNRDGf4.js";

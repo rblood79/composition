@@ -1,0 +1,1 @@
+import{Fm as e}from"./publish-CGTLyOyF.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

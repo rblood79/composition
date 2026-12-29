@@ -1,1 +1,0 @@
-import{m as e}from"./evaluate-kxwXGGIL.js";var t=t=>n=>{let r=t.getEntry(`data:collection:${n}`);return r?.kind===`collection`?{rows:[],schema:e(r.schema)}:void 0};export{t};

@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./tabs-CFPg1TS8.js";
