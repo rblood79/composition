@@ -345,4 +345,40 @@ describe("typography on a component whose rule draws its words", () => {
       }
     },
   );
+
+  it.each(
+    ["XS", "S", "M", "L", "XL"].flatMap((size) =>
+      [3, 12].map((badge) => [size, badge] as const),
+    ),
+  )(
+    "a %s ActionButton's count %i is drawn at its badge's own padding and in its middle",
+    (size, badge) => {
+      const h = open();
+      h.place("ActionButton", { badge, size });
+      const [text] = h.words("Badge");
+      const count = h.ofType("Badge")[0]!;
+      const { width, height } = h.root.getGeometry([count.id]).get(count.id)!;
+      const padding = Number(count.visual.paddingX);
+      // (One digit has none — a square; more take S2 `edge-to-text`. Not the Badge rule's 9.)
+      expect(padding < 9).toBe(true);
+      expect(text!.paddingLeft).toBeCloseTo(padding, 3);
+      expect(text!.paddingLeft! + text!.maxWidth!).toBeLessThanOrEqual(
+        width + 0.01,
+      );
+      // (Its line is its height: the rule's 16 px line started at the top of a 12 px badge.)
+      expect(text!.lineHeight).toBeCloseTo(height, 1);
+      expect(text!.paddingTop).toBeCloseTo(0, 1);
+    },
+  );
+
+  it("a line height its author wrote is the one the Canvas draws", () => {
+    const h = open();
+    const id = h.place("Badge")!;
+    h.style(id, { lineHeight: "2" });
+    const { visual } = h.ofType("Badge")[0]!;
+    expect(h.words("Badge")[0]!.lineHeight).toBeCloseTo(
+      2 * Number(visual.fontSize),
+      1,
+    );
+  });
 });

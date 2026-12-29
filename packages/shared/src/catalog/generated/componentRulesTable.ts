@@ -3602,8 +3602,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     partStateStyles: {
       "& .breadcrumb-link%": BREADCRUMBS_LINK_STATE_STYLES,
       // (an authored Link node standing as the crumb's link — the same states)
-      "& .react-aria-Breadcrumb > .react-aria-Link%":
-        BREADCRUMBS_LINK_STATE_STYLES,
+      //   Its disabled look is the color alone (S2 `linkStyles`), not the Link sheet's opacity: RAC marks the
+      //   current crumb's Link disabled too, and that one is `neutral`.
+      "& .react-aria-Breadcrumb > .react-aria-Link%": {
+        ...BREADCRUMBS_LINK_STATE_STYLES,
+        opacity: { isDisabled: 1 },
+      },
     },
     defaultVariant: "default",
     defaultSize: "M",

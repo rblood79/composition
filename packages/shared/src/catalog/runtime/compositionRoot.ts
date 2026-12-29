@@ -207,6 +207,7 @@ import {
   catalogHasAuthoredVisual,
   catalogHasExplicitTemplateSizing,
   catalogHasExplicitVisual,
+  catalogHasExplicitVisualAt,
 } from "./libraryVisual";
 import { catalogPickerMenuWidth } from "./pickerMenuWidth";
 import { LISTBOX_PICKER_TYPES, PICKER_POPOVER_TYPES } from "./pickerSelection";
@@ -1593,8 +1594,9 @@ function textLeaf(
   // RAC Breadcrumbs' current (last) crumb — its own text or its label Text child: catalog
   // `Breadcrumb.currentTextWeight` (the Canvas crumb primitive paints `_isLast` at the same weight;
   // DOM `Breadcrumbs.css` writes the value on the Link, which the label Text inherits).
+  // (A Link's is derived on its record — `derivedOf`.)
   const current =
-    (typeName === "Breadcrumb" || typeName === "Text" || typeName === "Link") &&
+    (typeName === "Breadcrumb" || typeName === "Text") &&
     node.derivedProps?._isLast === true;
   // S2 Link `isStandalone` — the rule's standalone weight (its containerVariants, the value the
   // paint reads too); an authored weight (≠ the rule's 400) wins, as the DOM inline style wins.
@@ -5746,7 +5748,16 @@ export class CatalogCompositionRoot {
     // (An item row's written box styles — on the record, so an undo of the item's write compares
     //  against what the row had: `itemRowWrites`.)
     const itemRow = this.contentRowWrites(record, get);
-    const font = this.inheritedFontOf(record, get, derived);
+    const font =
+      derived?._isLast === true && this.typeOf(record) === "Link"
+        ? // (A Link in the current crumb: its weight, the author's over S2 `isCurrent` — the measure,
+          //  the paint and the DOM read this one.)
+          {
+            fontWeight: catalogHasExplicitVisualAt(this, record, "fontWeight")
+              ? Number(record.visual.fontWeight)
+              : catalogBreadcrumbCurrentWeight(),
+          }
+        : this.inheritedFontOf(record, get, derived);
     return itemRow || font
       ? {
           ...derived,

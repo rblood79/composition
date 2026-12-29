@@ -121,6 +121,10 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+.react-aria-Breadcrumbs.react-aria-Breadcrumbs .react-aria-Breadcrumb > .react-aria-Link:where([data-disabled]) {
+  opacity: 1;
+}
+
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-Breadcrumbs[data-size="S"] {

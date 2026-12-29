@@ -86,7 +86,10 @@ import {
 } from "../../../../../packages/shared/src/catalog/runtime/quietStyles";
 import type { SkiaNodeData } from "../workspace/canvas/skia/nodeRendererTypes";
 import { ruleVariantToVisual } from "../workspace/canvas/skia/resolveSkiaVisualRule";
-import { normalizeMiddleBaselineTextLineHeight } from "../workspace/canvas/skia/specBuildHelpers";
+import {
+  normalizeMiddleBaselineTextLineHeight,
+  resolveLineHeightValue,
+} from "../workspace/canvas/skia/specBuildHelpers";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
 import { resolveBorderGeometry } from "../workspace/canvas/styleConversion/borderGeometry";
 import type {
@@ -1128,7 +1131,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     visual,
     paint,
     shellProps,
-    sizeSpec,
+    lineHeightOfRecord(input, sizeSpec),
     // The node's own decoration (authored) over the rule's.
     catalogTextDecoration(props, input.node.visual, rule.textDecoration),
     type,
@@ -1145,6 +1148,26 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     else append.push(...shapes);
   }
   return composeCatalogShapes(base, prepend, append);
+}
+
+/**
+ * The size block with the record's line height where it is another than the block's (a count badge's is
+ * its height — its owner's part rule; an author's): the layout measured the words with it, and a line
+ * taller than the box started at the box's top instead of its middle.
+ */
+function lineHeightOfRecord<T extends { lineHeight?: unknown }>(
+  { node }: CatalogRuleShapeInput,
+  size: T,
+): T {
+  const line = Number(node.visual.lineHeight) * Number(node.visual.fontSize);
+  if (!(line > 0) || size.lineHeight === undefined) return size;
+  const block = resolveLineHeightValue(size.lineHeight);
+  return block !== undefined &&
+    Math.abs(
+      line - (block <= 5 ? block * Number(node.visual.fontSize) : block),
+    ) < 0.01
+    ? size
+    : { ...size, lineHeight: line };
 }
 
 /** The Skia primitives a component type draws with. */

@@ -62,6 +62,7 @@ import {
 } from "./materialize";
 import { pruneMovedPropertyTargets } from "./properties";
 import {
+  catalogCopiesAsStaticItems,
   catalogCopiesWithFreshKeys,
   catalogPairedTabPanels,
   dropTableColumnTemplateCells,
@@ -1412,7 +1413,9 @@ export const duplicateNodes =
         entries: catalogCopiesWithFreshKeys(
           draft,
           parent,
-          clone.entries,
+          catalogCopiesAsStaticItems(draft, parent, clone.entries, [
+            clone.rootId,
+          ]),
           input.newId,
         ),
       };
@@ -1486,7 +1489,8 @@ function duplicatePairedPanels(
   sources: readonly NodeId[],
   newId: NewId,
 ): void {
-  const written = draft.node(copyId).props.id;
+  const copy = draft.node(copyId);
+  const written = copy.props.id;
   if (written?.kind !== "set") return;
   for (const panel of catalogPairedTabPanels(draft, {
     kind: "node",
@@ -1500,7 +1504,13 @@ function duplicatePairedPanels(
       () => newId("node"),
       relatedId(newId),
     );
-    for (const entry of clone.entries)
+    // (A template Tab's copy is a static item: so is its panel's.)
+    const entries = copy.repeat
+      ? clone.entries
+      : catalogCopiesAsStaticItems(draft, parent, clone.entries, [
+          clone.rootId,
+        ]);
+    for (const entry of entries)
       draft.create(
         entry.id === clone.rootId
           ? {
@@ -1669,10 +1679,11 @@ export const pasteNodes =
     related = keepPlaceableRelated(reader, entries, related).map((entry) =>
       withTargetTokens(reader, clipboard.tokens ?? [], entry),
     );
+    const into = new CommandDraft(reader);
     entries = catalogCopiesWithFreshKeys(
-      new CommandDraft(reader),
+      into,
       input.parent,
-      entries,
+      catalogCopiesAsStaticItems(into, input.parent, entries, rootIds),
       input.newId,
     );
     placeCopies(

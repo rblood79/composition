@@ -523,6 +523,21 @@ export interface CatalogTextMetrics extends CatalogTextTypography {
 }
 
 /**
+ * The state look of a crumb's words (`presence` derives `_isLast` · `_crumbDisabled`): the current
+ * crumb is `neutral` and bold (S2 `currentStyles` · `linkStyles` `isCurrent`, over disabled), a
+ * disabled one S2 `disabled`. Undefined = the crumb's resting link.
+ */
+export function catalogCrumbState(
+  derived: CatalogConsumerNode["derivedProps"],
+): { color: string; fontWeight?: number } | undefined {
+  if (derived?._isLast === true)
+    return { color: "var(--fg)", fontWeight: catalogBreadcrumbCurrentWeight() };
+  return derived?._crumbDisabled === true
+    ? { color: "var(--fg-disabled)" }
+    : undefined;
+}
+
+/**
  * Text metrics of a text-painting node. A text node without its own fontSize inside a Slot uses
  * the Slot's fontSize/lineHeight (the Slot owns the placeholder/content text metric); otherwise
  * 16px is the default. Canvas and DOM both call this, so neither relies on CSS inheritance: a
@@ -549,28 +564,28 @@ export function catalogTextMetrics(
     : (node.derivedProps?.lineHeight ??
       node.visual.lineHeight ??
       node.inheritedText?.lineHeight);
+  const crumb = catalogCrumbState(node.derivedProps);
   return {
     ...catalogTextTypography(node),
     fontSize,
     ...(lineHeight !== undefined ? { lineHeight: Number(lineHeight) } : {}),
-    ...(node.derivedProps?._isLast === true
-      ? { fontWeight: catalogBreadcrumbCurrentWeight() }
-      : (node.derivedProps?.fontWeight ?? node.visual.fontWeight) !== undefined
-        ? {
-            // (An owner-derived weight — a current SideNav row's Text, ADR-300.)
-            fontWeight: Number(
-              node.derivedProps?.fontWeight ?? node.visual.fontWeight,
-            ),
-          }
-        : {}),
-    // The current crumb's `.breadcrumb-current { color: var(--fg) }` (S2 `currentStyles` `neutral`); a
-    // Tab/Tag label's item color (`color: inherit` — the root derives it from the item's paint).
-    // A disabled crumb's link label: S2 `linkStyles` `isDisabled: 'disabled'` (`{color.disabled-content}`).
+    ...((crumb?.fontWeight ??
+      node.derivedProps?.fontWeight ??
+      node.visual.fontWeight) !== undefined
+      ? {
+          // (An owner-derived weight — a current SideNav row's Text, ADR-300.)
+          fontWeight: Number(
+            crumb?.fontWeight ??
+              node.derivedProps?.fontWeight ??
+              node.visual.fontWeight,
+          ),
+        }
+      : {}),
+    // (A Tab/Tag label's item color — `color: inherit`: the root derives it from the item's paint.)
     color:
-      node.derivedProps?._isLast === true
-        ? "var(--fg)"
-        : node.derivedProps?._crumbDisabled === true
-          ? "var(--fg-disabled)"
-          : (node.derivedProps?.color ?? node.visual.color ?? "#000000"),
+      crumb?.color ??
+      node.derivedProps?.color ??
+      node.visual.color ??
+      "#000000",
   };
 }

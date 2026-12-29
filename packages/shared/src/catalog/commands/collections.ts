@@ -6,15 +6,16 @@ import type {
   DataCollectionId,
   NodeEntry,
   NodeId,
-  Scalar,
   TemplateId,
   WriteValue,
 } from "../document/types";
-import { COLLECTION_TYPE_TABLE } from "../document/collectionItems";
+import {
+  CATALOG_REPEAT_TYPES,
+  COLLECTION_TYPE_TABLE,
+} from "../document/collectionItems";
 import { SWATCH_COLORS } from "../document/colorSwatchPickerOrigins";
 import { resolveTableColumnKey } from "../../collections/resolveCollectionItems";
 import { descendantPatchOf } from "../document/types";
-import { readPropSource } from "../resolution/fieldSource";
 import {
   childPositions as positionRows,
   nodePosition,
@@ -434,6 +435,74 @@ export function catalogCopiesWithFreshKeys(
       ...entry,
       props: { ...entry.props, [prop]: { kind: "set", value: fresh } },
     };
+  });
+}
+
+/** The rows a repeated item reads: its own keyless binding's, else its list's. */
+const rowsOf = (entry: NodeEntry): string =>
+  entry.binding && entry.binding.key === undefined
+    ? JSON.stringify(entry.binding)
+    : "";
+
+/**
+ * 2026-12-29 (Preview 「Duplicate key "project:page:home" found in collection」): a copy of a bound
+ * list's row template (`repeat` — ADR-310) placed in a level that already repeats the same rows is a
+ * static item, as an unbound template is: two templates draw every row twice under one key, and RAC
+ * throws for the whole Preview. A level without one (the original was cut) keeps the mark.
+ */
+export function catalogCopiesAsStaticItems(
+  draft: CommandDraft,
+  parent: NodeParent,
+  entries: readonly NodeEntry[],
+  rootIds: readonly NodeId[],
+): NodeEntry[] {
+  const taken = new Set<string>();
+  const levelKey = (entry: NodeEntry) =>
+    `${typeNameOr(draft.reader, entry.definitionId)}\u0000${rowsOf(entry)}`;
+  // (An instance's own items fill its template's slot: its rows are read through the position.)
+  const level = [
+    ...(childList(draft, parent) ?? []),
+    ...(parent.kind === "node" && draft.reader.getEntry(parent.id)
+      ? positionRows(draft.reader, nodePosition(draft.reader, parent.id))
+      : []
+    ).flatMap(({ target }) => (target.kind === "node" ? [target.id] : [])),
+  ];
+  for (const id of level) {
+    const sibling = draft.node(id);
+    if (sibling.repeat) taken.add(levelKey(sibling));
+  }
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  const plain = new Set<NodeId>();
+  // (The items inside it repeat over the row's own children — gone with the row.)
+  const release = (id: NodeId) => {
+    const entry = byId.get(id);
+    if (!entry || plain.has(id)) return;
+    plain.add(id);
+    for (const child of [
+      ...entry.children,
+      ...entry.descendantOverrides.flatMap((item) =>
+        item.kind === "fillSlot" ? item.childIds : [],
+      ),
+    ])
+      if (!byId.get(child)?.binding) release(child);
+  };
+  for (const id of rootIds) {
+    const root = byId.get(id);
+    if (
+      !root?.repeat ||
+      !CATALOG_REPEAT_TYPES.has(typeNameOr(draft.reader, root.definitionId))
+    )
+      continue;
+    if (taken.has(levelKey(root))) release(id);
+    else taken.add(levelKey(root));
+  }
+  return entries.map((entry) => {
+    if (!plain.has(entry.id) || !entry.repeat) return entry;
+    const { repeat: _repeat, binding, ...rest } = entry;
+    return {
+      ...rest,
+      ...(binding && binding.key !== undefined ? { binding } : {}),
+    } as NodeEntry;
   });
 }
 

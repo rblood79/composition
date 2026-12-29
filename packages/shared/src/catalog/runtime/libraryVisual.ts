@@ -4,6 +4,7 @@ import type { DefinitionId, TokenId, VisualField } from "../document/types";
 import { manualBoxRule } from "../document/manualBoxRules";
 import { catalogTokenValue } from "../document/themedToken";
 import type { CatalogGraph } from "../document/graph";
+import { catalogCrumbState } from "./boxModel";
 import { installedThemeMapsRevision } from "./themeMaps";
 import { activeComponentRulesTable } from "../designSystem/active";
 import {
@@ -550,6 +551,18 @@ export function catalogAuthoredVisual(
   const authored: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node.visual))
     if (!Object.is(library[key], value)) authored[key] = value;
+  // (A Link standing as a crumb's link: the crumb's state is over the resting color its part rule
+  //  gives it — that one goes inline, over the sheet's `[data-current]` · `[data-disabled]`. What the
+  //  document wrote on the Link stays, a value equal to the rule's too.)
+  const crumb =
+    root.typeOf(node) === "Link" && catalogCrumbState(node.derivedProps);
+  if (crumb) {
+    authored.color = catalogHasExplicitVisualAt(root, node, "color")
+      ? node.visual.color
+      : crumb.color;
+    if (crumb.fontWeight !== undefined)
+      authored.fontWeight = node.derivedProps?.fontWeight ?? crumb.fontWeight;
+  }
   const out = frozen(authored);
   if (memo) {
     if (conditional) memo.conditionalAuthored = out;

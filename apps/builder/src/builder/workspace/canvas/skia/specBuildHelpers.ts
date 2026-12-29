@@ -9,7 +9,8 @@ import { resolveToken } from "@composition/rendering";
 // normalizeMiddleBaselineTextLineHeight
 // ---------------------------------------------------------------------------
 
-function resolveLineHeightValue(value: unknown): number | undefined {
+/** A rule size block's line height as a number (px, or a ratio at 5 and under). */
+export function resolveLineHeightValue(value: unknown): number | undefined {
   if (typeof value === "number") {
     return value > 0 ? value : undefined;
   }

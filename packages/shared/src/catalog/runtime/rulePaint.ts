@@ -317,15 +317,25 @@ export function catalogRulePaint(
   if (node.layout.verticalAlign === "top") style.verticalAlign = "top";
   // A side padding the document wrote (a field rule's room for its glyph or button on an Input —
   // the DOM's inline `padding-left` / `padding-right`) places the text: both resolved sides go
-  // out together, since the shape builder reads a lone side as both.
+  // out together, since the shape builder reads a lone side as both. So does a side the record
+  // resolved to another length than the rule's size block (a one-digit count badge has none — its
+  // owner's part rule): the layout made the box with the record's, and the shape builder would
+  // start the words at the block's.
+  const side = (key: "paddingLeft" | "paddingRight") =>
+    Number(node.visual[key] ?? node.visual.paddingX ?? node.visual.padding);
+  const left = side("paddingLeft");
+  const right = side("paddingRight");
+  const blockSide = Number(
+    (
+      rule.sizes[String(node.props.size ?? rule.defaultSize)] as
+        { paddingX?: unknown } | undefined
+    )?.paddingX,
+  );
   if (
     authoredVisual.paddingLeft !== undefined ||
-    authoredVisual.paddingRight !== undefined
+    authoredVisual.paddingRight !== undefined ||
+    (Number.isFinite(blockSide) && (left !== blockSide || right !== blockSide))
   ) {
-    const side = (key: "paddingLeft" | "paddingRight") =>
-      Number(node.visual[key] ?? node.visual.paddingX ?? node.visual.padding);
-    const left = side("paddingLeft");
-    const right = side("paddingRight");
     if (Number.isFinite(left) && Number.isFinite(right)) {
       style.paddingLeft = left;
       style.paddingRight = right;

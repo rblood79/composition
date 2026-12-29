@@ -35,6 +35,7 @@ import {
   originLibraryEpoch,
   originTemplates,
 } from "../document/originLibrarySource";
+import { COLLECTION_TYPE_TABLE } from "../document/collectionItems";
 import { RAC_OPTIONAL_PARTS, RAC_REQUIRED_PARTS } from "./requiredParts";
 
 export type NestingLayer = "pen-structure" | "rac-composition" | "html-content";
@@ -427,6 +428,21 @@ export const NO_SELF_NESTING_TYPES: ReadonlySet<string> = new Set([
   "Toast",
 ]);
 
+/**
+ * 컬렉션 항목 → 그 항목을 담는 컬렉션 (항목 안에 항목이 있는 Tree · SideNav · Cascader · Table 은 뺀다). 항목 바로 안에
+ * 같은 항목을 두면 RAC 는 그것을 항목으로 읽지 않는다 — Breadcrumb 안 Breadcrumb 은 `<a>` 안 `<a>` 였다 (2026-12-29,
+ * 고른 항목에 붙여넣기). 안에 자기 컬렉션이 따로 있으면 그 컬렉션의 항목이라 괜찮다.
+ */
+const FLAT_COLLECTION_ITEM_HOSTS: ReadonlyMap<
+  string,
+  ReadonlySet<string>
+> = new Map(
+  COLLECTION_TYPE_TABLE.filter((row) => !row.recursive).map((row) => [
+    row.item,
+    new Set([row.owner, ...(row.list ? [row.list] : [])]),
+  ]),
+);
+
 /** HTML interactive content 또는 labelable control 로 렌더되는 타입. */
 export const HTML_INTERACTIVE_TYPES: ReadonlySet<string> = new Set([
   "Button",
@@ -622,6 +638,21 @@ export function resolveNestingViolation(
       parentType: childType,
       childType,
       reason: `${childType} cannot be a descendant of another ${childType}`,
+    };
+  }
+
+  // 층 2 — RAC 합성 (c-2): 컬렉션 항목은 같은 항목 안에 바로 들어가지 않는다 (사이에 자기 컬렉션이 없으면).
+  const hosts = FLAT_COLLECTION_ITEM_HOSTS.get(childType);
+  if (
+    hosts &&
+    ancestors.find((type) => type === childType || hosts.has(type)) ===
+      childType
+  ) {
+    return {
+      layer: "rac-composition",
+      parentType: childType,
+      childType,
+      reason: `${childType} cannot be an item of another ${childType}`,
     };
   }
 

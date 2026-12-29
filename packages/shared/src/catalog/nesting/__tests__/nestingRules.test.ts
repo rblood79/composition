@@ -329,11 +329,36 @@ describe("nestingRules — 층 2 (d) field 는 자기 부품만 (2026-11-09)", (
 
   it("가까운 허용 조상 — 선택한 TextField 를 겨냥한 TextField 는 그 부모로 옮겨진다", () => {
     expect(
-      findClosestNestableAncestorIndex("TextField", ["TextField", "frame", "body"]),
+      findClosestNestableAncestorIndex("TextField", [
+        "TextField",
+        "frame",
+        "body",
+      ]),
     ).toBe(1);
     // Form 은 field 를 받는다 (RAC Form = 자유 내용) — 거기서 멈춘다.
     expect(
       findClosestNestableAncestorIndex("NumberField", ["TextField", "Form"]),
     ).toBe(1);
+  });
+
+  it("a collection's item is not an item of another of its kind — a selected item takes no paste of one", () => {
+    for (const [item, host] of [
+      ["Breadcrumb", "Breadcrumbs"],
+      ["ListBoxItem", "ListBox"],
+      ["MenuItem", "Menu"],
+    ] as const) {
+      expect(canNest(item, item, [item, host])).toBe(false);
+      expect(canNest("Frame", item, ["Frame", item, host])).toBe(false);
+      expect(canNest(host, item, [host])).toBe(true);
+    }
+    // (Its own collection between them holds it; items of items stay.)
+    expect(
+      canNest("Timeline", "TimelineItem", [
+        "Timeline",
+        "TimelineItem",
+        "Timeline",
+      ]),
+    ).toBe(true);
+    expect(canNest("TreeItem", "TreeItem", ["TreeItem", "Tree"])).toBe(true);
   });
 });

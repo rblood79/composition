@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -338,6 +340,94 @@ describe("Breadcrumbs is S2's — RAC Breadcrumb > Link(content) + separator · 
     );
     expect([metrics.fontWeight, metrics.color]).toEqual([700, "var(--fg)"]);
     expect(html()).toMatch(/color:var\(--fg\);font-weight:700[^"]*">Page</);
+  });
+
+  it("a Link in the current crumb is S2 `isCurrent` — neutral bold on the Canvas and in the DOM; what its author wrote wins", async () => {
+    const { workspace, root, html, records } = await open(
+      [
+        node("crumbs", "lib:definition:type-Breadcrumbs", ["a", "b"]),
+        node("a", "lib:definition:type-Breadcrumb", ["a-link", "a-sep"]),
+        node("a-link", "lib:definition:type-Link", [], { children: "Home" }),
+        node(
+          "a-sep",
+          "lib:definition:type-Icon",
+          [],
+          { iconName: "chevron-right", slot: "separator" },
+          { showWhen: { all: [{ not: "isCurrent" }] } } as never,
+        ),
+        node("b", "lib:definition:type-Breadcrumb", ["b-link"]),
+        node("b-link", "lib:definition:type-Link", [], { children: "Here" }),
+      ],
+      "crumbs",
+    );
+    const canvas = bindCatalogCanvas(root, root.pageRootRecords());
+    const painted = (name: string) => {
+      canvas.update();
+      const record = records("Link").find((r) => r.sourceId === id(name))!;
+      const texts: { fontWeight?: unknown; color: ArrayLike<number> }[] = [];
+      const visit = (data: ReturnType<typeof getSkiaNode>) => {
+        if (data?.text) texts.push(data.text as never);
+        for (const child of data?.children ?? []) visit(child as never);
+      };
+      visit(getSkiaNode(record.id));
+      return {
+        weight: texts[0]!.fontWeight,
+        color: [...Array.from(texts[0]!.color)]
+          .slice(0, 3)
+          .map((channel) => Math.round(channel * 255)),
+      };
+    };
+    const style = (name: string) =>
+      new RegExp(`::${id(name)}"[^>]*style="([^"]*)"`).exec(html())![1]!;
+    const neutral = [41, 41, 41];
+    expect(painted("b-link")).toEqual({ weight: 700, color: neutral });
+    expect(style("b-link")).toMatch(
+      /color:var\(--fg\).*font-weight:700|font-weight:700.*color:var\(--fg\)/,
+    );
+    expect(painted("a-link").weight).toBe(400);
+    expect(painted("a-link").color).not.toEqual(neutral);
+    expect(style("a-link")).not.toContain("font-weight");
+    // Disabled: the link takes S2 `disabled`, the current one stays neutral.
+    workspace.root.execute(
+      setFields({
+        targets: [{ kind: "node", id: id("crumbs") }],
+        props: { isDisabled: set(true) },
+      }),
+    );
+    expect(style("a-link")).toContain("color:var(--fg-disabled)");
+    expect(painted("b-link").color).toEqual(neutral);
+    workspace.root.execute(
+      setFields({
+        targets: [{ kind: "node", id: id("b-link") }],
+        visual: { color: set("#ff0000"), fontWeight: set(500) },
+      } as never),
+    );
+    expect(painted("b-link")).toEqual({ weight: 500, color: [255, 0, 0] });
+    expect(style("b-link")).toContain("color:#ff0000");
+    // A weight equal to the Link rule's own is still the author's.
+    workspace.root.execute(
+      setFields({
+        targets: [{ kind: "node", id: id("b-link") }],
+        visual: { fontWeight: set(400) },
+      } as never),
+    );
+    expect(painted("b-link").weight).toBe(400);
+    expect(style("b-link")).toContain("font-weight:400");
+    workspace.undo();
+    expect(painted("b-link").weight).toBe(500);
+    // (RAC marks the current crumb's Link disabled: the Link sheet's disabled opacity faded it.)
+    expect(
+      readFileSync(
+        join(
+          process.cwd(),
+          "../../packages/shared/src/components/styles/generated/Breadcrumbs.css",
+        ),
+        "utf8",
+      ),
+    ).toMatch(
+      /\.react-aria-Breadcrumb > \.react-aria-Link:where\(\[data-disabled\]\) \{\s*opacity: 1;/,
+    );
+    canvas.dispose();
   });
 
   it("a disabled Breadcrumbs: the links' labels take S2 `disabled`, the current crumb stays neutral (no opacity)", async () => {
