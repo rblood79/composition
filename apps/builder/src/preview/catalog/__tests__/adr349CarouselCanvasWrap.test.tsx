@@ -119,3 +119,43 @@ it("wraps the Carousel's Canvas page indicators when the authored width changes"
     h.workspace.dispose();
   }
 });
+
+it("lays as many slides side by side as slidesPerPage says, in the Canvas and the DOM", async () => {
+  const h = await openAdr280Preview(["Carousel"]);
+  try {
+    const ownerId = h.ids[0]!;
+    const { root } = h.workspace;
+    const slides = () =>
+      [...root.canvasInputs.values()].filter(
+        (record) => record.bindingId === "carouselslide" && !record.hidden,
+      );
+    const widths = () =>
+      slides().map(
+        (slide) => root.getGeometry([slide.id]).get(slide.id)!.width,
+      );
+    const [whole] = widths();
+    h.declare(ownerId, { slidesPerPage: 2 });
+    expect(widths()).toEqual([whole! / 2, whole! / 2, whole! / 2]);
+    expect(
+      [
+        ...h.view.container.querySelectorAll<HTMLElement>(
+          ".react-aria-CarouselSlide",
+        ),
+      ].map((slide) => slide.style.width),
+    ).toEqual(["50%", "50%", "50%"]);
+    // (A width written on a slide is that slide's.)
+    await act(async () => {
+      h.workspace.execute(
+        setFields({
+          targets: [h.workspace.itemOfRecord(slides()[0]!.id)!.target],
+          visual: { width: { kind: "set", value: "80%" } },
+        }),
+      );
+    });
+    expect(widths()[0]).toBeCloseTo(whole! * 0.8, 1);
+    expect(widths()[1]).toBe(whole! / 2);
+  } finally {
+    h.view.unmount();
+    h.workspace.dispose();
+  }
+});

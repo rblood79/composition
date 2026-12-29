@@ -1200,6 +1200,48 @@ export const CATALOG_NOWRAP_TEXT_BINDINGS: ReadonlySet<string> = new Set([
   ...noWrapTextBindings,
   "selectvalue",
 ]);
+/** Leaves whose rule places its words itself (a cell's alignment, a row's indent). */
+const ownPlacedWords: ReadonlySet<string> = new Set([
+  "breadcrumb",
+  "cell",
+  "column",
+  "selectvalue",
+  "treeitem",
+]);
+/**
+ * A text leaf that is a flex row (Link · StatusLight · Badge · Kbd · FieldError · a Text given `display: flex`):
+ * in the DOM its words are a flex item (CSS Flexbox §4), sized and placed by the row — not a block of lines
+ * as wide as the box.
+ */
+function wordsAreFlexItem(node: CatalogConsumerNode): boolean {
+  const { display, flexDirection } = node.layout;
+  return (
+    node.children.length === 0 &&
+    (display === "flex" || display === "inline-flex") &&
+    !String(flexDirection ?? "row").startsWith("column") &&
+    !heightOnlyTextTypes.has(node.ruleId ?? "") &&
+    !ownPlacedWords.has(node.bindingId ?? "") &&
+    // (A Slider's value stands in its digits' box at the side its row gives — `sliderValueText`.)
+    node.derivedProps?._valueChars === undefined
+  );
+}
+/**
+ * That item's width in `available`: its automatic minimum is its longest word (§4.5) — none where a word may
+ * break anywhere or the item clips (a Badge's `.badge-text`, `overflow: hidden`).
+ */
+function flexWordsWidth(
+  node: CatalogConsumerNode,
+  available: number,
+  minContent: number,
+  font: Pick<CatalogTextFont, "overflowWrap" | "wordBreak">,
+): number {
+  return node.bindingId === "badge" ||
+    font.overflowWrap === "anywhere" ||
+    font.wordBreak === "break-all" ||
+    font.wordBreak === "break-word"
+    ? Math.max(available, 1)
+    : Math.max(available, minContent);
+}
 /** Bindings that must measure their label (a missing font metric is an input error). */
 const requiredTextBindings = new Set(["button", "label"]);
 /**
@@ -7405,6 +7447,76 @@ export class CatalogCompositionRoot {
     };
     return { left: side("paddingLeft"), right: side("paddingRight") };
   }
+  /**
+   * Where a flex row puts the words its rule draws (`wordsAreFlexItem`), in the record's box `rect`: the
+   * item's corner and width, its row's start and cross-axis share (a StatusLight's dot stands before them).
+   * A word wider than the row sticks out of it as `justify-content` says — on both sides when centred.
+   */
+  flexWordsPlace(
+    id: string,
+    rect: { readonly width: number; readonly height: number },
+  ):
+    | {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        rowStart: number;
+        crossShare: number;
+        /** The words fit their item on one line. */
+        oneLine: boolean;
+      }
+    | undefined {
+    const record = this.records.get(id);
+    if (!record || !wordsAreFlexItem(record)) return undefined;
+    const leaf = this.rewrapLeaf(record);
+    const style = this.layout.getAppliedStyleObject(id);
+    const [min, max, height] = [
+      style.contentMinWidth,
+      style.contentMaxWidth,
+      style.contentHeight,
+    ].map(Number) as [number, number, number];
+    if (!leaf || !(max > 0) || !(height > 0)) return undefined;
+    const side = (key: string) => Number.parseFloat(String(style[key])) || 0;
+    const border = this.usedBorder(id);
+    const lead =
+      record.bindingId === "statuslight" ? catalogStatusLightLead(record) : 0;
+    const start = border.left + side("paddingLeft");
+    const top = border.top + side("paddingTop");
+    const available =
+      rect.width - start - border.right - side("paddingRight") - lead;
+    const width = Math.min(
+      max - lead,
+      flexWordsWidth(record, available, min - lead, leaf.font),
+    );
+    const free = available - width;
+    const justify = String(style.justifyContent ?? "");
+    const shift = /^(unsafe )?center$/.test(justify)
+      ? free / 2
+      : /(^|-| )(end|right)$/.test(justify)
+        ? free
+        : /^space-(around|evenly)$/.test(justify) && lead === 0
+          ? Math.max(0, free / 2)
+          : 0;
+    const align = String(style.alignItems ?? "");
+    const crossShare = align.endsWith("center")
+      ? 0.5
+      : /(^|-| )end$/.test(align)
+        ? 1
+        : 0;
+    return {
+      x: start + shift + lead,
+      y:
+        top +
+        (rect.height - top - border.bottom - side("paddingBottom") - height) *
+          crossShare,
+      width,
+      height,
+      rowStart: start + shift,
+      crossShare,
+      oneLine: width >= max - lead,
+    };
+  }
   textKeptOnOneLine(id: string): boolean {
     const record = this.records.get(id);
     if (!this.textMeasure || !record || this.wrapHeights.has(id)) return false;
@@ -8545,7 +8657,7 @@ export class CatalogCompositionRoot {
       )
         ? this.usedPadding(id)
         : { left: num(box.padding?.left), right: num(box.padding?.right) };
-      const contentWidth =
+      const available =
         rect.width -
         left -
         right -
@@ -8561,6 +8673,9 @@ export class CatalogCompositionRoot {
         leaf.runs,
         id,
       );
+      const contentWidth = wordsAreFlexItem(record)
+        ? flexWordsWidth(record, available, single.minWidth ?? 0, leaf.font)
+        : available;
       // CSS breaks lines only between words (`overflow-wrap: normal`): a word wider than the box
       // overflows on its own line instead of splitting, so a text of that one word stays one line
       // — unless the text may break inside a word (`catalogTextBreaksWords`). The measure is asked

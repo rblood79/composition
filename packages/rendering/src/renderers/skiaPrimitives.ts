@@ -2937,7 +2937,11 @@ const statusLight: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       : typeof size.height === "number" && size.height > 0
         ? size.height
         : 24;
-  const centerY = h / 2;
+  // (Where the row lays the label — `flexWordsPlace`: the dot stands before it, on the row's cross axis.)
+  const words = (props as Record<string, unknown>)._flexWords as
+    { x: number; rowStart: number; crossShare: number } | undefined;
+  const dotLeft = words?.rowStart ?? 0;
+  const centerY = words ? dotRadius + (h - dotSize) * words.crossShare : h / 2;
 
   const dotColor =
     paint.backgroundColor ?? ("{color.neutral-subdued}" as TokenRef);
@@ -2949,7 +2953,7 @@ const statusLight: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       id: "dot",
       presentationRole: "background-fill",
       type: "circle" as const,
-      x: dotRadius,
+      x: dotLeft + dotRadius,
       y: centerY,
       radius: dotRadius,
       fill: dotColor,
@@ -2974,18 +2978,10 @@ const statusLight: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
         : 400;
     const ff = (style?.fontFamily as string) || fontFamily.sans;
 
-    // (A label that wraps beside the dot is centred as a block, as the DOM row's `align-items: center`:
-    //  y 0 + middle measures its lines at `maxWidth`.)
-    const laidOutWidth = Number(
-      (props as Record<string, unknown>)._containerWidth,
-    );
-    const textX = dotSize + gap;
     shapes.push({
       type: "text" as const,
-      x: textX,
-      ...(laidOutWidth > textX
-        ? { y: 0, maxWidth: laidOutWidth - textX }
-        : { y: centerY }),
+      x: words?.x ?? dotSize + gap,
+      y: centerY,
       text: text as string,
       fontSize,
       fontFamily: ff,

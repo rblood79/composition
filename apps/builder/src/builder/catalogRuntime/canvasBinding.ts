@@ -110,6 +110,7 @@ import { catalogTextRunStyles } from "../../../../../packages/shared/src/catalog
 import {
   catalogCalendarGridPaintProps,
   catalogDateInputPaintProps,
+  placeFlexWords,
   catalogRuleNodeData,
   skiaFontSlant,
   skiaWordBreaks,
@@ -1237,9 +1238,11 @@ function ruleShapeInput(
       : node.derivedProps
         ? { ...node, props: { ...node.props, ...node.derivedProps } }
         : node;
+  const flexWords = segments ? undefined : root.flexWordsPlace(node.id, rect);
   return {
     node: shapeNode,
     ...(segments ? { paintProps: segments } : {}),
+    ...(flexWords ? { paintProps: { _flexWords: flexWords } } : {}),
     ...(isGanttPart(node.props)
       ? (() => {
           const table = timelineOwner(node, (id) => root.canvasInputs.get(id));
@@ -1748,12 +1751,17 @@ function paintedRestNode(
                       rect,
                       ruleDrawnPart(node)!,
                     )
-                  : binding(
+                  : placeFlexWords(
+                      binding(
+                        node,
+                        rect,
+                        parent,
+                        root.textWraps(node.id),
+                        root.labelSuffix(node.id),
+                      ),
+                      root.flexWordsPlace(node.id, rect),
                       node,
-                      rect,
-                      parent,
-                      root.textWraps(node.id),
-                      root.labelSuffix(node.id),
+                      rect.height,
                     )
                 : ruleNodeData(root, node, rect),
         ),

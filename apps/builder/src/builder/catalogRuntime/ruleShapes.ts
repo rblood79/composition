@@ -1,5 +1,11 @@
 import { chartFileDrawing } from "./chartFileDrawing";
-import { edgePixels } from "./boxModel";
+import {
+  CATALOG_LINE_FIT_SLACK,
+  catalogTextBreaksWords,
+  edgePixels,
+} from "./boxModel";
+import { lineUnits } from "../workspace/canvas/utils/textWrapUtils";
+import { catalogTextMeasure } from "./textMeasure";
 import { catalogOtpInputShapes } from "./otpInputShapes";
 import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
@@ -1280,6 +1286,90 @@ function applyRuleTypography(
   if (ellipsis) ellipsize(data);
 }
 
+/**
+ * `text-overflow: ellipsis` on lines that wrap: a line unit (a word, a Hangul syllable, what ends in a hyphen —
+ * `lineUnits`) wider than `width` is alone on its line, cut with an ellipsis (its first letter stays).
+ */
+function ellipsizeWords(
+  text: NonNullable<SkiaNodeData["text"]>,
+  width: number,
+): string {
+  // (The text may break inside a word: no line is wider than the item.)
+  if (catalogTextBreaksWords(text)) return text.content;
+  const font = {
+    fontFamily: text.fontFamilies.join(", "),
+    fontSize: text.fontSize,
+    fontWeight: text.fontWeight ?? 400,
+    lineHeight: 0,
+    ...(text.letterSpacing ? { letterSpacing: text.letterSpacing } : {}),
+  };
+  const fits = (word: string) => {
+    const size = catalogTextMeasure(word, font);
+    return (size.exactWidth ?? size.width) <= width + CATALOG_LINE_FIT_SLACK;
+  };
+  const units =
+    text.wordBreak === "keep-all"
+      ? text.content.split(/(\s+)/)
+      : lineUnits(text.content).map(({ start, end }) =>
+          text.content.slice(start, end),
+        );
+  return units
+    .map((unit) => {
+      if (!unit.trim() || fits(unit)) return unit;
+      const letters = [...unit];
+      let end = letters.length - 1;
+      while (end > 1 && !fits(`${letters.slice(0, end).join("")}…`)) end -= 1;
+      return `${letters.slice(0, end).join("")}…`;
+    })
+    .join("");
+}
+
+/**
+ * A leaf's words in a flex row, where the row puts them (`flexWordsPlace` — the DOM's flex item): lines
+ * as wide as the item, `text-align` inside it.
+ */
+export function placeFlexWords(
+  data: SkiaNodeData,
+  words: ReturnType<CatalogCompositionRoot["flexWordsPlace"]>,
+  node: CatalogConsumerNode,
+  height: number,
+): SkiaNodeData {
+  if (!words) return data;
+  // (A Badge's words are centred and clipped in their item — its sheet's `.badge-text`.)
+  const badge = node.bindingId === "badge";
+  const textAlign = badge ? "center" : catalogTextTypography(node).textAlign;
+  eachText(data, (text) => {
+    // (An ellipsis is cut at the box.)
+    if (text.textOverflow === "ellipsis") return;
+    text.paddingLeft = words.x;
+    text.paddingTop = words.y;
+    text.paddingBottom = Math.max(0, height - words.y - words.height);
+    // (The two paddings leave exactly the lines: the inline editor's field takes them all while they are typed.)
+    text.verticalAlign = "top";
+    text.maxWidth = words.width;
+    // (The item is exactly its line: the paint does not measure it again.)
+    if (words.oneLine && (text.whiteSpace ?? "normal") === "normal")
+      text.whiteSpace = "nowrap";
+    text.align =
+      textAlign === "center"
+        ? "center"
+        : textAlign === "right" || textAlign === "end"
+          ? "right"
+          : "left";
+  });
+  // (Cut at the item, not at the Badge: its padding stays clear.)
+  if (badge && !words.oneLine)
+    for (const child of data.children ?? [])
+      if (child.text && child.text.textOverflow !== "ellipsis") {
+        child.x += words.x;
+        child.width = words.width;
+        child.text.paddingLeft = 0;
+        child.text.clipText = true;
+        child.text.content = ellipsizeWords(child.text, words.width);
+      }
+  return data;
+}
+
 /** CanvasKit node data for one rule-backed node. */
 export function catalogRuleNodeData(
   input: CatalogRuleShapeInput,
@@ -1364,6 +1454,12 @@ export function catalogRuleNodeData(
   if ((tableText && !tableWraps) || badgeTruncates || input.truncates)
     ellipsize(data);
   applyRuleTypography(data, input);
+  placeFlexWords(
+    data,
+    input.paintProps?._flexWords as Parameters<typeof placeFlexWords>[1],
+    input.node,
+    input.rect.height,
+  );
   // (A `<textarea>`'s text is cut at its box.)
   if (input.clips)
     eachText(data, (text) => {

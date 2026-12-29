@@ -157,7 +157,12 @@ export function catalogCarouselLayout(
   if (options.disabled || options.autoSlidesPerPage) return;
   if (vertical)
     return { height: `${100 / options.slidesPerPage}%`, minHeight: "0px" };
-  if (options.slidesPerPage !== 1 && node.visual.width == null)
+  // (The slide rule's own `width: 100%` is one slide per page: only a width written on the slide is kept.)
+  if (
+    options.slidesPerPage !== 1 &&
+    authoredVisual(node).width === undefined &&
+    node.sizing.width === undefined
+  )
     return { width: `${100 / options.slidesPerPage}%` };
 }
 

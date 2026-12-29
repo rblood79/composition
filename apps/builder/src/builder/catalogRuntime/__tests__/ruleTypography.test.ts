@@ -361,9 +361,11 @@ describe("typography on a component whose rule draws its words", () => {
       const padding = Number(count.visual.paddingX);
       // (One digit has none — a square; more take S2 `edge-to-text`. Not the Badge rule's 9.)
       expect(padding < 9).toBe(true);
-      expect(text!.paddingLeft).toBeCloseTo(padding, 3);
-      expect(text!.paddingLeft! + text!.maxWidth!).toBeLessThanOrEqual(
-        width + 0.01,
+      // (The digits are an item as wide as they are, centred in the row — `flexWordsPlace`.)
+      expect(text!.paddingLeft).toBeGreaterThanOrEqual(padding - 0.01);
+      expect(text!.paddingLeft! + text!.maxWidth! / 2).toBeCloseTo(
+        width / 2,
+        3,
       );
       // (Its line is its height: the rule's 16 px line started at the top of a 12 px badge.)
       expect(text!.lineHeight).toBeCloseTo(height, 1);

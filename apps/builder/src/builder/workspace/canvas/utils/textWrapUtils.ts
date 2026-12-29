@@ -343,7 +343,10 @@ const isSpace = (text: string): boolean =>
  * have fitted, 독립 확인 2026-12-24), and so does what follows a no-break space. An `atom` (a token
  * chip — `white-space: nowrap`) is never broken: every token it touches is one unit.
  */
-function lineUnits(text: string, atoms: readonly TextSpan[] = []): LineUnit[] {
+export function lineUnits(
+  text: string,
+  atoms: readonly TextSpan[] = [],
+): LineUnit[] {
   const units: LineUnit[] = [];
   let start = 0;
   for (const token of preprocessTokens(tokenize(text, "normal"), "normal")) {
