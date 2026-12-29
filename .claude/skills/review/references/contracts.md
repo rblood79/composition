@@ -7,9 +7,10 @@ ADR-248 Phase 4 이전의 Zustand store · spec 경로 항목은 걷어냈습니
 
 ## 권위·소비자
 
-- DOM·접근성은 RAC, Props는 Spectrum 참조와 custom 계약, 시각은 catalog
-  `COMPONENT_RULES_TABLE` + theme/tokens. Canvas와 Preview는 대등한 소비자이며 대칭은
-  시각 결과를 뜻합니다 (`.claude/rules/ssot-hierarchy.md`).
+- DOM·접근성은 RAC, Props는 Spectrum 참조와 custom 계약, 시각은 catalog rule + theme/tokens
+  (테마가 가리키는 디자인 시스템 한 벌 — S2 고정 아님, ADR-345). 시각 변경은 「S2 와 같은가」 가 아니라
+  「활성 한 벌에서 파생됐는가」 로 봅니다 — S2 설치본 대조는 `spectrum2` 한 벌을 고칠 때만.
+  Canvas와 Preview는 대등한 소비자이며 대칭은 시각 결과를 뜻합니다 (`.claude/rules/ssot-hierarchy.md`).
 - 컴포넌트당 spec 파일 · `packages/specs` · `TAG_SPEC_MAP` 등록은 없습니다. 신규 컴포넌트는
   `catalog/bindings/{Name}.binding.ts` + `componentCatalog.ts` + rule + `pnpm generate:css`.
 - Label·Input·Description 등 독립 부품의 모양은 자기 rule이 정본이며 부모는 배치를

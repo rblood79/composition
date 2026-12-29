@@ -75,7 +75,7 @@ variant 의 칠 (배경 · 글자 · 테두리와 그 상태 — hover · presse
 
 - ❌ variant 에 칠 칸을 트리 밖에 따로 두기 (옛 `fill.<style>.<state>` · `colors` 접미사 키 · `VariantSpec` · `FillTokenSpec` 은 3i 에서 삭제) — 상태 칠은 트리의 조건 가지로
 - ❌ 한 consumer 에만 상태 분기 추가 (Canvas 사슬 · 수동 CSS 상태 블록) — 두 consumer 가 같은 트리를 읽는다
-- ❌ 상태 칠을 color-mix · opacity 같은 두 번째 파생식으로 (옛 `.button-base` ramp · disabled opacity) — S2 값을 트리 leaf 로
+- ❌ 상태 칠을 color-mix · opacity 같은 두 번째 파생식으로 (옛 `.button-base` ramp · disabled opacity) — 상태 값은 트리 leaf 로
 
 ## 3. 텍스트 측정 동기화
 

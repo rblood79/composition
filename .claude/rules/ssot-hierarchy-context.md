@@ -32,7 +32,7 @@ paths:
 
 - **runtime**: `/cross-check` skill (단일 컴포넌트 · 패밀리는 영향 컴포넌트마다 반복)
 - **검증 대상**: 시각 결과 일치 — Builder Skia 렌더와 Preview DOM/CSS 렌더의 스크린샷 or 구조적 비교
-- **자동 게이트**: D2 prop 은 `d2S2Alignment.static.test.ts`, D3 값은 `d3S2Alignment.static.test.ts` · `componentRulesTable.static.test.ts`, Canvas ↔ DOM 은 `apps/builder/tests/parity/` (browser) 와 ADR-248 G3 하니스 (`vitest.adr248-g3.browser.config.ts`). 하니스 PASS 를 전체 시각 동일성으로 확대하지 않는다 (`/cross-check` skill)
+- **자동 게이트**: D2 prop 은 `d2S2Alignment.static.test.ts`, D3 값은 한 벌 게이트 사슬 `codex:design-system` (S2 설치본 대조 `d3S2Alignment.static.test.ts` · `componentRulesTable.static.test.ts` 는 `spectrum2` 한 벌만), Canvas ↔ DOM 은 `apps/builder/tests/parity/` (browser) 와 ADR-248 G3 하니스 (`vitest.adr248-g3.browser.config.ts`). 하니스 PASS 를 전체 시각 동일성으로 확대하지 않는다 (`/cross-check` skill)
 
 ##### 4-2. 위반 감지 및 대응
 
@@ -52,7 +52,7 @@ paths:
 
 #### 허용 패턴 (원 §7)
 
-- ✅ catalog(`COMPONENT_RULES_TABLE`) + theme/tokens가 색상 토큰/사이즈/레이아웃 정의 (일반 컴포넌트)
+- ✅ catalog rule + theme/tokens (활성 한 벌) 가 색상 토큰/사이즈/레이아웃 정의 (일반 컴포넌트)
 - ✅ Frame/Group/Slot도 catalog가 색상 토큰/사이즈/레이아웃을 정의
 - ✅ `generate-css.ts` 가 catalog SSOT 를 CSS 로 자동 변환
 - ✅ Skia 렌더가 catalog 를 shape 로 변환

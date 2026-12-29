@@ -46,8 +46,9 @@ Codex에서는 Claude의 glob 규칙 자동 로드를 전제하지 않습니다.
 | 성능 측정·게이트 수치                             | [측정 무결성](../../rules/measurement-validity.md) · [perf 체크리스트](rules/perf-checklist.md)          |
 
 핵심 구분: DOM·접근성은 RAC, Props/API는 Spectrum 참조와 custom 계약,
-시각은 catalog `COMPONENT_RULES_TABLE` + theme/tokens입니다 (Frame/Group/Slot 포함 —
-컴포넌트당 spec 파일은 없습니다, ADR-248). Canvas와 Preview의 시각 결과를 같은 정본에 대조합니다.
+시각은 catalog rule + theme/tokens입니다 — 값 · 모양은 테마가 가리키는 디자인 시스템 한 벌 단위이고
+S2 에 고정이 아닙니다 (ADR-345 · Frame/Group/Slot 포함 — 컴포넌트당 spec 파일은 없습니다, ADR-248).
+Canvas와 Preview의 시각 결과를 같은 정본 (활성 한 벌) 에 대조합니다.
 
 ## 반복된 실수 — 금지
 

@@ -8,11 +8,11 @@
 
 composition 아키텍처는 **3개의 독립 domain**으로 구성된다. 각 domain은 고유 권위를 가지며 경계 교차 금지.
 
-| Domain              | 권위                                                                      | 내용                                                      | catalog 개입                      |
-| ------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------- |
-| **D1. DOM/접근성**  | **설치된 `react-aria-components` (절대)**                                 | HTML 구조, ARIA 속성, 키보드 동작, 포커스 관리, 접근성    | **금지 — 관찰·소비만**            |
-| **D2. Props/API**   | **S2 `@react-spectrum/s2` 1.8.2 (고정) → design-data → v3 → custom 확장** | prop 이름 · 값 (isEmphasized, variant, staticColor 등)    | 타입 선언만, 구현은 RAC + custom  |
-| **D3. 시각 스타일** | **catalog(`COMPONENT_RULES_TABLE`) + theme/tokens (SSOT)**                | 화면에 보여지는 style 전부 — 색상/크기/폰트/레이아웃/형태 | **Frame/Group/Slot 포함 catalog** |
+| Domain              | 권위                                                                          | 내용                                                      | catalog 개입                      |
+| ------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------- |
+| **D1. DOM/접근성**  | **설치된 `react-aria-components` (절대)**                                     | HTML 구조, ARIA 속성, 키보드 동작, 포커스 관리, 접근성    | **금지 — 관찰·소비만**            |
+| **D2. Props/API**   | **S2 `@react-spectrum/s2` 1.8.2 (고정) → design-data → v3 → custom 확장**     | prop 이름 · 값 (isEmphasized, variant, staticColor 등)    | 타입 선언만, 구현은 RAC + custom  |
+| **D3. 시각 스타일** | **catalog rule + theme/tokens — 테마가 가리키는 한 벌 (SSOT · S2 고정 아님)** | 화면에 보여지는 style 전부 — 색상/크기/폰트/레이아웃/형태 | **Frame/Group/Slot 포함 catalog** |
 
 ### D1 (DOM/접근성)
 
@@ -37,10 +37,10 @@ composition 아키텍처는 **3개의 독립 domain**으로 구성된다. 각 do
 
 ### D3 (시각 스타일)
 
-> 일반 컴포넌트의 SSOT 는 catalog(`COMPONENT_RULES_TABLE`, `packages/shared/src/catalog/`) + theme/tokens root collection(ADR-110)이다. Frame/Group/Slot에도 같은 원칙을 적용한다.
+> 일반 컴포넌트의 SSOT 는 catalog rule (`packages/shared/src/catalog/`) + theme/tokens root collection(ADR-110)이고, 그 값 · 모양은 테마가 가리키는 **디자인 시스템 한 벌** 단위다 (ADR-345) — D3 는 S2 에 고정이 아니다. Frame/Group/Slot에도 같은 원칙을 적용한다.
 
-- **SSOT (일반 컴포넌트)**: catalog `COMPONENT_RULES_TABLE` (`packages/shared/src/catalog/generated/componentRulesTable.ts`) + theme/tokens root collection. `PrimitiveBinding` (`packages/shared/src/catalog/bindings/index.ts` 의 `PRIMITIVE_BINDINGS` 가 전체 목록) 이 코드 정의를 담당
-- **CSS 생성 · 값 정본 (값 = S2 설치본 · 이름 = 저장소 — ADR-295 · 기본 한 벌의 계약 ADR-345) · 상태 우선순위 (rule `paint` 조건 트리 하나 — ADR-297)**: 상세는 [ssot-hierarchy-d2-d3.md](ssot-hierarchy-d2-d3.md) (rule · 디자인 시스템 · CSS 생성기 · ADR 작업 시 자동 로드). 상태 칠을 한 consumer 에만 두거나 두 번째 파생식 (color-mix · opacity) 으로 만들지 않는다.
+- **SSOT (일반 컴포넌트)**: 활성 한 벌의 rule 표 + theme/tokens root collection. 실행 코드는 표를 `activeComponentRulesTable()` 로 읽는다 — `COMPONENT_RULES_TABLE` (`packages/shared/src/catalog/generated/componentRulesTable.ts`) 은 한 벌 `spectrum2` 의 표다 (테마가 한 벌을 지정하지 않을 때 쓴다). `PrimitiveBinding` (`packages/shared/src/catalog/bindings/index.ts` 의 `PRIMITIVE_BINDINGS` 가 전체 목록) 이 코드 정의를 담당
+- **CSS 생성 · 값 정본 (활성 한 벌의 정의 데이터 — ADR-345 · S2 설치본 대조는 `spectrum2` 한 벌만, ADR-295) · 상태 우선순위 (rule `paint` 조건 트리 하나 — ADR-297)**: 상세는 [ssot-hierarchy-d2-d3.md](ssot-hierarchy-d2-d3.md) (rule · 디자인 시스템 · CSS 생성기 · ADR 작업 시 자동 로드). 상태 칠을 한 consumer 에만 두거나 두 번째 파생식 (color-mix · opacity) 으로 만들지 않는다.
 - **목적**: **Builder(Skia)와 Preview/Publish(DOM/CSS)의 시각 정합성 유지**
 - **consumer (대등, symmetric)**:
   - **Builder** = Skia 렌더 (`apps/builder/src/builder/workspace/canvas/skia/*`)
