@@ -1,1 +1,0 @@
-export{t as registerDesignSystem}from"./register-C196I76a.js";
