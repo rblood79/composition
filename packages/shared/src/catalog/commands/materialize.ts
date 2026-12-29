@@ -803,6 +803,33 @@ export function createMaterializer(
 }
 
 /**
+ * The template children an instance's position shows until its first structural edit — the list
+ * `ensureChildList` copies, undrawn parts too. (A slot position the enclosing library template node
+ * fills — `slotFills` — shows that node's children: they sit in the enclosing node's own template.)
+ */
+export function templateChildList(
+  draft: CommandDraft,
+  { ownerId, address }: Extract<NodeParent, { kind: "descendant" }>,
+) {
+  const at = address.templatePath[address.templatePath.length - 1]!;
+  const fill =
+    librarySlotFillAt(draft, address) ??
+    templateNodeFillAt(draft, ownerId, address);
+  const childIds: readonly TemplateId[] =
+    fill?.childIds ?? readTemplate(draft, at).children;
+  const { library } = draft.reader;
+  return {
+    fill,
+    childIds:
+      !fill && catalogPartSource(library, at) === CAROUSEL_ROOT_TEMPLATE
+        ? childIds.filter(
+            (id) => !carouselControlOfTemplate(catalogPartSource(library, id)),
+          )
+        : childIds,
+  };
+}
+
+/**
  * ADR-248 Phase 4b: the first structural edit at an instance's template position makes the
  * template children there owned nodes (the position becomes a `fillSlot`).
  */
@@ -816,11 +843,7 @@ export function ensureChildList(
   const parent = listParent(draft, at);
   if (parent.kind !== "descendant") return fail("PARENT_REQUIRED", "parent");
   const path = parent.address.templatePath;
-  // A slot position the enclosing library template node fills (`slotFills`) shows that node's
-  // children: those are the positions copied (they sit in the enclosing node's own template).
-  const fill =
-    librarySlotFillAt(draft, parent.address) ??
-    templateNodeFillAt(draft, parent.ownerId, parent.address);
+  const { fill, childIds } = templateChildList(draft, parent);
   const materializer = createMaterializer(
     draft,
     parent.ownerId,
@@ -845,22 +868,8 @@ export function ensureChildList(
             ]
           : []) as [TemplateBindings?, CatalogTextLinks?]),
   );
-  const sourceChildren =
-    fill?.childIds ?? readTemplate(draft, path[path.length - 1]).children;
-  const carouselParts =
-    !fill &&
-    catalogPartSource(draft.reader.library, path[path.length - 1]!) ===
-      CAROUSEL_ROOT_TEMPLATE;
-  const children = carouselParts
-    ? sourceChildren.filter(
-        (id) =>
-          !carouselControlOfTemplate(
-            catalogPartSource(draft.reader.library, id),
-          ),
-      )
-    : sourceChildren;
   const childPath = fill?.path ?? path;
-  const ids = children.map((id) => materializer.node([...childPath, id]));
+  const ids = childIds.map((id) => materializer.node([...childPath, id]));
   draft.write({
     ...draft.node(parent.ownerId),
     descendantOverrides: materializer.remainingOverrides(

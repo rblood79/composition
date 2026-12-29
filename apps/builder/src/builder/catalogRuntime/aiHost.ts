@@ -212,8 +212,7 @@ function creationParent(
 ): CatalogSelectionItem | undefined {
   const placed = catalogInsertPlacement(paletteHostOf(workspace), (candidate) =>
     insertNodes({
-      parent: candidate.target,
-      index: candidate.index,
+      ...candidate.place,
       entries: [{ ...PROBE, definitionId }],
       rootIds: [PROBE.id],
       newId: workspace.newId,
@@ -617,7 +616,7 @@ export function createCatalogAiWriteHost(
         } else {
           const placed = catalogInsertPlacement(
             paletteHostOf(workspace),
-            (candidate) => build(candidate.target, candidate.index),
+            ({ place }) => build(place.parent, place.index),
           );
           if (!placed.command) return { ok: false, error: "NO_PARENT" };
           insert = placed.command;

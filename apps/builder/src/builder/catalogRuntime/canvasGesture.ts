@@ -50,7 +50,11 @@ import type {
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { parseAspectRatio } from "../utils/aspectRatio";
 import { catalogBoxModel } from "./boxModel";
-import { catalogInsertParent } from "./insertParent";
+import {
+  catalogInsertParent,
+  catalogListPlace,
+  catalogPlaceAmong,
+} from "./insertParent";
 import {
   catalogClearPositionCommands,
   catalogPositionLayoutWrites,
@@ -272,6 +276,8 @@ export interface CatalogDropTarget {
   /** Where the nodes go: an owned node, or an instance's slot position (its `fillSlot`). */
   readonly parent: NodeParent;
   readonly index: number;
+  /** The place among the container's drawn children (the dragged out). */
+  readonly at: number;
   /** The slot among the container's flow children (the dragged out) — the reflow's opened slot. */
   readonly slot: number;
   /** The container's flow: a row or a column reflows its siblings, a grid shows the line. */
@@ -1822,7 +1828,7 @@ export class CatalogCanvasGestures {
     if (
       gesture.ids.length !== 1 ||
       leader.parentId !== drop.container ||
-      this.siblingIndex(drop.container, gesture.records) !== drop.index
+      this.siblingIndex(drop.container, gesture.records) !== drop.at
     )
       commands.push(
         moveNodes({
@@ -2085,21 +2091,23 @@ export class CatalogCanvasGestures {
         parentRecord && this.host.itemOfRecord(parentRecord.id)?.target;
       const parent = target && catalogInsertParent(this.host.graph, target);
       if (!record || !parentRecord || !parent) continue;
-      const index = parentRecord.children.indexOf(record.id) + 1;
       // The copy's insets move by the drag (its constraint kept — `shiftAbsoluteLayout`).
       const placement = {
         offset: { x: Math.round(dx), y: Math.round(dy) },
       };
-      commands.push((reader) =>
-        pasteNodes({
+      commands.push((reader) => {
+        // (Read now: the copies before it moved it on.)
+        const place = catalogListPlace(reader, item.id);
+        return pasteNodes({
           clipboard: copyNodes(reader, [item.id]),
-          parent,
-          index,
+          ...(place
+            ? { parent: place.parent, index: place.index + 1 }
+            : { parent }),
           newId,
           placement,
           label: "Duplicate",
-        })(reader),
-      );
+        })(reader);
+      });
     }
     if (!commands.length) return undefined;
     const graph = this.host.graph as CatalogGraph;
@@ -2309,13 +2317,21 @@ export class CatalogCanvasGestures {
       const slot = refused
         ? entries.length
         : (grid?.slot ?? this.flowSlot(record, excluded, x, y, entries));
-      const index = this.documentIndex(record, excluded, slot, entries);
+      const at = this.drawnIndex(record, excluded, slot, entries);
+      // The place in the document's list there, read from the neighbour the drop is beside.
+      const place = catalogPlaceAmong(
+        graph,
+        parent,
+        record.children.filter((id) => !excluded.has(id)),
+        (id) => this.host.itemOfRecord(id)?.target,
+        at,
+        gesture.copy ? [] : gesture.ids,
+      );
       try {
         // The command's own checks (nesting, not into itself) decide whether the drop is allowed.
         moveNodes({
           ids: gesture.ids,
-          parent,
-          index,
+          ...place,
           newId: this.host.newId,
         })(graph);
       } catch (error) {
@@ -2333,8 +2349,8 @@ export class CatalogCanvasGestures {
       }
       return {
         container: record.id,
-        parent,
-        index,
+        ...place,
+        at,
         slot,
         axis: this.flowKind(record),
         line: this.insertionLine(
@@ -2425,8 +2441,8 @@ export class CatalogCanvasGestures {
     return nearest + (after ? 1 : 0);
   }
 
-  /** A flow slot as the index among the container's children the move writes (the dragged out). */
-  private documentIndex(
+  /** A flow slot as the index among the container's drawn children (the dragged out). */
+  private drawnIndex(
     container: CatalogConsumerNode,
     dragged: ReadonlySet<string>,
     slot: number,

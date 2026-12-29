@@ -158,32 +158,60 @@ const COLLECTION_ITEM_TYPES = componentTypeSet("staticCollectionItem");
  * "+" always did): without this an item took new content only after its template's (a GridList
  * item's selection Checkbox at index 0 stood last). An item with own children keeps its list.
  */
-function itemContentParent(
+export function itemContentParent(
   draft: CommandDraft,
   parent: NodeParent,
 ): NodeParent {
-  if (parent.kind !== "node") return parent;
+  const root = originRootPosition(draft, parent);
+  if (!root) return parent;
+  let type: string;
+  try {
+    type = definitionTypeName(
+      draft.reader,
+      draft.node(root.ownerId).definitionId,
+    );
+  } catch {
+    return parent;
+  }
+  return COLLECTION_ITEM_TYPES.has(type) ? root : parent;
+}
+
+/** The root position of a library origin's instance that has no children beside its template's. */
+function originRootPosition(
+  draft: CommandDraft,
+  parent: NodeParent,
+): Extract<NodeParent, { kind: "descendant" }> | undefined {
+  if (parent.kind !== "node") return undefined;
   const node = draft.node(parent.id);
   if (node.children.length || !node.definitionId.startsWith("lib:"))
-    return parent;
+    return undefined;
   const definition = draft.reader.library.definitions.get(
     node.definitionId as `lib:definition:${string}`,
   );
   const rootId =
     definition?.mode === "composite" ? definition.templateRootId : undefined;
-  if (!rootId) return parent;
-  let type: string;
-  try {
-    type = definitionTypeName(draft.reader, node.definitionId);
-  } catch {
-    return parent;
-  }
-  if (!COLLECTION_ITEM_TYPES.has(type)) return parent;
-  return {
-    kind: "descendant",
-    ownerId: node.id,
-    address: { instances: [node.id], templatePath: [rootId as TemplateId] },
-  };
+  return rootId
+    ? {
+        kind: "descendant",
+        ownerId: node.id,
+        address: { instances: [node.id], templatePath: [rootId as TemplateId] },
+      }
+    : undefined;
+}
+
+/**
+ * The list a node put into a placed collection joins: the one its items are in (`ownSlotContents`
+ * — the root position's fill). The node's own `children` are drawn after that list, past its empty
+ * state: an item put there could stand nowhere but last (2026-12-29). A collection that has own
+ * children already keeps them. An index given with the node counts its own `children` (none are
+ * left — an item cut from there goes back): in the other list that is its end.
+ */
+function filledListPlace(
+  draft: CommandDraft,
+  place: { parent: NodeParent; index?: number },
+): { parent: NodeParent; index?: number } {
+  const root = originRootPosition(draft, place.parent);
+  return root && childList(draft, root) ? { parent: root } : place;
 }
 
 function placeAt(
@@ -253,13 +281,12 @@ const placeNew =
     );
     for (const entry of input.entries) draft.create(entry);
     addRelated(draft, input.related ?? []);
-    placeAt(
-      draft,
-      itemContentParent(draft, input.parent),
-      input.index,
-      input.rootIds,
-      input.newId,
-    );
+    const content = {
+      parent: itemContentParent(draft, input.parent),
+      index: input.index,
+    };
+    const place = input.asWritten ? content : filledListPlace(draft, content);
+    placeAt(draft, place.parent, place.index, input.rootIds, input.newId);
     ownSlotContents(draft, input.rootIds, input.newId);
     assertTablesAligned(
       draft,
@@ -959,6 +986,7 @@ export const moveNodes =
   (reader) => {
     const draft = new CommandDraft(reader);
     const roots = topLevel(reader, input.ids);
+    const place = input.asWritten ? input : filledListPlace(draft, input);
     const parentNode =
       input.parent.kind === "node"
         ? input.parent.id
@@ -985,7 +1013,7 @@ export const moveNodes =
       roots.map((id) => draft.node(id).definitionId),
     );
     // ADR-318 Phase 6: a Handle does not move alone; a Panel stays in its Group (reweaved below).
-    assertResizableMove(draft, roots, input.parent);
+    assertResizableMove(draft, roots, place.parent);
     const owners = new Map(roots.map((id) => [id, reader.ownerOf(id)]));
     // ADR-256 Phase 5i-3: a RAC Table column moved within its header takes its cells along.
     const columnOrders = roots.flatMap((id) => {
@@ -997,15 +1025,14 @@ export const moveNodes =
     });
     for (const id of roots) {
       const { parent } = locate(draft, id, owners.get(id));
-      const list = childList(draft, parent) ?? [];
       setChildList(
         draft,
         parent,
-        list.filter((child) => child !== id),
+        (childList(draft, parent) ?? []).filter((child) => child !== id),
       );
     }
-    placeAt(draft, input.parent, input.index, roots, input.newId);
-    reweaveResizableGroup(draft, input.parent);
+    placeAt(draft, place.parent, place.index, roots, input.newId);
+    reweaveResizableGroup(draft, place.parent);
     for (const order of columnOrders) order.follow();
     pruneMovedPropertyTargets(draft, roots);
     dropAddressesLeftOrigin(draft, roots, owners);
@@ -1526,10 +1553,9 @@ export const duplicateNodes =
     const clones: {
       clone: ReturnType<typeof cloneNodeSubgraph>;
       parent: NodeParent;
-      index: number;
     }[] = [];
     for (const id of topLevel(reader, input.ids)) {
-      const { parent, index } = locate(draft, id);
+      const { parent } = locate(draft, id);
       const clone = cloneNodeSubgraph(
         draft.copySource(),
         id,
@@ -1546,7 +1572,7 @@ export const duplicateNodes =
           released,
         ),
       };
-      clones.push({ clone: plain, parent, index });
+      clones.push({ clone: plain, parent });
       roots.push(plain.entries.find((entry) => entry.id === plain.rootId)!);
     }
     // (ADR-320: a filter bar duplicated with its lists filters their copies.)
@@ -1560,7 +1586,9 @@ export const duplicateNodes =
     });
     placeCopies(roots, input.placement);
     const sources = topLevel(reader, input.ids);
-    clones.forEach(({ clone, parent, index }, at) => {
+    clones.forEach(({ clone, parent }, at) => {
+      // (Read now: the copies placed before it moved it on.)
+      const { index } = locate(draft, sources[at]!);
       for (const entry of clone.entries) draft.create(entry);
       addRelated(draft, clone.relatedEntries);
       // ADR-318 Phase 6: a Resizable Panel's copy comes with a Handle before it (a copy of its

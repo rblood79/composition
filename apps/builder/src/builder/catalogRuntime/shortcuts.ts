@@ -42,12 +42,8 @@ import {
   distributeElements,
   type DistributionType,
 } from "../stores/utils/elementDistribution";
-import {
-  catalogCanvasMenuItems,
-  catalogListPlace,
-  type CatalogMenuHost,
-} from "./canvasMenu";
-import { catalogParentOfNode } from "./insertParent";
+import { catalogCanvasMenuItems, type CatalogMenuHost } from "./canvasMenu";
+import { catalogListPlace, catalogReorderPlace } from "./insertParent";
 import { catalogGridCellPasteCommand } from "./gridCellPaste";
 import { useGridTrackSelection } from "../stores/gridTrackSelection";
 import { requestCatalogSwap } from "./swapInstance";
@@ -634,21 +630,22 @@ export function planCatalogShortcut(
       // ADR-261: the moved node is an owned one (not a position projected from an origin — pen.dev),
       // and its parent where it lives (an instance's slot = its `fillSlot`, not the template node).
       const record = singleElement(workspace);
-      const parent = record && workspace.root.domInputs.get(record.parentId);
       const moved = record && workspace.itemOfRecord(record.id)?.target;
-      const into =
-        moved?.kind === "node"
-          ? catalogParentOfNode(workspace.runtime.graph, moved.id)
-          : undefined;
-      if (!record || !parent || moved?.kind !== "node" || !into)
-        return undefined;
-      const index = parent.children.indexOf(record.id);
-      const to = index + (id === "arrowUp" || id === "arrowLeft" ? -1 : 1);
-      if (to < 0 || to > parent.children.length - 1) return undefined;
+      if (!record || moved?.kind !== "node") return undefined;
+      const place = catalogReorderPlace(
+        workspace.runtime.graph,
+        workspace.root.domInputs,
+        record.id,
+        (identity) => {
+          const target = workspace.itemOfRecord(identity)?.target;
+          return target?.kind === "node" ? target.id : undefined;
+        },
+        id === "arrowUp" || id === "arrowLeft" ? "backward" : "forward",
+      );
+      if (!place) return undefined;
       const command = moveNodes({
         ids: [moved.id],
-        parent: into,
-        index: to,
+        ...place,
         newId: workspace.newId,
         label: "Reorder",
       });

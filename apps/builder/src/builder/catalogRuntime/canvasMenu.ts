@@ -17,11 +17,7 @@ import {
   ungroupNodes,
 } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
-import {
-  childList,
-  CommandDraft,
-  definitionTypeName,
-} from "../../../../../packages/shared/src/catalog/commands/context";
+import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
 import { tableBodyPosition } from "../../../../../packages/shared/src/catalog/commands/collections";
 import { authoredGanttTableOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
@@ -63,7 +59,12 @@ import {
 } from "./componentConfirm";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import { CATALOG_GROUP_FRAME_NAME } from "./frameName";
-import { catalogParentOfNode } from "./insertParent";
+import {
+  catalogListPlace,
+  catalogParentOfNode,
+  catalogReorderPlace,
+  type CatalogReorderStep,
+} from "./insertParent";
 import {
   catalogMoveToSlotItems,
   catalogPageContentTarget,
@@ -158,16 +159,14 @@ const DISTRIBUTE_ITEMS: readonly [DistributionType, CatalogArrangeItem][] = [
   ["vertical", "distributeV"],
 ];
 
-/** Where the document lists a node: its parent, and its index there. */
-export function catalogListPlace(
-  graph: CatalogReader,
-  id: NodeId,
-): { parent: NodeParent; index: number } | undefined {
-  const parent = catalogParentOfNode(graph, id);
-  const index = parent
-    ? (childList(new CommandDraft(graph), parent)?.indexOf(id) ?? -1)
-    : -1;
-  return parent && index >= 0 ? { parent, index } : undefined;
+/** The document node a record draws. */
+function nodeOfRecord(
+  host: CatalogMenuHost,
+  identity: string,
+): NodeId | undefined {
+  if (host.nodeOf) return host.nodeOf(identity);
+  const source = host.records.get(identity)?.sourceId;
+  return source && isNodeSource(source) ? (source as NodeId) : undefined;
 }
 
 /**
@@ -201,11 +200,7 @@ function rowPastePlace(
     record;
     record = records.get(record.parentId)
   ) {
-    const id = host.nodeOf
-      ? host.nodeOf(record.id)
-      : isNodeSource(record.sourceId)
-        ? (record.sourceId as NodeId)
-        : undefined;
+    const id = nodeOfRecord(host, record.id);
     const entry = id && graph.getEntry(id);
     if (!id || entry?.kind !== "node") continue;
     const type = typeName(() => entry.definitionId);
@@ -485,18 +480,8 @@ export function catalogCanvasMenuItems(
     ),
   );
 
-  // Z-order: one element among its siblings (the index counts the siblings without it).
+  // Z-order: one element among its siblings.
   if (ids.length === 1 && parent && into) {
-    const index = parent.children.indexOf(last.id);
-    const siblings = parent.children.length - 1;
-    const reorder = (to: number) =>
-      moveNodes({
-        ids,
-        parent: into,
-        index: to,
-        newId: host.newId,
-        label: "Reorder",
-      });
     // ADR-265 (C7): a reorder among the same siblings is refused or not whatever the index — no
     // check of `moveNodes` reads it (into itself, nesting, required parts, state owners, aligned
     // tables) — so one plan decides all four items (each plan copied the 5k sibling list). A RAC
@@ -524,10 +509,23 @@ export function catalogCanvasMenuItems(
     const reorderItem = (
       itemId: string,
       labelKey: string,
-      to: number,
+      step: CatalogReorderStep,
       shortcutId: ShortcutId,
     ): ContextMenuItem[] => {
-      const command = reorder(to);
+      const place = catalogReorderPlace(
+        host.graph,
+        host.records,
+        last.id,
+        (identity) => nodeOfRecord(host, identity),
+        step,
+      );
+      if (!place) return [];
+      const command = moveNodes({
+        ids,
+        ...place,
+        newId: host.newId,
+        label: "Reorder",
+      });
       return shared(itemId, command)
         ? action(
             itemId,
@@ -541,43 +539,32 @@ export function catalogCanvasMenuItems(
           )
         : [];
     };
-    const order: ContextMenuItem[] = [];
-    if (index < siblings) {
-      order.push(
-        ...reorderItem(
-          "bring-to-front",
-          "contextMenu.bringToFront",
-          siblings,
-          "bringToFront",
-        ),
-      );
-      order.push(
-        ...reorderItem(
-          "bring-forward",
-          "contextMenu.bringForward",
-          index + 1,
-          "bringForward",
-        ),
-      );
-    }
-    if (index > 0) {
-      order.push(
-        ...reorderItem(
-          "send-backward",
-          "contextMenu.sendBackward",
-          index - 1,
-          "sendBackward",
-        ),
-      );
-      order.push(
-        ...reorderItem(
-          "send-to-back",
-          "contextMenu.sendToBack",
-          0,
-          "sendToBack",
-        ),
-      );
-    }
+    const order = [
+      ...reorderItem(
+        "bring-to-front",
+        "contextMenu.bringToFront",
+        "front",
+        "bringToFront",
+      ),
+      ...reorderItem(
+        "bring-forward",
+        "contextMenu.bringForward",
+        "forward",
+        "bringForward",
+      ),
+      ...reorderItem(
+        "send-backward",
+        "contextMenu.sendBackward",
+        "backward",
+        "sendBackward",
+      ),
+      ...reorderItem(
+        "send-to-back",
+        "contextMenu.sendToBack",
+        "back",
+        "sendToBack",
+      ),
+    ];
     if (order.length)
       items.push({ kind: "separator", id: "order-separator" }, ...order);
   }

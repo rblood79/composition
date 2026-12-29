@@ -21,7 +21,12 @@ import {
   catalogFrameShownName,
   catalogNamedAt,
 } from "./frameName";
-import { catalogInsertParent } from "./insertParent";
+import {
+  catalogInsertParent,
+  catalogParentOfNode,
+  catalogPlaceAmong,
+  type CatalogPlace,
+} from "./insertParent";
 import {
   componentsViewRoot,
   isComponentsView,
@@ -750,8 +755,8 @@ export class CatalogLayerTreeStore {
  * A Layers drop as the move command: rows dropped before/after a row go to that row's parent,
  * rows dropped on a row go into it (at the end). The parent is the row's edit target as on the
  * Canvas (ADR-261): an owned node, or an instance's slot position (its `fillSlot`); a template
- * position without a slot takes nothing. The index counts its owned child rows without the dragged
- * ones (on a row = its end). `undefined` = the drop is not a move of owned nodes; the command's own
+ * position without a slot takes nothing. Before · after a row is that row's place in the document's
+ * list (`catalogPlaceAmong`); on a row = its end. `undefined` = the drop is not a move of owned nodes; the command's own
  * checks (nesting, into itself) still decide.
  */
 export function catalogLayerDropCommand(
@@ -770,7 +775,15 @@ export function catalogLayerDropCommand(
       : target.parentId
         ? tree.node(target.parentId)
         : undefined;
-  const into = parent && catalogInsertParent(graph, parent.position.target);
+  // (Beside a node, its own list takes the drop where the drawn parent declares no slot — a
+  //  Select's items are in the root slot of the ListBox its template holds.)
+  const beside = dropPosition === "on" ? undefined : target.position.target;
+  const into =
+    parent &&
+    (catalogInsertParent(graph, parent.position.target) ??
+      (beside?.kind === "node"
+        ? catalogParentOfNode(graph, beside.id)
+        : undefined));
   if (!parent || !into) return undefined;
   const dragged = draggedIds.map((id) => tree.node(id));
   if (
@@ -780,24 +793,28 @@ export function catalogLayerDropCommand(
     )
   )
     return undefined;
+  const ids = dragged.map(
+    (node) => (node!.position.target as { id: NodeId }).id,
+  );
   // Dropped on a row: at its end (a collapsed row's children are not read).
-  let index: number | undefined;
+  let place: Partial<CatalogPlace> & Pick<CatalogPlace, "parent"> = {
+    parent: into,
+  };
   if (dropPosition !== "on") {
-    const draggedSet = new Set(draggedIds);
-    // An owned node: its owned rows (its collapsed template rows come first). An instance slot:
-    // every row — before its first fill the rows are the template children `ensureChildList` copies.
-    const siblings = (parent.children ?? []).filter(
-      (row) =>
-        (into.kind === "descendant" || row.position.target.kind === "node") &&
-        !draggedSet.has(row.id),
+    const rows = parent.children ?? [];
+    const row = rows.findIndex(({ id }) => id === targetId);
+    place = catalogPlaceAmong(
+      graph,
+      into,
+      rows,
+      ({ position }) => position.target,
+      row < 0 ? rows.length : dropPosition === "before" ? row : row + 1,
+      ids,
     );
-    const at = siblings.findIndex((row) => row.id === targetId);
-    index = at < 0 ? siblings.length : dropPosition === "before" ? at : at + 1;
   }
   return moveNodes({
-    ids: dragged.map((node) => (node!.position.target as { id: NodeId }).id),
-    parent: into,
-    ...(index !== undefined ? { index } : {}),
+    ids,
+    ...place,
     newId,
     label: "Move",
   });

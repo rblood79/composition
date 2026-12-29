@@ -8,6 +8,7 @@ import { readDefinitionProp } from "../../../../../../packages/shared/src/catalo
 import type {
   EntryId,
   LibraryDefinitionId,
+  NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { getPaletteItems } from "../../panels/components/paletteItems";
@@ -15,6 +16,7 @@ import {
   catalogPaletteDefinitionId,
   catalogPaletteInsertCommand,
 } from "../paletteInsert";
+import { catalogListPlace } from "../insertParent";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
@@ -114,7 +116,24 @@ describe("ADR-248 Phase 4e-4 Components palette", () => {
     workspace.session.select(workspace.itemsOfNode(frame, 1));
     const group = add("ToggleButtonGroup");
     const toggle = add("ToggleButton");
-    expect(children(group)).toContain(toggle);
+    // (Among its items — the list of its slot, after them — not in a list of its own.)
+    const place = catalogListPlace(workspace.runtime.graph, toggle);
+    expect(place).toMatchObject({
+      parent: { kind: "descendant", ownerId: group },
+      index: 2,
+    });
+    // Beside a selected item: right after it.
+    const items = () => {
+      const entry = workspace.runtime.graph.getEntry(group) as NodeEntry;
+      const fill = entry.descendantOverrides.find(
+        (item) => item.kind === "fillSlot",
+      );
+      return fill?.kind === "fillSlot" ? fill.childIds : [];
+    };
+    const [first, next] = items();
+    workspace.session.select(workspace.itemsOfNode(first!, 1));
+    const beside = add("ToggleButton");
+    expect(items()).toEqual([first, beside, next, toggle]);
   });
 
   it("a new node starts with the type's creation props (the old palette's defaults)", async () => {

@@ -13,6 +13,7 @@ import {
 } from "../../../builder/catalogRuntime/codeViewApply";
 import {
   createComponent,
+  moveNodes,
   insertNodes,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { catalogPartSource } from "../../../../../../packages/shared/src/catalog/document/originFork";
@@ -251,31 +252,47 @@ describe("ADR-301 G1 — strict round trip (the whole code pasted over itself)",
 });
 
 describe("ADR-301 G1 — an instance with its own children (판독 HIGH-1)", () => {
-  it("keeps its one element (`<Toolbar>…<Text/></Toolbar>`) — pasted over itself, nothing refused", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const h = await openAdr296();
-    // (A Toolbar's root is its slot, so it holds own children; a Card root holds only its parts
-    //  since 2026-11-09 — its own content goes into the Content slot.)
-    const toolbar = h.add("Toolbar");
-    h.add("Text", { children: "Own" }, toolbar as never);
-    expect(h.node(toolbar).children).toHaveLength(1);
-    const s = session(h);
-    const page = code(s);
-    expect(page).toContain("<Text>Own</Text>");
-    expect(
-      anchors(s).filter((anchor) => anchor.target.kind === "position"),
-    ).toEqual([]);
-    const revision = h.graph().revision;
-    const result = catalogCodeViewProjectApply(h.workspace, s, [
-      {
-        path: HOME,
-        edited: page,
-        changes: [{ fromA: 0, toA: page.length, insert: page }],
-      },
-    ]);
-    expect(result.rejected).toEqual([]);
-    expect(h.graph().revision).toBe(revision);
-  });
+  // (An element put into a placed Toolbar joins its slot's list; one written by the Code view, or
+  //  put there before 2026-12-29, is in the instance's own `children`.)
+  it.each([
+    ["its own children", true],
+    ["its slot", false],
+  ])(
+    "keeps its one element in %s (`<Toolbar>…<Text/></Toolbar>`) — pasted over itself, nothing refused",
+    async (_, own) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const h = await openAdr296();
+      // (A Toolbar's root is its slot, so it holds own children; a Card root holds only its parts
+      //  since 2026-11-09 — its own content goes into the Content slot.)
+      const toolbar = h.add("Toolbar");
+      const text = h.add("Text", { children: "Own" });
+      h.run(
+        moveNodes({
+          ids: [text as never],
+          parent: { kind: "node", id: toolbar as never },
+          newId: h.workspace.newId,
+          asWritten: own,
+        }),
+      );
+      expect(h.node(toolbar).children).toEqual(own ? [text] : []);
+      const s = session(h);
+      const page = code(s);
+      expect(page).toContain("<Text>Own</Text>");
+      expect(
+        anchors(s).filter((anchor) => anchor.target.kind === "position"),
+      ).toEqual([]);
+      const revision = h.graph().revision;
+      const result = catalogCodeViewProjectApply(h.workspace, s, [
+        {
+          path: HOME,
+          edited: page,
+          changes: [{ fromA: 0, toA: page.length, insert: page }],
+        },
+      ]);
+      expect(result.rejected).toEqual([]);
+      expect(h.graph().revision).toBe(revision);
+    },
+  );
 });
 
 describe("ADR-301 G1 — a component file's expanded instance (a template in a template)", () => {

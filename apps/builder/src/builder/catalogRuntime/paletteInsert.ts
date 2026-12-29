@@ -42,6 +42,7 @@ export interface CatalogPaletteHost {
 
 export { catalogPaletteDefinitionId } from "./paletteDefinition";
 import { catalogPagesNavPlacement } from "./dataBindingCommand";
+import { catalogPlaceAmong, type CatalogPlace } from "./insertParent";
 import { catalogPaletteDefinitionId } from "./paletteDefinition";
 
 /**
@@ -274,8 +275,7 @@ export function catalogPaletteInsertPlan(
     host,
     (candidate) => {
       const insert = insertNodes({
-        parent: candidate.target,
-        index: candidate.index,
+        ...candidate.place,
         entries: [entry],
         rootIds: [entry.id],
         newId: host.newId,
@@ -306,8 +306,8 @@ export interface CatalogInsertCandidate {
   readonly target: EditTarget;
   /** The drawn record (selection item identity), when the candidate came from one. */
   readonly identity?: string;
-  /** Position in the parent's children; absent = the end. */
-  readonly index?: number;
+  /** Where the element goes there: the end, or right after the child the selection is in. */
+  readonly place: Pick<CatalogPlace, "parent"> & Partial<CatalogPlace>;
 }
 
 export function catalogInsertCandidates(
@@ -318,7 +318,11 @@ export function catalogInsertCandidates(
   const [first] = host.selection();
   if (first) {
     if (!options?.beside)
-      candidates.push({ target: first.target, identity: first.identity });
+      candidates.push({
+        target: first.target,
+        identity: first.identity,
+        place: { parent: first.target },
+      });
     let child = host.records.get(first.identity);
     let record = child && host.records.get(child.parentId);
     while (child && record) {
@@ -327,14 +331,20 @@ export function catalogInsertCandidates(
       candidates.push({
         target: item.target,
         identity: item.identity,
-        index: record.children.indexOf(child.id) + 1,
+        place: catalogPlaceAmong(
+          host.graph,
+          item.target,
+          record.children,
+          (id) => host.itemOfRecord(id)?.target,
+          record.children.indexOf(child.id) + 1,
+        ),
       });
       child = record;
       record = host.records.get(record.parentId);
     }
   }
   const content = host.pageContent();
-  if (content) candidates.push({ target: content });
+  if (content) candidates.push({ target: content, place: { parent: content } });
   return candidates;
 }
 

@@ -423,7 +423,7 @@ import {
 import { catalogSkeletonRef } from "./skeletonAnimation";
 
 import { loadColumnFilter, loadedColumnFilter } from "./columnFilterLoader";
-import { catalogRacSlotConsumer } from "./racSlot";
+import { catalogRacSlotConsumer, catalogRacSlotProvider } from "./racSlot";
 
 import { catalogHasAuthoredProp } from "./libraryVisual";
 import { CATALOG_LOCAL_SLOT_CONTEXTS } from "../racSlotContract";
@@ -507,6 +507,47 @@ export function catalogRecordSlot(node: {
   readonly props: Readonly<Record<string, unknown>>;
 }): unknown {
   return node.props._paginationSlot ?? node.props.slot;
+}
+
+/**
+ * A Text with no slot in an item that has its label already. RAC gives an item's Text without a slot
+ * the label's props (`DEFAULT_SLOT` = `label` — ListBoxItem · MenuItem), so an added Text took the
+ * label's id too: the option was named by whichever stood first, and two Texts that carry their own
+ * HTML id passed that one id back and forth without end — the whole Preview went blank (2026-12-29).
+ * The item's label is its `label` Text, else its first; every other Text leaves the context.
+ */
+function outsideItemLabel(
+  root: CatalogCompositionRoot,
+  record: CatalogConsumerNode,
+): boolean {
+  const isText = (node: CatalogConsumerNode) =>
+    catalogRacSlotConsumer(catalogTypeName(root, node)) === "Text";
+  const unset = (node: CatalogConsumerNode) =>
+    (catalogRecordSlot(node) ?? "") === "";
+  if (!isText(record) || !unset(record)) return false;
+  const provisionOf = (node: CatalogConsumerNode) =>
+    catalogRacSlotProvider("Text", [catalogTypeName(root, node)])?.provision;
+  let item = root.domInputs.get(record.parentId);
+  while (item && !provisionOf(item)) item = root.domInputs.get(item.parentId);
+  const provision = item && provisionOf(item);
+  if (!item || !provision?.hasDefault || !provision.slots?.includes("label"))
+    return false;
+  let first: string | undefined;
+  const labelIn = (node: CatalogConsumerNode): string | undefined => {
+    for (const id of node.children) {
+      const child = root.domInputs.get(id);
+      if (!child || child.hidden) continue;
+      if (isText(child)) {
+        if (catalogRecordSlot(child) === "label") return id;
+        if (unset(child)) first ??= id;
+      } else if (!provisionOf(child)) {
+        const label = labelIn(child);
+        if (label) return label;
+      }
+    }
+    return undefined;
+  };
+  return (labelIn(item) ?? first) !== record.id;
 }
 
 export interface CatalogDomRuntime {
@@ -7417,9 +7458,12 @@ export const CatalogDomNode = memo(function CatalogDomNode({
           : undefined,
       ),
     );
-  const drawWithSlot = (record: CatalogConsumerNode): ReactElement | null => {
-    const consumer = catalogRacSlotConsumer(catalogTypeName(root, record));
-    if (!consumer) return draw(record);
+  const drawWithSlot = (shown: CatalogConsumerNode): ReactElement | null => {
+    const consumer = catalogRacSlotConsumer(catalogTypeName(root, shown));
+    if (!consumer) return draw(shown);
+    const record = outsideItemLabel(root, shown)
+      ? { ...shown, props: { ...shown.props, slot: false } }
+      : shown;
     return createElement(RacSlotScope, {
       context: consumer,
       // (ADR-335 — a connected Pagination's page button takes its page's slot, the resolver's
