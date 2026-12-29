@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-Cyobf0AF.js";
