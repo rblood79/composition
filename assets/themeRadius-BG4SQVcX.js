@@ -1,0 +1,1 @@
+import{km as e}from"./publish-CQ4Vdl6V.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

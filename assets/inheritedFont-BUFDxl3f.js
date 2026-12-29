@@ -1,0 +1,1 @@
+var e=e=>e?.inheritsFont===`font`||e?.inheritsFont===`size`,t=e=>e?.inheritsFont===`font`||e?.inheritsFont===`weight`;export{t as n,e as t};
