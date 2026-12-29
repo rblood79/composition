@@ -1,0 +1,1 @@
+import{$a as t}from"./publish-D3U3nIw5.js";import{rt as e}from"./publish-rac-shared-D5D4g6HR.js";var n=t();function r({contain:t,autoFocus:r,restoreFocus:i,children:a}){return(0,n.jsxs)(e,{contain:t,autoFocus:r,restoreFocus:i,children:[(0,n.jsx)(`span`,{hidden:!0,"data-focus-scope-anchor":`true`}),a]})}export{r as t};
