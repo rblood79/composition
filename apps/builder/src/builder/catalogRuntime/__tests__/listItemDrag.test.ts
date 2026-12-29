@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { CatalogCanvasGestures } from "../canvasGesture";
 import { pickTopmostRecord } from "../canvasPick";
@@ -36,6 +37,7 @@ function open(owner: string, item: string, bound = false) {
       },
       graph: workspace.runtime.graph,
       bounds: (id: string) => scene.stream.boundsMap.get(id),
+      hitBounds: (id: string) => scene.stream.hitBoundsMap.get(id),
       pick: (x: number, y: number) =>
         pickTopmostRecord(scene.stream, x, y, scene.stream.hitBoundsMap.keys()),
       selection: () => workspace.session.getSnapshot().selection,
@@ -159,5 +161,51 @@ describe("an item dragged on the Canvas", () => {
     const values = list.items().map((id) => list.record(id)!.props.value);
     expect(values).toHaveLength(count + 1);
     expect(new Set(values).size).toBe(count + 1);
+  });
+
+  // A Carousel shows one slide: its track's length stands for the order, a part per slide.
+  it.each([
+    ["a little move", 0.6, [0, 1, 2]],
+    ["a third", 0.85, [1, 0, 2]],
+    ["two thirds", 1.17, [1, 2, 0]],
+    ["past the track", 2.4, [1, 2, 0]],
+  ])("the one slide shown, dragged %s", (_, x, places) => {
+    const list = open("Carousel", "CarouselSlide");
+    const before = list.order();
+    expect(before).toHaveLength(3);
+    const [first] = list.items();
+    list.drag(first!, first!, { x, y: 0.5 });
+    expect(list.order()).toEqual(places.map((at) => before[at]));
+    if (x === 0.6) return;
+    list.workspace.undo();
+    expect(list.order()).toEqual(before);
+  });
+
+  it.each([
+    ["down a third", { x: 0.5, y: 0.85 }, [1, 0, 2]],
+    ["down two thirds", { x: 0.5, y: 1.17 }, [1, 2, 0]],
+    ["to its side", { x: 0.85, y: 0.5 }, [0, 1, 2]],
+  ])("a vertical Carousel's slide dragged %s", (_, to, places) => {
+    const list = open("Carousel", "CarouselSlide");
+    list.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: list.list }],
+        props: { orientation: { kind: "set", value: "vertical" } },
+      }),
+    );
+    const before = list.order();
+    const [first] = list.items();
+    list.drag(first!, first!, to);
+    expect(list.order()).toEqual(places.map((at) => before[at]));
+  });
+
+  it("the one slide shown, copied (Alt) a third on", () => {
+    const list = open("Carousel", "CarouselSlide");
+    const before = list.order();
+    const [first] = list.items();
+    list.drag(first!, first!, { x: 0.85, y: 0.5 }, true);
+    const after = list.order();
+    expect(after).toHaveLength(4);
+    expect([after[0], after[1], after[3]]).toEqual(before);
   });
 });

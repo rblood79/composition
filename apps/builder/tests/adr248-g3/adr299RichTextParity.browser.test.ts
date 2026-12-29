@@ -213,6 +213,25 @@ const FIXTURES: Fixture[] = [
   },
 ];
 
+/** Underlines that cross glyphs: gaps around the tails, none under "/" · "_" · Hangul (skip-ink). */
+const INK_TEXT = "flying over a/b_c 한글을 enjoy";
+const INK_WRAP = "flying over 글자를 the enjoyable river";
+const INK_FIXTURES: Fixture[] = [
+  {
+    key: "underline-gaps",
+    text: INK_TEXT,
+    textVisual: { textDecoration: set("underline"), fontSize: set(20) },
+    marks: [[...at(INK_TEXT, "enjoy"), { fontWeight: 700 }]],
+  },
+  {
+    key: "underline-gaps-wrapped",
+    text: INK_WRAP,
+    width: 150,
+    textVisual: { textDecoration: set("underline"), fontSize: set(20) },
+    marks: [[...at(INK_WRAP, "enjoyable"), { fontWeight: 700 }]],
+  },
+];
+
 let code: CatalogLibrary;
 const report: Record<string, unknown> = {};
 
@@ -379,6 +398,40 @@ function inkOf(data: ImageData): Ink {
   };
 }
 
+/**
+ * The ink edges along each underline: the middle row of each band that is dark over most of its
+ * extent (no row of glyphs is).
+ */
+function underlineEdges(data: ImageData): number[][] {
+  const { width, height } = data;
+  const dark = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return data.data[i]! + data.data[i + 1]! + data.data[i + 2]! < 3 * 128;
+  };
+  const isLine = (y: number) => {
+    const ink: number[] = [];
+    for (let x = 0; x < width; x++) if (dark(x, y)) ink.push(x);
+    return (
+      ink.length > 20 * SCALE && ink.length > 0.65 * (ink.at(-1)! - ink[0]! + 1)
+    );
+  };
+  const bands: number[][] = [];
+  for (let y = 0; y < height; y++)
+    if (isLine(y)) {
+      if (bands.at(-1)?.at(-1) === y - 1) bands.at(-1)!.push(y);
+      else bands.push([y]);
+    }
+  return bands
+    .filter((rows) => rows.length >= SCALE)
+    .map((rows) => {
+      const y = rows[rows.length >> 1]!;
+      const edges: number[] = [];
+      for (let x = 1; x < width; x++)
+        if (dark(x, y) !== dark(x - 1, y)) edges.push(x);
+      return edges;
+    });
+}
+
 async function pngData(base64: string): Promise<ImageData> {
   const image = new Image();
   image.src = `data:image/png;base64,${base64}`;
@@ -435,13 +488,12 @@ async function measureArm(fixture: Fixture, rich: boolean) {
     alphaType: ck.AlphaType.Unpremul,
     colorSpace: ck.ColorSpace.SRGB,
   }) as Uint8Array;
-  const canvasInk = inkOf(
-    new ImageData(
-      new Uint8ClampedArray(pixels),
-      Math.ceil(node.width * SCALE),
-      Math.ceil(node.height * SCALE),
-    ),
+  const canvasData = new ImageData(
+    new Uint8ClampedArray(pixels),
+    Math.ceil(node.width * SCALE),
+    Math.ceil(node.height * SCALE),
   );
+  const canvasInk = inkOf(canvasData);
   surface.delete();
   canvasBinding.dispose();
 
@@ -496,7 +548,8 @@ async function measureArm(fixture: Fixture, rich: boolean) {
     base64: true,
     save: false,
   });
-  const domInk = inkOf(await pngData(shot));
+  const domData = await pngData(shot);
+  const domInk = inkOf(domData);
   reactRoot.unmount();
   host.remove();
   const widthBaselines: number[] = [];
@@ -515,6 +568,10 @@ async function measureArm(fixture: Fixture, rich: boolean) {
   }
   return {
     widthBaselines,
+    underlines: {
+      canvas: underlineEdges(canvasData),
+      dom: underlineEdges(domData),
+    },
     canvasInk,
     domInk,
     domBaseline,
@@ -651,6 +708,27 @@ describe("ADR-299 G2 — range-formatted text, Canvas raster ↔ Preview DOM (50
       expect(result.engine.height).toBe(result.dom.height);
       if (fixture.key === "large-second-soft-line")
         expect(result.widthBaselines).toEqual([53, 17]);
+    });
+
+  for (const fixture of INK_FIXTURES)
+    it(`${fixture.key}: the underline's gaps are the DOM's`, async () => {
+      for (const rich of [false, true]) {
+        const { underlines } = await measureArm(fixture, rich);
+        report[`${fixture.key}-${rich}`] = underlines;
+        expect(underlines.dom.length).toBeGreaterThan(0);
+        expect(underlines.canvas.map((line) => line.length)).toEqual(
+          underlines.dom.map((line) => line.length),
+        );
+        // (Edges come in twos: more than one pair is a gap.)
+        expect(underlines.dom[0]!.length).toBeGreaterThan(2);
+        underlines.dom.forEach((line, index) =>
+          line.forEach((edge, at) =>
+            expect(
+              Math.abs(underlines.canvas[index]![at]! - edge),
+            ).toBeLessThanOrEqual(0.5 * SCALE),
+          ),
+        );
+      }
     });
 
   for (const fixture of FIXTURES)

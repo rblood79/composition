@@ -628,6 +628,9 @@ struct TreeNode {
     /// 증분 skip 의 **세 번째 키** — `last_avail` 와 같은 이유. 같은 available 이어도
     /// definite 입력이 달라지면 손자 `%` 해소가 달라진다.
     last_definite_h: Option<f32>,
+    /// 높이가 auto 인 row 에서 늘어난 item 의 used 상자 `(폭, 높이, 부모가 준 available 높이)` —
+    /// compute 끝에 그 높이로 내용을 다시 배치한다 (`settle_stretched_items`).
+    stretched: Option<(f32, f32, f32)>,
     /// ADR-206 — aspect w→h 전송값 (border-box). 상자 자신은 auto (내용 하한, §5.2.2) 로 풀되
     /// 자식 `%` 의 containing block 높이는 이 값이다 (Chrome: `w300 ratio 2` > `h50%` = 75,
     /// 내용 200 이 넘어도 `%` 는 150 기준 → 상자 275). dispatch 동안만 Some.
@@ -723,6 +726,8 @@ pub struct LayoutTree {
     /// 그 크기로 다시 놓는다 (`resettle_leaf_absolutes`, ADR-275 — Chrome: 폭 auto block 안의
     /// Right · Center pin 이 부모 폭 기준).
     leaf_absolute_cbs: Vec<(usize, f32, f32, f32)>,
+    /// `stretched` 가 있는 노드 (안쪽이 먼저 들어온다 — `settle_stretched_items`).
+    stretched_items: Vec<usize>,
 }
 
 impl LayoutTree {
@@ -901,6 +906,7 @@ impl LayoutTree {
             last_solved: None,
             definite_h: None,
             last_definite_h: None,
+            stretched: None,
             pct_base_h: None,
             definite_consumer: None,
             masonry_lanes: None,
@@ -1202,6 +1208,7 @@ impl LayoutTree {
                 last_solved: None,
                 definite_h: None,
                 last_definite_h: None,
+                stretched: None,
                 pct_base_h: None,
                 definite_consumer: None,
                 masonry_lanes: None,
@@ -1288,12 +1295,14 @@ impl LayoutTree {
             }
         };
         self.leaf_absolute_cbs.clear();
+        self.stretched_items.clear();
         self.solve_node(root, solve_w, available_height);
         // flex/grid 분배 뒤 폭이 달라진 컨테이너만 확정 폭으로 높이 제약을 다시 잰다.
         // 폭과 무관한 leaf 스칼라는 TS 재측정 경로가 소유한다. 무조건 반복 solve 하지 않는다.
         if self.refresh_intrinsic_height_constraints(&intrinsic_size_constraints) {
             self.solve_node(root, solve_w, available_height);
         }
+        self.settle_stretched_items();
         self.fixup_root_self_size(root, available_width, available_height);
         self.resettle_leaf_absolutes();
         if self.fixed_count > 0 {
@@ -1859,6 +1868,54 @@ impl LayoutTree {
         (pct, nested)
     }
 
+    /// 늘어난 row item 의 내용을 used 상자 (border-box) 에 다시 배치한다. 상자 자체는 부르는 쪽이 정한다.
+    fn solve_stretched(&mut self, c: usize, used_w: f32, used_h: f32, avail_h: f32) {
+        self.mark_subtree_dirty(c);
+        // 재배치도 같은 used border-box 폭을 보존한다.
+        let saved_width = self.get(c).and_then(|n| n.style.width.clone());
+        if let Some(n) = self.get_mut(c) {
+            Rc::make_mut(&mut n.style).width = Some(format!("{used_w}px"));
+        }
+        self.solve_node_definite(c, used_w, avail_h, Some(used_h));
+        if let Some(n) = self.get_mut(c) {
+            Rc::make_mut(&mut n.style).width = saved_width;
+        }
+    }
+
+    /// 높이가 auto 인 row 에서 늘어난 item 들을 바깥부터 한 번씩 그 높이로 다시 배치한다. 안쪽 item 은
+    /// 바깥을 풀 때 새로 적히거나 (다시 풀렸다) 지워지므로 (높이를 바로 받았다), 뒤에서부터 꺼내면
+    /// 바깥이 먼저이고 남은 옛 항목은 비어 있다.
+    fn settle_stretched_items(&mut self) {
+        while let Some(c) = self.stretched_items.pop() {
+            let Some((w, h, avail_h)) = self.get_mut(c).and_then(|n| n.stretched.take()) else {
+                continue;
+            };
+            let placed = self.get(c).map(|n| n.layout);
+            self.solve_stretched(c, w, h, avail_h);
+            if let (Some(n), Some(placed)) = (self.get_mut(c), placed) {
+                n.layout = placed;
+            }
+        }
+    }
+
+    /// `container_places_children_by_block_size` 에 더해, column flex 의 늘어나는 자식 (`flex-grow`) 과
+    /// 세로 auto margin 도 자기 블록 크기로 배치된다 (남는 높이를 나눈다).
+    fn places_children_by_block_size(&self, handle: usize) -> bool {
+        let Some(n) = self.get(handle) else { return false };
+        container_places_children_by_block_size(&n.style)
+            || (classify_container_display(n.style.display.as_deref()) == ContainerDisplay::Flex
+                && parse_flex_direction(n.style.flex_direction.as_deref()) != flex::DIR_ROW
+                && n.children
+                    .iter()
+                    .any(|&c| {
+                        self.get(c).is_some_and(|k| {
+                            k.style.flex_grow.is_some_and(|g| g > 0.0)
+                                || is_auto_margin(k.style.margin_top.as_deref())
+                                || is_auto_margin(k.style.margin_bottom.as_deref())
+                        })
+                    }))
+    }
+
     /// `definite_h` 를 넣고 한 번 풀고 반드시 비운다 — 소비되지 않은 입력이 다음 호출에 새지 않게.
     fn solve_node_definite(&mut self, c: usize, sw: f32, sh: f32, definite_h: Option<f32>) -> (f32, f32) {
         if let Some(n) = self.get_mut(c) {
@@ -2259,7 +2316,11 @@ impl LayoutTree {
         let display = container_display_of(self.effective_display(handle));
         // 이 solve 가 쓰는 available 을 기록 — 위 게이트의 두 번째 키. 첫 borrow 가
         // 끝난 지점에서 한 번만 쓴다 (재-borrow 추가 없이).
+        let measuring = self.measure_depth != 0;
         if let Some(n) = self.get_mut(handle) {
+            if !measuring {
+                n.stretched = None;
+            }
             n.inline_fragments.clear();
             n.last_avail = Some((avail_w, avail_h));
             n.last_definite_h = definite_h_in;
@@ -3637,6 +3698,11 @@ impl LayoutTree {
                 (child_avail_w, child_containing_h)
             } else if is_row {
                 (child_avail_w, INDEFINITE_AVAIL) // row → cross = height
+            } else if intrinsic_mode(child_avail_w).is_some() {
+                // 측정 중이면 모드를 그대로 내린다 (2026-12-29): 기여의 min-content 는 자식의
+                //   min-content 다. indefinite 로 바꾸면 자식이 max-content 로 답해, column 안의
+                //   글자가 줄지 않았다 (좁은 row 안 Checkbox: Chrome 91 / 엔진 206).
+                (child_avail_w, child_containing_h)
             } else {
                 (INDEFINITE_AVAIL, child_containing_h) // column → cross = width
             }
@@ -4327,7 +4393,12 @@ impl LayoutTree {
         //   손자 `h50%` = 200). (a) 가 이미 같은 값을 넣은 item 은 건너뛰고, 소비자 (`%` 또는 중첩
         //   컨테이너 자손) 가 있는 stretch item 만 used cross 로 다시 푼다. 커널은 다시 돌리지
         //   않는다 — item 의 상자는 `out` 이 정하고, 재-solve 는 그 안의 배치만 바꾼다.
-        if is_row && cross_definite && !children.is_empty() {
+        // 컨테이너 cross 가 auto 여도 같다 (2026-12-29 — §9.4 step 11: 늘어난 item 은 그 used cross 를
+        //   definite 로 보고 내용을 다시 배치한다). 옆 item 이 더 높은 row 에서 늘어난 Tag group 의 목록이
+        //   남는 높이를 받지 않았다 (Chrome 278 / 엔진 72). 여기서 바로 풀면 바깥이 다시 풀 때마다 안쪽도
+        //   다시 풀려 중첩 깊이에 2^d 다 — 이 재배치는 row 자신의 크기를 바꾸지 않으므로 적어 두고
+        //   compute 끝에 바깥부터 한 번씩 푼다 (`settle_stretched_items`). 1차 배치 높이와 같으면 그대로다.
+        if is_row && (cross_definite || self.measure_depth == 0) && !children.is_empty() {
             for (i, &c) in children.iter().enumerate() {
                 let off = i * 4;
                 let used_cross = out[off + 3];
@@ -4341,14 +4412,19 @@ impl LayoutTree {
                 {
                     continue;
                 }
+                if !cross_definite {
+                    let d_off = i * flex::FLEX_FIELD_COUNT;
+                    let laid_out = data[d_off + 14] + data[d_off + 8]; // content cross + pad/border
+                    if (laid_out - used_cross).abs() <= 0.5 {
+                        continue;
+                    }
+                }
                 // 자손 소비자 (`%` · 중첩 stretch) 또는 **자기 정렬** (align-items center 등) 이
                 //   used cross 를 쓴다 — 둘 다 없으면 다시 풀어도 결과가 같다.
-                let self_consumes = container_places_children_by_block_size(&n.style);
-                if !self_consumes && !self.definite_consumer_flags(c).1 {
+                if !self.places_children_by_block_size(c) && !self.definite_consumer_flags(c).1 {
                     continue;
                 }
                 let used_w = out[off + 2];
-                self.mark_subtree_dirty(c);
                 if self.trace.is_some() {
                     self.trace_push(handle, || TraceEvent::FlexItemResolve {
                         item: i,
@@ -4356,14 +4432,13 @@ impl LayoutTree {
                         prev_avail: used_cross,
                     });
                 }
-                // Cross 재배치도 같은 used border-box 폭을 보존한다.
-                let saved_width = self.get(c).and_then(|n| n.style.width.clone());
-                if let Some(n) = self.get_mut(c) {
-                    Rc::make_mut(&mut n.style).width = Some(format!("{used_w}px"));
-                }
-                self.solve_node_definite(c, used_w, child_containing_h, Some(used_cross));
-                if let Some(n) = self.get_mut(c) {
-                    Rc::make_mut(&mut n.style).width = saved_width;
+                if cross_definite {
+                    self.solve_stretched(c, used_w, used_cross, child_containing_h);
+                } else {
+                    if let Some(n) = self.get_mut(c) {
+                        n.stretched = Some((used_w, used_cross, child_containing_h));
+                    }
+                    self.stretched_items.push(c);
                 }
             }
         }
@@ -13560,6 +13635,84 @@ mod tests {
             flex_direction: Some("row".into()),
             ..NodeStyle::default()
         }
+    }
+
+    /// column 안의 늘어나지 않는 자식도 측정 모드를 받는다 — 안쪽 글자의 min-content 가 그대로 올라온다
+    /// (Checkbox: column > row > 표시 16 + 글자. 종전 min = 글자의 max-content).
+    #[test]
+    fn intrinsic_column_start_child_keeps_the_mode() {
+        let mut tree = LayoutTree::new();
+        let label = tree.create_node(scalar_leaf(65.0, 180.0));
+        let row = tree.create_node(flex_row_auto());
+        tree.set_children(row, vec![label]);
+        let column = tree.create_node(NodeStyle {
+            display: Some("inline-flex".into()),
+            flex_direction: Some("column".into()),
+            align_items: Some("flex-start".into()),
+            ..NodeStyle::default()
+        });
+        tree.set_children(column, vec![row]);
+        assert_eq!(tree.measure_intrinsic_width(column), Some((65.0, 180.0)));
+    }
+
+    /// §9.4 step 11 — 높이가 auto 인 row 에서 늘어난 item 도 그 높이로 내용을 다시 배치한다
+    /// (Chrome: 300 높이 형제 옆 column 의 `flex-grow: 1` 자식 278).
+    #[test]
+    fn stretched_item_of_auto_height_row_lays_out_at_its_used_height() {
+        let sized = |w: &str, h: &str| NodeStyle {
+            width: Some(w.into()),
+            height: Some(h.into()),
+            ..NodeStyle::default()
+        };
+        let mut tree = LayoutTree::new();
+        let head = tree.create_node(sized("50px", "22px"));
+        let grow = tree.create_node(NodeStyle { flex_grow: Some(1.0), ..NodeStyle::default() });
+        let column = tree.create_node(NodeStyle {
+            display: Some("flex".into()),
+            flex_direction: Some("column".into()),
+            width: Some("200px".into()),
+            ..NodeStyle::default()
+        });
+        tree.set_children(column, vec![head, grow]);
+        let tall = tree.create_node(sized("60px", "300px"));
+        let row = tree.create_node(flex_row_auto());
+        tree.set_children(row, vec![column, tall]);
+        tree.compute_layout(row, 500.0, INDEFINITE_AVAIL);
+        assert_eq!(tree.get(column).unwrap().layout.height, 300.0);
+        assert_eq!(tree.get(grow).unwrap().layout.height, 278.0);
+    }
+
+    /// 그 재배치는 겹친 row · column 마다 더 높은 형제가 있어도 중첩 깊이에 지수로 늘지 않는다.
+    #[test]
+    fn stretched_items_settle_without_exponential_solves() {
+        let visits = |depth: usize| {
+            let mut tree = LayoutTree::new();
+            let leaf = |h: f32| px_leaf(20.0, h);
+            let grow = || NodeStyle { flex_grow: Some(1.0), ..NodeStyle::default() };
+            let mut inner = tree.create_node(grow());
+            let deepest = inner;
+            for level in 0..depth {
+                let head = tree.create_node(leaf(10.0));
+                let column = tree.create_node(NodeStyle {
+                    display: Some("flex".into()),
+                    flex_direction: Some("column".into()),
+                    ..NodeStyle::default()
+                });
+                tree.set_children(column, vec![head, inner]);
+                let tall = tree.create_node(leaf(100.0 * (level + 1) as f32));
+                inner = tree.create_node(NodeStyle { flex_grow: Some(1.0), ..flex_row_auto() });
+                tree.set_children(inner, vec![column, tall]);
+            }
+            tree.compute_layout(inner, 1000.0, INDEFINITE_AVAIL);
+            // 안쪽 빈 상자: 맨 바깥 높이에서 단계마다 머리 10 을 뺀 값.
+            assert_eq!(
+                tree.get(deepest).unwrap().layout.height,
+                100.0 * depth as f32 - 10.0 * depth as f32
+            );
+            tree.counters()[0]
+        };
+        let (four, eight) = (visits(4), visits(8));
+        assert!(eight < four * 5, "solve {four} → {eight}");
     }
 
     /// leaf 는 스칼라를 그대로 낸다 — 모드 분기가 leaf 에서 갈리는지 확인.

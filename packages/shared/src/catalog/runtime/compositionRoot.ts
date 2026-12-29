@@ -2041,7 +2041,10 @@ function styleOf(
           const width = (size.exactWidth ?? size.width) + lead;
           if (lead > 0)
             return {
-              contentMinWidth: width,
+              // (The label wraps beside the dot: no narrower than its longest word.)
+              contentMinWidth: leaf.singleLine
+                ? width
+                : Math.min((size.minWidth ?? width - lead) + lead, width),
               contentMaxWidth: width,
               contentHeight: wrappedHeight ?? size.height,
             };
@@ -8543,7 +8546,14 @@ export class CatalogCompositionRoot {
         ? this.usedPadding(id)
         : { left: num(box.padding?.left), right: num(box.padding?.right) };
       const contentWidth =
-        rect.width - left - right - border.left - border.right;
+        rect.width -
+        left -
+        right -
+        border.left -
+        border.right -
+        (record.bindingId === "statuslight"
+          ? catalogStatusLightLead(record)
+          : 0);
       const single = this.textMeasure!(
         leaf.text,
         leaf.font,

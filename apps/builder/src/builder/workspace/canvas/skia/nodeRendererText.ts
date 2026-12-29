@@ -77,7 +77,12 @@ import { paintGridReach, paintGridY } from "./paintGrid";
 import {
   cssLetterSpacingShift,
   resolveCssDecorationLines,
+  type CssDecorationLine,
 } from "./textDecorationGeometry";
+import {
+  decorationInkCrossings,
+  drawWithInkGaps,
+} from "./textDecorationSkipInk";
 
 // paragraph 소유 = 텍스트 노드 (ADR-174). 구 전역 content-키 LRU 와 전환
 // 플래그는 Phase 3 에서 제거됨 — 상한/퇴거 개념 자체가 사라졌고, 수명은
@@ -250,6 +255,21 @@ const paintedTextOf = (
     toParagraph: indices ? (index) => indices[index]! : undefined,
   };
 };
+/** The text the paragraph itself holds: a chip run is one placeholder character there. */
+function paragraphTextOf({ text, runs, toParagraph }: PaintedText): string {
+  if (!toParagraph || !runs) return text;
+  let out = "";
+  let at = 0;
+  for (const run of runs) {
+    if (!run.chip || run.end <= run.start) continue;
+    out += `${text.slice(at, run.start)}\uFFFC`;
+    at = run.end;
+  }
+  return out + text.slice(at);
+}
+type DecorationStyle = NonNullable<
+  NonNullable<SkiaNodeData["text"]>["decorationStyle"]
+>;
 /**
  * Of a retained paragraph that is not simply its node's text: `painted` — its lines were told, so
  * its runs are over the told text; `split` — some of its lines run out of the box and start at its
@@ -603,7 +623,7 @@ export function renderText(
         painted.runs,
         drawX,
         drawY,
-        painted.toParagraph,
+        painted,
       );
       return;
     }
@@ -626,20 +646,26 @@ export function renderText(
     try {
       paint.setAntiAlias(true);
       paint.setColor(color);
-      for (const line of lines) {
+      for (const [index, line] of lines.entries()) {
         if (line.width <= 0) continue;
         const x0 = drawX + line.left;
         const x1 = x0 + line.width;
+        const baseline = drawY + Math.round(line.baseline);
         const decorated = resolveCssDecorationLines({
           fontSize: text.fontSize,
           fontAscent: font?.ascent ?? line.ascent,
-          baseline: drawY + Math.round(line.baseline),
+          baseline,
           dpr,
           decoration: text.decoration,
         });
-        for (const { top, thickness } of decorated) {
-          drawDecorationLine(ck, canvas, paint, style, x0, x1, top, thickness);
-        }
+        for (const each of decorated)
+          drawInkSkippingLine(ck, canvas, paint, style, x0, x1, each, {
+            paragraph,
+            text: painted.text,
+            line: index,
+            x: drawX,
+            baseline,
+          });
       }
     } finally {
       paint.setStyle(ck.PaintStyle.Fill);
@@ -1337,7 +1363,11 @@ export function renderText(
     }
 
     const painted = paintedTextOf(renderableText, renderableRuns);
-    if (blocks.length > 0 || renderableRuns !== alignedRuns)
+    if (
+      blocks.length > 0 ||
+      renderableRuns !== alignedRuns ||
+      renderableText !== richText
+    )
       retainedPaint.set(paragraph, { painted, split: blocks.length > 0 });
     retainParagraph(node, paragraph, key, fontMgr, alignOffset);
     noteTextFaces(paragraph, node.text);
@@ -1408,8 +1438,10 @@ function drawRunDecorations(
   runs: readonly SkiaTextRun[],
   drawX: number,
   drawY: number,
-  toParagraph: (index: number) => number = (index) => index,
+  painted: PaintedText,
 ): void {
+  const toParagraph = painted.toParagraph ?? ((index: number) => index);
+  const paragraphText = paragraphTextOf(painted);
   const ancestor = text.ancestorDecoration;
   if (!ancestor && !runs.some((run) => run.decoration)) return;
   const lines = paragraph.getLineMetrics();
@@ -1422,12 +1454,13 @@ function drawRunDecorations(
       : 1;
   const lineOf = (top: number, bottom: number) => {
     const middle = (top + bottom) / 2;
-    return (
-      lines.find(
+    return Math.max(
+      0,
+      lines.findIndex(
         (line) =>
           middle >= line.baseline - line.ascent &&
           middle <= line.baseline + line.descent,
-      ) ?? lines[0]!
+      ),
     );
   };
   const paint = acquirePooledPaint(ck);
@@ -1450,25 +1483,37 @@ function drawRunDecorations(
         ck.RectHeightStyle.Tight,
         ck.RectWidthStyle.Tight,
       )) {
-        const [left, top, right, bottom] = box.rect;
-        if (right - left <= 0) continue;
-        const line = lineOf(top!, bottom!);
-        for (const { top: y, thickness } of resolveCssDecorationLines({
+        const [left, top, boxRight, bottom] = box.rect;
+        const index = lineOf(top!, bottom!);
+        const line = lines[index]!;
+        // (The space a line breaks at hangs past its end: CSS draws no line under it.)
+        const right = Math.min(boxRight!, line.left + line.width);
+        if (right - left! <= 0) continue;
+        const baseline = drawY + Math.round(line.baseline);
+        for (const each of resolveCssDecorationLines({
           fontSize,
           fontAscent: font?.ascent ?? line.ascent,
-          baseline: drawY + Math.round(line.baseline),
+          baseline,
           dpr,
           decoration,
         }))
-          drawDecorationLine(
+          drawInkSkippingLine(
             ck,
             canvas,
             paint,
             style,
             drawX + left!,
-            drawX + right!,
-            y,
-            thickness,
+            drawX + right,
+            each,
+            {
+              paragraph,
+              text: paragraphText,
+              line: index,
+              x: drawX,
+              baseline,
+              start: toParagraph(start),
+              end: toParagraph(end - 1) + 1,
+            },
           );
       }
     };
@@ -1501,6 +1546,71 @@ function drawRunDecorations(
   }
 }
 
+/** What a decoration line is drawn under: its paragraph, that text, and the line's place. */
+interface DecoratedLine {
+  readonly paragraph: Paragraph;
+  readonly text: string;
+  readonly line: number;
+  readonly x: number;
+  readonly baseline: number;
+  /** The decorated part of the text (a run) — its glyphs alone make gaps in its line. */
+  readonly start?: number;
+  readonly end?: number;
+}
+
+/** A decoration line, with the gaps CSS leaves around the glyphs an underline · overline crosses. */
+function drawInkSkippingLine(
+  ck: CanvasKit,
+  canvas: Canvas,
+  paint: Paint,
+  style: DecorationStyle,
+  x0: number,
+  x1: number,
+  { top, thickness, skipsInk }: CssDecorationLine,
+  under: DecoratedLine,
+): void {
+  const draw = () =>
+    drawDecorationLine(ck, canvas, paint, style, x0, x1, top, thickness);
+  if (!skipsInk) return draw();
+  const { above, below } = decorationReach(style, thickness);
+  const stripe = { top: top - above, bottom: top + below };
+  const crossings = decorationInkCrossings(
+    ck,
+    under.paragraph,
+    under.text,
+    {
+      top: stripe.top - under.baseline,
+      bottom: stripe.bottom - under.baseline,
+    },
+    under.start,
+    under.end,
+  )[under.line];
+  drawWithInkGaps(
+    ck,
+    canvas,
+    crossings ?? [],
+    under.x,
+    stripe,
+    thickness,
+    draw,
+  );
+}
+
+const waveAmplitude = (thickness: number) => Math.max(1, thickness * 1.5);
+/** How far a style's drawing reaches above · below its line's top. */
+function decorationReach(
+  style: DecorationStyle,
+  thickness: number,
+): { above: number; below: number } {
+  if (style === "double") return { above: 0, below: 3 * thickness };
+  if (style === "wavy") {
+    // (A quadratic's peak is half its control point's height.)
+    const reach = waveAmplitude(thickness) / 2;
+    return { above: reach, below: thickness + reach };
+  }
+  return { above: 0, below: thickness };
+}
+
 /**
  * One decoration line, `top` · `thickness` as CSS lays it. Solid is a rect; double a second line
  * one thickness under (over, for an overline — CSS keeps the pair inside the line's side); dotted ·
@@ -1510,7 +1620,7 @@ function drawDecorationLine(
   ck: CanvasKit,
   canvas: Canvas,
   paint: Paint,
-  style: NonNullable<NonNullable<SkiaNodeData["text"]>["decorationStyle"]>,
+  style: DecorationStyle,
   x0: number,
   x1: number,
   top: number,
@@ -1530,7 +1640,7 @@ function drawDecorationLine(
   paint.setStrokeWidth(thickness);
   if (style === "wavy") {
     const wave = Math.max(2, thickness * 3);
-    const amp = Math.max(1, thickness * 1.5);
+    const amp = waveAmplitude(thickness);
     const path = buildPath(ck, (sink) => {
       sink.moveTo(x0, y);
       for (let x = x0, up = true; x < x1; x += wave, up = !up) {

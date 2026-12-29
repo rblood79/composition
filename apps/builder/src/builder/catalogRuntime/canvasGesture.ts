@@ -315,6 +315,8 @@ export interface CatalogDropTarget {
    * nearest empty cells — new rows when none is left.
    */
   readonly displace?: true;
+  /** A place in a list that shows no other item (`hiddenPlace`): the line tells it, no reflow. */
+  readonly hidden?: true;
 }
 
 /** A move as the Canvas draws it (`dragPresentation`). */
@@ -1459,6 +1461,8 @@ export class CatalogCanvasGestures {
       !gesture.absolute &&
       !drop.keepsAbsolute &&
       drop.axis !== "grid" &&
+      // (Its list shows no neighbour to open the slot: the line tells the place.)
+      !drop.hidden &&
       drop.container === this.host.records.get(gesture.leader)?.parentId
     );
   }
@@ -1736,6 +1740,90 @@ export class CatalogCanvasGestures {
       return undefined;
     const at = drawn.findIndex(({ id }) => id === gesture.leader);
     return drawn.slice(0, at).filter(({ id }) => !excluded.has(id)).length;
+  }
+
+  /**
+   * The leader's own list where it shows no other item: a Carousel, one slide at a time. There is no
+   * neighbour to drop beside, so the list's length stands for its order (`hiddenPlace`).
+   */
+  private hiddenList(leaderId: string): CatalogConsumerNode | undefined {
+    const { records } = this.host;
+    const list = records.get(records.get(leaderId)?.parentId ?? "");
+    if (!list || !this.host.hitBounds || !this.takesBack(list, leaderId))
+      return undefined;
+    // (Only a list shown a page at a time: any other may be cut to one item by its height, and its
+    //  items keep their own rule there.)
+    if (this.typeOf(list.id) !== "CarouselTrack") return undefined;
+    if (this.flowKind(list) === "grid") return undefined;
+    const others = this.flowEntries(list, new Set([leaderId]));
+    const seen = others.some(({ id }) => {
+      const box = this.host.hitBounds!(id);
+      return !!box && box.width >= 1 && box.height >= 1;
+    });
+    return others.length && !seen ? list : undefined;
+  }
+
+  /**
+   * Whether that list keeps the item at the pointer: past its ends too (the item is as long as the
+   * list), unless another list of its kind is there.
+   */
+  private keepsHidden(
+    list: CatalogConsumerNode,
+    picked: CatalogConsumerNode | undefined,
+    leaderId: string,
+    x: number,
+    y: number,
+  ): boolean {
+    const box = this.host.bounds(list.id);
+    if (!box) return false;
+    const beside =
+      this.flowKind(list) === "row"
+        ? y >= box.y && y <= box.y + box.height
+        : x >= box.x && x <= box.x + box.width;
+    if (!beside) return false;
+    for (let over = picked; over; over = this.host.records.get(over.parentId))
+      if (!this.structural(over) && this.takesBack(over, leaderId))
+        // (Its own Carousel around it — over the buttons beside the track — keeps it too.)
+        return over === list || over.id === list.parentId;
+    return true;
+  }
+
+  /**
+   * An item's place in such a list: the list's length is divided among its items, and each part the
+   * item is dragged moves it one place. `line`: where that place is along the list.
+   */
+  private hiddenPlace(
+    gesture: Extract<Gesture, { kind: "move" }>,
+    list: CatalogConsumerNode,
+    drawn: readonly FlowEntry[],
+    entries: readonly FlowEntry[],
+  ): { slot: number; line: BoundingBox } | undefined {
+    const frame = this.host.bounds(list.id);
+    if (!frame) return undefined;
+    const { x, y, width, height } = this.contentBox(list, frame);
+    const row = this.flowKind(list, drawn) === "row";
+    const part = (row ? width : height) / drawn.length;
+    if (!(part > 0)) return undefined;
+    const moved = Math.round((row ? gesture.dx : gesture.dy) / part);
+    const kept = new Set(entries.map(({ id }) => id));
+    const at = drawn.findIndex(({ id }) => id === gesture.leader);
+    const before = drawn.slice(0, at).filter(({ id }) => kept.has(id)).length;
+    // (A copy's original stays: past it is one place on.)
+    const from = before + (kept.has(gesture.leader) && moved >= 0 ? 1 : 0);
+    const slot = Math.min(entries.length, Math.max(0, from + moved));
+    // (In front of the item it goes before, as the list stands now; the last place after the last.)
+    const next = entries[slot] ?? entries.at(-1);
+    const index = drawn.findIndex(({ id }) => id === next?.id);
+    const line =
+      (moved || kept.has(gesture.leader)
+        ? index + (slot < entries.length ? 0 : 1)
+        : at) * part;
+    return {
+      slot,
+      line: row
+        ? { x: x + line, y, width: 0, height }
+        : { x, y: y + line, width, height: 0 },
+    };
   }
 
   /**
@@ -2377,8 +2465,13 @@ export class CatalogCanvasGestures {
     };
     gesture.refusal = undefined;
     let refused: NestingViolation | undefined;
+    const hiddenList = this.hiddenList(gesture.leader);
+    const picked = records.get(this.host.pick(x, y) ?? "");
     for (
-      let record = records.get(this.host.pick(x, y) ?? "");
+      let record =
+        hiddenList && this.keepsHidden(hiddenList, picked, gesture.leader, x, y)
+          ? hiddenList
+          : picked;
       record;
       record = records.get(record.parentId)
     ) {
@@ -2420,9 +2513,14 @@ export class CatalogCanvasGestures {
         refused || list
           ? undefined
           : this.gridTarget(record, excluded, x, y, gesture);
+      const hidden =
+        record === hiddenList
+          ? this.hiddenPlace(gesture, record, drawn, entries)
+          : undefined;
       const slot = refused
         ? entries.length
-        : (grid?.slot ??
+        : (hidden?.slot ??
+          grid?.slot ??
           (list ? this.heldSlot(gesture, x, y, drawn, excluded) : undefined) ??
           this.flowSlot(record, excluded, x, y, entries));
       const at = this.drawnIndex(record, excluded, slot, entries);
@@ -2463,14 +2561,10 @@ export class CatalogCanvasGestures {
         at,
         slot,
         axis: this.flowKind(record, entries),
-        line: this.insertionLine(
-          record,
-          slot,
-          gesture.startBox,
-          y,
-          entries,
-          drawn,
-        ),
+        line:
+          hidden?.line ??
+          this.insertionLine(record, slot, gesture.startBox, y, entries, drawn),
+        ...(hidden ? { hidden: true as const } : {}),
         ...(grid?.cells ? { cells: grid.cells } : {}),
         ...(grid?.cell ? { cell: grid.cell, gridCell: grid.gridCell } : {}),
         ...(grid?.displace ? { displace: true as const } : {}),
@@ -2503,6 +2597,12 @@ export class CatalogCanvasGestures {
     const flex = display === "flex" || display === "inline-flex";
     const row = flex && !String(flexDirection ?? "row").startsWith("column");
     if (row && String(flexWrap ?? "nowrap").startsWith("wrap")) return "grid";
+    // (A list turned by its `orientation` prop — a vertical Carousel's track — has its direction in
+    //  its layout, not in its record: read from its items as drawn.)
+    if (row && !this.structural(container)) {
+      const items = this.flowEntries(container, new Set());
+      if (items.length > 1 && stacked(items)) return "column";
+    }
     return row ? "row" : "column";
   }
 

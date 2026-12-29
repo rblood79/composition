@@ -22,6 +22,8 @@ export interface CssDecorationInput {
 export interface CssDecorationLine {
   top: number;
   thickness: number;
+  /** An underline · overline leaves gaps around the glyphs it crosses (`textDecorationSkipInk`). */
+  skipsInk: boolean;
 }
 
 export function resolveCssDecorationLines(
@@ -34,11 +36,20 @@ export function resolveCssDecorationLines(
   const gap = Math.max(1, Math.ceil(auto / 2));
   const ascent = Math.round(fontAscent);
   const lines: CssDecorationLine[] = [];
-  if (decoration & 1) lines.push({ top: baseline + gap, thickness });
+  if (decoration & 1)
+    lines.push({ top: baseline + gap, thickness, skipsInk: true });
   if (decoration & 2)
-    lines.push({ top: baseline - ascent - thickness, thickness });
+    lines.push({
+      top: baseline - ascent - thickness,
+      thickness,
+      skipsInk: true,
+    });
   if (decoration & 4)
-    lines.push({ top: baseline - ascent / 3 - gap, thickness });
+    lines.push({
+      top: baseline - ascent / 3 - gap,
+      thickness,
+      skipsInk: false,
+    });
   return lines;
 }
 

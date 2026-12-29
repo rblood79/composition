@@ -3,6 +3,7 @@ import {
   cssLetterSpacingShift,
   resolveCssDecorationLines,
 } from "../textDecorationGeometry";
+import { underlineSkipsInk } from "../textDecorationSkipInk";
 
 /**
  * Chrome 156 (DPR 2) measured 2026-11-02 — Pretendard, a DOM span scaled ×10 and read from the
@@ -16,34 +17,34 @@ describe("resolveCssDecorationLines — the lines a CSS text-decoration draws", 
 
   it("underline: 1.5 thick, 1px under the baseline", () => {
     expect(resolveCssDecorationLines({ ...at16, decoration: 1 })).toEqual([
-      { top: 101, thickness: 1.5 },
+      { top: 101, thickness: 1.5, skipsInk: true },
     ]);
   });
 
   it("overline: above the font ascent", () => {
     expect(resolveCssDecorationLines({ ...at16, decoration: 2 })).toEqual([
-      { top: 83.5, thickness: 1.5 },
+      { top: 83.5, thickness: 1.5, skipsInk: true },
     ]);
   });
 
   it("line-through: a third of the ascent up, less the gap", () => {
     expect(resolveCssDecorationLines({ ...at16, decoration: 4 })).toEqual([
-      { top: 94, thickness: 1.5 },
+      { top: 94, thickness: 1.5, skipsInk: false },
     ]);
   });
 
   it("32px: thickness 3, underline +2, line-through −12", () => {
     const at32 = { fontSize: 32, fontAscent: 30.46, baseline: 100, dpr: 2 };
     expect(resolveCssDecorationLines({ ...at32, decoration: 1 | 4 })).toEqual([
-      { top: 102, thickness: 3 },
-      { top: 88, thickness: 3 },
+      { top: 102, thickness: 3, skipsInk: true },
+      { top: 88, thickness: 3, skipsInk: false },
     ]);
   });
 
   it("DPR 1 snaps to whole px; never thinner than one device px", () => {
     expect(
       resolveCssDecorationLines({ ...at16, dpr: 1, decoration: 1 }),
-    ).toEqual([{ top: 101, thickness: 1 }]);
+    ).toEqual([{ top: 101, thickness: 1, skipsInk: true }]);
     expect(
       resolveCssDecorationLines({
         fontSize: 4,
@@ -52,8 +53,20 @@ describe("resolveCssDecorationLines — the lines a CSS text-decoration draws", 
         dpr: 1,
         decoration: 1,
       }),
-    ).toEqual([{ top: 11, thickness: 1 }]);
+    ).toEqual([{ top: 11, thickness: 1, skipsInk: true }]);
   });
+});
+
+describe("underlineSkipsInk — the glyphs an underline leaves a gap around (Blink)", () => {
+  it.each(["g", "y", "(", ",", "ñ", "ф"])("%s", (character) => {
+    expect(underlineSkipsInk(character)).toBe(true);
+  });
+  it.each(["/", "\\", "_", "글", "語", "の", "カ", "（", "😀"])(
+    "not %s",
+    (character) => {
+      expect(underlineSkipsInk(character)).toBe(false);
+    },
+  );
 });
 
 describe("cssLetterSpacingShift — SkParagraph splits the spacing around each glyph, CSS puts it after", () => {

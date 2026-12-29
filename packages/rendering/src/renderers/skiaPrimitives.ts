@@ -2974,10 +2974,18 @@ const statusLight: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
         : 400;
     const ff = (style?.fontFamily as string) || fontFamily.sans;
 
+    // (A label that wraps beside the dot is centred as a block, as the DOM row's `align-items: center`:
+    //  y 0 + middle measures its lines at `maxWidth`.)
+    const laidOutWidth = Number(
+      (props as Record<string, unknown>)._containerWidth,
+    );
+    const textX = dotSize + gap;
     shapes.push({
       type: "text" as const,
-      x: dotSize + gap,
-      y: centerY,
+      x: textX,
+      ...(laidOutWidth > textX
+        ? { y: 0, maxWidth: laidOutWidth - textX }
+        : { y: centerY }),
       text: text as string,
       fontSize,
       fontFamily: ff,
