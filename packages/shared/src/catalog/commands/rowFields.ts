@@ -8,9 +8,11 @@ import { isRichText } from "../document/textRuns";
 import type {
   AuthoredValue,
   CatalogReader,
+  NodeEntry,
   NodeId,
   WriteValue,
 } from "../document/types";
+import { catalogOriginContent } from "../document/rowSampleContent";
 import { readOwnFields, readTargetProp } from "../resolution/fieldSource";
 import {
   childPositions,
@@ -101,7 +103,21 @@ function clearRowFields(
     ).length;
     return catalogNewItemText(type, place);
   };
-  const visit = (position: CatalogPosition): void => {
+  /** The part an item's own copy of an origin position is (`{label}` — `textsOf`), as it reads it. */
+  const copiedPart = (
+    node: NodeEntry,
+    key: string,
+    itemId: NodeId,
+  ): string | undefined => {
+    const write = node.props[key];
+    const origin = catalogOriginContent(stage.library, node)[key];
+    return write?.kind === "set" &&
+      write.value === origin?.value &&
+      origin.of === typeOf(nodePosition(stage, itemId))
+      ? ITEM_PART_FIELD.exec(String(origin.value))?.[1]
+      : undefined;
+  };
+  const visit = (position: CatalogPosition, itemId: NodeId): void => {
     const { target } = position;
     const type = typeOf(position);
     const node = target.kind === "node" ? stage.getEntry(target.id) : undefined;
@@ -122,6 +138,18 @@ function clearRowFields(
     for (const key of rowPropsOf(type)) {
       let left = withoutRowFields(readTargetProp(stage, target, key));
       if (left === undefined) continue;
+      const part =
+        node?.kind === "node" ? copiedPart(node, key, itemId) : undefined;
+      if (part === "label") {
+        write(key, { kind: "set", value: itemText(itemId) });
+        continue;
+      }
+      if (part && target.kind === "node") {
+        const draft = new CommandDraft(stage);
+        draft.write({ ...draft.node(target.id), enabled: false });
+        apply(draft.ops());
+        return;
+      }
       if (readOwnFields(stage, target).props[key]?.kind === "set") {
         write(
           key,
@@ -162,9 +190,9 @@ function clearRowFields(
       }
     }
     if (hidden) return;
-    for (const child of childPositions(stage, position)) visit(child);
+    for (const child of childPositions(stage, position)) visit(child, itemId);
   };
-  for (const id of itemIds) visit(nodePosition(stage, id));
+  for (const id of itemIds) visit(nodePosition(stage, id), id);
   return ops;
 }
 

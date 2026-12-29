@@ -1333,8 +1333,12 @@ export function catalogInlineLineMetrics(
       : (measured!.firstBaseline ?? height),
   };
 }
+/** Outer display `inline` — in a flow box it sits on a line box beside its neighbours. */
+export const catalogInlineLevelDisplay = (
+  display: string | undefined,
+): boolean => display === "inline" || !!display?.startsWith("inline-");
 /** Inner display `flow` — a box whose inline-level children sit on line boxes (CSS 2.1 §9.4.2). */
-const flowInnerDisplay = (display: string | undefined): boolean =>
+export const flowInnerDisplay = (display: string | undefined): boolean =>
   display === undefined ||
   display === "block" ||
   display === "flow-root" ||

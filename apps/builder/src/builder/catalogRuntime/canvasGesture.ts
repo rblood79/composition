@@ -110,6 +110,8 @@ import {
 } from "./canvasSpacing";
 import {
   catalogPageBodyHeightAuthored,
+  catalogInlineLevelDisplay,
+  flowInnerDisplay,
   type CatalogConsumerNode,
   type CatalogRecordPreview,
 } from "./compositionRoot";
@@ -269,6 +271,8 @@ interface SnapContext {
 interface FlowEntry {
   readonly id: string;
   readonly box: BoundingBox;
+  /** It takes the container's whole line: beside it is above or below it. */
+  readonly block?: true;
 }
 
 /** Where a flow drag drops: the container record, its node and the index among the rest. */
@@ -281,7 +285,7 @@ export interface CatalogDropTarget {
   readonly at: number;
   /** The slot among the container's flow children (the dragged out) — the reflow's opened slot. */
   readonly slot: number;
-  /** The container's flow: a row or a column reflows its siblings, a grid shows the line. */
+  /** The container's flow: a row or a column reflows its siblings, a grid (lines) shows the line. */
   readonly axis: "row" | "column" | "grid";
   /** The insertion line (scene coordinates; zero width or height). */
   readonly line: BoundingBox;
@@ -2336,7 +2340,8 @@ export class CatalogCanvasGestures {
       // Past a refused container the nodes go to the end of the accepting ancestor (the old
       // Canvas's nearest droppable ancestor).
       // The synchronous command probe below does not commit: all three consumers see this same flow.
-      const entries = this.flowEntries(record, excluded);
+      const drawn = this.flowEntries(record, new Set());
+      const entries = drawn.filter(({ id }) => !excluded.has(id));
       const grid = refused
         ? undefined
         : this.gridTarget(record, excluded, x, y, gesture);
@@ -2378,14 +2383,14 @@ export class CatalogCanvasGestures {
         ...place,
         at,
         slot,
-        axis: this.flowKind(record),
+        axis: this.flowKind(record, entries),
         line: this.insertionLine(
           record,
-          excluded,
           slot,
           gesture.startBox,
           y,
           entries,
+          drawn,
         ),
         ...(grid?.cells ? { cells: grid.cells } : {}),
         ...(grid?.cell ? { cell: grid.cell, gridCell: grid.gridCell } : {}),
@@ -2399,16 +2404,61 @@ export class CatalogCanvasGestures {
   }
 
   /**
-   * The flow axis of a container: a grid (and wrapped rows) is two-dimensional — Figma's grid drop
-   * between the cells nearest the cursor.
+   * The flow axis of a container: a grid (wrapped rows, and the lines a block's inline-level children
+   * sit on — a page body's Buttons) is two-dimensional — Figma's grid drop between the cells nearest
+   * the cursor.
    */
-  private flowKind(container: CatalogConsumerNode): "row" | "column" | "grid" {
+  private flowKind(
+    container: CatalogConsumerNode,
+    entries: readonly FlowEntry[] = this.flowEntries(container, new Set()),
+  ): "row" | "column" | "grid" {
     const { display, flexDirection, flexWrap } = container.layout;
+    if (this.inlineLines(container, entries)) return "grid";
     if (display === "grid" || display === "inline-grid") return "grid";
     const flex = display === "flex" || display === "inline-flex";
     const row = flex && !String(flexDirection ?? "row").startsWith("column");
     if (row && String(flexWrap ?? "nowrap").startsWith("wrap")) return "grid";
     return row ? "row" : "column";
+  }
+
+  /** The width of the lines a flow container's inline-level children sit on; none in another. */
+  private lineRoom(container: CatalogConsumerNode): number | undefined {
+    if (!flowInnerDisplay(this.boxOf(container).display)) return undefined;
+    const frame = this.host.bounds(container.id);
+    return frame && this.contentBox(container, frame).width;
+  }
+
+  /** Whether a record sits on such a line beside others — a block or a full-width Button has its own. */
+  private onLine(id: string, box: BoundingBox, room: number): boolean {
+    const record = this.host.records.get(id);
+    return (
+      !!record &&
+      box.width < room &&
+      catalogInlineLevelDisplay(this.boxOf(record).display)
+    );
+  }
+
+  /** Whether two children of a flow container — or a child and what is dragged — can share a line. */
+  private inlineLines(
+    container: CatalogConsumerNode,
+    entries: readonly FlowEntry[],
+  ): boolean {
+    const room = this.lineRoom(container);
+    if (room === undefined) return false;
+    const moving = this.gesture?.kind === "move" ? this.gesture.records : [];
+    const joining = moving.flatMap((id) => {
+      const box = this.host.bounds(id);
+      return box && this.onLine(id, box, room) ? [box.width] : [];
+    });
+    return entries.some(({ id, box, block }, index) => {
+      if (block) return false;
+      const before = entries[index - 1];
+      return (
+        (!!before && !before.block && before.box.width + box.width <= room) ||
+        (!moving.includes(id) &&
+          joining.some((width) => width + box.width <= room))
+      );
+    });
   }
 
   /** 레이아웃에 참여하는 자식만 포함한다. 숨긴 part의 0 크기 상자는 flow 슬롯이 아니다. */
@@ -2417,12 +2467,22 @@ export class CatalogCanvasGestures {
     dragged: ReadonlySet<string>,
   ): FlowEntry[] {
     const records = this.host.records;
+    const room = this.lineRoom(container);
     return container.children.flatMap((id) => {
       const child = records.get(id);
       if (dragged.has(id) || !child || !catalogParticipatesInFlow(child))
         return [];
       const box = this.host.bounds(id);
-      return box ? [{ id, box }] : [];
+      if (!box) return [];
+      return [
+        {
+          id,
+          box,
+          ...(room !== undefined && !this.onLine(id, box, room)
+            ? { block: true as const }
+            : {}),
+        },
+      ];
     });
   }
 
@@ -2434,7 +2494,7 @@ export class CatalogCanvasGestures {
     y: number,
     entries: readonly FlowEntry[] = this.flowEntries(container, dragged),
   ): number {
-    const kind = this.flowKind(container);
+    const kind = this.flowKind(container, entries);
     if (kind !== "grid") {
       let slot = 0;
       for (const { box } of entries)
@@ -2446,11 +2506,19 @@ export class CatalogCanvasGestures {
           slot++;
       return slot;
     }
-    // A wrapped row: between the boxes nearest the cursor, in their order.
+    // A wrapped row: between the boxes nearest the cursor, in their order. (On a line of a flow box
+    // the nearest of that line: a block right above it is not beside the cursor.)
     let nearest = -1;
     let best = Infinity;
-    entries.forEach(({ box }, index) => {
-      const dx = Math.max(box.x - x, 0, x - (box.x + box.width));
+    const inLine = ({ box, block }: FlowEntry) =>
+      !block && y >= box.y && y <= box.y + box.height;
+    const onLine =
+      flowInnerDisplay(this.boxOf(container).display) && entries.some(inLine);
+    entries.forEach((entry, index) => {
+      if (onLine && !inLine(entry)) return;
+      const { box, block } = entry;
+      // (A block takes the line whatever its width.)
+      const dx = block ? 0 : Math.max(box.x - x, 0, x - (box.x + box.width));
       const dy = Math.max(box.y - y, 0, y - (box.y + box.height));
       const distance = Math.hypot(dx, dy);
       if (distance < best) {
@@ -2459,8 +2527,8 @@ export class CatalogCanvasGestures {
       }
     });
     if (nearest < 0) return 0;
-    const box = entries[nearest]!.box;
-    const sameRow = y >= box.y && y <= box.y + box.height;
+    const { box, block } = entries[nearest]!;
+    const sameRow = !block && y >= box.y && y <= box.y + box.height;
     const after = sameRow
       ? x > box.x + box.width / 2
       : y > box.y + box.height / 2;
@@ -2486,23 +2554,38 @@ export class CatalogCanvasGestures {
    */
   private insertionLine(
     container: CatalogConsumerNode,
-    dragged: ReadonlySet<string>,
     slot: number,
     draggedBox: BoundingBox,
     pointerY: number,
-    entries: readonly FlowEntry[] = this.flowEntries(container, dragged),
+    entries: readonly FlowEntry[],
+    drawn: readonly FlowEntry[],
   ): BoundingBox {
-    const kind = this.flowKind(container);
+    const kind = this.flowKind(container, entries);
     const boxes = entries.map(({ box }) => box);
+    // The gap is read with the dragged in place (as `layoutFlow`): the hole one leaves is no gap.
+    const placed = drawn.map(({ box }) => box);
     const frame = this.host.bounds(container.id)!;
     const content = this.contentBox(container, frame);
-    const vertical = kind !== "column";
-    if (kind !== "grid" || !boxes.length) {
+    // Above or below a block of a flow box, off the line beside it: as in a column.
+    const beside = (entry: FlowEntry | undefined) =>
+      !!entry &&
+      !entry.block &&
+      pointerY >= entry.box.y &&
+      pointerY <= entry.box.y + entry.box.height;
+    const stacked =
+      kind === "grid" &&
+      (entries[slot - 1]?.block || entries[slot]?.block) &&
+      !beside(entries[slot - 1]) &&
+      !beside(entries[slot]);
+    const vertical = kind !== "column" && !stacked;
+    if (kind !== "grid" || stacked || !boxes.length) {
       // Figma (measured 2026-10-15, padding 40 · gap 30): the line starts at the content start
       // (inside the padding) and is as long as the dragged box; along the flow it sits half a gap
       // before the first child, in the middle of a gap, half a gap after the last — at the content
       // start in an empty container.
-      const gap = boxes.length ? this.flowGap(container, kind, boxes) : 0;
+      const gap = boxes.length
+        ? this.flowGap(container, stacked ? "column" : kind, placed)
+        : 0;
       const start = (box: BoundingBox) => (vertical ? box.x : box.y);
       const end = (box: BoundingBox) =>
         vertical ? box.x + box.width : box.y + box.height;
@@ -2546,7 +2629,7 @@ export class CatalogCanvasGestures {
         height: next.height,
       };
     if (prev && (!next || inRow(prev) || !inRow(next))) {
-      const gap = this.flowGap(container, "row", boxes);
+      const gap = this.flowGap(container, "row", placed);
       const end = prev.x + prev.width;
       // Another column to its right: mid-gap; the last column: mid-padding.
       const x =
@@ -3207,6 +3290,9 @@ export class CatalogCanvasGestures {
     if (authored !== undefined) return Math.max(0, authored);
     if (boxes.length < 2) return 0;
     const [a, b] = boxes as [BoundingBox, BoundingBox];
+    // (Boxes on two lines have no gap between them along the line.)
+    if (kind === "row" && (b.y >= a.y + a.height || a.y >= b.y + b.height))
+      return 0;
     return Math.max(
       0,
       kind === "column" ? b.y - a.y - a.height : b.x - a.x - a.width,

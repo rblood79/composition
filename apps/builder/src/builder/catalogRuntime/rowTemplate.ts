@@ -32,6 +32,8 @@ import {
   childPositions,
   type CatalogPosition,
 } from "../../../../../packages/shared/src/catalog/resolution/positions";
+import { catalogSiteLanguage } from "../../../../../packages/shared/src/catalog/document/templateLocalizedProps";
+import { catalogRowProps } from "../../../../../packages/shared/src/catalog/document/rowSampleContent";
 import { CATALOG_ROW_ITEM_TYPES } from "../../../../../packages/shared/src/catalog/resolution/resolver";
 
 /**
@@ -156,13 +158,20 @@ function rowValue(
   reader: CatalogReader,
   target: EditTarget,
   key: string,
+  /** The row's item type. */
+  item: string,
 ): string {
   // (An owned row template's literal content is its sample content — the rows do not read it,
-  // `resolver.ts` `withoutSampleContent`: only a `{field}` write is the rows'.)
+  // `catalogRowProps`: only a `{field}` — its own or its origin position's — is the rows'.)
   const rowsRead = (value: string) => (value.includes("{") ? value : "");
   if (target.kind === "node") {
     const node = reader.getEntry(target.id);
-    const write = node?.kind === "node" ? node.props[key] : undefined;
+    const write =
+      node?.kind === "node"
+        ? catalogRowProps(reader.library, node, catalogSiteLanguage(reader), {
+            item,
+          })[key]
+        : undefined;
     return write?.kind === "set" && typeof write.value === "string"
       ? rowsRead(write.value)
       : "";
@@ -252,6 +261,7 @@ export function catalogCardFields(
   )
     item = level.find((child) => child.sourceId === rowTemplate);
   if (!item) return undefined;
+  const itemType = definitionTypeName(reader, item.definitionId);
   const fields: CatalogCardField[] = [];
   const visit = (parent: CatalogPosition, depth: number) => {
     if (depth > 8) return;
@@ -269,7 +279,7 @@ export function catalogCardFields(
       const values: Record<string, string> = {};
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS) {
         // (An untyped node lists the keys holding a value — `rowTemplateBindableKeysFor`.)
-        const value = rowValue(reader, child.target, key);
+        const value = rowValue(reader, child.target, key, itemType);
         if (value) values[key] = value;
       }
       const node =

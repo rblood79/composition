@@ -42,7 +42,17 @@ import {
   GROUP_REPEAT_ITEMS,
 } from "../catalog/document/collectionItems";
 import { catalogHasRowTemplate } from "../catalog/commands/rowTemplate";
-import { catalogShownTextsReader } from "../catalog/document/templateLocalizedProps";
+import {
+  catalogRowProps,
+  catalogRowStanding,
+  isRowContentKey,
+  type CatalogRowScope,
+  withoutSampleContent,
+} from "../catalog/document/rowSampleContent";
+import {
+  catalogShownTextsReader,
+  catalogSiteLanguage,
+} from "../catalog/document/templateLocalizedProps";
 import {
   codeViewComponentFile,
   codeViewFileExports,
@@ -120,8 +130,7 @@ import type {
 import { isPropVar, isPropWhen } from "../catalog/document/valueType";
 import { resolveField } from "../collections/resolveBoundCollection";
 import { viewRunSchema } from "../collections/view/evaluate";
-import { ROW_TEMPLATE_BINDABLE_PROP_KEYS } from "../collections/rowTemplateBindableProps";
-import type { PropWrites } from "../catalog/document/types";
+import type { CatalogReader, PropWrites } from "../catalog/document/types";
 import {
   DEFAULT_QUERY_SUFFIXES,
   viewQueryLimits,
@@ -4929,28 +4938,35 @@ class Generator {
 
   /**
    * A node inside a render function as the rows show it (the resolver's row template): its literal
-   * content writes are sample content (`withoutSampleContent` — `{field}` ones read the row), and a
-   * group item's text is the row's label (`keyRowItem`).
+   * content writes are sample content (`{field}` ones read the row — a copy of an origin position the
+   * position's own `{label}`: `catalogRowProps`), and a group item's text is the row's label (`keyRowItem`).
    */
   private rowView(node: NodeEntry | undefined): NodeEntry | undefined {
     const frame = this.rowFrames.at(-1);
     if (!node || !frame?.row) return node;
-    const sample = (writes: PropWrites | undefined) =>
-      writes &&
-      Object.fromEntries(
-        Object.entries(writes).filter(
-          ([key, write]) =>
-            !(
-              (ROW_TEMPLATE_BINDABLE_PROP_KEYS as readonly string[]).includes(
-                key,
-              ) &&
-              write.kind === "set" &&
-              typeof write.value === "string" &&
-              !write.value.includes("{")
-            ),
-        ),
-      );
-    const props = sample(node.props)!;
+    const reader = this.doc.input.reader as never as CatalogReader;
+    if (
+      this.rowTemplate &&
+      catalogRowStanding(
+        reader,
+        (id) => definitionTypeName(reader, id),
+        node.id,
+        this.rowTemplate.nodeId,
+      ) === "static"
+    )
+      return node;
+    const props: Record<string, PropWrites[string]> = {
+      ...catalogRowProps(
+        reader.library,
+        node,
+        catalogSiteLanguage(reader),
+        this.rowScope(frame, node),
+      ),
+    };
+    // (A cleared text is no attribute · text of the item's code.)
+    for (const [key, write] of Object.entries(props))
+      if (isRowContentKey(key) && write.kind === "set" && write.value === "")
+        delete props[key];
     const group = GROUP_REPEAT_ITEMS[this.doc.typeOf(node)];
     if (group && this.rowTemplate?.nodeId === node.id) {
       const text =
@@ -4966,9 +4982,56 @@ class Generator {
       props,
       descendantOverrides: node.descendantOverrides.map((override) =>
         "props" in override && override.props
-          ? { ...override, props: sample(override.props as PropWrites)! }
+          ? {
+              ...override,
+              props: withoutSampleContent(override.props as PropWrites),
+            }
           : override,
       ) as NodeEntry["descendantOverrides"],
+    };
+  }
+
+  /**
+   * Whose `{key}`s a node in the row reads (`catalogRowProps`): the component it stands in the content
+   * of — the repeated item gives its own values and the row field its `{label}` is connected to.
+   */
+  private rowScope(frame: RowFrame, node: NodeEntry): CatalogRowScope {
+    const reader = this.doc.input.reader as never as CatalogReader;
+    const item = this.doc.node(this.rowTemplate?.nodeId ?? "");
+    const definitionOf = (entry: NodeEntry) =>
+      entry.definitionId.startsWith("lib:")
+        ? reader.library.definitions.get(entry.definitionId as never)
+        : undefined;
+    let holder: NodeEntry | undefined;
+    for (
+      let at = reader.ownerOf?.(node.id);
+      at && !holder;
+      at = reader.ownerOf(at)
+    ) {
+      const entry = this.doc.node(at);
+      if (!entry) break;
+      if (definitionOf(entry)?.mode === "composite") holder = entry;
+      if (at === item?.id) break;
+    }
+    const isItem = !!holder && holder.id === item?.id;
+    const bindings: Record<string, AuthoredValue> = {};
+    if (isItem && !frame.fields?.has("label"))
+      bindings.label = `{${frame.label}}`;
+    for (const [key, value] of Object.entries(
+      (holder && definitionOf(holder)?.defaults) ?? {},
+    ))
+      if (!isItem || !isRowContentKey(key))
+        bindings[key] = value as AuthoredValue;
+    for (const [key, write] of Object.entries(
+      isItem ? withoutSampleContent(holder!.props) : (holder?.props ?? {}),
+    ))
+      if (write.kind === "set" && !(isItem && write.value === ""))
+        bindings[key] = write.value;
+    return {
+      item: item ? this.doc.typeOf(item) : "",
+      ...(holder
+        ? { component: { type: this.doc.typeOf(holder), bindings } }
+        : {}),
     };
   }
 

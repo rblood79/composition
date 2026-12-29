@@ -2427,33 +2427,6 @@ export function catalogGroupColumnsCommand(
 
 // ── Phase 4c — references in a row: the target's value · the rows pointing at it ──
 
-/**
- * The row's own fields kept as row fields before a first node goes into the row template: that
- * edit makes the template's content owned copies, which take the item's values for `{label}` ·
- * `{description}` — sample text the data rows then drop. Written as the position's own values,
- * the copies keep reading the row.
- */
-function keepRowFields(
-  stage: CatalogReader,
-  listId: NodeId,
-): CatalogCommand | undefined {
-  const cards = catalogCardFields(stage, nodePosition(stage, listId));
-  const placeholders = (cards?.fields ?? []).filter(
-    (field) => field.target.kind !== "node" && /^\{[^{}]+\}$/.test(field.value),
-  );
-  if (!placeholders.length) return undefined;
-  return (reader) => {
-    const inner = stageOver(reader);
-    const ops: CatalogCommandPlan["ops"][number][] = [];
-    for (const field of placeholders) {
-      const plan = catalogCardFieldCommand(field, field.value)(inner);
-      inner.apply(plan.ops);
-      ops.push(...plan.ops);
-    }
-    return { label: "Row fields", ops };
-  };
-}
-
 /** Insert a Text at the end of a bound list's row template (every data row shows it). */
 function rowTemplateText(
   stage: CatalogReader,
@@ -2504,7 +2477,6 @@ export function catalogReferenceValueCommand(
   const textId = newId("node") as NodeId;
   return {
     command: sequence(plan.label ?? "Show referenced value", [
-      (stage) => keepRowFields(stage, plan.listId),
       (stage) =>
         rowTemplateText(
           stage,
@@ -2562,7 +2534,6 @@ export function catalogReferenceCountCommand(
             aggregates: COUNT,
           },
         }),
-      (stage) => keepRowFields(stage, plan.listId),
       (stage) =>
         rowTemplateText(
           stage,

@@ -39,6 +39,12 @@ import {
 } from "../document/unavailableDates";
 import { CATALOG_UNAVAILABLE_DATA_PROP } from "../runtime/unavailableDates";
 import { catalogAvatarCssSize } from "../document/avatarSizeValue";
+import {
+  catalogRowProps,
+  catalogRowStanding,
+  type CatalogRowScope,
+  withoutSampleContent,
+} from "../document/rowSampleContent";
 import { bindTemplateValue } from "../document/templateBindingValue";
 import {
   boundLabelOrigin,
@@ -1188,25 +1194,6 @@ export function catalogRowSampleCount(
 export { CATALOG_ROW_ITEM_TYPES };
 /** The shortest row a Table density gives (compact: line 24 + padding 4 × 2). */
 const TABLE_MIN_ROW_HEIGHT = 32;
-/**
- * An owned row template's writes without its sample content (2026-10-14): a literal content prop
- * (the ADR-162 allowlist) is what the item showed before the rows; a `{field}` one reads the row.
- * An empty one is no sample — the author cleared the text (a Table row's selection Checkbox):
- * dropping it brought the origin's default back (「Checkbox」 in every row, 2026-11-15).
- */
-function withoutSampleContent(writes: PropWrites): PropWrites {
-  const kept: Record<string, PropWrites[string]> = {};
-  for (const [key, write] of Object.entries(writes)) {
-    const literal =
-      (ROW_TEMPLATE_BINDABLE_PROP_KEYS as readonly string[]).includes(key) &&
-      write.kind === "set" &&
-      typeof write.value === "string" &&
-      write.value !== "" &&
-      !write.value.includes("{");
-    if (!literal) kept[key] = write;
-  }
-  return kept as PropWrites;
-}
 /**
  * Where a row's text goes in an item's children (ADR-310 Phase 1): `label` · `content` = every
  * literal text child takes that field (a Breadcrumb's label · a TabPanel's content); `slots` = a
@@ -4047,6 +4034,41 @@ export function resolveCatalogNode(
    * positions) stands by them, as the position did. Set while a fill's owned nodes resolve.
    */
   let ownedPresence: Props | undefined;
+  /**
+   * The same bindings where that composite is a data row's (an item, or one inside it), with the row:
+   * an owned copy there shows what its position did (`catalogRowProps`). Read only for that row.
+   */
+  let rowContent:
+    | { row: CatalogBoundRow; component: CatalogRowScope["component"] }
+    | undefined;
+  /** An authored node's props in a data row whose item is `itemId` (its own, outside its content). */
+  const rowPropsOf = (
+    node: NodeEntry,
+    row: CatalogBoundRow | undefined,
+    itemId: string | undefined,
+    owned: boolean,
+  ): PropWrites => {
+    const item = row && itemId ? graph.getEntry(itemId) : undefined;
+    const standing =
+      item?.kind === "node"
+        ? catalogRowStanding(
+            graph,
+            (id) => ruleDefinitionOf(id).name,
+            node.id,
+            item.id,
+          )
+        : undefined;
+    // (An owned node a row reaches is the row's; a project template's is where the item holds it.)
+    return item?.kind === "node" &&
+      (standing === "row" || (owned && standing === "outside"))
+      ? catalogRowProps(library, node, siteLanguage, {
+          item: ruleDefinitionOf(item.definitionId).name,
+          ...(rowContent?.row === row
+            ? { component: rowContent!.component }
+            : {}),
+        })
+      : catalogCopyProps(library, node, siteLanguage);
+  };
   /** The template root of a definition that is a Table (its origin's instances); else none. */
   const catalogTableRootOf = (
     definitionId: DefinitionId,
@@ -4538,7 +4560,9 @@ export function resolveCatalogNode(
     const nodeProps = catalogCopyProps(library, node, siteLanguage);
     applyWrites(
       props,
-      ownedRow && sampleOwner ? withoutSampleContent(nodeProps) : nodeProps,
+      ownedRow && sampleOwner
+        ? rowPropsOf(node, ownedRow, sampleOwner, true)
+        : nodeProps,
     );
     if (ownedForkBindings) {
       for (const key of Object.keys(node.props))
@@ -5776,13 +5800,7 @@ export function resolveCatalogNode(
     // one's is.)
     if ("kind" in template) {
       // (An unlocked origin's copy node: its library texts in the site's language.)
-      const templateProps = catalogCopyProps(library, template, siteLanguage);
-      applyWrites(
-        props,
-        row && rowing?.sampleOwner === templateId
-          ? withoutSampleContent(templateProps)
-          : templateProps,
-      );
+      applyWrites(props, rowPropsOf(template, row, rowing?.sampleOwner, false));
     } else applyValues(props, catalogTemplateProps(template, siteLanguage));
     const templateToolbar = scheduleToolbarRoot(definition, parent);
     if (templateToolbar)
@@ -6572,6 +6590,7 @@ export function resolveCatalogNode(
         : undefined;
     let ownedRowItems = 0;
     const outerPresence = ownedPresence;
+    const outerRowContent = rowContent;
     if (change?.kind === "fillSlot" && innerPlace) {
       // An inner owner's slot contents: template positions of the instance (ADR-260 Decision 11).
       // A bound collection's own items (a bound ListBox inside a component) repeat per row as the
@@ -6579,6 +6598,14 @@ export function resolveCatalogNode(
       children.length = 0;
       // (ADR-326 R10 — this composite's bindings decide its owned copies' `presentWith`.)
       ownedPresence = bindings ?? outerPresence;
+      if (row && bindings)
+        rowContent = {
+          row,
+          component: {
+            type: templateTypeName(path[0]!),
+            bindings: bindings as Readonly<Record<string, AuthoredValue>>,
+          },
+        };
       const rowItems = rowSet
         ? change.childIds.filter((childId) =>
             CATALOG_ROW_ITEM_TYPES.has(templateTypeName(childId)),
@@ -6651,10 +6678,19 @@ export function resolveCatalogNode(
         );
       }
       ownedPresence = outerPresence;
+      rowContent = outerRowContent;
     } else if (change?.kind === "fillSlot") {
       children.length = 0;
       // (ADR-326 R10 — this composite's bindings decide its owned copies' `presentWith`.)
       ownedPresence = bindings ?? outerPresence;
+      if (row && bindings)
+        rowContent = {
+          row,
+          component: {
+            type: templateTypeName(path[0]!),
+            bindings: bindings as Readonly<Record<string, AuthoredValue>>,
+          },
+        };
       // A bound collection whose items are its own nodes (placed since 2026-10-14, or added by its
       // "+"): the item marked `repeat` is the row template, repeated per row; the other items are
       // static (ADR-310).
@@ -6765,6 +6801,7 @@ export function resolveCatalogNode(
         );
       }
       ownedPresence = outerPresence;
+      rowContent = outerRowContent;
       // (ADR-310: a bound collection with no item of its own has no row template — binding it adds
       //  one, marked `repeat` (`catalogBindingCommand`); the origin's items are not read as one.)
     }

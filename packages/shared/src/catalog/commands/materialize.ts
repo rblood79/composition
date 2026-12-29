@@ -4,13 +4,19 @@ import type {
   LibraryTemplateId,
 } from "../document/types";
 import { templateLayoutWrites } from "../document/originSpacing";
-import { catalogPartSource } from "../document/originFork";
+import { catalogBaseLibrary, catalogPartSource } from "../document/originFork";
 import {
   CAROUSEL_ROOT_TEMPLATE,
   carouselControlOfTemplate,
 } from "../document/carouselOrigins";
 import { componentTypeSet } from "../../domain/componentTraits";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
+import {
+  CATALOG_ROW_ITEM_TYPES,
+  CATALOG_SECTION_TYPES,
+  GROUP_REPEAT_ITEMS,
+} from "../document/collectionItems";
+import { isRowContentKey } from "../document/rowSampleContent";
 import { ownedChildren } from "../document/graph";
 import {
   mapShowWhenAddress,
@@ -30,6 +36,7 @@ import {
   catalogDefinitionTextLinks,
   catalogLinkedCopyEntry,
   catalogStoredTextLinks,
+  catalogTextLinks,
   catalogUnwrittenTexts,
   catalogCopyProps,
   catalogSiteLanguage,
@@ -59,6 +66,7 @@ import type {
   Scalar,
   TemplateId,
   VisualWrites,
+  WriteValue,
 } from "../document/types";
 import {
   childList,
@@ -361,6 +369,73 @@ function applyPatch(entry: NodeEntry, patch: DescendantPatchFields): NodeEntry {
   return next;
 }
 
+/**
+ * Whether a node is a collection's item (a group's item under its group) or stands in one: its
+ * content may be a data row's.
+ */
+function inCollectionItem(reader: CatalogReader, id: NodeId): boolean {
+  const groups = new Set<string>();
+  for (let at: string | undefined = id; at; at = reader.ownerOf(at)) {
+    const entry = reader.getEntry(at);
+    if (entry?.kind !== "node") return false;
+    const type = definitionTypeName(reader, entry.definitionId);
+    if (
+      CATALOG_ROW_ITEM_TYPES.has(type) ||
+      CATALOG_SECTION_TYPES.has(type) ||
+      groups.has(type)
+    )
+      return true;
+    if (GROUP_REPEAT_ITEMS[type]) groups.add(GROUP_REPEAT_ITEMS[type]);
+  }
+  return false;
+}
+
+/**
+ * The content a library position holds — its `{label}`, a glyph's own `check` — as the links an owned
+ * copy in a collection's item keeps (`textsOf`) beside what it writes: a data row drops what the item
+ * showed before the rows and shows this instead (`catalogRowProps`). An unlocked origin's copy node
+ * links only what it left as the library has it.
+ */
+function rowContentLinks(
+  draft: CommandDraft,
+  templateId: TemplateId,
+  template: TemplateView,
+): CatalogTextLinks | undefined {
+  const { library } = draft.reader;
+  const source = catalogPartSource(library, templateId) as LibraryTemplateId;
+  const origin = catalogBaseLibrary(library).templates.get(source);
+  if (!origin) return undefined;
+  const shown = catalogTemplateProps(
+    origin,
+    catalogSiteLanguage(draft.reader),
+  ) as Readonly<Record<string, unknown>>;
+  let out: Record<string, CatalogTextLink> | undefined;
+  for (const [key, write] of Object.entries(template.props))
+    if (
+      isRowContentKey(key) &&
+      write.kind === "set" &&
+      typeof write.value === "string" &&
+      write.value !== "" &&
+      write.value === shown[key]
+    )
+      (out ??= {})[key] = { template: source, key };
+  return out;
+}
+
+/** An item's own `{field}` content (its label set to `{unit}`), which its copies read too. */
+const rowFieldText = (
+  inItem: boolean,
+  key: string,
+  write: WriteValue<unknown> | undefined,
+): string | undefined =>
+  inItem &&
+  isRowContentKey(key) &&
+  write?.kind === "set" &&
+  typeof write.value === "string" &&
+  write.value.includes("{")
+    ? write.value
+    : undefined;
+
 export interface Materializer {
   /** Owned copy of the template position at `path` (at the owner's instance level). */
   node(path: readonly TemplateId[], fixedId?: NodeId): NodeId;
@@ -398,6 +473,7 @@ export function createMaterializer(
   bindingTexts?: CatalogTextLinks,
 ): Materializer {
   const owner = draft.node(ownerId);
+  const inItem = inCollectionItem(draft.reader, ownerId);
   const consumed = new Set<DescendantOverride>();
   /** Template path (at the owner's instance level) → the owned node now standing there. */
   const placed = new Map<string, NodeId>();
@@ -417,6 +493,17 @@ export function createMaterializer(
   // ADR-261 Decision 4: the copies keep what the instance's component properties show there — the
   // values of the composite position whose template this is (the owner's, or a nested instance's
   // own values under the owner's patch at it).
+  /** A `{description}` the item leaves to its origin's empty default: nothing written — the row's place. */
+  const leftEmpty = (key: string, write: PropWrites[string]): boolean => {
+    const whole =
+      inItem &&
+      instances.length === 1 &&
+      isRowContentKey(key) &&
+      write.kind === "set" &&
+      typeof write.value === "string" &&
+      WHOLE_TEMPLATE_BINDING.exec(write.value)?.[1];
+    return !!whole && bindings?.[whole] === "" && !owner.props[whole];
+  };
   const propertyWrites = (() => {
     const step = instances[instances.length - 1];
     const scope =
@@ -530,6 +617,17 @@ export function createMaterializer(
     // (The library texts the copy shows unwritten: its position's own, and those a `{key}` binding
     //  brings whole.)
     const texts = copiedTexts(template, bindings, bindingTexts);
+    const kept = template.extra?.textsOf;
+    const links = {
+      ...(inItem && kept
+        ? catalogTextLinks(draft.reader.library, {
+            id: templateId,
+            textsOf: kept,
+          })
+        : {}),
+      ...(inItem ? rowContentLinks(draft, templateId, template) : {}),
+      ...texts,
+    };
     placed.set(key(path), id);
     placedByTemplate.set(templateId, id);
     const source = catalogPartSource(
@@ -556,7 +654,12 @@ export function createMaterializer(
               )
             : template.props,
         ),
-        texts && Object.keys(texts),
+        [
+          ...Object.keys(texts ?? {}),
+          ...Object.entries(template.props).flatMap(([key, write]) =>
+            leftEmpty(key, write) ? [key] : [],
+          ),
+        ],
       ),
       visual: template.visual,
       sizing: template.sizing ?? {},
@@ -570,8 +673,8 @@ export function createMaterializer(
       ...(template.presentWith ? { presentWith: template.presentWith } : {}),
       // (사용자 결정 2026-12-07 — its untouched library texts follow the site's language: unwritten,
       //  the copy names their library node.)
-      ...(texts
-        ? { textsOf: catalogStoredTextLinks(draft.reader.library, texts) }
+      ...(Object.keys(links).length
+        ? { textsOf: catalogStoredTextLinks(draft.reader.library, links) }
         : {}),
       // ADR-256 §1-1: a reference to a position of this origin becomes that position's new node.
       ...(template.showWhen
@@ -1168,12 +1271,14 @@ export function instanceBindings(
   for (const [key, write] of Object.entries(libraryDefaultsOf(draft, id) ?? {}))
     defaults[key] = write.kind === "set" ? write.value : undefined;
   const bindings: Record<string, Scalar> = {};
+  const inItem = inCollectionItem(draft.reader, instanceId);
   for (const key of Object.keys(accepts)) {
     const write = instance.props[key];
     const value =
-      write?.kind === "set"
+      rowFieldText(inItem, key, write) ??
+      (write?.kind === "set"
         ? scalarValue(draft, write.value)
-        : scalarValue(draft, defaults[key]);
+        : scalarValue(draft, defaults[key]));
     if (value !== undefined) bindings[key] = value;
   }
   return bindings;
@@ -1258,15 +1363,17 @@ function positionBindings(
   const patch = overrideAt(draft.node(ownerId), address);
   const scalar = (value: unknown) => scalarValue(draft, value);
   const bindings: Record<string, Scalar> = {};
+  const inItem = inCollectionItem(draft.reader, ownerId);
   for (const key of Object.keys(definition?.accepts ?? {})) {
     const patched = descendantPatchOf(patch)?.props?.[key];
     const own = template.props[key];
     const value =
-      patched?.kind === "set"
+      rowFieldText(inItem, key, patched) ??
+      (patched?.kind === "set"
         ? scalar(patched.value)
         : own?.kind === "set"
           ? scalar(own.value)
-          : scalar(definition?.defaults[key]);
+          : scalar(definition?.defaults[key]));
     if (value !== undefined) bindings[key] = value;
   }
   return bindings;
@@ -1579,7 +1686,10 @@ export function detachInto(
   //  brought, then the instance's own for the keys the root takes.)
   const library = draft.reader.library;
   const links: Record<string, CatalogTextLink> = {
-    ...catalogUnwrittenTexts(library, { ...root, props }),
+    // (An item's root also keeps its position's content for the data rows — `rowContentLinks`.)
+    ...(inCollectionItem(draft.reader, id)
+      ? catalogTextLinks(library, root)
+      : catalogUnwrittenTexts(library, { ...root, props })),
   };
   for (const [key, link] of Object.entries(
     catalogUnwrittenTexts(library, instance) ?? {},

@@ -8,6 +8,7 @@ import type {
   PropWrites,
 } from "./types";
 import { catalogBaseLibrary, catalogPartSource } from "./originFork";
+import { WHOLE_TEMPLATE_BINDING } from "./templateBindingValue";
 
 /**
  * The site's language (`ProjectEntry.site.lang`) — none set: the environment's (`navigator.language`,
@@ -102,7 +103,7 @@ export function catalogDefinitionDefaults<
 }
 
 /** A node as the language-following texts read it: its id and the library texts it names. */
-type TextNode = {
+export type CatalogTextNode = {
   readonly id: string;
   readonly textsOf?: LibraryTemplateId | CatalogTextLinks;
 };
@@ -130,13 +131,17 @@ function templateLinks(
  */
 export function catalogTextLinks(
   library: CatalogLibrary,
-  node: TextNode,
+  node: CatalogTextNode,
 ): CatalogTextLinks | undefined {
   if (node.textsOf && typeof node.textsOf === "object") return node.textsOf;
   const source = node.textsOf ?? catalogPartSource(library, node.id);
   if (!node.textsOf && source === node.id) return undefined;
   return templateLinks(library, source);
 }
+
+/** A value that is one `{key}` of the component its position belongs to. */
+export const isTemplateBinding = (value: AuthoredValue): boolean =>
+  typeof value === "string" && WHOLE_TEMPLATE_BINDING.test(value);
 
 /** A library text in `language` (its English `props` value when that language has none). */
 function linkText(
@@ -153,12 +158,15 @@ function linkText(
 
 /**
  * The library texts a node leaves unwritten (`catalogTextLinks`), in `language`: what an unwritten
- * one shows, as the locked origin does. None: `undefined`.
+ * one shows, as the locked origin does. None: `undefined`. (A `{key}` the origin position binds shows
+ * empty, as where its component gives no value — left out with `bindingsEmpty: false`; only a data row
+ * reads it: `catalogRowProps`.)
  */
 export function catalogCopyLibraryTexts(
   library: CatalogLibrary,
-  node: TextNode,
+  node: CatalogTextNode,
   language: string,
+  bindingsEmpty = true,
 ): Readonly<Record<string, AuthoredValue>> | undefined {
   const links = catalogTextLinks(library, node);
   if (!links) return undefined;
@@ -166,7 +174,9 @@ export function catalogCopyLibraryTexts(
   const texts: Record<string, AuthoredValue> = {};
   for (const [key, link] of Object.entries(links)) {
     const text = linkText(library, link, lang);
-    if (text !== undefined) texts[key] = text;
+    if (text === undefined) continue;
+    if (!isTemplateBinding(text)) texts[key] = text;
+    else if (bindingsEmpty) texts[key] = "";
   }
   return texts;
 }
@@ -179,10 +189,11 @@ export function catalogCopyLibraryTexts(
  */
 export function catalogCopyProps(
   library: CatalogLibrary,
-  node: TextNode & { readonly props: PropWrites },
+  node: CatalogTextNode & { readonly props: PropWrites },
   language: string,
+  bindingsEmpty = true,
 ): PropWrites {
-  const texts = catalogCopyLibraryTexts(library, node, language);
+  const texts = catalogCopyLibraryTexts(library, node, language, bindingsEmpty);
   if (!texts) return node.props;
   let props: Record<string, PropWrites[string]> | undefined;
   for (const key of Object.keys(texts)) {
@@ -199,7 +210,7 @@ export function catalogCopyProps(
  */
 export function catalogUnwrittenTexts(
   library: CatalogLibrary,
-  node: TextNode & { readonly props: PropWrites },
+  node: CatalogTextNode & { readonly props: PropWrites },
 ): CatalogTextLinks | undefined {
   const links = catalogTextLinks(library, node);
   if (!links) return undefined;
@@ -262,10 +273,11 @@ export function catalogCopiedEntry<E>(
   reader: Pick<CatalogReader, "library" | "projectId" | "getEntry">,
   entry: E,
   language: string = catalogSiteLanguage(reader),
+  bindingsEmpty = true,
 ): E {
   const node = entry as { kind?: string; id: string; props: PropWrites };
   if (node?.kind !== "node") return entry;
-  const props = catalogCopyProps(reader.library, node, language);
+  const props = catalogCopyProps(reader.library, node, language, bindingsEmpty);
   return props === node.props ? entry : ({ ...node, props } as E);
 }
 
@@ -278,7 +290,7 @@ export function catalogShownTextsReader<
   R extends Pick<CatalogReader, "library" | "projectId" | "getEntry">,
 >(reader: R, language: string = catalogSiteLanguage(reader)): R {
   const getEntry = (id: string) =>
-    catalogCopiedEntry(reader, reader.getEntry(id), language);
+    catalogCopiedEntry(reader, reader.getEntry(id), language, false);
   return new Proxy(reader, {
     get(target, property) {
       if (property === "getEntry") return getEntry;
