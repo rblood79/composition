@@ -382,3 +382,65 @@ describe("typography on a component whose rule draws its words", () => {
     );
   });
 });
+
+/**
+ * 2026-12-29 — a rule that states a size and no weight (`inheritsFont: "weight"`): the DOM inherits the
+ * page's, the Canvas drew and measured the words at a fixed 400.
+ */
+describe("a weight the rule does not state is the nearest ancestor's", () => {
+  const BODY = "project:node:home-body" as NodeId;
+  const weights = (h: ReturnType<typeof open>, type: string) => [
+    ...new Set(h.words(type).map((text) => text.fontWeight ?? 400)),
+  ];
+
+  it.each([
+    ["ProgressBar", "ProgressBarValue"],
+    ["Meter", "MeterValue"],
+    ["Slider", "SliderOutput"],
+    ["StatusLight", "StatusLight"],
+  ])("%s: the page's, then its own, and back", (type, part) => {
+    const h = open();
+    const id = h.place(type)!;
+    expect(weights(h, part)).toEqual([400]);
+    h.style(BODY, { fontWeight: "700" });
+    expect(weights(h, part)).toEqual([700]);
+    h.style(id, { fontWeight: "300" });
+    expect(weights(h, part)).toEqual([300]);
+    h.workspace.undo();
+    expect(weights(h, part)).toEqual([700]);
+    h.workspace.undo();
+    expect(weights(h, part)).toEqual([400]);
+  });
+
+  it("a calendar's days take it; its weekday row keeps its own", () => {
+    const h = open();
+    h.place("Calendar");
+    expect(weights(h, "CalendarGrid").sort()).toEqual([400, 700]);
+    h.style(BODY, { fontWeight: "800" });
+    expect(weights(h, "CalendarGrid").sort()).toEqual([700, 800]);
+  });
+
+  it("a frame between them is nearer than the page", () => {
+    const h = open();
+    const frame = h.place("frame")!;
+    const light = h.place("StatusLight")!;
+    h.workspace.execute(
+      moveNodes({
+        ids: [light],
+        parent: { kind: "node", id: frame },
+        newId: h.workspace.newId,
+      }),
+    );
+    h.style(BODY, { fontWeight: "700" });
+    h.style(frame, { fontWeight: "500" });
+    expect(weights(h, "StatusLight")).toEqual([500]);
+  });
+
+  it("a picker's days are not on the page: they keep the document's", () => {
+    const h = open();
+    const id = h.place("DatePicker", { isOpen: true })!;
+    h.style(BODY, { fontWeight: "800" });
+    expect(weights(h, "CalendarGrid").sort()).toEqual([400, 700]);
+    expect(id).toBeDefined();
+  });
+});

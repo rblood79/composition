@@ -18,7 +18,7 @@ const source = readFileSync(
 
 describe("renderText — hit · miss 경로의 clip 대칭", () => {
   it("retained hit 분기는 clip 을 거는 drawParagraphBox 를 부른다", () => {
-    const start = source.indexOf("if (retained) {");
+    const start = source.indexOf("if (retained && !retainedAs?.split) {");
     const branch = source.slice(start, source.indexOf("return {", start));
     expect(start).toBeGreaterThan(-1);
     expect(branch).toContain("drawParagraphBox(");

@@ -36,6 +36,7 @@ import {
 import { RULE_TYPE_PROP_CONTRACTS } from "./itemLinks";
 import { activeComponentRulesTable } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
+import { ruleInheritsFontWeight } from "../rule/inheritedFont";
 import { paintAt } from "../rule/rulePaintTree";
 import type { InspectorFieldKind } from "../types";
 import type {
@@ -595,7 +596,12 @@ export function ruleTypeDefinition(
     rule.defaultVariant !== undefined
       ? rule.variants[rule.defaultVariant]
       : undefined;
-  if (typeof defaultVariant?.textWeight === "number")
+  // (…not one the words inherit: the sheet writes no weight, the root derives the parent's —
+  //  `compositionRoot.ts` `inheritedFontOf`)
+  if (
+    typeof defaultVariant?.textWeight === "number" &&
+    !ruleInheritsFontWeight(rule)
+  )
     visual.fontWeight = defaultVariant.textWeight;
   // (the variant's own family — Code · Kbd's code font: the record carries it as it carries the weight, so the
   //  Canvas measures, loads and draws the face the DOM draws, and no inherited family stands over it)

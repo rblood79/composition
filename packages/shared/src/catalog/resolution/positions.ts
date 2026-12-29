@@ -190,7 +190,7 @@ function positionOverride(
 }
 
 /** `presentWith` keys a Table answers from its own columns and props, not from an origin prop. */
-const TABLE_PRESENT_WITH: ReadonlySet<string> = new Set([
+export const TABLE_PRESENT_WITH: ReadonlySet<string> = new Set([
   "filterColumn",
   "column-menu",
   "row-menu",

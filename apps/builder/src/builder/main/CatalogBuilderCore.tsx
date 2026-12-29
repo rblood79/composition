@@ -115,6 +115,7 @@ import {
 } from "../catalogRuntime/operationNotice";
 import { useToastStore } from "../stores/toast";
 import { CatalogCanvas } from "../workspace/canvas/catalog/CatalogCanvas";
+import { watchTextFaces } from "../workspace/canvas/skia/nodeRendererTextFonts";
 import { CatalogCompareLayout } from "../workspace/canvas/catalog/CatalogPreviewFrame";
 import {
   readRememberedBreakpoint,
@@ -602,6 +603,10 @@ export function CatalogBuilderCore() {
       stops.forEach((stop) => stop());
     };
   }, [workspace]);
+
+  // A face the browser loads late (a weight used for the first time): the texts drawn with a
+  // fallback font's measures meanwhile are drawn again — those alone, no new root.
+  useEffect(() => (workspace ? watchTextFaces() : undefined), [workspace]);
 
   // A custom font uploaded or removed mid-session reaches the Canvas at once.
   useEffect(() => {

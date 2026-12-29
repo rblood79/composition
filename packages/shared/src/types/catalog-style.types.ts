@@ -680,9 +680,11 @@ export interface ComponentRule {
    * (CSS inheritance). The generated sheet's base block writes no font size · line height and the
    * Canvas reads the inherited font (`domFont`). `"font"` = size, weight and line height (RAC's bare
    * `span`); `"size"` = size and line height — the weight stays the rule's (a Heading's 600) and the
-   * size is the browser's h rule scale of the parent's (`headingFont.ts`).
+   * size is the browser's h rule scale of the parent's (`headingFont.ts`); `"weight"` = the weight
+   * alone — a rule with its own size whose sheet writes no `font-weight` (a ProgressBar's value, a
+   * StatusLight, a calendar's days). Read through `rule/inheritedFont.ts`.
    */
-  inheritsFont?: "font" | "size";
+  inheritsFont?: "font" | "size" | "weight";
   variants: Record<string, ComponentRuleVariant>;
   sizes: Record<string, ComponentRuleSize>;
   /** Locale별 텍스트 기본값. 저작·Library·Theme의 명시 값이 우선한다. 키는 BCP 47 언어다. */

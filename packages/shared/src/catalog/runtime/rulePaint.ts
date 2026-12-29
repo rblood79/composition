@@ -1,6 +1,7 @@
 import { catalogBorderSideWidths } from "./authoredStyle";
 import { installedFocusRingCss } from "./themeMaps";
 import { evaluateConditionTree } from "../rule/conditionTree";
+import { ruleInheritsFontWeight } from "../rule/inheritedFont";
 import {
   cssVarToTokenRef,
   resolveBorderWidthPx,
@@ -242,9 +243,10 @@ export function catalogRulePaint(
   // (2026-11-14) A Nav's current Link (`navRoute.ts` — the Link rule's `isCurrent` weight) over the rule's
   //   variant weight (standalone 500), as the sheet's `[data-current]` beats `[data-standalone]`; an authored
   //   weight still wins (the layers below).
+  // The same for a weight the words inherit (`inheritsFont` — the DOM's own is its parent's).
   if (
-    node.derivedProps?._navCurrent === true &&
-    typeof node.derivedProps.fontWeight === "number"
+    (node.derivedProps?._navCurrent === true || ruleInheritsFontWeight(rule)) &&
+    typeof node.derivedProps?.fontWeight === "number"
   )
     style.fontWeight = node.derivedProps.fontWeight;
   // Popover 항목 모서리도 CSS와 같은 size 상태 트리에서 읽는다.

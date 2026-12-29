@@ -338,9 +338,10 @@ describe("ADR-321 G3 — Stepper · StepPanel (결정 2)", () => {
     );
     expect(t.stepKeys()).toEqual(["step-3", "step-1", "step-2"]);
     // The current step is still step-1 (its key) — its panel is the one drawn.
-    expect(t.shown()).toBe("step-1 (step-2) (step-3)");
+    // (The panels follow the Steps' order.)
+    expect(t.shown()).toBe("(step-3) step-1 (step-2)");
     t.write(t.list().id, { defaultSelectedKey: "step-3" });
-    expect(t.shown()).toBe("(step-1) (step-2) step-3");
+    expect(t.shown()).toBe("step-3 (step-1) (step-2)");
     t.workspace.undo();
     t.workspace.undo();
     expect(t.stepKeys()).toEqual(["step-1", "step-2", "step-3"]);

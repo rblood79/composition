@@ -2097,9 +2097,11 @@ export class CatalogGraph {
       // ADR-310: only a repeating collection's item or section repeats, and never one fixed to a row
       // (`key`).
       if (entry.repeat) {
+        // (Read in the step being checked: a component made of the item is new in it.)
+        const staged = { library, getEntry: get } as never;
         let type = "";
         try {
-          type = definitionTypeName(this as never, entry.definitionId);
+          type = definitionTypeName(staged, entry.definitionId);
         } catch {
           type = "";
         }
@@ -2112,7 +2114,7 @@ export class CatalogGraph {
             ownerOf,
             (definitionId) => {
               try {
-                return definitionTypeName(this as never, definitionId);
+                return definitionTypeName(staged, definitionId);
               } catch {
                 return "";
               }

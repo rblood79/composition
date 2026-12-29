@@ -191,19 +191,6 @@
     height: 100%;
   }
 
-  .react-aria-Breadcrumbs .breadcrumb-link {
-    font-size: inherit;
-    line-height: var(--catalog-token-text-sm--line-height);
-    font-family: inherit;
-    position: relative;
-    color: var(--fg-muted);
-    text-decoration: none;
-    border-radius: var(--catalog-token-radius-sm);
-    outline: none;
-    cursor: pointer;
-    transition: color 150ms;
-  }
-
   .react-aria-Breadcrumbs .react-aria-Breadcrumb > .react-aria-Link {
     font-size: inherit;
     line-height: var(--catalog-token-text-sm--line-height);
@@ -217,10 +204,29 @@
     transition: color 150ms;
   }
 
+  .react-aria-Breadcrumbs .breadcrumb-link {
+    font-size: inherit;
+    line-height: var(--catalog-token-text-sm--line-height);
+    font-family: inherit;
+    position: relative;
+    color: var(--fg-muted);
+    text-decoration: none;
+    border-radius: var(--catalog-token-radius-sm);
+    outline: none;
+    cursor: pointer;
+    transition: color 150ms;
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+  }
+
   .react-aria-Breadcrumbs .breadcrumb-current {
     font-size: inherit;
     line-height: var(--catalog-token-text-sm--line-height);
     font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
     color: var(--fg);
     font-weight: 700;
   }

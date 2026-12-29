@@ -111,13 +111,16 @@ import { resolveLeadingSlot, resolveTreeIndent } from "./buildCatalogShapes";
 import { measureSpecTextWidth } from "./utils/measureText";
 
 /**
- * A calendar's day as the Calendar rule draws it (`rule/calendarDom.ts`): every day's number at the
- * cell's own weight — today's too (S2 Calendar gives today a dot, no weight) — and today's dot from
+ * A calendar's day as the Calendar rule draws it (`rule/calendarDom.ts`): every day's number at one
+ * weight — today's too (S2 Calendar gives today a dot, no weight), the page's as the rule states none
+ * (`inheritsFont: "weight"` — the style's) — and today's dot from
  * `.react-aria-CalendarCell[data-today]::after`: 6px across, 2px above the cell's bottom. The
  * Canvas drew today's number bold and its dot a pixel low — 2026-12-24.
  */
-const CALENDAR_DAY_WEIGHT = 400;
 const CALENDAR_TODAY_DOT = { radius: 3, bottom: 2 } as const;
+/** The weight of words whose rule states none (`inheritsFont`): the parent's, given in the style. */
+const inheritedWeight = (style: Record<string, unknown> | undefined): number =>
+  Number(style?.fontWeight) || 400;
 
 /**
  * skiaPrimitive draw module 1개의 시그니처 — props/size/visual/resolved paint에서 Shape[] 생성.
@@ -1898,6 +1901,7 @@ const calendarGrid: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   const fontSize = resolveSpecFontSize(size.fontSize as string | number, 14);
   const calendarWidth = cellSize * 7 + gap * 6 + paddingX * 2;
   const ff = (style?.fontFamily as string) || fontFamily.sans;
+  const dayWeight = inheritedWeight(style);
 
   const textColor = paint.color ?? ("{color.neutral}" as TokenRef);
   // The border is the rule's (or the document's) — none by default: the RAC starter's and S2's
@@ -2041,7 +2045,7 @@ const calendarGrid: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       text: String(day),
       fontSize,
       fontFamily: ff,
-      fontWeight: CALENDAR_DAY_WEIGHT,
+      fontWeight: dayWeight,
       fill: textColor,
       align: "center" as const,
       baseline: "middle" as const,
@@ -2122,7 +2126,12 @@ function calendarGridModel(value: unknown):
   }
 }
 
-const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
+const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
+  props,
+  size,
+  paint,
+  style,
+}) => {
   const iconSize = resolveSpecIconSize(size.iconSize) ?? 26;
   // A column's share of the laid-out grid less the td padding (the calendar has no size — 2026-10-13:
   // its month follows its width — `catalogCalendarCellSize`, the DOM's `100cqw / 7 - 4px`); 30 at
@@ -2142,6 +2151,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
   const ff =
     ((props.style as Record<string, unknown> | undefined)
       ?.fontFamily as string) || fontFamily.sans;
+  const dayWeight = inheritedWeight(style);
 
   const textColor = paint.color ?? ("{color.neutral}" as TokenRef);
 
@@ -2291,7 +2301,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
           text: day,
           fontSize,
           fontFamily: ff,
-          fontWeight: CALENDAR_DAY_WEIGHT,
+          fontWeight: dayWeight,
           fill: dayFill,
           align: "center" as const,
           baseline: "middle" as const,
@@ -2386,7 +2396,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
       text: String(day),
       fontSize,
       fontFamily: ff,
-      fontWeight: CALENDAR_DAY_WEIGHT,
+      fontWeight: dayWeight,
       fill: textColor,
       align: "center" as const,
       baseline: "middle" as const,
@@ -3386,7 +3396,8 @@ const chartScene: SkiaPrimitiveDrawFn = ({
       y: mark.y,
       text: mark.text,
       fontSize: markFontSize,
-      ...(mark.weight ? { fontWeight: mark.weight } : {}),
+      // (A mark of no weight is the svg's — the page's, as the DOM's `<text>` inherits it.)
+      fontWeight: mark.weight ?? inheritedWeight(style),
       fontFamily: (style?.fontFamily as string) || fontFamily.sans,
       // 값 레이블·범례는 본문 전경색, tick/empty 는 축 보조색 (DOM ROLE_FILL 동형).
       fill:

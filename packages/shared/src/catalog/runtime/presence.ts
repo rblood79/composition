@@ -5,6 +5,7 @@ import {
 } from "../document/derivedVariantProps";
 import { today } from "@internationalized/date";
 import { carouselControlOfTemplate } from "../document/carouselOrigins";
+import { CRUMB_CONTENT } from "../rule/breadcrumbsDom";
 import { CARD_M_IMAGE_MARGINS } from "../rule/card";
 import {
   scheduleGanttOf,
@@ -2888,15 +2889,49 @@ export function catalogTreeItemLayout(
 }
 
 /**
- * Parts a record's DOM owner composes before its children: a TreeItem row's chevron button when
+ * The box a crumb's content stands in — the DOM's `.breadcrumb-link` · `.breadcrumb-current`
+ * (`delegated.breadcrumbs.ts`, `rule/breadcrumbsDom.ts` `CRUMB_CONTENT`): one centred row, the
+ * crumb's own gap apart, before the separator wherever that is in the list. A crumb holding an
+ * authored Link has none (its children are the crumb's own).
+ */
+function crumbContentPart(
+  crumb: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogComposedPart | undefined {
+  const content = childrenOf(crumb, get).filter(
+    (child) => child.props.slot !== "separator",
+  );
+  if (!content.length || content.some((child) => typeOf(child) === "Link"))
+    return undefined;
+  const { gap = 0 } = catalogBoxModel(crumb);
+  const between = typeof gap === "number" ? `${gap}px` : gap;
+  return {
+    id: `${crumb.id}::part:content`,
+    wraps: content.map((child) => child.id),
+    style: {
+      display: "flex",
+      alignItems: CRUMB_CONTENT["align-items"],
+      rowGap: between,
+      columnGap: between,
+    },
+  };
+}
+
+/**
+ * Parts a record's DOM owner composes: a TreeItem row's chevron button before its children, when
  * the item has no `TreeItemContent` (ADR-256 Phase 5h — the content holds its own chevron button,
- * or none) to hold it.
+ * or none) to hold it; a crumb's content box around its label and what the author adds.
  */
 export function catalogComposedParts(
   node: CatalogConsumerNode,
   get: CatalogRecordLookup,
   typeOf: CatalogTypeOf,
 ): readonly CatalogComposedPart[] {
+  if (typeOf(node) === "Breadcrumb") {
+    const content = crumbContentPart(node, get, typeOf);
+    return content ? [content] : [];
+  }
   if (catalogTreeItemContent(node, get, typeOf)) return [];
   const level = catalogTreeLevel(node, get, typeOf);
   if (level === undefined) return [];

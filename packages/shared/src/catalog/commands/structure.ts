@@ -70,6 +70,7 @@ import {
   catalogKeyHostOf,
   catalogSameKeyHost,
   withFreshItemKeys,
+  catalogItemListOf,
   catalogPairedTabPanels,
   catalogPanelHostOf,
   catalogPanelOwnerOf,
@@ -213,6 +214,23 @@ function filledListPlace(
 ): { parent: NodeParent; index?: number } {
   const root = originRootPosition(draft, place.parent);
   return root && childList(draft, root) ? { parent: root } : place;
+}
+
+/** Items put on their collection go into the part that holds them (`catalogItemListOf`). */
+function listForItems(
+  draft: CommandDraft,
+  parent: NodeParent,
+  definitionIds: readonly DefinitionId[],
+): NodeParent {
+  if (parent.kind === "page") return parent;
+  const types = definitionIds.map((id) => {
+    try {
+      return definitionTypeName(draft.reader, id);
+    } catch {
+      return "";
+    }
+  });
+  return catalogItemListOf(draft, parent, types);
 }
 
 function placeAt(
@@ -987,11 +1005,22 @@ function emptyStateCollectionOf(
  * where they are writes nothing (an empty plan).
  */
 export const moveNodes =
-  (input: MoveNodesInput): CatalogCommand =>
+  (asked: MoveNodesInput): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
-    const picked = topLevel(reader, input.ids);
-    const roots = input.asWritten ? picked : inDocumentOrder(reader, picked);
+    const picked = topLevel(reader, asked.ids);
+    const roots = asked.asWritten ? picked : inDocumentOrder(reader, picked);
+    const input: MoveNodesInput =
+      asked.asWritten || asked.index !== undefined
+        ? asked
+        : {
+            ...asked,
+            parent: listForItems(
+              draft,
+              asked.parent,
+              roots.map((id) => draft.node(id).definitionId),
+            ),
+          };
     const place = input.asWritten ? input : filledListPlace(draft, input);
     const before = childList(draft, place.parent);
     const parentNode =
@@ -1074,8 +1103,53 @@ export const moveNodes =
           ),
     );
     const plan = { label, ops: draft.ops(), selectAfter: picked };
-    return input.asWritten ? plan : withItemsMoved(reader, plan, roots, input);
+    return input.asWritten
+      ? plan
+      : withPanelsInOrder(
+          reader,
+          withItemsMoved(reader, plan, roots, input),
+          input.parent,
+        );
   };
+
+/**
+ * A list's panels follow the order of its items (a TabPanel its Tab's · a StepPanel its Step's): an
+ * item moved in its list, or several put in one place, takes its panel along — in the places the
+ * panels already have beside what else their parent holds.
+ */
+function withPanelsInOrder(
+  reader: CatalogReader,
+  plan: CatalogCommandPlan,
+  parent: NodeParent,
+): CatalogCommandPlan {
+  if (!catalogPanelHostOf(new CommandDraft(reader), parent)) return plan;
+  const stage = stageOver(reader);
+  stage.apply(plan.ops);
+  const draft = new CommandDraft(stage);
+  const groups = new Map<string, { parent: NodeParent; ids: NodeId[] }>();
+  for (const item of childList(draft, parent) ?? [])
+    for (const panel of catalogPairedTabPanels(draft, {
+      kind: "node",
+      id: item,
+    })) {
+      if (panel.kind !== "node") continue;
+      const place = locate(draft, panel.id).parent;
+      const key = JSON.stringify(place);
+      const group = groups.get(key) ?? { parent: place, ids: [] };
+      group.ids.push(panel.id);
+      groups.set(key, group);
+    }
+  for (const { parent: host, ids } of groups.values()) {
+    const list = childList(draft, host) ?? [];
+    const moving = new Set<NodeId>(ids);
+    let next = 0;
+    const ordered = list.map((id) => (moving.has(id) ? ids[next++]! : id));
+    if (ordered.some((id, index) => id !== list[index]))
+      setChildList(draft, host, ordered);
+  }
+  const ops = draft.ops();
+  return ops.length ? { ...plan, ops: [...plan.ops, ...ops] } : plan;
+}
 
 /**
  * Items moved into another collection: a new key where it has theirs already (`withFreshItemKeys`),
@@ -1926,9 +2000,19 @@ export const pasteNodes =
     }
     const into = new CommandDraft(reader);
     const released: NodeId[] = [];
+    const parent =
+      input.index === undefined
+        ? listForItems(
+            into,
+            input.parent,
+            rootIds.map(
+              (id) => entries.find((entry) => entry.id === id)!.definitionId,
+            ),
+          )
+        : input.parent;
     entries = catalogCopiesAsStaticItems(
       into,
-      input.parent,
+      parent,
       entries,
       rootIds,
       released,
@@ -1938,7 +2022,7 @@ export const pasteNodes =
       input.placement,
     );
     const plan = insertNodes({
-      parent: input.parent,
+      parent,
       index: input.index,
       entries,
       rootIds,

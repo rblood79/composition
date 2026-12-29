@@ -13,11 +13,10 @@ import {
 } from "../layout/engines/cssResolver";
 import {
   cssNormalBreakProcess,
-  paragraphRangeWidth,
-  tellNormalLines,
   computeKeepAllWidth,
-  breakBeforeSplitWord,
   hintedLinesFit,
+  layoutToldLines,
+  tellParagraphLines,
   preprocessBreakWordText,
 } from "../utils/textWrapUtils";
 import { USE_CANVAS2D_MEASURE } from "../wasm-bindings/featureFlags";
@@ -43,12 +42,16 @@ import { acquirePooledPaint, releasePooledPaint } from "./paints";
 import { drawSkeletonLines } from "./skeletonLines";
 import { buildPath } from "./buildPath";
 import { skiaFontManager } from "./fontManager";
+import { noteTextFaces } from "./nodeRendererTextFonts";
 import { observe } from "../../../utils/perfMarks";
 import { getCacheMetrics } from "./cacheMetrics";
 import { renderCounters, renderScope } from "./renderCounters";
-import { drainPendingWasmDisposals } from "./deferredDisposal";
+import {
+  drainPendingWasmDisposals,
+  scheduleWasmDisposal,
+} from "./deferredDisposal";
 import type { SkiaNodeData, SkiaTextRun } from "./nodeRendererTypes";
-import { alignTextRuns } from "../utils/textRunAlign";
+import { alignTextRuns, sliceTextRuns } from "../utils/textRunAlign";
 import { addChipPlaceholder, chipParagraphIndices } from "./inlineEdge";
 import {
   getTextParagraphCacheKey,
@@ -225,6 +228,38 @@ function paragraphOverflows(
   );
 }
 
+/**
+ * What a paragraph was built from: its characters, the runs over them and the runs' places in the
+ * paragraph's own text (a chip run is one placeholder — `chipParagraphIndices`).
+ */
+interface PaintedText {
+  readonly text: string;
+  readonly runs: readonly SkiaTextRun[] | undefined;
+  readonly toParagraph: ((index: number) => number) | undefined;
+}
+const paintedTextOf = (
+  text: string,
+  runs: readonly SkiaTextRun[] | undefined,
+): PaintedText => {
+  const indices = runs?.some((run) => run.chip)
+    ? chipParagraphIndices(text, runs)
+    : undefined;
+  return {
+    text,
+    runs,
+    toParagraph: indices ? (index) => indices[index]! : undefined,
+  };
+};
+/**
+ * Of a retained paragraph that is not simply its node's text: `painted` — its lines were told, so
+ * its runs are over the told text; `split` — some of its lines run out of the box and start at its
+ * start edge, so it is drawn in blocks (made again for each record: a paragraph has one alignment).
+ */
+const retainedPaint = new WeakMap<
+  Paragraph,
+  { readonly painted: PaintedText; readonly split: boolean }
+>();
+
 /** Whether an ellipsized line kept none of its text (SkParagraph: "…" and the first character do not fit). */
 function ellipsisDroppedAll(paragraph: Paragraph): boolean {
   const line = paragraph.getLineMetrics()[0];
@@ -273,13 +308,6 @@ export function renderText(
       : processedText;
   const alignedRuns = richRuns
     ? alignTextRuns(node.text.content, richRuns, richText)
-    : undefined;
-  // A run index in the paragraph's text — a chip run's edges and joiners (`addChipRun`) take places.
-  const chipIndices = alignedRuns?.some((run) => run.chip)
-    ? chipParagraphIndices(richText, alignedRuns)
-    : undefined;
-  const toParagraph = chipIndices
-    ? (index: number) => chipIndices[index]!
     : undefined;
   // A chip run's text on its own (its width is the placeholder's · drawn at it — `addChipPlaceholder`):
   //   the main paragraph's text style with the run's weight · size · color. Laid out; the caller deletes.
@@ -563,18 +591,19 @@ export function renderText(
     paragraph: Paragraph,
     drawX: number,
     drawY: number,
+    painted: PaintedText,
   ): void => {
     const text = node.text!;
-    if (alignedRuns) {
+    if (painted.runs) {
       drawRunDecorations(
         ck,
         canvas,
         paragraph,
         text,
-        alignedRuns,
+        painted.runs,
         drawX,
         drawY,
-        toParagraph,
+        painted.toParagraph,
       );
       return;
     }
@@ -627,6 +656,7 @@ export function renderText(
     paragraph: Paragraph,
     drawX: number,
     drawY: number,
+    painted: PaintedText,
   ): void => {
     const shouldClip = node.text?.clipText === true && !isEllipsis;
     // A rotated label (Chart category X axis — D2b) turns the whole draw (shadows, glyphs, decorations) about
@@ -682,14 +712,14 @@ export function renderText(
       if (rotate) canvas.restore();
       return;
     }
-    if (toParagraph && alignedRuns)
+    if (painted.toParagraph && painted.runs)
       drawRunChips(
         ck,
         canvas,
         paragraph,
         node.text!,
-        alignedRuns,
-        (run) => chipTextParagraph(run, richText.slice(run.start, run.end)),
+        painted.runs,
+        (run) => chipTextParagraph(run, painted.text.slice(run.start, run.end)),
         glyphX,
         drawY,
       );
@@ -697,7 +727,7 @@ export function renderText(
     drawTextWithPresentationColor(paragraph, glyphX, drawY);
     // Decorations from the same origin: SkParagraph's line `left` already holds the leading half
     //   of the spacing, so the line spans the CSS advance (live Compare Mode 2026-11-02).
-    drawCssDecorations(paragraph, glyphX, drawY);
+    drawCssDecorations(paragraph, glyphX, drawY, painted);
     if (cutsEllipsis) canvas.restore();
     if (shouldClip) canvas.restore();
     if (rotate) canvas.restore();
@@ -709,11 +739,18 @@ export function renderText(
   // 교체되므로 (StoreRenderBridge.registerBuiltNode — 이동은 교체하지 않는다),
   // 팬/드래그 중에도 hit 이 유지된다.
   const retained = resolveRetainedParagraph(node, key, fontMgr);
-  if (retained) {
+  const retainedAs = retained && retainedPaint.get(retained.paragraph);
+  if (retained && !retainedAs?.split) {
+    noteTextFaces(retained.paragraph, node.text);
     if (PARAGRAPH_METRICS_DEV) getCacheMetrics("paragraph").recordHit();
     const drawY = computeDrawY(retained.paragraph);
     const drawX = node.text.paddingLeft + textIndent + retained.alignOffset;
-    drawParagraphBox(retained.paragraph, drawX, drawY);
+    drawParagraphBox(
+      retained.paragraph,
+      drawX,
+      drawY,
+      retainedAs?.painted ?? paintedTextOf(richText, alignedRuns),
+    );
     return {
       drawX,
       drawY,
@@ -826,6 +863,8 @@ export function renderText(
     });
 
     let renderableText = alignedRuns ? richText : processedText;
+    /** The runs over `renderableText`. */
+    let renderableRuns = alignedRuns;
     let effectiveLayoutWidth = isEllipsis ? node.text.maxWidth : layoutMaxWidth;
     /** The line breaks are Canvas 2D's (`measureWithCanvas2D` — ADR-051). */
     let hinted = false;
@@ -1016,67 +1055,77 @@ export function renderText(
       }
       if (at < text.length) addPart(text.slice(at));
     };
-    pushRun(builder, node.text.fontSize);
-    if (alignedRuns) {
-      addRuns(builder, renderableText, alignedRuns);
-    } else if (synthSmallCaps) {
-      // 소문자 run 만 축소 TextStyle 로 — 공백 · 숫자 · 한글 · 대문자는 본문 크기 (Chrome 합성과 같다).
-      for (const run of splitSmallCapsRuns(renderableText, fontVariantStr)) {
-        if (run.small) {
-          pushRun(builder, node.text.fontSize * SMALL_CAPS_SCALE);
-          builder.addText(run.text);
-          builder.pop();
-        } else {
-          builder.addText(run.text);
+    /** `text` (the node's, or some of its lines) as the paragraph's content. */
+    const addContent = (
+      target: typeof builder,
+      text: string,
+      runs: readonly SkiaTextRun[] | undefined,
+    ): void => {
+      pushRun(target, node.text!.fontSize);
+      if (runs) addRuns(target, text, runs);
+      else if (synthSmallCaps) {
+        // 소문자 run 만 축소 TextStyle 로 — 공백 · 숫자 · 한글 · 대문자는 본문 크기 (Chrome 합성과 같다).
+        for (const run of splitSmallCapsRuns(text, fontVariantStr)) {
+          if (run.small) {
+            pushRun(target, node.text!.fontSize * SMALL_CAPS_SCALE);
+            target.addText(run.text);
+            target.pop();
+          } else {
+            target.addText(run.text);
+          }
         }
-      }
-    } else {
-      builder.addText(renderableText);
-    }
+      } else target.addText(text);
+    };
+    const contentParagraph = (
+      style: typeof paraStyle,
+      text: string,
+      runs: readonly SkiaTextRun[] | undefined,
+    ): Paragraph => {
+      const own = scope.track(
+        ck.ParagraphBuilder.MakeFromFontCollection(
+          style,
+          skiaFontManager.getFontCollection(),
+        ),
+      );
+      addContent(own, text, runs);
+      return own.build();
+    };
+    addContent(builder, renderableText, alignedRuns);
     let paragraph = observe("render.text.paragraph.build", () =>
       builder.build(),
     );
     observe("render.text.paragraph.layout", () =>
       paragraph.layout(effectiveLayoutWidth),
     );
-    // ADR-299 runs that break inside words: CSS starts a word it has to break on a line of its own
-    // (`breakBeforeSplitWord` — the paragraph broke it where it stood: a TokenField's value was 5
-    // lines for the Preview's 7, 2026-12-24). Asked of the paragraph's own lines at the width the
-    // layout measures at, until no word is left so split; a space becomes the break, so the runs'
-    // ranges · the chips' places stand.
+    // ADR-299 runs: the paragraph breaks its own lines, and where they are not CSS's they are told
+    // (`tellParagraphLines` — a URL is one word, a word wider than the box is let out alone or fills
+    // its lines; the layout measure asks the same). The runs go with their characters.
+    let runsLaidOut = false;
     if (
       alignedRuns &&
       !isEllipsis &&
-      layoutMaxWidth < 100000 &&
-      wordBreak === "normal" &&
-      (overflowWrap === "break-word" || overflowWrap === "anywhere")
+      layoutMaxWidth < UNWRAPPED_WIDTH &&
+      wordBreak === "normal"
     ) {
-      const fromParagraph = (index: number): number => {
-        if (!chipIndices) return index;
-        let at = 0;
-        while (at < renderableText.length && chipIndices[at]! < index) at++;
-        return at;
-      };
-      for (;;) {
-        paragraph.layout(layoutMaxWidth + CATALOG_LINE_FIT_SLACK);
-        const next = breakBeforeSplitWord(
-          renderableText,
-          paragraph
-            .getLineMetrics()
-            .map((line) => fromParagraph(line.startIndex)),
-        );
-        if (next === renderableText) break;
-        renderableText = next;
-        const again = scope.track(
-          ck.ParagraphBuilder.MakeFromFontCollection(
-            paraStyle,
-            skiaFontManager.getFontCollection(),
-          ),
-        );
-        pushRun(again, node.text.fontSize);
-        addRuns(again, renderableText, alignedRuns);
+      const { toParagraph } = paintedTextOf(renderableText, alignedRuns);
+      const fit = layoutMaxWidth + CATALOG_LINE_FIT_SLACK;
+      const told = tellParagraphLines(ck, paragraph, renderableText, fit, {
+        breaksWords:
+          overflowWrap === "break-word" || overflowWrap === "anywhere",
+        ...(toParagraph
+          ? {
+              atoms: alignedRuns.filter((run) => run.chip),
+              indices: chipParagraphIndices(renderableText, alignedRuns),
+            }
+          : {}),
+      });
+      if (told !== undefined) {
+        renderableRuns = alignTextRuns(renderableText, alignedRuns, told);
+        renderableText = told;
         paragraph.delete();
-        paragraph = again.build();
+        paragraph = contentParagraph(paraStyle, told, renderableRuns);
+        effectiveLayoutWidth = layoutToldLines(paragraph, fit);
+        runsLaidOut = true;
       }
     }
     if (isEllipsis && ellipsisDroppedAll(paragraph)) {
@@ -1110,7 +1159,7 @@ export function renderText(
     // of its box kept a word the Preview wraps, and the layout measure had counted the Preview's
     // lines). A text that does not break inside words is then broken by the paragraph's own measure,
     // from the text as given: at the box when every word fits it, and with its lines told when one
-    // does not (`tellNormalLines` — that word alone is let out; laid out at the word's width the
+    // does not (`tellParagraphLines`, as the layout measure asks — that word alone is let out; laid out at the word's width the
     // paragraph broke every line that wide, 수리 검증 2026-12-24). One that breaks inside words
     // goes through the same repair as a hinted line broken again, below.
     const hintsFit =
@@ -1124,35 +1173,18 @@ export function renderText(
       );
     if (!hintsFit && overflowWrap === "normal") {
       const ownOf = (text: string): void => {
-        const own = scope.track(
-          ck.ParagraphBuilder.MakeFromFontCollection(
-            paraStyle,
-            skiaFontManager.getFontCollection(),
-          ),
-        );
         renderableText = text;
-        pushRun(own, node.text!.fontSize);
-        own.addText(text);
         paragraph.delete();
-        paragraph = own.build();
+        paragraph = contentParagraph(paraStyle, text, undefined);
         paragraph.layout(UNWRAPPED_WIDTH);
       };
       const fit = layoutMaxWidth + CATALOG_LINE_FIT_SLACK;
       ownOf(processedText);
-      const own = paragraph;
-      const told = tellNormalLines(processedText, fit, (start, end) =>
-        paragraphRangeWidth(ck, own, start, end),
-      );
+      const told = tellParagraphLines(ck, paragraph, processedText, fit);
       effectiveLayoutWidth = fit;
       if (told !== undefined) {
         ownOf(told);
-        // (Whole px above the widest line: the paragraph floors the width it is laid out at, and
-        //  a line a fraction wider than that lost its last letter to a line of its own.)
-        for (const line of paragraph.getLineMetrics())
-          effectiveLayoutWidth = Math.max(
-            effectiveLayoutWidth,
-            Math.ceil(line.width) + 1,
-          );
+        effectiveLayoutWidth = layoutToldLines(paragraph, fit);
       }
       paragraph.layout(effectiveLayoutWidth);
       rebroken = true;
@@ -1178,12 +1210,6 @@ export function renderText(
           wordBreak === "normal" &&
           (overflowWrap === "break-word" || overflowWrap === "anywhere")))
     ) {
-      const own = scope.track(
-        ck.ParagraphBuilder.MakeFromFontCollection(
-          paraStyle,
-          skiaFontManager.getFontCollection(),
-        ),
-      );
       renderableText = preprocessBreakWordText(
         ck,
         paraStyle,
@@ -1191,10 +1217,8 @@ export function renderText(
         processedText,
         layoutMaxWidth,
       );
-      pushRun(own, node.text.fontSize);
-      own.addText(renderableText);
       paragraph.delete();
-      paragraph = own.build();
+      paragraph = contentParagraph(paraStyle, renderableText, undefined);
       effectiveLayoutWidth = layoutMaxWidth + CATALOG_LINE_FIT_SLACK;
       paragraph.layout(effectiveLayoutWidth);
       rebroken = true;
@@ -1202,7 +1226,7 @@ export function renderText(
 
     // ADR-299 — the measure's wrap width (`paragraphMetrics`: no less than min-content unless the
     // text breaks inside words, + the line-fit slack for a line that fits to the sub-pixel).
-    if (alignedRuns && !isEllipsis && layoutMaxWidth < 100000) {
+    if (alignedRuns && !runsLaidOut && !isEllipsis && layoutMaxWidth < 100000) {
       const breaksWords =
         wordBreak === "break-all" ||
         overflowWrap === "break-word" ||
@@ -1280,12 +1304,84 @@ export function renderText(
       });
     }
 
+    // CSS aligns each line in the box, and one wider than the box starts at its start edge. The
+    // paragraph aligned every line in the width of its widest: moved back by the difference its
+    // other lines stand right and that one ran out of the start edge (a centred long word 97px to
+    // the left, 2026-12-29). A text of one line is moved whole; of more, each group of lines on
+    // either side of the box's width is drawn as a paragraph of its own.
+    const band = node.text.maxWidth;
+    const lines =
+      textAlign === ck.TextAlign.Center || textAlign === ck.TextAlign.Right
+        ? paragraph.getLineMetrics()
+        : [];
+    const runsOut = (line: { width: number }) =>
+      line.width > band + CATALOG_LINE_FIT_SLACK;
+    const blocks: { from: number; out: boolean }[] = [];
+    if (!isEllipsis && band < UNWRAPPED_WIDTH && lines.some(runsOut)) {
+      if (lines.length === 1)
+        alignOffset = resolveNowrapAlignOffset({
+          align: textAlign === ck.TextAlign.Center ? "center" : "right",
+          band,
+          lineWidth: lines[0]!.width,
+          layoutWidth: effectiveLayoutWidth,
+        });
+      else {
+        const rest = band - effectiveLayoutWidth;
+        alignOffset = textAlign === ck.TextAlign.Center ? rest / 2 : rest;
+        for (const [from, line] of lines.entries()) {
+          const out = runsOut(line);
+          if (blocks[blocks.length - 1]?.out !== out)
+            blocks.push({ from, out });
+        }
+      }
+    }
+
+    const painted = paintedTextOf(renderableText, renderableRuns);
+    if (blocks.length > 0 || renderableRuns !== alignedRuns)
+      retainedPaint.set(paragraph, { painted, split: blocks.length > 0 });
     retainParagraph(node, paragraph, key, fontMgr, alignOffset);
+    noteTextFaces(paragraph, node.text);
     syncParagraphMetricsSize();
     const drawY = computeDrawY(paragraph);
 
     const drawX = node.text.paddingLeft + textIndent + alignOffset;
-    drawParagraphBox(paragraph, drawX, drawY);
+    if (blocks.length === 0) drawParagraphBox(paragraph, drawX, drawY, painted);
+    // (A line's place in the drawn text: the paragraph's own, or — with chips — through their map.)
+    const lineStart = (line: number): number => {
+      const at = lines[line]!.startIndex;
+      if (!painted.toParagraph) return at;
+      let index = 0;
+      while (index < renderableText.length && painted.toParagraph(index) < at)
+        index++;
+      return index;
+    };
+    for (const [index, { from, out }] of blocks.entries()) {
+      const next = blocks[index + 1]?.from;
+      const start = lineStart(from);
+      const text = renderableText
+        .slice(start, next === undefined ? undefined : lineStart(next))
+        .replace(next === undefined ? /$/ : /\n$/, "");
+      const runs =
+        renderableRuns &&
+        sliceTextRuns(renderableRuns, start, start + text.length);
+      const block = contentParagraph(
+        out ? { ...paraStyle, textAlign: ck.TextAlign.Left } : paraStyle,
+        text,
+        runs,
+      );
+      // (Freed after the frame, as every paragraph drawn in it.)
+      scheduleWasmDisposal(block);
+      block.layout(effectiveLayoutWidth);
+      drawParagraphBox(
+        block,
+        out ? node.text.paddingLeft + textIndent : drawX,
+        // (The painted baseline is a whole px of the paragraph's — `cssBaselineShift`.)
+        drawY +
+          Math.round(lines[from]!.baseline) -
+          Math.round(block.getLineMetrics()[0]?.baseline ?? 0),
+        paintedTextOf(text, runs),
+      );
+    }
     return {
       drawX,
       drawY,

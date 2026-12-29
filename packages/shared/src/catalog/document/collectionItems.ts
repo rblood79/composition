@@ -257,6 +257,26 @@ export const GROUP_REPEAT_ITEMS: Readonly<Record<string, string>> = {
   Link: "Nav",
 };
 
+/** The collections (and their list parts · sections · pickers) an item type stands in. */
+export const CATALOG_ITEM_HOLDERS: ReadonlyMap<
+  string,
+  ReadonlySet<string>
+> = new Map(
+  COLLECTION_TYPE_TABLE.map((row) => [
+    row.item,
+    new Set(
+      [row.owner, row.list, row.section, ...(row.pickers ?? [])].filter(
+        (type): type is string => !!type,
+      ),
+    ),
+  ]),
+);
+
+/** Whether `holder` holds `item`s of its own: a collection (its list part · section), or its group. */
+export const catalogHoldsItem = (holder: string, item: string): boolean =>
+  !!CATALOG_ITEM_HOLDERS.get(item)?.has(holder) ||
+  GROUP_REPEAT_ITEMS[item] === holder;
+
 /**
  * ADR-337 — the navigation lists that show pages, one row per owner (the gate: `adr310
  * CollectionTypeTable.static` — a repeated item that takes `href` is a row here or excluded with its

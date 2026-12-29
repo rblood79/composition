@@ -18,6 +18,7 @@ import {
 } from "../document/collectionItems";
 import { isRowContentKey } from "../document/rowSampleContent";
 import { ownedChildren } from "../document/graph";
+import { TABLE_PRESENT_WITH, presentWithGiven } from "../resolution/positions";
 import {
   mapShowWhenAddress,
   mapShowWhenAddresses,
@@ -373,22 +374,32 @@ function applyPatch(entry: NodeEntry, patch: DescendantPatchFields): NodeEntry {
  * Whether a node is a collection's item (a group's item under its group) or stands in one: its
  * content may be a data row's.
  */
-function inCollectionItem(reader: CatalogReader, id: NodeId): boolean {
+function inCollectionItem(
+  reader: CatalogReader,
+  id: NodeId,
+  /** Only whether the node itself is the item. */
+  itself = false,
+): boolean {
   const groups = new Set<string>();
   for (let at: string | undefined = id; at; at = reader.ownerOf(at)) {
     const entry = reader.getEntry(at);
     if (entry?.kind !== "node") return false;
     const type = definitionTypeName(reader, entry.definitionId);
     if (
-      CATALOG_ROW_ITEM_TYPES.has(type) ||
-      CATALOG_SECTION_TYPES.has(type) ||
+      ((!itself || at === id) &&
+        (CATALOG_ROW_ITEM_TYPES.has(type) ||
+          CATALOG_SECTION_TYPES.has(type))) ||
       groups.has(type)
     )
       return true;
-    if (GROUP_REPEAT_ITEMS[type]) groups.add(GROUP_REPEAT_ITEMS[type]);
+    if ((!itself || at === id) && GROUP_REPEAT_ITEMS[type])
+      groups.add(GROUP_REPEAT_ITEMS[type]);
   }
   return false;
 }
+
+const isRowItem = (reader: CatalogReader, id: NodeId): boolean =>
+  inCollectionItem(reader, id, true);
 
 /**
  * The content a library position holds — its `{label}`, a glyph's own `check` — as the links an owned
@@ -1654,12 +1665,13 @@ export function detachInto(
   const definition = definitionOf(draft.reader, instance.definitionId);
   if (definition.mode !== "composite" || !definition.templateRootId)
     fail("NOT_AN_INSTANCE", id);
+  const bindings = instanceBindings(draft, id);
   const materializer = createMaterializer(
     draft,
     id,
     [id],
     newId,
-    instanceBindings(draft, id),
+    bindings,
     instanceBindingTexts(draft, id),
   );
   materializer.node([definition.templateRootId!], id);
@@ -1673,7 +1685,7 @@ export function detachInto(
     kind: _kind,
     id: _id,
     definitionId: _definitionId,
-    children: _children,
+    children,
     props: _props,
     visual,
     sizing,
@@ -1702,10 +1714,76 @@ export function detachInto(
     ...(Object.keys(links).length
       ? { textsOf: catalogStoredTextLinks(library, links) }
       : {}),
+    // (Its own children — a TreeItem's nested items, a Row's cells — stay in it, after the template's.)
+    children: [...root.children, ...children],
     props,
     visual: { ...root.visual, ...visual },
     sizing: { ...sizing, ...root.sizing },
     ...(root.layout || layout ? { layout: { ...root.layout, ...layout } } : {}),
   });
+  const rootId = definition.templateRootId as TemplateId;
+  settlePresence(draft, id, (key) =>
+    presentWithGiven(draft.reader, instance, [id], [rootId], key),
+  );
+  if (isRowItem(draft.reader, id)) fixItemValues(draft, id, bindings);
   materializer.reanchorInteractions("unset");
+}
+
+/**
+ * The parts that stood while a prop of the detached component was given (`presentWith` — an
+ * AlertDialog's `cancelLabel`, a filter chip's `comparison`): the prop is gone with the component, so
+ * each part stays as it stood. (Left as it was, it asked the component above.)
+ */
+function settlePresence(
+  draft: CommandDraft,
+  id: NodeId,
+  given: (key: string) => boolean,
+): void {
+  const stack = [...draft.node(id).children];
+  while (stack.length) {
+    const node = draft.node(stack.pop()!);
+    stack.push(...node.children);
+    // (A Table answers its own parts' keys — detached, it is still the Table.)
+    if (!node.presentWith || TABLE_PRESENT_WITH.has(node.presentWith)) continue;
+    const { presentWith, ...rest } = node;
+    draft.write(given(presentWith) ? rest : { ...rest, enabled: false });
+  }
+}
+
+/**
+ * A detached item's parts hold what it gave them in props no data row fills (its `icon`): marked
+ * (`CatalogTextLink.fixed`), so the rows of a bound list keep showing it — the item, which held the
+ * prop, is gone.
+ */
+function fixItemValues(
+  draft: CommandDraft,
+  id: NodeId,
+  bindings: TemplateBindings,
+): void {
+  const { library } = draft.reader;
+  const stack = [id];
+  while (stack.length) {
+    const node = draft.node(stack.pop()!);
+    stack.push(...ownedChildren(node));
+    if (!node.textsOf || typeof node.textsOf === "string") continue;
+    let links: Record<string, CatalogTextLink> | undefined;
+    for (const [key, link] of Object.entries(node.textsOf)) {
+      const held = catalogBaseLibrary(library).templates.get(link.template)
+        ?.props[link.key];
+      const from =
+        typeof held === "string"
+          ? WHOLE_TEMPLATE_BINDING.exec(held)?.[1]
+          : undefined;
+      const write = node.props[key];
+      if (
+        from !== undefined &&
+        !isRowContentKey(from) &&
+        write?.kind === "set" &&
+        write.value !== "" &&
+        write.value === bindings[from]
+      )
+        (links ??= { ...node.textsOf })[key] = { ...link, fixed: true };
+    }
+    if (links) draft.write({ ...node, textsOf: links });
+  }
 }

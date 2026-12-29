@@ -1,5 +1,6 @@
 import { projectInstancesOf } from "../../../../../packages/shared/src/catalog/document/componentPages";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
+import { CatalogValidationError } from "../../../../../packages/shared/src/catalog/document/validation";
 import type {
   CatalogEntry,
   CatalogReader,
@@ -235,7 +236,17 @@ export class CatalogReadModel {
     compute: CachedRead<T>["compute"],
     listener: Listener<T>,
   ): () => void {
-    const cached = this.read(key, compute);
+    let cached: CachedRead<T>;
+    try {
+      cached = this.read(key, compute);
+    } catch (error) {
+      // The subject is gone and nobody held its read: a hidden panel (`<Activity>`) drops its
+      //   subscriptions, and shown again subscribes to what it last rendered — a node deleted
+      //   meanwhile — before it renders the selection of now. Nothing to follow; throwing here
+      //   stopped the app (the Design panel opened again after a Delete, 2026-12-29).
+      if (error instanceof CatalogValidationError) return () => {};
+      throw error;
+    }
     cached.listeners.add(listener);
     return () => {
       cached.listeners.delete(listener);

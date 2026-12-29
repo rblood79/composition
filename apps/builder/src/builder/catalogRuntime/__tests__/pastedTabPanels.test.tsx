@@ -387,7 +387,7 @@ describe("a Tab moved into another Tabs", () => {
     ]);
     t.press("undo");
     expect(t.panels()).toEqual(["tab-1:mark-tab-1", "tab-2:mark-tab-2"]);
-    // (A reorder moves no panel.)
+    // (A reorder takes the panel along: the panels are in the Tabs' order.)
     t.workspace.execute(
       moveNodes({
         ids: [first!],
@@ -397,7 +397,7 @@ describe("a Tab moved into another Tabs", () => {
       }),
     );
     expect(t.keys()).toEqual(["tab-2", "tab-1"]);
-    expect(t.panels()).toEqual(["tab-1:mark-tab-1", "tab-2:mark-tab-2"]);
+    expect(t.panels()).toEqual(["tab-2:mark-tab-2", "tab-1:mark-tab-1"]);
   });
 
   it("keeps a key that is free there", async () => {

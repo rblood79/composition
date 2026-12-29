@@ -54,6 +54,10 @@ import {
   type ConditionSet,
 } from "../rule/conditionTree";
 import {
+  ruleInheritsFontSize,
+  ruleInheritsFontWeight,
+} from "../rule/inheritedFont";
+import {
   originDefinitions,
   originLibraryTemplates,
   originTemplates,
@@ -243,11 +247,11 @@ function textDefinition(
     },
     // (S2 `Text` · `Heading` — `inheritsFont`: no size of its own (a Text no weight either); the
     //  parent's font reaches it.)
-    defaults: rule.inheritsFont ? {} : { size: rule.defaultSize },
+    defaults: ruleInheritsFontSize(rule) ? {} : { size: rule.defaultSize },
     propChoices: { size: Object.keys(sizes) },
     visual: {
       color: sourceToken(text, "color", theme, tokens),
-      ...(rule.inheritsFont === "font"
+      ...(ruleInheritsFontWeight(rule)
         ? {}
         : { fontWeight: variant.textWeight }),
     },

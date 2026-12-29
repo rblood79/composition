@@ -52,6 +52,8 @@ export function eventCalendarShapes(
   const shapes: Shape[] = [];
   const { layout, words } = scene;
   const { line, font, bar, lane, head } = layout;
+  // 굵기를 적지 않은 글자 (날짜 숫자 · 시각 · 목록 행) 는 page 의 굵기 — DOM 도 물려받는다 (`inheritsFont`).
+  const inherited = Number(input.node.derivedProps?.fontWeight) || 400;
   function text(
     label: string,
     x: number,
@@ -59,7 +61,7 @@ export function eventCalendarShapes(
     maxWidth: number,
     {
       fill = fg,
-      weight = 400,
+      weight = inherited,
       align = "left",
       h = line,
       size = font,
@@ -228,7 +230,11 @@ export function eventCalendarShapes(
           textLeft,
           y + row.padY + row.line + row.gap,
           textWidth,
-          { size: description.font, h: description.line },
+          {
+            weight: description.weight,
+            size: description.font,
+            h: description.line,
+          },
         );
         rect(left, y + rowHeight - row.border, agendaWidth, row.border, border);
         y += rowHeight;

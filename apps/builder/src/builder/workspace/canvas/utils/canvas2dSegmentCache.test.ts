@@ -633,6 +633,27 @@ describe("measureWithCanvas2D — a word wider than the box, after other words",
     ).toEqual([["https://x.io/getting", "-"], ["started"]]);
   });
 
+  // Chromium 실측 2026-12-29 (폭 1px 상자, `white-space: normal`).
+  it.each([
+    ["x.io/a/b?q=1&x=2#c", ["x.io/a/b?", "q=1&x=2#c"]],
+    ["a?1", ["a?", "1"]],
+    ["a??b", ["a??", "b"]],
+    ["a?#b", ["a?", "#b"]],
+    ["(a?)b", ["(a?)b"]],
+    ["foo(bar)baz[0]{x}", ["foo(bar)baz[0]", "{x}"]],
+    ["C:/dir/file", ["C:/dir/file"]],
+    ["a!b", ["a!b"]],
+    ["a$100", ["a$100"]],
+    ["a-(b)", ["a-", "(b)"]],
+    ["user@mail.com", ["user@mail.com"]],
+  ])("%s breaks where the browser breaks it", (text, units) => {
+    const out: string[] = [];
+    for (const token of preprocessTokens(tokenize(text)))
+      if (token.breakable || !out.length) out.push(token.text);
+      else out[out.length - 1] += token.text;
+    expect(out).toEqual(units);
+  });
+
   it("measureWithCanvas2D — a line the whole-line measure finds too wide gives its last word, hyphen and all", () => {
     clearSegmentCaches();
     // (a line of more than 6 characters measures 3px over the sum of its tokens — kerning the

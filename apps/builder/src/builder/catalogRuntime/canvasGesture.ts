@@ -14,6 +14,7 @@ import {
   catalogHasDisplayedLayout,
   catalogParticipatesInFlow,
 } from "../../../../../packages/shared/src/catalog/runtime/layoutParticipation";
+import { catalogHoldsItem } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import { catalogElementlessType } from "../../../../../packages/shared/src/catalog/runtime/elementless";
 import {
   containerTypeSet,
@@ -274,6 +275,14 @@ interface FlowEntry {
   /** It takes the container's whole line: beside it is above or below it. */
   readonly block?: true;
 }
+
+/** Whether each entry starts below the one before it: one column. */
+const stacked = (entries: readonly FlowEntry[]): boolean =>
+  entries.every(
+    ({ box }, index) =>
+      index === 0 ||
+      box.y >= entries[index - 1]!.box.y + entries[index - 1]!.box.height - 0.5,
+  );
 
 /** Where a flow drag drops: the container record, its node and the index among the rest. */
 export interface CatalogDropTarget {
@@ -1690,6 +1699,62 @@ export class CatalogCanvasGestures {
     }
   }
 
+  /**
+   * A container that is no layout box of its own but takes the dragged item: its parent now, or a
+   * list of its kind (`catalogHoldsItem` — a Tag over another TagGroup).
+   */
+  private takesBack(record: CatalogConsumerNode, leaderId: string): boolean {
+    const leader = this.host.records.get(leaderId);
+    if (!leader) return false;
+    if (record.id === leader.parentId) return true;
+    const item = this.typeOf(leaderId);
+    const holder = this.typeOf(record.id);
+    return !!item && !!holder && catalogHoldsItem(holder, item);
+  }
+
+  /**
+   * The slot of a list item still under the pointer's own start box: its place. (Two columns of
+   * Cards: the nearest other card is the one below — a move of a few px sent the first one last.)
+   */
+  private heldSlot(
+    gesture: Extract<Gesture, { kind: "move" }>,
+    x: number,
+    y: number,
+    drawn: readonly FlowEntry[],
+    excluded: ReadonlySet<string>,
+  ): number | undefined {
+    const box = gesture.copy
+      ? undefined
+      : drawn.find(({ id }) => id === gesture.leader)?.box;
+    if (
+      !box ||
+      x < box.x ||
+      x > box.x + box.width ||
+      y < box.y ||
+      y > box.y + box.height
+    )
+      return undefined;
+    const at = drawn.findIndex(({ id }) => id === gesture.leader);
+    return drawn.slice(0, at).filter(({ id }) => !excluded.has(id)).length;
+  }
+
+  /**
+   * Another item of the leader's list (a Card over the next Card of its CardView): the drop orders
+   * the two in the list, it does not put one in the other.
+   */
+  private siblingItem(record: CatalogConsumerNode, leaderId: string): boolean {
+    const leader = this.host.records.get(leaderId);
+    const type = this.typeOf(record.id);
+    const holder = this.typeOf(record.parentId);
+    return (
+      !!leader &&
+      !!type &&
+      !!holder &&
+      type === this.typeOf(leaderId) &&
+      catalogHoldsItem(holder, type)
+    );
+  }
+
   /** The record a selected identity edits (an open overlay owner's shown body — `selectionTarget`). */
   private surfaceOf(identity: string): string {
     return this.host.selectionTarget?.(identity) ?? identity;
@@ -2287,9 +2352,10 @@ export class CatalogCanvasGestures {
   }
 
   /**
-   * The structural container under the point (the dragged records are transparent: over its own
-   * box the drop stays in its parent) that accepts the dragged nodes, and the insertion index along
-   * the container's flow axis.
+   * The container under the point (the dragged records are transparent: over its own box the drop
+   * stays in its parent) that accepts the dragged nodes, and the insertion index along the
+   * container's flow axis: a structural container, the leader's own parent (whatever it is — a
+   * Checkbox moved a little stays in its group), or another list that holds such items.
    */
   private dropTarget(
     x: number,
@@ -2322,7 +2388,13 @@ export class CatalogCanvasGestures {
       const target = this.host.itemOfRecord(record.id)?.target;
       const parent = target && catalogInsertParent(graph, target);
       if (!parent) continue;
-      if (!this.structural(record)) continue;
+      const list = !this.structural(record);
+      if (
+        list
+          ? !this.takesBack(record, gesture.leader)
+          : this.siblingItem(record, gesture.leader)
+      )
+        continue;
       // Figma: an object larger than a container (either side) does not enter it — ⌘ bypasses.
       // Its own parent always takes it back (a reorder).
       if (
@@ -2342,12 +2414,17 @@ export class CatalogCanvasGestures {
       // The synchronous command probe below does not commit: all three consumers see this same flow.
       const drawn = this.flowEntries(record, new Set());
       const entries = drawn.filter(({ id }) => !excluded.has(id));
-      const grid = refused
-        ? undefined
-        : this.gridTarget(record, excluded, x, y, gesture);
+      // (A list's items follow its order — none is put in a grid cell of its own: a GridList ·
+      //  SelectBoxGroup laid out as a grid too.)
+      const grid =
+        refused || list
+          ? undefined
+          : this.gridTarget(record, excluded, x, y, gesture);
       const slot = refused
         ? entries.length
-        : (grid?.slot ?? this.flowSlot(record, excluded, x, y, entries));
+        : (grid?.slot ??
+          (list ? this.heldSlot(gesture, x, y, drawn, excluded) : undefined) ??
+          this.flowSlot(record, excluded, x, y, entries));
       const at = this.drawnIndex(record, excluded, slot, entries);
       // The place in the document's list there, read from the neighbour the drop is beside.
       const place = catalogPlaceAmong(
@@ -2368,6 +2445,8 @@ export class CatalogCanvasGestures {
       } catch (error) {
         if ((error as { code?: unknown })?.code !== "NESTING_NOT_ALLOWED")
           return undefined;
+        // (A list that does not take them is passed as before: no refusal to tell of.)
+        if (list) continue;
         refused ??=
           this.nestingViolation(record.id, gesture.leader) ??
           ({
@@ -2414,7 +2493,13 @@ export class CatalogCanvasGestures {
   ): "row" | "column" | "grid" {
     const { display, flexDirection, flexWrap } = container.layout;
     if (this.inlineLines(container, entries)) return "grid";
-    if (display === "grid" || display === "inline-grid") return "grid";
+    if (display === "grid" || display === "inline-grid")
+      // (A list laid out as a grid of one column — a GridList — is ordered down the column:
+      //  read with the dragged item, which leaves one other of two side by side.)
+      return !this.structural(container) &&
+        stacked(this.flowEntries(container, new Set()))
+        ? "column"
+        : "grid";
     const flex = display === "flex" || display === "inline-flex";
     const row = flex && !String(flexDirection ?? "row").startsWith("column");
     if (row && String(flexWrap ?? "nowrap").startsWith("wrap")) return "grid";

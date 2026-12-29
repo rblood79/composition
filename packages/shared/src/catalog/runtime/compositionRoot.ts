@@ -146,8 +146,13 @@ import {
   catalogLinkOutPaddingRight,
 } from "../document/itemLinks";
 import { activeComponentRulesTable } from "../designSystem/active";
+import {
+  ruleInheritsFontSize,
+  ruleInheritsFontWeight,
+} from "../rule/inheritedFont";
 import { SEGMENTED_INDICATOR_BORDER } from "../rule/segmentedControl";
 import { inlineTextContent } from "./inlineText";
+import { OVERLAY_BODY_TYPES } from "./overlayState";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import { componentOriginOf } from "../document/componentOrigin";
 import { definitionTypeName } from "../commands/context";
@@ -1664,7 +1669,7 @@ interface CatalogInheritedFont {
 const INHERITED_FONT_KEYS = ["fontSize", "fontWeight"] as const;
 /** A rule without a font of its own (S2 `Text` · `Heading` — `ComponentRule.inheritsFont`). */
 const inheritsFont = (type: string): boolean =>
-  resolveComponentRule(type)?.inheritsFont !== undefined;
+  ruleInheritsFontSize(resolveComponentRule(type));
 /**
  * CSS `font-size` · `font-weight` are inherited: a box's value is its own declaration, else its
  * nearest declaring ancestor's. `declared` is what the DOM writes on a record (an authored value,
@@ -1674,6 +1679,8 @@ function domFont(
   node: CatalogConsumerNode,
   get: (id: string) => CatalogConsumerNode | undefined,
   declared: (record: CatalogConsumerNode) => CatalogInheritedFont,
+  /** The last box the DOM inherits from (an overlay's — it mounts outside the page). */
+  isRoot?: (record: CatalogConsumerNode) => boolean,
 ): CatalogInheritedFont | undefined {
   const out: CatalogInheritedFont = {};
   let missing: readonly (typeof INHERITED_FONT_KEYS)[number][] =
@@ -1689,6 +1696,7 @@ function domFont(
       out[key] = own[key];
       return false;
     });
+    if (isRoot?.(cursor)) break;
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -2365,7 +2373,10 @@ function chWidth(
   const zero = measure("0", {
     ...catalogTextTypeface(catalogTextTypography(node)),
     fontSize: Number(node.visual.fontSize),
-    fontWeight: Number(node.visual.fontWeight ?? 400),
+    // (…inherited where its rule states none — `inheritedFontOf`)
+    fontWeight: Number(
+      node.derivedProps?.fontWeight ?? node.visual.fontWeight ?? 400,
+    ),
     lineHeight: 0,
   });
   return `${n * (zero.exactWidth ?? zero.width)}px`;
@@ -4041,6 +4052,39 @@ export class CatalogCompositionRoot {
         );
       }
     }
+  }
+
+  /**
+   * The parts outside a re-resolved region (`next`) whose presence it decides (`catalogPresenceScope`):
+   * judged again. A Tab moved in its TabList changes which Tab is first — the panel shown, beside the
+   * list, stayed the old first Tab's (2026-12-29).
+   */
+  private derivePresenceOutside(
+    next: Map<string, CatalogConsumerNode>,
+    lookup: (id: string) => CatalogConsumerNode | undefined,
+  ): void {
+    const scopes = new Map<string, CatalogConsumerNode>();
+    for (const record of next.values()) {
+      const scope = catalogPresenceScope(record, lookup, this.typeOf);
+      if (scope && !next.has(scope.id)) scopes.set(scope.id, scope);
+    }
+    for (const scope of scopes.values())
+      for (const part of catalogPresenceDependents(
+        scope,
+        lookup,
+        this.typeOf,
+      )) {
+        if (next.has(part.id)) continue;
+        const { hidden, ...shown } = part;
+        const judged = withHidden(
+          shown as CatalogConsumerNode,
+          lookup,
+          this.typeOf,
+          this.originBodyOpen,
+        );
+        if ((judged.hidden === true) !== (hidden === true))
+          next.set(part.id, judged);
+      }
   }
 
   /** Reuse the structural resolver's region contract for data-driven owner subtrees. */
@@ -5780,25 +5824,36 @@ export class CatalogCompositionRoot {
    * S2 `Text` · `Heading` (a rule's `inheritsFont`, 2026-11-24): the font the record has none of —
    * no size step from an owner, none written — is its parent's DOM font (`domFont`), else the
    * document's base text, as RAC's bare `span` · `h{level}` inherit it: a Heading's size at the
-   * browser's h rule scale (`catalogHeadingFontScale`), its weight its rule's.
+   * browser's h rule scale (`catalogHeadingFontScale`), its weight its rule's. A rule that states a
+   * size but no weight (`"weight"` — a ProgressBar's value, a calendar's days) takes the weight alone.
    */
   private inheritedFontOf(
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
     derived: Readonly<Record<string, unknown>> | undefined,
   ): Record<string, number | boolean> | undefined {
-    const mode = resolveComponentRule(this.typeOf(record))?.inheritsFont;
-    if (!mode) return undefined;
+    const rule = resolveComponentRule(this.typeOf(record));
+    if (!rule?.inheritsFont) return undefined;
+    const inheritsSize = ruleInheritsFontSize(rule);
     const out: Record<string, number | boolean> = {};
     const missing = INHERITED_FONT_KEYS.filter(
       (key) =>
-        (key === "fontSize" || mode === "font") &&
+        (key === "fontSize" ? inheritsSize : ruleInheritsFontWeight(rule)) &&
         !(Number(record.visual[key]) > 0) &&
         derived?.[key] === undefined,
     );
     const parent = missing.length ? get(record.parentId) : undefined;
     const font = parent
-      ? domFont(parent, get, (each) => this.declaredFont(each, get))
+      ? domFont(
+          parent,
+          get,
+          (each) => this.declaredFont(each, get),
+          // (These words are the cascade's in the DOM — a Text's are written on its element — and an
+          //  overlay's body is mounted outside the page: a picker's days do not take the page's weight.)
+          inheritsSize
+            ? undefined
+            : (each) => OVERLAY_BODY_TYPES.has(this.typeOf(each)),
+        )
       : undefined;
     // (A Text tagged `h1`~`h6` is the browser's h element — its scale and bold, `textElementType.ts`.)
     const textHeadingLevel =
@@ -5827,6 +5882,7 @@ export class CatalogCompositionRoot {
     if (missing.includes("fontSize")) out[INHERITED_SIZE] = true;
     // (No line height down the chain either: the DOM root's — `installedBaseText`, as `catalogStrut`.)
     if (
+      inheritsSize &&
       !(Number(record.visual.lineHeight) > 0) &&
       derived?.lineHeight === undefined &&
       inheritedLineHeight(record, get) === undefined
@@ -10800,7 +10856,7 @@ export class CatalogCompositionRoot {
               (record) =>
                 record.children.length > 0 ||
                 record.bindingId === "avatar" ||
-                inheritsFont(this.typeOf(record)) ||
+                !!resolveComponentRule(this.typeOf(record))?.inheritsFont ||
                 // (A box whose own lengths · transform are in `em` — `fontRelativeLengths.ts`.)
                 catalogStyleHasFontRelative(record.visual) ||
                 catalogStyleHasFontRelative(record.layout),
@@ -11684,6 +11740,7 @@ export class CatalogCompositionRoot {
           } as CatalogConsumerNode);
         }
         this.deriveCascaderScreens(next, lookup);
+        this.derivePresenceOutside(next, lookup);
         // (ADR-259 Phase 2: a prefix put in or taken out of a field's control Group makes its
         // Input a box part or a plain part again — its layout input changes with it; a NumberField
         // stepper shown or hidden changes the Input's end padding. An icon put in, taken out

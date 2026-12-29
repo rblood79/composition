@@ -2509,7 +2509,9 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         )) {
           const at = `entry.textsOf.${key}`;
           const link = object(raw, at);
-          exact(link, ["template", "key"], at);
+          exact(link, ["template", "key", "fixed"], at);
+          if (link.fixed !== undefined && link.fixed !== true)
+            invalid("TEXT_LINK_FIXED", `${at}.fixed`);
           id(link.template, "lib:template:", `${at}.template`);
           string(link.key, `${at}.key`);
         }

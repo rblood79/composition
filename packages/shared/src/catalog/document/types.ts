@@ -1686,6 +1686,11 @@ export interface NodeEntry {
 export interface CatalogTextLink {
   template: LibraryTemplateId;
   key: string;
+  /**
+   * The value written beside the link is one the detached item gave through a prop no data row fills
+   * (an ActionButton's `icon`): every row shows it — not a sample the rows replace.
+   */
+  fixed?: true;
 }
 export type CatalogTextLinks = Readonly<Record<string, CatalogTextLink>>;
 export interface NodeMetadata {

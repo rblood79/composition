@@ -4945,43 +4945,47 @@ class Generator {
     const frame = this.rowFrames.at(-1);
     if (!node || !frame?.row) return node;
     const reader = this.doc.input.reader as never as CatalogReader;
-    if (
+    const standing =
       this.rowTemplate &&
       catalogRowStanding(
         reader,
         (id) => definitionTypeName(reader, id),
         node.id,
         this.rowTemplate.nodeId,
-      ) === "static"
-    )
-      return node;
+      );
+    if (standing === "static") return node;
+    // (A button in the row keeps its own texts — 사용자 결정 2026-12-29.)
+    const control = standing === "control";
+    const group = GROUP_REPEAT_ITEMS[this.doc.typeOf(node)];
+    const groupText =
+      group && this.rowTemplate?.nodeId === node.id
+        ? ["Radio", "Checkbox", "Link"].includes(this.doc.typeOf(node))
+          ? "children"
+          : "label"
+        : undefined;
     const props: Record<string, PropWrites[string]> = {
       ...catalogRowProps(
         reader.library,
         node,
         catalogSiteLanguage(reader),
         this.rowScope(frame, node),
+        {
+          ...(control ? { standing: "control" as const } : {}),
+          ...(groupText ? { rowText: groupText } : {}),
+        },
       ),
     };
     // (A cleared text is no attribute · text of the item's code.)
     for (const [key, write] of Object.entries(props))
       if (isRowContentKey(key) && write.kind === "set" && write.value === "")
         delete props[key];
-    const group = GROUP_REPEAT_ITEMS[this.doc.typeOf(node)];
-    if (group && this.rowTemplate?.nodeId === node.id) {
-      const text =
-        this.doc.typeOf(node) === "Radio" ||
-        this.doc.typeOf(node) === "Checkbox"
-          ? "children"
-          : "label";
-      if (!props[text])
-        props[text] = { kind: "set", value: `{${frame.label}}` } as never;
-    }
+    if (groupText && !props[groupText])
+      props[groupText] = { kind: "set", value: `{${frame.label}}` } as never;
     return {
       ...node,
       props,
       descendantOverrides: node.descendantOverrides.map((override) =>
-        "props" in override && override.props
+        !control && "props" in override && override.props
           ? {
               ...override,
               props: withoutSampleContent(override.props as PropWrites),

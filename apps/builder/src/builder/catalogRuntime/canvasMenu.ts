@@ -405,14 +405,14 @@ export function catalogCanvasMenuItems(
   const rowPaste = rowPlace && pasteInto(rowPlace.parent, rowPlace.index);
   const pasteItem = (command: CatalogCommand) =>
     action("paste", "contextMenu.paste", command, "paste", ACTION_ICONS.paste);
-  // (Only descendants: copy · other pastes · component actions take owned nodes.)
-  if (!ids.length)
+  // (Only descendants: copy · component actions take owned nodes. A paste goes into the last one — a
+  //  Menu in its MenuTrigger, a TagList — where it holds the copy, as the palette's insert does.)
+  if (!ids.length) {
+    const paste = rowPaste ?? (lastSelected && pasteInto(lastSelected.target));
     return removable.length
-      ? dropEmptySeparators([
-          ...(rowPaste ? pasteItem(rowPaste) : []),
-          ...deletion(),
-        ])
+      ? dropEmptySeparators([...(paste ? pasteItem(paste) : []), ...deletion()])
       : [];
+  }
   const items: ContextMenuItem[] = [];
   const copy: ContextMenuItem = {
     kind: "action",

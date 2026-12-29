@@ -56,6 +56,8 @@ const chipPaint = {
 
 export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
   ...EVENT_CALENDAR_RULE,
+  // (a day's number · a time · a list row state no weight below: the words take the page's)
+  inheritsFont: "weight",
   containerStyles: { display: "block", width: "100%" },
   structure: {
     archetype: "container",

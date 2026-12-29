@@ -1,67 +1,135 @@
 import { describe, expect, it } from "vitest";
+import type { CanvasKit, Paragraph } from "canvaskit-wasm";
 import {
-  breakBeforeSplitWord,
+  breaksInsideWord,
   hintedLinesFit,
-  tellNormalLines,
+  tellLines,
+  tellParagraphLines,
 } from "./textWrapUtils";
 
 /**
- * A word the box is too narrow for starts on its own line before it breaks (CSS `overflow-wrap:
- * break-word | anywhere`) — SkParagraph breaks it where it stands. 2026-12-24: a TokenField's
- * "Alpha antidisestablishmentarianism" at 240 was 5 lines on the Canvas, 7 in the Preview.
+ * Where a paragraph's own lines are not CSS's: SkParagraph breaks a URL after its "/" and a word too
+ * long for the box where it stands (2026-12-24: a TokenField's "Alpha antidisestablishmentarianism"
+ * at 240 was 5 lines on the Canvas, 7 in the Preview · 2026-12-29: a URL was a line more).
  */
-describe("breakBeforeSplitWord", () => {
+describe("breaksInsideWord", () => {
   const text = "Alpha antidisestablishmentarianism omega";
   //            0     6                            35
 
-  it("a word the paragraph split after other words on its line moves to its own line", () => {
-    // lines: "Alpha antidis" | "establishment" | "arianism omega"
-    expect(breakBeforeSplitWord(text, [0, 13, 26])).toBe(
-      "Alpha\nantidisestablishmentarianism omega",
+  it("a line that starts inside a word, wherever the word stands", () => {
+    expect(breaksInsideWord(text, [0, 13, 26])).toBe(true);
+    expect(breaksInsideWord(text, [0, 6, 19, 35])).toBe(true);
+    //                        "see https://a.io/" | "docs now"
+    expect(breaksInsideWord("see https://a.io/docs now", [0, 17])).toBe(true);
+  });
+
+  it("lines that break between words, after a hyphen or a hard break", () => {
+    expect(breaksInsideWord(text, [0, 6, 35])).toBe(false);
+    expect(breaksInsideWord(text, [0])).toBe(false);
+    expect(breaksInsideWord("state-of-the-art", [0, 9])).toBe(false);
+    expect(breaksInsideWord("one\ntwo", [0, 4])).toBe(false);
+  });
+
+  it("Korean runs fold between characters", () => {
+    expect(breaksInsideWord("가나다 라마바사아자차카타파하", [0, 9])).toBe(
+      false,
     );
   });
+});
 
-  it("the space is replaced one for one: every index of the text stands", () => {
-    const next = breakBeforeSplitWord(text, [0, 13, 26]);
-    expect(next).toHaveLength(text.length);
-    expect(next.indexOf("antidis")).toBe(text.indexOf("antidis"));
+/** The lines both the measure and the paint tell a paragraph — asked of a stub of ten px a character. */
+describe("tellParagraphLines", () => {
+  const ck = {
+    RectHeightStyle: { Tight: 0 },
+    RectWidthStyle: { Tight: 0 },
+  } as unknown as CanvasKit;
+  const paragraph = (lineStarts: number[], min = 0) =>
+    ({
+      layout: () => {},
+      getMinIntrinsicWidth: () => min,
+      getLineMetrics: () => lineStarts.map((startIndex) => ({ startIndex })),
+      getRectsForRange: (start: number, end: number) => [
+        { rect: [start * 10, 0, end * 10, 10] },
+      ],
+    }) as unknown as Paragraph;
+
+  it("the paragraph's own lines stand when they are CSS's", () => {
+    expect(
+      tellParagraphLines(ck, paragraph([0, 8]), "one two three four", 100),
+    ).toBeUndefined();
   });
 
-  it("a split word that starts its line stays: the paragraph's own lines are CSS's", () => {
-    // lines: "Alpha " | "antidisestabl" | "ishmentarianism " | "omega"
-    expect(breakBeforeSplitWord(text, [0, 6, 19, 35])).toBe(text);
-    // …and after a break already made
-    const made = "Alpha\nantidisestablishmentarianism omega";
-    expect(breakBeforeSplitWord(made, [0, 6, 19, 35])).toBe(made);
+  it("a word that fits the box but not its line goes down whole (a path)", () => {
+    // the paragraph's: "aaaa bbb/" | "ccc dd"
+    expect(
+      tellParagraphLines(ck, paragraph([0, 9]), "aaaa bbb/ccc dd", 100),
+    ).toBe("aaaa\nbbb/ccc dd");
   });
 
-  it("lines that break between words change nothing", () => {
-    expect(breakBeforeSplitWord("one two three four", [0, 8])).toBe(
-      "one two three four",
+  it("breaking words: a line of its own, filled to the box, the text goes on after the last piece", () => {
+    expect(
+      tellParagraphLines(
+        ck,
+        paragraph([0, 7]),
+        "ab cccc/ccccccccccccccccc dd ee",
+        100,
+        { breaksWords: true },
+      ),
+    ).toBe("ab\ncccc/ccccc\ncccccccccc\ncc dd ee");
+  });
+
+  it("a break inside a word is between characters, never inside one", () => {
+    const text = "👍🏽".repeat(4) + "x".repeat(9);
+    const told = tellParagraphLines(ck, paragraph([0, 3]), "x" + text, 100, {
+      breaksWords: true,
+    })!;
+    expect(told.replaceAll("\n", "")).toBe("x" + text);
+    for (const line of told.split("\n"))
+      expect(line.replaceAll("👍🏽", "").replaceAll("x", "")).toBe("");
+  });
+
+  it("a no-break space is no place to break", () => {
+    expect(
+      tellParagraphLines(ck, paragraph([0, 12]), "zz ab\u00a0antidisest", 100, {
+        breaksWords: true,
+      }),
+    ).toBe("zz\nab\u00a0antidis\nest");
+  });
+
+  it("white space before a break keeps its place — the runs' indices stand", () => {
+    const text = "aa  bbbbbbbbbbbb  cc";
+    const told = tellParagraphLines(ck, paragraph([0], 120), text, 100)!;
+    expect(told).toBe("aa \nbbbbbbbbbbbb \ncc");
+    expect(told).toHaveLength(text.length);
+  });
+
+  it("a chip wider than the box stays whole, its places read through the paragraph's", () => {
+    // "go [John Smithson] and xxxxxxxxxxxxxxx": the chip is one placeholder
+    const text = "go John Smithson and xxxxxxxxxxxxxxx";
+    const chip = { start: 3, end: 16 };
+    const indices = Array.from({ length: text.length + 1 }, (_, at) =>
+      at < chip.start ? at : at < chip.end ? 3 : at - 12,
     );
-    expect(breakBeforeSplitWord("one two", [0])).toBe("one two");
-  });
-
-  it("the first such word only — the next is asked for after the paragraph is laid out again", () => {
-    const two = "a bbbbbbbbbbbbbbbb c dddddddddddddddd";
-    //           0 2                19 21
-    const first = breakBeforeSplitWord(two, [0, 10, 26]);
-    expect(first).toBe("a\nbbbbbbbbbbbbbbbb c dddddddddddddddd");
-    // (laid out again: "a" | "bbbbbbbb" | "bbbbbbbb c dd" | "dddddddddddddd")
-    expect(breakBeforeSplitWord(first, [0, 2, 10, 23])).toBe(
-      "a\nbbbbbbbbbbbbbbbb c\ndddddddddddddddd",
-    );
-  });
-
-  it("a word that follows only white space on its line starts that line", () => {
-    expect(breakBeforeSplitWord("  antidisestablishment", [0, 12])).toBe(
-      "  antidisestablishment",
-    );
-  });
-
-  it("Korean runs fold between characters — no word to move", () => {
-    const korean = "가나다 라마바사아자차카타파하";
-    expect(breakBeforeSplitWord(korean, [0, 9])).toBe(korean);
+    const wide = {
+      ...paragraph([0, 3, 4, 20]),
+      getRectsForRange: (start: number, end: number) => [
+        {
+          rect: [
+            0,
+            0,
+            (end - start) * 10 + (start <= 3 && end > 3 ? 120 : 0),
+            0,
+          ],
+        },
+      ],
+    } as unknown as Paragraph;
+    expect(
+      tellParagraphLines(ck, wide, text, 100, {
+        breaksWords: true,
+        atoms: [chip],
+        indices,
+      }),
+    ).toBe("go\nJohn Smithson\nand\nxxxxxxxxxx\nxxxxx");
   });
 });
 
@@ -116,25 +184,18 @@ describe("hintedLinesFit", () => {
   });
 });
 
-describe("breakBeforeSplitWord — a no-break space is no place to break", () => {
-  it("the word after a no-break space stays with what is before it", () => {
-    const text = "ab\u00a0antidisestablishmentarianism";
-    expect(breakBeforeSplitWord(text, [0, 12, 24])).toBe(text);
-  });
-});
-
 /**
  * `overflow-wrap: normal` with a word wider than the box: CSS lets that word out on a line of its
  * own and breaks every other line at the box. The paragraph laid out wide enough for the word
  * broke every line that wide (수리 검증 2026-12-24: four lines of 166 ~ 181 in a box of 100).
  */
-describe("tellNormalLines", () => {
+describe("tellLines", () => {
   /** Ten px a character. */
   const widthOf = (start: number, end: number) => (end - start) * 10;
 
   it("the long word is alone on its line, the other lines break at the box", () => {
     expect(
-      tellNormalLines(
+      tellLines(
         "The word antidisestablishmentarianism is very long",
         100,
         widthOf,
@@ -142,48 +203,46 @@ describe("tellNormalLines", () => {
     ).toBe("The word\nantidisestablishmentarianism\nis very\nlong");
   });
 
-  it("no word wider than the box: the paragraph breaks its own lines", () => {
-    expect(tellNormalLines("one two three four", 100, widthOf)).toBeUndefined();
+  it("no word wider than the box: every line breaks at it", () => {
+    expect(tellLines("one two three four", 100, widthOf)).toBe(
+      "one two\nthree four",
+    );
   });
 
   it("a line that fits to the px stays whole — the next word goes down", () => {
     // "aaaa bbbbb" = 100, in 100.
-    expect(tellNormalLines("aaaa bbbbb cc dddddddddddd", 100, widthOf)).toBe(
+    expect(tellLines("aaaa bbbbb cc dddddddddddd", 100, widthOf)).toBe(
       "aaaa bbbbb\ncc\ndddddddddddd",
     );
   });
 
   it("a hard break starts its piece anew, with the text's own indices", () => {
     const seen: [number, number][] = [];
-    const told = tellNormalLines(
-      "ab cd\nefghijklmnopq rs",
-      100,
-      (start, end) => {
-        seen.push([start, end]);
-        return widthOf(start, end);
-      },
-    );
+    const told = tellLines("ab cd\nefghijklmnopq rs", 100, (start, end) => {
+      seen.push([start, end]);
+      return widthOf(start, end);
+    });
     expect(told).toBe("ab cd\nefghijklmnopq\nrs");
     expect(seen).toContainEqual([6, 19]);
     expect(seen).toContainEqual([20, 22]);
   });
 
   it("punctuation stays with its word, a URL is one word", () => {
-    expect(
-      tellNormalLines("see https://example.com/a/b, ok", 100, widthOf),
-    ).toBe("see\nhttps://example.com/a/b,\nok");
+    expect(tellLines("see https://example.com/a/b, ok", 100, widthOf)).toBe(
+      "see\nhttps://example.com/a/b,\nok",
+    );
   });
 
   it("a word goes down with its hyphen: it fits a line only with what sticks to it", () => {
     // "aaaa-" 50 · "bbbb" 40 fits 90 with it, "bbbb-" 50 does not
-    expect(tellNormalLines("aaaa-bbbb-cc ddddddddddddddd", 90, widthOf)).toBe(
+    expect(tellLines("aaaa-bbbb-cc ddddddddddddddd", 90, widthOf)).toBe(
       "aaaa-\nbbbb-cc\nddddddddddddddd",
     );
   });
 
   it("Korean folds between characters — only the long Latin word is let out", () => {
     expect(
-      tellNormalLines("가나다라마바사아자차카 abcdefghijklmno", 100, widthOf),
+      tellLines("가나다라마바사아자차카 abcdefghijklmno", 100, widthOf),
     ).toBe("가나다라마바사아자차\n카\nabcdefghijklmno");
   });
 });

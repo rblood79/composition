@@ -135,8 +135,8 @@ describe("withTextInk — one ink for every text color", () => {
     );
     const paint = source.slice(source.indexOf("const pushRun = ("));
     expect(paint).toContain("withTextInk(ck, run?.color ?? node.text!.color");
-    // the main builder and every rebuilt one (small caps · runs · the ellipsis' · the word re-break)
-    expect(paint.match(/pushRun\(/g)!.length).toBeGreaterThanOrEqual(6);
+    // the main builder and every rebuilt one (`addContent` — small caps · runs) · the ellipsis'
+    expect(paint.match(/pushRun\(/g)!.length).toBeGreaterThanOrEqual(5);
     // (a bare style only where this CanvasKit has no runtime effects)
     expect(paint.match(/\.pushStyle\(/g)!.length).toBe(1);
     // a token's label (its own paragraph, drawn inside its chip) takes the same ink

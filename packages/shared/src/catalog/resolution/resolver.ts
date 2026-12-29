@@ -43,9 +43,15 @@ import {
   catalogRowProps,
   catalogRowStanding,
   type CatalogRowScope,
+  CATALOG_ROW_CONTROL_TYPES,
+  catalogEmptyControlProps,
+  withoutPlaceSamples,
   withoutSampleContent,
 } from "../document/rowSampleContent";
-import { bindTemplateValue } from "../document/templateBindingValue";
+import {
+  WHOLE_TEMPLATE_BINDING,
+  bindTemplateValue,
+} from "../document/templateBindingValue";
 import {
   boundLabelOrigin,
   catalogOwnedPartSource,
@@ -1553,7 +1559,8 @@ function nestTreeRows(
   data: CatalogBoundRow,
   project: (row: CatalogBoundRow) => ResolvedCatalogNode | undefined,
   isTreeItem: (node: ResolvedCatalogNode) => boolean,
-  isInstance: (node: ResolvedCatalogNode) => boolean,
+  /** The template root of the composite a node is an instance of. */
+  rootOf: (node: ResolvedCatalogNode) => string | undefined,
   isTableRow?: (node: ResolvedCatalogNode) => boolean,
 ): ResolvedCatalogNode {
   if (!isTreeItem(node))
@@ -1562,15 +1569,17 @@ function nestTreeRows(
       : node;
   // (A TreeItem instance — 「TreeItem/Default」 — holds its TreeItem as its template root; its own
   // nested items — the starter's 「Node 1.1」 — are samples.)
-  if (isInstance(node))
+  // (A component made of one holds that instance as its root: the root goes on down.)
+  const rootId = rootOf(node);
+  if (rootId)
     return {
       ...node,
       children: node.children.flatMap((child) =>
         !isTreeItem(child)
           ? [child]
-          : isInstance(child)
+          : child.sourceId !== rootId && rootOf(child)
             ? []
-            : [nestTreeRows(child, data, project, isTreeItem, isInstance)],
+            : [nestTreeRows(child, data, project, isTreeItem, rootOf)],
       ),
     };
   const nested = (data.children ?? []).flatMap((child) => {
@@ -1590,7 +1599,7 @@ function nestTreeRows(
             child,
             project,
             isTreeItem,
-            isInstance,
+            rootOf,
           ),
         ]
       : [];
@@ -2182,10 +2191,12 @@ export function resolveCatalogNode(
    * (Form → field → Label, `via`).
    */
   const ruleDefinitions = new Map<DefinitionId, Definition>();
-  const ruleDefinitionOf = (definitionId: DefinitionId) => {
+  const ruleDefinitionOf = (definitionId: DefinitionId): Definition => {
     const cached = ruleDefinitions.get(definitionId);
     if (cached) return cached;
     const definition = lookupDefinition(definitionId);
+    // (A component made of a component's instance goes on to that one's root — the element it draws.)
+    ruleDefinitions.set(definitionId, definition);
     if (definition.mode !== "composite" || !definition.templateRootId) {
       ruleDefinitions.set(definitionId, definition);
       return definition;
@@ -2197,7 +2208,7 @@ export function resolveCatalogNode(
       : graph.getEntry(rootId);
     const result =
       template && "definitionId" in template
-        ? lookupDefinition(template.definitionId)
+        ? ruleDefinitionOf(template.definitionId)
         : definition;
     ruleDefinitions.set(definitionId, result);
     return result;
@@ -2245,10 +2256,19 @@ export function resolveCatalogNode(
           })),
     );
   };
+  /**
+   * Whether a child of `parentType` is an item the rows are for. (A Cascader's Popover owns fixed
+   * status rows: only its list box and the items in it take data rows — the Popover passes them on.)
+   */
+  const takesRows = (type: string, parentType: string): boolean =>
+    CATALOG_ROW_ITEM_TYPES.has(type) &&
+    !(parentType === "Popover" && type === "CascaderItem");
   /** A resolved node instantiates a composite (its template root is its child). */
-  const isInstanceRecord = (node: ResolvedCatalogNode) => {
+  const instanceRootOf = (node: ResolvedCatalogNode): string | undefined => {
     const definition = lookupDefinition(node.definitionId);
-    return definition.mode === "composite" && !!definition.templateRootId;
+    return definition.mode === "composite"
+      ? definition.templateRootId
+      : undefined;
   };
   /**
    * ADR-310 — the collection item a bound list repeats per data row: a project node marked `repeat`
@@ -2406,6 +2426,28 @@ export function resolveCatalogNode(
   const pickerOfList = (
     instancePath: readonly (NodeId | TemplateId)[],
   ): string | undefined => instancePath.findLast((id) => cascaderKeeps.has(id));
+  /**
+   * The rows a list of `type` repeats over: one that grows with them takes the Builder's sample
+   * (`at` = its resolved identity), a picker's list with the picker's chosen rows kept.
+   */
+  const sampledListRows = (
+    rowSet: readonly CatalogBoundRow[] | undefined,
+    type: string,
+    visual: Values,
+    sizing: Readonly<Record<string, number | null>>,
+    at: string,
+    instancePath: readonly (NodeId | TemplateId)[],
+  ): readonly CatalogBoundRow[] | undefined =>
+    rowSet &&
+    SAMPLED_ROW_OWNERS.has(type) &&
+    catalogGrowsWithRows(visual, sizing)
+      ? keptSample(
+          rowSet,
+          sampledRows(rowSet, at),
+          type === "ListBox" ? pickerOfList(instancePath) : undefined,
+          at,
+        )
+      : rowSet;
   const carouselPageRuns = new Set<string>();
   /** A page indicator's row marks the current page: its state flags and, when unwritten, its accent fill. */
   const applyCarouselPage = (
@@ -4041,12 +4083,22 @@ export function resolveCatalogNode(
   let rowContent:
     | { row: CatalogBoundRow; component: CatalogRowScope["component"] }
     | undefined;
+  /** The Carousel's supplied slide label follows the row (an authored edit keeps its text). */
+  const isSlideLabel = (node: NodeEntry): boolean =>
+    node.props.children === undefined &&
+    typeof node.textsOf === "string" &&
+    /^lib:template:component-carousel__track-\d+-text$/.test(
+      catalogPartSource(library, node.textsOf),
+    ) &&
+    ruleDefinitionOf(node.definitionId).name === "Text";
   /** An authored node's props in a data row whose item is `itemId` (its own, outside its content). */
   const rowPropsOf = (
     node: NodeEntry,
     row: CatalogBoundRow | undefined,
     itemId: string | undefined,
     owned: boolean,
+    /** The item is the root of a component: what is written in it is the component's own. */
+    component = false,
   ): PropWrites => {
     const item = row && itemId ? graph.getEntry(itemId) : undefined;
     const standing =
@@ -4060,15 +4112,42 @@ export function resolveCatalogNode(
         : undefined;
     // (An owned node a row reaches is the row's; a project template's is where the item holds it.)
     return item?.kind === "node" &&
-      (standing === "row" || (owned && standing === "outside"))
-      ? catalogRowProps(library, node, siteLanguage, {
-          item: ruleDefinitionOf(item.definitionId).name,
-          ...(rowContent?.row === row
-            ? { component: rowContent!.component }
-            : {}),
-        })
+      (standing === "row" ||
+        standing === "control" ||
+        (owned && standing === "outside"))
+      ? catalogRowProps(
+          library,
+          node,
+          siteLanguage,
+          {
+            item: ruleDefinitionOf(item.definitionId).name,
+            ...(rowContent?.row === row
+              ? { component: rowContent!.component }
+              : {}),
+          },
+          {
+            ...(standing === "control" || (component && node.id !== item.id)
+              ? { standing: "control" as const }
+              : {}),
+            ...(node.id === item.id
+              ? {
+                  rowText:
+                    GROUP_ROW_ITEM[ruleDefinitionOf(node.definitionId).name]
+                      ?.text,
+                }
+              : {}),
+          },
+        )
       : catalogCopyProps(library, node, siteLanguage);
   };
+  /**
+   * A row's item that is an instance of a user component: the component's root is the item — keyed by
+   * the row, its places the row's (`{label}`) — and what the component writes in it stays.
+   */
+  const componentItem = (definitionId: DefinitionId, rootId: TemplateId) =>
+    definitionId.startsWith("project:") && !rootId.startsWith("lib:")
+      ? { rowStart: true, component: true, sampleOwner: rootId as NodeId }
+      : {};
   /** The template root of a definition that is a Table (its origin's instances); else none. */
   const catalogTableRootOf = (
     definitionId: DefinitionId,
@@ -4476,6 +4555,8 @@ export function resolveCatalogNode(
       rowLabel?: CatalogRowLabel;
       rowSet?: readonly CatalogBoundRow[];
       sampleOwner?: NodeId;
+      /** Inside a button of the row (`CATALOG_ROW_CONTROL_TYPES`): its texts are the button's. */
+      inControl?: boolean;
     },
   ): ResolvedCatalogNode | undefined => {
     // (An unlocked Library copy follows its sample's state parts as the locked sample does — the
@@ -4530,15 +4611,20 @@ export function resolveCatalogNode(
       : ownedRowing?.sampleOwner;
     // (A Breadcrumb row's label text is the row's label — as on a template position.)
     const ownedType = ruleDefinitionOf(node.definitionId).name;
-    const ownedRowLabel = ownedRow
-      ? ownedType === "TabPanel"
-        ? ("content" as const)
-        : ownedType === "Breadcrumb"
-          ? ("label" as const)
-          : ownedType === "Card"
-            ? ("slots" as const)
-            : ownedRowing?.rowLabel
-      : undefined;
+    const inControl =
+      !!ownedRow &&
+      (!!ownedRowing?.inControl ||
+        (!ownedRowing?.rowStart && CATALOG_ROW_CONTROL_TYPES.has(ownedType)));
+    const ownedRowLabel =
+      ownedRow && !inControl
+        ? ownedType === "TabPanel"
+          ? ("content" as const)
+          : ownedType === "Breadcrumb"
+            ? ("label" as const)
+            : ownedType === "Card"
+              ? ("slots" as const)
+              : ownedRowing?.rowLabel
+        : undefined;
     selection?.onVisit?.(node.id);
     if (node.enabled === false) return undefined;
     const unshown = !catalogNodeVisibleAt(node, breakpoint);
@@ -4697,8 +4783,11 @@ export function resolveCatalogNode(
         wroteKey(node.props, key),
       );
       // As on a row template position: only content props read the row (ADR-162 allowlist).
+      const empty = ownedRowing?.inControl
+        ? catalogEmptyControlProps(library, node)
+        : undefined;
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS)
-        if (key in props)
+        if (key in props && !empty?.has(key))
           props[key] = bindRowValue(props[key], ownedRow, rowPlaceOf(key));
       bindRowVariant(ownedType, props, ownedRow);
       bindTreeIssue(ownedType, props, ownedRow);
@@ -4706,15 +4795,7 @@ export function resolveCatalogNode(
       const labelField = rowLabelField(ownedRowing?.rowLabel, props, ownedType);
       if (labelField)
         props.children = String(ownedRow.values[labelField] ?? "");
-      // The Carousel's supplied slide label follows the row. An authored edit keeps its text.
-      if (
-        ownedType === "Text" &&
-        node.props.children === undefined &&
-        typeof node.textsOf === "string" &&
-        /^lib:template:component-carousel__track-\d+-text$/.test(
-          catalogPartSource(library, node.textsOf),
-        )
-      )
+      if (isSlideLabel(node))
         props.children = String(ownedRow.values.label ?? ownedRow.key);
       if (cellField !== undefined && cellField in ownedRow.values) {
         const explanation = cellProvenanceOf(
@@ -5017,8 +5098,18 @@ export function resolveCatalogNode(
               : ownedRow
                 ? {
                     row: ownedRow,
+                    ...(ownedRowing?.rowStart
+                      ? componentItem(node.definitionId, templateRootId)
+                      : {}),
+                    ...(inControl ? { inControl } : {}),
                     ...(ownedRowLabel ? { rowLabel: ownedRowLabel } : {}),
-                    ...(sampleOwner ? { sampleOwner } : {}),
+                    ...(sampleOwner &&
+                    !(
+                      ownedRowing?.rowStart &&
+                      node.definitionId.startsWith("project:")
+                    )
+                      ? { sampleOwner }
+                      : {}),
                   }
                 : ownedRowing?.rowSet
                   ? { rowSet: ownedRowing.rowSet }
@@ -5043,7 +5134,12 @@ export function resolveCatalogNode(
       rowsRead = resolved.rowsRead;
       if (resolved.body) push(children, resolved.body);
     }
-    if (!rowsRead && nodeBinding && rows && !charted)
+    // (Not an unlocked Library origin's own Table: the open page lists all its parts, as locked.)
+    const ownTable =
+      definition.mode !== "composite" &&
+      ownedType === "Table" &&
+      !graph.definitionOfTemplateRoot(node.id)?.startsWith("lib:");
+    if (!rowsRead && nodeBinding && rows && !charted && !ownTable)
       rowSet =
         keyedRows ??
         readItemRows(nodeBinding, node.id, instancePath, cascaderKeep);
@@ -5051,99 +5147,154 @@ export function resolveCatalogNode(
       selection?.ownedChildren?.(node.id, instancePath) ?? node.children;
     // (ADR-326 §4.2 — a Cascader's row template sits in its list box: the rows reach it the way
     //  a picker's reach its ListBox, no owner case of its own.)
-    const childRows =
-      (["Tabs", "TabList", "Carousel", "CarouselTrack"].includes(ownedType)
+    // (A list that is its own part — a detached one — repeats its item over its own data, as the
+    //  instance's template root did; a placed instance's rows went to that root, except the parts a
+    //  Tabs · Carousel holds itself.)
+    const ownRows =
+      definition.mode !== "composite" ||
+      ["Tabs", "TabList", "Carousel", "CarouselTrack"].includes(ownedType)
         ? rowSet
-        : undefined) ?? ownedRowing?.rowSet;
-    const ownedItems = childRows
-      ? ownedChildren.filter((childId) => {
-          const child = graph.getEntry(childId);
-          return (
-            child?.kind === "node" &&
-            CATALOG_ROW_ITEM_TYPES.has(
-              ruleDefinitionOf(child.definitionId).name,
-            )
-          );
-        })
-      : [];
-    const passRows =
-      childRows && (ownedItems.length === 0 || ownedType === "Tabs")
-        ? childRows
         : undefined;
-    for (const childId of ownedChildren) {
-      const childPath = [...instancePath, childId];
-      if (selection && !selection.include(childId, childPath)) continue;
-      const child = graph.getEntry(childId);
-      if (child?.kind !== "node")
-        throw new CatalogValidationError("DANGLING_CHILD", childId);
-      // ADR-310: an item (or section) marked `repeat` is a run of rows — its own data (①), the
-      // outer row's child rows (②) or the owner's (③); the other items are static.
-      const segment =
-        child.repeat || isCarouselIndicator(childId)
-          ? repeatRows(childId, childPath, childRows, ownedRow)
-          : undefined;
-      if (segment) {
-        const run = runRowsOf(segment);
-        segment.forEach((_, place) => {
-          // (A windowed run's rows keep their place in the whole run — identity and `rowIndex`.)
-          const data = run.data(place);
-          const index = rowIndexOf(segment, place);
-          const kept = run.kept(place);
-          if (kept) return void children.push(kept);
-          const projectRow = (row: CatalogBoundRow) =>
-            resolveOwned(child, childPath, undefined, self, {
-              row,
-              rowStart: true,
-            });
-          const projected = projectRow(data);
-          if (projected)
-            push(children, {
-              // (ADR-315 Phase 5 — a Table row's child rows nest in it: `nestTableRows`.)
-              ...nestTreeRows(
-                index === 0 &&
-                  !selectValueRuns.has(childId) &&
-                  !["Tab", "TabPanel"].includes(
-                    ruleDefinitionOf(child.definitionId).name,
-                  )
-                  ? projected
-                  : withRowKey(projected, data.key),
-                data,
-                projectRow,
-                // (ADR-322 Phase 4 — a Cascader's own row item nests its child rows, a Tree's way.)
-                (node) =>
-                  ruleDefinitionOf(node.definitionId).name === "CascaderItem" &&
-                  isTreeItemRecord(node),
-                isInstanceRecord,
-                isTableRowRecord,
-              ),
-              rowIndex: index,
-            });
-        });
-        continue;
-      }
-      pushOwnedChild(
-        children,
-        child,
-        resolveOwned(
-          child,
-          childPath,
-          undefined,
-          self,
-          ownedRow || passRows || (childRows && isSection(child))
-            ? {
-                ...(ownedRow ? { row: ownedRow } : {}),
-                // (A static section's items read the owner's rows too — ③ inside a section.)
-                ...(passRows || (childRows && isSection(child))
-                  ? { rowSet: passRows ?? childRows! }
-                  : {}),
-                ...(ownedRowLabel ? { rowLabel: ownedRowLabel } : {}),
-                ...(sampleOwner ? { sampleOwner } : {}),
-              }
-            : undefined,
-        ),
-        self,
+    let rowMark: { rowCount: number; rowsShown: number } | undefined;
+    const projectOwned = (
+      listRows: readonly CatalogBoundRow[] | undefined,
+    ): ResolvedCatalogNode[] => {
+      const out: ResolvedCatalogNode[] = [];
+      // (The row's item as its own part — a detached one: its parts read what it shows, as its
+      //  template read the instance.)
+      const outerContent = rowContent;
+      if (ownedRow && ownedRowing?.rowStart && definition.mode !== "composite")
+        rowContent = {
+          row: ownedRow,
+          component: {
+            type: ownedType,
+            bindings: props as Readonly<Record<string, AuthoredValue>>,
+          },
+        };
+      const childRows = sampledListRows(
+        listRows,
+        definition.mode === "composite" ? "" : ownedType,
+        visual,
+        sizing,
+        `${instancePath.join("/")}::${node.id}`,
+        instancePath,
       );
-    }
+      const ownedItems = childRows
+        ? ownedChildren.filter((childId) => {
+            const child = graph.getEntry(childId);
+            if (child?.kind !== "node") return false;
+            return takesRows(
+              ruleDefinitionOf(child.definitionId).name,
+              ownedType,
+            );
+          })
+        : [];
+      const passRows =
+        childRows && (ownedItems.length === 0 || ownedType === "Tabs")
+          ? childRows
+          : undefined;
+      for (const childId of ownedChildren) {
+        const childPath = [...instancePath, childId];
+        if (selection && !selection.include(childId, childPath)) continue;
+        const child = graph.getEntry(childId);
+        if (child?.kind !== "node")
+          throw new CatalogValidationError("DANGLING_CHILD", childId);
+        // ADR-310: an item (or section) marked `repeat` is a run of rows — its own data (①), the
+        // outer row's child rows (②) or the owner's (③); the other items are static.
+        const segment =
+          child.repeat || isCarouselIndicator(childId)
+            ? repeatRows(childId, childPath, childRows, ownedRow)
+            : undefined;
+        if (segment) {
+          const run = runRowsOf(segment);
+          segment.forEach((_, place) => {
+            // (A windowed run's rows keep their place in the whole run — identity and `rowIndex`.)
+            const data = run.data(place);
+            const index = rowIndexOf(segment, place);
+            const kept = run.kept(place);
+            if (kept) return void out.push(kept);
+            const projectRow = (row: CatalogBoundRow) =>
+              resolveOwned(child, childPath, undefined, self, {
+                row,
+                rowStart: true,
+              });
+            const projected = projectRow(data);
+            if (projected)
+              push(out, {
+                // (ADR-315 Phase 5 — a Table row's child rows nest in it: `nestTableRows`.)
+                ...nestTreeRows(
+                  index === 0 &&
+                    !selectValueRuns.has(childId) &&
+                    !["Tab", "TabPanel"].includes(
+                      ruleDefinitionOf(child.definitionId).name,
+                    )
+                    ? projected
+                    : withRowKey(projected, data.key),
+                  data,
+                  projectRow,
+                  isTreeItemRecord,
+                  instanceRootOf,
+                  isTableRowRecord,
+                ),
+                rowIndex: index,
+              });
+          });
+          continue;
+        }
+        // (ADR-315 Phase 5 증분 5c — a bound Table's footer: its rows read the totals row.)
+        const totalsRow =
+          childRows && ownedType === "TableFooter"
+            ? catalogTotalsRow(childRows)
+            : undefined;
+        if (totalsRow) {
+          pushOwnedChild(
+            out,
+            child,
+            resolveOwned(child, childPath, undefined, self, { row: totalsRow }),
+            self,
+          );
+          continue;
+        }
+        pushOwnedChild(
+          out,
+          child,
+          resolveOwned(
+            child,
+            childPath,
+            undefined,
+            self,
+            ownedRow || passRows || (childRows && isSection(child))
+              ? {
+                  ...(ownedRow ? { row: ownedRow } : {}),
+                  ...(inControl ? { inControl } : {}),
+                  // (A static section's items read the owner's rows too — ③ inside a section.)
+                  ...(passRows || (childRows && isSection(child))
+                    ? { rowSet: passRows ?? childRows! }
+                    : {}),
+                  ...(ownedRowLabel ? { rowLabel: ownedRowLabel } : {}),
+                  ...(sampleOwner ? { sampleOwner } : {}),
+                }
+              : undefined,
+          ),
+          self,
+        );
+      }
+      rowMark =
+        childRows?.length === 0 && ["Tabs", "TabList"].includes(ownedType)
+          ? { rowCount: 0, rowsShown: 0 }
+          : childRows &&
+              definition.mode !== "composite" &&
+              SAMPLED_ROW_OWNERS.has(ownedType) &&
+              catalogGrowsWithRows(visual, sizing) &&
+              ownedChildren.some(repeats)
+            ? {
+                rowCount: rowCountOf(childRows),
+                rowsShown: rowsShownOf(childRows),
+              }
+            : undefined;
+      rowContent = outerContent;
+      return out;
+    };
     for (const rule of stateVisual(node.definitionId))
       applyWrites(visual, rule);
     if (state && node.stateRules?.[state])
@@ -5153,15 +5304,13 @@ export function resolveCatalogNode(
       findOverride(node.definitionId)?.stateRules,
       node.stateRules,
     ]);
-    return {
+    const recordOf = (parts: ResolvedCatalogNode[]): ResolvedCatalogNode => ({
       sourceId: node.id,
       instancePath,
       definitionId: node.definitionId,
       props,
       visual,
-      ...(childRows?.length === 0 && ["Tabs", "TabList"].includes(ownedType)
-        ? { rowCount: 0, rowsShown: 0 }
-        : {}),
+      ...rowMark,
       ...(ownStates ? { stateVisual: ownStates } : {}),
       layout: unshown ? { ...layout, display: "none" } : layout,
       sizing,
@@ -5173,8 +5322,29 @@ export function resolveCatalogNode(
       name: node.name,
       regions: node.regions,
       placeholder: node.placeholder,
-      children,
-    };
+      children: parts,
+    });
+    if (!ownTable)
+      return recordOf([
+        ...children,
+        ...projectOwned(ownRows ?? ownedRowing?.rowSet),
+      ]);
+    // (A Table that is its own part takes its instance's pipeline: its rows sorted · cut · grouped,
+    //  its columns projected.)
+    return resolveCompositeBody({
+      node,
+      templateRootId: node.id,
+      instancePath,
+      parent,
+      props,
+      visual,
+      sizing,
+      layers,
+      nodeBinding,
+      keyedRows,
+      project: (shownRows) =>
+        recordOf(projectOwned(shownRows ?? ownedRowing?.rowSet)),
+    }).body;
   };
   /**
    * ADR-310 Phase 4 — the rows a bound Table's Row template repeats over: sorted by the Preview's
@@ -5353,7 +5523,13 @@ export function resolveCatalogNode(
     const shown = fixed
       ? ordered.slice(0, Math.ceil(height! / TABLE_MIN_ROW_HEIGHT) + 1)
       : rowSample
-        ? sampledRows(ordered, `${instancePath}::${bodyId}`)
+        ? sampledRows(
+            ordered,
+            // (A Table that is its own part: its body is an owned node, one step below it.)
+            tableId.endsWith(`::${rootId}`)
+              ? `${instancePath}/${bodyId}::${bodyId}`
+              : `${instancePath}::${bodyId}`,
+          )
         : // (The window is the bound node's — its `rowDisplay` says whether it has one. ADR-315
           //  Phase 5: a grouped run's, over the rows its open groups show.)
           ordered.find((row) => !row.pinned)?.group ||
@@ -5578,6 +5754,10 @@ export function resolveCatalogNode(
        * this projects: its literal content writes are its sample content, not the row's.
        */
       sampleOwner?: NodeId;
+      /** Inside a button of the row (`CATALOG_ROW_CONTROL_TYPES`): its texts are the button's. */
+      inControl?: boolean;
+      /** `sampleOwner` is the root of the component the row's item is an instance of. */
+      component?: boolean;
     },
     tableChildren?: readonly ResolvedCatalogNode[],
   ): ResolvedCatalogNode | undefined => {
@@ -5775,6 +5955,38 @@ export function resolveCatalogNode(
         return undefined;
       }
     }
+    // (An instance's root is told by the instance: a button the row repeats is the item itself.)
+    const inControl =
+      !!row &&
+      (!!rowing?.inControl ||
+        (!root &&
+          !rowing?.rowStart &&
+          CATALOG_ROW_CONTROL_TYPES.has(templateTypeName(templateId))));
+    /** An empty place of the row's button (its template's `{icon}` with no icon): no row's field. */
+    const emptyPlace = (key: string): boolean => {
+      if (
+        !rowing?.inControl ||
+        !catalogPartSource(library, templateId).startsWith("lib:") ||
+        !CATALOG_ROW_CONTROL_TYPES.has(templateTypeName(path[0]!))
+      )
+        return false;
+      const written = template.props[key];
+      const own =
+        written && typeof written === "object" && "kind" in written
+          ? written.kind === "set"
+            ? written.value
+            : undefined
+          : written;
+      const place =
+        typeof own === "string"
+          ? WHOLE_TEMPLATE_BINDING.exec(own)?.[1]
+          : undefined;
+      return (
+        place !== undefined &&
+        props[key] === own &&
+        !(bindings && place in bindings)
+      );
+    };
     // A path patch's authoring fields (Phase 4b) layer over the template node's own.
     // (A position holding the instance's own child list carries its field writes too.)
     const patch = layeredPatch;
@@ -5800,7 +6012,16 @@ export function resolveCatalogNode(
     // one's is.)
     if ("kind" in template) {
       // (An unlocked origin's copy node: its library texts in the site's language.)
-      applyWrites(props, rowPropsOf(template, row, rowing?.sampleOwner, false));
+      applyWrites(
+        props,
+        rowPropsOf(
+          template,
+          row,
+          rowing?.sampleOwner,
+          false,
+          rowing?.component,
+        ),
+      );
     } else applyValues(props, catalogTemplateProps(template, siteLanguage));
     const templateToolbar = scheduleToolbarRoot(definition, parent);
     if (templateToolbar)
@@ -5858,9 +6079,15 @@ export function resolveCatalogNode(
         applyWrites(
           props,
           row &&
+            !inControl &&
             (rowing?.sampleOwner === owner.id ||
               found.some((item) => item.owner.id === rowing?.sampleOwner))
-            ? withoutSampleContent(patch.props)
+            ? rowing?.component
+              ? withoutPlaceSamples(
+                  patch.props,
+                  "kind" in template ? {} : template.props,
+                )
+              : withoutSampleContent(patch.props)
             : patch.props,
         );
       if (patch.sizing) applyWrites(sizing, patch.sizing);
@@ -5895,7 +6122,7 @@ export function resolveCatalogNode(
       );
       // Only content props read the row (ADR-162 allowlist): a user's `{…}` text elsewhere stays.
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS)
-        if (key in props)
+        if (key in props && !emptyPlace(key))
           props[key] = bindRowValue(props[key], row, rowPlaceOf(key));
       bindRowVariant(templateTypeName(templateId), props, row);
       bindTreeIssue(templateTypeName(templateId), props, row);
@@ -5908,6 +6135,8 @@ export function resolveCatalogNode(
         templateTypeName(templateId),
       );
       if (labelField) props.children = String(row.values[labelField] ?? "");
+      if ("kind" in template && isSlideLabel(template))
+        props.children = String(row.values.label ?? row.key);
     }
     // (ADR-326 판독 h3 — a bound Cascader in a project component: its sample keeps its start
     //  path as an owned one's does — its rows read again with the keys its props name.)
@@ -6224,34 +6453,20 @@ export function resolveCatalogNode(
         ]
       : [];
     const availableRows = rowing?.rowSet;
-    const rowSet =
-      availableRows &&
-      SAMPLED_ROW_OWNERS.has(templateTypeName(templateId)) &&
-      catalogGrowsWithRows(visual, sizing)
-        ? keptSample(
-            availableRows,
-            sampledRows(
-              availableRows,
-              `${instancePath.join("/")}::${templateId}`,
-            ),
-            templateTypeName(templateId) === "ListBox"
-              ? pickerOfList(instancePath)
-              : undefined,
-            `${instancePath.join("/")}::${templateId}`,
-          )
-        : availableRows;
-    // A Cascader's Popover owns fixed status rows. Only the list and its nested
-    // items consume data rows, so the Popover must pass the rows on to the list.
+    const rowSet = sampledListRows(
+      availableRows,
+      templateTypeName(templateId),
+      visual,
+      sizing,
+      `${instancePath.join("/")}::${templateId}`,
+      instancePath,
+    );
     const cascaderStatusOwner =
       rowSet && templateTypeName(templateId) === "Popover";
     const itemPositions = rowSet
-      ? template.children.filter((childId) => {
-          const type = templateTypeName(childId);
-          return (
-            CATALOG_ROW_ITEM_TYPES.has(type) &&
-            !(cascaderStatusOwner && type === "CascaderItem")
-          );
-        })
+      ? template.children.filter((childId) =>
+          takesRows(templateTypeName(childId), templateTypeName(templateId)),
+        )
       : [];
     // The rows reach the item positions below a part without them (TagGroup > TagList > Tag).
     const passRows =
@@ -6259,23 +6474,28 @@ export function resolveCatalogNode(
       (itemPositions.length === 0 || templateTypeName(templateId) === "Tabs")
         ? rowSet
         : undefined;
-    const rowLabel = row
-      ? templateTypeName(templateId) === "TabPanel"
-        ? ("content" as const)
-        : templateTypeName(templateId) === "Breadcrumb"
-          ? ("label" as const)
-          : templateTypeName(templateId) === "Card"
-            ? ("slots" as const)
-            : rowing?.rowLabel
-      : undefined;
+    const rowLabel =
+      row && !inControl
+        ? templateTypeName(templateId) === "TabPanel"
+          ? ("content" as const)
+          : templateTypeName(templateId) === "Breadcrumb"
+            ? ("label" as const)
+            : templateTypeName(templateId) === "Card"
+              ? ("slots" as const)
+              : rowing?.rowLabel
+        : undefined;
     const childRowing =
       row || passRows
         ? {
             ...(row ? { row } : {}),
+            ...(inControl ? { inControl } : {}),
             ...(passRows ? { rowSet: passRows } : {}),
             ...(rowLabel ? { rowLabel } : {}),
             ...(row && rowing?.sampleOwner
-              ? { sampleOwner: rowing.sampleOwner }
+              ? {
+                  sampleOwner: rowing.sampleOwner,
+                  ...(rowing.component ? { component: true } : {}),
+                }
               : {}),
           }
         : undefined;
@@ -6312,7 +6532,13 @@ export function resolveCatalogNode(
               bindings,
               undefined,
               patches,
-              { row: data, rowStart: true },
+              {
+                row: data,
+                rowStart: true,
+                ...(childId.startsWith("lib:")
+                  ? {}
+                  : { sampleOwner: childId as NodeId }),
+              },
             );
           const run = runRowsOf(segment);
           segment.forEach((_, place) => {
@@ -6333,7 +6559,7 @@ export function resolveCatalogNode(
                   data,
                   projectRow,
                   isTreeItemRecord,
-                  isInstanceRecord,
+                  instanceRootOf,
                   isTableRowRecord,
                 ),
                 rowIndex: index,
@@ -6505,9 +6731,22 @@ export function resolveCatalogNode(
                     : row
                       ? {
                           row,
+                          ...(inControl ? { inControl } : {}),
                           ...(rowLabel ? { rowLabel } : {}),
                           ...(rowing?.sampleOwner
-                            ? { sampleOwner: rowing.sampleOwner }
+                            ? {
+                                sampleOwner: rowing.sampleOwner,
+                                ...(rowing.component
+                                  ? { component: true }
+                                  : {}),
+                              }
+                            : {}),
+                          // (A component made of a component's instance: its root is the item.)
+                          ...(rowing?.rowStart
+                            ? componentItem(
+                                template.definitionId,
+                                nestedTemplateRootId as TemplateId,
+                              )
                             : {}),
                         }
                       : ownedNestedRows
@@ -6608,7 +6847,7 @@ export function resolveCatalogNode(
         };
       const rowItems = rowSet
         ? change.childIds.filter((childId) =>
-            CATALOG_ROW_ITEM_TYPES.has(templateTypeName(childId)),
+            takesRows(templateTypeName(childId), templateTypeName(templateId)),
           )
         : [];
       ownedRowItems = rowItems.filter(repeats).length;
@@ -6654,7 +6893,7 @@ export function resolveCatalogNode(
                   data,
                   projectRow,
                   isTreeItemRecord,
-                  isInstanceRecord,
+                  instanceRootOf,
                   isTableRowRecord,
                 ),
                 rowIndex: index,
@@ -6699,8 +6938,9 @@ export function resolveCatalogNode(
             const child = graph.getEntry(childId);
             return (
               child?.kind === "node" &&
-              CATALOG_ROW_ITEM_TYPES.has(
+              takesRows(
                 ruleDefinitionOf(child.definitionId).name,
+                templateTypeName(templateId),
               )
             );
           })
@@ -6742,7 +6982,7 @@ export function resolveCatalogNode(
                   data,
                   projectRow,
                   isTreeItemRecord,
-                  isInstanceRecord,
+                  instanceRootOf,
                   isTableRowRecord,
                 ),
                 rowIndex: index,
@@ -6782,6 +7022,7 @@ export function resolveCatalogNode(
                   isSection(child)))
               ? {
                   ...(row ? { row } : {}),
+                  ...(inControl ? { inControl } : {}),
                   // (ADR-310: a Card's owned title · description Text read the row's fields.)
                   ...(row && rowLabel ? { rowLabel } : {}),
                   // (A static section's items read the owner's rows too — ③ inside a section.)

@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import type { Canvas, CanvasKit, Paragraph } from "canvaskit-wasm";
 import { setBorderSnapRatio } from "@composition/rendering";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { catalogTextMeasure } from "../../../catalogRuntime/textMeasure";
 import { skiaFontManager } from "./fontManager";
 import { initCanvasKit } from "./initCanvasKit";
@@ -105,26 +105,12 @@ beforeAll(async () => {
   expect(skiaFontManager.hasFont("Pretendard")).toBe(true);
 }, 60_000);
 
-/** The lines `renderText` draws `content` on in a box `width` wide. */
-function painted(
+const textNode = (
   content: string,
   width: number,
   extra: Record<string, unknown> = {},
-): number[] {
-  let lines: number[] = [];
-  const recorder = new ck.PictureRecorder();
-  const canvas = recorder.beginRecording(ck.LTRBRect(-1e4, -1e4, 1e4, 1e6));
-  const seen = new Proxy(canvas, {
-    get(target, key) {
-      if (key === "drawParagraph")
-        return (paragraph: Paragraph) => {
-          lines = paragraph.getLineMetrics().map((line) => line.width);
-        };
-      const value = (target as unknown as Record<PropertyKey, unknown>)[key];
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  }) as Canvas;
-  const node = {
+): SkiaNodeData =>
+  ({
     type: "text",
     x: 0,
     y: 0,
@@ -144,7 +130,28 @@ function painted(
       align: "left",
       ...extra,
     },
-  } as unknown as SkiaNodeData;
+  }) as unknown as SkiaNodeData;
+
+/** The lines `renderText` draws `content` on in a box `width` wide. */
+function painted(
+  content: string,
+  width: number,
+  extra: Record<string, unknown> = {},
+): number[] {
+  let lines: number[] = [];
+  const recorder = new ck.PictureRecorder();
+  const canvas = recorder.beginRecording(ck.LTRBRect(-1e4, -1e4, 1e4, 1e6));
+  const seen = new Proxy(canvas, {
+    get(target, key) {
+      if (key === "drawParagraph")
+        return (paragraph: Paragraph) => {
+          lines = paragraph.getLineMetrics().map((line) => line.width);
+        };
+      const value = (target as unknown as Record<PropertyKey, unknown>)[key];
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  }) as Canvas;
+  const node = textNode(content, width, extra);
   renderText(ck, seen, node, skiaFontManager.getFontMgr());
   recorder.finishRecordingAsPicture().delete();
   recorder.delete();
@@ -166,6 +173,26 @@ const measured = (
       ...extra,
     } as Parameters<typeof catalogTextMeasure>[1],
     width,
+  ).height / LINE;
+
+/** The same of a text with styled runs — their lines' heights are the paragraph's (14 / 21: whole px). */
+const measuredRuns = (
+  content: string,
+  width: number,
+  runs: Parameters<typeof catalogTextMeasure>[3],
+  extra: Record<string, unknown> = {},
+): number =>
+  catalogTextMeasure(
+    content,
+    {
+      fontSize: SIZE,
+      fontWeight: 400,
+      lineHeight: LINE / SIZE,
+      fontFamily: "Pretendard",
+      ...extra,
+    } as Parameters<typeof catalogTextMeasure>[1],
+    width,
+    runs,
   ).height / LINE;
 
 const LONG =
@@ -226,6 +253,333 @@ describe("a URL wider than the box — one word to the paint's tokens, pieces to
         painted(URL_TEXT, width).length,
       );
   });
+
+  // (The layout wraps a text only when its box is wider than this: a text without white space
+  //  answered its whole width, and stayed one line at any width.)
+  it("min-content is the widest piece the browser keeps whole", () => {
+    const widths = (text: string) => {
+      const size = catalogTextMeasure(text, {
+        fontSize: SIZE,
+        fontWeight: 400,
+        lineHeight: LINE / SIZE,
+        fontFamily: "Pretendard",
+      } as Parameters<typeof catalogTextMeasure>[1]);
+      return { full: size.exactWidth!, min: size.minWidth! };
+    };
+    const close = (text: string, piece: string) =>
+      expect(widths(text).min, text).toBeCloseTo(widths(piece).full, 0);
+    close("https://x.io/aaaa?q=1", "https://x.io/aaaa?");
+    close("See https://x.io/aaaa/bbbb now", "https://x.io/aaaa/bbbb");
+    close("가나다라", "가");
+    close("aaaa-bb", "aaaa-");
+    close("aaaa/bbbb", "aaaa/bbbb");
+    close("antidisestablishmentarianism", "antidisestablishmentarianism");
+  });
+
+  // (The paragraph floors its width: whether the "-" went down depended on the fraction.)
+  it.each([13, 14, 15, 16, 17, 18, 20])(
+    "at %d px, a box just as wide as a piece keeps its hyphen on the line",
+    (fontSize) => {
+      const [piece] = painted("Save-", 1000, { fontSize });
+      for (const text of ["Save-as-copy", "Save-as copy"]) {
+        const lines = painted(text, piece!, { fontSize });
+        expect(lines, text).toHaveLength(3);
+        expect(lines[0], text).toBeCloseTo(piece!, 1);
+      }
+    },
+  );
+
+  it("breaks after its ? as the browser does, and nowhere else", () => {
+    const url =
+      "https://example.com/very/long/path/segment?query=abcdefghijklmnop&x=1234567890";
+    expect(painted(url, 160)).toHaveLength(2);
+    expect(measured(url, 160)).toBe(2);
+    expect(painted(url.replace("?", "/"), 160)).toHaveLength(1);
+  });
+});
+
+/** One drawn line: where its ink starts · ends (from the text's box) and its painted baseline. */
+interface DrawnLine {
+  readonly left: number;
+  readonly right: number;
+  readonly baseline: number;
+}
+/** What `renderText` puts on the canvas for a text, drawn `times` times (the last one's calls). */
+function drawn(
+  content: string,
+  width: number,
+  extra: Record<string, unknown> = {},
+  times = 1,
+): { lines: DrawnLine[]; rects: number[][]; chips: number } {
+  const node = textNode(content, width, extra);
+  let lines: DrawnLine[] = [];
+  let rects: number[][] = [];
+  let chips = 0;
+  for (let turn = 0; turn < times; turn++) {
+    lines = [];
+    rects = [];
+    chips = 0;
+    const recorder = new ck.PictureRecorder();
+    const canvas = recorder.beginRecording(ck.LTRBRect(-1e4, -1e4, 1e4, 1e6));
+    const seen = new Proxy(canvas, {
+      get(target, key) {
+        if (key === "drawParagraph")
+          return (paragraph: Paragraph, x: number, y: number) => {
+            for (const line of paragraph.getLineMetrics())
+              lines.push({
+                left: x + line.left,
+                right: x + line.left + line.width,
+                baseline: y + Math.round(line.baseline),
+              });
+          };
+        if (key === "drawRect")
+          return (rect: ArrayLike<number>) => rects.push([...Array.from(rect)]);
+        if (key === "drawRRect") return () => (chips += 1);
+        const value = (target as unknown as Record<PropertyKey, unknown>)[key];
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }) as Canvas;
+    renderText(ck, seen, node, skiaFontManager.getFontMgr());
+    recorder.finishRecordingAsPicture().delete();
+    recorder.delete();
+  }
+  return { lines, rects, chips };
+}
+const near = (value: number) => expect.closeTo(value, 0) as number;
+
+describe("range-formatted text — the lines the measure counts and the paint draws are CSS's", () => {
+  const PATH =
+    "https://example.com/verylongpathsegmentwithoutanybreakpoints/anotherverylongsegment";
+  const text = `Read ${PATH} before we start the meeting`;
+  const run = (part: string, marks: Record<string, unknown>, of = text) => ({
+    start: of.indexOf(part),
+    end: of.indexOf(part) + part.length,
+    ...marks,
+  });
+  const bold = [run(PATH, { fontWeight: 700 })];
+
+  it("a URL in a styled run is one line of its own, whatever its slashes", () => {
+    for (const width of [160, 200, 240, 290, 330]) {
+      const { lines } = drawn(text, width, { runs: bold });
+      const past = lines.filter((line) => line.right > width + 1);
+      expect(past, `box ${width}`).toHaveLength(1);
+      expect(past[0]!.left).toBe(0);
+      expect(measuredRuns(text, width, bold), `box ${width}`).toBe(
+        lines.length,
+      );
+    }
+    // Read | https://… | before we start the meeting
+    expect(drawn(text, 290, { runs: bold }).lines).toHaveLength(3);
+  });
+
+  it("a path that fits the box but not its line goes down whole, with and without runs", () => {
+    const path = "please choose one/another/third then go on with it";
+    const runs = [run("choose", { fontWeight: 700 }, path)];
+    const word = drawn("one/another/third", 400).lines[0]!.right;
+    let whole = 0;
+    for (let width = Math.ceil(word) + 2; width < 330; width += 3) {
+      const { lines } = drawn(path, width, { runs });
+      expect(measuredRuns(path, width, runs), `box ${width}`).toBe(
+        lines.length,
+      );
+      expect(measured(path, width), `box ${width}, plain`).toBe(
+        painted(path, width).length,
+      );
+      if (lines[1] && lines[1].right >= word) whole += 1;
+    }
+    expect(whole).toBeGreaterThan(10);
+  });
+
+  it("a run after the told breaks keeps its decoration under its own words, drawn again too", () => {
+    // Korean breaks between characters: a break there is inserted and moves every index after it.
+    const korean = `가나다라마바사아자차카타파하 ${PATH}  before the meeting`;
+    const runs = [run("meeting", { decoration: 1 }, korean)];
+    const first = drawn(korean, 120, { runs });
+    const again = drawn(korean, 120, { runs }, 2);
+    const last = first.lines.at(-1)!;
+    const word = drawn("meeting", 400).lines[0]!.right;
+    expect(first.rects).toHaveLength(1);
+    const [left, top, right] = first.rects[0]!;
+    expect(right! - left!).toBeCloseTo(word, 0);
+    expect(right).toBeCloseTo(last.right, 0);
+    expect(top).toBeGreaterThan(last.baseline - 1);
+    expect(again).toEqual(first);
+  });
+
+  it("a larger run is measured by its own size: its long word is let out alone", () => {
+    const big = "a bb/cccccccc dd ee ff";
+    const runs = [run("bb/cccccccc", { fontSize: 42 }, big)];
+    const { lines } = drawn(big, 120, { runs });
+    expect(lines.filter((line) => line.right > 121)).toHaveLength(1);
+    expect(lines).toHaveLength(3);
+  });
+});
+
+describe("a text that may break inside words fills each line with the characters that fit", () => {
+  const PATH =
+    "https://example.com/verylongpathsegmentwithoutanybreakpoints/anotherverylongsegment";
+  const value = `Read ${PATH} before @person joins`;
+  const wrap = { overflowWrap: "break-word", whiteSpace: "pre-wrap" };
+  const chip = {
+    inset: 5,
+    borderWidth: 1,
+    radius: 4,
+    fill: Float32Array.of(0, 0, 1, 1),
+  };
+  const chipAt = value.indexOf("@person");
+  const chips = [{ start: chipAt, end: chipAt + 7, chip }];
+  const fonts = [{ start: chipAt, end: chipAt + 7, inset: chip.inset }];
+  const letter = () => drawn("m", 400).lines[0]!.right;
+
+  it("a token field's URL: no line but the last piece's has room for another letter", () => {
+    for (const width of [192, 220.4, 262, 302]) {
+      const { lines, chips: boxes } = drawn(value, width, {
+        ...wrap,
+        runs: chips,
+      });
+      // (the token's own label is drawn first — the text's lines are the rest)
+      const text = lines.slice(1);
+      expect(boxes).toBe(1);
+      expect(measuredRuns(value, width, fonts, wrap), `box ${width}`).toBe(
+        text.length,
+      );
+      // (to a layout unit — `CATALOG_LINE_FIT_SLACK`)
+      for (const line of text)
+        expect(line.right).toBeLessThanOrEqual(width + 1 / 64);
+      // Read | https://… filled … | last piece and the words after it
+      for (const line of text.slice(1, -2))
+        expect(line.right, `box ${width}`).toBeGreaterThan(width - letter());
+    }
+  });
+
+  it("the token stays at its words after the breaks, drawn again too", () => {
+    const once = drawn(value, 262, { ...wrap, runs: chips });
+    expect(drawn(value, 262, { ...wrap, runs: chips }, 2)).toEqual(once);
+    const [label] = once.lines;
+    // "gsegment before @person joins": inside the last line
+    expect(label!.baseline).toBe(once.lines.at(-1)!.baseline);
+    expect(label!.left).toBeGreaterThan(40);
+    expect(label!.right).toBeLessThan(once.lines.at(-1)!.right);
+  });
+
+  it("a plain text: the measure counts the lines drawn at every width", () => {
+    const plain = { overflowWrap: "break-word" };
+    for (let width = 60; width < 340; width += 7)
+      expect(measured(value, width, plain), `box ${width}`).toBe(
+        painted(value, width, plain).length,
+      );
+  });
+});
+
+describe("a line wider than its box starts at its start edge, the others stay aligned", () => {
+  const long = "The word Pneumonoultramicroscopicsilicovolcanoconiosis is long";
+  const widths = (width: number, extra: Record<string, unknown> = {}) =>
+    drawn(long, width, extra).lines.map((line) => line.right - line.left);
+
+  it.each([
+    ["center", 0.5],
+    ["right", 1],
+  ] as const)("%s", (align, share) => {
+    const [first, word, last] = widths(150);
+    for (const times of [1, 2]) {
+      const { lines } = drawn(long, 150, { align }, times);
+      expect(lines).toHaveLength(3);
+      expect(lines.map((line) => line.left)).toEqual([
+        near((150 - first!) * share),
+        near(0),
+        near((150 - last!) * share),
+      ]);
+      expect(lines[1]!.right).toBeCloseTo(word!, 0);
+      // the lines stand where one paragraph puts them
+      expect(lines.map((line) => line.baseline)).toEqual(
+        drawn(long, 150).lines.map((line) => line.baseline),
+      );
+    }
+  });
+
+  it("at an inset: from the content box's start, not the element's", () => {
+    const { lines } = drawn(long, 150, { align: "center", paddingLeft: 24 });
+    expect(lines[1]!.left).toBeCloseTo(24, 0);
+  });
+
+  it("a line as wide as its box to the px is no overflow: one paragraph draws all", () => {
+    const text = "aaaa bbbbb cc";
+    const width = Math.ceil(drawn("aaaa bbbbb", 400).lines[0]!.right);
+    const { lines } = drawn(text, width, { align: "center" });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]!.left).toBeCloseTo(0, 0);
+    expect(lines[1]!.left).toBeGreaterThan(width / 4);
+  });
+
+  it("one long word alone · `pre` lines · a styled run", () => {
+    const word = "Pneumonoultramicroscopicsilico";
+    expect(drawn(word, 100, { align: "center" }).lines[0]!.left).toBeCloseTo(
+      0,
+      0,
+    );
+    const pre = `ab\n${word}\ncd`;
+    const short = drawn("ab", 400).lines[0]!.right;
+    const { lines } = drawn(pre, 100, { align: "right", whiteSpace: "pre" });
+    expect(lines.map((line) => line.left)).toEqual([
+      near(100 - short),
+      near(0),
+      near(100 - drawn("cd", 400).lines[0]!.right),
+    ]);
+    const at = long.indexOf("long");
+    const marked = drawn(long, 150, {
+      align: "right",
+      runs: [{ start: at, end: at + 4, decoration: 1 }],
+    });
+    expect(marked.lines[1]!.left).toBeCloseTo(0, 0);
+    // (its underline ends with the line, at the box's end)
+    expect(marked.rects).toHaveLength(1);
+    expect(marked.rects[0]![2]).toBeCloseTo(150, 0);
+  });
+});
+
+describe("a font the browser is still loading", () => {
+  it.each([
+    // (Chrome's own line boxes of Pretendard at 2x: 24px in 36 · 19px in 28.5 · 13px in 15.6 — measured 2026-12-29)
+    [24, 1.5, 26.5],
+    [19, 1.5, 21],
+    [13, 1.2, 12.5],
+  ])(
+    "the layout reads %ipx / %f from the Canvas's font file, not from the DOM's fallback font",
+    (fontSize, lineHeight, baseline) => {
+      const holder = globalThis as unknown as Record<string, unknown>;
+      const before = globalThis.devicePixelRatio;
+      let ready = false;
+      const read = vi.fn();
+      holder.document = {
+        fonts: { check: () => ready },
+        get body() {
+          read();
+          return null;
+        },
+      };
+      holder.devicePixelRatio = 2;
+      try {
+        const line = () =>
+          catalogTextMeasure.lineMetrics!({
+            fontFamily: "Pretendard",
+            fontSize,
+            fontWeight: 900,
+            lineHeight,
+          } as Parameters<typeof catalogTextMeasure>[1]);
+        expect(line()).toEqual({
+          height: fontSize * lineHeight,
+          baseline: expect.closeTo(baseline, 5),
+        });
+        expect(read).not.toHaveBeenCalled();
+        ready = true;
+        line();
+        expect(read).toHaveBeenCalled();
+      } finally {
+        delete holder.document;
+        holder.devicePixelRatio = before;
+      }
+    },
+  );
 });
 
 describe("no word wider than the box — the paragraph breaks its own lines", () => {

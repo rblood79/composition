@@ -29,6 +29,10 @@ import type { CompiledPartRule } from "./rulePartRules";
 import type { Scalar } from "./types";
 
 import { catalogActionBadgeCornerParts } from "../rule/actionBadge";
+import {
+  GRID_LIST_ITEM_COLUMN,
+  GRID_LIST_ITEM_COLUMNS,
+} from "../rule/gridListDom";
 import { TREE_ROW_KEY } from "../rule/treeDom";
 import { catalogCalendarCellSize } from "../resolvers/resolveCatalogRuleCanvasBox";
 
@@ -584,8 +588,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // the texts; its texts inset 16 a side — the label 500, the description `--text-xs`, both in the
   // card's color (`MANUAL_ITEM_LABEL_COLORS`); the selection checkbox over the photo, 16 in.
   // The S2 ListView row (`ListView.tsx` `listitem`, 2026-10-25 — the reference image card before):
-  // a grid — a leading visual (Image 32 square · Icon · the selection checkbox) across both rows,
-  // 8 before the texts; the label over its description (2 apart) — at least 40 high, padded 8 · 12,
+  // a grid — the selection checkbox, then a leading visual (Image 32 square · Icon), each across both
+  // rows in its own column and 8 before what follows (`gridListDom.ts` `GRID_LIST_ITEM_COLUMNS`); the label over its description (2 apart) — at least 40 high, padded 8 · 12,
   // a 1px `--border` line under each row. Its fill (hover · selected) is the GridListItem rule's.
   GridListItem: () => {
     const fontSize = textPx("text-sm");
@@ -611,17 +615,19 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
             | undefined
         )?.sizeSelectors?.M?.[".react-aria-Image"]?.["margin-right"],
       ) ?? space("sm");
-    const leading: CompiledPartRule["layout"] = {
-      gridColumnStart: "1",
+    const leading = (
+      column: keyof typeof GRID_LIST_ITEM_COLUMN,
+    ): CompiledPartRule["layout"] => ({
+      gridColumnStart: GRID_LIST_ITEM_COLUMN[column],
       gridRowStart: "1",
       gridRowEnd: "3",
       marginRight: `${leadingMargin}px`,
-    };
+    });
     return {
       followsRule: true,
       layout: {
         display: "grid",
-        gridTemplateColumns: "auto minmax(0, 1fr)",
+        gridTemplateColumns: GRID_LIST_ITEM_COLUMNS,
         alignItems: "center",
         rowGap: "2px",
         columnGap: "0px",
@@ -643,14 +649,14 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       parts: <CompiledPartRule[]>[
         {
           childType: "Image",
-          layout: leading,
+          layout: leading("visual"),
           // (`GridList.css` `var(--radius-sm)` — a token value, read when drawn: ADR-345 2e)
           visual: { width: 32, height: 32, radius: "{radius.sm}" },
         },
-        { childType: "Icon", layout: leading, visual: {} },
+        { childType: "Icon", layout: leading("visual"), visual: {} },
         {
           childType: "Text",
-          layout: { gridColumnStart: "2" },
+          layout: { gridColumnStart: GRID_LIST_ITEM_COLUMN.text },
           visual: {
             ...(fontSize && lineHeight
               ? {
@@ -663,7 +669,10 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         {
           childType: "Text",
           childProps: { slot: "description" },
-          layout: { gridColumnStart: "2", gridRowStart: "2" },
+          layout: {
+            gridColumnStart: GRID_LIST_ITEM_COLUMN.text,
+            gridRowStart: "2",
+          },
           visual: {
             fontWeight: 400,
             ...(descSize && descLine
@@ -677,7 +686,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         {
           childType: "Checkbox",
           childProps: { slot: "selection" },
-          layout: leading,
+          layout: leading("selection"),
           visual: {},
         },
       ],

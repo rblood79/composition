@@ -296,18 +296,19 @@ describe("nodeRendererText 는 한 줄을 글리프 잉크로 가운데 놓지 �
     expect(block).toContain("layoutMaxWidth + CATALOG_LINE_FIT_SLACK,");
     // a text that keeps its words whole: the text as given, broken by the paragraph at the box —
     // or, with a word wider than the box, on the lines told from the paragraph's own widths
-    // (`tellNormalLines` — `longWordLines.integration.test.ts` draws them)
+    // (`tellParagraphLines` — `longWordLines.integration.test.ts` draws them)
     expect(block).toContain('if (!hintsFit && overflowWrap === "normal") {');
     expect(block).toContain("ownOf(processedText);");
     expect(block).toContain(
-      "tellNormalLines(processedText, fit, (start, end) =>",
+      "tellParagraphLines(ck, paragraph, processedText, fit)",
     );
-    expect(block).toContain("paragraphRangeWidth(ck, own, start, end)");
     expect(block).toContain("effectiveLayoutWidth = fit;");
     // (never every line as wide as the longest word)
     expect(block).not.toContain("getMinIntrinsicWidth");
     // whole px above the widest told line — the paragraph floors its width
-    expect(block).toContain("Math.ceil(line.width) + 1");
+    expect(block).toContain(
+      "effectiveLayoutWidth = layoutToldLines(paragraph, fit);",
+    );
     // its lines are the paragraph's: not laid out again on one line
     expect(block).toContain("rebroken = true;");
     // built again at most twice (the text as given · its told lines) — no turn per word
@@ -324,12 +325,20 @@ describe("nodeRendererText 는 한 줄을 글리프 잉크로 가운데 놓지 �
       resolve(__dirname, "../../../../catalogRuntime/textMeasure.ts"),
       "utf8",
     );
-    expect(measure).toMatch(
-      /!runs\?\.length &&\s+!catalogTextBreaksWords\(font\) &&\s+\(font\.wordBreak \?\? "normal"\) === "normal" &&\s+\(min > maxWidth \|\| mayHoldLongToken\(text, maxWidth, font\.fontSize\)\)\s+\? longWordLines\(paragraph, text, maxWidth \+ CATALOG_LINE_FIT_SLACK\)/,
-    );
+    // (one question for the measure and the paint of runs — `longWordLines.integration.test.ts`
+    //  draws and counts them)
     expect(measure).toContain(
-      "return tellNormalLines(text, fit, (start, end) =>",
+      "tellParagraphLines(getCanvasKit(), paragraph, text, fit, {",
     );
+    const paint = readFileSync(
+      resolve(__dirname, "../nodeRendererText.ts"),
+      "utf8",
+    );
+    expect(paint).toContain(
+      "tellParagraphLines(ck, paragraph, renderableText, fit, {",
+    );
+    // (never the held paragraph: its text is the leaf's at every width)
+    expect(measure).toContain("if (laid !== paragraph) laid.delete();");
     const root = readFileSync(
       resolve(
         __dirname,
@@ -341,45 +350,6 @@ describe("nodeRendererText 는 한 줄을 글리프 잉크로 가운데 놓지 �
     expect(root).toMatch(
       /const wrapped = this\.textMeasure!\(\s+leaf\.text,\s+leaf\.font,\s+contentWidth,/,
     );
-  });
-
-  it("runs that break inside words start a word they split on a line of its own — the paint and the layout measure", () => {
-    const paint = readFileSync(
-      resolve(__dirname, "../nodeRendererText.ts"),
-      "utf8",
-    );
-    const start = paint.indexOf(
-      "// ADR-299 runs that break inside words: CSS starts a word",
-    );
-    expect(start).toBeGreaterThan(-1);
-    const block = paint.slice(
-      start,
-      paint.indexOf("if (isEllipsis && ellipsisDroppedAll(paragraph)) {"),
-    );
-    expect(block).toMatch(
-      /alignedRuns &&\s+!isEllipsis &&\s+layoutMaxWidth < 100000 &&\s+wordBreak === "normal" &&\s+\(overflowWrap === "break-word" \|\| overflowWrap === "anywhere"\)/,
-    );
-    expect(block).toContain(
-      "paragraph.layout(layoutMaxWidth + CATALOG_LINE_FIT_SLACK);",
-    );
-    expect(block).toContain("breakBeforeSplitWord(");
-    // (a chip is one place in the paragraph: its lines are read as indices of the text)
-    expect(block).toContain("fromParagraph(line.startIndex)");
-    expect(block).toContain("addRuns(again, renderableText, alignedRuns);");
-    // the layout measure takes the same turns — the box is as tall as the lines drawn
-    const measure = readFileSync(
-      resolve(__dirname, "../../../../catalogRuntime/textMeasure.ts"),
-      "utf8",
-    );
-    expect(measure).toContain("breakBeforeSplitWord(");
-    expect(measure).toMatch(
-      /\(font\.wordBreak \?\? "normal"\) === "normal" &&\s+\(font\.overflowWrap === "break-word" \|\| font\.overflowWrap === "anywhere"\)/,
-    );
-    expect(measure).toContain(
-      "laid = measureParagraphOf(current, font, runs);",
-    );
-    // (never the held paragraph: its text is the leaf's at every width)
-    expect(measure).toContain("if (laid !== paragraph) laid.delete();");
   });
 
   it("rebreaksHintedLines: only a breaking text's several hinted lines, broken into more", () => {

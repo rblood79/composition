@@ -7,7 +7,10 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
+import {
+  insertNodes,
+  removeTargets,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
 import { CatalogWorkspace } from "../workspace";
@@ -102,14 +105,36 @@ describe("Layers tree — connect reads again only when something moved", () => 
     stepped.connect();
     expect(pageRows).toHaveBeenCalledTimes(2);
     stepped.setExpanded(new Set([stepped.getSnapshot()[0]!.id]));
-    expect(
-      stepped.getSnapshot()[0]!.children?.map(nodeOf),
-    ).toContain("project:node:between");
+    expect(stepped.getSnapshot()[0]!.children?.map(nodeOf)).toContain(
+      "project:node:between",
+    );
 
     pageRows.mockClear();
     const rooted = tree();
     workspace.setBreakpoint("tablet");
     rooted.connect();
     expect(pageRows).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * 2026-12-29 — a panel closed in `<Activity>` drops its subscriptions and, opened again, first
+ * subscribes to the node it last showed: deleted meanwhile, the read threw and the app went blank.
+ */
+it("subscribing to a node deleted meanwhile follows nothing, and does not throw", async () => {
+  const { workspace } = await open();
+  const target = { kind: "node", id: "project:node:first" as NodeId } as const;
+  const listener = vi.fn();
+  workspace.readModel.subscribeOwnFields(target, listener)();
+  workspace.execute(
+    removeTargets({ targets: [target], newId: workspace.newId } as never),
+  );
+  const stop = workspace.readModel.subscribeOwnFields(target, listener);
+  expect(() => stop()).not.toThrow();
+  expect(listener).not.toHaveBeenCalled();
+  // Undo brings it back: the next subscription follows it.
+  workspace.undo();
+  expect(workspace.readModel.ownFields(target).props).toMatchObject({
+    children: { value: "first" },
   });
 });

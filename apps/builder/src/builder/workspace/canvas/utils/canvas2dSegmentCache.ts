@@ -146,6 +146,24 @@ function isSymbolRun(text: string): boolean {
   return SYMBOL_RUN.test(text) && !text.includes("-");
 }
 
+/** 「?」 뒤에서도 줄을 나누지 않는 다음 글자 (닫는 구두점). */
+const NO_BREAK_AFTER_QUESTION = /^[!"'),./:;?\]}]/;
+/** 여는 괄호 앞에서 줄을 나눌 수 있는 앞 글자 (여는 괄호 · 「$」 · 「\'」 · 「/」 등은 아니다). */
+const BREAKS_BEFORE_BRACKET = /[!"#%&)*+,\-.:;=>?\\\]|}~]$/;
+
+/**
+ * 공백 없이 이어진 ASCII 기호 사이의 줄 나눔 자리 — Chromium 에서 기호 94 × 94 쌍을 폭 1px 상자로
+ * 잰 표 (2026-12-29). 브라우저는 주소를 「?」 뒤에서 나누고 (`segment?` / `query=…`), 닫는 기호 뒤의
+ * 여는 괄호 앞에서 나눈다 (`baz[0]` / `{x}`). 「/」 · 「&」 · 「=」 뒤에서는 나누지 않는다. 「-」 뒤는
+ * no-space chain 이 따로 연다.
+ */
+function breaksBetween(before: string, after: string): boolean {
+  return (
+    (before.endsWith("?") && !NO_BREAK_AFTER_QUESTION.test(after)) ||
+    (/^[(<[{]/.test(after) && BREAKS_BEFORE_BRACKET.test(before))
+  );
+}
+
 /**
  * 공백 판별 — NBSP 제외
  *
@@ -236,7 +254,8 @@ export function tokenize(text: string, wordBreak: string = "normal"): Token[] {
  * 4개의 선형 패스 (EXTERNAL_PATTERN_DELTA_2026-09 §B4-10):
  *   ① left-sticky   — 행두 금칙 + 라틴 trailing 구두점 (`%` `‰` `°` `…` 포함) → 선행 토큰
  *   ② forward-sticky — 여는 괄호·따옴표·아포스트로피 + numeric prefix (`$100`) → 후속 토큰
- *   ③ no-space chain — 공백 없이 이어진 `[word][symbol][word]` 는 한 단위 (이메일·경로·URL)
+ *   ③ no-space chain — 공백 없이 이어진 `[word][symbol][word]` 는 한 단위 (이메일·경로·URL).
+ *                     브라우저가 나누는 기호 사이 (`breaksBetween` — 「?」 뒤 · 닫는 기호 뒤 여는 괄호) 는 새 단위
  *   ④ keep-all      — 공백 경계 없이 이어진 breakable 그룹에 CJK 가 있으면 한 단위
  *
  * ② 는 구 `KINSOKU_TAIL` 분기를 대체한다. 구 분기는 `token.breakable` 을 요구했지만
@@ -301,14 +320,18 @@ export function preprocessTokens(
   const chained: Token[] = [];
   for (const token of forward) {
     const prev = chained[chained.length - 1];
+    const opens = prev !== undefined && breaksBetween(prev.text, token.text);
     const joinable =
       prev !== undefined &&
       !isWhitespaceToken(prev.text) &&
       !isWhitespaceToken(token.text) &&
       !containsCJK(prev.text) &&
       !containsCJK(token.text) &&
+      !opens &&
       // word + symbol | symbol + word (`-` 뒤는 break 허용 — 전화번호·하이픈)
       ((!token.breakable && isSymbolRun(token.text)) ||
+        // ② 가 다음 단어에 붙인 여는 괄호 · 통화 (`foo` + `(bar)` · `a` + `$100`) — 앞에 틈이 없다
+        (token.breakable && isSymbolRun(token.text.slice(0, 1))) ||
         (token.breakable &&
           isSymbolRun(prev.text.slice(-1)) &&
           prev.text.slice(-1) !== "-"));
@@ -317,7 +340,7 @@ export function preprocessTokens(
       prev.breakable = prev.breakable || token.breakable;
       continue;
     }
-    chained.push({ ...token });
+    chained.push(opens ? { ...token, breakable: true } : { ...token });
   }
 
   if (wordBreak !== "keep-all") return chained;

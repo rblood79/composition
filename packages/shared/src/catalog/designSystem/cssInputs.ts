@@ -39,6 +39,7 @@ import {
   isValueCondition,
   type ConditionalValue,
 } from "../rule/conditionTree";
+import { ruleInheritsFontSize } from "../rule/inheritedFont";
 import { activeComponentRulesTable } from "./active";
 import { catalogSharedRootOwner } from "./sharedRoot";
 
@@ -670,7 +671,7 @@ export function catalogCssInputs(
           meta.containerStyles as ComponentSpec<unknown>["containerStyles"],
         defaultVariant: rule.defaultVariant,
         defaultSize: rule.defaultSize ?? "M",
-        ...(rule.inheritsFont ? { inheritsFont: true } : {}),
+        ...(ruleInheritsFontSize(rule) ? { inheritsFont: true } : {}),
         variants,
         sizes,
         ...(meta.defaultBorder === "color"

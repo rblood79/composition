@@ -1,5 +1,6 @@
 import { ROW_TEMPLATE_BINDABLE_PROP_KEYS } from "../../collections/rowTemplateBindableProps";
-import { COLLECTION_TYPE_TABLE } from "./collectionItems";
+import { componentTypeSet } from "../../domain/componentTraits";
+import { CATALOG_ITEM_HOLDERS } from "./collectionItems";
 import { catalogBaseLibrary } from "./originFork";
 import {
   catalogCopyProps,
@@ -7,7 +8,10 @@ import {
   isTemplateBinding,
   type CatalogTextNode,
 } from "./templateLocalizedProps";
-import { bindTemplateValue } from "./templateBindingValue";
+import {
+  WHOLE_TEMPLATE_BINDING,
+  bindTemplateValue,
+} from "./templateBindingValue";
 import type {
   AuthoredValue,
   CatalogLibrary,
@@ -46,6 +50,24 @@ export function withoutSampleContent(writes: PropWrites): PropWrites {
   for (const [key, write] of Object.entries(writes))
     if (!isSampleContent(key, write)) kept[key] = write;
   return kept as PropWrites;
+}
+
+/**
+ * A component's writes at its row item's places without their samples: a literal where the origin
+ * holds a `{key}` (`places` — the item's label) is what the item showed before the rows; the
+ * component's own texts stay.
+ */
+export function withoutPlaceSamples(
+  writes: PropWrites,
+  places: Readonly<Record<string, unknown>>,
+): PropWrites {
+  return Object.fromEntries(
+    Object.entries(writes).filter(
+      ([key, write]) =>
+        !isSampleContent(key, write) ||
+        !isTemplateBinding(places[key] as AuthoredValue),
+    ),
+  ) as PropWrites;
 }
 
 /** A library composite's type (its root's, through the composites it is an instance of). */
@@ -95,6 +117,8 @@ function templateOwnerType(
 interface OriginContent {
   readonly value: AuthoredValue;
   readonly of?: string;
+  /** `CatalogTextLink.fixed`. */
+  readonly fixed?: true;
 }
 
 /**
@@ -123,7 +147,11 @@ export function catalogOriginContent(
         };
     } else
       content[key] = isTemplateBinding(value)
-        ? { value, of: templateOwnerType(base, template.id) }
+        ? {
+            value,
+            of: templateOwnerType(base, template.id),
+            ...(link.fixed ? { fixed: link.fixed } : {}),
+          }
         : { value };
   }
   return content;
@@ -148,65 +176,117 @@ export interface CatalogRowScope {
  * A `{key}` is of one component: the copy reads what that component gives (an item's `icon`, a label
  * set to `{unit}`), then the row where it is the row's item — a detached Button's `{label}` in the
  * item is neither.
+ *
+ * What the node itself holds stays in two cases: a value its detached item gave in a prop no row fills
+ * (an ActionButton's `icon` — `CatalogTextLink.fixed`), and the texts of a button in the row (`standing: "control"` — its 「Edit」 is what it does, not the row's sample: 사용자 결정
+ * 2026-12-29).
  */
 export function catalogRowProps(
   library: CatalogLibrary,
   node: CatalogTextNode & { readonly props: PropWrites },
   language: string,
   { item, component }: CatalogRowScope,
+  {
+    standing = "row",
+    rowText,
+  }: {
+    readonly standing?: "row" | "control";
+    /** The prop the row's label goes to (`catalogRowItemTextProp`) where the node is the row's item. */
+    readonly rowText?: string;
+  } = {},
 ): PropWrites {
-  const props: Record<string, PropWrites[string]> = {
-    ...withoutSampleContent(catalogCopyProps(library, node, language, false)),
-  };
-  for (const [key, { value, of }] of Object.entries(
-    catalogOriginContent(library, node),
-  )) {
-    if (key in props) continue;
-    const shown =
-      of !== undefined && of === component?.type
-        ? bindTemplateValue(value, component.bindings)
-        : value;
+  const content = catalogOriginContent(library, node);
+  const own =
+    standing === "control"
+      ? catalogCopyProps(library, node, language)
+      : catalogCopyProps(library, node, language, false);
+  /** What the component gives the place (`{date}` of a Timeline's item — the row's, when it has one). */
+  const given = ({ value, of }: OriginContent): AuthoredValue =>
+    of !== undefined && of === component?.type
+      ? bindTemplateValue(value, component.bindings)
+      : value;
+  const props: Record<string, PropWrites[string]> = {};
+  for (const [key, write] of Object.entries(own))
+    if (
+      standing === "control" ||
+      !isSampleContent(key, write) ||
+      (content[key]?.fixed && given(content[key]) === content[key].value)
+    )
+      props[key] = write;
+  for (const [key, place] of Object.entries(content)) {
+    const { value, of } = place;
+    // (A button's text is its own; one its item gave it — a filter chip's `{value}` — is the item's.)
+    const ofItem = of !== undefined && of === item && isTemplateBinding(value);
+    if (standing === "control" ? !ofItem : key in props) continue;
+    if (key === rowText && !isTemplateBinding(value)) continue;
+    const shown = given(place);
     if (isTemplateBinding(shown) && shown === value && of !== item) continue;
     props[key] = { kind: "set", value: shown };
   }
   return props as PropWrites;
 }
 
-/** The collections (and their list parts · sections) an item type stands in. */
-const ITEM_HOLDERS = new Map(
-  COLLECTION_TYPE_TABLE.map((row) => [
-    row.item,
-    new Set(
-      [row.owner, row.list, row.section, ...(row.pickers ?? [])].filter(
-        Boolean,
-      ) as string[],
-    ),
-  ]),
-);
+/**
+ * The buttons (`buttonChildHost`): inside a data row — not the row's own item — a button's texts are
+ * its own and its origin's empty places (`{icon}`) stay empty.
+ */
+export const CATALOG_ROW_CONTROL_TYPES = componentTypeSet("buttonChildHost");
 
 /**
- * Where a node stands to the repeated item `itemId`: `row` — its content is the row's; `static` — in
- * an item of a list inside it that does not repeat, whose texts are its own; `outside`.
+ * The content props of an owned copy that still hold an empty place of the button it was copied from
+ * (a Button's `{icon}` with no icon): no field of the row, whatever its name.
+ */
+export function catalogEmptyControlProps(
+  library: CatalogLibrary,
+  node: CatalogTextNode & { readonly props: PropWrites },
+): ReadonlySet<string> {
+  const empty = new Set<string>();
+  for (const [key, { value, of }] of Object.entries(
+    catalogOriginContent(library, node),
+  )) {
+    const write = node.props[key];
+    if (
+      of !== undefined &&
+      CATALOG_ROW_CONTROL_TYPES.has(of) &&
+      isTemplateBinding(value) &&
+      write?.kind === "set" &&
+      write.value === value
+    )
+      empty.add(key);
+  }
+  return empty;
+}
+
+/**
+ * Where a node stands to the repeated item `itemId`: `row` — its content is the row's; `control` — a
+ * button inside it or a node in one, whose texts are the button's; `static` — in an item of a list
+ * inside it that does not repeat, whose texts are its own; `outside`.
  */
 export function catalogRowStanding(
   reader: Pick<CatalogReader, "getEntry" | "ownerOf">,
   typeOf: (definitionId: DefinitionId) => string,
   id: string,
   itemId: string,
-): "row" | "static" | "outside" {
-  let place: "row" | "static" = "row";
+): "row" | "control" | "static" | "outside" {
+  let place: "row" | "control" | "static" = "row";
   for (let at: string | undefined = id; at;) {
     if (at === itemId) return place;
     const owner = reader.ownerOf(at as NodeId);
     const entry = reader.getEntry(at);
     const above = owner === undefined ? undefined : reader.getEntry(owner);
     if (
-      at !== id &&
       place === "row" &&
+      entry?.kind === "node" &&
+      CATALOG_ROW_CONTROL_TYPES.has(typeOf(entry.definitionId))
+    )
+      place = "control";
+    if (
+      at !== id &&
+      place !== "static" &&
       entry?.kind === "node" &&
       !entry.repeat &&
       above?.kind === "node" &&
-      ITEM_HOLDERS.get(typeOf(entry.definitionId))?.has(
+      CATALOG_ITEM_HOLDERS.get(typeOf(entry.definitionId))?.has(
         typeOf(above.definitionId),
       )
     )

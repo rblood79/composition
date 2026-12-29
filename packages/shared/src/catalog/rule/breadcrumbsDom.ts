@@ -21,10 +21,23 @@ const LINK_TEXT = {
 } as const;
 
 /** A crumb's link: a plain `.breadcrumb-link` or an authored Link node standing as the crumb's link. */
-const CRUMB_LINKS = [
-  "& .breadcrumb-link",
-  "& .react-aria-Breadcrumb > .react-aria-Link",
-] as const;
+const LINK_STYLES = {
+  ...LINK_TEXT,
+  position: "relative",
+  color: "var(--fg-muted)",
+  "text-decoration": "none",
+  "border-radius": "var(--radius-sm)",
+  outline: "none",
+  cursor: "pointer",
+  transition: "color 150ms",
+} as const;
+
+/** The box a crumb's content stands in: S2's crumb is one row (`breadcrumbStyles` — flex, centred). */
+export const CRUMB_CONTENT = {
+  display: "inline-flex",
+  "align-items": "center",
+  gap: "inherit",
+} as const;
 
 /** S2 `chevronStyles` `marginStart: 'text-to-visual'` — 6/14 em (touch 8/17 em). */
 const CRUMB_GAP =
@@ -74,25 +87,20 @@ export const BREADCRUMBS_ROOT_SELECTORS: Record<string, Entry> = {
   // S2 `linkStyles` · `currentStyles`: the words are the crumb's size font; a link is `neutral-subdued`, the current
   // crumb `neutral` 700 (the Breadcrumb rule's `currentTextWeight`). The link's hover underline · disabled look
   // are `partStateStyles`; its keyboard focus ring too.
-  ...Object.fromEntries(
-    CRUMB_LINKS.map((selector): [string, Entry] => [
-      selector,
-      {
-        styles: {
-          ...LINK_TEXT,
-          position: "relative",
-          color: "var(--fg-muted)",
-          "text-decoration": "none",
-          "border-radius": "var(--radius-sm)",
-          outline: "none",
-          cursor: "pointer",
-          transition: "color 150ms",
-        },
-      },
-    ]),
-  ),
+  "& .react-aria-Breadcrumb > .react-aria-Link": { styles: LINK_STYLES },
+  // The crumb's own link · current box holds all its content (the label, and what the author adds — an Icon, a Text,
+  // a Button) on the crumb's one line, the crumb's gap apart, before the separator (the Canvas:
+  // `presence.ts` `catalogComposedParts`). An authored Link is its own box.
+  "& .breadcrumb-link": {
+    styles: { ...LINK_STYLES, ...CRUMB_CONTENT },
+  },
   "& .breadcrumb-current": {
-    styles: { ...LINK_TEXT, color: "var(--fg)", "font-weight": "700" },
+    styles: {
+      ...LINK_TEXT,
+      ...CRUMB_CONTENT,
+      color: "var(--fg)",
+      "font-weight": "700",
+    },
   },
   // The label Text follows the link · current box's font (size · weight · line · colour) — `.react-aria-Text`
   // declares its own values, which breaks the inheritance, so it is restored.

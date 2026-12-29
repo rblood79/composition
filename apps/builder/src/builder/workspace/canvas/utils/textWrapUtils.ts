@@ -13,7 +13,11 @@ import type {
   Paragraph,
   ParagraphStyle,
 } from "canvaskit-wasm";
-import { preprocessTokens, tokenize } from "./canvas2dSegmentCache";
+import {
+  preprocessTokens,
+  segmentGraphemes,
+  tokenize,
+} from "./canvas2dSegmentCache";
 
 // ============================================
 // CanvasKit 단어 폭 측정 헬퍼
@@ -268,58 +272,6 @@ const NO_BREAK_SPACES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * CSS starts a word it has to break (`overflow-wrap: break-word | anywhere`) on a line of its own:
- * the word first goes to the next line, and breaks there only because it is still too long.
- * SkParagraph breaks it where it stands, in the room left on its line — "Alpha antidis… / …" where
- * the Preview draws "Alpha / antidis…" (a TokenField's value at 240: 5 lines against 7,
- * 2026-12-24). A paragraph of one style is told by its break hints (`preprocessBreakWordText`);
- * one that breaks its own lines (styled runs — ADR-299, and the layout measure) is corrected from
- * its own layout: `lineStarts` are the line starts of the paragraph laid out at the box's width, as
- * indices of `text`.
- *
- * The first word the paragraph split that did not start its line gets the white space before it
- * made a line break — one character for one, so every index of `text` stands (the runs' ranges).
- * `text` itself when no word is so split: lay out and ask again until it comes back unchanged
- * (each turn takes one space, so it ends).
- */
-export function breakBeforeSplitWord(
-  text: string,
-  lineStarts: readonly number[],
-): string {
-  if (lineStarts.length < 2) return text;
-  const tokens = preprocessTokens(tokenize(text, "normal"));
-  let length = 0;
-  for (const token of tokens) length += token.text.length;
-  // (Tokens that do not add up to the text: its indices are not the tokens' — leave it.)
-  if (length !== text.length) return text;
-  let start = 0;
-  for (const token of tokens) {
-    const end = start + token.text.length;
-    if (
-      token.text &&
-      !/^\s+$/.test(token.text) &&
-      lineStarts.some((line) => line > start && line < end)
-    ) {
-      let lineStart = 0;
-      for (const line of lineStarts)
-        if (line <= start && line > lineStart) lineStart = line;
-      const before = text[start - 1];
-      if (
-        before !== undefined &&
-        before !== "\n" &&
-        /\s/.test(before) &&
-        // (A no-break space is no place to break — CSS keeps the word after it on its line.)
-        !NO_BREAK_SPACES.has(before) &&
-        text.slice(lineStart, start).trim() !== ""
-      )
-        return `${text.slice(0, start - 1)}\n${text.slice(start)}`;
-    }
-    start = end;
-  }
-  return text;
-}
-
-/**
  * Whether a hinted text's lines (Canvas 2D's breaks — ADR-051) fit their box by the paragraph's own
  * measure. Canvas 2D measures a line without the font's features (`CATALOG_FONT_FEATURES`), a
  * little narrower than it is drawn: a line that ends within a px of its box kept a word the Preview
@@ -370,82 +322,299 @@ export function paragraphRangeWidth(
   return width;
 }
 
+/** `[start, end)` of a text. */
+interface TextSpan {
+  readonly start: number;
+  readonly end: number;
+}
+/** What a line break goes around: white space, or a word with the tokens that stick to it. */
+interface LineUnit extends TextSpan {
+  readonly space: boolean;
+  /** Whether a line may break before it. */
+  readonly breakable: boolean;
+}
+
+const isSpace = (text: string): boolean =>
+  /^\s+$/.test(text) && ![...text].some((char) => NO_BREAK_SPACES.has(char));
+
 /**
- * CSS `overflow-wrap: normal` lines of a text with a word wider than its box, told as `\n`: the
- * word overflows on a line of its own and every other line still breaks at the box. A paragraph
- * has one width for all its lines — laid out wide enough for that word it breaks every line that
- * wide (four lines of 166 ~ 181 in a box of 100, where the Preview keeps 99 and lets one word
- * out — 수리 검증 2026-12-24) — so the lines are told and the paragraph is laid out at no less
- * than its widest.
- *
- * `widthOf(start, end)` is the width of `text[start, end)` by the paragraph that draws it (its
- * shaping · features — `paragraphRangeWidth` of the text laid out unbroken; Canvas 2D's hints
- * measure a little narrow). The rules are the hints' (`computeLines`): white space hangs at a line's
- * end, a token that is no break opportunity stays with the one before, and a line breaks only
- * before one that is. `fit` is the widest line the box takes.
- *
- * `undefined` when no word is wider than `fit` — the paragraph breaks its own lines at the box
- * then — or the tokens do not add up to the text.
+ * A text's line units by the hints' tokens (`computeLines`): a token that is no break opportunity
+ * stays with the one before (a word with its hyphen — "ko-" goes down whole where "ko" alone would
+ * have fitted, 독립 확인 2026-12-24), and so does what follows a no-break space. An `atom` (a token
+ * chip — `white-space: nowrap`) is never broken: every token it touches is one unit.
  */
-export function tellNormalLines(
+function lineUnits(text: string, atoms: readonly TextSpan[] = []): LineUnit[] {
+  const units: LineUnit[] = [];
+  let start = 0;
+  for (const token of preprocessTokens(tokenize(text, "normal"), "normal")) {
+    if (!token.text) continue;
+    const end = start + token.text.length;
+    const space = isSpace(token.text);
+    const last = units[units.length - 1];
+    const inAtom =
+      !!last && atoms.some((atom) => atom.start < start && atom.end > start);
+    if (
+      last &&
+      (inAtom ||
+        (!space &&
+          !last.space &&
+          (!token.breakable || NO_BREAK_SPACES.has(text[start - 1]!))))
+    )
+      units[units.length - 1] = {
+        start: last.start,
+        end,
+        space: last.space && space,
+        breakable: last.breakable || (last.space && !space),
+      };
+    else units.push({ start, end, space, breakable: token.breakable });
+    start = end;
+  }
+  // (Tokens that do not add up to the text: its indices are not the tokens'.)
+  return start === text.length ? units : [];
+}
+
+/**
+ * Whether a paragraph broke a line where CSS has no break opportunity — inside one of the text's
+ * words. SkParagraph (ICU) breaks a URL · a path after its "/" where the browser, and the
+ * hints' tokens, keep it whole; and it breaks a word too long for the box where it stands, in the
+ * room left on its line, where CSS first moves the word to a line of its own. (A word is a line
+ * unit, its hyphen with it: in a box just as wide as "Save-" the paragraph, whose width is floored,
+ * put the "-" on the next line, 2026-12-29.)
+ *
+ * `lineStarts` are the paragraph's line starts as indices of `text`.
+ */
+export function breaksInsideWord(
+  text: string,
+  lineStarts: readonly number[],
+): boolean {
+  // (Most lines start after white space: those texts are not tokenized.)
+  const inside = lineStarts.filter(
+    (at) => at > 0 && at < text.length && !/\s/.test(text[at - 1]!),
+  );
+  if (!inside.length) return false;
+  return lineUnits(text).some((unit) =>
+    inside.some((at) => at > unit.start && at < unit.end),
+  );
+}
+
+interface TellLinesOptions {
+  /** `overflow-wrap: break-word | anywhere`: a word wider than the box breaks between characters. */
+  readonly breaksWords?: boolean;
+  /** Ranges a line never breaks inside (token chips). */
+  readonly atoms?: readonly TextSpan[];
+}
+
+/**
+ * The CSS lines of `text` in a box `fit` wide, told as `\n`. A paragraph has one width for all its
+ * lines — laid out wide enough for a word longer than the box it breaks every line that wide (four
+ * lines of 166 ~ 181 in a box of 100, 수리 검증 2026-12-24) — so the lines are told and the paragraph
+ * is laid out at no less than its widest (`layoutToldLines`). `widthOf(start, end)` is the width of
+ * `text[start, end)` by the paragraph that draws it, laid out unbroken.
+ *
+ * White space hangs at a line's end and a line breaks only before a unit that gives a break
+ * (`lineUnits`). A word wider than the box starts a line of its own; it is let out of the box, or
+ * with `breaksWords` fills each line with the characters that fit and the text goes on after its
+ * last piece.
+ *
+ * The break takes the place of the white space's last character, so a text that breaks at white
+ * space keeps its indices (styled runs over it — `alignTextRuns`); a break inside a word is inserted.
+ */
+export function tellLines(
   text: string,
   fit: number,
   widthOf: (start: number, end: number) => number,
+  { breaksWords = false, atoms = [] }: TellLinesOptions = {},
 ): string | undefined {
-  let long = false;
   const told: string[] = [];
   let offset = 0;
   // (`\n` is a hard break — each piece wraps on its own, as `cssNormalBreakProcess`.)
   for (const segment of text.split("\n")) {
-    const tokens = preprocessTokens(
-      tokenize(segment, "normal"),
-      "normal",
-    ).filter((token) => token.text);
-    const widths: number[] = [];
-    let at = offset;
-    for (const token of tokens) {
-      widths.push(widthOf(at, at + token.text.length));
-      at += token.text.length;
-    }
-    if (at !== offset + segment.length) return undefined;
+    const own = atoms
+      .map((atom) => ({ start: atom.start - offset, end: atom.end - offset }))
+      .filter((atom) => atom.end > 0 && atom.start < segment.length);
+    const units = lineUnits(segment, own);
+    if (segment && !units.length) return undefined;
     const lines: string[] = [""];
     let lineWidth = 0;
-    let pending = "";
-    let pendingWidth = 0;
-    for (const [index, token] of tokens.entries()) {
-      const width = widths[index]!;
-      if (/^\s+$/.test(token.text)) {
-        pending += token.text;
-        pendingWidth += width;
+    let pending: LineUnit | undefined;
+    const add = (part: string, width: number) => {
+      lines[lines.length - 1] += part;
+      lineWidth += width;
+    };
+    /** Next line: the hanging white space's last character is the break. */
+    const breakLine = () => {
+      if (pending)
+        lines[lines.length - 1] += segment.slice(
+          pending.start,
+          pending.end - 1,
+        );
+      pending = undefined;
+      lines.push("");
+      lineWidth = 0;
+    };
+    for (const unit of units) {
+      if (unit.space) {
+        pending = unit;
         continue;
       }
-      // (A word fits with the tokens that stick to it — its hyphen: "ko-" goes down whole where
-      //  "ko" alone would have fitted, 독립 확인 2026-12-24.)
-      let unit = width;
-      if (token.breakable)
-        for (let next = index + 1; next < tokens.length; next++) {
-          const after = tokens[next]!;
-          if (after.breakable || /^\s+$/.test(after.text)) break;
-          unit += widths[next]!;
-        }
-      if (unit > fit) long = true;
-      if (
-        token.breakable &&
-        lineWidth > 0 &&
-        lineWidth + pendingWidth + unit > fit
-      ) {
-        lines.push(token.text);
-        lineWidth = width;
-      } else {
-        lines[lines.length - 1] += pending + token.text;
-        lineWidth += pendingWidth + width;
+      const width = widthOf(offset + unit.start, offset + unit.end);
+      const hung = pending
+        ? widthOf(offset + pending.start, offset + pending.end)
+        : 0;
+      if (unit.breakable && lineWidth > 0 && lineWidth + hung + width > fit)
+        breakLine();
+      if (pending) add(segment.slice(pending.start, pending.end), hung);
+      pending = undefined;
+      if (!breaksWords || width <= fit) {
+        add(segment.slice(unit.start, unit.end), width);
+        continue;
       }
-      pending = "";
-      pendingWidth = 0;
+      // Fill each line with the characters that fit (one at least), a chip as one of them.
+      const ends = characterEnds(segment, unit, own);
+      let from = unit.start;
+      for (let index = 0; index < ends.length;) {
+        const room = fit - lineWidth;
+        let low = index;
+        let high = ends.length - 1;
+        if (widthOf(offset + from, offset + ends[low]!) > room && lineWidth > 0)
+          breakLine();
+        else {
+          while (low < high) {
+            const middle = Math.ceil((low + high) / 2);
+            if (widthOf(offset + from, offset + ends[middle]!) <= room)
+              low = middle;
+            else high = middle - 1;
+          }
+          const end = ends[low]!;
+          add(segment.slice(from, end), widthOf(offset + from, offset + end));
+          from = end;
+          index = low + 1;
+          if (index < ends.length) breakLine();
+        }
+      }
     }
-    if (pending) lines[lines.length - 1] += pending;
+    if (pending)
+      lines[lines.length - 1] += segment.slice(pending.start, pending.end);
     told.push(lines.join("\n"));
     offset += segment.length + 1;
   }
-  return long ? told.join("\n") : undefined;
+  return told.join("\n");
+}
+
+/** Where each character (grapheme) of `span` ends; an atom is one character. */
+function characterEnds(
+  text: string,
+  span: TextSpan,
+  atoms: readonly TextSpan[],
+): number[] {
+  const ends: number[] = [];
+  let at = span.start;
+  for (const grapheme of segmentGraphemes(text.slice(span.start, span.end))) {
+    at += grapheme.length;
+    if (!atoms.some((atom) => at > atom.start && at < atom.end)) ends.push(at);
+  }
+  return ends;
+}
+
+/** A width no line wraps at. */
+const UNWRAPPED_WIDTH = 100000;
+
+/**
+ * The CSS lines of a shaped paragraph's text where its own are not CSS's, told as `\n` —
+ * `undefined`: its own lines stand. The layout measure (`catalogTextMeasure`) and the paint of a
+ * range-formatted text (`nodeRendererText` — it has no Canvas 2D hints) ask this one question, so
+ * the box is as tall as the lines drawn in it.
+ *
+ * Asked when a word is wider than the box or the paragraph broke inside one (`breaksInsideWord`).
+ * `indices` maps an index of `text` to the paragraph's where they differ (a chip is one
+ * placeholder — `chipParagraphIndices`). The paragraph is left laid out at another width; the told
+ * text's paragraph is laid out by `layoutToldLines`.
+ */
+export function tellParagraphLines(
+  ck: CanvasKit,
+  paragraph: Paragraph,
+  text: string,
+  fit: number,
+  options: TellLinesOptions & { readonly indices?: ArrayLike<number> } = {},
+): string | undefined {
+  const { indices, ...rules } = options;
+  if (rules.breaksWords || paragraph.getMinIntrinsicWidth() <= fit) {
+    paragraph.layout(fit);
+    const starts = paragraph.getLineMetrics().map((line) => line.startIndex);
+    if (indices) {
+      let at = 0;
+      for (const [line, start] of starts.entries()) {
+        while (at < text.length && indices[at]! < start) at++;
+        starts[line] = at;
+      }
+    }
+    if (!breaksInsideWord(text, starts)) return undefined;
+  }
+  paragraph.layout(UNWRAPPED_WIDTH);
+  return tellLines(
+    text,
+    fit,
+    (start, end) =>
+      indices
+        ? paragraphRangeWidth(
+            ck,
+            paragraph,
+            indices[start]!,
+            indices[end - 1]! + 1,
+          )
+        : paragraphRangeWidth(ck, paragraph, start, end),
+    rules,
+  );
+}
+
+/**
+ * CSS min-content width of a shaped paragraph's text (`word-break: normal`), laid out unbroken: its
+ * widest line unit. SkParagraph's own `getMinIntrinsicWidth` is right only where every break is
+ * white space or between letters it breaks as CSS does: a text without white space it answers with
+ * its whole width ("가나다라" · a URL · "aaaa-bbbb" — the box never wrapped it,
+ * 2026-12-29), and it breaks after "/" · "|" · "!" where the browser does not. `undefined` where its
+ * answer stands. `atoms` · `indices` as `tellParagraphLines`.
+ */
+export function cssMinContentWidth(
+  ck: CanvasKit,
+  paragraph: Paragraph,
+  text: string,
+  options: {
+    readonly atoms?: readonly TextSpan[];
+    readonly indices?: ArrayLike<number>;
+  } = {},
+): number | undefined {
+  // (One word of letters and digits is its own width, as SkParagraph says.)
+  if (/\s/.test(text) ? !/\S[/|!]\S/.test(text) : /^[\w.,:;]*$/.test(text))
+    return undefined;
+  const { atoms, indices } = options;
+  let width = 0;
+  for (const unit of lineUnits(text, atoms))
+    if (!unit.space)
+      width = Math.max(
+        width,
+        indices
+          ? paragraphRangeWidth(
+              ck,
+              paragraph,
+              indices[unit.start]!,
+              indices[unit.end - 1]! + 1,
+            )
+          : paragraphRangeWidth(ck, paragraph, unit.start, unit.end),
+      );
+  return width || undefined;
+}
+
+/**
+ * Lay a paragraph of told lines out at no less than its widest: whole px above it — SkParagraph
+ * floors the width it is laid out at, and a line a fraction wider than that lost its last letter to
+ * a line of its own. Returns the width.
+ */
+export function layoutToldLines(paragraph: Paragraph, fit: number): number {
+  paragraph.layout(UNWRAPPED_WIDTH);
+  let width = fit;
+  for (const line of paragraph.getLineMetrics())
+    width = Math.max(width, Math.ceil(line.width) + 1);
+  paragraph.layout(width);
+  return width;
 }

@@ -3,7 +3,7 @@ import {
   chartCreationNeedsFamily,
   completeChartCreationProps,
 } from "@composition/rendering";
-import { definitionTypeName } from "../../../../../../packages/shared/src/catalog/commands/context";
+import { catalogTargetTypeName } from "../../catalogRuntime/interactions";
 import {
   notifyChartFamilyLoadFailed,
   notifyInsertRelocated,
@@ -70,16 +70,9 @@ function CatalogComponentsContent() {
       if (!run(plan.command)) return;
       // Not where the user aimed (the selection): the old creation notice, with undo (one step).
       if (plan.relocated) {
-        const { target } = plan.relocated;
-        const node =
-          target.kind === "node"
-            ? workspace.runtime.graph.getEntry(target.id)
-            : undefined;
         notifyInsertRelocated(
           plan.relocated.refusal,
-          node?.kind === "node"
-            ? definitionTypeName(workspace.runtime.graph, node.definitionId)
-            : "",
+          catalogTargetTypeName(workspace.runtime.graph, plan.relocated.target),
           () => workspace.undo(),
         );
       }

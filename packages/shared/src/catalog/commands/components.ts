@@ -467,7 +467,22 @@ export const createComponent =
     const outerId = templateOwnerOf(draft, input.id);
     const definitionId = input.newId("definition");
     const instanceId = input.newId("node");
-    const { template, instance } = splitPositionLayers(node);
+    const { template: placed, instance: position } = splitPositionLayers(node);
+    // (A bound list's row template: its place repeats — the mark and the rows of its own stay there,
+    //  with the instance that now stands in it.)
+    const { repeat, binding, ...unmarked } = placed;
+    const ownRows = repeat && binding && binding.key === undefined;
+    const template: NodeEntry =
+      repeat && !ownRows && binding
+        ? { ...unmarked, binding }
+        : repeat
+          ? unmarked
+          : placed;
+    const instance = {
+      ...position,
+      ...(repeat ? { repeat } : {}),
+      ...(ownRows ? { binding } : {}),
+    };
     draft.write(template);
     const definition: DefinitionEntry = {
       kind: "definition",

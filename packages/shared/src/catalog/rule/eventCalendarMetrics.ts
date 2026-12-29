@@ -72,6 +72,8 @@ export function eventCalendarList(baseLineHeight: number) {
       border: 1,
     },
     description: {
+      // (base.css `[slot="description"]` — a row's time does not take the page's weight)
+      weight: 400,
       font: px("{typography.text-xs}"),
       line: px("{typography.text-xs--line-height}"),
     },

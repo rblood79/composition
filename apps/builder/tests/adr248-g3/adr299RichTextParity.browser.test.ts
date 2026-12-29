@@ -1,5 +1,5 @@
 /**
- * ADR-299 G2 — range-formatted text, Canvas ↔ Preview DOM (fixture 8). Each fixture lays a Text of
+ * ADR-299 G2 — range-formatted text, Canvas ↔ Preview DOM (fixture 13). Each fixture lays a Text of
  * `RichText` out with the product composition root (CanvasKit measure), paints its Canvas text node
  * with the product renderer (`renderText`) at 500 % into a raster surface, and renders the same
  * record with the Preview's DOM renderer (`renderCatalogDom`, run `<span>`s) at transform scale(5) — its
@@ -91,6 +91,13 @@ const at = (text: string, part: string): [number, number] => {
 };
 const LONG =
   "Range formatting keeps one paragraph: the big words wrap with their neighbours inside the same text box.";
+const URL_WORD =
+  "https://example.com/verylongpathsegmentwithoutanybreakpoints/another";
+const URL_TEXT = `Read ${URL_WORD} before we start the meeting`;
+const QUERY_URL =
+  "https://example.com/very/long/path/segment?query=abcdefghijklmnop&x=1234567890";
+const SHORT_QUERY_URL = "x.io/path/page?query=abc&x=1";
+const QUERY_TEXT = `Read ${QUERY_URL} now`;
 const BASELINE_FIXTURES: Fixture[] = [
   {
     key: "large-second-hard-line",
@@ -153,6 +160,45 @@ const FIXTURES: Fixture[] = [
         { textDecoration: "none", color: RED },
       ],
     ],
+  },
+  // A run's URL is one word, let out of the box from its start edge; the other lines stay aligned.
+  {
+    key: "url-center",
+    text: URL_TEXT,
+    width: 260,
+    textVisual: { textAlign: set("center") },
+    marks: [[...at(URL_TEXT, URL_WORD), { fontWeight: 700, color: RED }]],
+  },
+  {
+    key: "url-right-run-after",
+    text: URL_TEXT,
+    width: 260,
+    textVisual: { textAlign: set("right") },
+    marks: [
+      // (No descender: the browser leaves the line out around one — `text-decoration-skip-ink`.)
+      [...at(URL_TEXT, "start"), { textDecoration: "underline", color: RED }],
+    ],
+  },
+  // The browser breaks a URL after its "?" — nowhere else in it.
+  {
+    key: "url-query",
+    text: QUERY_TEXT,
+    width: 160,
+    marks: [[...at(QUERY_TEXT, "Read"), { fontWeight: 700, color: RED }]],
+  },
+  // Without white space: the layout wraps these too. (Each piece fits: before a word let out of
+  //  the box the DOM leaves the baseline marker on a line of its own.)
+  {
+    key: "url-alone",
+    text: SHORT_QUERY_URL,
+    width: 160,
+    marks: [[...at(SHORT_QUERY_URL, "query"), { fontWeight: 700, color: RED }]],
+  },
+  {
+    key: "korean-alone",
+    text: "사용자이름변경요청",
+    width: 60,
+    marks: [[0, 3, { fontWeight: 700, color: RED }]],
   },
   {
     key: "ancestor-underline-run-none",

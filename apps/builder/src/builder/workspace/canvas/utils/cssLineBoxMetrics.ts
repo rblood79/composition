@@ -17,6 +17,20 @@ let provisional:
   | { readonly epoch: object; readonly cache: Map<string, CssLineBoxMetrics> }
   | undefined;
 
+/** Whether the browser has the font's face: until then a DOM measure is a fallback font's. */
+export function cssFaceReady(
+  font: Pick<
+    CatalogTextFont,
+    "fontFamily" | "fontSize" | "fontWeight" | "fontStyle"
+  >,
+): boolean {
+  if (typeof document === "undefined" || !document.fonts) return true;
+  return document.fonts.check(
+    `${font.fontStyle ?? "normal"} ${font.fontWeight ?? 400} ${font.fontSize}px ${font.fontFamily ?? "sans-serif"}`,
+    "x",
+  );
+}
+
 /** Read CSS font metrics offscreen; visible content continues to be painted by Skia. */
 export function measureCssLineBox(
   font: CatalogTextFont,
@@ -75,13 +89,10 @@ export function measureCssLineBox(
         font.lineHeight > 0 ? font.fontSize * font.lineHeight : rect.height,
       baseline: marker.getBoundingClientRect().top - rect.top,
     };
-    const faceReady =
-      !document.fonts ||
-      document.fonts.check(
-        `${font.fontStyle ?? "normal"} ${font.fontWeight ?? 400} ${font.fontSize}px ${host.style.fontFamily}`,
-        "x",
-      );
-    if (faceReady && (!document.fonts || document.fonts.status === "loaded")) {
+    if (
+      cssFaceReady({ ...font, fontFamily: host.style.fontFamily }) &&
+      (!document.fonts || document.fonts.status === "loaded")
+    ) {
       if (cache.size >= 2048) cache.clear();
       cache.set(key, result);
     } else {

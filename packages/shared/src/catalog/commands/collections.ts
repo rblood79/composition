@@ -12,6 +12,7 @@ import type {
 import {
   CATALOG_REPEAT_TYPES,
   CATALOG_ROW_ITEM_TYPES,
+  catalogHoldsItem,
   COLLECTION_TYPE_TABLE,
 } from "../document/collectionItems";
 import { SWATCH_COLORS } from "../document/colorSwatchPickerOrigins";
@@ -411,6 +412,59 @@ export function withFreshItemKeys(
     ops.push(...next);
   }
   return { ...plan, ops };
+}
+
+/**
+ * Where items put on their collection go (`types` = the items'): the part that holds them — a TagGroup's
+ * TagList, a RadioGroup's RadioItems, a Select's ListBox in its Popover — as its "+" adds one. Any
+ * other place, or one that holds them itself, is itself.
+ */
+export function catalogItemListOf(
+  draft: CommandDraft,
+  parent: NodeParent,
+  types: readonly string[],
+): NodeParent {
+  const owner = positionType(draft, parent);
+  const item = types[0];
+  // (A Step put on its Stepper goes into the step list, as a Tab on its Tabs.)
+  const pair = item ? PANEL_PAIRS[item] : undefined;
+  if (
+    !item ||
+    types.some((type) => type !== item) ||
+    !(catalogHoldsItem(owner, item) || pair?.owner === owner)
+  )
+    return parent;
+  const row = COLLECTION_TYPE_TABLE.find((entry) => entry.item === item);
+  const named = new Set(
+    [
+      GROUP_ITEMS_WRAPPER[owner],
+      row?.list,
+      pair?.list,
+      ...(row?.pickers?.includes(owner) ? [row.owner] : []),
+    ].filter((type): type is string => !!type && type !== owner),
+  );
+  if (parent.kind !== "node" || row?.list === owner) return parent;
+  const typeOf = (at: CatalogPosition) =>
+    typeNameOr(draft.reader, at.definitionId);
+  const holds = (rows: readonly CatalogPosition[]) =>
+    rows.some((child) => typeOf(child) === item);
+  let level = positionRows(draft.reader, nodePosition(draft.reader, parent.id));
+  // (A ListBox, a group without a wrapper: its items are its children.)
+  if (holds(level)) return parent;
+  // (The list part by its type first: a Cascader's Popover holds status rows of the item's type
+  //  beside its list box.)
+  let beside: NodeParent | undefined;
+  for (let depth = 0; depth < 4 && level.length; depth++) {
+    const next: CatalogPosition[] = [];
+    for (const part of level) {
+      if (named.has(typeOf(part))) return part.target;
+      const rows = positionRows(draft.reader, part);
+      if (holds(rows)) beside ??= part.target;
+      next.push(...rows);
+    }
+    level = next;
+  }
+  return beside ?? parent;
 }
 
 /** Whether both places are in one collection (an item moved between them joins nothing). */

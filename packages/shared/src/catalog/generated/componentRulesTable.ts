@@ -3880,6 +3880,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     structure: CALENDAR_STRUCTURE,
   },
   CalendarGrid: {
+    // (its sheet writes no weight: the words take the page's · an ancestor's, as CSS inherits it)
+    inheritsFont: "weight",
     defaultVariant: "default",
     defaultSize: "M",
     variants: UNPAINTED_TRANSPARENT_BORDER_VARIANTS,
@@ -9608,15 +9610,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   background: "currentColor",
                   mask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\") center / contain no-repeat",
                 },
-              ".react-aria-ListBoxItem[data-selection-mark] > .react-aria-Icon:not([slot])":
-                {
-                  position: "absolute",
-                  top: "50%",
-                  left: "var(--spacing-xs)",
-                  translate: "0 -50%",
-                  width: "var(--spacing-lg)",
-                  height: "var(--spacing-lg)",
-                },
+              // (No place for an Icon of no slot here: the option's check is its own part, placed by its Layout
+              //   (`Icon[slot="selection"]`), and an Icon the author adds stands in the option's row, as the
+              //   Canvas lays it out. Until 2026-12-29 the old slotless check's box put it over the check.)
               '.react-aria-ListBoxItem [slot="label"]': {
                 "font-weight": "500",
                 color: "inherit",
@@ -11042,6 +11038,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     structure: PROGRESS_TRACK_STRUCTURE,
   },
   MeterValue: {
+    // (its sheet writes no weight: the words take the page's · an ancestor's, as CSS inherits it)
+    inheritsFont: "weight",
     // S2 `valueStyles` = `fieldLabel()` — `neutral-subdued` (Meter.tsx · ProgressBar.tsx), the
     // label row's color.
     defaultVariant: "informative",
@@ -12190,6 +12188,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     structure: PROGRESS_FILL_STRUCTURE,
   },
   ProgressBarValue: {
+    // (its sheet writes no weight: the words take the page's · an ancestor's, as CSS inherits it)
+    inheritsFont: "weight",
     // S2 `valueStyles` = `fieldLabel()` — `neutral-subdued` (Meter.tsx · ProgressBar.tsx), the
     // label row's color.
     defaultVariant: "default",
@@ -13371,6 +13371,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   // S2 1.8.2 `Slider.tsx` (2026-11-18): the value text takes the Slider's `color` — `neutral-subdued`,
   //   `disabled` while disabled (no dimming).
   SliderOutput: {
+    // (its sheet writes no weight: the words take the page's · an ancestor's, as CSS inherits it)
+    inheritsFont: "weight",
     defaultVariant: "default",
     defaultSize: "M",
     variants: {
@@ -13714,6 +13716,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
   },
   StatusLight: {
+    // (its sheet writes no weight: the words take the page's · an ancestor's, as CSS inherits it)
+    inheritsFont: "weight",
     contrastFace: "container",
     defaultVariant: "neutral",
     defaultSize: "M",
@@ -15322,6 +15326,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   //   binding.staticAttrs 가 부여하고, D3 는 여기 rule 이 정본이다. `chart` 채널의 시리즈
   //   색은 Theme Accent 공통 원색표에서 파생한다.
   Chart: {
+    // (its sheet writes no weight: the words take the page's · an ancestor's, as CSS inherits it)
+    inheritsFont: "weight",
     defaultVariant: "default",
     defaultSize: "M",
     variants: {
