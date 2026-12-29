@@ -1,14 +1,14 @@
 import {
-  lazy,
   memo,
   type ReactNode,
-  Suspense,
   useCallback,
   useEffect,
   useId,
   useRef,
   useState,
 } from "react";
+import { chunkLazy } from "../../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../../components/feedback/PartBoundary";
 import { Minus } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { definitionTypeName } from "../../../../../../../packages/shared/src/catalog/commands/context";
@@ -59,7 +59,7 @@ const AddIcon = ACTION_ICONS.add;
 const STATE_SECTION_ID = "property-state";
 // ADR-288 G5 — the Design panel is initial; the variable table (RAC Table) comes with the Data
 // panel's lazy chunk and loads here on first render (bundle +16.9 KB gz otherwise, 2026-10-28).
-const VariableTable = lazy(() =>
+const VariableTable = chunkLazy(() =>
   import("../../../components/variables/VariableTable").then((m) => ({
     default: m.VariableTable,
   })),
@@ -563,7 +563,7 @@ export const CatalogStateSection = memo(function CatalogStateSection({
                   : "propertiesPanel.stateExplicitTitle",
               )}
             </legend>
-            <Suspense fallback={null}>
+            <PartBoundary>
               <VariableTable
                 owner={view.isPage ? "page" : "element"}
                 dense
@@ -582,7 +582,7 @@ export const CatalogStateSection = memo(function CatalogStateSection({
                 onJsonDefault={changeJsonDefault}
                 onRemove={removeRow}
               />
-            </Suspense>
+            </PartBoundary>
           </fieldset>
         )}
         {view.ancestors.length > 0 && (
@@ -593,7 +593,7 @@ export const CatalogStateSection = memo(function CatalogStateSection({
             <legend className="fieldset-legend">
               {t("propertiesPanel.stateAncestorTitle")}
             </legend>
-            <Suspense fallback={null}>
+            <PartBoundary>
               <VariableTable
                 owner="page"
                 dense
@@ -606,7 +606,7 @@ export const CatalogStateSection = memo(function CatalogStateSection({
                 onRemove={noop}
                 onGoToOwner={goToOwner}
               />
-            </Suspense>
+            </PartBoundary>
           </fieldset>
         )}
         {children}

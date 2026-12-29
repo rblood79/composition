@@ -12,7 +12,8 @@ import {
   TimelineItemChromeContext,
   type TimelineItemProps,
 } from "../../../components/Timeline";
-import { createElement, Fragment, lazy } from "react";
+import { createElement, Fragment } from "react";
+import { chunkLazy } from "../../../chunk/chunkLazy";
 import {
   catalogEmptyState,
   children,
@@ -31,13 +32,13 @@ import {
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
 
-const EventCalendarRoot = lazy(() =>
+const EventCalendarRoot = chunkLazy(() =>
   import("../eventCalendar.components").then((m) => ({
     default: m.EventCalendarRoot,
   })),
 );
 
-const EventCalendarView = lazy(() =>
+const EventCalendarView = chunkLazy(() =>
   import("../eventCalendar.components").then((m) => ({
     default: m.EventCalendarView,
   })),

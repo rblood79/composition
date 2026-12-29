@@ -22,8 +22,6 @@ import {
   createElement,
   Fragment,
   isValidElement,
-  lazy,
-  Suspense,
   useContext,
   useId,
   useMemo,
@@ -33,6 +31,8 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { ChunkBoundary } from "../chunk/ChunkBoundary";
+import { chunkLazy } from "../chunk/chunkLazy";
 import {
   useContextProps,
   type ContextValue,
@@ -540,7 +540,7 @@ export function ResizablePanel(input: ResizablePanelProps): ReactNode {
 }
 
 /** The running Handle — its separator's behavior (`useResizableHandle`), a lazy chunk. */
-const ResizableHandleControl = lazy(() => import("./useResizableHandle"));
+const ResizableHandleControl = chunkLazy(() => import("./useResizableHandle"));
 
 /**
  * A Handle's look and DOM props: its `variant` · `withHandle` (else its Group's `handleVariant`, no
@@ -619,8 +619,9 @@ export function ResizableHandle(input: ResizableHandleProps): ReactNode {
   const line = draw({ ...domProps, ref, children: grip });
   if (!state || index === null) return line;
   return createElement(
-    Suspense,
-    { fallback: line },
+    ChunkBoundary,
+    // (Without its behavior the line still divides the Panels.)
+    { fallback: line, failed: "fallback" },
     createElement(ResizableHandleControl, {
       attrs: domProps,
       forwardedRef: ref,

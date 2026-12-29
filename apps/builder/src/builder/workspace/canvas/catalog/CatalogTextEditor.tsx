@@ -1,7 +1,5 @@
 import { catalogDropRestoredWrites } from "../../../catalogRuntime/restoredWrites";
 import {
-  lazy,
-  Suspense,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -35,17 +33,24 @@ import {
  * ADR-299 Decision 4 — the editor's input chunk (ProseMirror), loaded when an edit starts: the
  * initial bundle carries none of it (G1). Selection warms the chunk; while it loads, rich
  * text keeps its marks in a read-only projection instead of a lossy plain textarea.
+ *
+ * Not `chunkLazy`: the loading field takes keys, so a chunk that cannot load must leave that same
+ * element in place (its focus · caret · typed text) — a boundary would mount another. The next edit
+ * asks for the chunk again.
  */
-let editorLoaded = false;
-let editorPromise:
-  Promise<typeof import("./textEditor/EditorField")> | undefined;
+type EditorFieldComponent = typeof import("./textEditor/EditorField").default;
+let loadedEditor: EditorFieldComponent | undefined;
+let editorPromise: Promise<EditorFieldComponent> | undefined;
 const loadEditorField = () =>
-  (editorPromise ??= import("./textEditor/EditorField").then((module) => {
-    editorLoaded = true;
-    return module;
-  }));
-const EditorField = lazy(loadEditorField);
+  (editorPromise ??= import("./textEditor/EditorField").then(
+    (module) => (loadedEditor = module.default),
+    (cause: unknown) => {
+      editorPromise = undefined;
+      throw cause;
+    },
+  ));
 import type { CatalogSelectionItem } from "../../../catalogRuntime/session";
+import { useToastStore } from "../../../stores/toast";
 import { catalogTextBinding } from "../../../catalogRuntime/textBinding";
 import { catalogPropertyTextTarget } from "../../../catalogRuntime/componentProperties";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
@@ -91,7 +96,8 @@ export function CatalogTextEditor({
         catalogTextKey(workspace.root.domInputs.get(item.identity)),
       )
     ) {
-      void loadEditorField();
+      // (An edit started without it asks again — and says so if it fails.)
+      loadEditorField().catch(() => {});
     }
   }, [selection, workspace]);
   if (!editing) return null;
@@ -327,9 +333,32 @@ function TextField({
     measure(field, isUnwrapped(placeRef.current()?.text));
   }, []);
   // Start the editor chunk with the edit (the textarea takes the first keys meanwhile).
+  const [EditorField, setEditorField] = useState(() => loadedEditor);
+  const [editorFailed, setEditorFailed] = useState(false);
   useEffect(() => {
-    void loadEditorField();
+    let open = true;
+    loadEditorField().then(
+      (loaded) => {
+        if (open) setEditorField(() => loaded);
+      },
+      (cause: unknown) => {
+        console.warn("[CatalogTextEditor] editor not loaded:", cause);
+        if (open) setEditorFailed(true);
+      },
+    );
+    return () => {
+      open = false;
+    };
   }, []);
+  // A plain text is still typed in the textarea; a rich text stays readable but takes no keys.
+  const unreadable = editorFailed && start.rich && isRichText(start.written);
+  useEffect(() => {
+    if (unreadable)
+      useToastStore.getState().showToast("error", "canvas.textEditorFailed", {
+        messageKey: "canvas.textEditorFailed",
+        bypassCooldown: true,
+      });
+  }, [unreadable]);
 
   if (!start.record || !start.key || !placement) return null;
   const visual = start.record.visual as Readonly<Record<string, unknown>>;
@@ -472,7 +501,7 @@ function TextField({
       }}
       onBlur={() => {
         // (The editor taking the field's place blurs the textarea — not an end of the edit.)
-        if (!editorLoaded) commit();
+        if (editorFailed || !loadedEditor) commit();
       }}
       onKeyDown={(event) => {
         if (
@@ -497,16 +526,22 @@ function TextField({
         {...{ [TEXT_EDIT_SCOPE_ATTR]: "" }}
         role="textbox"
         aria-label={
-          i18n ? i18n.t("canvas.textEditorLoading") : "Loading text editor"
+          i18n
+            ? i18n.t(
+                editorFailed
+                  ? "canvas.textEditorFailed"
+                  : "canvas.textEditorLoading",
+              )
+            : "Loading text editor"
         }
         aria-multiline="true"
-        aria-busy="true"
+        aria-busy={!editorFailed}
         aria-readonly="true"
         data-shortcut-local="undo redo"
         tabIndex={0}
         style={style}
         onBlur={() => {
-          if (!editorLoaded) commit();
+          if (editorFailed || !loadedEditor) commit();
         }}
         onPointerDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
@@ -540,26 +575,25 @@ function TextField({
     ) : (
       textarea
     );
+  if (!EditorField) return fallback;
   return (
-    <Suspense fallback={fallback}>
-      <EditorField
-        identity={item.identity}
-        initial={draft.current}
-        selection={typedSelection.current}
-        rich={start.rich}
-        nodeValues={nodeValuesOf(visual, start.record?.inheritedText)}
-        markCss={markCss}
-        className="catalog-text-editor"
-        style={{ ...style, overflow: "hidden", cursor: "text" }}
-        onChange={(value, element) => {
-          draft.current = value;
-          preview(value);
-          measure(element, unwrapped);
-        }}
-        onCommit={commit}
-        onMount={(element) => measure(element, unwrapped)}
-      />
-    </Suspense>
+    <EditorField
+      identity={item.identity}
+      initial={draft.current}
+      selection={typedSelection.current}
+      rich={start.rich}
+      nodeValues={nodeValuesOf(visual, start.record?.inheritedText)}
+      markCss={markCss}
+      className="catalog-text-editor"
+      style={{ ...style, overflow: "hidden", cursor: "text" }}
+      onChange={(value, element) => {
+        draft.current = value;
+        preview(value);
+        measure(element, unwrapped);
+      }}
+      onCommit={commit}
+      onMount={(element) => measure(element, unwrapped)}
+    />
   );
 }
 

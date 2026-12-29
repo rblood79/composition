@@ -62,7 +62,7 @@ describe("BuilderHeader chrome control groups", () => {
 
     expect(source).toContain('import("./headerMenu/HeaderMainMenu")');
     // 미리 받은 본문은 Suspense 를 거치지 않는다 (첫 열림 ~300 ms throttle 회피)
-    expect(source).toContain("preloadableLazy(");
+    expect(source).toContain("chunkLazy(");
     expect(source).toContain("HeaderMainMenu.preload()");
     expect(source).toContain("onHoverStart={preloadHeaderMainMenu}");
     expect(source).not.toContain("<MenuItem");

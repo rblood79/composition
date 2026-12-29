@@ -5,9 +5,8 @@
  * 끌기는 `chartPanZoom.ts` 가 그림 영역에 직접 붙인다.
  */
 import {
-  lazy,
-  Suspense,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -15,6 +14,9 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkFailure } from "../../chunk/ChunkFailure";
+import { chunkLazy } from "../../chunk/chunkLazy";
 import {
   Button,
   Slider,
@@ -57,10 +59,10 @@ import {
 } from "./chartPanZoom";
 
 // ADR-352 Phase 5 — 표를 열 때 · 처음 내려받을 때 받는다.
-const DataTable = lazy(() =>
+const DataTable = chunkLazy(() =>
   import("./explore/ChartTable").then((m) => ({ default: m.ChartTable })),
 );
-const Export = lazy(() =>
+const Export = chunkLazy(() =>
   import("./explore/ChartExport").then((m) => ({ default: m.ChartExport })),
 );
 
@@ -115,6 +117,13 @@ const STRINGS = {
     image: "그림을 만들지 못했습니다. 다시 시도해 주세요.",
   },
 };
+
+/** 내려받기 파일을 받지 못했다 — 누른 일을 거두고 까닭을 적는다 (다시 누르면 다시 받는다). */
+function ChartExportUnloaded({ onFail }: { onFail: () => void }) {
+  const fail = useEffectEvent(onFail);
+  useEffect(() => fail(), []);
+  return null;
+}
 
 export interface ChartRangeToolsProps {
   view: ChartView;
@@ -460,7 +469,17 @@ export function ChartRangeTools({
       style={{ display: "contents" }}
     >
       {job ? (
-        <Suspense fallback={null}>
+        <ChunkBoundary
+          fallback={null}
+          failed={() => (
+            <ChartExportUnloaded
+              onFail={() => {
+                setJob(null);
+                setFailure("image");
+              }}
+            />
+          )}
+        >
           <Export
             job={job}
             onDone={(why) => {
@@ -468,7 +487,7 @@ export function ChartRangeTools({
               setFailure(why);
             }}
           />
-        </Suspense>
+        </ChunkBoundary>
       ) : null}
       {boxes.length > 0 ? (
         <Toolbar
@@ -492,7 +511,7 @@ export function ChartRangeTools({
           {/* (도구 줄 뒤 — 표 버튼에서 Tab 하면 표다.) 그림은 가리기만 한다 (초점 · 낭독에서도 빠진다) — 도구 줄 · 경로 표시줄은 남고, 표시줄 안의 가지 범례 버튼은
               그림과 같이 가린다. */}
           <style>{`:has(>[data-chart-tools="${scope}"])>:not([data-chart-tools],[data-chart-drill]),:has(>[data-chart-tools="${scope}"])>[data-chart-drill]>[data-chart-legend-key]{visibility:hidden}`}</style>
-          <Suspense fallback={null}>
+          <ChunkBoundary fallback={null} failed={chunkFailure}>
             <DataTable
               moment={moment}
               size={size}
@@ -503,7 +522,7 @@ export function ChartRangeTools({
                 h: Math.max(0, size.height - pad.top - pad.bottom),
               }}
             />
-          </Suspense>
+          </ChunkBoundary>
         </>
       ) : null}
       {overview && overview.centers.length > 1 ? (

@@ -2,16 +2,18 @@
  * ADR-352 Phase 2 — 두 DOM host 가 같이 쓰는 툴팁 · 고정의 입구. 상세 설정을 켠 차트 (`chartDetailOn`) 만 상세 chunk 를
  * 받고, 받는 동안은 기본 툴팁을 그린다.
  */
-import { lazy, Suspense } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkLazy } from "../../chunk/chunkLazy";
+import { chartPartFailure } from "./chartPartFailure";
 import { chartDetailOn } from "@composition/rendering";
 import type { ChartDetailInput } from "./ChartDetail";
 import type { ChartPinControl } from "./ChartDetail";
 import { ChartTargetTooltip } from "./chartTargets";
 
-const DetailTooltip = lazy(() =>
+const DetailTooltip = chunkLazy(() =>
   import("./ChartDetail").then((m) => ({ default: m.ChartDetailTooltip })),
 );
-const PinControl = lazy(() =>
+const PinControl = chunkLazy(() =>
   import("./ChartDetail").then((m) => ({ default: m.ChartPinControl })),
 );
 
@@ -30,7 +32,7 @@ export function ChartHoverTooltip({
 }) {
   const basic = pinned ? null : <ChartTargetTooltip {...tip} />;
   return chartDetailOn(detail.props) ? (
-    <Suspense fallback={basic}>
+    <ChunkBoundary fallback={basic} failed="fallback">
       <DetailTooltip
         {...tip}
         {...detail}
@@ -38,7 +40,7 @@ export function ChartHoverTooltip({
         horizontal={horizontal}
         pinned={pinned}
       />
-    </Suspense>
+    </ChunkBoundary>
   ) : (
     basic
   );
@@ -46,8 +48,8 @@ export function ChartHoverTooltip({
 
 export function ChartPinButton(input: Parameters<typeof ChartPinControl>[0]) {
   return input.props.tooltipPin === true && input.props.showTooltip ? (
-    <Suspense fallback={null}>
+    <ChunkBoundary fallback={null} failed={chartPartFailure("right")}>
       <PinControl {...input} />
-    </Suspense>
+    </ChunkBoundary>
   ) : null;
 }

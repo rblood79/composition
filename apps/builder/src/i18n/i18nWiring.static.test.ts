@@ -11,8 +11,8 @@ describe("i18n Builder wiring", () => {
 
     expect(source).toMatch(/import \{ I18nProvider[^}]*\} from "\.\/i18n";/);
     // One chunk per locale: the stored locale loads before the first render.
-    expect(source).toContain("loadLocaleMessages(getStoredLocale())");
-    expect(source).toContain("<I18nProvider>");
+    expect(source).toContain("loadBootLocale()");
+    expect(source).toContain("<I18nProvider initialLocale={locale}>");
     expect(source).toContain("</I18nProvider>");
   });
 

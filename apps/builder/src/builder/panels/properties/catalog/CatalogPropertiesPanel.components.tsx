@@ -1,28 +1,30 @@
-const CatalogTableFilterSettings = lazy(() =>
+const CatalogTableFilterSettings = chunkLazy(() =>
   import("./CatalogFilterSection").then((module) => ({
     default: module.CatalogTableFilterSettings,
   })),
 );
-const CatalogListFilterSection = lazy(() =>
+const CatalogListFilterSection = chunkLazy(() =>
   import("./CatalogFilterSection").then((module) => ({
     default: module.CatalogListFilterSection,
   })),
 );
 /** ADR-320 — a filter bar's lists and fields (lazy: a bar's panel only). */
-const CatalogFilterBarSection = lazy(() => import("./CatalogFilterBarSection"));
+const CatalogFilterBarSection = chunkLazy(
+  () => import("./CatalogFilterBarSection"),
+);
 import { CALENDAR_TYPES } from "../../../../../../../packages/shared/src/catalog/runtime/presence";
 import { pinFunnelOrientation } from "@composition/rendering";
 import { Settings2 } from "lucide-react";
 
 import {
-  lazy,
   memo,
   type ReactNode,
-  Suspense,
   useCallback,
   useMemo,
   useSyncExternalStore,
 } from "react";
+import { chunkLazy } from "../../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../../components/feedback/PartBoundary";
 
 import type {
   EditTarget,
@@ -835,13 +837,13 @@ function withFilterSections(
 ): Partial<Record<string, ReactNode>> | undefined {
   if (!nodeId) return sectionExtras;
   const tableSettings = (isBound || type === "Table" || type === "Column") && (
-    <Suspense fallback={null}>
+    <PartBoundary>
       <CatalogTableFilterSettings
         key={nodeId}
         nodeId={nodeId}
         bound={isBound}
       />
-    </Suspense>
+    </PartBoundary>
   );
   if (!isBound)
     return {
@@ -852,9 +854,9 @@ function withFilterSections(
             collection: (
               <>
                 {sectionExtras?.collection}
-                <Suspense key={`filterbar:${nodeId}`} fallback={null}>
+                <PartBoundary key={`filterbar:${nodeId}`}>
                   <CatalogFilterBarSection barId={nodeId} />
-                </Suspense>
+                </PartBoundary>
               </>
             ),
           }
@@ -872,9 +874,9 @@ function withFilterSections(
       <>
         {sectionExtras?.collection}
         {/* Its add · share forms belong to the list they were opened on. */}
-        <Suspense fallback={null}>
+        <PartBoundary>
           <CatalogListFilterSection key={nodeId} listId={nodeId} />
-        </Suspense>
+        </PartBoundary>
       </>
     ),
     // (ADR-315 Phase 2 — why a Table's 「Multi-column sort」 sorts by one column on its endpoint.)

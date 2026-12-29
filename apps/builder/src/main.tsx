@@ -52,7 +52,8 @@ import "./builder/styles/widgets/index.css";
 import Dashboard from "./dashboard";
 import Builder from "./builder";
 import Signin from "./auth/Signin";
-import { I18nProvider, getStoredLocale, loadLocaleMessages } from "./i18n";
+import { I18nProvider, loadBootLocale } from "./i18n";
+import { showBootFailure } from "./i18n/bootFailure";
 
 import { isDemoBuild, readValidAuth } from "./auth/license/localAuth";
 
@@ -119,22 +120,23 @@ const basename = import.meta.env.PROD ? "/composition" : "/";
 
 // ADR-152 Phase 5 후속: React Query 소비처 0 (useDataQueries 삭제) — QueryClientProvider 제거.
 // Only the stored locale's messages ship (one chunk per language) — load it before the first
-// render so every string is there synchronously. A failed load still renders: the provider then
-// waits for the chunk itself.
-void loadLocaleMessages(getStoredLocale())
-  .catch(() => undefined)
-  .finally(() => {
+// render so every string is there synchronously. If its file cannot be had, the app opens in another
+// language (`loadBootLocale`); with none, the page says so and offers a reload.
+void loadBootLocale().then(
+  (locale) => {
     ReactDOM.createRoot(root!).render(
       // 빌더 chrome 의 lucide 아이콘은 선 굵기를 화면 px 그대로 그린다 (`vector-effect:
       //   non-scaling-stroke`) — 24 기준 그림을 16 · 14 로 줄여도 `strokeWidth` 가 정확한 값이다
       //   (사용자 결정 2026-11-11 — 굵기 1px, 종전 16px 아이콘의 2 는 1.33px 로 보였다). Preview · Publish 는
       //   다른 React root (preview.html) 라 사용자 컴포넌트 아이콘은 영향이 없다.
       <LucideProvider nonScalingStroke strokeWidth={1}>
-        <I18nProvider>
+        <I18nProvider initialLocale={locale}>
           <BrowserRouter basename={basename}>
             <AppLayout />
           </BrowserRouter>
         </I18nProvider>
       </LucideProvider>,
     );
-  });
+  },
+  () => showBootFailure(root!),
+);

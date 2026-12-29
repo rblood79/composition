@@ -19,6 +19,7 @@ export {
   SUPPORTED_LOCALES,
   getLocaleMessages,
   loadAllLocaleMessages,
+  loadBootLocale,
   loadLocaleMessages,
 } from "./loadMessages";
 export type { LocaleMessages, LocaleStrings } from "./messages/shared";

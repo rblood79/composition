@@ -38,6 +38,8 @@ interface ComponentStringTable {
   errorLabel: string;
   errorWithMessage: (args: StringVariables) => string;
   loadFailed: string;
+  /** 부품 파일 (chunk) 을 받지 못했다. */
+  partLoadFailed: string;
   retry: string;
   emptyData: string;
   required: string;
@@ -93,6 +95,7 @@ export const COMPONENT_STRINGS: Record<
     errorWithMessage: (args: StringVariables) =>
       `❌ Error: ${args?.message ?? ""}`,
     loadFailed: "Couldn't load the data",
+    partLoadFailed: "Couldn't load this part.",
     retry: "Try again",
     emptyData: "No data to show",
     required: "Required",
@@ -125,6 +128,7 @@ export const COMPONENT_STRINGS: Record<
     errorWithMessage: (args: StringVariables) =>
       `❌ 오류: ${args?.message ?? ""}`,
     loadFailed: "데이터를 불러오지 못했습니다",
+    partLoadFailed: "이 부분을 불러오지 못했습니다.",
     retry: "다시 시도",
     emptyData: "표시할 데이터가 없습니다",
     required: "필수",

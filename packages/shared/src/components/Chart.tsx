@@ -68,20 +68,22 @@ import {
   useBoxSize,
 } from "./Chart.runtime";
 import { renderChartWindowTrack } from "./chart/windowTrack";
+import { ChunkBoundary } from "../chunk/ChunkBoundary";
+import { chunkLazy } from "../chunk/chunkLazy";
 import { racDomElement } from "./racDomElement";
 import { mergeRefs } from "react-aria/mergeRefs";
 
 // (`renderChartScene` · `seriesVar` 는 `./chart/svgDecorations` 에서 바로 import 한다 — 여기서 재수출하면 그리기
 //   모듈과 그 계산 import 가 Chart 를 싣는 첫 로드에 같이 실린다. `rendering/src/chart/metrics.ts` 머리말.)
 
-const RechartsRuntime = React.lazy(() =>
+const RechartsRuntime = chunkLazy(() =>
   import("./chart/RechartsChart").then((module) => ({
     default: module.RechartsChart,
   })),
 );
 
 // ADR-352 Phase 7 — 데이터가 없는 차트만 받는 chunk.
-const ChartSkeleton = React.lazy(() =>
+const ChartSkeleton = chunkLazy(() =>
   import("./chart/ChartSkeleton").then((module) => ({
     default: module.ChartSkeleton,
   })),
@@ -281,32 +283,68 @@ const CHART_NAMES_KO: Readonly<Record<string, string>> = {
 
 // ADR-352 Phase 4 — 그릴 행을 따로 정하는 차트만 받는 chunk.
 const sources = () => import("./chart/source/chartSources");
-const ChartLive = React.lazy(() =>
+const ChartLive = chunkLazy(() =>
   sources().then((module) => ({ default: module.ChartLive })),
 );
-const ChartFile = React.lazy(() =>
+const ChartFile = chunkLazy(() =>
   sources().then((module) => ({ default: module.ChartFile })),
 );
 
 // ADR-352 Phase 5 — 드릴다운을 켠 계층 차트만 받는 chunk.
-const ChartDrill = React.lazy(() =>
+const ChartDrill = chunkLazy(() =>
   import("./chart/explore/ChartDrill").then((module) => ({
     default: module.ChartDrill,
   })),
 );
 
 // ADR-352 Phase 6 — 방문자가 옮기는 지도 · 지구본 · 관계망 · 트리만 받는 chunk.
-const ChartVisit = React.lazy(() =>
+const ChartVisit = chunkLazy(() =>
   import("./chart/explore/ChartVisit").then((module) => ({
     default: module.ChartVisit,
   })),
 );
 
+/** 행을 고르는 앞의 겹을 받지 못한 차트 — 그림 대신 알림과 「다시 시도」 (받은 행을 그 데이터처럼 그리지 않는다). */
+function ChartSourceFailed({
+  input,
+  retry,
+}: {
+  input: ChartProps;
+  retry: () => Promise<void>;
+}): React.ReactElement {
+  const strings = useComponentStrings();
+  return (
+    <ChartView
+      {...input}
+      data={[]}
+      dataBinding={undefined}
+      source={{
+        rowsKey: "",
+        viewKey: "",
+        wait: "error",
+        says: (
+          <>
+            {strings("loadFailed")}
+            <Button
+              style={retryStyle}
+              onPress={() => void retry().catch(() => {})}
+            >
+              {strings("retry")}
+            </Button>
+          </>
+        ),
+      }}
+    />
+  );
+}
+
 /** 데이터 파일 · 실시간을 켠 차트는 보이는 판본을 앞에서 고르고, 나머지는 받은 행을 그대로 그린다. */
 export function Chart(input: ChartProps): React.ReactElement {
   if (input.dataAsset)
     return (
-      <React.Suspense
+      <ChunkBoundary
+        key="file"
+        failed={(retry) => <ChartSourceFailed input={input} retry={retry} />}
         fallback={
           <ChartView
             {...input}
@@ -317,32 +355,40 @@ export function Chart(input: ChartProps): React.ReactElement {
         }
       >
         <ChartFile View={ChartView} input={input} asset={input.dataAsset} />
-      </React.Suspense>
+      </ChunkBoundary>
     );
   if (chartDrillOn(input as unknown as SpecChartProps))
     return (
-      <React.Suspense
+      // (받지 못하면 가지 · 옮기기 없이 전체를 그린다.)
+      <ChunkBoundary
+        key="drill"
         fallback={<ChartView {...input} source={{ early: true }} />}
+        failed={() => <ChartView {...input} />}
       >
         <ChartDrill View={ChartView} input={input} />
-      </React.Suspense>
+      </ChunkBoundary>
     );
   if (chartVisitOn(input as unknown as SpecChartProps))
     return (
-      <React.Suspense
+      // (받지 못하면 가지 · 옮기기 없이 전체를 그린다.)
+      <ChunkBoundary
+        key="visit"
         fallback={<ChartView {...input} source={{ early: true }} />}
+        failed={() => <ChartView {...input} />}
       >
         <ChartVisit View={ChartView} input={input} />
-      </React.Suspense>
+      </ChunkBoundary>
     );
   if (chartLiveMode(input as unknown as SpecChartProps) === null)
     return <ChartView {...input} />;
   return (
-    <React.Suspense
+    <ChunkBoundary
+      key="live"
       fallback={<ChartView {...input} source={{ early: true }} />}
+      failed={(retry) => <ChartSourceFailed input={input} retry={retry} />}
     >
       <ChartLive View={ChartView} input={input} />
-    </React.Suspense>
+    </ChunkBoundary>
   );
 }
 
@@ -808,7 +854,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
           {(status === "loading" || unconnected) &&
             box.width > 0 &&
             box.height > 0 && (
-              <React.Suspense fallback={null}>
+              <ChunkBoundary fallback={null} failed="fallback">
                 <div
                   style={{
                     position: "absolute",
@@ -826,7 +872,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
                     {...(unconnected ? { text: CHART_UNCONNECTED_TEXT } : {})}
                   />
                 </div>
-              </React.Suspense>
+              </ChunkBoundary>
             )}
           {unconnected ? (
             // (보이는 글자는 그림 안에 있다 — Canvas 와 같은 자리. 낭독은 상태 영역이 한다.)
@@ -870,7 +916,18 @@ function ChartView(input: ChartViewProps): React.ReactElement {
               {strings("loadingPlain")}
             </div>
           ) : box.width > 0 && box.height > 0 ? (
-            <React.Suspense
+            <ChunkBoundary
+              failed={(retry) => (
+                <div {...alertProps} style={stateStyle}>
+                  {strings("loadFailed")}
+                  <Button
+                    style={retryStyle}
+                    onPress={() => void retry().catch(() => {})}
+                  >
+                    {strings("retry")}
+                  </Button>
+                </div>
+              )}
               fallback={
                 <div {...statusProps} style={stateStyle}>
                   {strings("loadingPlain")}
@@ -910,7 +967,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
                   {...(source ? { source } : {})}
                 />
               </div>
-            </React.Suspense>
+            </ChunkBoundary>
           ) : null}
         </>
       ),

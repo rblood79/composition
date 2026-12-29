@@ -17,14 +17,9 @@ import {
   ToggleButton,
   Group,
 } from "@composition/shared/components";
-import {
-  Suspense,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { chunkLazy } from "../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../components/feedback/PartBoundary";
 import { useNavigate } from "react-router";
 import { iconProps, APP_ICON_URL } from "../../utils/ui/uiConstants";
 import { usePanelLayout } from "../hooks/usePanelLayout";
@@ -46,13 +41,10 @@ import { HEADER_MENU_RUNTIME } from "./headerMenu/headerMenuRuntime";
 import { buildPendingProjectDeleteState } from "../../dashboard/pendingProjectDelete";
 import { useI18n } from "../../i18n";
 import { navigateWithTransition } from "../../utils/ui/viewTransition";
-import { preloadableLazy } from "../../utils/ui/preloadableLazy";
 
 // 트리거 hover · focus 에서 미리 받은 본문은 Suspense 없이 곧바로 그린다 — 받은 뒤에도 lazy 로
-// 그리면 첫 열림이 ~300 ms 늦는다 (`preloadableLazy.tsx`).
-const HeaderMainMenu = preloadableLazy(
-  () => import("./headerMenu/HeaderMainMenu"),
-);
+// 그리면 첫 열림이 ~300 ms 늦는다 (`chunkLazy.tsx`).
+const HeaderMainMenu = chunkLazy(() => import("./headerMenu/HeaderMainMenu"));
 const preloadHeaderMainMenu = () => {
   void HeaderMainMenu.preload().catch(() => {});
 };
@@ -121,9 +113,7 @@ export const BuilderHeader: React.FC<BuilderHeaderProps> = ({
     (state) => state.setCurrentPageFilter,
   );
   const previewTouch = useCompareModeStore((state) => state.previewTouch);
-  const setPreviewTouch = useCompareModeStore(
-    (state) => state.setPreviewTouch,
-  );
+  const setPreviewTouch = useCompareModeStore((state) => state.setPreviewTouch);
   const importInputRef = useRef<HTMLInputElement>(null);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
@@ -214,9 +204,9 @@ export const BuilderHeader: React.FC<BuilderHeaderProps> = ({
             offset={8}
             containerPadding={0}
           >
-            <Suspense fallback={null}>
+            <PartBoundary>
               <HeaderMainMenu host={menuHost} />
-            </Suspense>
+            </PartBoundary>
           </Popover>
         </MenuTrigger>
         <ConfirmDialog

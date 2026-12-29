@@ -22,8 +22,6 @@
  */
 import {
   createContext,
-  lazy,
-  Suspense,
   useContext,
   useEffect,
   useId,
@@ -32,6 +30,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { ChunkBoundary } from "../chunk/ChunkBoundary";
+import { chunkFailure } from "../chunk/ChunkFailure";
+import { chunkLazy } from "../chunk/chunkLazy";
 import { racDomElement } from "./racDomElement";
 import { useField } from "react-aria";
 import { useMenuTrigger } from "react-aria/useMenu";
@@ -673,7 +674,7 @@ export { CascaderValue as SelectValue };
 // ── CascaderList ───────────────────────────────────────────────────────
 
 // (The list box body is the search scope's chunk.)
-const CascaderListBody = lazy(() =>
+const CascaderListBody = chunkLazy(() =>
   import("../catalog/runtime/cascaderMenu.components").then((module) => ({
     default: module.CascaderListBody,
   })),
@@ -721,7 +722,7 @@ export function CascaderList(input: CascaderListProps): ReactNode {
   });
   if (!state || !renderRow) return null;
   return (
-    <Suspense fallback={null}>
+    <ChunkBoundary fallback={null} failed={chunkFailure}>
       <CascaderListBody
         statusRows={statusRows}
         base={{
@@ -734,7 +735,7 @@ export function CascaderList(input: CascaderListProps): ReactNode {
         Row={CascaderRowScope}
         renderRow={renderRow}
       />
-    </Suspense>
+    </ChunkBoundary>
   );
 }
 

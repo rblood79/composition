@@ -9,18 +9,20 @@
  * `param` 이 없는 capability (clearSelection / hide / open …) 는 아무것도 렌더하지
  * 않는다 — "설정할 게 없다" 가 정상 상태다.
  */
-import { lazy, memo, Suspense } from "react";
+import { memo } from "react";
+import { chunkLazy } from "../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../components/feedback/PartBoundary";
 import type { CapabilityParam } from "@composition/shared";
 
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { NumberRangeField } from "../properties/generic/NumberRangeField";
 // (ADR-309 — the date inputs load with their first use, G3 c.)
-const DateValueField = lazy(() =>
+const DateValueField = chunkLazy(() =>
   import("../properties/generic/DateValueFields").then((module) => ({
     default: module.DateValueField,
   })),
 );
-const DateRangeField = lazy(() =>
+const DateRangeField = chunkLazy(() =>
   import("../properties/generic/DateValueFields").then((module) => ({
     default: module.DateRangeField,
   })),
@@ -51,25 +53,25 @@ export const ParamField = memo(function ParamField({
   // (ADR-309 Decision 7 — a date · a range, the Design panel's date input.)
   if (param.kind === "date")
     return (
-      <Suspense fallback={null}>
+      <PartBoundary>
         <DateValueField
           label={t(param.labelKey)}
           value={value}
           emptyType="date"
           onChange={(next) => onChange(next ?? "")}
         />
-      </Suspense>
+      </PartBoundary>
     );
   if (param.kind === "date-range")
     return (
-      <Suspense fallback={null}>
+      <PartBoundary>
         <DateRangeField
           label={t(param.labelKey)}
           value={value}
           emptyType="date"
           onChange={onChange}
         />
-      </Suspense>
+      </PartBoundary>
     );
 
   return (

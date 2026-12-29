@@ -16,6 +16,10 @@ tags: [validation, error-handling, react]
   `failed` 상태와 `role="alert"` UI로 전달합니다. Canvas scene 오류는 `onError` 경로로 보고합니다.
 - Publish 렌더 오류는 `apps/publish/src/PublishErrorBoundary.tsx`가 잡고,
   `apps/publish/src/App.tsx`가 오류와 재시도 UI를 제공합니다.
+- 나눠 받는 부품은 React `lazy` 대신 `chunkLazy` + `ChunkBoundary` (`packages/shared/src/chunk/`)로 만듭니다.
+  받지 못한 자리만 바뀌고 다른 렌더 오류는 위 경계로 올라갑니다. `failed`는 자리마다 고릅니다 — 받는 동안의 그림이
+  그대로 쓸 만하면 `"fallback"`, 내용이 빠지면 알림과 다시 시도 (Preview·Publish `chunkFailure` · Builder 패널
+  `PartBoundary`). 우회는 `chunkLazyOnly.static.test.ts`가 막습니다.
 - 명령 거부는 기존 command runner가 toast로 알립니다. transaction consumer 실패를
   내부에서 삼키지 않아야 runtime의 rollback이 문서와 화면을 함께 복구합니다.
 - 비동기 저장·로드 실패는 React Error Boundary가 잡지 않습니다. Promise 오류를 해당

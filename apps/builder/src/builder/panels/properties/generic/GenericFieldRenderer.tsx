@@ -19,19 +19,13 @@
  * style-origin number(unit 입력)는 후속(`PropertyUnitInput` 통합) — 현재는 number control 공용.
  */
 /** ADR-320 — a filter bar's start conditions · saved filters (lazy: the judgment reads the serializer). */
-const CatalogFilterBarField = lazy(
+const CatalogFilterBarField = chunkLazy(
   () => import("../catalog/CatalogFilterBarFields"),
 );
 import { resolveFieldRef } from "@composition/rendering";
-import {
-  Fragment,
-  lazy,
-  memo,
-  Suspense,
-  useCallback,
-  useMemo,
-  type ReactNode,
-} from "react";
+import { Fragment, memo, useCallback, useMemo, type ReactNode } from "react";
+import { chunkLazy } from "../../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../../components/feedback/PartBoundary";
 
 import type { ResolvedField } from "@composition/shared";
 import type {
@@ -983,12 +977,12 @@ const CalendarDurationField = memo(function CalendarDurationField({
  * ADR-309 — the date family's fields (`DateKindField` — `DateValueInput`) load with their first
  * use: the date input is not on the panel's first screen (Builder initial bundle, G3 c).
  */
-const UnavailableDatesField = lazy(() =>
+const UnavailableDatesField = chunkLazy(() =>
   import("./UnavailableDatesField").then(({ UnavailableDatesField }) => ({
     default: UnavailableDatesField,
   })),
 );
-const DateKindField = lazy(() => import("./DateKindField"));
+const DateKindField = chunkLazy(() => import("./DateKindField"));
 
 /** A prop value that reads a variable (ADR-284 Phase 6 — `{ kind: "var" }` · `{ kind: "when" }`). */
 const isVariableFollow = (value: unknown): boolean =>
@@ -1374,7 +1368,7 @@ const GenericField = memo(function GenericField({
     case "filter-query":
     case "filter-presets":
       return (
-        <Suspense fallback={null}>
+        <PartBoundary>
           <CatalogFilterBarField
             kind={field.kind}
             label={field.label}
@@ -1382,19 +1376,19 @@ const GenericField = memo(function GenericField({
             elementId={elementId}
             onChange={update}
           />
-        </Suspense>
+        </PartBoundary>
       );
 
     // S2 `isDateUnavailable` as data (S2 체크리스트 부록 D.3 2단계).
     case "unavailable-dates":
       return (
-        <Suspense fallback={null}>
+        <PartBoundary>
           <UnavailableDatesField
             label={field.label}
             value={value}
             onChange={update}
           />
-        </Suspense>
+        </PartBoundary>
       );
 
     // ADR-309 Decision 5 — the date family's value · bounds · placeholder (`DateValueInput`).
@@ -1403,14 +1397,14 @@ const GenericField = memo(function GenericField({
     case "date-range":
     case "date-list":
       return (
-        <Suspense fallback={null}>
+        <PartBoundary>
           <DateKindField
             field={field}
             value={value}
             elementId={elementId}
             onChange={update}
           />
-        </Suspense>
+        </PartBoundary>
       );
 
     // ADR-256 Phase 9 — a count + Days · Weeks · Months, one object write.

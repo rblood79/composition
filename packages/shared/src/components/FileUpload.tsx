@@ -26,8 +26,6 @@
 import {
   createContext,
   createElement,
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -36,6 +34,8 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { ChunkBoundary } from "../chunk/ChunkBoundary";
+import { chunkLazy } from "../chunk/chunkLazy";
 import {
   useContextProps,
   type ContextValue,
@@ -133,14 +133,10 @@ export const FileUploadContext =
  * comes after a file came in (HC1). Until it loads, or if it cannot (offline —
  * `E_ENGINE_UNAVAILABLE`), the code shows as before.
  */
-const LazyFileUploadAlert = lazy(() =>
-  import("./FileUploadAlert").then(
-    (module) => ({ default: module.FileUploadAlert }),
-    // (a chunk that cannot load must not throw to the page — the code stays)
-    () => ({
-      default: ({ code }: { code: string }) => <StatusCode code={code} />,
-    }),
-  ),
+const LazyFileUploadAlert = chunkLazy(() =>
+  import("./FileUploadAlert").then((module) => ({
+    default: module.FileUploadAlert,
+  })),
 );
 
 /** The status line's attributes: a polite live region carrying the code. */
@@ -399,13 +395,16 @@ export function FileUpload(input: FileUploadProps): ReactNode {
               partitioned.rows
             )}
             {state.statusCode ? (
-              <Suspense fallback={<StatusCode code={state.statusCode} />}>
+              <ChunkBoundary
+                fallback={<StatusCode code={state.statusCode} />}
+                failed="fallback"
+              >
                 <LazyFileUploadAlert
                   className="react-aria-FileUpload-status"
                   code={state.statusCode}
                   blocked
                 />
-              </Suspense>
+              </ChunkBoundary>
             ) : null}
           </>
         ),

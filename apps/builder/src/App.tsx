@@ -1,14 +1,15 @@
 // src/App.tsx
-import { lazy, Suspense } from "react";
 import { useNavigate } from "react-router";
 import { useI18n } from "./i18n";
 import "./App.css";
 import "./hero.css";
 import { Button } from "@composition/shared/components";
+import { ChunkBoundary } from "../../../packages/shared/src/chunk/ChunkBoundary";
+import { chunkLazy } from "../../../packages/shared/src/chunk/chunkLazy";
 import { useBuilderChromeTheme } from "./builder/hooks/useBuilderChromeTheme";
 import { readValidAuth } from "./auth/license/localAuth";
 
-const HeroGridDemo = lazy(() =>
+const HeroGridDemo = chunkLazy(() =>
   import("./dotGrid/HeroGridDemo").then((m) => ({ default: m.HeroGridDemo })),
 );
 
@@ -44,9 +45,9 @@ function App() {
             </Button>
           </div>
         </div>
-        <Suspense fallback={null}>
+        <ChunkBoundary fallback={null} failed="fallback">
           <HeroGridDemo />
-        </Suspense>
+        </ChunkBoundary>
       </section>
     </main>
   );

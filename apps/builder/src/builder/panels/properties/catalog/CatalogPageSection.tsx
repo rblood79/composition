@@ -1,4 +1,6 @@
-import { lazy, memo, Suspense, useCallback, useId, useState } from "react";
+import { memo, useCallback, useId, useState } from "react";
+import { chunkLazy } from "../../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../../components/feedback/PartBoundary";
 import { Button as RACButton } from "react-aria-components/Button";
 import { CircleAlert, Pencil, RefreshCw, WandSparkles } from "lucide-react";
 import {
@@ -42,13 +44,13 @@ import "../editors/styles/pageSelectors.css";
 
 // ADR-286 — the page's search · sharing settings (and its image picker) load with the section
 // (below the route fields), not with the Builder's first screen.
-const CatalogPageMetaSection = lazy(() =>
+const CatalogPageMetaSection = chunkLazy(() =>
   import("./CatalogPageMetaSection").then((m) => ({
     default: m.CatalogPageMetaSection,
   })),
 );
 
-const CatalogPageItemSection = lazy(() =>
+const CatalogPageItemSection = chunkLazy(() =>
   import("./CatalogPageItemSection").then((m) => ({
     default: m.CatalogPageItemSection,
   })),
@@ -335,10 +337,14 @@ export const CatalogPageSection = memo(function CatalogPageSection({
           />
         )}
       </PropertySection>
-      <Suspense fallback={null}>
-        {page.route.includes(":") && <CatalogPageItemSection pageId={pageId} />}
+      {page.route.includes(":") && (
+        <PartBoundary>
+          <CatalogPageItemSection pageId={pageId} />
+        </PartBoundary>
+      )}
+      <PartBoundary>
         <CatalogPageMetaSection pageId={pageId} />
-      </Suspense>
+      </PartBoundary>
     </>
   );
 });

@@ -1,12 +1,13 @@
 import {
   createContext,
-  lazy,
-  Suspense,
   useContext,
   useLayoutEffect,
   useState,
   type ReactNode,
 } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkFailure } from "../../chunk/ChunkFailure";
+import { chunkLazy } from "../../chunk/chunkLazy";
 import { OverlayTriggerStateContext } from "react-aria-components/Dialog";
 import { PopoverContext } from "react-aria-components/Popover";
 import { composeRenderProps } from "react-aria-components/composeRenderProps";
@@ -29,7 +30,7 @@ export interface CatalogPopoverContent {
 export const CatalogPopoverContentContext =
   createContext<CatalogPopoverContent | null>(null);
 
-const ColumnPopover = lazy(() => import("./ColumnPopover"));
+const ColumnPopover = chunkLazy(() => import("./ColumnPopover"));
 
 /** RAC owns positioning; the catalog shares its picker collision budget with Canvas. */
 export function CatalogPopover({
@@ -42,9 +43,9 @@ export function CatalogPopover({
     typeof ColumnPopover | typeof import("./ColumnPopover").default;
 }) {
   return anchorRecordId ? (
-    <Suspense fallback={null}>
+    <ChunkBoundary fallback={null} failed={chunkFailure}>
       <Positioner {...props} anchor={anchorRecordId} />
-    </Suspense>
+    </ChunkBoundary>
   ) : (
     <PositionedPopover {...props} />
   );

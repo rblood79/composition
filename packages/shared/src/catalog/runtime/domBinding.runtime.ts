@@ -9,7 +9,9 @@ import { catalogPageLayoutOf } from "./pageLayout";
 import type { CatalogListPage } from "./listPage";
 import type { ChartSyncScope } from "../../components/chart/chartSync";
 import { catalogForwardHandlers } from "./stateFrames.runtime";
-import { lazy, Suspense } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkFailure } from "../../chunk/ChunkFailure";
+import { chunkLazy } from "../../chunk/chunkLazy";
 import { timelineOwner } from "../resolution/tableTimelineSource";
 import { ganttAddTaskTrigger, ganttAxisPart } from "../resolution/ganttGroup";
 import { ganttViewStore } from "./ganttSlots";
@@ -489,14 +491,16 @@ export {
  * A running Preview's per-record behavior (ADR-248 4e-6): the interaction rules' event handlers
  * and the prop overrides capabilities write (runtime state, never the document).
  */
-const GanttSlotsController = lazy(() => import("./ganttNavigation.components"));
-const GanttAddTaskPart = lazy(() =>
+const GanttSlotsController = chunkLazy(
+  () => import("./ganttNavigation.components"),
+);
+const GanttAddTaskPart = chunkLazy(() =>
   import("./ganttNavigation.components").then((module) => ({
     default: module.GanttAddTaskPart,
   })),
 );
-const GanttTreeRow = lazy(() => import("./ganttTreeRow.components"));
-const TableTimelineColumn = lazy(
+const GanttTreeRow = chunkLazy(() => import("./ganttTreeRow.components"));
+const TableTimelineColumn = chunkLazy(
   () => import("./tableTimelineColumn.components"),
 );
 
@@ -3591,8 +3595,8 @@ function ruleDom(
         0,
         content.length,
         createElement(
-          Suspense,
-          { key: "gantt-tree", fallback: inner },
+          ChunkBoundary,
+          { key: "gantt-tree", fallback: inner, failed: "fallback" },
           createElement(
             GanttTreeRow,
             {
@@ -3620,8 +3624,13 @@ function ruleDom(
         0,
         content.length,
         createElement(
-          Suspense,
-          { key: "axis", fallback: null },
+          ChunkBoundary,
+          {
+            key: "axis",
+            fallback: null,
+            // (Said once, in the axis' header — not in every row.)
+            failed: type === "Column" ? chunkFailure : "fallback",
+          },
           createElement(TableTimelineColumn, {
             root,
             owner: owner.id,
@@ -5837,8 +5846,8 @@ export function renderNode(
         record.ruleId === "DialogTrigger" &&
         ganttAddTaskTrigger(record.children.flatMap((id) => get(id) ?? []))
           ? createElement(
-              Suspense,
-              { fallback: element },
+              ChunkBoundary,
+              { fallback: element, failed: "fallback" },
               createElement(GanttAddTaskPart, {
                 root,
                 owner: table,
@@ -5867,8 +5876,13 @@ export function renderNode(
     if (table)
       children.push(
         createElement(
-          Suspense,
-          { key: "gantt-slots", fallback: null },
+          ChunkBoundary,
+          {
+            key: "gantt-slots",
+            fallback: null,
+            // (Without it the period · scale controls do nothing — said once, for the Gantt.)
+            failed: chunkFailure,
+          },
           createElement(GanttSlotsController, {
             root,
             owner: table,
@@ -7005,13 +7019,13 @@ function catalogWrittenLineNumber(
 /** The Table's dialog parts, by the end of their template id. */
 export const TABLE_DIALOG_PARTS = [...tableMenuKinds, "cell-editor"] as const;
 
-export const ColumnFilterOrigin = lazy(loadColumnFilter);
+export const ColumnFilterOrigin = chunkLazy(loadColumnFilter);
 
-export const GanttTaskEditorOrigin = lazy(
+export const GanttTaskEditorOrigin = chunkLazy(
   () => import("./ganttTaskEditorOrigin.components"),
 );
 
-export const GanttRowDragAndDrop = lazy(
+export const GanttRowDragAndDrop = chunkLazy(
   () => import("./ganttRowDragAndDrop.components"),
 );
 
@@ -7020,12 +7034,12 @@ export type GanttRuleDrags = Parameters<
 >;
 
 /** ADR-284 Phase 5 — `useDragAndDrop` and its drop indicator load with the first list that drags. */
-export const CatalogDragAndDrop = lazy(
+export const CatalogDragAndDrop = chunkLazy(
   () => import("./catalogDragAndDrop.components"),
 );
 
 /** ADR-310 Phase 8 — RAC's `Virtualizer` loads with the first list that virtual-scrolls. */
-export const CatalogVirtualizer = lazy(
+export const CatalogVirtualizer = chunkLazy(
   () => import("./catalogVirtualizer.components"),
 );
 
@@ -7046,8 +7060,8 @@ export function withVirtualizer(
   if (source?.kind !== "node" || source.rowDisplay?.mode !== "virtual")
     return element;
   return createElement(
-    Suspense,
-    { fallback: element },
+    ChunkBoundary,
+    { fallback: element, failed: "fallback" },
     createElement(CatalogVirtualizer, {
       root,
       record,
@@ -7084,8 +7098,8 @@ export function withDragAndDrop(
     runtime && typeof record.props.catalogTimelineSource === "string"
       ? (ruleDrags?: GanttRuleDrags) =>
           createElement(
-            Suspense,
-            { fallback: element },
+            ChunkBoundary,
+            { fallback: element, failed: "fallback" },
             createElement(GanttRowDragAndDrop, {
               root,
               record,
@@ -7157,8 +7171,8 @@ export function withDragAndDrop(
       items,
     ]);
   return createElement(
-    Suspense,
-    { fallback: element },
+    ChunkBoundary,
+    { fallback: element, failed: "fallback" },
     createElement(CatalogDragAndDrop, {
       element,
       handlers: dnd,
@@ -7426,8 +7440,8 @@ export const CatalogDomNode = memo(function CatalogDomNode({
       isGanttEditor(root, record)
     ) {
       return createElement(
-        Suspense,
-        { fallback: null },
+        ChunkBoundary,
+        { fallback: null, failed: chunkFailure },
         createElement(openedGanttEditor ?? GanttTaskEditorOrigin, {
           root,
           node: record,
@@ -7443,8 +7457,8 @@ export const CatalogDomNode = memo(function CatalogDomNode({
       record.props.catalogColumnFilter === true
     ) {
       return createElement(
-        Suspense,
-        { fallback: null },
+        ChunkBoundary,
+        { fallback: null, failed: chunkFailure },
         createElement(loadedColumnFilter() ?? ColumnFilterOrigin, {
           key: String(record.props.catalogDialogTarget),
           root,

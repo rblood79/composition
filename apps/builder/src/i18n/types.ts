@@ -1487,6 +1487,7 @@ export interface TranslationKeys {
     engineLoadFailed: string;
     reload: string;
     textEditorLoading: string;
+    textEditorFailed: string;
     /** ADR-307: over a page whose content is not in yet (Canvas overlay). */
     pageLoading: string;
   };
@@ -2035,6 +2036,7 @@ export interface TranslationKeys {
   };
   panel: {
     loadFailed: string;
+    partLoadFailed: string;
     retry: string;
   };
   panels: {

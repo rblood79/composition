@@ -1,10 +1,7 @@
-import {
-  lazy,
-  Suspense,
-  useContext,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import { useContext, type ReactElement, type ReactNode } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkFailureInOverlay } from "../../chunk/ChunkFailure";
+import { chunkLazy } from "../../chunk/chunkLazy";
 import { Dialog } from "react-aria-components/Dialog";
 import {
   Cascader,
@@ -25,7 +22,7 @@ import { CatalogPopoverContentContext } from "./CatalogPopover";
  */
 
 // (ADR-326 — the Popover node's search scope, loaded with the first open.)
-const CascaderOpenScope = lazy(() =>
+const CascaderOpenScope = chunkLazy(() =>
   import("./cascaderMenu.components").then((module) => ({
     default: module.CascaderOpenScope,
   })),
@@ -58,11 +55,11 @@ function CascaderOpenContent({
   //  not in the lazy chunk: the Popover looks for a dialog inside as it mounts, and is one itself
   //  without — the first open suspends the chunk.)
   const scope = (
-    <Suspense fallback={null}>
+    <ChunkBoundary fallback={null} failed={chunkFailureInOverlay}>
       <CascaderOpenScope open={state.open} View={CascaderViewScope}>
         {children}
       </CascaderOpenScope>
-    </Suspense>
+    </ChunkBoundary>
   );
   return state.open.mode === "columns" ? scope : <Dialog>{scope}</Dialog>;
 }

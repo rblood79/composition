@@ -1,10 +1,6 @@
-import {
-  createElement,
-  lazy,
-  Suspense,
-  type ReactNode,
-  type ReactElement,
-} from "react";
+import { createElement, type ReactNode, type ReactElement } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkLazy } from "../../chunk/chunkLazy";
 
 import { ColumnResizer } from "react-aria-components/Table";
 import type {
@@ -65,7 +61,9 @@ export interface CatalogColumnDragAccess {
 }
 
 /** The handle and drop target load with the first Table that reorders (HC5). */
-const CatalogColumnDrag = lazy(() => import("./tableColumnDrag.components"));
+const CatalogColumnDrag = chunkLazy(
+  () => import("./tableColumnDrag.components"),
+);
 
 /**
  * A RAC Column's children with its operations: the sort direction for its sort arrow (S2
@@ -176,8 +174,8 @@ export function catalogColumnChildren(
         : null,
       options.drag
         ? createElement(
-            Suspense,
-            { key: "drag", fallback: null },
+            ChunkBoundary,
+            { key: "drag", fallback: null, failed: "fallback" },
             createElement(CatalogColumnDrag, { access: options.drag }),
           )
         : null,

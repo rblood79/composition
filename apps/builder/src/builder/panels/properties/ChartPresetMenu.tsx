@@ -1,12 +1,14 @@
 /** ADR-352 Phase 7 — 종류 칸 옆의 프리셋 고르기. 그림이 든 본문 (`ChartPresetGrid`) 은 열 때 받는다. */
-import { lazy, Suspense, useState, type ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
+import { chunkLazy } from "../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../components/feedback/PartBoundary";
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog";
 import { Popover } from "react-aria-components/Popover";
 import { LayoutTemplate } from "lucide-react";
 import { iconProps } from "../../../utils/ui/uiConstants";
 import { SwatchIconButton } from "../../components/ui/SwatchIconButton";
 
-const ChartPresetGrid = lazy(() => import("./ChartPresetGrid"));
+const ChartPresetGrid = chunkLazy(() => import("./ChartPresetGrid"));
 
 export function ChartPresetMenu({
   label,
@@ -27,7 +29,7 @@ export function ChartPresetMenu({
         placement="bottom end"
       >
         <Dialog className="chart-preset-dialog" aria-label={label}>
-          <Suspense fallback={null}>
+          <PartBoundary>
             <ChartPresetGrid
               {...grid}
               label={label}
@@ -36,7 +38,7 @@ export function ChartPresetMenu({
                 setOpen(false);
               }}
             />
-          </Suspense>
+          </PartBoundary>
         </Dialog>
       </Popover>
     </DialogTrigger>

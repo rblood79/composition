@@ -1,5 +1,8 @@
 /** ADR-352 Phase 3 — 두 DOM host 가 같이 쓰는 구간 도구 · 연동의 입구. 켠 차트만 chunk 를 받는다. */
-import { lazy, Suspense, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkLazy } from "../../chunk/chunkLazy";
+import { chartPartFailure } from "./chartPartFailure";
 import {
   chartSyncGroup,
   chartToolsOn,
@@ -18,32 +21,36 @@ import {
 } from "./useChartInks";
 
 const parts = () => import("./chartRangeParts");
-const Tools = lazy(() => parts().then((m) => ({ default: m.ChartRangeTools })));
-const Link = lazy(() => parts().then((m) => ({ default: m.ChartLink })));
-const Marks = lazy(() => parts().then((m) => ({ default: m.ChartBandMarks })));
+const Tools = chunkLazy(() =>
+  parts().then((m) => ({ default: m.ChartRangeTools })),
+);
+const Link = chunkLazy(() => parts().then((m) => ({ default: m.ChartLink })));
+const Marks = chunkLazy(() =>
+  parts().then((m) => ({ default: m.ChartBandMarks })),
+);
 
 /** 범위 선택 · 묶음을 켠 차트에 늘 둔다 — 끌기 전에 받아 둔다. */
 export function ChartBand(input: ComponentProps<typeof Marks>) {
   return (
-    <Suspense fallback={null}>
+    <ChunkBoundary fallback={null} failed="fallback">
       <Marks {...input} />
-    </Suspense>
+    </ChunkBoundary>
   );
 }
 
 export function ChartRangeControls(input: ChartRangeToolsProps) {
   return input.overview || input.view.zoomed || chartToolsOn(input.props) ? (
-    <Suspense fallback={null}>
+    <ChunkBoundary fallback={null} failed={chartPartFailure("left")}>
       <Tools {...input} />
-    </Suspense>
+    </ChunkBoundary>
   ) : null;
 }
 
 export function ChartLinked(input: ChartLinkProps) {
   return input.reports || chartSyncGroup(input.props) ? (
-    <Suspense fallback={null}>
+    <ChunkBoundary fallback={null} failed="fallback">
       <Link {...input} />
-    </Suspense>
+    </ChunkBoundary>
   ) : null;
 }
 

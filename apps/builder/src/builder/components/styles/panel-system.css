@@ -792,3 +792,13 @@
   font-size: var(--text-xs);
   color: var(--fg-muted);
 }
+
+/* 패널 안 조각의 로드 실패 (`PartBoundary`) — 한 줄 문구 + 다시 시도 */
+.part-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-xs);
+  font-size: var(--text-xs);
+  color: var(--fg-muted);
+}

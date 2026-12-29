@@ -5,7 +5,9 @@
  * A picked source shows as a chip; the stored value is a whole-value reference (`valueRef.ts`),
  * so a row stays an object. A source whose shape does not fit the slot's type says so.
  */
-import { lazy, memo, Suspense, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
+import { chunkLazy } from "../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../components/feedback/PartBoundary";
 import { Button as RACButton } from "react-aria-components/Button";
 import { ListBoxItem } from "react-aria-components/ListBox";
 import { Braces, X } from "lucide-react";
@@ -16,12 +18,12 @@ import { PropertyIconPicker } from "../../components/property/PropertyIconPicker
 import { PropertyInput } from "../../components/property/PropertyInput";
 import { NumberRangeField } from "../properties/generic/NumberRangeField";
 // (ADR-309 — the date inputs load with their first use: not on a first screen, G3 c.)
-const DateValueField = lazy(() =>
+const DateValueField = chunkLazy(() =>
   import("../properties/generic/DateValueFields").then((module) => ({
     default: module.DateValueField,
   })),
 );
-const DateRangeField = lazy(() =>
+const DateRangeField = chunkLazy(() =>
   import("../properties/generic/DateValueFields").then((module) => ({
     default: module.DateRangeField,
   })),
@@ -259,7 +261,7 @@ export const ValueField = memo(function ValueField({
   if (kind === "date")
     return (
       <div className="interactions-value-date">
-        <Suspense fallback={null}>
+        <PartBoundary>
           <DateValueField
             label={label}
             value={value}
@@ -267,14 +269,14 @@ export const ValueField = memo(function ValueField({
             format={dateFormat}
             onChange={(next) => onChange(next ?? "")}
           />
-        </Suspense>
+        </PartBoundary>
         {picker}
       </div>
     );
   if (kind === "date-range")
     return (
       <div className="interactions-value-date">
-        <Suspense fallback={null}>
+        <PartBoundary>
           <DateRangeField
             label={label}
             value={value}
@@ -282,7 +284,7 @@ export const ValueField = memo(function ValueField({
             format={dateFormat}
             onChange={onChange}
           />
-        </Suspense>
+        </PartBoundary>
         {picker}
       </div>
     );

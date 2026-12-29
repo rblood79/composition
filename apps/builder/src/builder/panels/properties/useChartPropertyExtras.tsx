@@ -32,14 +32,14 @@ import {
 } from "@composition/rendering";
 import { CHART_LAYERS_MAX } from "@composition/rendering/chart/layers";
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
   useMemo,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { chunkLazy } from "../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../components/feedback/PartBoundary";
 import {
   peekChartFile,
   retainChartFile,
@@ -145,7 +145,7 @@ const CHART_CONTROL_FIELD_KEYS: ReadonlySet<string> = new Set([
   "dataBinding",
 ]);
 // ADR-328 HC4 — 레이어 컨트롤은 레이어 모듈 (옵션 표 · 묶음 표) 을 읽는다: 첫 화면 밖 chunk.
-const ChartLayerControls = lazy(() => import("./ChartLayerControls"));
+const ChartLayerControls = chunkLazy(() => import("./ChartLayerControls"));
 /** 강조 칸을 내는 종류 — binding `highlight` 의 표시 조건과 같은 목록. */
 const CHART_HIGHLIGHT_TYPES: ReadonlySet<string> = new Set(
   chartTypesReading("highlight"),
@@ -154,13 +154,13 @@ const CHART_ANNOTATION_TYPES_READING: ReadonlySet<string> = new Set(
   chartTypesReading("annotations"),
 );
 // 강조 칸 — 첫 화면 밖 chunk (Builder initial 상한, ADR-201). 항목 계산도 그 chunk 가 부른다.
-const ChartHighlightField = lazy(() => import("./ChartHighlightField"));
+const ChartHighlightField = chunkLazy(() => import("./ChartHighlightField"));
 // ADR-352 Phase 2 — 툴팁 상세 행: 툴팁을 켠 차트만 받는다.
-const ChartTooltipFieldControls = lazy(
+const ChartTooltipFieldControls = chunkLazy(
   () => import("./ChartTooltipFieldControls"),
 );
 // ADR-352 Phase 4 — 데이터 파일: 파일을 받는 종류만.
-const ChartDataFileControl = lazy(() => import("./ChartDataFileControl"));
+const ChartDataFileControl = chunkLazy(() => import("./ChartDataFileControl"));
 const EMPTY_FIELDS: ResolvedField[] = [];
 const EMPTY_ROWS: readonly ChartRow[] = [];
 /** 누적 면은 손익 색과 범위 띠, 0 구간 선 끊기를 읽지 않는다 (signColorsOn · lineExtras · buildAreaMarks). */
@@ -616,7 +616,7 @@ export function useChartPropertyExtras({
     String(chartValues.chartType),
   );
   const highlightControl = readsHighlight ? (
-    <Suspense fallback={null}>
+    <PartBoundary>
       <ChartHighlightField
         value={chartValues.highlight}
         getInput={() =>
@@ -629,7 +629,7 @@ export function useChartPropertyExtras({
         }
         onChange={(next) => onPatch({ highlight: next })}
       />
-    </Suspense>
+    </PartBoundary>
   ) : null;
   const hiddenDefault = chartValues.defaultHiddenSeries;
   const hiddenControl =
@@ -663,7 +663,7 @@ export function useChartPropertyExtras({
   const layerControl = CHART_LAYER_OPEN_BASES.has(
     String(chartValues.chartType),
   ) ? (
-    <Suspense fallback={null}>
+    <PartBoundary>
       <ChartLayerControls
         fields={chartControlFields}
         contract={hasLayers ? contractFields : EMPTY_FIELDS}
@@ -675,7 +675,7 @@ export function useChartPropertyExtras({
         choices={paletteChoices}
         onPatch={handleChartPatch}
       />
-    </Suspense>
+    </PartBoundary>
   ) : null;
   // 툴팁 상세 행의 필드 선택지 — 연결한 원천의 열, 없으면 표본 행의 열.
   const tooltipFieldOptions = useMemo(() => {
@@ -797,7 +797,7 @@ export function useChartPropertyExtras({
     showMapping || showDateFormat || takesFile || fileRef ? (
       <>
         {takesFile || fileRef ? (
-          <Suspense fallback={null}>
+          <PartBoundary>
             <ChartDataFileControl
               key={elementId}
               asset={fileRef}
@@ -821,7 +821,7 @@ export function useChartPropertyExtras({
               )}
               onConnect={(ref) => onPatch({ dataAsset: ref })}
             />
-          </Suspense>
+          </PartBoundary>
         ) : null}
         {/* 로컬 상태 (선택 화면 · pending 통화) 는 요소마다 새로 시작한다 (`useOwnedState`). */}
         {showMapping && (
@@ -939,13 +939,13 @@ export function useChartPropertyExtras({
       ...(chartValues.showTooltip === true
         ? {
             chartBehavior: (
-              <Suspense fallback={null}>
+              <PartBoundary>
                 <ChartTooltipFieldControls
                   value={chartValues.tooltipFields}
                   options={tooltipFieldOptions}
                   onPatch={handleChartPatch}
                 />
-              </Suspense>
+              </PartBoundary>
             ),
           }
         : {}),

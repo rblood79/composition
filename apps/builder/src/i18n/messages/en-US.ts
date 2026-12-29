@@ -2225,6 +2225,8 @@ const catalog: TranslationKeys = {
     engineLoadFailed: "The layout engine failed to load.",
     reload: "Reload",
     textEditorLoading: "Loading text editor",
+    textEditorFailed:
+      "Couldn't load the editor for formatted text. Open the text again to retry.",
     pageLoading: "Loading page…",
   },
   aiTool: {
@@ -2884,6 +2886,7 @@ const catalog: TranslationKeys = {
   },
   panel: {
     loadFailed: "Couldn't load this panel",
+    partLoadFailed: "Couldn't load this part",
     retry: "Retry",
   },
   panels: {

@@ -14,12 +14,12 @@
 import {
   createContext,
   createElement,
-  lazy,
-  Suspense,
   useMemo,
   type ReactNode,
   type Ref,
 } from "react";
+import { ChunkBoundary } from "../chunk/ChunkBoundary";
+import { chunkLazy } from "../chunk/chunkLazy";
 import { useLocale } from "react-aria-components/I18nProvider";
 import {
   useContextProps,
@@ -159,7 +159,7 @@ export function useRating(
 }
 
 // (The running RAC Slider · Meter — a lazy chunk, as before the move: ADR HC4.)
-const RatingControl = lazy(
+const RatingControl = chunkLazy(
   () => import("../catalog/runtime/rating.components"),
 );
 
@@ -260,9 +260,10 @@ export function Rating(input: RatingProps): ReactNode {
   const renderRoot = (domProps: Record<string, unknown>) =>
     racDomElement("div", { ...attributes, ...domProps }, renderProps.render);
   return createElement(
-    Suspense,
+    ChunkBoundary,
     {
-      // (Until the chunk loads: the stars in a plain box.)
+      // (Until the chunk loads — and if it cannot: the stars in a plain box.)
+      failed: "fallback",
       fallback: racDomElement(
         "div",
         { ...root, ref, children: stars },

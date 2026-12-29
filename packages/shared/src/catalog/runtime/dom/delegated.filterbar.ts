@@ -1,12 +1,8 @@
 // ADR-353 Phase 2 — delegated DOM bindings of the `filterbar` family (filterbar · filterchip).
 // Moved out of `delegatedDom.runtime.ts` unchanged: a document installs only the families its types use
 // (`domFamilies.ts`), Builder · Preview install all of them (`domFullInstall.ts`).
-import {
-  type ComponentProps,
-  createElement,
-  lazy,
-  type ReactElement,
-} from "react";
+import { type ComponentProps, createElement, type ReactElement } from "react";
+import { chunkLazy } from "../../../chunk/chunkLazy";
 import { children, type DelegatedDomInput, marker } from "../delegatedDom.base";
 import {
   LazyRootHost,
@@ -47,13 +43,13 @@ function filterBarDom(input: DelegatedDomInput, type: string): ReactElement {
 /** ADR-320 — the filter bar's · its chip's DOM (a lazy chunk — one import for both). */
 const loadFilterBarDom = () => import("../filterBar.components");
 
-const CatalogFilterBarDom = lazy(() =>
+const CatalogFilterBarDom = chunkLazy(() =>
   loadFilterBarDom().then((module) => ({
     default: module.CatalogFilterBarDom,
   })),
 );
 
-const CatalogFilterChipDom = lazy(() =>
+const CatalogFilterChipDom = chunkLazy(() =>
   loadFilterBarDom().then((module) => ({
     default: module.CatalogFilterChipDom,
   })),

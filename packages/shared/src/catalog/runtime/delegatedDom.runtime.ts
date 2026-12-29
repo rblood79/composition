@@ -9,12 +9,9 @@ import {
   OWNER_DRAWN_PART_OWNERS,
 } from "../resolvers/resolveDelegatedChildFontSize";
 
-import {
-  Suspense,
-  createElement,
-  type ElementType,
-  type ReactElement,
-} from "react";
+import { createElement, type ElementType, type ReactElement } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkFailure } from "../../chunk/ChunkFailure";
 import { catalogSelectionCountOf } from "./actionBarContainer";
 import { catalogSharedColorOf } from "./sharedPicker";
 import {
@@ -524,7 +521,11 @@ export function LazyRootHost({
 }: {
   draw: (given: Record<string, unknown>) => ReactElement;
 } & Record<string, unknown>): ReactElement {
-  return createElement(Suspense, { fallback: null }, draw(given));
+  return createElement(
+    ChunkBoundary,
+    { fallback: null, failed: chunkFailure },
+    draw(given),
+  );
 }
 
 /**

@@ -3,16 +3,19 @@
  * RAC `NavigationTree` · `Link` parts and their components are a lazy chunk (the Builder's initial
  * bundle was over its ADR-201 ceiling with them — Phase 2 G4). Until it loads the panel · nav draw
  * their own box, empty (the same element · class · inline style); once loaded every later SideNav
- * draws at once (`use` reads the settled promise synchronously).
+ * draws at once (`use` reads the settled promise synchronously). A chunk that cannot load leaves the
+ * box with a notice and 「Try again」 (`ChunkBoundary`).
  */
 import {
   cloneElement,
   createElement,
   Fragment,
-  Suspense,
   use,
   type ReactElement,
 } from "react";
+import { ChunkBoundary } from "../../chunk/ChunkBoundary";
+import { chunkFailure } from "../../chunk/ChunkFailure";
+import { ChunkLoadError, type ChunkRecovery } from "../../chunk/chunkLazy";
 import { overScopeProps } from "./racSlotScope";
 
 type SideNavModule = typeof import("./sideNav.components");
@@ -23,17 +26,39 @@ let pending: Promise<SideNavModule> | undefined;
 /** Load the SideNav DOM chunk (once). Tests · a host that must draw it synchronously await it. */
 export function loadCatalogSideNav(): Promise<SideNavModule> {
   if (!pending) {
-    const promise = import("./sideNav.components").then((module) => {
-      loaded = module;
-      // (React's thenable fields: a settled chunk is read synchronously by `use` — no suspend for a
-      //  SideNav drawn after the first, nor for a render that awaited the load.)
-      Object.assign(promise, { status: "fulfilled", value: module });
-      return module;
-    });
+    const promise = import("./sideNav.components").then(
+      (module) => {
+        loaded = module;
+        // (React's thenable fields: a settled chunk is read synchronously by `use` — no suspend for a
+        //  SideNav drawn after the first, nor for a render that awaited the load.)
+        Object.assign(promise, { status: "fulfilled", value: module });
+        for (const recovered of [...waiting]) recovered();
+        return module;
+      },
+      // (The failed promise stays until its place lets it go — a new one per render never settles.)
+      (cause: unknown) => {
+        throw new ChunkLoadError(cause, sideNavRecovery);
+      },
+    );
     pending = promise;
   }
   return pending;
 }
+
+const waiting = new Set<() => void>();
+const sideNavRecovery: ChunkRecovery = {
+  retry: async () => {
+    sideNavRecovery.forget();
+    await loadCatalogSideNav();
+  },
+  forget: () => {
+    if (!loaded) pending = undefined;
+  },
+  subscribe: (listener) => {
+    waiting.add(listener);
+    return () => void waiting.delete(listener);
+  },
+};
 
 function WithSideNav({
   render,
@@ -47,7 +72,7 @@ function WithSideNav({
 /**
  * The panel · nav element's boundary: what the DOM pass puts on the binding's element (the rules'
  * handlers — `withRuntime`, the authored state styles — `withCatalogStateStyles`) reaches the
- * element the chunk draws (and its empty box), not the `Suspense` (RacSlotScope's merge).
+ * element the chunk draws (and its empty box), not the boundary (RacSlotScope's merge).
  */
 function SideNavLazyBoundary({
   fallback,
@@ -63,8 +88,11 @@ function SideNavLazyBoundary({
       ? cloneElement(element, overScopeProps(element, given))
       : element;
   return createElement(
-    Suspense,
-    { fallback: over(fallback) },
+    ChunkBoundary,
+    {
+      fallback: over(fallback),
+      failed: (retry) => over(cloneElement(fallback, {}, chunkFailure(retry))),
+    },
     createElement(WithSideNav, {
       render: (module: SideNavModule) => over(render(module)),
     }),

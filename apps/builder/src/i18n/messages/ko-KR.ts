@@ -2220,6 +2220,8 @@ const catalog: TranslationKeys = {
     engineLoadFailed: "레이아웃 엔진 로드에 실패했습니다.",
     reload: "새로고침",
     textEditorLoading: "텍스트 편집기 준비 중",
+    textEditorFailed:
+      "서식 있는 글의 편집기를 불러오지 못했습니다. 글을 다시 열면 다시 시도합니다.",
     pageLoading: "페이지 불러오는 중…",
   },
   aiTool: {
@@ -2874,6 +2876,7 @@ const catalog: TranslationKeys = {
   },
   panel: {
     loadFailed: "패널을 불러오지 못했습니다",
+    partLoadFailed: "이 부분을 불러오지 못했습니다",
     retry: "다시 시도",
   },
   panels: {

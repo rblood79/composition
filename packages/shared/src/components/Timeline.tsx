@@ -20,14 +20,14 @@ import {
   createElement,
   Fragment,
   isValidElement,
-  lazy,
-  Suspense,
   useContext,
   useMemo,
   type CSSProperties,
   type ReactNode,
   type Ref,
 } from "react";
+import { ChunkBoundary } from "../chunk/ChunkBoundary";
+import { chunkLazy } from "../chunk/chunkLazy";
 import { useLocale } from "react-aria-components/I18nProvider";
 import {
   catalogTimelineDateText,
@@ -144,7 +144,7 @@ export const TimelineItemChromeContext = createContext<
 
 // (The status word — react-aria `VisuallyHidden` · localized strings — stays the lazy chunk it was
 //  before the move, ADR HC4: the `ol` · `li` draw synchronously.)
-const TimelineStatusWord = lazy(() =>
+const TimelineStatusWord = chunkLazy(() =>
   import("../catalog/runtime/timeline.components").then((module) => ({
     default: module.CatalogTimelineStatus,
   })),
@@ -314,8 +314,8 @@ export function TimelineItem(input: TimelineItemProps): ReactNode {
         // (The status a screen reader reads after the texts — the marker says it with color.)
         status
           ? createElement(
-              Suspense,
-              { key: "timeline-status", fallback: null },
+              ChunkBoundary,
+              { key: "timeline-status", fallback: null, failed: "fallback" },
               createElement(TimelineStatusWord, { status }),
             )
           : null,

@@ -31,14 +31,14 @@ import {
 } from "../../../../../../packages/shared/src/collections/dateAxisRoles";
 import { DatabasePlus, X } from "lucide-react";
 import React, {
-  Suspense,
-  lazy,
   memo,
   useCallback,
   useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
+import { chunkLazy } from "../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../feedback/PartBoundary";
 import { Header, ListBoxSection } from "react-aria-components/ListBox";
 import { Radio, RadioGroup } from "react-aria-components/RadioGroup";
 import { SelectValue } from "react-aria-components/Select";
@@ -418,8 +418,8 @@ function RowTemplateModeChoice({
 const RELATED_KEY = "related|";
 
 /** ADR-310 Phase 7 — the row display choice (its own chunk: a bound list's panel only). */
-const RowDisplayChoice = lazy(() => import("./RowDisplayChoice"));
-const TreeFieldsChoice = lazy(() => import("./TreeFieldsChoice"));
+const RowDisplayChoice = chunkLazy(() => import("./RowDisplayChoice"));
+const TreeFieldsChoice = chunkLazy(() => import("./TreeFieldsChoice"));
 
 /**
  * ADR-343 Decision 2 — the collection of the item around the element (the nearest bound ancestor's,
@@ -911,9 +911,9 @@ export const CollectionBinding = memo(function CollectionBinding({
           // (A Cascader reads every row — its levels are the rows' hierarchy: no row display.)
           ruleId !== "Cascader" &&
           COLLECTION_TYPE_TABLE.some((row) => row.owner === ruleId) && (
-            <Suspense fallback={null}>
+            <PartBoundary>
               <RowDisplayChoice workspace={workspace} elementId={elementId} />
-            </Suspense>
+            </PartBoundary>
           )}
 
         {/* ADR-342 Decision 8 — a Table whose rows name their parent may be shown by other hierarchies. */}
@@ -922,9 +922,9 @@ export const CollectionBinding = memo(function CollectionBinding({
           elementId &&
           ruleId === "Table" &&
           bindsHierarchy(value?.fieldMap) && (
-            <Suspense fallback={null}>
+            <PartBoundary>
               <TreeFieldsChoice workspace={workspace} elementId={elementId} />
-            </Suspense>
+            </PartBoundary>
           )}
 
         {/* `useListData.getItem(key)` — 한 항목: 리터럴 key 또는 {{ params.id }} · {{ 변수 }} */}

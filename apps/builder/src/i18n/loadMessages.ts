@@ -49,6 +49,24 @@ export function loadLocaleMessages(
   return inflight;
 }
 
+/**
+ * The first render's messages: the stored locale's, or — its file cannot be had (a redeploy took it,
+ * offline) — another language's, so the app still opens. Rejects when no language loads.
+ */
+export async function loadBootLocale(): Promise<SupportedLocale> {
+  const stored = getStoredLocale();
+  const order = [stored, ...SUPPORTED_LOCALES.filter((it) => it !== stored)];
+  let failure: unknown;
+  for (const locale of order)
+    try {
+      await loadLocaleMessages(locale);
+      return locale;
+    } catch (cause) {
+      failure ??= cause;
+    }
+  throw failure;
+}
+
 /** Every locale — for features that search across languages (the component list). */
 export function loadAllLocaleMessages(): Promise<LocaleMessages[]> {
   return Promise.all(SUPPORTED_LOCALES.map(loadLocaleMessages));
@@ -59,7 +77,10 @@ export function translateStored(
   key: string,
   params?: FormatterVariables,
 ): string {
-  const message = getLocaleMessages(getStoredLocale())?.strings[key];
+  // (The stored locale's file could not be had at startup: the language the app opened in.)
+  const messages =
+    getLocaleMessages(getStoredLocale()) ?? [...loaded.values()][0];
+  const message = messages?.strings[key];
   if (message === undefined) return key;
   return typeof message === "function" ? message(params ?? {}) : message;
 }
