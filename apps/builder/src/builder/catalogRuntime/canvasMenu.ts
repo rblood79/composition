@@ -17,9 +17,15 @@ import {
   ungroupNodes,
 } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
-import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
+import {
+  childList,
+  CommandDraft,
+  definitionTypeName,
+} from "../../../../../packages/shared/src/catalog/commands/context";
+import { authoredGanttTableOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import type {
+  CatalogEntry,
   CatalogReader,
   DefinitionId,
   NodeId,
@@ -146,6 +152,33 @@ const DISTRIBUTE_ITEMS: readonly [DistributionType, CatalogArrangeItem][] = [
   ["horizontal", "distributeH"],
   ["vertical", "distributeV"],
 ];
+
+/**
+ * Table rows pasted onto a row go after it, as every list's items do: a Row in a Row is that row's
+ * detail row (ADR-315), which its own switch adds. (An authored Gantt's Row holds its child tasks.)
+ */
+function rowsOntoRow(
+  graph: CatalogReader,
+  clipboard: CatalogClipboard | undefined,
+  id: NodeId,
+): boolean {
+  if (!clipboard) return false;
+  const isRow = (entry: CatalogEntry | undefined) => {
+    if (entry?.kind !== "node") return false;
+    try {
+      return definitionTypeName(graph, entry.definitionId) === "Row";
+    } catch {
+      return false;
+    }
+  };
+  return (
+    isRow(graph.getEntry(id)) &&
+    !authoredGanttTableOf(graph, { kind: "node", id }) &&
+    clipboard.rootIds.every((rootId) =>
+      isRow(clipboard.entries.find((entry) => entry.id === rootId)),
+    )
+  );
+}
 
 /**
  * ADR-248 Phase 4e-3b: the Canvas context menu of the open project — copy · paste · duplicate,
@@ -347,7 +380,10 @@ export function catalogCanvasMenuItems(
   // ADR-261: where the node lives — inside an instance, its slot (`fillSlot`), never the origin's
   // or the layout's template node the parent record was projected from.
   const into = catalogParentOfNode(host.graph, ids[ids.length - 1]);
-  const inside = pasteInto({ kind: "node", id: ids[ids.length - 1] });
+  const lastId = ids[ids.length - 1]!;
+  const inside = rowsOntoRow(host.graph, clipboard, lastId)
+    ? undefined
+    : pasteInto({ kind: "node", id: lastId });
   let refusedInside: unknown;
   if (inside)
     try {
@@ -368,7 +404,14 @@ export function catalogCanvasMenuItems(
       ),
     );
   else if (parent && into) {
-    const at = parent.children.indexOf(last.id) + 1;
+    // (Its place in the document's list: a bound list draws its row template once per row.)
+    const listed = childList(new CommandDraft(host.graph), into)?.indexOf(
+      lastId,
+    );
+    const at =
+      (listed !== undefined && listed >= 0
+        ? listed
+        : parent.children.indexOf(last.id)) + 1;
     const paste = pasteInto(into, at);
     if (paste)
       items.push(

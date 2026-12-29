@@ -41,6 +41,7 @@ import type { CatalogOverflowTree } from "../../../catalogRuntime/canvasOverflow
 import { catalogPageDropCommand } from "../../../catalogRuntime/canvasPage";
 import {
   CatalogCanvasPicking,
+  catalogEmptyCellText,
   resolveCatalogTextEditRecord,
 } from "../../../catalogRuntime/canvasPick";
 import {
@@ -1986,16 +1987,20 @@ export function CatalogCanvas({
         return true;
       };
       // ADR-276: a Button · ToggleButton's words are its Text{label} child — one double click on
-      // the box edits them (as the old own-label button did), without entering the instance.
+      // the box edits them (as the old own-label button did), without entering the instance. An
+      // empty Table cell's Text the same: there is no text to double click.
       const target = picking.target(x, y, false);
       const picked = picking.pick(x, y);
-      const binding = target && records.get(target.id)?.bindingId;
-      const buttonEdited =
+      const record = target && records.get(target.id);
+      const binding = record?.bindingId;
+      const boxEdited =
         !!target &&
         !!picked &&
-        (binding === "button" || binding === "togglebutton") &&
+        (binding === "button" ||
+          binding === "togglebutton" ||
+          catalogEmptyCellText(records, record) !== undefined) &&
         editText(target.id, picked);
-      if (!buttonEdited && !picking.doubleClick(x, y)) {
+      if (!boxEdited && !picking.doubleClick(x, y)) {
         // Nothing to enter: a double click on an element with its own text edits it inline — or
         // the text under the pointer inside a container it cannot enter (a Card's title).
         const after = picking.target(x, y, false);

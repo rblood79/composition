@@ -7,7 +7,10 @@ import type {
   LibraryDefinitionId,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
+import {
+  insertNodes,
+  setFields,
+} from "../../../../../../packages/shared/src/catalog/commands";
 import {
   catalogContextOf,
   resolveCatalogClickRecord,
@@ -213,5 +216,36 @@ describe("a double click enters one level, then edits the text it cannot enter f
     expect(
       resolveCatalogTextEditRecord(records, content.id, content.id, hasText),
     ).toBeUndefined();
+  });
+});
+
+describe("an empty Table cell (2026-12-29 — a copied row's)", () => {
+  it("a double click on its box edits its Text; a cell with a text keeps the text's own box", async () => {
+    const TABLE = "project:node:table" as NodeId;
+    const { workspace } = await placed(
+      "lib:definition:origin-component-table",
+      TABLE,
+    );
+    const { root } = workspace;
+    const records = root.domInputs;
+    const hasText = (id: string) =>
+      catalogTextKey(records.get(id)) !== undefined;
+    const cell = [...records.values()]
+      .filter((record) => root.typeOf(record) === "Cell")
+      .at(-1)!;
+    const edited = () =>
+      resolveCatalogTextEditRecord(records, cell.id, cell.id, (id) =>
+        id === cell.id ? false : hasText(id),
+      );
+    expect(records.get(cell.children[0]!)!.props.children).not.toBe("");
+    expect(edited()).toBeUndefined();
+    const target = workspace.itemOfRecord(cell.id)!.target;
+    workspace.execute(
+      setFields({
+        targets: [target],
+        props: { children: { kind: "set", value: "" } },
+      }),
+    );
+    expect(edited()).toBe(records.get(cell.id)!.children[0]);
   });
 });

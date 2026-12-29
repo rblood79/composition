@@ -97,6 +97,7 @@ import {
   type CatalogPosition,
 } from "../resolution/positions";
 import { fillTableTemplateCells } from "./collections";
+import { withRowFieldsCleared } from "./rowFields";
 
 import { catalogGanttOfTable } from "../document/ganttIdentity";
 
@@ -1393,6 +1394,7 @@ export const duplicateNodes =
     const draft = new CommandDraft(reader);
     assertResizableDuplicate(draft, topLevel(reader, input.ids));
     const copies: NodeId[] = [];
+    const released: NodeId[] = [];
     const roots: NodeEntry[] = [];
     const clones: {
       clone: ReturnType<typeof cloneNodeSubgraph>;
@@ -1413,9 +1415,13 @@ export const duplicateNodes =
         entries: catalogCopiesWithFreshKeys(
           draft,
           parent,
-          catalogCopiesAsStaticItems(draft, parent, clone.entries, [
-            clone.rootId,
-          ]),
+          catalogCopiesAsStaticItems(
+            draft,
+            parent,
+            clone.entries,
+            [clone.rootId],
+            released,
+          ),
           input.newId,
         ),
       };
@@ -1466,15 +1472,20 @@ export const duplicateNodes =
         clone.rootId,
         sources,
         input.newId,
+        released,
       );
     });
     // (A duplicate needs no check: it sits beside its original — the same ancestors — and an owner
     // inside the copy is the copy's.)
-    return {
-      label: input.label ?? "Duplicate",
-      ops: draft.ops(),
-      selectAfter: copies,
-    };
+    return withRowFieldsCleared(
+      reader,
+      {
+        label: input.label ?? "Duplicate",
+        ops: draft.ops(),
+        selectAfter: copies,
+      },
+      released,
+    );
   };
 
 /**
@@ -1488,6 +1499,7 @@ function duplicatePairedPanels(
   copyId: NodeId,
   sources: readonly NodeId[],
   newId: NewId,
+  released: NodeId[],
 ): void {
   const copy = draft.node(copyId);
   const written = copy.props.id;
@@ -1507,9 +1519,13 @@ function duplicatePairedPanels(
     // (A template Tab's copy is a static item: so is its panel's.)
     const entries = copy.repeat
       ? clone.entries
-      : catalogCopiesAsStaticItems(draft, parent, clone.entries, [
-          clone.rootId,
-        ]);
+      : catalogCopiesAsStaticItems(
+          draft,
+          parent,
+          clone.entries,
+          [clone.rootId],
+          released,
+        );
     for (const entry of entries)
       draft.create(
         entry.id === clone.rootId
@@ -1680,25 +1696,36 @@ export const pasteNodes =
       withTargetTokens(reader, clipboard.tokens ?? [], entry),
     );
     const into = new CommandDraft(reader);
+    const released: NodeId[] = [];
     entries = catalogCopiesWithFreshKeys(
       into,
       input.parent,
-      catalogCopiesAsStaticItems(into, input.parent, entries, rootIds),
+      catalogCopiesAsStaticItems(
+        into,
+        input.parent,
+        entries,
+        rootIds,
+        released,
+      ),
       input.newId,
     );
     placeCopies(
       rootIds.map((id) => entries.find((entry) => entry.id === id)!),
       input.placement,
     );
-    return insertNodes({
-      parent: input.parent,
-      index: input.index,
-      entries,
-      rootIds,
-      related,
-      newId: input.newId,
-      label: input.label ?? "Paste",
-    })(reader);
+    return withRowFieldsCleared(
+      reader,
+      insertNodes({
+        parent: input.parent,
+        index: input.index,
+        entries,
+        rootIds,
+        related,
+        newId: input.newId,
+        label: input.label ?? "Paste",
+      })(reader),
+      released,
+    );
   };
 
 /**
@@ -2070,6 +2097,20 @@ export const writeRepeat = (
   draft.write(next);
 };
 
+/**
+ * An item that stands beside a bound list's rows leaves a key the rows may take: rows without a key
+ * column are `row-1`, `row-2` … (`resolveCollectionItems`), as the Table origin's starter Row is
+ * named — RAC throws on the repeated key and the whole Preview is blank (2026-12-29). Without one the
+ * item is keyed by its node, as a row the "+" adds.
+ */
+export const dropPlacedRowKey = (draft: CommandDraft, id: NodeId): void => {
+  const node = draft.node(id);
+  const key = node.props.id;
+  if (key?.kind !== "set" || !/^row-\d+$/.test(String(key.value))) return;
+  const { id: _key, ...props } = node.props;
+  draft.write({ ...node, props });
+};
+
 /** Mark an item `repeat` — a Table's Row also shows its columns' fields (`fillTableTemplateCells`). */
 export const markTemplate = (
   draft: CommandDraft,
@@ -2154,6 +2195,12 @@ export const markRowTemplates =
         if (!copy) continue;
         mark(copy);
         if (tabs) markPanels(copy);
+        else {
+          const draft = new CommandDraft(stage);
+          for (const { target } of group)
+            dropPlacedRowKey(draft, (target as { id: NodeId }).id);
+          run(() => ({ label, ops: draft.ops() }));
+        }
       }
       return { label, ops };
     }

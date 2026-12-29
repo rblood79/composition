@@ -12,6 +12,7 @@ import {
   insertTableRow,
 } from "../../../../../packages/shared/src/catalog/commands/collections";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
+import { catalogNewItemText } from "../../../../../packages/shared/src/catalog/commands/rowFields";
 import { insertNodes } from "../../../../../packages/shared/src/catalog/commands/structure";
 import { catalogTypeDefinitionId } from "../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
@@ -371,7 +372,7 @@ export function catalogItemInsertChoices(
       definitionId,
       named ??
         stepText?.step(count + 1) ??
-        `${["Tab", "Tag"].includes(itemType) ? itemType : "Item"} ${count + 1}`,
+        catalogNewItemText(itemType, count + 1),
     );
   };
 

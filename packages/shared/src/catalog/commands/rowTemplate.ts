@@ -8,13 +8,16 @@ import { CommandDraft, definitionTypeName, fail } from "./context";
 import { catalogInSelectValue } from "../document/selectValueShape";
 
 import {
+  dropPlacedRowKey,
   typeOf,
   nodeOf,
   catalogRowItemGroups,
   ownSegment,
+  markTemplate,
   ownerItemGroups,
   writeRepeat,
 } from "./structure";
+import { readsRowFields, withRowFieldsCleared } from "./rowFields";
 export {
   type CatalogRowTemplateMode,
   catalogRowItemGroups,
@@ -60,6 +63,23 @@ export const clearRowTemplates =
           writeRepeat(draft, (position.target as { id: NodeId }).id, false);
     return { label: "Unbind data", ops: draft.ops() };
   };
+
+/** Give an item the root props that read row fields in the template it takes over from. */
+function handRowFields(draft: CommandDraft, from: NodeEntry, id: NodeId): void {
+  const to = draft.node(id);
+  if (to.definitionId !== from.definitionId) return;
+  const fields = Object.entries(from.props).filter(
+    ([key, write]) =>
+      write.kind === "set" &&
+      readsRowFields(write.value) &&
+      !(to.props[key]?.kind === "set" && readsRowFields(to.props[key].value)),
+  );
+  if (fields.length)
+    draft.write({
+      ...to,
+      props: { ...to.props, ...Object.fromEntries(fields) },
+    });
+}
 
 /**
  * ADR-310 §4.4 「템플릿 바꾸기」 — the item becomes its bound list's rows' template: the mark moves
@@ -137,16 +157,36 @@ export const setRowTemplate =
             ),
           )
         : undefined;
-      for (const level of [group, ...(panelLevel ? [panelLevel] : [])])
-        for (const position of level)
-          if (position.target.kind === "node" && !ownSegment(reader, position))
-            writeRepeat(
-              draft,
-              position.target.id,
-              position.target.id === input.itemId ||
-                panels.includes(position.target.id),
-            );
-      return { label, ops: draft.ops(), selectAfter: [input.itemId] };
+      // The items that gave their rows up are static now: no row fills their fields (as in a copy).
+      const released: NodeId[] = [];
+      for (const level of [group, ...(panelLevel ? [panelLevel] : [])]) {
+        const taker = level.flatMap(({ target }) =>
+          target.kind === "node" &&
+          (target.id === input.itemId || panels.includes(target.id))
+            ? [target.id]
+            : [],
+        );
+        for (const position of level) {
+          if (position.target.kind !== "node" || ownSegment(reader, position))
+            continue;
+          const { id: itemId } = position.target;
+          if (taker.includes(itemId)) continue;
+          const before = draft.node(itemId);
+          if (!before.repeat) continue;
+          writeRepeat(draft, itemId, false);
+          if (type !== "Tab") dropPlacedRowKey(draft, itemId);
+          released.push(itemId);
+          // (The item's own row fields — a page list's `{route}` link — go on to the new template.)
+          for (const id of taker) handRowFields(draft, before, id);
+        }
+        // (A Table's Row reads its columns' fields.)
+        for (const id of taker) markTemplate(draft, owner.id, id);
+      }
+      return withRowFieldsCleared(
+        reader,
+        { label, ops: draft.ops(), selectAfter: [input.itemId] },
+        released,
+      );
     }
     return fail("NOT_IN_BOUND_LIST", input.itemId);
   };

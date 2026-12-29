@@ -455,6 +455,8 @@ export function catalogCopiesAsStaticItems(
   parent: NodeParent,
   entries: readonly NodeEntry[],
   rootIds: readonly NodeId[],
+  /** Takes the roots made static: their row fields go once placed (`withRowFieldsCleared`). */
+  released?: NodeId[],
 ): NodeEntry[] {
   const taken = new Set<string>();
   const levelKey = (entry: NodeEntry) =>
@@ -493,8 +495,10 @@ export function catalogCopiesAsStaticItems(
       !CATALOG_REPEAT_TYPES.has(typeNameOr(draft.reader, root.definitionId))
     )
       continue;
-    if (taken.has(levelKey(root))) release(id);
-    else taken.add(levelKey(root));
+    if (taken.has(levelKey(root))) {
+      release(id);
+      released?.push(id);
+    } else taken.add(levelKey(root));
   }
   return entries.map((entry) => {
     if (!plain.has(entry.id) || !entry.repeat) return entry;

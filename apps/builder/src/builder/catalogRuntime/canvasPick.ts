@@ -20,6 +20,7 @@ export interface CatalogPickRecord {
   /** (ADR-276) The record's binding and children — a Button's double click edits its label child. */
   readonly bindingId?: string;
   readonly children?: readonly string[];
+  readonly props?: object;
 }
 export type CatalogPickRecords = ReadonlyMap<string, CatalogPickRecord>;
 
@@ -141,6 +142,21 @@ export function resolveCatalogContextEntry(
   return target ? { context, target } : undefined;
 }
 
+/** The Text of a Table cell that holds only an empty one. */
+export function catalogEmptyCellText(
+  records: CatalogPickRecords,
+  cell: CatalogPickRecord | undefined,
+): string | undefined {
+  if (cell?.bindingId !== "cell" || cell.children?.length !== 1)
+    return undefined;
+  const [id] = cell.children;
+  const text = records.get(id!);
+  return text?.bindingId === "text" &&
+    (text.props as { children?: unknown } | undefined)?.children === ""
+    ? id
+    : undefined;
+}
+
 /**
  * The record a double click edits the text of, when it enters nothing (`resolveCatalogContextEntry`
  * is `undefined`): the click target when it has its own text, else the text drawn under the
@@ -157,10 +173,10 @@ export function resolveCatalogTextEditRecord(
     // ADR-276: a Button · ToggleButton's words are its Text{label} child — a double click on the
     // box edits that child (as the old own-label button edited in place).
     const target = records.get(targetId);
-    return target?.bindingId === "button" ||
-      target?.bindingId === "togglebutton"
-      ? target.children?.find((id) => hasText(id))
-      : undefined;
+    if (target?.bindingId === "button" || target?.bindingId === "togglebutton")
+      return target.children?.find((id) => hasText(id));
+    // An empty Table cell's Text has no width to double click: the cell's box stands for it.
+    return catalogEmptyCellText(records, target);
   }
   if (!hasText(pickedId)) return undefined;
   for (
