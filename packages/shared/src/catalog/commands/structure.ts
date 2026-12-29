@@ -67,7 +67,9 @@ import {
 import { pruneMovedPropertyTargets } from "./properties";
 import {
   catalogCopiesAsStaticItems,
-  catalogCopiesWithFreshKeys,
+  catalogKeyHostOf,
+  catalogSameKeyHost,
+  withFreshItemKeys,
   catalogPairedTabPanels,
   catalogPanelHostOf,
   catalogPanelOwnerOf,
@@ -220,8 +222,24 @@ export interface InsertNodesInput {
   related?: readonly Related[];
   newId: NewId;
   label?: string;
+  /** The Code view: it states every key — a repeated one stays as written. */
+  asWritten?: boolean;
 }
 export const insertNodes =
+  (input: InsertNodesInput): CatalogCommand =>
+  (reader) => {
+    const plan = placeNew(input)(reader);
+    return input.asWritten
+      ? plan
+      : withFreshItemKeys(
+          reader,
+          plan,
+          input.parent,
+          input.rootIds,
+          input.newId,
+        );
+  };
+const placeNew =
   (input: InsertNodesInput): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
@@ -906,8 +924,8 @@ export interface MoveNodesInput {
   index?: number;
   newId: NewId;
   label?: string;
-  /** The caller places a moved Tab's · Step's panels itself (the Code view writes every child list). */
-  panelsStay?: boolean;
+  /** The Code view: it states every key and child list — no new keys, no panels taken along. */
+  asWritten?: boolean;
 }
 /**
  * Whether `moveNodes` of this node reads the target index beyond placing it (ADR-265 C7): a RAC
@@ -1017,56 +1035,55 @@ export const moveNodes =
       ops: draft.ops(),
       selectAfter: roots,
     };
-    return input.panelsStay
-      ? plan
-      : withPanelsMoved(reader, plan, roots, input);
+    return input.asWritten ? plan : withItemsMoved(reader, plan, roots, input);
   };
 
 /**
- * A Tab · a Step moved into another Tabs · Stepper takes its panels along (one step), under a new
- * key where the list it joins has its key already — its content stayed behind with no Tab to show
- * it. (A list whose items have no panels leaves them where they are.)
+ * Items moved into another collection: a new key where it has theirs already (`withFreshItemKeys`),
+ * and a Tab · a Step moved into another Tabs · Stepper takes its panels along under its key — its
+ * content stayed behind with no Tab to show it. (A list whose items have no panels leaves them where
+ * they are.) One step with the move.
  */
-function withPanelsMoved(
+function withItemsMoved(
   reader: CatalogReader,
   plan: CatalogCommandPlan,
   roots: readonly NodeId[],
   { parent, newId }: MoveNodesInput,
 ): CatalogCommandPlan {
   const before = new CommandDraft(reader);
-  const host = catalogPanelHostOf(before, parent);
+  if (!catalogKeyHostOf(before, parent)) return plan;
+  if (
+    roots.every((id) =>
+      catalogSameKeyHost(before, locate(before, id).parent, parent),
+    )
+  )
+    return plan;
+  const keyed = withFreshItemKeys(reader, plan, parent, roots, newId);
+  const panels = catalogPanelHostOf(before, parent)
+    ? panelsOf(before, roots)
+    : [];
+  if (!panels.length) return keyed;
+  const stage = stageOver(reader);
+  stage.apply(keyed.ops);
+  const after = new CommandDraft(stage);
   const ownerOf = (draft: CommandDraft, id: NodeId) =>
     JSON.stringify(catalogPanelOwnerOf(draft, { kind: "node", id }));
-  const panels = host ? panelsOf(before, roots) : [];
-  if (!panels.length) return plan;
-  const stage = stageOver(reader);
-  stage.apply(plan.ops);
-  const after = new CommandDraft(stage);
   const moved = panels.filter(
     ({ itemId }) => ownerOf(before, itemId) !== ownerOf(after, itemId),
   );
-  if (!moved.length) return plan;
-  // (Read before the move: the keys the list has without them.)
-  const keyed = catalogCopiesWithFreshKeys(
-    before,
-    parent,
-    moved.map(({ itemId }) => before.node(itemId)),
-    newId,
-  );
-  const ops = [...plan.ops];
+  for (const { itemId, rootIds } of moved)
+    for (const id of rootIds)
+      after.write(withPanelKey(after.node(id), after.node(itemId)));
+  const ops = [...keyed.ops];
   const apply = (next: CatalogCommandPlan["ops"]) => {
     stage.apply(next);
     ops.push(...next);
   };
-  moved.forEach(({ itemId, rootIds }, at) => {
-    const draft = new CommandDraft(stage);
-    const item = { ...draft.node(itemId), props: keyed[at]!.props };
-    draft.write(item);
-    for (const id of rootIds) draft.write(withPanelKey(draft.node(id), item));
-    apply(draft.ops());
+  apply(after.ops());
+  for (const { itemId, rootIds } of moved) {
     const place = catalogPanelPlaceOf(new CommandDraft(stage), itemId);
     if (place) apply(moveNodes({ ids: rootIds, ...place, newId })(stage).ops);
-  });
+  }
   return { ...plan, ops };
 }
 
@@ -1519,24 +1536,18 @@ export const duplicateNodes =
         () => input.newId("node"),
         relatedId(input.newId),
       );
-      // (Beside its original: an item copy takes a new collection key — `catalogCopiesWithFreshKeys`.)
-      const keyed = {
+      const plain = {
         ...clone,
-        entries: catalogCopiesWithFreshKeys(
+        entries: catalogCopiesAsStaticItems(
           draft,
           parent,
-          catalogCopiesAsStaticItems(
-            draft,
-            parent,
-            clone.entries,
-            [clone.rootId],
-            released,
-          ),
-          input.newId,
+          clone.entries,
+          [clone.rootId],
+          released,
         ),
       };
-      clones.push({ clone: keyed, parent, index });
-      roots.push(keyed.entries.find((entry) => entry.id === keyed.rootId)!);
+      clones.push({ clone: plain, parent, index });
+      roots.push(plain.entries.find((entry) => entry.id === plain.rootId)!);
     }
     // (ADR-320: a filter bar duplicated with its lists filters their copies.)
     connectCopiedFilterBars(
@@ -1576,26 +1587,47 @@ export const duplicateNodes =
         input.newId,
       );
       copies.push(clone.rootId);
-      duplicatePairedPanels(
-        draft,
-        sources[at]!,
-        clone.rootId,
-        sources,
-        input.newId,
-        released,
-      );
     });
     // (A duplicate needs no check: it sits beside its original — the same ancestors — and an owner
     // inside the copy is the copy's.)
-    return withRowFieldsCleared(
-      reader,
-      {
-        label: input.label ?? "Duplicate",
-        ops: draft.ops(),
-        selectAfter: copies,
-      },
-      released,
-    );
+    let plan: CatalogCommandPlan = {
+      label: input.label ?? "Duplicate",
+      ops: draft.ops(),
+      selectAfter: copies,
+    };
+    // Beside its original, an item copy takes a new key, then its panels go under it.
+    const copiesIn = new Map<string, { parent: NodeParent; ids: NodeId[] }>();
+    for (const { clone, parent } of clones) {
+      const at = JSON.stringify(parent);
+      const group = copiesIn.get(at) ?? { parent, ids: [] };
+      group.ids.push(clone.rootId);
+      copiesIn.set(at, group);
+    }
+    for (const { parent, ids } of copiesIn.values())
+      plan = withFreshItemKeys(reader, plan, parent, ids, input.newId);
+    const paired = panelsOf(new CommandDraft(reader), sources);
+    if (paired.length) {
+      const stage = stageOver(reader);
+      stage.apply(plan.ops);
+      const ops = [...plan.ops];
+      // (One by one: the next Tab's panels are read beside this one's copies.)
+      for (const { itemId } of paired) {
+        const placed = new CommandDraft(stage);
+        duplicatePairedPanels(
+          placed,
+          itemId,
+          copies[sources.indexOf(itemId)]!,
+          sources,
+          input.newId,
+          released,
+        );
+        const next = placed.ops();
+        stage.apply(next);
+        ops.push(...next);
+      }
+      plan = { ...plan, ops };
+    }
+    return withRowFieldsCleared(reader, plan, released);
   };
 
 /**
@@ -1854,17 +1886,12 @@ export const pasteNodes =
     }
     const into = new CommandDraft(reader);
     const released: NodeId[] = [];
-    entries = catalogCopiesWithFreshKeys(
+    entries = catalogCopiesAsStaticItems(
       into,
       input.parent,
-      catalogCopiesAsStaticItems(
-        into,
-        input.parent,
-        entries,
-        rootIds,
-        released,
-      ),
-      input.newId,
+      entries,
+      rootIds,
+      released,
     );
     placeCopies(
       rootIds.map((id) => entries.find((entry) => entry.id === id)!),

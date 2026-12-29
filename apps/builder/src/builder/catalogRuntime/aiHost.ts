@@ -154,7 +154,7 @@ function projectElements(workspace: CatalogWorkspace): AiElementRow[] {
 
 const PROBE: NodeEntry = {
   kind: "node",
-  id: "project:node:__ai_parent_probe__" as NodeId,
+  id: "project:node:ai-parent-probe" as NodeId,
   definitionId: "lib:definition:type-frame",
   children: [],
   props: {},

@@ -24,7 +24,11 @@ import {
 } from "../resolution/positions";
 import { catalogNodeVisibleAt } from "../resolution/resolver";
 import type { CatalogOperation } from "../transactions/transaction";
-import type { CatalogCommand } from "./compose";
+import {
+  stageOver,
+  type CatalogCommand,
+  type CatalogCommandPlan,
+} from "./compose";
 import {
   assertNestable,
   childList,
@@ -222,24 +226,28 @@ const SELECTION_KEY_FAMILIES: readonly {
 }[] = [
   { host: "CardView", item: "Card", prop: "id" },
   { host: "TableBody", item: "Row", prop: "id" },
+  { host: "SideNav", item: "SideNavItem", prop: "id" },
   { host: "ToggleButtonGroup", item: "ToggleButton", prop: "id" },
   { host: "Accordion", item: "Disclosure", prop: "id" },
   { host: "SegmentedControl", item: "SegmentedControlItem", prop: "id" },
   { host: "RadioItems", item: "Radio", prop: "value" },
   { host: "CheckboxItems", item: "Checkbox", prop: "value" },
 ];
-/** Item and section types: a node's `id` (a Radio's · a group Checkbox's `value`) is its RAC key. */
-const KEYED_TYPES: ReadonlySet<string> = new Set([
-  ...COLLECTION_FAMILIES.flatMap((row) =>
+/** The nodes that hold a collection's items (the owner, or its list frame) → what is keyed there. */
+const KEYED_TYPES_OF_HOST: ReadonlyMap<string, readonly string[]> = new Map([
+  ...COLLECTION_FAMILIES.map((row): [string, readonly string[]] => [
+    row.list ?? row.owner,
     row.section ? [row.item, row.section] : [row.item],
-  ),
-  ...SELECTION_KEY_FAMILIES.map((row) => row.item),
+  ]),
+  ...SELECTION_KEY_FAMILIES.map((row): [string, readonly string[]] => [
+    row.host,
+    [row.item],
+  ]),
 ]);
-/** The nodes that hold a collection's items (the owner, or its list frame). */
-const KEY_HOST_TYPES: ReadonlySet<string> = new Set([
-  ...COLLECTION_FAMILIES.map((row) => row.list ?? row.owner),
-  ...SELECTION_KEY_FAMILIES.map((row) => row.host),
-]);
+/** Item and section types: a node's `id` (a Radio's · a group Checkbox's `value`) is its RAC key. */
+const KEYED_TYPES: ReadonlySet<string> = new Set(
+  [...KEYED_TYPES_OF_HOST.values()].flat(),
+);
 /** A new group item's key stem (the Library origins' own keys: `option1`, `toggle-1`, `section-1`). */
 const SELECTION_ITEM_KEY_STEMS: Readonly<Record<string, string>> = {
   Radio: "option",
@@ -269,40 +277,154 @@ const keyOf = (value: unknown): string | undefined =>
       ? String(value)
       : undefined;
 
-/** The keys a collection's items and sections already have (their authored `id`s, at any depth). */
-function collectionKeys(draft: CommandDraft, host: NodeParent): Set<string> {
-  const keys = new Set<string>();
+/**
+ * The collection the items placed under `parent` join: the node that holds its items, over the
+ * sections and parent items between. `undefined` = none (a whole group pasted on the page).
+ */
+export function catalogKeyHostOf(
+  draft: CommandDraft,
+  parent: NodeParent,
+): NodeParent | undefined {
+  let host: NodeParent | undefined = parent;
+  while (host && !KEYED_TYPES_OF_HOST.has(positionType(draft, host))) {
+    if (!KEYED_TYPES.has(positionType(draft, host))) return undefined;
+    host = parentOf(draft, host);
+  }
+  return host;
+}
+
+/**
+ * The item positions under `rows` whose types are `keyed` — at any depth, a component's own included,
+ * switched off or not. A collection inside an item has keys of its own. `except` = nodes left out.
+ */
+function keyedPositions(
+  reader: CatalogReader,
+  keyed: readonly string[],
+  rows: readonly CatalogPosition[],
+  except?: ReadonlySet<NodeId>,
+): { target: EditTarget; prop: "id" | "value" }[] {
+  return rows.flatMap((row) => {
+    const type = typeNameOr(reader, row.definitionId);
+    if (KEYED_TYPES_OF_HOST.has(type)) return [];
+    if (row.target.kind === "node" && except?.has(row.target.id)) return [];
+    return [
+      ...(keyed.includes(type)
+        ? [{ target: row.target, prop: keyPropOf(type) }]
+        : []),
+      ...keyedPositions(
+        reader,
+        keyed,
+        positionRows(reader, row, { includeDisabled: true }),
+        except,
+      ),
+    ];
+  });
+}
+
+/** The keys a collection's items and sections already have, those of the nodes in `except` aside. */
+function collectionKeys(
+  draft: CommandDraft,
+  host: NodeParent,
+  keyed: readonly string[],
+  except: ReadonlySet<NodeId>,
+): Set<string> {
   const { reader } = draft;
-  const visit = (rows: readonly CatalogPosition[]) => {
-    for (const row of rows) {
-      const type = typeNameOr(reader, row.definitionId);
-      if (KEY_HOST_TYPES.has(type)) continue;
-      if (KEYED_TYPES.has(type)) {
-        const key = keyOf(readTargetProp(reader, row.target, keyPropOf(type)));
-        if (key !== undefined) keys.add(key);
+  const keys = new Set<string>();
+  const add = (target: EditTarget, prop: "id" | "value") => {
+    const key = keyOf(readTargetProp(reader, target, prop));
+    if (key !== undefined) keys.add(key);
+  };
+  const visit = (rows: readonly CatalogPosition[]) =>
+    keyedPositions(reader, keyed, rows, except).forEach(({ target, prop }) =>
+      add(target, prop),
+    );
+  // (An instance's root slot is the instance: what its own child list holds is there too.)
+  const at = targetOf(host);
+  if (at?.kind === "node") {
+    visit(
+      positionRows(reader, nodePosition(reader, at.id), {
+        includeDisabled: true,
+      }),
+    );
+    return keys;
+  }
+  // (A list inside a component's instance.)
+  const walk = (parent: NodeParent) => {
+    for (const child of childPositions(draft, parent)) {
+      if (child.kind === "node") {
+        visit([nodePosition(reader, child.id)]);
+        continue;
       }
-      visit(positionRows(reader, row));
+      const type = positionType(draft, child);
+      if (KEYED_TYPES_OF_HOST.has(type)) continue;
+      const target = targetOf(child);
+      if (target && keyed.includes(type)) add(target, keyPropOf(type));
+      walk(child);
     }
   };
-  if (host.kind === "node")
-    visit(positionRows(reader, nodePosition(reader, host.id)));
-  else {
-    // (A slot position's items, at any depth — a TreeItem's child items too: ADR-308 G1 (b), a
-    //  duplicated parent TreeItem's children kept their keys beside the originals'.)
-    const walk = (parent: NodeParent) => {
-      for (const child of childPositions(draft, parent)) {
-        const type = positionType(draft, child);
-        if (KEY_HOST_TYPES.has(type)) continue;
-        if (KEYED_TYPES.has(type)) {
-          const key = keyOf(readProp(reader, child, keyPropOf(type)));
-          if (key !== undefined) keys.add(key);
-        }
-        walk(child);
-      }
-    };
-    walk(host);
-  }
+  walk(host);
   return keys;
+}
+
+/**
+ * 2026-11-08 (사용자 Preview 「Duplicate key "two" found in collection」): a plan that places `ids`
+ * under `parent` (an insert · a duplicate · a paste · a move), with a new key for each item in them
+ * whose key the collection they join has already, or an item placed before it takes (2026-12-29: two
+ * of one key picked in two groups) — RAC throws on a repeated key for the whole collection. A
+ * component's instance takes its new keys as its own values, the items inside it too. Placed outside
+ * a collection (a whole group on the page), and in a collection inside an item, keys stay.
+ */
+export function withFreshItemKeys(
+  reader: CatalogReader,
+  plan: CatalogCommandPlan,
+  parent: NodeParent,
+  ids: readonly NodeId[],
+  newId: NewId,
+): CatalogCommandPlan {
+  if (!catalogKeyHostOf(new CommandDraft(reader), parent)) return plan;
+  const stage = stageOver(reader);
+  stage.apply(plan.ops);
+  const draft = new CommandDraft(stage);
+  const host = catalogKeyHostOf(draft, parent)!;
+  const keyed = KEYED_TYPES_OF_HOST.get(positionType(draft, host)) ?? [];
+  const items = keyedPositions(
+    stage,
+    keyed,
+    ids.map((id) => nodePosition(stage, id)),
+  );
+  if (!items.length) return plan;
+  const taken = collectionKeys(draft, host, keyed, new Set(ids));
+  const fresh = items.flatMap(({ target, prop }) => {
+    const key = keyOf(readTargetProp(stage, target, prop));
+    if (key === undefined) return [];
+    const isTaken = taken.has(key);
+    const value = isTaken ? String(newId("node")).split(":").pop()! : key;
+    taken.add(value);
+    return isTaken ? [{ target, props: { [prop]: value } }] : [];
+  });
+  if (!fresh.length) return plan;
+  const ops = [...plan.ops];
+  // (One by one: two positions of one instance are written on the same record.)
+  for (const { target, props } of fresh) {
+    const next = setProps(stage, target, props);
+    stage.apply(next);
+    ops.push(...next);
+  }
+  return { ...plan, ops };
+}
+
+/** Whether both places are in one collection (an item moved between them joins nothing). */
+export function catalogSameKeyHost(
+  draft: CommandDraft,
+  a: NodeParent,
+  b: NodeParent,
+): boolean {
+  const keys = [a, b].map((parent) => {
+    const host = catalogKeyHostOf(draft, parent);
+    const at = host && targetOf(host);
+    return at && positionKey(at);
+  });
+  return keys[0] !== undefined && keys[0] === keys[1];
 }
 
 /**
@@ -496,43 +618,6 @@ export function catalogPairedTabPanels(
       positionType(draft, child) === pair.panel &&
       keyOf(readProp(draft.reader, child, "itemId")) === key,
   );
-}
-
-/**
- * 2026-11-08 (사용자 Preview 「Duplicate key "two" found in collection」): copies (duplicate · paste)
- * placed under `parent` keep their items' keys (`id`) only where the collection they join has none
- * of them — a key it already has takes a new one, since RAC throws on a repeated key for the whole
- * collection. A copy outside a collection (a whole group pasted on the page) keeps its keys: its
- * items form their own collection.
- */
-export function catalogCopiesWithFreshKeys(
-  draft: CommandDraft,
-  parent: NodeParent,
-  entries: readonly NodeEntry[],
-  newId: NewId,
-): NodeEntry[] {
-  let host: NodeParent | undefined = parent;
-  while (host && !KEY_HOST_TYPES.has(positionType(draft, host))) {
-    if (!KEYED_TYPES.has(positionType(draft, host))) return [...entries];
-    host = parentOf(draft, host);
-  }
-  if (!host) return [...entries];
-  const taken = collectionKeys(draft, host);
-  return entries.map((entry) => {
-    const type = typeNameOr(draft.reader, entry.definitionId);
-    const prop = keyPropOf(type);
-    // (A record's prop is its authored write — `{ kind: "set", value }`.)
-    const written = entry.props[prop];
-    const key = written?.kind === "set" ? keyOf(written.value) : undefined;
-    if (key === undefined || !taken.has(key) || !KEYED_TYPES.has(type))
-      return entry;
-    const fresh = String(newId("node")).split(":").pop()!;
-    taken.add(fresh);
-    return {
-      ...entry,
-      props: { ...entry.props, [prop]: { kind: "set", value: fresh } },
-    };
-  });
 }
 
 /** The rows a repeated item reads: its own keyless binding's, else its list's. */
@@ -864,11 +949,17 @@ export const insertCollectionItem =
           ...setProps(reader, target, { expandedKeys: [...keys, key] }),
         );
     }
-    return {
-      label: input.label ?? "Add item",
-      ops: [...draft.ops(), ...extra],
-      selectAfter: [input.rootId],
-    };
+    return withFreshItemKeys(
+      reader,
+      {
+        label: input.label ?? "Add item",
+        ops: [...draft.ops(), ...extra],
+        selectAfter: [input.rootId],
+      },
+      input.host,
+      [input.rootId],
+      input.newId,
+    );
   };
 
 // ── Group items ───────────────────────────────────────────────────────────

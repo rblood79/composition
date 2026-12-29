@@ -582,7 +582,7 @@ export function catalogSlotInsertOptions(
   if (allowed.length && target.kind === "descendant") {
     let probe = 0;
     const probeId = ((kind: string) =>
-      `project:${kind}:__slot-probe-${(probe += 1)}`) as NewId;
+      `project:${kind}:slot-probe-${(probe += 1)}`) as NewId;
     try {
       catalogSlotCommands.fill(target, allowed[0].definitionId, probeId)(graph);
     } catch {

@@ -1524,6 +1524,7 @@ class Planner {
                 rootIds: [id as NodeId],
                 newId: this.input.newId,
                 label: "Add element",
+                asWritten: true,
               })(stage)
             : moveNodes({
                 ids: [id as NodeId],
@@ -1531,7 +1532,7 @@ class Planner {
                 index,
                 newId: this.input.newId,
                 label: "Move",
-                panelsStay: true,
+                asWritten: true,
               })(stage);
           stage.apply(plan.ops);
           ops.push(...plan.ops);
@@ -2551,6 +2552,7 @@ class Planner {
                 rootIds: [childId as NodeId],
                 newId: this.input.newId,
                 label: "Code",
+                asWritten: true,
               }),
             );
           });
