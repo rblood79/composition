@@ -196,4 +196,19 @@ describe("skiaPrimitive 'avatar'", () => {
     expect(shapes.some((s) => s.type === "image")).toBe(true);
     expect(shapes.some((s) => s.type === "text")).toBe(false);
   });
+
+  it("한쪽만 늘린 상자는 상자 전체를 짧은 변 반경으로 (rule `full` = 알약)", () => {
+    const shapes = draw({
+      props: { initials: "AB", _containerWidth: 160, _containerHeight: 32 },
+      size: sizeMd,
+      visual,
+      style: undefined,
+    })!;
+    expect(shapes[0]).toMatchObject({
+      type: "roundRect",
+      width: 160,
+      height: 32,
+      radius: 16,
+    });
+  });
 });

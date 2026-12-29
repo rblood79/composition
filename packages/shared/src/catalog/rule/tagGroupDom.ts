@@ -188,6 +188,23 @@ export function tagChipSizeStyles(
   };
 }
 
+/** The side label's grid (`labelPosition: side` — S2 `field()`): one block for the sheet and the Canvas. */
+export const TAG_GROUP_SIDE = {
+  root: {
+    display: "grid",
+    "grid-template-columns": "auto minmax(0, 1fr)",
+    "align-items": "start",
+  },
+  // (Its text's width, or a side Form's shared label column — as the other fields'.)
+  label: {
+    "grid-column": "1",
+    width: "var(--form-label-width)",
+    "text-align": "var(--form-label-align, start)",
+    "justify-content": "var(--form-label-align, start)",
+  },
+  content: { "grid-column": "2", "min-width": "0" },
+} satisfies Record<string, Record<string, string>>;
+
 /** The Tag family's DOM styles at the sheet's S2 steps. */
 export function tagGroupDomStyles(
   steps: Readonly<Record<TagSize, TagChipStep>> = TAG_CHIP_STEPS,
@@ -222,20 +239,14 @@ export function tagGroupDomStyles(
       }),
     );
   return {
-    // ── the group: the side label (the Canvas reads the rule's `containerVariants` for the same) ──
-    '&:where([data-label-position="side"])': {
-      "flex-direction": "row",
-      "align-items": "flex-start",
-    },
+    // ── the group: the side label — S2 `field()`'s grid (the Canvas reads the rule's `containerVariants`): the
+    //  label is its text's width; the chips (their box is `.tag-list-wrapper` — RAC's TagList is
+    //  `display: contents`), the description and the error message share the second column ──
+    '&:where([data-label-position="side"])': TAG_GROUP_SIDE.root,
     '&:where([data-label-position="side"]) > :is(.react-aria-Label, .react-aria-FieldLabel)':
-      {
-        "text-align": "var(--form-label-align, start)",
-        "justify-content": "var(--form-label-align, start)",
-      },
-    '&:where([data-label-position="side"]) > .react-aria-TagList': {
-      flex: "1 1 0%",
-      "min-width": "0",
-    },
+      TAG_GROUP_SIDE.label,
+    '&:where([data-label-position="side"]) > :not(.react-aria-Label, .react-aria-FieldLabel)':
+      TAG_GROUP_SIDE.content,
     '&:where([data-label-align="end"])': { "--form-label-align": "end" },
     ...labels,
     // ── the chip list ──

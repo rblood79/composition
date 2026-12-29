@@ -3,6 +3,7 @@ import { catalogRangeValue } from "./rangeSliderValue";
 import { withResolvedTokenRefs } from "../resolution/resolver";
 import { NumberFormatter } from "@internationalized/number";
 import { catalogNumberFormatOptions } from "../document/numberFormatValue";
+import { catalogTypographyLocale } from "./localeTypography";
 import { colorSliderText } from "./colorControlGradient";
 import {
   catalogPickerControlProps,
@@ -250,7 +251,12 @@ function racOwnText(
       owner = get(owner.parentId);
   if (!owner) return undefined;
   const own = typeof owner.props.locale === "string" ? owner.props.locale : "";
-  const lang = own || locale || globalThis.navigator?.language || "en-US";
+  // (RAC's `useLocale` — the nearest `I18nProvider`, a frame's `locale`.)
+  const lang =
+    own ||
+    catalogTypographyLocale(owner, get, typeOf, locale) ||
+    globalThis.navigator?.language ||
+    "en-US";
   if (typeOf(owner) === "ColorSlider") {
     const color = catalogSharedColorOf(owner, get, typeOf);
     const text = colorSliderText(

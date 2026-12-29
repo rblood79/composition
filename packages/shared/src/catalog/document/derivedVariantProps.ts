@@ -117,6 +117,9 @@ export const CATALOG_DERIVED_VARIANT_PROPS: ReadonlySet<string> = new Set([
   // (S2 체크리스트 §9.3 (6-7)) a quiet Card's CardPreview — the card's corner (`sm` · `md` · `lg` ·
   //   `xl`, its size's radius token): S2 `preview` `borderRadius: {isQuiet: borderRadius}`.
   "cardRadius",
+  // A trigger Button's open overlay (`true`) — `presence.ts` `catalogOverlayTriggerOpen`: the paint
+  //   tree's `isExpanded`, the sheet's `[aria-expanded="true"]`.
+  "_overlayOpen",
 ]);
 
 /** 저장하지 않는 RAC 상태를 part rule 조건과 증분 invalidation에서 동일하게 읽는다. */

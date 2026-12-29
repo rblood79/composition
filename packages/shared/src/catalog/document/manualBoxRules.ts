@@ -29,6 +29,7 @@ import type { CompiledPartRule } from "./rulePartRules";
 import type { Scalar } from "./types";
 
 import { catalogActionBadgeCornerParts } from "../rule/actionBadge";
+import { CALENDAR_ERROR_SELECTOR } from "../rule/calendarDom";
 import {
   GRID_LIST_ITEM_COLUMN,
   GRID_LIST_ITEM_COLUMNS,
@@ -123,6 +124,41 @@ const tagRemovePaddingRight = (size: string): number =>
 const tagRemoveButton = (property: string): number =>
   cssLength(tagDom("& .react-aria-Tag .tag-remove-btn")?.[property]) ??
   space("2xs");
+
+/** The Badge sheet's dot side at a size (`&[data-badge][data-dot][data-size="S"]`). */
+const badgeDotSide = (size: string): string | undefined =>
+  (
+    (activeComponentRulesTable() as Record<string, ComponentRule>).Badge
+      ?.structure?.composition?.rootSelectors as
+      Record<string, { styles?: Record<string, string> }> | undefined
+  )?.[`&[data-badge][data-dot][data-size="${size}"]`]?.styles?.width;
+
+/** A calendar's error text box — the sheet's block (`rule/calendarDom.ts`): as wide as the calendar. */
+const calendarErrorBox = (
+  type: "Calendar" | "RangeCalendar",
+): ManualBoxRule => {
+  const styles = (
+    (activeComponentRulesTable() as Record<string, ComponentRule>)[type]
+      ?.structure?.composition?.rootSelectors as
+      Record<string, { styles?: Record<string, string> }> | undefined
+  )?.[CALENDAR_ERROR_SELECTOR]?.styles;
+  const width = cssLength(styles?.width);
+  const minWidth = styles?.["min-width"];
+  return {
+    followsRule: true,
+    ...(width !== undefined && minWidth
+      ? {
+          parts: [
+            {
+              childType: "FieldError",
+              layout: {},
+              visual: { width, minWidth },
+            },
+          ],
+        }
+      : {}),
+  };
+};
 
 const sizesOf = (type: string) =>
   (activeComponentRulesTable() as Record<string, ComponentRule>)[type]?.sizes ??
@@ -370,12 +406,6 @@ const treeRowBox = () => {
       : (cssLength(height) ?? TREE_ROW_HEIGHT),
   };
 };
-/** A TreeItem's row words' line at the item's size (the Text one step below — S2 `controlFont()`). */
-const TREE_ROW_TEXT_LINE = {
-  S: "{typography.text-xs--line-height}",
-  M: "{typography.text-sm--line-height}",
-  L: "{typography.text-base--line-height}",
-} as const;
 
 const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // S2 Divider: one borderless rounded leaf, zero margin, stretches along its length.
@@ -701,6 +731,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // (`Button[slot=previous|next]` — plain RAC Buttons, `.month > .react-aria-Button` boxes:
   // `--text-3xl` squares, no padding, border or fill, `--fg` glyph) and its RAC `CalendarHeading`
   // (the rest — `flex: 1`, `--text-sm`, bold, centered, `--text-base--line-height`).
+  Calendar: () => calendarErrorBox("Calendar"),
+  RangeCalendar: () => calendarErrorBox("RangeCalendar"),
   // ADR-256 Phase 9 — RAC's month · year pickers render no element: their Select is the heading
   // group's item (`display: contents` — the engine lays their children out in the parent's flow).
   CalendarMonthPicker: () => ({
@@ -1091,30 +1123,22 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         // the row and then its child items (`catalogTreeItemLayout` — RAC draws them as the next
         // rows, ADR-256 후속 14). The chevron's `height: 100%` reads an indefinite row height: its own.
         // (No minimum of its own — user 2026-10-25 「treeItemcontent 에 minWidth 0 → auto, minHeight
-        // auto」: the row's height is its item's.) The DOM row centres its line in that height
-        // (`align-items: center`), so the row content's paddingY is what centres the item's line in
-        // `TREE_ROW_HEIGHT` — at least the sheet's 4. ADR-295 Phase 3: with the S2 line-height formula
-        // the old fixed 4 left the Canvas row 28. 2026-11-24: the line is the row's words at the item's
-        // size (`CATALOG_SIZE_STEP.TreeItem` — S2 `controlFont()`: S 12 · M 14 · L 16), one row per size.
-        ...Object.entries(TREE_ROW_TEXT_LINE).map(
-          ([size, line]): CompiledPartRule => ({
-            childType: "TreeItemContent",
-            size,
-            layout: {
-              display: "flex",
-              flexDirection: "row",
-              alignItems: "center",
-            },
-            visual: {
-              gap: px(row.gap) ?? 0,
-              paddingY: Math.max(
-                px(row.paddingY) ?? 0,
-                ((px(row.minHeight) ?? 40) - (px(line) ?? 24)) / 2,
-              ),
-              paddingX: px(row.paddingX) ?? 0,
-            },
-          }),
-        ),
+        // auto」: the row's height is its item's.) Its engine box takes the item's minimum height
+        // (`contentRowWrites`) and centres its line there, as the DOM row — the paddings are the sheet's,
+        // so words of two lines grow the row by what they pass the minimum, not by a centring padding.
+        {
+          childType: "TreeItemContent",
+          layout: {
+            display: "flex",
+            flexDirection: "row",
+            alignItems: "center",
+          },
+          visual: {
+            gap: px(row.gap) ?? 0,
+            paddingY: px(row.paddingY) ?? 0,
+            paddingX: px(row.paddingX) ?? 0,
+          },
+        },
         {
           childType: "Checkbox",
           via: "TreeItemContent",
@@ -1200,6 +1224,29 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // `> .react-aria-Avatar[slot=avatar]` (16px, no shrink); the label gap is the Tag's flex gap
   // (catalog leading gap 4). The Preview marks the slots in a TagGroup and in a standalone Tag's
   // TagGroup host (4e-11).
+  // A Badge's `isDot`: the sheet's square at its size, no padding (the Badge rule's `rootSelectors`
+  //   `[data-dot]` blocks) — the laid-out box, which the `dot` primitive fills.
+  Badge: () => ({
+    followsRule: true,
+    conditional: Object.keys(sizesOf("Badge")).flatMap((size) => {
+      const side = cssLength(badgeDotSide(size));
+      return side === undefined
+        ? []
+        : [
+            {
+              when: { isDot: true, size },
+              visual: {
+                width: side,
+                height: side,
+                minWidth: side,
+                minHeight: side,
+                paddingX: 0,
+                paddingY: 0,
+              },
+            },
+          ];
+    }),
+  }),
   // (2026-11-14) An ActionButton's count badge: a pill (`rule/actionBadge.ts` — the sheet's
   //   `border-radius`, paint the part-rule compiler leaves).
   ActionButton: () => ({

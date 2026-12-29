@@ -65,3 +65,39 @@ export function catalogOverlayOpen(
   const owner = catalogOverlayOwner(node, get, typeOf);
   return catalogAuthoredOpen(owner ?? node);
 }
+
+/**
+ * The owners whose trigger RAC marks `aria-expanded` (`useOverlayTrigger` · `useMenuTrigger` ·
+ * `usePreviewTrigger` · a field's own button). A Tooltip's trigger is not one.
+ */
+const EXPANDED_TRIGGER_OWNERS: ReadonlySet<string> = new Set([
+  "DialogTrigger",
+  "MenuTrigger",
+  "ContextualHelp",
+  "PreviewTrigger",
+  "SheetTrigger",
+  "Select",
+  "ComboBox",
+  "DatePicker",
+  "DateRangePicker",
+  "Cascader",
+]);
+
+/** Whether the overlay a trigger button opens is open; `undefined` = it opens none. */
+export function catalogOverlayTriggerOpen(
+  node: CatalogConsumerNode,
+  get: OverlayLookup,
+  typeOf: OverlayTypeOf,
+): boolean | undefined {
+  for (let parent = get(node.parentId); parent; parent = get(parent.parentId)) {
+    const type = typeOf(parent);
+    if (EXPANDED_TRIGGER_OWNERS.has(type)) return catalogAuthoredOpen(parent);
+    if (
+      OVERLAY_OPEN_OWNERS.has(type) ||
+      OVERLAY_BODY_TYPES.has(type) ||
+      type === "Dialog"
+    )
+      return undefined;
+  }
+  return undefined;
+}

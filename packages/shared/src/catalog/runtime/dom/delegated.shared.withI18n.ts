@@ -24,13 +24,11 @@ export function withI18n(
   calendar?: unknown,
 ): ReactElement {
   if (!locale && !calendar) return element;
-  // (A calendar system alone extends the environment's locale — RAC's default.)
-  const base = String(locale || globalThis.navigator?.language || "en-US");
-  const tag = calendar ? `${base}-u-ca-${String(calendar)}` : base;
   // (ADR-280 Decision 5 — the provider forwards the rules' handlers to the field.)
   return createElement(ForwardingI18nProvider, {
     key: element.key,
-    locale: tag,
+    locale: locale ? String(locale) : undefined,
+    calendar,
     element,
   });
 }
@@ -45,7 +43,10 @@ export function nodeTreeField(
   i18n?: (props: CatalogConsumerNode["props"]) => [unknown, unknown?],
   defaultLabelAlign?: string,
   /** ADR-280 — RAC's changed value as the record's runtime `value` (the document's form). */
-  toOverride: (next: unknown) => unknown = (next) => next,
+  toOverride: (
+    next: unknown,
+    props: CatalogConsumerNode["props"],
+  ) => unknown = (next) => next,
   /** ADR-280 — the field's other RAC states (a picker's selection · open state · input text). */
   states?: (input: DelegatedDomInput) => Record<string, unknown>,
 ): DelegatedDomBinding {
@@ -88,7 +89,7 @@ export function nodeTreeField(
                     input,
                     VALUE,
                     ownProps.defaultValue ?? null,
-                    toOverride,
+                    (next) => toOverride(next, props),
                   ),
                 }
               : { key: `${input.node.id}:${String(ownProps.defaultValue)}` }

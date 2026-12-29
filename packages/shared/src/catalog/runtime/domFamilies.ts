@@ -144,6 +144,7 @@ export const CATALOG_DOM_FAMILY_KEYS = {
       "RangeCalendar",
     ],
     parts: [
+      "CatalogCalendarError",
       "RacCalendarCell",
       "RacCalendarGrid",
       "RacCalendarGridBody",

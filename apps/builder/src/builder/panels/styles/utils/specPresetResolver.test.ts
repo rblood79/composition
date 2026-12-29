@@ -599,12 +599,12 @@ describe("ADR-082 G2 — 3-tier fallback chain (containerStyles → composition 
       expect(side.alignItems).toBe("start");
     });
 
-    it("TagGroup labelPosition=side → flexDirection=row (top-level containerVariants)", () => {
+    it("TagGroup labelPosition=side → display=grid, 다른 필드와 같은 라벨 열 (top-level containerVariants)", () => {
       const side = resolveLayoutSpecPreset("TagGroup", "M", {
         labelPosition: "side",
       });
-      expect(side.flexDirection).toBe("row");
-      expect(side.alignItems).toBe("flex-start");
+      expect(side.display).toBe("grid");
+      expect(side.alignItems).toBe("start");
     });
 
     // nested(structure.composition.containerVariants) fallback 복원 검증 — Select/Form/Toolbar 류는

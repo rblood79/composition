@@ -156,20 +156,3 @@ exports[`field button glyphs > TextField password draws its button glyph at each
   ],
 }
 `;
-
-exports[`field button glyphs > TextField password draws its button glyph at each size 2`] = `
-{
-  "L": [
-    "18x18",
-  ],
-  "M": [
-    "16x16",
-  ],
-  "S": [
-    "14x14",
-  ],
-  "XL": [
-    "20x20",
-  ],
-}
-`;

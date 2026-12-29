@@ -169,6 +169,7 @@ exports[`ADR-319 Phase 0 — line oracle (the values this code gives) > several 
     "CalendarGrid|672.86||0,0,900,672.86",
     "CalendarHeaderCell|||0,0,0,0",
     "CalendarCell|||0,0,0,0",
+    "FieldError|||0,0,0,0",
   ],
   [
     "frame|||0,0,880,1612.57",
@@ -337,6 +338,7 @@ exports[`ADR-319 Phase 0 — line oracle (the values this code gives) > several 
     "CalendarGrid|658.57||0,0,880,658.57",
     "CalendarHeaderCell|||0,0,0,0",
     "CalendarCell|||0,0,0,0",
+    "FieldError|||0,0,0,0",
   ],
   [
     "frame|||0,0,700,1484",
@@ -505,6 +507,7 @@ exports[`ADR-319 Phase 0 — line oracle (the values this code gives) > several 
     "CalendarGrid|530||0,0,700,530",
     "CalendarHeaderCell|||0,0,0,0",
     "CalendarCell|||0,0,0,0",
+    "FieldError|||0,0,0,0",
   ],
   [
     "frame|||0,0,520,1355.43",
@@ -673,6 +676,7 @@ exports[`ADR-319 Phase 0 — line oracle (the values this code gives) > several 
     "CalendarGrid|401.43||0,0,520,401.43",
     "CalendarHeaderCell|||0,0,0,0",
     "CalendarCell|||0,0,0,0",
+    "FieldError|||0,0,0,0",
   ],
   [
     "frame|||0,0,700,1484",
@@ -841,6 +845,7 @@ exports[`ADR-319 Phase 0 — line oracle (the values this code gives) > several 
     "CalendarGrid|530||0,0,700,530",
     "CalendarHeaderCell|||0,0,0,0",
     "CalendarCell|||0,0,0,0",
+    "FieldError|||0,0,0,0",
   ],
   [
     "frame|||0,0,900,1626.86",
@@ -1009,6 +1014,7 @@ exports[`ADR-319 Phase 0 — line oracle (the values this code gives) > several 
     "CalendarGrid|672.86||0,0,900,672.86",
     "CalendarHeaderCell|||0,0,0,0",
     "CalendarCell|||0,0,0,0",
+    "FieldError|||0,0,0,0",
   ],
   [
     "frame|||0,0,900,1626.86",
@@ -1177,6 +1183,7 @@ exports[`ADR-319 Phase 0 — line oracle (the values this code gives) > several 
     "CalendarGrid|672.86||0,0,900,672.86",
     "CalendarHeaderCell|||0,0,0,0",
     "CalendarCell|||0,0,0,0",
+    "FieldError|||0,0,0,0",
   ],
 ]
 `;

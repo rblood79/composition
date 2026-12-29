@@ -185,6 +185,20 @@ function sliderTrackDisabledOpacity(): number | undefined {
   return Number.isFinite(opacity) && opacity < 1 ? opacity : undefined;
 }
 
+/** A disabled ColorSwatchPickerItem's opacity (the ColorSwatchPicker rule's item state tree). */
+function swatchItemDisabledOpacity(): number | undefined {
+  const opacity = Number(
+    evaluateConditionTree(
+      (activeComponentRulesTable() as Record<string, ComponentRule>)
+        .ColorSwatchPicker?.partStateStyles?.[
+        "& .react-aria-ColorSwatchPickerItem%"
+      ]?.opacity,
+      { isDisabled: true },
+    ),
+  );
+  return Number.isFinite(opacity) ? opacity : undefined;
+}
+
 const COLOR_CONTROL_TYPES: ReadonlySet<string> = new Set([
   "ColorArea",
   "ColorSlider",
@@ -254,6 +268,17 @@ export function catalogColorControlDerivedProps(
         ? { _swatchSelected: 1 }
         : {}),
     };
+  }
+  if (type === "ColorSwatchPickerItem") {
+    // (The picker's rule — an item on its own has no picker, and its rule may not be installed: ADR-353.)
+    const picker = get(node.parentId);
+    const opacity =
+      picker &&
+      typeOf(picker) === "ColorSwatchPicker" &&
+      (node.props.isDisabled === true || picker.props.isDisabled === true)
+        ? swatchItemDisabledOpacity()
+        : undefined;
+    return opacity === undefined ? undefined : { _opacity: opacity };
   }
   if (type === "ColorArea") {
     const disabled =
@@ -520,9 +545,12 @@ export function catalogColorControlParts(
   if (type === "ColorSwatchPicker")
     return catalogPartChildren(control, get, typeOf).flatMap((item) =>
       typeOf(item) === "ColorSwatchPickerItem"
-        ? catalogPartChildren(item, get, typeOf).filter(
-            (child) => typeOf(child) === "ColorSwatch",
-          )
+        ? [
+            item,
+            ...catalogPartChildren(item, get, typeOf).filter(
+              (child) => typeOf(child) === "ColorSwatch",
+            ),
+          ]
         : [],
     );
   if (!COLOR_CONTROL_TYPES.has(type)) return [];

@@ -14,8 +14,9 @@ import {
   type ReactNode,
 } from "react";
 
+import { catalogLocaleWithCalendar } from "./calendarFormat";
 import { catalogGroupDisabledKeys } from "./groupSelection";
-import { I18nProvider } from "react-aria-components";
+import { I18nProvider, useLocale } from "react-aria-components";
 import { Breadcrumb as AriaBreadcrumb } from "react-aria-components/Breadcrumbs";
 import { Button as AriaButton } from "react-aria-components/Button";
 import {
@@ -195,19 +196,23 @@ export function CalendarPickerSelect({
 
 /**
  * ADR-280 Decision 5 — an `I18nProvider` around a RAC field (a locale · calendar system): the
- * rules' handlers `withRuntime` gives the provider go on to the field inside.
+ * rules' handlers `withRuntime` gives the provider go on to the field inside. A calendar system
+ * alone extends the locale around it (RAC `useLocale` — a frame's, the site's), not the browser's.
  */
 export function ForwardingI18nProvider({
   locale,
+  calendar,
   element,
   ...handlers
 }: {
-  locale: string;
+  locale?: string;
+  calendar?: unknown;
   element: ReactElement;
 } & Record<string, unknown>): ReactElement {
+  const around = useLocale().locale;
   return createElement(
     I18nProvider as ElementType,
-    { locale },
+    { locale: catalogLocaleWithCalendar(locale || around, calendar) },
     catalogForwardHandlers(element, handlers),
   );
 }

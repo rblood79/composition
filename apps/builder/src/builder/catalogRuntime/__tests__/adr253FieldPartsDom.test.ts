@@ -583,6 +583,11 @@ const sliderNodeTreeMarkup = (markup: string, name: string) => {
     .replace(
       /(<output aria-live=off class=react-aria-SliderOutput [^>]*?data-rac= )/,
       "$1data-variant=default ",
+    )
+    // (The value text takes the Slider's size — its own sheet's box and line, 2026-12-30.)
+    .replace(
+      /(<output [^>]*?data-rac= )/,
+      `$1data-size=${/^<div [^>]*data-size=(\w+)/.exec(markup)?.[1] ?? "M"} `,
     );
   // (S2 1.8.2 `Slider.tsx`, 2026-11-18: the label container `div` holds the label row and the top value
   //  text, the field input `div` the track (and the side value text after it).)
@@ -2436,10 +2441,31 @@ describe("ADR-253 Phase 3 — a field's DOM is the document it composed from its
         }),
       );
       expect(parts()[1]!.derivedProps).toMatchObject({ _inputHasValue: false });
+      // (HTML strips an `<input>`'s newlines — not a space in their place.)
       workspace.execute(
         setFields({
           targets: [{ kind: "node", id: FIELD }],
-          props: { value: set("abc") },
+          props: { value: set("a\nb"), placeholder: set("Fi\r\nnd") },
+        }),
+      );
+      expect(parts()[1]!.derivedProps).toMatchObject({
+        placeholder: "ab",
+        _inputHasValue: true,
+      });
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: FIELD }],
+          props: { value: set("") },
+        }),
+      );
+      expect(parts()[1]!.derivedProps).toMatchObject({
+        placeholder: "Find",
+        _inputHasValue: false,
+      });
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: FIELD }],
+          props: { value: set("abc"), placeholder: set("Find") },
         }),
       );
       const shown = parts()[2]!;

@@ -120,7 +120,6 @@ describe("기존 6 primitive 는 replace 모드 (불변)", () => {
     "checkbox",
     "radio",
     "dot",
-    "divider",
     "icon_font",
     "switch_toggle",
   ]) {

@@ -2051,7 +2051,7 @@ function SeriesRechartsChart({
           data-chart-hidden-empty=""
           width={hiddenEmpty.size.width}
           height={hiddenEmpty.size.height}
-          style={{ display: "block", fontSize, overflow: "visible" }}
+          style={{ display: "block", fontSize }}
         >
           {renderChartScene(hiddenEmpty)}
         </svg>
@@ -3267,31 +3267,35 @@ function SeriesRechartsChart({
           overflow: "visible",
         }}
       >
-        {selectionDots ? (
-          // (ADR-327 Phase 2 — 선택 중인 선 · 면의 점: Recharts 점과 같은 칠 · 고리, neutral 점이 아래.)
-          <g data-chart-selection-dots="">
-            {selectionDots.map(({ si, mark, halo }, k) => (
-              <path
-                key={`${si}-${k}`}
-                data-chart-selection-dot-series={si}
-                d={mark.d}
-                fill={seriesVar(mark.fillSeries ?? 0)}
-                fillOpacity={0.85}
-                {...(halo ? DOT_HALO_ATTRS : { stroke: "none" })}
-              />
-            ))}
-          </g>
-        ) : null}
-        {reference?.front.map((mark, i) =>
-          mark.kind === "text"
-            ? renderText(mark, `reference-front-${i}`)
-            : renderMark(mark, `reference-front-${i}`),
-        )}
-        {decor.over.length > 0 ? (
-          <g data-chart-annotations="">
-            {decor.over.map((mark, i) => renderMark(mark, `note-over-${i}`))}
-          </g>
-        ) : null}
+        {/* (정지한 층은 차트 상자에서 잘린다 — 그림 svg 와 같게, Canvas 도 같은 상자에서 자른다. 가리킨 동안의 층은
+            밖으로 나온다.) */}
+        <svg width={size.width} height={size.height} overflow="hidden">
+          {selectionDots ? (
+            // (ADR-327 Phase 2 — 선택 중인 선 · 면의 점: Recharts 점과 같은 칠 · 고리, neutral 점이 아래.)
+            <g data-chart-selection-dots="">
+              {selectionDots.map(({ si, mark, halo }, k) => (
+                <path
+                  key={`${si}-${k}`}
+                  data-chart-selection-dot-series={si}
+                  d={mark.d}
+                  fill={seriesVar(mark.fillSeries ?? 0)}
+                  fillOpacity={0.85}
+                  {...(halo ? DOT_HALO_ATTRS : { stroke: "none" })}
+                />
+              ))}
+            </g>
+          ) : null}
+          {reference?.front.map((mark, i) =>
+            mark.kind === "text"
+              ? renderText(mark, `reference-front-${i}`)
+              : renderMark(mark, `reference-front-${i}`),
+          )}
+          {decor.over.length > 0 ? (
+            <g data-chart-annotations="">
+              {decor.over.map((mark, i) => renderMark(mark, `note-over-${i}`))}
+            </g>
+          ) : null}
+        </svg>
         {interactionMarks.length > 0 || showsBand ? (
           <g data-chart-interaction="">
             {showsBand ? (

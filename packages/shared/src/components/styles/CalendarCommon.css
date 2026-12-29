@@ -159,6 +159,11 @@
     &[data-pressed] {
       background: var(--bg-emphasis);
     }
+
+    &[data-disabled] {
+      color: var(--fg-disabled);
+      cursor: not-allowed;
+    }
   }
 
   /* ADR-256 Phase 9 — a nav Button's chevron Icon node: the glyph's own box (the Canvas draws it at

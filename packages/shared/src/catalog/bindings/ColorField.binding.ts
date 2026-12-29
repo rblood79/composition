@@ -4,8 +4,8 @@
  * inventory(§2-1) RAC-controller-backed primitive. RAC `<ColorField>` 가 Label/Input slot
  * 합성(D1). leaf binding — TextField 와 동형(색상 hex/rgb 입력).
  *
- * D2: label/description/placeholder + size/labelPosition/labelAlign/isQuiet + state. channel/colorSpace 는
- *     RAC ColorField 가 직접 받지 않음(ColorArea/Slider 용) — 미노출.
+ * D2: label/description/placeholder + size/labelPosition/labelAlign/isQuiet + state. channel/colorSpace =
+ *     RAC 의 채널 편집 (읽기 · 쓰기 해석은 `document/colorValue.ts` `catalogColorFieldChannel`).
  * D3: 자식 Input 이 배경, 부모는 빈 box shell(`_hasChildren`). swatch 시각은 자식 Element 가
  *     담당 — 부모 binding 은 skiaPrimitive 불필요(보편 box+text frame 흡수).
  */

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { spectrumLocaleFont } from "@composition/rendering";
+import {
+  type Shape,
+  spectrumFontFacesFor,
+  spectrumLocaleFont,
+} from "@composition/rendering";
+import { specShapesToSkia } from "../../workspace/canvas/skia/specShapeConverter";
 import { catalogFontFamilies } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
 import {
   catalogCssFontFamily,
@@ -38,8 +43,47 @@ describe("default font fallback", () => {
       "Georgia, Pretendard, serif",
     );
     expect(catalogCssFontFamily("'SF Mono', Menlo, monospace")).toBe(
-      "'SF Mono', Menlo, Pretendard, monospace",
+      "'SF Mono', Menlo, source-code-pro, Pretendard, monospace",
     );
+  });
+
+  it("`monospace` is the S2 code font for every reader: CSS, Canvas families, faces to load", () => {
+    for (const generic of ["monospace", "ui-monospace"]) {
+      expect(catalogCssFontFamily(generic)).toBe(
+        `source-code-pro, Pretendard, ${generic}`,
+      );
+      expect(catalogFontFamilies(generic)).toEqual([
+        "source-code-pro",
+        "Pretendard",
+      ]);
+      expect(spectrumFontFacesFor(generic, 700)).toMatchObject([
+        { family: "source-code-pro", keyWeight: "700" },
+      ]);
+      expect(
+        specShapesToSkia(
+          [
+            {
+              type: "text",
+              x: 0,
+              y: 0,
+              text: "0",
+              fontSize: 14,
+              fontFamily: generic,
+            },
+          ] as Shape[],
+          "light",
+          100,
+          20,
+        ).children![0]!.text!.fontFamilies.slice(0, 2),
+      ).toEqual(["source-code-pro", "Pretendard"]);
+    }
+    // (The default first: it draws every glyph, in both.)
+    expect(catalogCssFontFamily("Pretendard, monospace")).toBe(
+      "Pretendard, monospace",
+    );
+    expect(catalogFontFamilies("Pretendard, monospace")).toEqual([
+      "Pretendard",
+    ]);
   });
 
   it("a list that already names the default is left alone", () => {

@@ -12,6 +12,7 @@ import {
   insertNodes,
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
+import { catalogLocaleWithCalendar } from "../../../../../../packages/shared/src/catalog/runtime/calendarFormat";
 import type { CatalogTextMeasure } from "../compositionRoot";
 import { renderCatalogDom } from "../domBinding";
 import { editContractFixture } from "./support/editContractFixture";
@@ -29,6 +30,7 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  */
 const BODY = "project:node:home-body" as NodeId;
 const FIELD = "project:node:field" as NodeId;
+const FRAME = "project:node:frame" as NodeId;
 const set = <T>(value: T) => ({ kind: "set" as const, value });
 const measure: CatalogTextMeasure = (value, font) => ({
   width: value.length * font.fontSize * 0.5,
@@ -37,7 +39,7 @@ const measure: CatalogTextMeasure = (value, font) => ({
   height: font.fontSize * (font.lineHeight || 1.2),
 });
 
-async function place(type: string) {
+async function place(type: string, frame = false) {
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
       newCatalogProjectDocument({
@@ -55,9 +57,30 @@ async function place(type: string) {
       textMeasure: measure,
     },
   );
+  const parent = frame ? FRAME : BODY;
+  if (frame)
+    workspace.execute(
+      insertNodes({
+        parent: { kind: "node", id: BODY },
+        entries: [
+          {
+            kind: "node",
+            id: FRAME,
+            definitionId: "lib:definition:type-frame" as LibraryDefinitionId,
+            children: [],
+            props: {},
+            visual: {},
+            sizing: {},
+            descendantOverrides: [],
+          },
+        ],
+        rootIds: [FRAME],
+        newId: workspace.newId,
+      }),
+    );
   workspace.execute(
     insertNodes({
-      parent: { kind: "node", id: BODY },
+      parent: { kind: "node", id: parent },
       entries: [
         {
           kind: "node",
@@ -82,12 +105,12 @@ async function place(type: string) {
     )!;
   const html = () =>
     renderToStaticMarkup(
-      renderCatalogDom(root, root.recordsOfSource(FIELD)[0]!),
+      renderCatalogDom(root, root.recordsOfSource(frame ? FRAME : FIELD)[0]!),
     );
-  const write = (props: Record<string, string>) =>
+  const write = (props: Record<string, string | number>, id: NodeId = FIELD) =>
     workspace.execute(
       setFields({
-        targets: [{ kind: "node", id: FIELD }],
+        targets: [{ kind: "node", id }],
         props: Object.fromEntries(
           Object.entries(props).map(([key, value]) => [key, set(value)]),
         ),
@@ -164,13 +187,77 @@ describe("date locale — one value on the component, read by the Canvas and the
         .join("");
     };
     // (The DateInput sits in the picker's Group — the owner is the picker past it.)
-    expect(root.typeOf(root.canvasInputs.get(part("DateInput").parentId)!)).toBe(
-      "Group",
-    );
+    expect(
+      root.typeOf(root.canvasInputs.get(part("DateInput").parentId)!),
+    ).toBe("Group");
     const before = segments();
     write({ locale: "de-DE" });
     expect(segments()).not.toBe(before);
     expect(segments()).toMatch(/^tt\.mm\.jjjj$/);
+  });
+
+  // (RAC's `I18nProvider`: the nearest locale — a calendar system alone does not replace it.)
+  it.each(["datefield", "datepicker", "daterangepicker"])(
+    "%s: a frame's locale reaches both sides, with and without a calendar system",
+    async (type) => {
+      const { root, part, html, write } = await place(type, true);
+      const segments = () => {
+        const id = part("DateInput").id;
+        root.getGeometry([id]);
+        return (root.dateSegmentPaint(id)?.runs ?? [])
+          .map((run) => run.text)
+          .join("");
+      };
+      const dom = () => text(html()).replace(/[\u2066-\u2069]/g, "");
+      const english = segments();
+      expect(dom()).toContain(english);
+      write({ locale: "de-DE" }, FRAME);
+      expect(segments()).not.toBe(english);
+      expect(dom()).toContain(segments());
+      write({ calendarSystem: "gregory" });
+      expect(segments()).toMatch(/^tt\.mm\.jjjj/);
+      expect(dom()).toContain(segments());
+      write({ locale: "" }, FRAME);
+      expect(segments()).toBe(english);
+      expect(dom()).toContain(english);
+    },
+  );
+
+  it.each(["calendar", "rangecalendar"])(
+    "%s: a frame's locale reaches its title with a calendar system alone",
+    async (type) => {
+      const { part, html, write } = await place(type, true);
+      const title = () =>
+        String(part("CalendarHeading").derivedProps?.children);
+      write({ locale: "ko-KR" }, FRAME);
+      write({ calendarSystem: "buddhist" });
+      expect(title()).toMatch(/불기/);
+      expect(text(html())).toContain(title());
+    },
+  );
+
+  it("NumberField: a frame's locale formats the value on both sides", async () => {
+    const { part, html, write } = await place("numberfield", true);
+    write({ value: "1234", maxValue: 9999 });
+    write({ locale: "de-DE" }, FRAME);
+    expect(part("Input").derivedProps?.placeholder).toBe("1.234");
+    expect(html()).toContain('value="1.234"');
+  });
+
+  it("Slider: a frame's locale formats the value text on both sides", async () => {
+    const { part, html, write } = await place("slider", true);
+    write({ value: 1234, maxValue: 9999 });
+    expect(part("SliderOutput").props.children).toBe("1,234");
+    write({ locale: "de-DE" }, FRAME);
+    expect(part("SliderOutput").props.children).toBe("1.234");
+    expect(text(html())).toContain("1.234");
+  });
+
+  it("a locale that already names a calendar takes the authored one", () => {
+    expect(catalogLocaleWithCalendar("ko-KR-u-ca-buddhist", "gregory")).toBe(
+      "ko-KR-u-ca-gregory",
+    );
+    expect(catalogLocaleWithCalendar("en-US", "not a calendar")).toBe("en-US");
   });
 
   it("the Properties panel offers the locale and the calendar system as choices", () => {

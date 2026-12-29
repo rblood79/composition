@@ -1,4 +1,8 @@
-import { cssFontVariations, fontFamily } from "@composition/rendering";
+import {
+  cssFontVariations,
+  fontFamily,
+  withSpectrumCodeFamily,
+} from "@composition/rendering";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { inlineTextContent } from "../../../../../packages/shared/src/catalog/runtime/inlineText";
 import {
@@ -55,7 +59,9 @@ import {
 type Font = Parameters<CatalogTextMeasure>[1];
 // Canvas2D accepts CSS generic families; Skia's registered-family list must not replace them.
 const cssTextFamily = (font: Font) =>
-  cssFontFamilyList((font.fontFamily ?? fontFamily.sans).split(","));
+  cssFontFamilyList(
+    withSpectrumCodeFamily(font.fontFamily ?? fontFamily.sans).split(","),
+  );
 type Cluster = ReturnType<
   NonNullable<CatalogTextMeasure["inline"]>
 >["clusters"][number];
@@ -289,13 +295,13 @@ function paragraphMetrics(
   paragraph.layout(100000);
   const max = paragraph.getMaxIntrinsicWidth();
   const min =
-    ((font.wordBreak ?? "normal") === "normal"
-      ? cssMinContentWidth(
-          getCanvasKit(),
-          paragraph,
-          text,
-          chipOptions(text, runs),
-        )
+    (font.wordBreak !== "keep-all" || font.overflowWrap === "anywhere"
+      ? cssMinContentWidth(getCanvasKit(), paragraph, text, {
+          breakAll: font.wordBreak === "break-all",
+          anywhere:
+            font.overflowWrap === "anywhere" || font.wordBreak === "break-word",
+          ...chipOptions(text, runs),
+        })
       : undefined) ?? paragraph.getMinIntrinsicWidth();
   const clusters: Cluster[] | undefined = collectInline ? [] : undefined;
   if (clusters) {
@@ -394,9 +400,14 @@ function paragraphResult(
     // (`tellParagraphLines`) — the box is as tall as its text. A paragraph of its own, never the
     // held one (its text is the leaf's at every width).
     const told =
-      (font.wordBreak ?? "normal") === "normal"
+      (font.wordBreak ?? "normal") === "normal" ||
+      font.wordBreak === "break-all"
         ? tellParagraphLines(getCanvasKit(), paragraph, text, fit, {
-            breaksWords,
+            breakAll: font.wordBreak === "break-all",
+            // (`break-all` alone lets a letter with its marks out of a narrower box.)
+            breaksWords:
+              font.overflowWrap === "break-word" ||
+              font.overflowWrap === "anywhere",
             ...chipOptions(text, runs),
           })
         : undefined;

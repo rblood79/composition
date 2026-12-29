@@ -12,10 +12,10 @@
     width: fit-content;
     forced-color-adjust: none;
 
-    /* ADR-297 Phase 3g: a catalog item's focus · selected ring are the ColorSwatchPicker rule's tree
+    /* ADR-297 Phase 3g: a catalog item's focus · selected ring · disabled opacity are the ColorSwatchPicker rule's tree
        (generated — state blocks only) — these are Builder widgets'. */
 
-    &[data-disabled] {
+    &:where(:not([data-catalog-id]))[data-disabled] {
       opacity: 0.2;
     }
   }

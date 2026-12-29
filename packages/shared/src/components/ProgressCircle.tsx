@@ -142,7 +142,11 @@ export function ProgressCircle(
   const box = (diameterRef && ruleLengthCss(diameterRef)) ?? diameter;
   const strokeWidth =
     strokeWidthProp ?? block?.indicator?.strokeWidth ?? STROKE_WIDTH;
-  const radius = `calc(50% - ${strokeWidth / 2}px)`;
+  // (A side the author sized makes the box no square: `%` of an SVG `r` is of its diagonal, so the
+  //  circle takes the box's short side there. `contain-intrinsic-size` keeps a Fit content side.)
+  const isSized = style?.width !== undefined || style?.height !== undefined;
+  const radius = `calc(${isSized ? "min(50cqw, 50cqh)" : "50%"} - ${strokeWidth / 2}px)`;
+  const boxCss = typeof box === "number" ? `${box}px` : box;
   // (value-min)/(max-min) 정규화 — 구 0-100 하드코딩 해소 (§1-3, 2026-08-21).
   //   Skia escape(value_fill_arc)와 동일 공식. span<=0 방어는 0 비율.
   const min = Number(minValue) || 0;
@@ -190,6 +194,9 @@ export function ProgressCircle(
         width: box,
         height: box,
         flexShrink: 0,
+        ...(isSized
+          ? { containerType: "size", containIntrinsicSize: boxCss }
+          : {}),
         ...(isDisabled ? { opacity: 0.38, pointerEvents: "none" } : {}),
         ...style,
       }}

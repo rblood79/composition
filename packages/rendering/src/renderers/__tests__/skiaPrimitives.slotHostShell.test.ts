@@ -108,8 +108,7 @@ describe("listbox_item — _hasChildren shell gating", () => {
           style: { width: 200, height: 32 },
         } as Parameters<typeof draw>[0]),
       ).find((s) => s.id === "separator") as
-        | { x: number; y: number; width: number; height: number }
-        | undefined;
+        { x: number; y: number; width: number; height: number } | undefined;
     // 0.5px, from the padding edge (12) the row less 24 wide, on the row's bottom.
     expect(separator({ _lastItem: false })).toMatchObject({
       x: 12,

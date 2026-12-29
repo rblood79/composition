@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Meter } from "react-aria-components/Meter";
 import { Slider, SliderThumb, SliderTrack } from "react-aria-components/Slider";
 
@@ -22,8 +22,8 @@ export interface CatalogRatingControlProps {
   readonly valueLabel: string;
   readonly name?: string;
   readonly isDisabled?: true;
-  /** The track box (`catalogRatingTrack`). */
-  readonly track: { readonly width: number; readonly left: number };
+  /** The track box (`catalogRatingTrackStyle`). */
+  readonly track: CSSProperties;
   readonly stars: readonly ReactNode[];
 }
 
@@ -61,14 +61,7 @@ export default function CatalogRatingControl(props: CatalogRatingControlProps) {
       step={1}
       isDisabled={props.isDisabled}
     >
-      <SliderTrack
-        className="rating-track"
-        style={{
-          width: props.track.width,
-          marginLeft: -props.track.left,
-          paddingLeft: props.track.left,
-        }}
-      >
+      <SliderTrack className="rating-track" style={props.track}>
         {props.stars}
         <SliderThumb className="rating-thumb" name={props.name} />
       </SliderTrack>

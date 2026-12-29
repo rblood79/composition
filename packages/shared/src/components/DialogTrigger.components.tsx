@@ -5,6 +5,7 @@ import {
   DialogTriggerProps,
   DialogTriggerScope,
 } from "./DialogTrigger.runtime";
+import { OverlayTriggerPress } from "./OverlayTriggerPress";
 
 export function DialogTrigger({
   isOpen,
@@ -28,7 +29,7 @@ export function DialogTrigger({
       }}
     >
       <DialogTriggerScope.Provider value={true}>
-        {children}
+        <OverlayTriggerPress>{children}</OverlayTriggerPress>
       </DialogTriggerScope.Provider>
     </RACDialogTrigger>
   );

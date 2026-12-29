@@ -113,7 +113,9 @@ describe("Disclosure 군 catalog rule structure → generated CSS (3경로 SSOT)
   it("Disclosure CSS: the trigger's chevron Icon turns 90deg while expanded (ADR-256 Phase 8c)", () => {
     const { spec } = virtualSpecFor("Disclosure");
     const css = generateCSS(spec);
-    expect(css).toContain(".react-aria-Button[slot='trigger'] > .react-aria-Icon");
+    expect(css).toContain(
+      ".react-aria-Button[slot='trigger'] > .react-aria-Icon",
+    );
     // (The expanded trigger itself — any depth below the Disclosure — turns the chevron glyph
     // only: Phase 8 판독 M1 · M3.)
     expect(css).toMatch(

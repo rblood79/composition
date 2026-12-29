@@ -1,11 +1,5 @@
 import { chartFileDrawing } from "./chartFileDrawing";
-import {
-  CATALOG_LINE_FIT_SLACK,
-  catalogTextBreaksWords,
-  edgePixels,
-} from "./boxModel";
-import { lineUnits } from "../workspace/canvas/utils/textWrapUtils";
-import { catalogTextMeasure } from "./textMeasure";
+import { edgePixels } from "./boxModel";
 import { catalogOtpInputShapes } from "./otpInputShapes";
 import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
@@ -52,10 +46,11 @@ import {
   catalogRatingSize,
   catalogRatingStarColor,
   catalogRatingStarFills,
-  RATING_STAR_GAP,
+  catalogRatingStarPlaces,
   RATING_TYPE,
 } from "../../../../../packages/shared/src/catalog/rule/rating";
 import { catalogRatingStart } from "../../../../../packages/shared/src/catalog/runtime/rating";
+import { catalogRatingFlexOf } from "../../../../../packages/shared/src/catalog/runtime/ratingFlex";
 import {
   PICKER_INVALID_ICON,
   PICKER_INVALID_WIDTH,
@@ -170,8 +165,11 @@ import {
 const BOX_SIZE_TYPES: ReadonlySet<string> = new Set([
   // The avatar circle is its box (a Tag slot chip sizes it 16; `Avatar.tsx` inlines the same box).
   "Avatar",
+  "ProgressCircle",
   // (The status dot centres on the row — its text line, S2 sets no height: ADR-295 후속 B3.)
   "StatusLight",
+  // (Its `isDot` circle fills its box.)
+  "Badge",
   "Tag",
   "Breadcrumbs",
   "Tabs",
@@ -718,9 +716,9 @@ export function catalogStepChromeShapes(
 }
 
 /**
- * ADR-321 Phase 4 — a Rating's five stars at its start value (Decision 10): the S2 star paths in the
- * content box from the start, centred on its height, 4 apart (the DOM's `span.rating-star` flex row —
- * `rule/rating.ts`). A half star (display only) is the filled star clipped to its left half over the
+ * ADR-321 Phase 4 — a Rating's five stars at its start value (Decision 10): the S2 star paths where the
+ * box's flex row puts them (`catalogRatingStarPlaces` — the DOM's `span.rating-star`; by the rule from the
+ * start, centred on its height, 4 apart). A half star (display only) is the filled star clipped to its left half over the
  * outline, as the DOM's `clip-path`.
  */
 export function catalogRatingStarShapes(
@@ -737,17 +735,19 @@ export function catalogRatingStarShapes(
     }),
     input.theme ?? "light",
   ) as string;
-  const padding = catalogBoxModel(input.node).padding;
-  const left = Number(padding?.left ?? 0);
-  const top = Number(padding?.top ?? 0);
-  const inner = input.rect.height - top - Number(padding?.bottom ?? 0);
-  const y = top + (inner - star) / 2;
+  const [top, right, bottom, left] = contentInset(input.node);
+  const places = catalogRatingStarPlaces(catalogRatingSize(props.size), {
+    ...catalogRatingFlexOf(input.node),
+    width: input.rect.width - left - right,
+    height: input.rect.height - top - bottom,
+  });
   return catalogRatingStarFills(catalogRatingStart(props)).flatMap(
     (state, index) => {
+      const place = places[index]!;
       const base = {
         type: "path",
-        x: left + index * (star + RATING_STAR_GAP),
-        y,
+        x: left + place.x,
+        y: top + place.y,
         width: star,
         height: star,
         fill,
@@ -843,7 +843,7 @@ function sideNavIndicatorShapes(
  * draws the same boxes (`toast-variant-icon` · `toast-close-button` — the Toast rule's `rootSelectors`).
  */
 export function catalogToastChromeShapes(
-  input: Pick<CatalogRuleShapeInput, "type" | "node" | "rect" | "theme">,
+  input: CatalogRuleShapeInput,
 ): Shape[] {
   if (input.type !== "Toast") return [];
   const theme = input.theme ?? "light";
@@ -853,7 +853,8 @@ export function catalogToastChromeShapes(
       ? value
       : Number.parseFloat(String(value)) || 0;
   };
-  const fill = resolveToken("{color.white}" as TokenRef, theme) as string;
+  // (The DOM's `color: inherit` — the rule's text color, or the one the author gave the Toast.)
+  const fill = catalogRuleTextColor(input) ?? "transparent";
   const y = input.rect.height / 2;
   const shapes: Shape[] = [];
   const icon = catalogToastIcon(input.node.props);
@@ -873,7 +874,12 @@ export function catalogToastChromeShapes(
   shapes.push({
     type: "icon_font",
     iconName: CATALOG_TOAST_CLOSE_ICON,
-    x: input.rect.width - edge.end - tokenPx("{size.height.M}") / 2,
+    // (From the padding box's end: the converter moves a glyph in by the start border alone.)
+    x:
+      input.rect.width -
+      edge.end -
+      tokenPx("{size.height.M}") / 2 -
+      2 * snapBorderWidth(Number(input.node.visual.borderWidth ?? 0)),
     y,
     fontSize: CATALOG_TOAST_CLOSE_GLYPH_SIZE,
     fill,
@@ -1057,6 +1063,33 @@ export function ensureChartFamily(
   }
 }
 
+/** The scene cut at the Chart's box, as the DOM's `<svg>` cuts it (the box's own shapes are not the scene's). */
+function clippedChartScene(
+  shapes: readonly Shape[],
+  rect: CatalogRuleShapeInput["rect"],
+): Shape[] {
+  const isShell = (shape: Shape) =>
+    ("id" in shape && shape.id === "chart-bg") ||
+    ("target" in shape && shape.target === "chart-bg");
+  const scene = shapes.filter((shape) => !isShell(shape));
+  return [
+    ...shapes.filter(isShell),
+    ...(scene.length
+      ? [
+          {
+            type: "container" as const,
+            x: 0,
+            y: 0,
+            width: rect.width,
+            height: rect.height,
+            clip: true,
+            children: scene,
+          },
+        ]
+      : []),
+  ];
+}
+
 function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
   const { rect, rule, type } = input;
   const otpCode = input.paintProps?.otpCode;
@@ -1075,6 +1108,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     props._containerWidth = rect.width;
     props._containerHeight = rect.height;
   }
+  if (type === "ProgressCircle") props._contentInset = contentInset(input.node);
   if (type === "Chart" && rule.chart) {
     props._chartRule = rule.chart;
     // 칸 안 이름표의 바탕 — 칸 아래 화면 색 (composition root 파생, `chartInkBase.ts`).
@@ -1106,13 +1140,24 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
       undefined,
       loading || chartUnconnected(props, chartRowsOf(props)),
     );
+    // (The scene's four paddings are the record's box — the DOM's inline ones: `resolveChartMetrics`.)
+    const { padding } = catalogBoxModel(input.node);
+    if (padding)
+      props.style = ctx.style = {
+        ...ctx.style,
+        paddingTop: padding.top,
+        paddingRight: padding.right,
+        paddingBottom: padding.bottom,
+        paddingLeft: padding.left,
+      };
   }
   const keys = skiaPrimitiveKeys(type);
   for (const key of keys) {
     if (getSkiaPrimitiveMode(key) !== "replace") continue;
     if (key === input.childPrimitive) return [];
     const replaced = getSkiaPrimitive(key)?.(ctx);
-    if (replaced) return replaced;
+    if (replaced)
+      return type === "Chart" ? clippedChartScene(replaced, rect) : replaced;
   }
   let shellProps = CHILD_PROP_MERGE_TYPES.has(type)
     ? {
@@ -1176,8 +1221,18 @@ function lineHeightOfRecord<T extends { lineHeight?: unknown }>(
     : { ...size, lineHeight: line };
 }
 
+/** A box's border and padding on each side (top · right · bottom · left) — its content box's inset. */
+function contentInset(node: CatalogConsumerNode): number[] {
+  const { borderWidth, padding } = catalogBoxModel(node);
+  const px = (value: unknown) => Number.parseFloat(String(value ?? 0)) || 0;
+  const border = snapBorderWidth(px(borderWidth));
+  return (["top", "right", "bottom", "left"] as const).map(
+    (side) => border + px(padding?.[side]),
+  );
+}
+
 /** The Skia primitives a component type draws with. */
-function skiaPrimitiveKeys(type: string) {
+export function skiaPrimitiveKeys(type: string) {
   const binding = getPrimitiveBinding(type)?.skiaPrimitive;
   return binding ? (Array.isArray(binding) ? binding : [binding]) : [];
 }
@@ -1193,6 +1248,8 @@ function eachText(
 /** Every text of `data` paints an ellipsis at its box and clips there. */
 function ellipsize(data: SkiaNodeData): void {
   eachText(data, (text) => {
+    // (A label that clips in its own element has no ellipsis — a Gantt's axis tick.)
+    if (text.clipBand !== undefined) return;
     text.textOverflow = "ellipsis";
     text.clipText = true;
   });
@@ -1240,8 +1297,18 @@ function applyRuleTypography(
 ): void {
   const { node } = input;
   // (A native `<input>` inherits none of these: the UA sheet resets them.)
+  // (A decoration is not inherited but drawn through its in-flow blocks — an Input is an item of its
+  //  field's box: the line runs under its value and placeholder. `stopsDecoration` cut the rest.)
+  const line = node.inheritedText?.textDecoration;
   const type = catalogTextTypography(
-    input.type === "Input" ? { visual: node.visual } : node,
+    input.type === "Input"
+      ? {
+          visual: node.visual,
+          ...(line !== undefined
+            ? { inheritedText: { textDecoration: line } }
+            : {}),
+        }
+      : node,
   );
   // (Text in a flex box is an item of its own size — the box's `justify-content` places it, and
   //  `text-align` · `text-overflow` move nothing.)
@@ -1261,8 +1328,14 @@ function applyRuleTypography(
     catalogOverflowClips(node.visual.overflow);
   // (A primitive that draws the whole component places its own words — a Chart's labels, a calendar's
   //  days; a table cell's are `alignTableText`'s.)
+  // (An ancestor's `text-align` is inherited, unless the rule states one — the sheet's stops it.)
+  const { rule } = input;
+  const ownAlign =
+    node.visual.textAlign ??
+    rule.variants[String(node.props.variant ?? rule.defaultVariant)]?.textAlign;
   const aligns =
     !flex &&
+    (node.visual.textAlign !== undefined || ownAlign === undefined) &&
     input.type !== "Cell" &&
     input.type !== "Column" &&
     !skiaPrimitiveKeys(input.type).some(
@@ -1274,7 +1347,7 @@ function applyRuleTypography(
     if (type.letterSpacing !== undefined)
       text.letterSpacing ??= type.letterSpacing;
     if (decoration) text.decoration ??= decoration;
-    if (aligns && node.visual.textAlign !== undefined)
+    if (aligns && textAlign !== undefined)
       text.align =
         textAlign === "center"
           ? "center"
@@ -1284,44 +1357,6 @@ function applyRuleTypography(
     Object.assign(text, breaks);
   });
   if (ellipsis) ellipsize(data);
-}
-
-/**
- * `text-overflow: ellipsis` on lines that wrap: a line unit (a word, a Hangul syllable, what ends in a hyphen —
- * `lineUnits`) wider than `width` is alone on its line, cut with an ellipsis (its first letter stays).
- */
-function ellipsizeWords(
-  text: NonNullable<SkiaNodeData["text"]>,
-  width: number,
-): string {
-  // (The text may break inside a word: no line is wider than the item.)
-  if (catalogTextBreaksWords(text)) return text.content;
-  const font = {
-    fontFamily: text.fontFamilies.join(", "),
-    fontSize: text.fontSize,
-    fontWeight: text.fontWeight ?? 400,
-    lineHeight: 0,
-    ...(text.letterSpacing ? { letterSpacing: text.letterSpacing } : {}),
-  };
-  const fits = (word: string) => {
-    const size = catalogTextMeasure(word, font);
-    return (size.exactWidth ?? size.width) <= width + CATALOG_LINE_FIT_SLACK;
-  };
-  const units =
-    text.wordBreak === "keep-all"
-      ? text.content.split(/(\s+)/)
-      : lineUnits(text.content).map(({ start, end }) =>
-          text.content.slice(start, end),
-        );
-  return units
-    .map((unit) => {
-      if (!unit.trim() || fits(unit)) return unit;
-      const letters = [...unit];
-      let end = letters.length - 1;
-      while (end > 1 && !fits(`${letters.slice(0, end).join("")}…`)) end -= 1;
-      return `${letters.slice(0, end).join("")}…`;
-    })
-    .join("");
 }
 
 /**
@@ -1365,7 +1400,7 @@ export function placeFlexWords(
         child.width = words.width;
         child.text.paddingLeft = 0;
         child.text.clipText = true;
-        child.text.content = ellipsizeWords(child.text, words.width);
+        child.text.ellipsisLines = true;
       }
   return data;
 }
@@ -1380,7 +1415,10 @@ export function catalogRuleNodeData(
       input.rule.defaultSize ??
       ""
   ] as Record<string, unknown> | undefined;
-  normalizeMiddleBaselineTextLineHeight(shapes, size ?? {});
+  normalizeMiddleBaselineTextLineHeight(
+    shapes,
+    lineHeightOfRecord(input, size ?? {}),
+  );
   // Table cells and columns follow their Table's S2 `overflowMode` (ADR-257 Phase 3 — the rule's
   // block in the record: truncate = one line cut at the box with an ellipsis, wrap = `normal`); a
   // Badge its own (ADR-257 후속 — S2 default wrap). A leaf the layout kept on one line is one line
@@ -1590,6 +1628,9 @@ export function catalogCalendarGridPaintProps(
     _invalidText: hex(at(cell.color, { isSelected: true, isInvalid: true })),
     _selectedTodayDot: hex(
       at(after.background, { isToday: true, isSelected: true }),
+    ),
+    _disabledTodayDot: hex(
+      at(after.background, { isToday: true, isDisabled: true }),
     ),
     _invalidTodayDot: hex(
       at(after.background, {

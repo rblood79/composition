@@ -56,6 +56,10 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+.react-aria-ColorSwatchPicker.react-aria-ColorSwatchPicker .react-aria-ColorSwatchPickerItem:where([data-disabled]) {
+  opacity: 0.2;
+}
+
 /* ── Tier 2: Composite Delegation ── */
 
 .react-aria-ColorSwatchPicker[data-density="compact"] {

@@ -442,17 +442,9 @@
   caret-color: transparent;
 }
 
-.react-aria-DateInput .react-aria-DateSegment:where([data-invalid]) {
-  color: var(--negative);
-}
-
-.react-aria-DateInput .react-aria-DateSegment:where([data-invalid]:focus) {
-  background: var(--negative);
-  color: var(--color-white);
-}
-
 .react-aria-DateInput .react-aria-DateSegment:where([data-disabled]) {
   color: var(--fg-disabled);
+  opacity: 1;
   cursor: not-allowed;
 }
 

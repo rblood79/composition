@@ -56,7 +56,6 @@
 }
 
 .react-aria-Accordion.react-aria-Accordion:where([data-disabled]) {
-  opacity: 0.38;
   cursor: not-allowed;
   pointer-events: none;
 }

@@ -17,6 +17,7 @@ export interface CatalogDomParts {
   CatalogCarouselAutoplayLabel: typeof import("./carousel.components").CatalogCarouselAutoplayLabel;
   CatalogCarouselIndicators: typeof import("./carousel.components").CatalogCarouselIndicators;
   CatalogCarouselPageButton: typeof import("./carousel.components").CatalogCarouselPageButton;
+  CatalogCalendarError: typeof import("./calendarError.components").CatalogCalendarError;
   CatalogCascaderCount: typeof import("./cascader.components").CatalogCascaderCount;
   CatalogCascaderCrumbText: typeof import("./cascader.components").CatalogCascaderCrumbText;
   CatalogCascaderOwnLabel: typeof import("./cascader.components").CatalogCascaderOwnLabel;

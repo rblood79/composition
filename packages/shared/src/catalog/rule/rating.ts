@@ -46,12 +46,152 @@ export function catalogRatingBox(size: RatingSize) {
  * ADR-321 Phase 5 — the RAC SliderTrack's box (Phase 0 P2): slot = star + gap, the track is slot × 5
  * wide and starts half a slot + half a gap left of the star row, so star i's center sits at the
  * track's i ÷ 5 and a press anywhere on star i rounds to i (RAC `useSlider` track press). The stars
- * stay where the Canvas draws them (the track's left padding undoes its offset).
+ * stay where the Canvas draws them (the track's left padding undoes its offset). `right` is the last
+ * star past the track's end: with it the track's margin box is the star row, so the Rating's
+ * `justify-content` · `align-items` place the stars, not the track. `gap`: the stars' own (a written gap).
  */
-export function catalogRatingTrack(size: RatingSize) {
-  const slot = STAR_SIZE[size] + RATING_STAR_GAP;
-  const left = slot / 2 + RATING_STAR_GAP / 2;
-  return { width: slot * RATING_STAR_COUNT, left };
+export function catalogRatingTrack(size: RatingSize, gap = RATING_STAR_GAP) {
+  const star = STAR_SIZE[size];
+  const slot = star + gap;
+  const left = slot / 2 + gap / 2;
+  return { width: slot * RATING_STAR_COUNT, left, right: star / 2 };
+}
+
+/** `catalogRatingTrack` as the DOM's inline style — `gap` as CSS writes it (px, or a variable). */
+export function catalogRatingTrackStyle(
+  size: RatingSize,
+  gap?: number | string,
+): {
+  width: number | string;
+  marginLeft: number | string;
+  marginRight: number;
+  paddingLeft: number | string;
+} {
+  const px =
+    typeof gap === "string" && /^\d*\.?\d+px$/.test(gap.trim())
+      ? Number.parseFloat(gap)
+      : gap;
+  if (typeof px === "string") {
+    const star = STAR_SIZE[size];
+    const left = `${star / 2}px + ${px}`;
+    return {
+      width: `calc((${star}px + ${px}) * ${RATING_STAR_COUNT})`,
+      marginLeft: `calc(-1 * (${left}))`,
+      marginRight: star / 2,
+      paddingLeft: `calc(${left})`,
+    };
+  }
+  const { width, left, right } = catalogRatingTrack(size, px);
+  return {
+    width,
+    marginLeft: -left,
+    marginRight: right,
+    paddingLeft: left,
+  };
+}
+
+/** What of a Rating's flex box places its stars (its content box, px gaps). */
+export interface CatalogRatingFlex {
+  readonly width: number;
+  readonly height: number;
+  readonly flexDirection?: string;
+  readonly justifyContent?: string;
+  readonly alignItems?: string;
+  readonly rowGap?: number;
+  readonly columnGap?: number;
+  /** Display only: the stars are the box's own items; an input's are one item, the track's row. */
+  readonly isReadOnly: boolean;
+}
+
+const isColumn = (direction: string | undefined) =>
+  direction?.startsWith("column") === true;
+
+/** The star row's (a display-only column's) size — the box's content. */
+export function catalogRatingContent(
+  size: RatingSize,
+  flex: Omit<CatalogRatingFlex, "width" | "height">,
+): { width: number; height: number } {
+  const star = STAR_SIZE[size];
+  const column = flex.isReadOnly && isColumn(flex.flexDirection);
+  const gap = (column ? flex.rowGap : flex.columnGap) ?? RATING_STAR_GAP;
+  const main = star * RATING_STAR_COUNT + gap * (RATING_STAR_COUNT - 1);
+  return column ? { width: star, height: main } : { width: main, height: star };
+}
+
+/** Where a flex line's items start and how far apart they are, `free` px left over. */
+function mainPlace(justify: string | undefined, free: number, count: number) {
+  switch (justify) {
+    case "center":
+      return { start: free / 2, between: 0 };
+    case "end":
+    case "flex-end":
+    case "right":
+      return { start: free, between: 0 };
+    // (Items past the box: the `space-*` fallbacks are the start.)
+    case "space-between":
+      return free > 0 && count > 1
+        ? { start: 0, between: free / (count - 1) }
+        : { start: 0, between: 0 };
+    case "space-around":
+      return free > 0
+        ? { start: free / count / 2, between: free / count }
+        : { start: 0, between: 0 };
+    case "space-evenly":
+      return free > 0
+        ? { start: free / (count + 1), between: free / (count + 1) }
+        : { start: 0, between: 0 };
+    default:
+      return { start: 0, between: 0 };
+  }
+}
+
+function crossPlace(align: string | undefined, free: number): number {
+  if (align === undefined || align === "center") return free / 2;
+  return align === "end" || align === "flex-end" ? free : 0;
+}
+
+/**
+ * Each star's corner in the content box — the Rating's flex row (`ratingBox`, with what the author
+ * wrote): the DOM lays `span.rating-star` out so, the Canvas draws at these.
+ */
+export function catalogRatingStarPlaces(
+  size: RatingSize,
+  flex: CatalogRatingFlex,
+): { x: number; y: number }[] {
+  const star = STAR_SIZE[size];
+  const column = isColumn(flex.flexDirection);
+  const reverse = flex.flexDirection?.endsWith("-reverse") === true;
+  const content = catalogRatingContent(size, flex);
+  const free = column
+    ? flex.height - content.height
+    : flex.width - content.width;
+  const { start, between } = mainPlace(
+    flex.justifyContent,
+    free,
+    flex.isReadOnly ? RATING_STAR_COUNT : 1,
+  );
+  const cross = crossPlace(
+    flex.alignItems,
+    column ? flex.width - content.width : flex.height - content.height,
+  );
+  const mainSize = column ? content.height : content.width;
+  if (!flex.isReadOnly) {
+    // (The track is one item: its row of stars stays a row.)
+    const main = reverse
+      ? (column ? flex.height : flex.width) - start - mainSize
+      : start;
+    const step = star + (flex.columnGap ?? RATING_STAR_GAP);
+    return Array.from({ length: RATING_STAR_COUNT }, (_, index) => ({
+      x: (column ? cross : main) + index * step,
+      y: column ? main : cross,
+    }));
+  }
+  const gap = (column ? flex.rowGap : flex.columnGap) ?? RATING_STAR_GAP;
+  return Array.from({ length: RATING_STAR_COUNT }, (_, index) => {
+    const at = start + index * (star + gap + between);
+    const main = reverse ? (column ? flex.height : flex.width) - at - star : at;
+    return column ? { x: cross, y: main } : { x: main, y: cross };
+  });
 }
 
 export type RatingStarFill = "full" | "half" | "empty";

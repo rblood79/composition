@@ -138,11 +138,14 @@ import {
   catalogAuthoredOpen,
   catalogOverlayOpen,
   catalogOverlayOwner,
+  catalogOverlayTriggerOpen,
 } from "./overlayState";
 import {
   catalogColorControlDerivedProps,
   catalogColorControlParts,
 } from "./colorControlParts";
+import { catalogLocaleWithCalendar } from "./calendarFormat";
+import { catalogTypographyLocale } from "./localeTypography";
 import { catalogSharedColorOf } from "./sharedPicker";
 import { catalogOtpCode, catalogOtpConfig } from "../document/otpInput";
 import {
@@ -166,7 +169,6 @@ import {
 import { catalogValueDependents } from "./valueBindings";
 import { catalogButtonPending } from "../document/buttonPending";
 import { NumberFormatter } from "@internationalized/number";
-import { parseColor } from "react-stately";
 import { isRTL } from "@react-aria/i18n";
 import { catalogNumberFormatOptions } from "../document/numberFormatValue";
 import {
@@ -245,8 +247,10 @@ import {
   catalogCalendarHeading,
   catalogCalendarLocale,
   catalogCalendarMonthCount,
+  catalogCalendarNavDisabled,
   catalogCalendarPickerText,
   catalogCalendarRangeTitle,
+  catalogCalendarValueInvalid,
   catalogCalendarYearFirst,
 } from "./calendarModel";
 import { racFieldHourCycle } from "../document/dateSegments";
@@ -291,6 +295,7 @@ import {
   partChildrenOf,
 } from "./partTree";
 import {
+  catalogColorFieldText,
   snapValueToStep,
   catalogSliderRange,
   catalogLabelNecessityText,
@@ -519,7 +524,12 @@ export function catalogToggleButtonGlyphOwner(
     // (2026-11-14: an `auto` Button's scheme is resolved after its parts are — they take its paint,
     //  S2 content `currentColor`; the DOM `color: inherit` under its `data-static-color`.)
     return catalogButtonGroupOf(parent, get, typeOf) ||
-      (field && typeOf(field) !== "Select" && typeOf(field) !== "Cascader") ||
+      // (A Button its calendar · Disclosure · FilterBar disables: its content in the disabled color.)
+      contextDisabledButton(parent, get, typeOf, undefined) ||
+      (field
+        ? typeOf(field) !== "Select" && typeOf(field) !== "Cascader"
+        : // (An open overlay's trigger shows its hover paint — its words too.)
+          catalogOverlayTriggerOpen(parent, get, typeOf) !== undefined) ||
       parent.props.staticColor === "auto"
       ? parent
       : undefined;
@@ -1471,6 +1481,9 @@ export const FIELD_HINT_OWNERS: ReadonlySet<string> = new Set([
 const ERROR_HINT_OWNERS: ReadonlySet<string> = new Set([
   ...FIELD_HINT_OWNERS,
   "TagGroup",
+  // (S2 Calendar · RangeCalendar: under the grid while the value is invalid — `calendarErrorShown`.)
+  "Calendar",
+  "RangeCalendar",
 ]);
 /**
  * ADR-322 Phase 4 — a valid Cascader whose items repeat a key shows its notice in the Description's
@@ -1784,7 +1797,9 @@ export function catalogHiddenAtRest(
   // (A hint part keeps its field through a layout frame — `catalogPartParent`.)
   const hintField = partParent;
   const hint =
-    hintField && catalogFieldHintShown(type, hintField, typeOf(hintField));
+    type === "FieldError" && hintField && CALENDAR_TYPES.has(typeOf(hintField))
+      ? calendarErrorShown(hintField, get, typeOf)
+      : hintField && catalogFieldHintShown(type, hintField, typeOf(hintField));
   if (hint !== undefined) return !hint;
   const field = catalogSearchFieldOfClear(node, get, typeOf);
   if (field)
@@ -2972,7 +2987,10 @@ function calendarModelInput(
     // (S2 체크리스트 §9.1 — S2 · RAC `selectionAlignment`, the calendar's own.)
     selectionAlignment: calendar.props.selectionAlignment,
     weeksInMonth: calendar.props.weeksInMonth,
-    locale: calendar.props.locale,
+    // (Unset: its nearest host's — RAC's `I18nProvider` around it, a frame's `locale`.)
+    locale:
+      calendar.props.locale ||
+      catalogTypographyLocale(calendar, get, typeOf, undefined),
     calendarSystem: calendar.props.calendarSystem,
     firstDayOfWeek: own.firstDayOfWeek,
     minValue: own.minValue,
@@ -2980,6 +2998,12 @@ function calendarModelInput(
     value,
     range,
     isInvalid: own.isInvalid,
+    isDisabled: catalogInheritedFlag(
+      picker ?? calendar,
+      "isDisabled",
+      get,
+      typeOf,
+    ),
     // (S2 체크리스트 부록 D.3 — the unavailable dates; a picker's calendar the picker's, as RAC.)
     ...(catalogUnavailableDateTest(own)
       ? { isDateUnavailable: catalogUnavailableDateTest(own) }
@@ -2993,6 +3017,21 @@ function calendarModelInput(
           defaultFocusedValue: calendar.props.defaultFocusedValue,
         }),
   };
+}
+/**
+ * Whether a calendar's error text shows (S2 `Calendar.tsx` — while RAC finds its value invalid). A picker
+ * shows its own instead of its calendar's.
+ */
+function calendarErrorShown(
+  calendar: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): boolean {
+  return (
+    !!String(calendar.props.errorMessage ?? "") &&
+    !calendarPicker(calendar, get, typeOf) &&
+    catalogCalendarValueInvalid(calendarModelInput(calendar, get, typeOf))
+  );
 }
 /**
  * The picker a calendar opens from: `DatePicker > Popover > Dialog > Calendar` (S2 1.8.2
@@ -3434,13 +3473,14 @@ function fieldSubpartProps(
   if (source.props.hideTimeZone === true) out._hideTimeZone = true;
   const ownLocale = prop("locale");
   const resolvedLocale =
-    typeof ownLocale === "string" && ownLocale ? ownLocale : locale;
-  const system = prop("calendarSystem");
+    typeof ownLocale === "string" && ownLocale
+      ? ownLocale
+      : catalogTypographyLocale(owner, get, typeOf, locale);
   if (resolvedLocale)
-    out._locale =
-      typeof system === "string" && system
-        ? `${resolvedLocale}-u-ca-${system}`
-        : resolvedLocale;
+    out._locale = catalogLocaleWithCalendar(
+      resolvedLocale,
+      prop("calendarSystem"),
+    );
   return out;
 }
 
@@ -3619,6 +3659,7 @@ function derivedPropsBeforeSkeleton(
     // (A disabled FileUpload's DropZone and FileTrigger Button — ADR-201 D2 `isDisabled`, 2026-11-23.)
     (FILE_UPLOAD_INPUT_TYPES.has(typeOf(node)) &&
       catalogFileUploadOf(node, get, typeOf)?.props.isDisabled === true) ||
+    contextDisabledButton(node, get, typeOf, locale) ||
     catalogItemKeyDisabled(node, get, typeOf) ||
     // (ADR-326 Phase 4: a Cascader row whose key repeats — the DOM Menu's `disabledKeys`.)
     catalogCascaderItemDuplicate(node, get, typeOf);
@@ -3785,8 +3826,15 @@ function derivedPropsBeforeSkeleton(
           isQuiet: picker.props.isQuiet === true,
         }
       : {};
+  // (A trigger Button's open overlay — S2 `Button` `isHovered || overlayTriggerState.isOpen`: the
+  //  rule's `isExpanded` branch, the DOM's `aria-expanded`.)
+  const triggerOpen =
+    typeOf(node) === "Button"
+      ? catalogOverlayTriggerOpen(node, get, typeOf)
+      : undefined;
   const buttoned = {
     ...stuck,
+    ...(triggerOpen !== undefined ? { _overlayOpen: triggerOpen } : {}),
     ...(fieldButton ? { fieldButton } : {}),
     // (A disabled field disables its own buttons — RAC's field context; S2 paints them with the
     //  disabled color, `NumberField` stepButton · Picker · ComboBox button. The Canvas paint reads
@@ -5041,6 +5089,13 @@ function ownDerivedPropsBase(
   const valueField = catalogFieldOfInput(node, get, typeOf);
   if (valueField) {
     const fieldType = typeOf(valueField);
+    // (RAC's `useLocale` — the nearest `I18nProvider`, a frame's `locale`.)
+    const fieldLocale = catalogTypographyLocale(
+      valueField,
+      get,
+      typeOf,
+      locale,
+    );
     if (fieldType === "OtpInput")
       return {
         _otpCode: catalogOtpCode(valueField.props.value, valueField.props),
@@ -5053,17 +5108,13 @@ function ownDerivedPropsBase(
     // (ADR-326 Phase 4: a Cascader's search opens empty — `catalogCascaderSearchField`.)
     if (catalogCascaderSearchField(valueField, get, typeOf)) text = "";
     if (fieldType === "NumberField")
-      text = catalogNumberFieldText(valueField, locale);
-    if (fieldType === "ColorField") {
-      text = catalogSharedColorOf(valueField, get, typeOf) ?? text;
-      if (text) {
-        try {
-          text = parseColor(text).toString("hex");
-        } catch {
-          text = "";
-        }
-      }
-    }
+      text = catalogNumberFieldText(valueField, fieldLocale);
+    if (fieldType === "ColorField")
+      text = catalogColorFieldText(
+        valueField.props,
+        catalogSharedColorOf(valueField, get, typeOf) ?? text,
+        fieldLocale ?? globalThis.navigator?.language ?? "en-US",
+      );
     if (fieldType === "ComboBox") {
       const selected = catalogComboBoxSelectedOption(valueField, get, typeOf);
       text = String(
@@ -5072,6 +5123,10 @@ function ownDerivedPropsBase(
           (selected ? catalogPickerOptionText(selected, get) : ""),
       );
     }
+    // (HTML strips the newlines from an `<input>`'s value and placeholder; a `<textarea>` keeps them.)
+    const oneLine = (written: string) =>
+      fieldType === "TextArea" ? written : written.replace(/[\r\n]+/g, "");
+    text = oneLine(text);
     if (valueField.props.type === "password")
       text = "•".repeat([...text].length);
     // These editable field parts expose the owner's raw value, including the empty state.
@@ -5084,9 +5139,17 @@ function ownDerivedPropsBase(
     //  rendered again when that turns.)
     if (fieldType === "SearchField" && catalogTextEntryHugs(valueField))
       editableValue._fieldHugs = true;
-    return text
-      ? { ...editableValue, placeholder: text, _inputHasValue: true }
-      : { ...editableValue, _inputHasValue: false };
+    if (text)
+      return { ...editableValue, placeholder: text, _inputHasValue: true };
+    const written = node.props.placeholder;
+    const shown = typeof written === "string" ? oneLine(written) : written;
+    return {
+      ...editableValue,
+      ...(typeof shown === "string" && shown !== written
+        ? { placeholder: shown }
+        : {}),
+      _inputHasValue: false,
+    };
   }
   // ADR-256 Phase 5h: an expanded item's chevron glyph turns (`Tree.css` `[data-expanded]
   // .react-aria-Button[slot=chevron] svg { rotate: 90deg }`) — the Canvas draws the turned glyph
@@ -5608,7 +5671,8 @@ export function catalogDerivedPropsDependents(
     ...catalogFieldLabelPartsDependents(owner, get, typeOf),
     ...(OVERLAY_OPEN_OWNERS.has(typeOf(owner))
       ? partChildrenOf(owner, get, typeOf).filter(
-          (child) => typeOf(child) === "ActionButton",
+          (child) =>
+            typeOf(child) === "ActionButton" || typeOf(child) === "Button",
         )
       : []),
     ...(typeOf(owner) === "SheetOverlay"
@@ -5624,6 +5688,10 @@ export function catalogDerivedPropsDependents(
         )
       : []),
     ...derivedDependents(owner, get, typeOf),
+    // (The Buttons its `isDisabled` reaches — `contextDisabledButton`.)
+    ...(["FilterBar", "Accordion", "Disclosure"].includes(typeOf(owner))
+      ? contextButtons(owner, get, typeOf)
+      : []),
     // (ADR-318: a Group's Panels · Handles take its axis; a Panel's size moves its sibling Panels'
     //  shares. G1 live 2026-11-26: without it the Canvas kept the other Panel's 50 after a
     //  `defaultSize` 30 and the Handle's row thickness after `orientation` vertical. The unit root
@@ -6911,6 +6979,9 @@ function calendarModelParts(
           !!catalogCalendarPickerOfValue(child, get, typeOf))
       )
         out.push(child);
+      // (Its previous · next Buttons and their glyphs — disabled with it or at a bound.)
+      if (catalogCalendarNavButton(child, get, typeOf))
+        out.push(child, ...childrenOf(child, get));
       visit(child);
     }
   };
@@ -6933,6 +7004,98 @@ export function catalogCalendarNavButton(
     node.bindingId === "button" &&
     (node.props.slot === "previous" || node.props.slot === "next") &&
     !!catalogCalendarOf(node, get, typeOf)
+  );
+}
+
+/** The types that give their own `ButtonContext` (RAC): an outer FilterBar's does not reach past them. */
+const BUTTON_CONTEXT_HOSTS: ReadonlySet<string> = new Set([
+  ...FIELD_BUTTON_OWNERS,
+  "Dialog",
+]);
+
+/** The FilterBar whose `ButtonContext` a Button · ActionButton reads. */
+function filterBarOfButton(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode | undefined {
+  // (`slot={null}` — a ContextualHelp's button — reads no context.)
+  if (catalogContextualHelpOfTrigger(node, get, typeOf)) return undefined;
+  for (let parent = get(node.parentId); parent; parent = get(parent.parentId)) {
+    const type = typeOf(parent);
+    if (type === "FilterBar") return parent;
+    if (BUTTON_CONTEXT_HOSTS.has(type)) return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * A Button RAC disables through its owner's context: a calendar's previous · next
+ * (`useCalendarBase`), a disabled Disclosure's trigger — its own state or its Accordion's
+ * (`Disclosure.mjs`) — and a disabled FilterBar's Buttons (`components/FilterBar.tsx`).
+ */
+function contextDisabledButton(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+  locale: string | undefined,
+): boolean {
+  const type = typeOf(node);
+  if (type !== "Button" && type !== "ActionButton") return false;
+  if (calendarNavDisabled(node, get, typeOf, locale)) return true;
+  const disclosure = catalogDisclosureOfTrigger(node, get, typeOf);
+  if (disclosure) {
+    const group = catalogAccordionOf(disclosure, get, typeOf);
+    return (
+      catalogInheritedFlag(disclosure, "isDisabled", get, typeOf) ||
+      group?.props.isDisabled === true
+    );
+  }
+  // (An ActionButton's own `isDisabled={false}` beats the context — its element passes it.)
+  return (
+    (type === "Button" || node.props.isDisabled !== false) &&
+    filterBarOfButton(node, get, typeOf)?.props.isDisabled === true
+  );
+}
+
+/** The Buttons below `owner` its disabled context can reach (`contextDisabledButton`). */
+function contextButtons(
+  owner: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode[] {
+  const out: CatalogConsumerNode[] = [];
+  const visit = (record: CatalogConsumerNode) => {
+    for (const child of childrenOf(record, get)) {
+      const type = typeOf(child);
+      // (Its words · glyphs too — whose they are follows the state: `catalogToggleButtonGlyphOwner`.)
+      if (type === "Button" || type === "ActionButton")
+        out.push(child, ...partChildrenOf(child, get, typeOf));
+      visit(child);
+    }
+  };
+  visit(owner);
+  return out;
+}
+
+/** Whether RAC disables a calendar's previous · next Button (`catalogCalendarNavDisabled`). */
+function calendarNavDisabled(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+  locale: string | undefined,
+): boolean {
+  const slot = node.props.slot;
+  if (node.bindingId !== "button" || (slot !== "previous" && slot !== "next"))
+    return false;
+  const calendar = catalogCalendarOf(node, get, typeOf);
+  return (
+    !!calendar &&
+    catalogCalendarNavDisabled(
+      calendarModelInput(calendar, get, typeOf),
+      slot,
+      locale,
+    )
   );
 }
 

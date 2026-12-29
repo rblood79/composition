@@ -201,11 +201,16 @@ describe("ADR-248 4e item insert ('+')", () => {
         type === "ResizablePanelGroup"
           ? ["ResizableHandle", itemTypes[0]]
           : [itemTypes[0]];
-      expect(childTypes(workspace, hostType)).toEqual([...before, ...added]);
+      // (S2 AvatarGroup: its label — the origin's — stays after the avatars.)
+      const after =
+        type === "AvatarGroup"
+          ? [...before.slice(0, -1), ...added, before.at(-1)]
+          : [...before, ...added];
+      expect(childTypes(workspace, hostType)).toEqual(after);
       workspace.undo();
       expect(childTypes(workspace, hostType)).toEqual(before);
       workspace.redo();
-      expect(childTypes(workspace, hostType)).toEqual([...before, ...added]);
+      expect(childTypes(workspace, hostType)).toEqual(after);
       workspace.execute(
         catalogSlotCommands.restore(
           catalogSlotTarget(graph, target)!,

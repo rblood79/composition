@@ -94,6 +94,8 @@ export interface CatalogCalendarModelInput {
    * test (`catalogUnavailableDateTest`): RAC's `data-unavailable` cells, never selected.
    */
   readonly isDateUnavailable?: (date: CalendarDate) => boolean;
+  /** The calendar's `isDisabled` (a picker's: the picker's): no day is selectable or shown selected. */
+  readonly isDisabled?: boolean;
   /** The calendar's authored `isInvalid` (a picker's: the picker's). */
   readonly isInvalid?: unknown;
 }
@@ -114,7 +116,10 @@ export interface CatalogCalendarGridModel {
     number,
     CatalogCalendarCellSelection,
   ])[];
-  /** ADR-309 — the cells RAC disables (outside Min · Max — `data-disabled`): `[row, column]`. */
+  /**
+   * ADR-309 — the cells RAC disables (outside Min · Max, or every one of a disabled calendar —
+   * `data-disabled`): `[row, column]`.
+   */
   readonly disabled?: readonly (readonly [number, number])[];
   /** S2 `isDateUnavailable` — the cells RAC marks unavailable (`data-unavailable`): `[row, column]`. */
   readonly unavailable?: readonly (readonly [number, number])[];
@@ -142,6 +147,7 @@ interface CalendarContext {
   min?: CalendarDate;
   max?: CalendarDate;
   unavailable?: (date: CalendarDate) => boolean;
+  isDisabled: boolean;
   /** RAC `isValueInvalid` — the value's cells show selected · invalid, unavailable or not. */
   valueInvalid: boolean;
 }
@@ -339,6 +345,7 @@ function context(
     ...(input.isDateUnavailable
       ? { unavailable: input.isDateUnavailable }
       : {}),
+    isDisabled: input.isDisabled === true,
     // RAC `useCalendarState` · `useRangeCalendarState` `isValueInvalid`: the authored flag, or a
     // value day (a range's start · end) unavailable or past Min · Max.
     valueInvalid:
@@ -354,14 +361,43 @@ function context(
 
 /**
  * ADR-309 — how RAC marks a shown cell's day (`useCalendarCell`): selected when the value holds it
- * and the cell is neither disabled (outside Min · Max) nor unavailable (`useCalendarState`
+ * and the cell is neither disabled (the calendar, or outside Min · Max) nor unavailable (`useCalendarState`
  * `isSelected`); a range's start · end · days between.
  */
 function cellDisabled(ctx: CalendarContext, date: CalendarDate): boolean {
+  return ctx.isDisabled || outsideBounds(ctx, date);
+}
+
+function outsideBounds(ctx: CalendarContext, date: CalendarDate): boolean {
   return !!(
     (ctx.min && date.compare(ctx.min) < 0) ||
     (ctx.max && date.compare(ctx.max) > 0)
   );
+}
+
+/** RAC's `isValueInvalid` of a calendar (what S2 shows its error text on): authored, or its value's. */
+export function catalogCalendarValueInvalid(
+  input: CatalogCalendarModelInput,
+): boolean {
+  return context(input, undefined, undefined).valueInvalid;
+}
+
+/**
+ * Whether RAC disables the calendar's previous · next Button (`useCalendarBase`): the calendar is
+ * disabled, or the day past that edge of the visible range is outside Min · Max (or past the end of the
+ * calendar system).
+ */
+export function catalogCalendarNavDisabled(
+  input: CatalogCalendarModelInput,
+  slot: "previous" | "next",
+  fallbackLocale?: string,
+  now?: Date,
+): boolean {
+  if (input.isDisabled) return true;
+  const ctx = context(input, fallbackLocale, now);
+  const edge = slot === "previous" ? ctx.start : ctx.end;
+  const past = edge.add({ days: slot === "previous" ? -1 : 1 });
+  return isSameDay(past, edge) || outsideBounds(ctx, past);
 }
 
 function cellSelection(

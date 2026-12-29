@@ -13,6 +13,7 @@ import {
 import { createRoundRectPath, rrectFromRadii } from "./nodeRendererClip";
 import {
   cssDashPattern,
+  cssOpenDashPattern,
   renderSidedStroke,
   roundRectPerimeter,
 } from "./nodeRendererShapes";
@@ -107,6 +108,23 @@ function renderSolidBorder(
       ? (br as [number, number, number, number])
       : [br as number, br as number, br as number, br as number];
     const outer = resolveCssCornerRadii(radii, node.width, node.height);
+    if (strokeStyle === "dashed" && outer.every((radius) => radius === 0)) {
+      const { width: w, height: h } = node;
+      const sides = [
+        [w, 0, inset, w, inset],
+        [h, w - inset, 0, w - inset, h],
+        [w, 0, h - inset, w, h - inset],
+        [h, inset, 0, inset, h],
+      ] as const;
+      for (const [length, x1, y1, x2, y2] of sides) {
+        const effect = ck.PathEffect.MakeDash(cssOpenDashPattern(sw, length));
+        paint.setPathEffect(effect);
+        canvas.drawLine(x1, y1, x2, y2, paint);
+        paint.setPathEffect(null);
+        effect.delete();
+      }
+      return;
+    }
     const center: [number, number, number, number] = [
       Math.max(0, outer[0] - inset),
       Math.max(0, outer[1] - inset),

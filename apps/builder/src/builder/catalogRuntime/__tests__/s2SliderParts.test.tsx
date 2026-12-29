@@ -230,6 +230,28 @@ describe("S2 Slider parts — the track row, the bar, S2 colors", () => {
   });
 
   it.each([
+    ["S", 16],
+    ["L", 20],
+    ["XL", 22],
+  ])(
+    "value text %s: its rule's box at the Slider's size — the line fits it, in both consumers",
+    async (size, height) => {
+      for (const type of ["Slider", "RangeSlider"]) {
+        const { root, shownOutput, html } = await open(type, { size });
+        expect(shownOutput.props.size).toBe(size);
+        expect(root.getGeometry([shownOutput.id]).get(shownOutput.id)!.height)
+          // (M's 18 at every size before — an XL line hung 2.6 px low on the Canvas)
+          .toBe(height);
+        expect(
+          element(html)
+            .querySelector(".react-aria-SliderOutput")!
+            .getAttribute("data-size"),
+        ).toBe(size);
+      }
+    },
+  );
+
+  it.each([
     ["M", 16],
     ["XL", 24],
   ])(

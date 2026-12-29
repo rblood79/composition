@@ -1106,9 +1106,10 @@ export function catalogDateSegmentPaddingX(): number {
 /**
  * Paint of a DateInput's empty RAC date segments (the DateInput rule's
  * `.react-aria-DateSegment[data-placeholder]` state — the editable segments; literals keep the
- * field color): the CSS color as written, its opacity and font style.
+ * field color): the CSS color as written, its opacity and font style. A disabled field's segments
+ * take the `[data-disabled]` state over it — the sheet's order, one list for both consumers.
  */
-export function catalogDateSegmentPlaceholderPaint(): {
+export function catalogDateSegmentPlaceholderPaint(isDisabled = false): {
   color?: string;
   opacity?: number;
   fontStyle?: string;
@@ -1125,16 +1126,24 @@ export function catalogDateSegmentPlaceholderPaint(): {
         }
       | undefined
   )?.delegation;
-  const state = delegation?.find(
+  const states = delegation?.find(
     (entry) => entry.childSelector === ".react-aria-DateSegment",
-  )?.states?.["[data-placeholder]"];
-  const opacity = Number(state?.opacity);
+  )?.states;
+  const state: Record<string, string> = Object.fromEntries(
+    Object.entries(states ?? {}).flatMap(([selector, styles]) =>
+      selector === "[data-placeholder]" ||
+      (isDisabled && selector === "[data-disabled]")
+        ? Object.entries(styles)
+        : [],
+    ),
+  );
+  const opacity = Number(state.opacity);
   return {
-    ...(typeof state?.color === "string" ? { color: state.color } : {}),
-    ...(state?.opacity !== undefined && Number.isFinite(opacity)
+    ...(typeof state.color === "string" ? { color: state.color } : {}),
+    ...(state.opacity !== undefined && Number.isFinite(opacity)
       ? { opacity }
       : {}),
-    ...(typeof state?.["font-style"] === "string"
+    ...(typeof state["font-style"] === "string"
       ? { fontStyle: state["font-style"] }
       : {}),
   };
@@ -1474,6 +1483,24 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
   const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
+  // (The panel cuts what passes it — S2 `Disclosure.tsx` `overflow: 'clip'`, the sheet's block on RAC's
+  //  panel; `SUBPART_TOKENS` reads the content box inside it.)
+  const panelOverflow = (
+    rule.structure?.composition as
+      | {
+          rootSelectors?: Record<string, { styles?: Record<string, string> }>;
+        }
+      | undefined
+  )?.rootSelectors?.["& .react-aria-DisclosurePanel"]?.styles?.overflow;
+  const panel: CompiledPartRule[] = panelOverflow
+    ? [
+        {
+          childType: "DisclosurePanel",
+          layout: {},
+          visual: { overflow: panelOverflow },
+        },
+      ]
+    : [];
   const trigger = (
     rule.structure?.composition as
       | {
@@ -1485,7 +1512,7 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
         }
       | undefined
   )?.staticSelectors?.[".react-aria-Button[slot='trigger']"];
-  if (!trigger) return [];
+  if (!trigger) return panel;
   const button = (activeComponentRulesTable() as Record<string, ComponentRule>)
     .Button;
   const buttonSize = button?.defaultSize
@@ -1509,7 +1536,7 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
     buttonFont && buttonLine ? buttonLine / buttonFont : undefined;
   const titleWeight = Number(trigger["font-weight"]);
   const neutral = "{color.neutral}";
-  return sizeNames(rule).flatMap((size): CompiledPartRule[] => {
+  const bySize = sizeNames(rule).flatMap((size): CompiledPartRule[] => {
     const selectors = (
       rule.structure?.composition as {
         sizeSelectors?: Record<string, Record<string, Record<string, string>>>;
@@ -1623,6 +1650,7 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
         ]
       : [];
   });
+  return [...panel, ...bySize];
 }
 
 /**

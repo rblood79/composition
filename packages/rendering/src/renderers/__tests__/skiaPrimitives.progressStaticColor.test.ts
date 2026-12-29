@@ -41,13 +41,16 @@ describe("value_fill_arc staticColor (§2-F)", () => {
   it.each([
     ["white", "#ffffff"],
     ["black", "#000000"],
-  ])("%s → track strokeAlpha 0.17 / indicator 0.94 (S2)", (staticColor, hex) => {
-    const [track, indicator] = arcs({ staticColor });
-    expect(track.stroke).toBe(hex);
-    expect(track.strokeAlpha).toBe(0.17);
-    expect(indicator.stroke).toBe(hex);
-    expect(indicator.strokeAlpha).toBe(0.94);
-  });
+  ])(
+    "%s → track strokeAlpha 0.17 / indicator 0.94 (S2)",
+    (staticColor, hex) => {
+      const [track, indicator] = arcs({ staticColor });
+      expect(track.stroke).toBe(hex);
+      expect(track.strokeAlpha).toBe(0.17);
+      expect(indicator.stroke).toBe(hex);
+      expect(indicator.strokeAlpha).toBe(0.94);
+    },
+  );
 
   it("indeterminate 의 호도 0.94", () => {
     const [, indicator] = arcs({ staticColor: "white", isIndeterminate: true });

@@ -167,15 +167,7 @@ describe("a composite origin's accepted key written on its instance", () => {
       }
     }
     expect(writes).toBeGreaterThan(300);
-    // (2026-11-29 — the ones it found (a badge after its owner's `isEmphasized` · `staticColor`, a
-    //  SelectBox's check box after its group's `isDisabled`, a Table's column projection, a list's
-    //  selection check box label, a ProgressBar's label after `staticColor` `auto` → white) are
-    //  fixed: `valueWriteFreshRoot.test.ts`. One is left, reported: a SegmentedControl turned
-    //  vertical keeps its items' row width — the records and the engine inputs are a fresh root's,
-    //  the layout's incremental result is not (item 56 wide, a fresh root's 32).)
-    expect(differ.map((line) => line.split(" — ")[0])).toEqual([
-      'component-segmentedcontrol.orientation="vertical"',
-    ]);
+    expect(differ).toEqual([]);
   }, 1800000);
 
   // (Stop 판독 2026-11-29 — the records queued under one queued record resolve together, whole:

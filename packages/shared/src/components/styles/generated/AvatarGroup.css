@@ -13,7 +13,7 @@
     font-family: var(--font-sans);
 
   /* Default size */
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup {
@@ -21,56 +21,56 @@
 }
 
 .react-aria-AvatarGroup[data-size="16"] {
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="20"] {
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="24"] {
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="28"] {
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="32"] {
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="36"] {
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="40"] {
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="XS"] {
   font-size: var(--catalog-token-text-2xs);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="S"] {
   font-size: var(--catalog-token-text-xs);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="M"] {
   font-size: var(--catalog-token-text-sm);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="L"] {
   font-size: var(--catalog-token-text-base);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-AvatarGroup[data-size="XL"] {
   font-size: var(--catalog-token-text-lg);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 

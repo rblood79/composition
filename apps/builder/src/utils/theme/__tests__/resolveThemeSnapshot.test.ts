@@ -83,7 +83,9 @@ it("공통 기본 서체·사용자 sans·복원을 Canvas와 DOM 변수에 같�
     expect(varOf(baseOverride, "--font-sans")).toBe("Inter, Pretendard");
     installThemeMaps(baseOverride);
     expect(catalogTextTypography({ visual: {} }).fontFamily).toBe("Inter");
-    expect(varOf(sansOverride, "--font-sans")).toBe("Pretendard, monospace");
+    expect(varOf(sansOverride, "--font-sans")).toBe(
+      "source-code-pro, Pretendard, monospace",
+    );
     installThemeMaps(sansOverride);
     expect(catalogTextTypography({ visual: {} }).fontFamily).toBe("monospace");
     installThemeMaps(defaultSnapshot);

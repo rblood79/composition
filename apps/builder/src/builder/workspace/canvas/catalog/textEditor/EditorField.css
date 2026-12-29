@@ -1,7 +1,8 @@
 @layer builder-system {
   /* ADR-299 — the inline text editor (ProseMirror inside the field, `EditorField.tsx`). */
   .catalog-text-editor-input {
-    word-wrap: break-word;
+    /* (The field's own — `skiaTextCss`: the words break where the Canvas breaks them.) */
+    overflow-wrap: inherit;
   }
 
   /* The selected range while the focus is in the Typography section (the browser drops a blurred

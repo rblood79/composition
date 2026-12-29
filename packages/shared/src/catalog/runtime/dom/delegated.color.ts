@@ -8,7 +8,11 @@ import {
 } from "@composition/rendering";
 import { createElement, type ElementType, type ReactElement } from "react";
 import { ColorField as AriaColorField } from "react-aria-components/ColorField";
-import { parseColor } from "react-aria-components/ColorPicker";
+import { parseColor, type Color } from "react-aria-components/ColorPicker";
+import {
+  catalogColorFieldChannel,
+  catalogColorFieldValue,
+} from "../../document/colorValue";
 import { catalogRacColor } from "../colorControlParts";
 import { catalogPickerInitialColor } from "../sharedPicker";
 import {
@@ -64,19 +68,21 @@ export const DELEGATED_COLOR: Record<string, DelegatedDomBinding> = {
   colorfield: nodeTreeField(
     AriaColorField,
     "ColorField",
-    (props) => ({
+    (props, input) => {
       // (A running Preview's `value` — a rule's write, the user's edit — over the authored one.)
-      defaultValue: opt(props.value ?? props.defaultValue),
-      channel: props.channel,
-      colorSpace: props.colorSpace,
-      isWheelDisabled: bool(props.isWheelDisabled),
-    }),
+      const value = props.value ?? props.defaultValue;
+      return {
+        defaultValue: opt(value),
+        ...catalogColorFieldChannel(
+          props,
+          (input && sharedPickerColor(input)) ?? value,
+        ),
+        isWheelDisabled: bool(props.isWheelDisabled),
+      };
+    },
     undefined,
     "start",
-    (next) =>
-      next && typeof (next as { toString?: unknown }).toString === "function"
-        ? (next as { toString(format: string): string }).toString("hex")
-        : "",
+    (next, props) => (next ? catalogColorFieldValue(props, next as Color) : ""),
   ),
   colorpicker: {
     render: (input) =>

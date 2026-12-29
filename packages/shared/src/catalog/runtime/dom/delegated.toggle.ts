@@ -44,6 +44,7 @@ import {
   catalogToggleGroupItems,
   catalogToggleGroupOf,
 } from "../presence";
+import { catalogAuthoredVisual } from "../libraryVisual";
 import { racSlotProps } from "../racSlot";
 import { RacSlotScope } from "../racSlotScope";
 import {
@@ -155,11 +156,16 @@ function toggleButton(
           },
         );
       const owner = catalogDomPartParent(input.root, input.node);
+      // (The sheet colors the button itself, which would cut the color the author gave the toggle.)
+      const color = owner
+        ? catalogAuthoredVisual(input.root, owner).color
+        : undefined;
       return createElement(component, {
         ...marker(input),
         "data-emphasized": owner?.props.isEmphasized === true || undefined,
         ...toggleHoverHandlers(input),
-        style: input.style,
+        style:
+          typeof color === "string" ? { color, ...input.style } : input.style,
         className,
         children: content,
       });

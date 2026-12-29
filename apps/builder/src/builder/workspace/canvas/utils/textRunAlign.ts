@@ -49,7 +49,19 @@ export function alignTextRuns<T extends TextRunRange>(
       ) {
         out[j] = owner[i]!;
         i++;
-      } else out[j] = owner[Math.max(0, Math.min(i, source.length) - 1)] ?? -1;
+      } else {
+        // (A break before or after a token chip is not in it: the chip is one placeholder, the break would go
+        //  with its text.)
+        const before = owner[Math.max(0, Math.min(i, source.length) - 1)] ?? -1;
+        const range = ranges[before] as
+          { chip?: unknown; inset?: unknown } | undefined;
+        out[j] =
+          range &&
+          (range.chip || range.inset) &&
+          (i === 0 || owner[i] !== before)
+            ? -1
+            : before;
+      }
       continue;
     }
     // Folded white space: skip source characters until this one.

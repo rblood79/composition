@@ -56,8 +56,17 @@ export const CATALOG_EMPTY_DROP_SPOT_STYLE: Readonly<Record<string, string>> = {
 export function catalogElementlessType(
   type: string | null | undefined,
 ): boolean {
+  return (
+    !!type && (DOM_ELEMENTLESS_TYPES.has(type) || catalogRuleElementless(type))
+  );
+}
+
+/** The types whose rule root is `display: contents` (a row's `*Content` part is not one — the Canvas
+ *  draws the row's own marks through it). */
+export function catalogRuleElementless(
+  type: string | null | undefined,
+): boolean {
   if (!type) return false;
-  if (DOM_ELEMENTLESS_TYPES.has(type)) return true;
   const rule = (
     activeComponentRulesTable() as Readonly<
       Record<

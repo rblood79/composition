@@ -11,6 +11,7 @@
  *   top-level box its `sizes` describe sub-parts and do not reach the root.
  */
 import {
+  calendarCellHeight,
   cssVarToTokenRef,
   isValidTokenRef,
   resolveBorderWidthPx,
@@ -37,6 +38,9 @@ export const CATALOG_CANVAS_BOX_KEYS = [
   // A root that grows into its parent's free space (TabPanel — S2 `flexGrow: 1`; ADR-345 2e-2 moved it from
   // the Canvas box rule table into the rule).
   "flexGrow",
+  // A root's own place across its parent (FieldLabel `flex-start`, ResizableHandle · Separator `stretch`).
+  "alignSelf",
+  "justifySelf",
   "flexDirection",
   "flexWrap",
   "alignItems",
@@ -322,7 +326,10 @@ export function catalogCalendarGridSize(
   const header = catalogCalendarCellSize(columns)!;
   return {
     width: (cell + 4) * columns,
-    height: header + (rows - emptyRows) * (cell + 4) + emptyRows * 4,
+    height:
+      header +
+      (rows - emptyRows) * (calendarCellHeight(cell) + 4) +
+      emptyRows * 4,
     cell,
   };
 }

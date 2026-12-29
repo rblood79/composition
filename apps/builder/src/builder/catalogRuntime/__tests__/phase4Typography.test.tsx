@@ -64,7 +64,7 @@ async function scene() {
   const document: CatalogDocument = {
     format: "composition-catalog",
     schemaVersion: 1,
-    libraryContractVersion: 119,
+    libraryContractVersion: 120,
     revision: 0,
     projectId,
     rootId: projectId,
@@ -135,7 +135,8 @@ describe("ADR-248 Phase 4a-3c typography", () => {
     expect(inherited.fontFamilies).toEqual(["Inter", "Pretendard"]);
     expect(inherited.letterSpacing).toBe(1);
     expect(domOf(inheritsId)).toMatchObject({
-      fontFamily: "Inter",
+      // (The list the Canvas draws with — the default family after the chosen one.)
+      fontFamily: "Inter, Pretendard",
       letterSpacing: "1px",
       textTransform: "uppercase",
     });
@@ -146,7 +147,7 @@ describe("ADR-248 Phase 4a-3c typography", () => {
     expect(own.align).toBe("center");
     expect(own.content).toBe("WORLD");
     expect(domOf(ownsId)).toMatchObject({
-      fontFamily: "Menlo",
+      fontFamily: "Menlo, Pretendard",
       textAlign: "center",
       textTransform: "uppercase",
     });

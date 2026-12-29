@@ -284,7 +284,7 @@ describe("useLayoutValues — ADR-108 P3 variant-aware Panel fallback", () => {
     expect(result.current?.flexDirection).toBe("column");
   });
 
-  it("TagGroup.labelPosition=side variant 는 Direction 을 row로 표시", async () => {
+  it("TagGroup.labelPosition=side variant 는 다른 필드와 같은 grid (2026-12-30)", async () => {
     await setTestElements([
       makeElement("el-taggroup-side", "TagGroup", {
         size: "M",
@@ -294,8 +294,7 @@ describe("useLayoutValues — ADR-108 P3 variant-aware Panel fallback", () => {
     ]);
 
     const { result } = hookOf(fixture, useLayoutValues, "el-taggroup-side");
-    expect(result.current?.display).toBe("flex");
-    expect(result.current?.flexDirection).toBe("row");
-    expect(result.current?.alignItems).toBe("flex-start");
+    expect(result.current?.display).toBe("grid");
+    expect(result.current?.alignItems).toBe("start");
   });
 });

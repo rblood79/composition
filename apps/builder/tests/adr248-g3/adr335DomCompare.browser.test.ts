@@ -45,6 +45,7 @@ import {
 } from "../../../../packages/shared/src/catalog/commands/rowDisplay";
 import { catalogPaletteDefinitionId } from "@/builder/catalogRuntime/paletteInsert";
 import { catalogTimelineDateText } from "../../../../packages/shared/src/catalog/runtime/timelineDate";
+import { RATING_STAR_GAP } from "../../../../packages/shared/src/catalog/rule/rating";
 import type { NewId } from "../../../../packages/shared/src/catalog/commands/materialize";
 import type {
   CatalogDocument,
@@ -1251,6 +1252,15 @@ function ratingExpected(before: string): string {
   template.innerHTML = before;
   for (const star of template.content.querySelectorAll(".rating-star"))
     star.setAttribute("aria-hidden", "true");
+  // (2026-12-30: the track's margin box is the star row — half a star past its end, `catalogRatingTrack`.)
+  for (const track of template.content.querySelectorAll<HTMLElement>(
+    ".rating-track",
+  )) {
+    const { paddingLeft } = track.style;
+    track.style.paddingLeft = "";
+    track.style.marginRight = `${Number.parseFloat(paddingLeft) - RATING_STAR_GAP}px`;
+    track.style.paddingLeft = paddingLeft;
+  }
   return template.innerHTML;
 }
 /**
@@ -1428,6 +1438,36 @@ beforeAll(async () => {
   code = await buildCodeCatalogLibrary();
 });
 
+/** Every element under `root`, and under the templates RAC keeps its hidden collections in. */
+function normalizeWithin(root: DocumentFragment): void {
+  for (const element of root.querySelectorAll("*")) {
+    if (element.localName === "template")
+      normalizeWithin((element as HTMLTemplateElement).content);
+    element.removeAttribute("data-rac");
+    // (2026-12-30: a control's own words start at the start edge — S2 Button `text-align: start`.)
+    if (
+      element.matches(".react-aria-Text, .react-aria-SelectValue") &&
+      (element as HTMLElement).style.textAlign === "start"
+    ) {
+      (element as HTMLElement).style.textAlign = "";
+      if (!element.getAttribute("style")) element.removeAttribute("style");
+    }
+    // (The declarations of an inline style the browser serialized do not overlap: their order is no meaning.)
+    const style = (element as HTMLElement).style;
+    if (style?.length) {
+      const declarations = [...style]
+        .map((name) => `${name}: ${style.getPropertyValue(name)}`)
+        .sort();
+      element.setAttribute("style", declarations.join("; "));
+    }
+    const attributes = [...element.attributes]
+      .map((attribute) => [attribute.name, attribute.value] as const)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const [name] of attributes) element.removeAttribute(name);
+    for (const [name, value] of attributes) element.setAttribute(name, value);
+  }
+}
+
 /**
  * The structural move's allowed difference (`useRenderProps`'s `data-rac=""`) taken out, and every
  * element's attributes in name order (attribute order carries no DOM meaning — the props spread
@@ -1437,14 +1477,7 @@ function normalize(html: string): string {
   const template = document.createElement("template");
   template.innerHTML = html;
   template.innerHTML = withRacIdsInOrder(html);
-  for (const element of template.content.querySelectorAll("*")) {
-    element.removeAttribute("data-rac");
-    const attributes = [...element.attributes]
-      .map((attribute) => [attribute.name, attribute.value] as const)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    for (const [name] of attributes) element.removeAttribute(name);
-    for (const [name, value] of attributes) element.setAttribute(name, value);
-  }
+  normalizeWithin(template.content);
   return template.innerHTML;
 }
 

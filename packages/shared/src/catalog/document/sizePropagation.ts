@@ -35,6 +35,14 @@ const WRAPPED_FIELD_PARTS = [
   "Text",
 ] as const;
 
+const SLIDER_PARTS = [
+  "SliderTrack",
+  "SliderFieldInput",
+  "Label",
+  "SliderOutput",
+  "ContextualHelp",
+] as const;
+
 export const CATALOG_SIZE_PROPAGATION: Readonly<
   Record<string, readonly string[]>
 > = {
@@ -66,8 +74,10 @@ export const CATALOG_SIZE_PROPAGATION: Readonly<
   // ADR-256 Phase 3: the Switch's hint parts (its text takes the Switch sheet's size font —
   //   `manualBoxRules` Switch).
   Switch: ["Description", "FieldError"],
-  Slider: ["SliderTrack", "SliderFieldInput", "Label", "ContextualHelp"],
-  RangeSlider: ["SliderTrack", "SliderFieldInput", "Label", "ContextualHelp"],
+  // (The value text too — its box and line are its own rule's at the size (`VALUE_LABEL_SIZES`): at M's
+  //  18 px box an XL line hung out of it, 2.6 px low on the Canvas.)
+  Slider: SLIDER_PARTS,
+  RangeSlider: SLIDER_PARTS,
   // TagGroup → TagList (the chip wrapper) → Tag: the chips take the group size. (ADR-256 Phase 5d:
   //   its hint parts — the reference's `Text[description]` · `Text[errorMessage]`.)
   TagGroup: ["TagList", ...FIELD_PARTS],

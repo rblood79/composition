@@ -191,6 +191,94 @@ function spaceForChannel(
   return "hsl"; // hue · saturation from rgb
 }
 
+/** A ColorField value as a Color (`null` = empty, or a string RAC refuses). */
+export function catalogColorFieldColor(value: unknown): Color | null {
+  return typeof value === "string" && value !== "" ? tryParse(value) : null;
+}
+
+/**
+ * The channel · color space a ColorField edits (RAC `useColorChannelFieldState`), `undefined` = the
+ * whole color as hex (no channel — RAC reads no `colorSpace` then). RAC throws when the color it
+ * holds lacks the channel (`Unsupported color channel`) — its empty color is rgb black and it
+ * converts only when `colorSpace` is given — so the space is always given: the authored one, else
+ * the shown value's own, and it follows a channel it lacks (`spaceForChannel`). The Canvas and the
+ * DOM read this one.
+ */
+export function catalogColorFieldChannel(
+  props: Readonly<Record<string, unknown>>,
+  value: unknown,
+): { channel: ColorChannel; colorSpace: ColorSpace } | undefined {
+  return fieldChannel(props, catalogColorFieldColor(value));
+}
+
+function fieldChannel(
+  props: Readonly<Record<string, unknown>>,
+  color: Color | null,
+): { channel: ColorChannel; colorSpace: ColorSpace } | undefined {
+  const channel = props.channel as ColorChannel;
+  if (!CATALOG_COLOR_CHANNELS.includes(channel)) return undefined;
+  return {
+    channel,
+    colorSpace: spaceForChannel(channel, fieldSpace(props, color)),
+  };
+}
+
+/** The authored space, else the color's own (an empty RAC field holds rgb black). */
+function fieldSpace(
+  props: Readonly<Record<string, unknown>>,
+  color: Color | null,
+): ColorSpace {
+  return isColorSpace(props.colorSpace)
+    ? props.colorSpace
+    : (color?.getColorSpace() ?? "rgb");
+}
+
+/**
+ * A ColorField's changed color as the document holds it: hex — or, editing a channel hex cannot keep
+ * (an alpha, the hue · saturation of an achromatic color), the channel's own space with alpha.
+ */
+export function catalogColorFieldValue(
+  props: Readonly<Record<string, unknown>>,
+  color: Color,
+): string {
+  const at = fieldChannel(props, color);
+  return !at ||
+    (at.colorSpace === "rgb" && color.getChannelValue("alpha") === 1)
+    ? color.toString("hex")
+    : color.toFormat(at.colorSpace).toString(`${at.colorSpace}a`);
+}
+
+/** A ColorField value as a condition compares it: hex, whatever space it is held in. */
+export function catalogColorFieldHex(value: string): string {
+  return catalogColorFieldColor(value)?.toString("hex") ?? value;
+}
+
+/** ColorField's part of `normalizeColorControlPatch`: its value (`value`) may be empty and moves no space. */
+function normalizeColorFieldPatch(
+  props: Readonly<Record<string, unknown>>,
+  patch: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...patch };
+  const next = { ...props, ...patch };
+  const color = catalogColorFieldColor(next.value);
+  const at = fieldChannel(next, color);
+  if (!at) return out;
+  if (
+    !("channel" in patch) &&
+    isColorSpace(patch.colorSpace) &&
+    !catalogColorSpaceHasChannel(patch.colorSpace, at.channel)
+  )
+    out.channel = CATALOG_COLOR_SPACE_CHANNELS[patch.colorSpace][0];
+  // (An unset space follows the value — written when the channel needs another: the exported code
+  //  gives RAC the stored props as they are.)
+  else if (
+    ["channel", "colorSpace", "value"].some((key) => key in patch) &&
+    at.colorSpace !== fieldSpace(next, color)
+  )
+    out.colorSpace = at.colorSpace;
+  return out;
+}
+
 /**
  * ADR-258 Decision 8 — widen a props patch so the color space, the channels and the default value
  * stay a combination RAC accepts, in one write:
@@ -201,6 +289,7 @@ function spaceForChannel(
  *   the rule above.
  * - `defaultValue` alone moves the effective space (no `colorSpace`) → the previous effective space
  *   is written to `colorSpace` (the view stays).
+ * - ColorField: a picked channel moves the space, a picked space moves a channel it lacks.
  * Returns the patch unchanged for any other type or a patch touching none of these keys.
  * `undefined` in the patch clears a key.
  */
@@ -209,6 +298,7 @@ export function normalizeColorControlPatch(
   props: Readonly<Record<string, unknown>>,
   patch: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
+  if (type === "ColorField") return normalizeColorFieldPatch(props, patch);
   if (type !== "ColorArea" && type !== "ColorSlider") return { ...patch };
   const t = type as CatalogColorControlType;
   const keys = [

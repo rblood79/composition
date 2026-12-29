@@ -205,7 +205,7 @@ describe("skiaPrimitive 'datefield_trigger' — DatePicker trigger field parity"
     expect(shapes).toEqual(legacy);
   });
 
-  it("_hasChildren=true — 투명 컨테이너(빈 배열)", () => {
+  it("_hasChildren=true — null (작성한 상자는 base shell 이 그린다)", () => {
     const props = { size: "M", _hasChildren: true } as Record<string, unknown>;
     const shapes = draw!({
       props,
@@ -213,6 +213,6 @@ describe("skiaPrimitive 'datefield_trigger' — DatePicker trigger field parity"
       visual: undefined,
       style: undefined,
     });
-    expect(shapes).toEqual([]);
+    expect(shapes).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getSkiaPrimitive, getSkiaPrimitiveMode } from "./catalogPaintFixture";
 import type { FixtureVisual as ComponentVisualRule } from "./fixtureVisual";
 import type { Shape, SizeSpec } from "../../types";
+import { calendarCellHeight } from "../utils/calendarCell";
 
 /**
  * ADR-912 (A/2D) CalendarGrid value — `calendar_month_grid` escape 회귀 게이트.
@@ -269,5 +270,48 @@ describe("ADR-344 — 선택 칸의 면 · 글자 · 오늘 표시는 한 쌍이
     expect(filledCircle(bad).fill).toBe("#444444");
     expect(fillOfDay(bad, "3")).toBe("#555555");
     expect(todayDot(bad).fill).toBe("#666666");
+  });
+});
+
+describe("칸이 글자 줄보다 좁은 달력", () => {
+  const model = {
+    weekdays: ["S", "M", "T", "W", "T", "F", "S"],
+    rows: [
+      ["1", "2", "3", "4", "5", "6", "7"],
+      ["8", "9", "10", "11", "12", "13", "14"],
+    ],
+    selected: [[0, 1, "selected"]],
+  };
+  const run = (width: number) =>
+    draw({
+      props: { _calendarGrid: JSON.stringify(model), _containerWidth: width },
+      size: { iconSize: 26, fontSize: 14, height: 0 } as never,
+      visual,
+      paint: {} as never,
+      style: {},
+    } as never)!;
+  const dayY = (shapes: Shape[], day: string) =>
+    (
+      shapes.find(
+        (shape) => shape.type === "text" && shape.text === day,
+      ) as unknown as { y: number }
+    ).y;
+
+  it("날짜 줄은 글자 줄 높이보다 붙지 않고, 배치와 같은 간격으로 선다", () => {
+    const line = calendarCellHeight(0);
+    expect(line).toBeGreaterThan(110 / 7 - 4);
+    const narrow = run(110);
+    expect(dayY(narrow, "8") - dayY(narrow, "1")).toBeCloseTo(line + 4);
+    // (넓으면 칸은 정사각형 그대로다.)
+    const wide = run(238);
+    expect(dayY(wide, "8") - dayY(wide, "1")).toBeCloseTo(34);
+  });
+
+  it("좁은 칸의 선택 면은 칸 폭 × 줄 높이의 알약이다", () => {
+    const pill = run(110).find((shape) => shape.type === "roundRect") as
+      { width: number; height: number } | undefined;
+    expect(pill!.width).toBeCloseTo(110 / 7 - 4);
+    expect(pill!.height).toBe(calendarCellHeight(0));
+    expect(circles(run(238)).length).toBe(1);
   });
 });

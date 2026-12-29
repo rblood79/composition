@@ -189,6 +189,35 @@ describe("a box at a fractional place — the page's device px grid", () => {
     expect(isNodePictureWarmable(moved, "a")).toBe(false);
   });
 
+  it("a line on one side of a fractional box (a Table's column line) stands on whole device px", () => {
+    setBorderSnapRatio(RATIO);
+    const at = pixelsOf(
+      streamOf([
+        {
+          id: "column",
+          rect: { x: 4, y: 4, width: 20.33, height: 10 },
+          patch: {
+            box: {
+              fillColor: Float32Array.of(0, 0, 0, 0),
+              borderRadius: 0,
+              strokeColor: Float32Array.of(1, 0, 0, 1),
+              strokeWidth: 1,
+              strokeWidths: [0, 1, 0, 0],
+              strokeStyle: "solid",
+            },
+          },
+        },
+      ]),
+    );
+    // Its right edge 24.33 → 48.66 device px → 49: the 1 css px line is device columns 47 · 48, whole.
+    expect([46, 47, 48, 49].map((x) => at(x, 16))).toEqual([
+      WHITE,
+      RED,
+      RED,
+      WHITE,
+    ]);
+  });
+
   it("no ratio to snap to: the box as it lay (a realm that never sets one)", () => {
     const at = pixelsOf(
       streamOf([{ id: "a", rect: { x: 4, y: 7.25, width: 10, height: 10 } }]),

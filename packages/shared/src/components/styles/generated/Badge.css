@@ -805,24 +805,42 @@
 
   .react-aria-Badge[data-badge][data-dot] {
     padding: 0;
+    border-radius: var(--catalog-token-radius-full);
+  }
+
+  .react-aria-Badge[data-badge][data-dot][data-size="XS"] {
+    width: 8px;
+    height: 8px;
+    min-width: 8px;
+    min-height: 8px;
   }
 
   .react-aria-Badge[data-badge][data-dot][data-size="S"] {
     width: 8px;
     height: 8px;
     min-width: 8px;
+    min-height: 8px;
   }
 
   .react-aria-Badge[data-badge][data-dot][data-size="M"] {
     width: 10px;
     height: 10px;
     min-width: 10px;
+    min-height: 10px;
   }
 
   .react-aria-Badge[data-badge][data-dot][data-size="L"] {
     width: 12px;
     height: 12px;
     min-width: 12px;
+    min-height: 12px;
+  }
+
+  .react-aria-Badge[data-badge][data-dot][data-size="XL"] {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    min-height: 14px;
   }
 
   .react-aria-Badge[data-badge][data-pulsing] {

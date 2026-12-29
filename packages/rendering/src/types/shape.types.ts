@@ -206,6 +206,9 @@ export interface TextShape {
   /** 오버플로우 처리 */
   overflow?: "visible" | "ellipsis" | "clip";
 
+  /** `overflow: "clip"` 이 자르는 자리 — 글자 띠 (`x` · `maxWidth`) 밖으로 이만큼 (그 글자 요소의 padding, px). */
+  clipInset?: number;
+
   /** 줄 수 제한 (multiline 텍스트) */
   maxLines?: number;
 

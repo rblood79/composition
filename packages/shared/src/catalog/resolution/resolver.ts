@@ -11,11 +11,8 @@ import { catalogRowRecordId } from "./recordIdentity";
 import { catalogDropShadowedSize, catalogHasSplitSizePx } from "./splitSize";
 
 import { GANTT_TASK_TEMPLATE } from "../document/ganttOrigins";
-import {
-  CAROUSEL_INDICATOR_TEMPLATE,
-  CAROUSEL_ROOT_TEMPLATE,
-  carouselControlOfTemplate,
-} from "../document/carouselOrigins";
+import { CAROUSEL_INDICATOR_TEMPLATE } from "../document/carouselOrigins";
+import { catalogOriginKeepsChild } from "../document/originKeptChildren";
 import {
   EVENT_DAY_LIST_DEFINITION,
   EVENT_EDITOR_DEFINITION,
@@ -3116,6 +3113,33 @@ export function resolveCatalogNode(
       // remove resets this local layer; the inherited value remains visible.
     }
   };
+  /**
+   * An authored `gap` is the shorthand over the rule's own `row-gap` · `column-gap` (a rule whose two differ
+   * states them as layout longhands): the ones the author did not write go. `authored` is what was written on
+   * the layout, `layers` everything that writes the visual.
+   */
+  const dropRuleGaps = (
+    visual: Readonly<Record<string, unknown>>,
+    layout: Record<string, string>,
+    authored: Readonly<Record<string, string>>,
+    layers: readonly ({ readonly visual?: object } | null | undefined)[],
+  ): void => {
+    if (visual.gap === undefined || visual.gap === null) return;
+    if (layout.rowGap === undefined && layout.columnGap === undefined) return;
+    const written = layers.some((layer) => {
+      const gap = (layer?.visual as Record<string, unknown> | undefined)
+        ?.gap as { kind?: string } | string | number | null | undefined;
+      if (gap === undefined || gap === null) return false;
+      const kind = typeof gap === "object" ? gap.kind : undefined;
+      return kind !== "remove" && kind !== "mask";
+    });
+    if (!written) return;
+    for (const key of ["rowGap", "columnGap"])
+      if (layout[key] !== undefined && authored[key] === undefined) {
+        delete layout[key];
+        noteTokenRef(layout, key, undefined);
+      }
+  };
   const noteLineWrite = (
     target: object,
     key: "fontSize" | "lineHeight",
@@ -4932,6 +4956,7 @@ export function resolveCatalogNode(
       applyLayoutWrites(layout, layer.layout);
       applyLayoutWrites(ownLayout, layer.layout);
     }
+    dropRuleGaps(visual, layout, ownLayout, [node, ...layers]);
     // (A composite instance collapses into its origin's root: `ownLayout` takes the hide there.)
     if (unshown) ownLayout.display = "none";
     const switchedOn = catalogVisibilityAt(node, breakpoint) === true;
@@ -6409,6 +6434,16 @@ export function resolveCatalogNode(
     if (patch?.visual) applyWrites(visual, patch.visual);
     for (const layer of patchLayers)
       if (layer.visual) applyWrites(visual, layer.visual);
+    dropRuleGaps(visual, layout, templateAuthored, [
+      template,
+      ...libraryLayers,
+      ...templateLayers,
+      originOverride,
+      libraryPatch,
+      root,
+      patch,
+      ...patchLayers,
+    ]);
     // (A mixed-unit width · height · minimum, in the visual writes' order above — `splitSize.ts`.)
     if (catalogHasSplitSizePx(sizing, "visual"))
       catalogDropShadowedSize(
@@ -6816,15 +6851,12 @@ export function resolveCatalogNode(
               part.definitionId === EVENT_DAY_LIST_DEFINITION,
           )
         : [];
-    // A filled Carousel Parts slot owns the track and ordinary controls,
-    // while the origin still owns its optional playback and paging controls.
-    const carouselControls =
-      change?.kind === "fillSlot" &&
-      catalogPartSource(library, templateId) === CAROUSEL_ROOT_TEMPLATE
+    // The slot children the origin keeps when an instance fills the slot (a Carousel's playback ·
+    // paging controls, an AvatarGroup's label).
+    const keptChildren =
+      change?.kind === "fillSlot"
         ? children.filter((part) =>
-            carouselControlOfTemplate(
-              catalogPartSource(library, part.sourceId),
-            ),
+            catalogOriginKeepsChild(library, templateId, part.sourceId),
           )
         : undefined;
     let ownedRowItems = 0;
@@ -7063,7 +7095,7 @@ export function resolveCatalogNode(
       )
         children.push(surface);
     }
-    if (carouselControls) children.push(...carouselControls);
+    if (keptChildren) children.push(...keptChildren);
     for (const rule of stateVisual(template.definitionId, nodeState))
       applyWrites(visual, rule);
     if (nodeState && template.stateRules?.[nodeState])

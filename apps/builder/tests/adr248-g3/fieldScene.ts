@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Surface } from "canvaskit-wasm";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
+import { spectrumFontFacesFor } from "@composition/rendering";
 import { createThemesCollection, getActiveTheme } from "@composition/shared";
 import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
@@ -40,6 +41,46 @@ export const set = <T>(value: T) => ({ kind: "set" as const, value });
 /** Set by `installFieldScene`. */
 export let library: CatalogLibrary;
 
+/**
+ * The S2 code font (`monospace` · Code · Kbd) on both surfaces, as the product loads it
+ * (`injectBuiltinFontStyle` · `loadSpectrumFontsToSkia`) — or on neither: it comes from the network, and a
+ * face on one side alone is a difference of the test's own. Without it both draw the default family.
+ */
+async function loadCodeFont(): Promise<void> {
+  const bytes = async (url: string) => {
+    const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) throw new Error(`${response.status} ${url}`);
+    return response.arrayBuffer();
+  };
+  try {
+    const faces = await Promise.all(
+      [400, 700]
+        .flatMap((weight) => spectrumFontFacesFor("monospace", weight))
+        .map(async (face) => ({
+          face,
+          canvas: await bytes(face.url),
+          dom: await new FontFace(face.family, await bytes(face.browserUrl), {
+            weight: face.weight,
+            style: face.style,
+          }).load(),
+        })),
+    );
+    for (const { face, canvas, dom } of faces) {
+      document.fonts.add(dom);
+      skiaFontManager.loadFontFromBuffer(
+        face.family,
+        canvas,
+        face.keyWeight,
+        face.style,
+        { persist: false },
+      );
+    }
+    skiaFontManager.warmFontMgr();
+  } catch (error) {
+    console.warn("field scene: no code font, both surfaces go without", error);
+  }
+}
+
 /** The fonts, sheets, theme, engine and library the field tests lay out and paint with (`beforeAll`). */
 export async function installFieldScene(): Promise<void> {
   const face = document.createElement("style");
@@ -61,6 +102,7 @@ export async function installFieldScene(): Promise<void> {
   await initEngineWasm();
   await initCanvasKit();
   await loadBuiltinFontsToSkia();
+  await loadCodeFont();
   library = await buildCodeCatalogLibrary();
 }
 

@@ -261,6 +261,10 @@ describe("CatalogTextEditor — 글자 상자 배치", () => {
       // A shadow spread, not an outline: Chrome snaps outline-width before the transform.
       expect(style.outline).toBe("none");
       expect(style.boxShadow).toContain("0 0 0 1px");
+      // A word longer than the box stays whole, as the Canvas draws it (2026-12-30: a textarea ·
+      // a contenteditable breaks one by default — a Badge's words split as the edit began).
+      expect(style.overflowWrap).toBe("normal");
+      expect(style.wordBreak).toBe("normal");
       // The glyph variants Skia draws with (`DEFAULT_FONT_FEATURES` — Pretendard cv11 is the
       // single-storey a) and the Preview's body sets: without them the edit showed another "a".
       expect(field()!.getAttribute("style")).toContain(

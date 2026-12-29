@@ -62,6 +62,12 @@ export const CHILD_PROP_MERGE_TYPES: ReadonlySet<string> = new Set([
   "Tree",
 ]);
 
+/** Rule-drawn text elements that are blocks of their own (no flex centring) in the DOM. */
+const BLOCK_TEXT_TYPES: ReadonlySet<string> = new Set([
+  "MeterValue",
+  "ProgressBarValue",
+]);
+
 const PAINT_STYLE_KEYS: Readonly<Record<string, string>> = {
   fill: "backgroundColor",
   backgroundColor: "backgroundColor",
@@ -71,6 +77,8 @@ const PAINT_STYLE_KEYS: Readonly<Record<string, string>> = {
 const GEOMETRY_STYLE_KEYS: Readonly<Record<string, string>> = {
   radius: "borderRadius",
   borderWidth: "borderWidth",
+  // (DropZone's rule is dashed — an authored `solid` wins over it, as the inline style does.)
+  borderStyle: "borderStyle",
   fontSize: "fontSize",
   fontWeight: "fontWeight",
   // Top-aligned text uses this inset in buildCatalogShapes (including a prefix Input's zero).
@@ -316,7 +324,9 @@ export function catalogRulePaint(
     style.backgroundColor = node.derivedProps._swatchColor;
   // A box whose text starts at its top (a TextArea's Input — `textAreaPartRules`): the shape
   // builder's `verticalAlign: "top"` puts it at the top padding, as the `<textarea>` does.
-  if (node.layout.verticalAlign === "top") style.verticalAlign = "top";
+  // So does a progress value: a block `span`, its line at the top of the cell the grid stretches.
+  if (node.layout.verticalAlign === "top" || BLOCK_TEXT_TYPES.has(type))
+    style.verticalAlign = "top";
   // A side padding the document wrote (a field rule's room for its glyph or button on an Input —
   // the DOM's inline `padding-left` / `padding-right`) places the text: both resolved sides go
   // out together, since the shape builder reads a lone side as both. So does a side the record

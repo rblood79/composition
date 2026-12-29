@@ -1367,8 +1367,22 @@ fn place_auto_col_flow(
 /// 트랙 총합이 컨테이너보다 작을 때(전부 고정 트랙)만 free space 가 생긴다 — fr/auto 트랙은
 /// 컨테이너를 채우므로 free≈0 → 오프셋 없음. `(start_offset, extra_gap)` 반환: start_offset 은
 /// 트랙셋 전체 이동, extra_gap 은 트랙 사이 추가 간격(space-*). flex `align_content_offsets` 대칭.
-fn track_distribution(mode: &str, free: f32, n: usize) -> (f32, f32) {
-    if free <= 0.5 || n == 0 {
+///
+/// 확정 축에서 트랙이 넘치면 (free < 0) `center` · `end` 는 그대로 음수로 옮긴다 — CSS 의 기본은
+/// unsafe 정렬이라 양쪽 (또는 시작 쪽) 으로 넘친다 (폭 60 안 144 트랙 center → −42). `space-*` 의
+/// 넘침 폴백은 safe 라 시작에 붙는다.
+fn track_distribution(mode: &str, free: f32, n: usize, definite: bool) -> (f32, f32) {
+    if n == 0 {
+        return (0.0, 0.0);
+    }
+    if free < -0.5 && definite {
+        return match mode.trim() {
+            "center" => (free / 2.0, 0.0),
+            "end" | "flex-end" => (free, 0.0),
+            _ => (0.0, 0.0),
+        };
+    }
+    if free <= 0.5 {
         return (0.0, 0.0);
     }
     match mode.trim() {
@@ -1525,15 +1539,17 @@ pub fn grid_layout(
 
     // ── E12: 컨테이너 트랙 정렬 (justify-content / align-content) ──
     // 트랙 총합 < 컨테이너(고정 트랙)일 때만 free space → 오프셋/추가 gap. fr/auto 는 free≈0.
-    // available 이 음수(indefinite)면 free 음수 → 분배 없음(auto 축은 정렬 대상 아님).
+    // available 이 음수(indefinite)면 분배 없음(auto 축은 정렬 대상 아님).
     let n_cols = tracks_x.len();
     let n_rows = tracks_y.len();
     let total_x: f32 =
         tracks_x.iter().sum::<f32>() + col_gap * n_cols.saturating_sub(1) as f32;
     let total_y: f32 =
         tracks_y.iter().sum::<f32>() + row_gap * n_rows.saturating_sub(1) as f32;
-    let (off_x, extra_col_gap) = track_distribution(justify_content, available_w - total_x, n_cols);
-    let (off_y, extra_row_gap) = track_distribution(align_content, available_h - total_y, n_rows);
+    let (off_x, extra_col_gap) =
+        track_distribution(justify_content, available_w - total_x, n_cols, available_w >= 0.0);
+    let (off_y, extra_row_gap) =
+        track_distribution(align_content, available_h - total_y, n_rows, available_h >= 0.0);
 
     let bounds = bounds_for_cells(
         &items,

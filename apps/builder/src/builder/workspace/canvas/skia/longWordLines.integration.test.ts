@@ -310,8 +310,14 @@ function drawn(
   width: number,
   extra: Record<string, unknown> = {},
   times = 1,
-): { lines: DrawnLine[]; rects: number[][]; chips: number } {
+): {
+  lines: DrawnLine[];
+  rects: number[][];
+  chips: number;
+  clips: number[][];
+} {
   const node = textNode(content, width, extra);
+  let clips: number[][] = [];
   let lines: DrawnLine[] = [];
   let rects: number[][] = [];
   let chips = 0;
@@ -319,6 +325,7 @@ function drawn(
     lines = [];
     rects = [];
     chips = 0;
+    clips = [];
     const recorder = new ck.PictureRecorder();
     const canvas = recorder.beginRecording(ck.LTRBRect(-1e4, -1e4, 1e4, 1e6));
     const seen = new Proxy(canvas, {
@@ -335,6 +342,8 @@ function drawn(
         if (key === "drawRect")
           return (rect: ArrayLike<number>) => rects.push([...Array.from(rect)]);
         if (key === "drawRRect") return () => (chips += 1);
+        if (key === "clipRect")
+          return (rect: ArrayLike<number>) => clips.push([...Array.from(rect)]);
         const value = (target as unknown as Record<PropertyKey, unknown>)[key];
         return typeof value === "function" ? value.bind(target) : value;
       },
@@ -343,7 +352,7 @@ function drawn(
     recorder.finishRecordingAsPicture().delete();
     recorder.delete();
   }
-  return { lines, rects, chips };
+  return { lines, rects, chips, clips };
 }
 const near = (value: number) => expect.closeTo(value, 0) as number;
 
@@ -537,6 +546,148 @@ describe("a line wider than its box starts at its start edge, the others stay al
   });
 });
 
+describe("word-break: break-all — letters break like ideographs, marks stay with theirs", () => {
+  const all = { wordBreak: "break-all" };
+  const min = (text: string, extra: Record<string, unknown>) =>
+    catalogTextMeasure(text, {
+      fontSize: SIZE,
+      fontWeight: 400,
+      lineHeight: LINE / SIZE,
+      fontFamily: "Pretendard",
+      ...extra,
+    } as Parameters<typeof catalogTextMeasure>[1]).minWidth!;
+  const one = (text: string) => painted(text, 1000)[0]!;
+
+  it("the measure counts the lines drawn, none past the box, at every width", () => {
+    const text =
+      "Works with laptops, tablets and devices. 한글 문장도 (2026) 같이 나눕니다.";
+    for (let width = 30; width < 330; width += 3) {
+      const lines = painted(text, width, all);
+      expect(
+        lines.every((line) => line <= width + 1),
+        `box ${width}`,
+      ).toBe(true);
+      expect(measured(text, width, all), `box ${width}`).toBe(lines.length);
+    }
+  });
+
+  it("a mark never starts a line: the letter before it goes down too", () => {
+    const width = one("devices") + 0.5;
+    expect(painted("devices.", width, all)).toEqual([
+      near(one("device")),
+      near(one("s.")),
+    ]);
+    // (its words, in runs, the same)
+    const runs = [{ start: 0, end: 3, fontWeight: 400 }];
+    expect(painted("devices.", width, { ...all, runs })).toHaveLength(2);
+  });
+
+  it("a centred line leaves out the space it breaks at", () => {
+    const text = "ab cd";
+    const { lines } = drawn(text, one("ab ") + 1, { ...all, align: "center" });
+    expect(lines[0]!.left).toBeCloseTo((one("ab ") + 1 - one("ab")) / 2, 0);
+  });
+
+  it("min-content: a letter with its mark · any character under `anywhere` · a word under `break-word`", () => {
+    expect(min("Cancel", all)).toBeCloseTo(one("C"), 0);
+    expect(min("is.", all)).toBeCloseTo(one("s."), 0);
+    expect(min("is.", { overflowWrap: "anywhere" })).toBeCloseTo(one("s"), 0);
+    expect(min("Cancel", { wordBreak: "break-word" })).toBeCloseTo(one("C"), 0);
+    expect(min("Cancel it", { overflowWrap: "break-word" })).toBeCloseTo(
+      one("Cancel"),
+      0,
+    );
+  });
+});
+
+describe("a line cut short with an ellipsis", () => {
+  const cut = {
+    whiteSpace: "nowrap",
+    textOverflow: "ellipsis",
+    clipText: true,
+  };
+
+  // (CSS: a line too long for its box starts at its start edge; what is left of it was centred.)
+  it.each(["center", "right"])(
+    "%s: starts at its box's start, drawn again too",
+    (align) => {
+      for (const width of [60, 80, 101, 126])
+        for (const times of [1, 2])
+          expect(
+            drawn(LONG, width, { ...cut, align, paddingLeft: 10 }, times)
+              .lines[0]!.left,
+            `box ${width}`,
+          ).toBeCloseTo(10, 2);
+      // (Not even its first letter fits: that letter, from the start.)
+      expect(drawn("Width", 12, { ...cut, align }).lines[0]!.left).toBeCloseTo(
+        0,
+        2,
+      );
+    },
+  );
+
+  it("a line that fits keeps its place", () => {
+    const short = drawn("ab", 400).lines[0]!.right;
+    expect(
+      drawn("ab", 100, { ...cut, align: "center" }).lines[0]!.left,
+    ).toBeCloseTo((100 - short) / 2, 0);
+  });
+
+  it("lines that wrap: each one too long ends in an ellipsis at its box, from its start; the rest stay centred", () => {
+    const text = `ab ${WORD} ${WORD}s cd`;
+    for (const times of [1, 2]) {
+      const { lines } = drawn(
+        text,
+        100,
+        { align: "center", ellipsisLines: true },
+        times,
+      );
+      expect(lines).toHaveLength(4);
+      const short = drawn("ab", 400).lines[0]!.right;
+      expect(lines[0]!.left).toBeCloseTo((100 - short) / 2, 0);
+      for (const line of lines.slice(1, 3)) {
+        expect(line.left).toBeCloseTo(0, 2);
+        expect(line.right).toBeLessThanOrEqual(100);
+        expect(line.right).toBeGreaterThan(80);
+      }
+      expect(lines.map((line) => line.baseline)).toEqual(
+        drawn(text, 100).lines.map((line) => line.baseline),
+      );
+    }
+    // one long word alone
+    const [alone, ...rest] = drawn(WORD, 100, {
+      align: "center",
+      ellipsisLines: true,
+    }).lines;
+    expect(rest).toEqual([]);
+    expect(alone!.left).toBeCloseTo(0, 2);
+    expect(alone!.right).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("where a text is cut", () => {
+  it("at its box's padding edge, inside the borders", () => {
+    expect(drawn("ab", 100, { clipText: true }).clips).toEqual([
+      [0, 0, 100, LINE],
+    ]);
+    expect(
+      drawn("ab", 100, { clipText: true, clipTextInset: [1, 2, 3, 4] }).clips,
+    ).toEqual([[4, 1, 98, LINE - 3]]);
+  });
+
+  it("at its own band in a drawing of many labels", () => {
+    for (const times of [1, 2])
+      expect(
+        drawn(
+          WORD,
+          60,
+          { clipBand: 4, paddingLeft: 20, whiteSpace: "nowrap" },
+          times,
+        ).clips,
+      ).toEqual([[16, 0, 84, LINE]]);
+  });
+});
+
 describe("a font the browser is still loading", () => {
   it.each([
     // (Chrome's own line boxes of Pretendard at 2x: 24px in 36 · 19px in 28.5 · 13px in 15.6 — measured 2026-12-29)
@@ -661,5 +812,32 @@ describe("a text snapped to the page's device px grid — not an overflow", () =
   it("a line past the box is still an overflow", () => {
     expect(drawnAt(914.08, 24, 1, raised()).overflows).toBe(true);
     expect(drawnAt(914, 24, 1, raised()).overflows).toBe(true);
+  });
+});
+
+describe("a token chip wider than its box (TokenField)", () => {
+  const font = {
+    fontFamily: "Pretendard",
+    fontSize: SIZE,
+    fontWeight: 400,
+    lineHeight: LINE / SIZE,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+  };
+  const lines = (width: number) =>
+    Math.round(
+      catalogTextMeasure("Hello @person ", font as never, width, [
+        { start: 6, end: 13, inset: 6, fontWeight: 700 },
+      ] as never).height / LINE,
+    );
+
+  it("counts the lines the zero width spaces around it take, as the DOM (M at 60 · 80 · 110 wide)", () => {
+    // Chrome (2026-12-30): content 32 → 4 lines, 52 → 3, 82 → 2; one line where all fits.
+    expect([32, 52, 82, 400].map(lines)).toEqual([4, 3, 2, 1]);
+    // A chip alone: a line before and after it.
+    const alone = catalogTextMeasure("@person", font as never, 32, [
+      { start: 0, end: 7, inset: 6, fontWeight: 700 },
+    ] as never);
+    expect(Math.round(alone.height / LINE)).toBe(3);
   });
 });

@@ -10,6 +10,7 @@
  *   `toast-close-button`); its text is white, the action Button's text is its own rule's.
  */
 import "fake-indexeddb/auto";
+import { activeComponentRulesTable } from "../../../../../../packages/shared/src/catalog/designSystem/active";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
@@ -129,6 +130,8 @@ async function open(props: Record<string, string> = {}) {
       type: "Toast",
       node: toast(),
       rect: offset(toast().id).box,
+      rule: activeComponentRulesTable().Toast,
+      authoredVisual: {},
     } as never).filter((shape) => shape.type === "icon_font") as unknown as {
       iconName: string;
       x: number;

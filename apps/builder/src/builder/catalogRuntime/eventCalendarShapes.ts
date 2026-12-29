@@ -31,6 +31,8 @@ interface TextOptions {
   h?: number;
   /** 글자 크기 (없으면 크기 단계의 것). */
   size?: number;
+  /** DOM 이 자르지 않는 글자 (요일 머리글 · 날짜 숫자 · 목록 행) — 좁으면 넘쳐 보인다. */
+  overflow?: "visible";
 }
 
 export function eventCalendarShapes(
@@ -65,6 +67,7 @@ export function eventCalendarShapes(
       align = "left",
       h = line,
       size = font,
+      overflow,
     }: TextOptions = {},
   ) {
     if (y < height && maxWidth > 0 && label)
@@ -81,7 +84,7 @@ export function eventCalendarShapes(
         baseline: "middle",
         align,
         whiteSpace: "nowrap",
-        overflow: "clip",
+        overflow: overflow ?? "clip",
       });
   }
   function rect(
@@ -210,7 +213,12 @@ export function eventCalendarShapes(
           left + edge + title.padX,
           y + edge + title.padY,
           agendaWidth - 2 * (edge + title.padX),
-          { weight: title.weight, size: title.font, h: title.line },
+          {
+            weight: title.weight,
+            size: title.font,
+            h: title.line,
+            overflow: "visible",
+          },
         );
       }
       y += titleHeight;
@@ -224,6 +232,7 @@ export function eventCalendarShapes(
         text(event.row.label, textLeft, y + row.padY, textWidth, {
           size: row.font,
           h: row.line,
+          overflow: "visible",
         });
         text(
           event.time,
@@ -234,6 +243,7 @@ export function eventCalendarShapes(
             weight: description.weight,
             size: description.font,
             h: description.line,
+            overflow: "visible",
           },
         );
         rect(left, y + rowHeight - row.border, agendaWidth, row.border, border);
@@ -245,6 +255,7 @@ export function eventCalendarShapes(
         fill: subdued,
         size: row.font,
         h: row.line,
+        overflow: "visible",
       });
   }
   if (scene.timeGrid) {
@@ -366,6 +377,7 @@ export function eventCalendarShapes(
         weight: EVENT_CALENDAR_HEAD_WEIGHT,
         align: "center",
         h: head,
+        overflow: "visible",
       },
     ),
   );
@@ -384,6 +396,7 @@ export function eventCalendarShapes(
       fill: cell.outside ? subdued : fg,
       align: "center",
       h: size,
+      overflow: "visible",
     });
     if (cell.today)
       dot(

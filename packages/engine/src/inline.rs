@@ -68,6 +68,7 @@ struct Unit {
     hard: bool,
     nowrap: bool,
     break_all: bool,
+    letter: bool,
     keep_all: bool,
     cjk: bool,
 }
@@ -105,7 +106,8 @@ pub fn layout(
                 units.push(Unit { owner, start: cluster.start, end: cluster.end,
                     end_byte: text.len(), width: cluster.width, height: cluster.height,
                     baseline: cluster.baseline, space, hard: value == "\n",
-                    nowrap: shaped.nowrap, break_all: shaped.break_all, keep_all: shaped.keep_all,
+                    nowrap: shaped.nowrap, break_all: shaped.break_all,
+                    letter: value.chars().any(char::is_alphanumeric), keep_all: shaped.keep_all,
                     cjk: value.chars().any(|ch| matches!(ch as u32, 0x2e80..=0x9fff | 0xac00..=0xd7af | 0xf900..=0xfaff)) });
             }
         } else {
@@ -126,6 +128,7 @@ pub fn layout(
                 hard: false,
                 nowrap: false,
                 break_all: false,
+                letter: false,
                 keep_all: false,
                 cjk: false,
             });
@@ -176,7 +179,11 @@ pub fn layout(
             let same_span = end < units.len() && units[end].owner == unit.owner;
             let glued = same_span && unit.nowrap;
             let cjk_kept = same_span && unit.keep_all && unit.cjk && units[end].cjk;
-            if !glued && !cjk_kept && (opportunities[unit.end_byte] || unit.break_all)
+            // `break-all` (CSS Text 3 §5.2): letters and digits break as ideographs do, marks keep
+            // their own rules ("s." goes down whole).
+            let between_letters =
+                unit.break_all && unit.letter && end < units.len() && units[end].letter;
+            if !glued && !cjk_kept && (opportunities[unit.end_byte] || between_letters)
             {
                 last_break = Some(end);
             }
@@ -278,6 +285,14 @@ mod tests {
         assert_eq!(result.fragments[0].len(), 2);
         assert_eq!(result.fragments[2][0].x, 60.0);
         assert_eq!(result.fragments[2][0].y, 27.0);
+    }
+    #[test]
+    fn break_all_breaks_between_letters_and_keeps_a_mark_with_its_letter() {
+        let mut item = text("devices.");
+        std::rc::Rc::get_mut(item.text.as_mut().unwrap()).unwrap().break_all = true;
+        // seven letters fit: "s." goes down whole
+        let result = layout(&[item], 70.0, 20.0, 15.0, 8.0);
+        assert_eq!(result.fragments[0].iter().map(|f| (f.start, f.end)).collect::<Vec<_>>(), [(0, 6), (6, 8)]);
     }
     #[test]
     fn line_breaks_cross_text_nodes_and_keep_punctuation_and_emoji_ranges() {

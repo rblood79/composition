@@ -5,10 +5,7 @@ import type {
 } from "../document/types";
 import { templateLayoutWrites } from "../document/originSpacing";
 import { catalogBaseLibrary, catalogPartSource } from "../document/originFork";
-import {
-  CAROUSEL_ROOT_TEMPLATE,
-  carouselControlOfTemplate,
-} from "../document/carouselOrigins";
+import { catalogOriginKeepsChild } from "../document/originKeptChildren";
 import { componentTypeSet } from "../../domain/componentTraits";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
 import {
@@ -899,15 +896,10 @@ export function createMaterializer(
             ) &&
             item.address.templatePath.length > prefix.length &&
             startsWith(item.address.templatePath, prefix) &&
-            !(
-              catalogPartSource(draft.reader.library, prefix.at(-1) ?? "") ===
-                CAROUSEL_ROOT_TEMPLATE &&
-              carouselControlOfTemplate(
-                catalogPartSource(
-                  draft.reader.library,
-                  item.address.templatePath[prefix.length]!,
-                ),
-              )
+            !catalogOriginKeepsChild(
+              draft.reader.library,
+              prefix.at(-1) ?? "",
+              item.address.templatePath[prefix.length]!,
             )
           ),
       ),
@@ -934,12 +926,10 @@ export function templateChildList(
   const { library } = draft.reader;
   return {
     fill,
-    childIds:
-      !fill && catalogPartSource(library, at) === CAROUSEL_ROOT_TEMPLATE
-        ? childIds.filter(
-            (id) => !carouselControlOfTemplate(catalogPartSource(library, id)),
-          )
-        : childIds,
+    // (What the origin keeps is not copied — it stays after the owned ones.)
+    childIds: fill
+      ? childIds
+      : childIds.filter((id) => !catalogOriginKeepsChild(library, at, id)),
   };
 }
 
@@ -1075,8 +1065,8 @@ function librarySlotAddresses(
   };
   const holdsItems = (ids: readonly string[]) =>
     ids.some((id) => COLLECTION_ITEM_TYPES.has(typeOf(id)));
-  // A slot whose contents follow the instance's props (`{label}` — an AvatarGroup's Text) stays
-  // the template's: an owned copy would keep the value it had and stop following the prop. (A
+  // A slot whose contents follow the instance's props (`{key}`), past the ones the origin keeps
+  // (`catalogOriginKeepsChild`), stays the template's: an owned copy would keep the value it had and stop following the prop. (A
   // bound collection repeats its own first item per row — `resolver.ts` fill-slot rows.)
   const holdsBinding = (ids: readonly string[]): boolean =>
     ids.some((id) => {
@@ -1094,14 +1084,11 @@ function librarySlotAddresses(
     const node = placeOf(id);
     if (!node) return;
     if (holdsList(id, node.children)) {
-      // The Carousel's authored track is owned. Its generated page controls stay in the origin.
-      const ownedChildren =
-        catalogPartSource(library, id) === CAROUSEL_ROOT_TEMPLATE
-          ? node.children.filter(
-              (child) =>
-                !carouselControlOfTemplate(catalogPartSource(library, child)),
-            )
-          : node.children;
+      // (The Carousel's authored track, an AvatarGroup's avatars: owned. Its page controls, its
+      //  `{label}` Text: the origin's.)
+      const ownedChildren = node.children.filter(
+        (child) => !catalogOriginKeepsChild(library, id, child),
+      );
       if (ownedChildren.length && !holdsBinding(ownedChildren))
         out.push({ steps: [], templatePath: path });
       return;

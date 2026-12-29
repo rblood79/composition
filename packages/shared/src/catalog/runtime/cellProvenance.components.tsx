@@ -1,4 +1,5 @@
 import { Button } from "react-aria-components/Button";
+import { OverlayTriggerPress } from "../../components/OverlayTriggerPress";
 import { Dialog, DialogTrigger } from "react-aria-components/Dialog";
 import { Popover } from "react-aria-components/Popover";
 import { useLocale } from "react-aria";
@@ -40,9 +41,11 @@ export function CellProvenanceExplanation({
   const title = ko ? "계산 근거" : "Calculation details";
   return (
     <DialogTrigger>
-      <Button className="react-aria-Button" aria-label={title}>
-        {title}
-      </Button>
+      <OverlayTriggerPress>
+        <Button className="react-aria-Button" aria-label={title}>
+          {title}
+        </Button>
+      </OverlayTriggerPress>
       <Popover className="react-aria-Popover">
         <Dialog className="react-aria-Dialog" aria-label={title}>
           <p>

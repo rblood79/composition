@@ -54,6 +54,8 @@ export {
 } from "./matchNestedSelector";
 export type { NestedSelectorChild } from "./matchNestedSelector";
 
+export { calendarCellHeight } from "./utils/calendarCell";
+
 // Token Resolver Utils
 export {
   resolveToken,
@@ -96,6 +98,7 @@ export {
   canMaterializeSkiaPresentationFill,
   getSkiaPrimitive,
   getSkiaPrimitiveMode,
+  isSkiaMarkPrimitive,
   SKIA_PRIMITIVES,
 } from "./skiaPrimitives";
 export type {

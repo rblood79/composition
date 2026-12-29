@@ -38,7 +38,7 @@ import {
   catalogRatingStarColor,
   catalogRatingStarFills,
   catalogRatingStarPaths,
-  catalogRatingTrack,
+  catalogRatingTrackStyle,
   catalogRatingValue,
   RATING_STAR_COUNT,
 } from "../catalog/runtime/rating";
@@ -280,7 +280,11 @@ export function Rating(input: RatingProps): ReactNode {
       valueLabel,
       name,
       isDisabled: state.isDisabled || undefined,
-      track: catalogRatingTrack(size),
+      // (A style's own gap — the track inherits it, the press areas follow.)
+      track: catalogRatingTrackStyle(
+        size,
+        renderProps.style?.columnGap ?? renderProps.style?.gap,
+      ),
       stars,
     }),
   );

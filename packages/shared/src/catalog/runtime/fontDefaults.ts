@@ -3,6 +3,7 @@ import {
   DEFAULT_SANS_FAMILY,
   DEFAULT_SANS_STACK,
   spectrumLocaleFont,
+  withSpectrumCodeFamily,
 } from "@composition/rendering";
 
 export const DEFAULT_FONT_FAMILY = DEFAULT_SANS_FAMILY;
@@ -26,9 +27,10 @@ const fontFamilyName = (family: string) =>
 /**
  * A chosen CSS font-family list with the default family ahead of its generics. A glyph the chosen
  * font lacks then takes the same face in the DOM as in the Canvas (`catalogFontFamilies`), rather
- * than an OS font the Canvas cannot read.
+ * than an OS font the Canvas cannot read. (`monospace` is the S2 code font — `withSpectrumCodeFamily`.)
  */
-export function catalogCssFontFamily(family: string): string {
+export function catalogCssFontFamily(written: string): string {
+  const family = withSpectrumCodeFamily(written);
   const parts = family.split(",").map((part) => part.trim());
   if (parts.some((part) => fontFamilyName(part) === DEFAULT_FONT_FAMILY))
     return family;

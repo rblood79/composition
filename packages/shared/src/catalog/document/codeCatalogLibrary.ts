@@ -430,6 +430,11 @@ function buttonDefinition(
           if (fillStyle !== "fill" || staticColor || isDisabled)
             conditionalRules.push({ when, visual: rest });
           childColor(rest.color, when);
+          // (Its overlay is open — the derived `_overlayOpen`: `catalogDerivedRestVisual` turns it on.)
+          conditionalRules.push({
+            when: { ...when, _overlayOpen: true },
+            visual: at({ ...conditions, isExpanded: true }, `${key}:expanded`),
+          });
           for (const state of ["hover", "pressed"] as const) {
             const visual = at(
               {

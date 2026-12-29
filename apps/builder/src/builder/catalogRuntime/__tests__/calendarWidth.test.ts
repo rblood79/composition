@@ -171,6 +171,23 @@ describe("Calendar · RangeCalendar width = the references' (no size)", () => {
       expect(navs.map((nav) => box(nav).width)).toEqual([30, 30]);
     });
 
+  for (const type of TYPES)
+    it(`${type}: 칸이 글자 줄보다 좁으면 줄 높이는 글자 줄이다`, async () => {
+      const { root, one, box } = await open(type, 110);
+      const grid = one("CalendarGrid");
+      const { rows, emptyRows } = gridShape(
+        (
+          JSON.parse(
+            String(root.canvasInputs.get(grid)!.derivedProps?._calendarGrid),
+          ) as { rows: string[][] }
+        ).rows,
+      );
+      // (`{typography.text-sm--line-height}` — the sheet's CalendarCell line, 18.)
+      expect(box(grid).height).toBeCloseTo(
+        30 + (rows - emptyRows) * (18 + 4) + emptyRows * 4,
+      );
+    });
+
   for (const [type, width] of [
     ["Calendar", 400],
     ["RangeCalendar", 400],

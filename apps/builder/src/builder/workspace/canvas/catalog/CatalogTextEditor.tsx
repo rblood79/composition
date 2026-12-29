@@ -622,10 +622,10 @@ function skiaTextCss(text: TextEditBox["source"]): CSSProperties {
     const color = cssColorOf(text.decorationColor);
     if (color) css.textDecorationColor = color;
   }
-  if (text.wordBreak && text.wordBreak !== "normal")
-    css.wordBreak = text.wordBreak;
-  if (text.overflowWrap && text.overflowWrap !== "normal")
-    css.overflowWrap = text.overflowWrap;
+  // (`normal` too: a `<textarea>` · a contenteditable breaks long words by default, and the words
+  //  split as soon as they were edited.)
+  css.wordBreak = text.wordBreak ?? "normal";
+  css.overflowWrap = text.overflowWrap ?? "normal";
   if (text.textIndent) css.textIndent = `${text.textIndent}px`;
   if (text.fontVariant && text.fontVariant !== "normal")
     css.fontVariant = text.fontVariant;

@@ -65,7 +65,8 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
     composition: {
       delegation: [],
       rootSelectors: {
-        "&": { styles: { "container-type": "size" } },
+        // (Size containment leaves it no content width: the whole row, however the calendar aligns it.)
+        "&": { styles: { "container-type": "size", width: "100%" } },
         "& .schedule-title": {
           styles: { "font-weight": String(chip.titleWeight), ...clipped },
         },

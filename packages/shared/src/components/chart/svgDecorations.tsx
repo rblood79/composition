@@ -779,6 +779,7 @@ function GradientPathMark({
         fillRule={mark.fillRule}
         stroke={strokeD === undefined ? strokeFill : "none"}
         strokeWidth={mark.strokeWidth}
+        strokeOpacity={mark.strokeOpacity}
         strokeLinejoin="round"
         strokeLinecap={mark.strokeCap ?? "round"}
         strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
@@ -793,6 +794,7 @@ function GradientPathMark({
           fill="none"
           stroke={strokeFill}
           strokeWidth={mark.strokeWidth}
+          strokeOpacity={mark.strokeOpacity}
           strokeLinejoin="round"
           strokeLinecap={mark.strokeCap ?? "round"}
           strokeDasharray={mark.dash ? mark.dash.join(" ") : undefined}
@@ -1281,7 +1283,6 @@ export function ChartHintLine({
         left: 0,
         top: 0,
         pointerEvents: "none",
-        overflow: "visible",
       }}
     >
       {renderText(mark, "hint")}

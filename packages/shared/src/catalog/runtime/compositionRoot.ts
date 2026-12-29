@@ -21,6 +21,8 @@ import { catalogFilterBarCollection } from "./filterBar";
 import { catalogResizableLayout } from "./resizablePanels";
 import { catalogStepListLayout } from "./stepList";
 import { catalogTimelineLayout } from "./timeline";
+import { catalogRatingContent, catalogRatingSize, RATING_TYPE } from "./rating";
+import { catalogRatingFlexOf } from "./ratingFlex";
 import { catalogToggleItemHelpLayout } from "../rule/toggleLayout";
 import {
   catalogStaticAuto,
@@ -134,6 +136,7 @@ import {
   catalogFieldBoxInputEnd,
   catalogFieldBoxInputStart,
   catalogFieldBoxOfInput,
+  catalogFieldBoxMinHeight,
   catalogFieldBoxStyle,
   CATALOG_MULTILINE_FIELDS,
   catalogTextEntryFieldOf,
@@ -388,6 +391,7 @@ import {
   catalogSideNavRowItemOf,
   catalogSideNavTextOwner,
 } from "./sideNav";
+import { catalogCalendarLocale } from "./calendarFormat";
 import { catalogChildOrder } from "./calendarModel";
 import {
   catalogRecordVariables,
@@ -582,8 +586,23 @@ const ownsTextDefault = (
 ): boolean =>
   key === "textDecoration"
     ? stopsDecoration(node, get)
-    : ["togglebutton", "actionbutton"].includes(node.bindingId ?? "") &&
-      TOGGLE_OWN_TEXT_DEFAULTS.has(key);
+    : (["togglebutton", "actionbutton"].includes(node.bindingId ?? "") &&
+        TOGGLE_OWN_TEXT_DEFAULTS.has(key)) ||
+      (key === "textAlign" && ruleRootTextAlign(node) !== undefined);
+/**
+ * The `text-align` a rule's own root block states (a Button's · LinkButton's S2 `start`): the generated
+ * sheet writes it on the element, so an ancestor's stops there and its words take this one.
+ */
+function ruleRootTextAlign(node: CatalogConsumerNode): string | undefined {
+  const rule = node.ruleId
+    ? (activeComponentRulesTable() as Record<string, ComponentRule>)[
+        node.ruleId
+      ]
+    : undefined;
+  const root = rule?.structure?.composition?.rootSelectors as
+    { "&"?: { styles?: Record<string, string> } } | undefined;
+  return root?.["&"]?.styles?.["text-align"];
+}
 /**
  * An atomic inline box (a button · a Link in a block's line) stops an ancestor's text-decoration
  * (CSS Text Decoration §1.2). An item of a flex · grid box is block-level: the line reaches its words.
@@ -666,7 +685,9 @@ function inheritedTextOf(
       const value = cursor!.visual[key];
       if (value === undefined) {
         if (!ownsTextDefault(cursor!, key, get)) return true;
-        if (key === "textAlign") out[key] = "center";
+        // (A toggle's native `<button>`: the UA sheet's.)
+        if (key === "textAlign")
+          out[key] = ruleRootTextAlign(cursor!) ?? "center";
         return false;
       }
       out[key] = value;
@@ -1213,12 +1234,28 @@ const ownPlacedWords: ReadonlySet<string> = new Set([
  * in the DOM its words are a flex item (CSS Flexbox §4), sized and placed by the row — not a block of lines
  * as wide as the box.
  */
+const stacksItems = (node: CatalogConsumerNode): boolean =>
+  String(node.layout.flexDirection ?? "row").startsWith("column");
+/** Where `align-items` puts an item in its line's free space: 0 at the start, 1 at the end. */
+const alignShare = (align: unknown): number =>
+  String(align ?? "").endsWith("center")
+    ? 0.5
+    : /(^|-| )end$/.test(String(align ?? ""))
+      ? 1
+      : 0;
+/** `justify-content`, the same — of items that may not spread (one item, or a dot and its label). */
+const justifyShare = (justify: unknown): number =>
+  /^(unsafe )?center$/.test(String(justify ?? ""))
+    ? 0.5
+    : /(^|-| )(end|right)$/.test(String(justify ?? ""))
+      ? 1
+      : 0;
 function wordsAreFlexItem(node: CatalogConsumerNode): boolean {
-  const { display, flexDirection } = node.layout;
+  const { display } = node.layout;
   return (
     node.children.length === 0 &&
     (display === "flex" || display === "inline-flex") &&
-    !String(flexDirection ?? "row").startsWith("column") &&
+    (node.bindingId === "statuslight" || !stacksItems(node)) &&
     !heightOnlyTextTypes.has(node.ruleId ?? "") &&
     !ownPlacedWords.has(node.bindingId ?? "") &&
     // (A Slider's value stands in its digits' box at the side its row gives — `sliderValueText`.)
@@ -1892,16 +1929,69 @@ function segmentRuns(
   return { runs, width: x, height };
 }
 
+/** A preview's layout: a previewed `gap` takes the rule's own longhands away (the resolver's, on commit). */
+function previewedLayout(
+  base: CatalogConsumerNode,
+  patch: CatalogRecordPreview,
+): CatalogConsumerNode["layout"] {
+  if (patch.visual?.gap == null)
+    return patch.layout ? { ...base.layout, ...patch.layout } : base.layout;
+  const { rowGap: _row, columnGap: _column, ...rest } = base.layout;
+  const written = base.authoredLayout as
+    { rowGap?: string; columnGap?: string } | undefined;
+  return {
+    ...rest,
+    ...(written?.rowGap !== undefined ? { rowGap: written.rowGap } : {}),
+    ...(written?.columnGap !== undefined
+      ? { columnGap: written.columnGap }
+      : {}),
+    ...patch.layout,
+  };
+}
+
+/** Derived layout values less the ones the author wrote on the node (the DOM inlines those after). */
+function withoutWritten(
+  node: CatalogConsumerNode,
+  authoredVisual: Readonly<Record<string, unknown>> | undefined,
+  derived: Record<string, string | number>,
+): Record<string, string | number> {
+  const keys = Object.keys(derived);
+  if (!keys.length) return derived;
+  const layout = node.authoredLayout as Record<string, unknown> | undefined;
+  const sizing = node.sizing as Record<string, unknown>;
+  return Object.fromEntries(
+    keys
+      .filter(
+        (key) =>
+          layout?.[key] == null &&
+          authoredVisual?.[key] == null &&
+          sizing[key] == null,
+      )
+      .map((key) => [key, derived[key]!]),
+  );
+}
+
 /** Rust `NodeStyle` input. It has no `padding`/`gap` shorthand (serde drops unknown keys). */
-/** The width before a StatusLight's label: its dot (rule `indicator.dotSize`) and the row gap. */
-function catalogStatusLightLead(node: CatalogConsumerNode): number {
+/**
+ * What stands before a StatusLight's label: its dot (rule `indicator.dotSize`) and the gap — beside it,
+ * or over it in a column (`beside` · `over` = what the two take of the box's width · height).
+ */
+function catalogStatusLightLead(node: CatalogConsumerNode): {
+  dot: number;
+  beside: number;
+  over: number;
+} {
   const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
     .StatusLight;
   const size =
     rule?.sizes[String(node.props.size ?? rule.defaultSize)] ??
     (rule?.defaultSize ? rule.sizes[rule.defaultSize] : undefined);
   const gap = Number(node.visual.gap ?? size?.gap ?? 8);
-  return (size?.indicator?.dotSize ?? 10) + (Number.isFinite(gap) ? gap : 8);
+  const dot = size?.indicator?.dotSize ?? 10;
+  const lead = dot + (Number.isFinite(gap) ? gap : 8);
+  return stacksItems(node)
+    ? { dot, beside: 0, over: lead }
+    : { dot, beside: lead, over: 0 };
 }
 
 /**
@@ -2040,6 +2130,15 @@ function styleOf(
     glyphBindings.has(node.bindingId ?? "") && node.children.length === 0
       ? catalogGlyphSize(node)
       : undefined;
+  // A Rating's content is its stars (they are no records — the Canvas draws them): what a written
+  // `fit-content` side takes, by its direction and gap.
+  const stars =
+    typeName === RATING_TYPE
+      ? catalogRatingContent(
+          catalogRatingSize(node.props.size),
+          catalogRatingFlexOf(node),
+        )
+      : undefined;
   // A ColorWheel is its diameter square (S2 `size`; the DOM wheel sizes itself from the radii) —
   // whatever box sizing it has (S2 writes width/height from `size` over the style).
   const wheel =
@@ -2051,10 +2150,12 @@ function styleOf(
   const swatchSquare =
     node.bindingId === "colorswatch" &&
     box.width === undefined &&
-    Number(node.visual.height) > 0
-      ? Number(node.visual.height)
+    Number(box.height) > 0
+      ? Number(box.height)
       : undefined;
   let measuredBaseline: number | undefined;
+  const light =
+    node.bindingId === "statuslight" ? catalogStatusLightLead(node) : undefined;
   const contentText =
     measure && leaf
       ? (() => {
@@ -2078,18 +2179,20 @@ function styleOf(
           // label is also its own min-content. The wrap decision (`rewrap`) compares against the
           // same exact width, so a box laid out at max-content never wraps on a sub-pixel.
           // A StatusLight's label follows its dot (the DOM flex row: dot · gap · label).
-          const lead =
-            node.bindingId === "statuslight" ? catalogStatusLightLead(node) : 0;
-          const width = (size.exactWidth ?? size.width) + lead;
-          if (lead > 0)
+          if (light) {
+            const { dot, beside, over } = light;
+            const label = size.exactWidth ?? size.width;
+            // (The label wraps beside the dot, or under it: no narrower than its longest word.)
+            const min = leaf.singleLine
+              ? label
+              : Math.min(size.minWidth ?? label, label);
             return {
-              // (The label wraps beside the dot: no narrower than its longest word.)
-              contentMinWidth: leaf.singleLine
-                ? width
-                : Math.min((size.minWidth ?? width - lead) + lead, width),
-              contentMaxWidth: width,
-              contentHeight: wrappedHeight ?? size.height,
+              contentMinWidth: Math.max(dot, min + beside),
+              contentMaxWidth: Math.max(dot, label + beside),
+              contentHeight: (wrappedHeight ?? size.height) + over,
             };
+          }
+          const width = size.exactWidth ?? size.width;
           if (catalogBindingKeepsOneLine(node) || leaf.singleLine)
             return {
               contentMinWidth: width,
@@ -2125,21 +2228,33 @@ function styleOf(
       ? measure.fontBox(leaf.font)
       : undefined;
   const leafBaseline =
-    contentText && leaf && fontBox
+    // (A dot Badge draws no words: its bottom edge stands on the line.)
+    contentText &&
+    leaf &&
+    fontBox &&
+    !(node.bindingId === "badge" && node.props.isDot === true)
       ? (() => {
           const contentHeight = Number(contentText.contentHeight);
-          const offset =
-            typeof box.height === "number" && box.alignItems === "center"
+          const free =
+            typeof box.height === "number"
               ? Math.max(
                   0,
-                  (box.height -
+                  box.height -
                     Number(box.padding?.top ?? 0) -
                     Number(box.padding?.bottom ?? 0) -
                     2 * Number(box.borderWidth ?? 0) -
-                    contentHeight) /
-                    2,
+                    contentHeight,
                 )
               : 0;
+          // (A flex box's baseline is its first item's: a StatusLight's is its dot, an `svg` — its
+          //  bottom edge, wherever the row aligns it.)
+          if (light && /flex/.test(String(box.display)))
+            return light.over > 0
+              ? free * justifyShare(box.justifyContent) + light.dot
+              : (contentHeight + free - light.dot) *
+                  alignShare(box.alignItems) +
+                  light.dot;
+          const offset = free * alignShare(box.alignItems);
           // The measurer owns line breaking and returns the first line's baseline. Later
           // runs must not move it; after wrapping use metrics from that exact content width.
           const baseline =
@@ -2267,14 +2382,17 @@ function styleOf(
       ? {}
       : catalogActionBadgeNodeLayout(node.derivedProps)),
     // (ADR-318: a Resizable Group's direction · Handle's thickness · Panel's flex share and min · max
-    //  — the DOM's same inline values, `catalogDomStyle`. An authored item layout wins.)
-    ...catalogResizableLayout(node.derivedProps),
-    // (ADR-321: a vertical StepList's direction · a Step's equal share and main-axis minimum — the
-    //  DOM's are the rules' selectors. An authored item layout wins.)
-    ...catalogStepListLayout(node.derivedProps),
-    // (ADR-323 Phase 2: a horizontal Timeline's row · an item's share, alignment and alternate half —
-    //  the DOM's same inline values, `catalogTimelineDomStyle`. An authored item layout wins.)
-    ...catalogTimelineLayout(node.derivedProps),
+    //  — the DOM's same inline values, `catalogDomStyle`. A written value wins — the item keys come
+    //  after, in `itemLayout`; the direction · sizes are dropped here.)
+    ...withoutWritten(node, authoredVisual, {
+      ...catalogResizableLayout(node.derivedProps),
+      // (ADR-321: a vertical StepList's direction · a Step's equal share and main-axis minimum — the
+      //  DOM's are the rules' selectors.)
+      ...catalogStepListLayout(node.derivedProps),
+      // (ADR-323 Phase 2: a horizontal Timeline's row · an item's share, alignment and alternate half —
+      //  the DOM's same inline values, `catalogTimelineDomStyle`.)
+      ...catalogTimelineLayout(node.derivedProps),
+    }),
     ...itemLayout(node),
     // (S2 `selectBoxStyles`' `:has` blocks — a SelectBox's grid by the parts it shows, the DOM's sheet.)
     ...catalogSelectBoxContentStyle(node),
@@ -2296,6 +2414,13 @@ function styleOf(
     ...(strut ?? {}),
     ...(glyph !== undefined
       ? { contentMinWidth: glyph, contentMaxWidth: glyph, contentHeight: glyph }
+      : {}),
+    ...(stars !== undefined
+      ? {
+          contentMinWidth: stars.width,
+          contentMaxWidth: stars.width,
+          contentHeight: stars.height,
+        }
       : {}),
     ...(wheel !== undefined
       ? {
@@ -6383,6 +6508,16 @@ export class CatalogCompositionRoot {
             itemDerived?.isDisabled === true || item.props.isDisabled === true,
           )
         : undefined;
+    const itemAuthored = catalogAuthoredVisual(this, item);
+    // (A color its owner's part rule gives a Button — a calendar's nav — is its rest: a disabled one
+    //  takes the rule's disabled color, as the sheet's `[data-disabled]` does.)
+    const itemVisual =
+      itemAuthored.color !== undefined &&
+      this.typeOf(item) === "Button" &&
+      itemDerived?.isDisabled === true &&
+      !catalogHasExplicitVisual(this, item, "color")
+        ? { ...itemAuthored, color: undefined }
+        : itemAuthored;
     const color = descriptionColor
       ? String(resolveToken(descriptionColor as TokenRef, this.colorMode))
       : catalogRuleTextColor({
@@ -6400,7 +6535,7 @@ export class CatalogCompositionRoot {
               : pickerPartOwner
                 ? "Button"
                 : item.ruleId!,
-          authoredVisual: catalogAuthoredVisual(this, item),
+          authoredVisual: itemVisual,
           state: catalogNodeState(item.displayState, this.state),
           // The item color in this root's color mode (its tokens differ in dark).
           theme: this.colorMode,
@@ -6538,6 +6673,7 @@ export class CatalogCompositionRoot {
         this.typeOf(box.field),
         box.buttoned,
       );
+      const minHeight = catalogFieldBoxMinHeight(box.field.props.size);
       // The box is the Group's default: what the author wrote on the Group wins (the DOM inlines the
       // authored style after the box's — a NumberField's Group is edited directly, `CATALOG_BOXED_FIELDS`).
       const visual = this.authoredVisualOf(record);
@@ -6565,6 +6701,10 @@ export class CatalogCompositionRoot {
           : {}),
         ...(style.minWidth !== undefined && !wrote("minWidth")
           ? { minWidth: edge(style.minWidth) }
+          : {}),
+        // (The sheet's `min-height` on the FieldBox — a written height below it does not reach.)
+        ...(minHeight !== undefined && !wrote("minHeight")
+          ? { minHeight: edge(minHeight) }
           : {}),
         ...(wrote("padding", "paddingY", "paddingTop")
           ? {}
@@ -7000,16 +7140,31 @@ export class CatalogCompositionRoot {
       out.rowGap = `${catalogSideNavItemGap()}px`;
     return out;
   }
-  /** `treeRow` writes of the record that is an item's row content. */
+  /**
+   * `treeRow` writes of the record that is an item's row content, over a TreeItem's minimum height (the
+   * DOM element with the minimum is the row; the content record itself has none — 2026-10-25).
+   */
   private contentRowWrites(
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
   ): Record<string, string> | undefined {
     const item = get(record.parentId);
-    return item &&
-      catalogItemRowContent(item, get, this.typeOf)?.id === record.id
-      ? this.itemRowWrites(item, get)
-      : undefined;
+    if (
+      !item ||
+      catalogItemRowContent(item, get, this.typeOf)?.id !== record.id
+    )
+      return undefined;
+    const writes = this.itemRowWrites(item, get);
+    const min =
+      this.typeOf(item) === "TreeItem"
+        ? catalogBoxModel(item).minHeight
+        : undefined;
+    return min === undefined
+      ? writes
+      : {
+          minHeight: typeof min === "number" ? `${min}px` : String(min),
+          ...writes,
+        };
   }
   /** Whether a held preview changes `key` of the record (a value not written yet). */
   private previewWrote(id: string, key: string): boolean {
@@ -7410,7 +7565,12 @@ export class CatalogCompositionRoot {
     return {
       runs: runs.map((run) => ({ ...run, x: run.x + left })),
       placeholder: segmentText.ownerType
-        ? catalogDateSegmentPlaceholderPaint()
+        ? catalogDateSegmentPlaceholderPaint(
+            // (As `rulePaint.ts` reads it: the record's own flag, or its field's.)
+            record.props.isDisabled === true ||
+              record.derivedProps?.isDisabled === true ||
+              record.derivedProps?._fieldDisabled === true,
+          )
         : {},
     };
   }
@@ -7461,8 +7621,8 @@ export class CatalogCompositionRoot {
         y: number;
         width: number;
         height: number;
-        rowStart: number;
-        crossShare: number;
+        /** A StatusLight's dot, its corner. */
+        dot?: { x: number; y: number };
         /** The words fit their item on one line. */
         oneLine: boolean;
       }
@@ -7479,8 +7639,11 @@ export class CatalogCompositionRoot {
     if (!leaf || !(max > 0) || !(height > 0)) return undefined;
     const side = (key: string) => Number.parseFloat(String(style[key])) || 0;
     const border = this.usedBorder(id);
-    const lead =
-      record.bindingId === "statuslight" ? catalogStatusLightLead(record) : 0;
+    const light =
+      record.bindingId === "statuslight"
+        ? catalogStatusLightLead(record)
+        : undefined;
+    const lead = light?.beside ?? 0;
     const start = border.left + side("paddingLeft");
     const top = border.top + side("paddingTop");
     const available =
@@ -7489,31 +7652,40 @@ export class CatalogCompositionRoot {
       max - lead,
       flexWordsWidth(record, available, min - lead, leaf.font),
     );
+    const inner = rect.height - top - border.bottom - side("paddingBottom");
+    if (light && light.over > 0) {
+      // (A column: the dot over the label, both on the cross axis `align-items` gives.)
+      const share = alignShare(style.alignItems);
+      const y = top + (inner - height) * justifyShare(style.justifyContent);
+      return {
+        x: start + (available - width) * share,
+        y: y + light.over,
+        width,
+        height: height - light.over,
+        dot: { x: start + (available - light.dot) * share, y },
+        oneLine: width >= max,
+      };
+    }
     const free = available - width;
     const justify = String(style.justifyContent ?? "");
-    const shift = /^(unsafe )?center$/.test(justify)
-      ? free / 2
-      : /(^|-| )(end|right)$/.test(justify)
-        ? free
-        : /^space-(around|evenly)$/.test(justify) && lead === 0
-          ? Math.max(0, free / 2)
-          : 0;
-    const align = String(style.alignItems ?? "");
-    const crossShare = align.endsWith("center")
-      ? 0.5
-      : /(^|-| )end$/.test(align)
-        ? 1
-        : 0;
+    const shift =
+      /^space-(around|evenly)$/.test(justify) && lead === 0
+        ? Math.max(0, free / 2)
+        : free * justifyShare(justify);
+    const crossShare = alignShare(style.alignItems);
     return {
       x: start + shift + lead,
-      y:
-        top +
-        (rect.height - top - border.bottom - side("paddingBottom") - height) *
-          crossShare,
+      y: top + (inner - height) * crossShare,
       width,
       height,
-      rowStart: start + shift,
-      crossShare,
+      ...(light
+        ? {
+            dot: {
+              x: start + shift,
+              y: top + (inner - light.dot) * crossShare,
+            },
+          }
+        : {}),
       oneLine: width >= max - lead,
     };
   }
@@ -7601,16 +7773,11 @@ export class CatalogCompositionRoot {
             hideTimeZone: derived._hideTimeZone === true,
           }
         : {}),
-      // The field's locale and calendar system (`-u-ca-`), else the environment's locale.
-      locale: ((own, system) => (system ? `${own}-u-ca-${system}` : own))(
-        typeof prop("locale") === "string" && prop("locale")
-          ? String(prop("locale"))
-          : (this.environmentLocale ??
-              globalThis.navigator?.language ??
-              "en-US"),
-        typeof prop("calendarSystem") === "string"
-          ? String(prop("calendarSystem"))
-          : "",
+      // The field's locale and calendar system (`-u-ca-`), else its nearest host's (RAC's
+      // `I18nProvider` around it — a frame's `locale`, the site's).
+      locale: catalogCalendarLocale(
+        { locale: prop("locale"), calendarSystem: prop("calendarSystem") },
+        this.textLocaleOf(record, get),
       ),
       granularity:
         typeof granularity === "string"
@@ -7726,7 +7893,8 @@ export class CatalogCompositionRoot {
     const fontSize = num(tag.visual.fontSize, 14);
     const lineHeight = num(tag.visual.lineHeight, 1.4285714285714286);
     const fontWeight = num(actionSize?.fontWeight, 500);
-    const height = num(tag.visual.height, 32);
+    // (A Tag's control height is its minimum — S 24 · L 40.)
+    const height = num(tag.visual.height ?? tag.visual.minHeight, 32);
     const paddingX = (height * 3) / 8;
     const paddingY = (height - fontSize * lineHeight) / 2;
     // (The group's family — its own or inherited, else the theme's: the DOM button's `--font-sans`.)
@@ -8664,7 +8832,7 @@ export class CatalogCompositionRoot {
         border.left -
         border.right -
         (record.bindingId === "statuslight"
-          ? catalogStatusLightLead(record)
+          ? catalogStatusLightLead(record).beside
           : 0);
       const single = this.textMeasure!(
         leaf.text,
@@ -8685,15 +8853,17 @@ export class CatalogCompositionRoot {
       const breakWidth = catalogTextBreaksWords(leaf.font as CatalogTextFont)
         ? contentWidth
         : Math.max(contentWidth, single.minWidth ?? 0);
+      // (A box laid out with no room for its words — a 0 wide column — wraps them all; one not laid
+      //  out, a closed overlay's 0 × 0, does not. The measure's 0 is «no width»: 1 breaks the same.)
       if (
-        contentWidth > 0 &&
+        (contentWidth > 0 || (contentWidth > -0.5 && rect.height > 0)) &&
         breakWidth + CATALOG_LINE_FIT_SLACK <
           (single.exactWidth ?? single.width)
       ) {
         const wrapped = this.textMeasure!(
           leaf.text,
           leaf.font,
-          contentWidth,
+          Math.max(contentWidth, 1),
           leaf.runs,
           id,
         );
@@ -9205,9 +9375,7 @@ export class CatalogCompositionRoot {
           sizing: patch.sizing
             ? { ...base.sizing, ...patch.sizing }
             : base.sizing,
-          layout: patch.layout
-            ? { ...base.layout, ...patch.layout }
-            : base.layout,
+          layout: previewedLayout(base, patch),
           ...(patch.fills ? { fills: patch.fills } : {}),
           ...(patch.props
             ? {
@@ -9232,7 +9400,7 @@ export class CatalogCompositionRoot {
     // (An item's row takes its box styles — the row content is previewed with it.)
     const row = catalogItemRowContent(shown, lookup, this.typeOf);
     if (row) {
-      const writes = this.itemRowWrites(shown, lookup);
+      const writes = this.contentRowWrites(row, lookup);
       const { _itemRow: _was, ...derived } = row.derivedProps ?? {};
       const next: CatalogConsumerNode = {
         ...row,

@@ -6,6 +6,7 @@ import {
   tellLines,
   tellParagraphLines,
 } from "./textWrapUtils";
+import { alignTextRuns } from "./textRunAlign";
 
 /**
  * Where a paragraph's own lines are not CSS's: SkParagraph breaks a URL after its "/" and a word too
@@ -129,7 +130,8 @@ describe("tellParagraphLines", () => {
         atoms: [chip],
         indices,
       }),
-    ).toBe("go\nJohn Smithson\nand\nxxxxxxxxxx\nxxxxx");
+      // (The zero width space after the chip goes down, and the words' own space with it — `chipLineUnits`.)
+    ).toBe("go \nJohn Smithson\n and\nxxxxxxxxxx\nxxxxx");
   });
 });
 
@@ -244,5 +246,49 @@ describe("tellLines", () => {
     expect(
       tellLines("가나다라마바사아자차카 abcdefghijklmno", 100, widthOf),
     ).toBe("가나다라마바사아자차\n카\nabcdefghijklmno");
+  });
+});
+
+/** RAC's TokenField: a zero width space on each side of a chip (Chrome, S2 TokenField at 60 · 80 · 110). */
+describe("tellLines — token chips", () => {
+  const widthOf = (start: number, end: number) => (end - start) * 10;
+  const value = "Hello @person ";
+  const atoms = [{ start: 6, end: 13 }];
+
+  it("a chip wider than the box takes a line, the zero width spaces around it theirs", () => {
+    // "Hello" fills the box: its space hangs, so the zero width space goes down.
+    expect(tellLines(value, 50, widthOf, { atoms })).toBe(
+      "Hello\n\n@person\n ",
+    );
+    // Room left after "Hello ": the zero width space stays there.
+    expect(tellLines(value, 65, widthOf, { atoms })).toBe("Hello \n@person\n ");
+    expect(
+      tellLines("@person", 50, widthOf, { atoms: [{ start: 0, end: 7 }] }),
+    ).toBe("\n@person\n");
+  });
+
+  it("a chip that fits takes no line more", () => {
+    expect(tellLines(value, 80, widthOf, { atoms })).toBe("Hello \n@person ");
+    expect(tellLines(value, 200, widthOf, { atoms })).toBe(value);
+  });
+
+  it("the told breaks are not the chip's: its run stays the chip", () => {
+    const text = "Hi @person now";
+    const chip = [{ start: 3, end: 10, chip: true }];
+    const told = tellLines(text, 50, widthOf, { atoms: chip })!;
+    expect(told).toBe("Hi \n@person\n now");
+    expect(
+      alignTextRuns(text, chip, told).map((run) =>
+        told.slice(run.start, run.end),
+      ),
+    ).toEqual(["@person"]);
+    // (A value that starts with its chip: the first break is before it.)
+    expect(
+      alignTextRuns(
+        "@person",
+        [{ start: 0, end: 7, chip: true }],
+        "\n@person\n",
+      ),
+    ).toEqual([{ start: 1, end: 8, chip: true }]);
   });
 });

@@ -346,6 +346,7 @@ const isSpace = (text: string): boolean =>
 export function lineUnits(
   text: string,
   atoms: readonly TextSpan[] = [],
+  breakAll = false,
 ): LineUnit[] {
   const units: LineUnit[] = [];
   let start = 0;
@@ -373,7 +374,41 @@ export function lineUnits(
     start = end;
   }
   // (Tokens that do not add up to the text: its indices are not the tokens'.)
-  return start === text.length ? units : [];
+  if (start !== text.length) return [];
+  return breakAll
+    ? units.flatMap((unit) => breakAllUnits(text, unit, atoms))
+    : units;
+}
+
+const LETTER = /[\p{L}\p{N}]/u;
+
+/**
+ * `word-break: break-all` (CSS Text 3 §5.2): letters and digits break as ideographs do — between two
+ * of them. A mark keeps its place: "devices." goes down as "s.", never as "." alone.
+ */
+function breakAllUnits(
+  text: string,
+  unit: LineUnit,
+  atoms: readonly TextSpan[],
+): LineUnit[] {
+  if (unit.space) return [unit];
+  const pieces: LineUnit[] = [];
+  let start = unit.start;
+  let from = unit.start;
+  let before = "";
+  for (const end of characterEnds(text, unit, atoms)) {
+    const character = text.slice(from, end);
+    if (LETTER.test(before) && LETTER.test(character)) {
+      pieces.push({ ...unit, start, end: from, breakable: true });
+      start = from;
+    }
+    before = character;
+    from = end;
+  }
+  pieces.push({ ...unit, start, breakable: true });
+  // (The first piece breaks where the word did.)
+  pieces[0] = { ...pieces[0]!, breakable: unit.breakable };
+  return pieces;
 }
 
 /**
@@ -400,9 +435,53 @@ export function breaksInsideWord(
   );
 }
 
+/**
+ * The units of a text with token chips as its DOM wraps them: RAC's TokenField puts a zero width space on
+ * each side of a chip, outside its `nowrap` box. It takes no room, but it stands on a line — after a line
+ * already full, and after a chip wider than the box, it is a line of its own (S2 M at 60: "Hello" · ​ ·
+ * the chip · ​, four lines). An empty unit is one: the text has no such character.
+ */
+function chipLineUnits(
+  text: string,
+  atoms: readonly TextSpan[],
+  breakAll: boolean,
+): LineUnit[] {
+  const units: LineUnit[] = [];
+  /** The words of `text[from, to)`, between two chips. */
+  const words = (from: number, to: number): boolean => {
+    if (from >= to) return true;
+    const own = lineUnits(text.slice(from, to), [], breakAll);
+    for (const unit of own)
+      units.push({ ...unit, start: unit.start + from, end: unit.end + from });
+    return own.length > 0;
+  };
+  const zero = (at: number, breakable: boolean): LineUnit => ({
+    start: at,
+    end: at,
+    space: false,
+    breakable,
+  });
+  let at = 0;
+  for (const atom of [...atoms].sort((a, b) => a.start - b.start)) {
+    const start = Math.max(at, atom.start);
+    const end = Math.min(text.length, atom.end);
+    if (!words(at, start)) return [];
+    // (No break between a word and the zero width space right after it — UAX #14 LB7.)
+    units.push(
+      zero(start, start === 0 || isSpace(text[start - 1]!)),
+      { start, end, space: false, breakable: true },
+      zero(end, true),
+    );
+    at = end;
+  }
+  return words(at, text.length) ? units : [];
+}
+
 interface TellLinesOptions {
   /** `overflow-wrap: break-word | anywhere`: a word wider than the box breaks between characters. */
   readonly breaksWords?: boolean;
+  /** `word-break: break-all`: between any two letters. */
+  readonly breakAll?: boolean;
   /** Ranges a line never breaks inside (token chips). */
   readonly atoms?: readonly TextSpan[];
 }
@@ -426,7 +505,7 @@ export function tellLines(
   text: string,
   fit: number,
   widthOf: (start: number, end: number) => number,
-  { breaksWords = false, atoms = [] }: TellLinesOptions = {},
+  { breaksWords = false, breakAll = false, atoms = [] }: TellLinesOptions = {},
 ): string | undefined {
   const told: string[] = [];
   let offset = 0;
@@ -435,14 +514,19 @@ export function tellLines(
     const own = atoms
       .map((atom) => ({ start: atom.start - offset, end: atom.end - offset }))
       .filter((atom) => atom.end > 0 && atom.start < segment.length);
-    const units = lineUnits(segment, own);
+    const units = own.length
+      ? chipLineUnits(segment, own, breakAll)
+      : lineUnits(segment, own, breakAll);
     if (segment && !units.length) return undefined;
     const lines: string[] = [""];
     let lineWidth = 0;
+    // (A line may hold a unit of no width — `chipLineUnits`.)
+    let filled = false;
     let pending: LineUnit | undefined;
     const add = (part: string, width: number) => {
       lines[lines.length - 1] += part;
       lineWidth += width;
+      filled = true;
     };
     /** Next line: the hanging white space's last character is the break. */
     const breakLine = () => {
@@ -454,17 +538,21 @@ export function tellLines(
       pending = undefined;
       lines.push("");
       lineWidth = 0;
+      filled = false;
     };
     for (const unit of units) {
       if (unit.space) {
         pending = unit;
         continue;
       }
-      const width = widthOf(offset + unit.start, offset + unit.end);
+      const width =
+        unit.end > unit.start
+          ? widthOf(offset + unit.start, offset + unit.end)
+          : 0;
       const hung = pending
         ? widthOf(offset + pending.start, offset + pending.end)
         : 0;
-      if (unit.breakable && lineWidth > 0 && lineWidth + hung + width > fit)
+      if (unit.breakable && filled && lineWidth + hung + width > fit)
         breakLine();
       if (pending) add(segment.slice(pending.start, pending.end), hung);
       pending = undefined;
@@ -541,7 +629,20 @@ export function tellParagraphLines(
   options: TellLinesOptions & { readonly indices?: ArrayLike<number> } = {},
 ): string | undefined {
   const { indices, ...rules } = options;
-  if (rules.breaksWords || paragraph.getMinIntrinsicWidth() <= fit) {
+  // (A chip wider than the box: the zero width spaces around it take lines — `chipLineUnits`. Its
+  //  paragraph holds it as one placeholder, whose width no layout changes.)
+  const chipPastBox = (rules.atoms ?? []).some(
+    (atom) =>
+      paragraphRangeWidth(
+        ck,
+        paragraph,
+        indices ? indices[atom.start]! : atom.start,
+        (indices ? indices[atom.end - 1]! : atom.end - 1) + 1,
+      ) > fit,
+  );
+  if (rules.breakAll) {
+    if (paragraph.getMaxIntrinsicWidth() <= fit) return undefined;
+  } else if (rules.breaksWords || paragraph.getMinIntrinsicWidth() <= fit) {
     paragraph.layout(fit);
     const starts = paragraph.getLineMetrics().map((line) => line.startIndex);
     if (indices) {
@@ -551,7 +652,7 @@ export function tellParagraphLines(
         starts[line] = at;
       }
     }
-    if (!breaksInsideWord(text, starts)) return undefined;
+    if (!breaksInsideWord(text, starts) && !chipPastBox) return undefined;
   }
   paragraph.layout(UNWRAPPED_WIDTH);
   return tellLines(
@@ -571,8 +672,9 @@ export function tellParagraphLines(
 }
 
 /**
- * CSS min-content width of a shaped paragraph's text (`word-break: normal`), laid out unbroken: its
- * widest line unit. SkParagraph's own `getMinIntrinsicWidth` is right only where every break is
+ * CSS min-content width of a shaped paragraph's text, laid out unbroken: its widest line unit (under
+ * `breakAll` a letter with its marks; `anywhere` — `overflow-wrap: anywhere`, the legacy
+ * `word-break: break-word` — its widest character). SkParagraph's own `getMinIntrinsicWidth` is right only where every break is
  * white space or between letters it breaks as CSS does: a text without white space it answers with
  * its whole width ("가나다라" · a URL · "aaaa-bbbb" — the box never wrapped it,
  * 2026-12-29), and it breaks after "/" · "|" · "!" where the browser does not. `undefined` where its
@@ -585,14 +687,30 @@ export function cssMinContentWidth(
   options: {
     readonly atoms?: readonly TextSpan[];
     readonly indices?: ArrayLike<number>;
+    readonly breakAll?: boolean;
+    readonly anywhere?: boolean;
   } = {},
 ): number | undefined {
+  const { atoms = [], indices, breakAll = false, anywhere = false } = options;
   // (One word of letters and digits is its own width, as SkParagraph says.)
-  if (/\s/.test(text) ? !/\S[/|!]\S/.test(text) : /^[\w.,:;]*$/.test(text))
+  if (
+    !breakAll &&
+    !anywhere &&
+    (/\s/.test(text) ? !/\S[/|!]\S/.test(text) : /^[\w.,:;]*$/.test(text))
+  )
     return undefined;
-  const { atoms, indices } = options;
+  let units: readonly LineUnit[] = lineUnits(text, atoms, breakAll);
+  if (anywhere)
+    units = units.flatMap((unit) => {
+      let start = unit.start;
+      return characterEnds(text, unit, atoms).map((end) => {
+        const piece = { ...unit, start, end };
+        start = end;
+        return piece;
+      });
+    });
   let width = 0;
-  for (const unit of lineUnits(text, atoms))
+  for (const unit of units)
     if (!unit.space)
       width = Math.max(
         width,

@@ -286,6 +286,8 @@ function ellipsisDroppedAll(paragraph: Paragraph): boolean {
   return !!line && line.endIndex === line.startIndex;
 }
 
+const ONE_ELLIPSIZED_LINE = { maxLines: 1, ellipsis: "\u2026" } as const;
+
 export function renderText(
   ck: CanvasKit,
   canvas: Canvas,
@@ -319,13 +321,7 @@ export function renderText(
   // paragraph breaks its own lines (no Canvas 2D hints — one style cannot measure runs of several
   // sizes), as the layout measure does (`catalogTextMeasure` — the same runs, the same paragraph).
   const richRuns = node.text.runs?.length ? node.text.runs : undefined;
-  const richText =
-    richRuns &&
-    wordBreak === "break-all" &&
-    layoutMaxWidth < 100000 &&
-    !isEllipsis
-      ? Array.from(processedText).join("\u200B")
-      : processedText;
+  const richText = processedText;
   const alignedRuns = richRuns
     ? alignTextRuns(node.text.content, richRuns, richText)
     : undefined;
@@ -688,14 +684,38 @@ export function renderText(
     // A rotated label (Chart category X axis — D2b) turns the whole draw (shadows, glyphs, decorations) about
     //   its anchor, as the DOM `rotate(angle x y)` does.
     const rotate = node.text?.rotate;
+    // (The box does not turn with its label.)
+    if (shouldClip) {
+      const inset = node.text!.clipTextInset ?? 0;
+      const [top, right, bottom, left] =
+        typeof inset === "number" ? [inset, inset, inset, inset] : inset;
+      canvas.save();
+      canvas.clipRect(
+        ck.XYWHRect(
+          left,
+          top,
+          Math.max(0, node.width - left - right),
+          Math.max(0, node.height - top - bottom),
+        ),
+        ck.ClipOp.Intersect,
+        true,
+      );
+    }
     if (rotate) {
       canvas.save();
       canvas.rotate(rotate.angle, rotate.x, rotate.y);
     }
-    if (shouldClip) {
+    // (`clipBand` — the label's own element clips it, inside a drawing of many labels.)
+    const band = node.text?.clipBand;
+    if (band !== undefined) {
       canvas.save();
       canvas.clipRect(
-        ck.XYWHRect(0, 0, node.width, node.height),
+        ck.XYWHRect(
+          node.text!.paddingLeft - band,
+          0,
+          node.text!.maxWidth + 2 * band,
+          node.height,
+        ),
         ck.ClipOp.Intersect,
         true,
       );
@@ -734,8 +754,9 @@ export function renderText(
         ...(isEllipsis ? { ellipsisRight: node.width - border - glyphX } : {}),
       });
       if (cutsEllipsis) canvas.restore();
-      if (shouldClip) canvas.restore();
+      if (band !== undefined) canvas.restore();
       if (rotate) canvas.restore();
+      if (shouldClip) canvas.restore();
       return;
     }
     if (painted.toParagraph && painted.runs)
@@ -755,8 +776,9 @@ export function renderText(
     //   of the spacing, so the line spans the CSS advance (live Compare Mode 2026-11-02).
     drawCssDecorations(paragraph, glyphX, drawY, painted);
     if (cutsEllipsis) canvas.restore();
-    if (shouldClip) canvas.restore();
+    if (band !== undefined) canvas.restore();
     if (rotate) canvas.restore();
+    if (shouldClip) canvas.restore();
   };
 
   observeParagraphDraw(key, node.elementId);
@@ -885,8 +907,16 @@ export function renderText(
             },
           }
         : {}),
-      ...(isEllipsis ? { maxLines: 1, ellipsis: "\u2026" } : {}),
+      ...(isEllipsis ? ONE_ELLIPSIZED_LINE : {}),
     });
+    const ellipsisStyle = () =>
+      isEllipsis
+        ? paraStyle
+        : new ck.ParagraphStyle({
+            ...paraStyle,
+            textAlign: ck.TextAlign.Left,
+            ...ONE_ELLIPSIZED_LINE,
+          });
 
     let renderableText = alignedRuns ? richText : processedText;
     /** The runs over `renderableText`. */
@@ -940,7 +970,7 @@ export function renderText(
         renderableText = result.text;
         effectiveLayoutWidth = result.effectiveWidth;
       } else if (wordBreak === "break-all") {
-        renderableText = Array.from(processedText).join("\u200B");
+        // (Its lines are told below, from the paragraph's own widths — as the layout measure's.)
         effectiveLayoutWidth = layoutMaxWidth;
       } else if (overflowWrap === "break-word" || overflowWrap === "anywhere") {
         if (wordBreak === "keep-all") {
@@ -1128,17 +1158,17 @@ export function renderText(
     // its lines; the layout measure asks the same). The runs go with their characters.
     let runsLaidOut = false;
     if (
-      alignedRuns &&
       !isEllipsis &&
       layoutMaxWidth < UNWRAPPED_WIDTH &&
-      wordBreak === "normal"
+      (wordBreak === "break-all" || (alignedRuns && wordBreak === "normal"))
     ) {
       const { toParagraph } = paintedTextOf(renderableText, alignedRuns);
       const fit = layoutMaxWidth + CATALOG_LINE_FIT_SLACK;
       const told = tellParagraphLines(ck, paragraph, renderableText, fit, {
+        breakAll: wordBreak === "break-all",
         breaksWords:
           overflowWrap === "break-word" || overflowWrap === "anywhere",
-        ...(toParagraph
+        ...(toParagraph && alignedRuns
           ? {
               atoms: alignedRuns.filter((run) => run.chip),
               indices: chipParagraphIndices(renderableText, alignedRuns),
@@ -1146,7 +1176,8 @@ export function renderText(
           : {}),
       });
       if (told !== undefined) {
-        renderableRuns = alignTextRuns(renderableText, alignedRuns, told);
+        renderableRuns =
+          alignedRuns && alignTextRuns(renderableText, alignedRuns, told);
         renderableText = told;
         paragraph.delete();
         paragraph = contentParagraph(paraStyle, told, renderableRuns);
@@ -1154,29 +1185,40 @@ export function renderText(
         runsLaidOut = true;
       }
     }
+    /** The first character of `text` and "…", on a line of their own width. */
+    const firstLetterParagraph = (
+      text: string,
+      run: SkiaTextRun | undefined,
+    ): Paragraph | undefined => {
+      const [first] = segmentGraphemes(text.trimStart());
+      if (first === undefined) return undefined;
+      const narrow = scope.track(
+        ck.ParagraphBuilder.MakeFromFontCollection(
+          ellipsisStyle(),
+          skiaFontManager.getFontCollection(),
+        ),
+      );
+      pushRun(narrow, run?.fontSize ?? node.text!.fontSize, run);
+      narrow.addText(`${first}\u2026`);
+      const own = narrow.build();
+      own.layout(100000);
+      own.layout(Math.ceil(own.getMaxIntrinsicWidth()) + 1);
+      return own;
+    };
+    // (Read before the first character is put back below: that paragraph's width is not the text's.)
+    const ellipsisRunsOut =
+      isEllipsis &&
+      paragraph.getMaxIntrinsicWidth() >
+        node.text.maxWidth + CATALOG_LINE_FIT_SLACK;
     if (isEllipsis && ellipsisDroppedAll(paragraph)) {
       // CSS Overflow 3 `text-overflow`: a line's first character is clipped, never replaced by the
       // ellipsis. SkParagraph drops it when the two do not fit together and draws nothing (2026-12-22 —
       // a narrow NumberField's text): the first character and "…" on their own, cut at the box
       // (`drawParagraphBox`).
-      const [first] = segmentGraphemes(processedText.trimStart());
-      if (first !== undefined) {
-        const narrow = scope.track(
-          ck.ParagraphBuilder.MakeFromFontCollection(
-            paraStyle,
-            skiaFontManager.getFontCollection(),
-          ),
-        );
-        pushRun(
-          narrow,
-          alignedRuns?.[0]?.fontSize ?? node.text.fontSize,
-          alignedRuns?.[0],
-        );
-        narrow.addText(`${first}\u2026`);
+      const narrow = firstLetterParagraph(processedText, alignedRuns?.[0]);
+      if (narrow) {
         paragraph.delete();
-        paragraph = narrow.build();
-        paragraph.layout(100000);
-        paragraph.layout(Math.ceil(paragraph.getMaxIntrinsicWidth()) + 1);
+        paragraph = narrow;
       }
     }
 
@@ -1328,6 +1370,10 @@ export function renderText(
         lineWidth: paragraph.getMaxIntrinsicWidth(),
         layoutWidth: effectiveLayoutWidth,
       });
+    } else if (ellipsisRunsOut) {
+      // (A line too long for its box starts at its start edge and is cut there — the cut line is a
+      //  little short of the box, and its alignment moved it into the middle of what was left.)
+      alignOffset = -(paragraph.getLineMetrics()[0]?.left ?? 0);
     }
 
     // CSS aligns each line in the box, and one wider than the box starts at its start edge. The
@@ -1336,15 +1382,19 @@ export function renderText(
     // the left, 2026-12-29). A text of one line is moved whole; of more, each group of lines on
     // either side of the box's width is drawn as a paragraph of its own.
     const band = node.text.maxWidth;
+    // (`ellipsisLines`: each such line ends in an ellipsis at the box's edge, whatever the alignment.)
+    const { ellipsisLines } = node.text;
     const lines =
-      textAlign === ck.TextAlign.Center || textAlign === ck.TextAlign.Right
+      ellipsisLines ||
+      textAlign === ck.TextAlign.Center ||
+      textAlign === ck.TextAlign.Right
         ? paragraph.getLineMetrics()
         : [];
     const runsOut = (line: { width: number }) =>
       line.width > band + CATALOG_LINE_FIT_SLACK;
     const blocks: { from: number; out: boolean }[] = [];
     if (!isEllipsis && band < UNWRAPPED_WIDTH && lines.some(runsOut)) {
-      if (lines.length === 1)
+      if (lines.length === 1 && !ellipsisLines)
         alignOffset = resolveNowrapAlignOffset({
           align: textAlign === ck.TextAlign.Center ? "center" : "right",
           band,
@@ -1353,10 +1403,15 @@ export function renderText(
         });
       else {
         const rest = band - effectiveLayoutWidth;
-        alignOffset = textAlign === ck.TextAlign.Center ? rest / 2 : rest;
+        alignOffset =
+          textAlign === ck.TextAlign.Center
+            ? rest / 2
+            : textAlign === ck.TextAlign.Right
+              ? rest
+              : 0;
         for (const [from, line] of lines.entries()) {
           const out = runsOut(line);
-          if (blocks[blocks.length - 1]?.out !== out)
+          if (blocks[blocks.length - 1]?.out !== out || (out && ellipsisLines))
             blocks.push({ from, out });
         }
       }
@@ -1394,14 +1449,27 @@ export function renderText(
       const runs =
         renderableRuns &&
         sliceTextRuns(renderableRuns, start, start + text.length);
-      const block = contentParagraph(
-        out ? { ...paraStyle, textAlign: ck.TextAlign.Left } : paraStyle,
+      const cut = out && ellipsisLines;
+      let block = contentParagraph(
+        cut
+          ? ellipsisStyle()
+          : out
+            ? { ...paraStyle, textAlign: ck.TextAlign.Left }
+            : paraStyle,
         text,
         runs,
       );
+      block.layout(cut ? band : effectiveLayoutWidth);
+      const narrow =
+        cut && ellipsisDroppedAll(block)
+          ? firstLetterParagraph(text, runs?.[0])
+          : undefined;
+      if (narrow) {
+        block.delete();
+        block = narrow;
+      }
       // (Freed after the frame, as every paragraph drawn in it.)
       scheduleWasmDisposal(block);
-      block.layout(effectiveLayoutWidth);
       drawParagraphBox(
         block,
         out ? node.text.paddingLeft + textIndent : drawX,

@@ -190,6 +190,15 @@ function inputBox(size: unknown) {
   };
 }
 
+/**
+ * A field box's minimum height at a size: the Input rule's (the sheet's `min-height` on the FieldBox —
+ * the DOM takes it there, with its touch step; the Canvas from here).
+ */
+export function catalogFieldBoxMinHeight(size: unknown): number | undefined {
+  const minHeight = ruleSizeBlock("Input", size)?.minHeight;
+  return minHeight === undefined ? undefined : px(minHeight);
+}
+
 /** The fields S2 boxes around one input — no button in the box. */
 const PLAIN_BOXED_FIELDS: ReadonlySet<string> = new Set([
   "TextField",

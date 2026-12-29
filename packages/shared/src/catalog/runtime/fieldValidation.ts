@@ -2,6 +2,7 @@ import {
   explainViewRow,
   type ViewRunField,
 } from "../../collections/view/evaluate";
+import { catalogColorFieldHex } from "../document/colorValue";
 import type { ViewConditionGroup } from "../document/types";
 import {
   CATALOG_VALIDATE_TYPES,
@@ -93,6 +94,9 @@ export function catalogValidationStateProp(type: string): string {
 function catalogValidationValue(type: string, raw: unknown): unknown {
   if (raw === null || raw === undefined) return undefined;
   if (typeof raw === "number") return Number.isNaN(raw) ? undefined : raw;
+  // (A ColorField editing a channel holds its color in the channel's space — a condition reads hex.)
+  if (type === "ColorField" && typeof raw === "string")
+    return catalogColorFieldHex(raw);
   if (typeof raw === "string" || typeof raw === "boolean") return raw;
   if (raw instanceof Set || Array.isArray(raw)) return [...raw].map(String);
   if (typeof raw === "object") {

@@ -212,6 +212,13 @@ describe("ADR-256 Decision 7 — presentWhen: nonEmptyText", () => {
         expect(template.definitionId).toBe(
           "lib:definition:origin-component-fielderror",
         );
+      else if (
+        /^lib:template:component-(range)?calendar__error$/.test(template.id)
+      )
+        // S2 Calendar · RangeCalendar `errorMessage` (contract 120) — a TagGroup's pattern.
+        expect(template.definitionId).toBe(
+          "lib:definition:origin-component-fielderror",
+        );
       else
         expect(template.definitionId).toMatch(
           /origin-component-(label|description)$/,

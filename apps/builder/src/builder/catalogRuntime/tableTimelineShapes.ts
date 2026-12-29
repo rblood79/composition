@@ -91,6 +91,7 @@ export function tableTimelineShapes(
     align: "left" | "center" = "left",
     fill = color("{color.neutral}"),
     fontWeight = 400,
+    overflow: "visible" | "ellipsis" = "visible",
   ) => {
     if (maxWidth > 0)
       shapes.push({
@@ -106,7 +107,7 @@ export function tableTimelineShapes(
         baseline: "middle",
         align,
         whiteSpace: "nowrap",
-        overflow: "clip",
+        overflow,
       });
   };
   const tierHeight = header && scene.major.length ? height / 2 : height;
@@ -215,6 +216,7 @@ export function tableTimelineShapes(
           align: tier === 0 ? "left" : "center",
           whiteSpace: "nowrap",
           overflow: "clip",
+          clipInset: metrics.tickInset,
         });
       }
       shapes.push({
@@ -423,6 +425,7 @@ export function tableTimelineShapes(
           "left",
           color("{color.neutral}"),
           metrics.labelWeight,
+          "ellipsis",
         );
       }
     }

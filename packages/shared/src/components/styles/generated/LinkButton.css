@@ -53,6 +53,10 @@
   background: var(--accent-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="accent"][aria-expanded="true"]) {
+  background: var(--accent-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="accent"][data-pressed]) {
   background: var(--accent-fill-hover);
 }
@@ -70,6 +74,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-fill-style="outline"][data-hovered]) {
+  background: var(--neutral-surface);
+}
+
+.react-aria-LinkButton:where([data-variant="accent"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--neutral-surface);
 }
 
@@ -93,6 +101,10 @@
   background: var(--accent-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"][aria-expanded="true"]) {
+  background: var(--accent-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"][data-pressed]) {
   background: var(--accent-fill-hover);
 }
@@ -110,6 +122,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-black-100);
+}
+
+.react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-black-100);
 }
 
@@ -133,6 +149,10 @@
   background: var(--accent-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"][aria-expanded="true"]) {
+  background: var(--accent-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"][data-pressed]) {
   background: var(--accent-fill-hover);
 }
@@ -150,6 +170,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-white-100);
+}
+
+.react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-white-100);
 }
 
@@ -397,6 +421,10 @@
   background: var(--neutral-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="primary"][aria-expanded="true"]) {
+  background: var(--neutral-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="primary"][data-pressed]) {
   background: var(--neutral-fill-hover);
 }
@@ -414,6 +442,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-fill-style="outline"][data-hovered]) {
+  background: var(--neutral-surface);
+}
+
+.react-aria-LinkButton:where([data-variant="primary"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--neutral-surface);
 }
 
@@ -437,6 +469,10 @@
   background: var(--static-black-900);
 }
 
+.react-aria-LinkButton:where([data-variant="primary"][data-static-color="black"][aria-expanded="true"]) {
+  background: var(--static-black-900);
+}
+
 .react-aria-LinkButton:where([data-variant="primary"][data-static-color="black"][data-pressed]) {
   background: var(--static-black-900);
 }
@@ -454,6 +490,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-black-100);
+}
+
+.react-aria-LinkButton:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-black-100);
 }
 
@@ -477,6 +517,10 @@
   background: var(--static-white-900);
 }
 
+.react-aria-LinkButton:where([data-variant="primary"][data-static-color="white"][aria-expanded="true"]) {
+  background: var(--static-white-900);
+}
+
 .react-aria-LinkButton:where([data-variant="primary"][data-static-color="white"][data-pressed]) {
   background: var(--static-white-900);
 }
@@ -494,6 +538,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-white-100);
+}
+
+.react-aria-LinkButton:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-white-100);
 }
 
@@ -741,6 +789,10 @@
   background: var(--neutral-surface-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="secondary"][aria-expanded="true"]) {
+  background: var(--neutral-surface-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="secondary"][data-pressed]) {
   background: var(--neutral-surface-hover);
 }
@@ -758,6 +810,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-fill-style="outline"][data-hovered]) {
+  background: var(--neutral-surface);
+}
+
+.react-aria-LinkButton:where([data-variant="secondary"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--neutral-surface);
 }
 
@@ -781,6 +837,10 @@
   background: var(--static-black-200);
 }
 
+.react-aria-LinkButton:where([data-variant="secondary"][data-static-color="black"][aria-expanded="true"]) {
+  background: var(--static-black-200);
+}
+
 .react-aria-LinkButton:where([data-variant="secondary"][data-static-color="black"][data-pressed]) {
   background: var(--static-black-200);
 }
@@ -798,6 +858,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-black-100);
+}
+
+.react-aria-LinkButton:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-black-100);
 }
 
@@ -821,6 +885,10 @@
   background: var(--static-white-200);
 }
 
+.react-aria-LinkButton:where([data-variant="secondary"][data-static-color="white"][aria-expanded="true"]) {
+  background: var(--static-white-200);
+}
+
 .react-aria-LinkButton:where([data-variant="secondary"][data-static-color="white"][data-pressed]) {
   background: var(--static-white-200);
 }
@@ -838,6 +906,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-white-100);
+}
+
+.react-aria-LinkButton:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-white-100);
 }
 
@@ -1085,6 +1157,10 @@
   background: var(--negative-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="negative"][aria-expanded="true"]) {
+  background: var(--negative-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="negative"][data-pressed]) {
   background: var(--negative-fill-hover);
 }
@@ -1102,6 +1178,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-fill-style="outline"][data-hovered]) {
+  background: var(--neutral-surface);
+}
+
+.react-aria-LinkButton:where([data-variant="negative"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--neutral-surface);
 }
 
@@ -1125,6 +1205,10 @@
   background: var(--negative-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="negative"][data-static-color="black"][aria-expanded="true"]) {
+  background: var(--negative-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="negative"][data-static-color="black"][data-pressed]) {
   background: var(--negative-fill-hover);
 }
@@ -1142,6 +1226,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-black-100);
+}
+
+.react-aria-LinkButton:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-black-100);
 }
 
@@ -1165,6 +1253,10 @@
   background: var(--negative-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="negative"][data-static-color="white"][aria-expanded="true"]) {
+  background: var(--negative-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="negative"][data-static-color="white"][data-pressed]) {
   background: var(--negative-fill-hover);
 }
@@ -1182,6 +1274,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  background: var(--static-white-100);
+}
+
+.react-aria-LinkButton:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   background: var(--static-white-100);
 }
 
@@ -1917,6 +2013,10 @@
   color: var(--fg-on-accent-fill);
 }
 
+.react-aria-LinkButton:where([data-variant="accent"][aria-expanded="true"]) {
+  color: var(--fg-on-accent-fill);
+}
+
 .react-aria-LinkButton:where([data-variant="accent"][data-pressed]) {
   color: var(--fg-on-accent-fill);
 }
@@ -1934,6 +2034,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-fill-style="outline"][data-hovered]) {
+  color: var(--neutral-content-hover);
+}
+
+.react-aria-LinkButton:where([data-variant="accent"][data-fill-style="outline"][aria-expanded="true"]) {
   color: var(--neutral-content-hover);
 }
 
@@ -2195,6 +2299,10 @@
   color: var(--on-neutral);
 }
 
+.react-aria-LinkButton:where([data-variant="primary"][aria-expanded="true"]) {
+  color: var(--on-neutral);
+}
+
 .react-aria-LinkButton:where([data-variant="primary"][data-pressed]) {
   color: var(--on-neutral);
 }
@@ -2212,6 +2320,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-fill-style="outline"][data-hovered]) {
+  color: var(--neutral-content-hover);
+}
+
+.react-aria-LinkButton:where([data-variant="primary"][data-fill-style="outline"][aria-expanded="true"]) {
   color: var(--neutral-content-hover);
 }
 
@@ -2473,6 +2585,10 @@
   color: var(--neutral-content-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="secondary"][aria-expanded="true"]) {
+  color: var(--neutral-content-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="secondary"][data-pressed]) {
   color: var(--neutral-content-hover);
 }
@@ -2490,6 +2606,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-fill-style="outline"][data-hovered]) {
+  color: var(--neutral-content-hover);
+}
+
+.react-aria-LinkButton:where([data-variant="secondary"][data-fill-style="outline"][aria-expanded="true"]) {
   color: var(--neutral-content-hover);
 }
 
@@ -2751,6 +2871,10 @@
   color: var(--fg-on-negative);
 }
 
+.react-aria-LinkButton:where([data-variant="negative"][aria-expanded="true"]) {
+  color: var(--fg-on-negative);
+}
+
 .react-aria-LinkButton:where([data-variant="negative"][data-pressed]) {
   color: var(--fg-on-negative);
 }
@@ -2768,6 +2892,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-fill-style="outline"][data-hovered]) {
+  color: var(--neutral-content-hover);
+}
+
+.react-aria-LinkButton:where([data-variant="negative"][data-fill-style="outline"][aria-expanded="true"]) {
   color: var(--neutral-content-hover);
 }
 
@@ -3505,6 +3633,10 @@
   border-color: var(--accent-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="accent"][aria-expanded="true"]) {
+  border-color: var(--accent-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="accent"][data-pressed]) {
   border-color: var(--accent-fill-hover);
 }
@@ -3522,6 +3654,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-fill-style="outline"][data-hovered]) {
+  border-color: currentColor;
+}
+
+.react-aria-LinkButton:where([data-variant="accent"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: currentColor;
 }
 
@@ -3549,6 +3685,10 @@
   border-color: currentColor;
 }
 
+.react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
+  border-color: currentColor;
+}
+
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
   border-color: currentColor;
 }
@@ -3570,6 +3710,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  border-color: currentColor;
+}
+
+.react-aria-LinkButton:where([data-variant="accent"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: currentColor;
 }
 
@@ -3743,6 +3887,10 @@
   border-color: var(--neutral-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="primary"][aria-expanded="true"]) {
+  border-color: var(--neutral-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="primary"][data-pressed]) {
   border-color: var(--neutral-fill-hover);
 }
@@ -3760,6 +3908,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-fill-style="outline"][data-hovered]) {
+  border-color: var(--neutral-fill-hover);
+}
+
+.react-aria-LinkButton:where([data-variant="primary"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: var(--neutral-fill-hover);
 }
 
@@ -3787,6 +3939,10 @@
   border-color: var(--static-black-900);
 }
 
+.react-aria-LinkButton:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
+  border-color: var(--static-black-900);
+}
+
 .react-aria-LinkButton:where([data-variant="primary"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
   border-color: var(--static-black-900);
 }
@@ -3808,6 +3964,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  border-color: var(--static-white-900);
+}
+
+.react-aria-LinkButton:where([data-variant="primary"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: var(--static-white-900);
 }
 
@@ -3981,6 +4141,10 @@
   border-color: var(--neutral-outline-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="secondary"][aria-expanded="true"]) {
+  border-color: var(--neutral-outline-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="secondary"][data-pressed]) {
   border-color: var(--neutral-outline-hover);
 }
@@ -3998,6 +4162,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-fill-style="outline"][data-hovered]) {
+  border-color: var(--neutral-outline-hover);
+}
+
+.react-aria-LinkButton:where([data-variant="secondary"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: var(--neutral-outline-hover);
 }
 
@@ -4025,6 +4193,10 @@
   border-color: var(--static-black-400);
 }
 
+.react-aria-LinkButton:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
+  border-color: var(--static-black-400);
+}
+
 .react-aria-LinkButton:where([data-variant="secondary"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
   border-color: var(--static-black-400);
 }
@@ -4046,6 +4218,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  border-color: var(--static-white-400);
+}
+
+.react-aria-LinkButton:where([data-variant="secondary"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: var(--static-white-400);
 }
 
@@ -4219,6 +4395,10 @@
   border-color: var(--negative-fill-hover);
 }
 
+.react-aria-LinkButton:where([data-variant="negative"][aria-expanded="true"]) {
+  border-color: var(--negative-fill-hover);
+}
+
 .react-aria-LinkButton:where([data-variant="negative"][data-pressed]) {
   border-color: var(--negative-fill-hover);
 }
@@ -4236,6 +4416,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-fill-style="outline"][data-hovered]) {
+  border-color: currentColor;
+}
+
+.react-aria-LinkButton:where([data-variant="negative"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: currentColor;
 }
 
@@ -4263,6 +4447,10 @@
   border-color: currentColor;
 }
 
+.react-aria-LinkButton:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][aria-expanded="true"]) {
+  border-color: currentColor;
+}
+
 .react-aria-LinkButton:where([data-variant="negative"][data-static-color="black"][data-fill-style="outline"][data-pressed]) {
   border-color: currentColor;
 }
@@ -4284,6 +4472,10 @@
 }
 
 .react-aria-LinkButton:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][data-hovered]) {
+  border-color: currentColor;
+}
+
+.react-aria-LinkButton:where([data-variant="negative"][data-static-color="white"][data-fill-style="outline"][aria-expanded="true"]) {
   border-color: currentColor;
 }
 
@@ -4767,6 +4959,11 @@
   background-origin: border-box;
 }
 
+.react-aria-LinkButton:where([data-variant="premium"][aria-expanded="true"]) {
+  background-image: linear-gradient(to bottom right, #9c28af 0%, #6338ee 66%, #274dea 100%);
+  background-origin: border-box;
+}
+
 .react-aria-LinkButton:where([data-variant="premium"][data-pressed]) {
   background-image: linear-gradient(to bottom right, #9c28af 0%, #6338ee 66%, #274dea 100%);
   background-origin: border-box;
@@ -4795,6 +4992,11 @@
 }
 
 .react-aria-LinkButton:where([data-variant="genai"][data-hovered]) {
+  background-image: linear-gradient(to bottom right, #b72818 0%, #ba1650 33%, #6338ee 100%);
+  background-origin: border-box;
+}
+
+.react-aria-LinkButton:where([data-variant="genai"][aria-expanded="true"]) {
   background-image: linear-gradient(to bottom right, #b72818 0%, #ba1650 33%, #6338ee 100%);
   background-origin: border-box;
 }
@@ -5471,6 +5673,7 @@
 }
 
   .react-aria-LinkButton {
+    text-align: start;
     text-decoration: none;
   }
 

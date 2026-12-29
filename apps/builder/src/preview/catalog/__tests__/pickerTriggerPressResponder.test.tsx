@@ -9,7 +9,7 @@ import { Button } from "../../../../../../packages/shared/src/components/Button"
 afterEach(cleanup);
 
 /**
- * A Select's trigger (`PickerTriggerButton`) is drawn twice: in RAC's hidden collection tree, where
+ * A Select's trigger (`FieldTriggerButton`) is drawn twice: in RAC's hidden collection tree, where
  * the RAC Button renders nothing, and for real. A `PressResponder` around it warned "rendered
  * without a pressable child" from the hidden copy at every Preview mount (사용자 보고 2026-12-04 —
  * Gantt toolbar's scale Select). The mouse press keeps its pressed state until pointerup.

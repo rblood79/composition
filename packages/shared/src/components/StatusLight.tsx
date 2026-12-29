@@ -112,6 +112,9 @@ export function StatusLight(ownProps: StatusLightProps): React.ReactElement {
     10;
   const fillBase = paintAt(rule?.variants?.[variant]?.paint.backgroundColor);
   const dotColor = colorTokenToCss(fillBase);
+  const textColor = colorTokenToCss(
+    paintAt(rule?.variants?.[variant]?.paint.color),
+  );
 
   // catalog sizes[size].height read-through (0 = 글자 줄 — S2, ADR-295 후속 B3. 전 ADR-151 B9 의 고정 높이).
   // 점 ↔ 글자 = rule `sizes[size].gap` — S2 `text-to-visual` 형 (6/14 em, 터치 8/17 em). 그 식을 기기 변수로
@@ -137,6 +140,11 @@ export function StatusLight(ownProps: StatusLightProps): React.ReactElement {
         flexDirection: "row",
         alignItems: "center",
         gap,
+        // (S2 `wrapper` sets the words' font and color itself — a Card's or the page's does not reach
+        //  them; an authored value does.)
+        fontSize,
+        lineHeight,
+        color: textColor,
         ...(boxHeight !== undefined ? { height: boxHeight } : {}),
         ...style,
       }}
@@ -155,9 +163,7 @@ export function StatusLight(ownProps: StatusLightProps): React.ReactElement {
       >
         <circle r="50%" cx="50%" cy="50%" />
       </svg>
-      {children != null && children !== "" && (
-        <span style={{ fontSize, lineHeight }}>{children}</span>
-      )}
+      {children != null && children !== "" && <span>{children}</span>}
     </div>
   );
 }

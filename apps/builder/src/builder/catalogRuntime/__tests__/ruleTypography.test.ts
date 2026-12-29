@@ -272,6 +272,150 @@ describe("typography on a component whose rule draws its words", () => {
     expect(h.words("Badge")[0]!.fontFamilies[0]).toBe("Inter");
   });
 
+  it.each([
+    ["Button", "left"],
+    ["LinkButton", "left"],
+    ["ToggleButton", "center"],
+    ["ActionButton", "center"],
+  ])(
+    "a %s's words start at its own `text-align` (%s), not at an ancestor's",
+    (type, align) => {
+      const h = open();
+      const frame = h.place("frame")!;
+      const id = h.place(type)!;
+      into(h, id, frame);
+      h.style(frame, { textAlign: "right" });
+      expect(h.words("Text")[0]!.align ?? "left").toBe(align);
+      // (its own still wins)
+      h.style(id, { textAlign: "right" });
+      expect(h.words("Text")[0]!.align).toBe("right");
+    },
+  );
+
+  it("a token field's words — a block's lines — take an ancestor's `text-align`", () => {
+    const h = open();
+    const id = h.place("TokenField", { placeholder: "Tokens" })!;
+    h.style(id, { textAlign: "center" });
+    expect(h.words("TokenInput")[0]!.align).toBe("center");
+    // (A native `<input>`'s UA sheet resets it.)
+    h.style(h.place("TextField", { placeholder: "Name" })!, {
+      textAlign: "center",
+    });
+    expect(h.words("Input")[0]!.align).toBe("left");
+  });
+
+  it("a rule's words are cut at its padding box where it clips — a flex box has no ellipsis", () => {
+    const h = open();
+    h.place("Select");
+    const [value] = h.words("SelectValue");
+    expect(value).toMatchObject({ clipText: true });
+    expect(value!.textOverflow).toBeUndefined();
+    const id = h.place("StatusLight")!;
+    expect(h.words("StatusLight")[0]!.clipText).toBeUndefined();
+    h.style(id, { overflow: "hidden", borderWidth: "2px" });
+    expect(h.words("StatusLight")[0]).toMatchObject({
+      clipText: true,
+      clipTextInset: 2,
+    });
+  });
+
+  it("a StatusLight stacks its dot over its label in a column, and stands on its dot in a line", () => {
+    const h = open();
+    const id = h.place("StatusLight")!;
+    h.style(id, { alignSelf: "flex-start", width: "fit-content" });
+    const record = () => h.ofType("StatusLight")[0]!;
+    const box = () => h.root.getGeometry([record().id]).get(record().id)!;
+    const dot = () => {
+      let at: { x: number; y: number } | undefined;
+      const visit = (data?: SkiaNodeData) => {
+        // (a circle is a box as round as it is wide)
+        if (data && data.width === 10 && data.height === 10)
+          at = { x: data.x, y: data.y };
+        for (const child of data?.children ?? []) visit(child);
+      };
+      new CatalogCanvasScene(h.root);
+      visit(getSkiaNode(record().id) as SkiaNodeData);
+      return at!;
+    };
+    const row = box();
+    const [line] = h.words("StatusLight");
+    expect(row.width).toBeCloseTo(line!.paddingLeft + line!.maxWidth, 3);
+    h.style(id, { flexDirection: "column" });
+    const lead = line!.paddingLeft;
+    expect(box()).toMatchObject({
+      width: row.width - lead,
+      height: row.height + lead,
+    });
+    const [stacked] = h.words("StatusLight");
+    expect(stacked).toMatchObject({ paddingLeft: 0, paddingTop: lead });
+    expect(dot()).toEqual({ x: (row.width - lead - 10) / 2, y: 0 });
+    h.style(id, { flexDirection: "row", height: "60px" });
+    expect(dot().y).toBe(25);
+    h.style(id, { alignItems: "flex-end" });
+    expect(dot().y).toBe(50);
+  });
+
+  it("a flex box's baseline is its first item's where the row aligns it", () => {
+    const measure = textMeasure as { fontBox?: CatalogTextMeasure["fontBox"] };
+    measure.fontBox = () => ({ ascent: 12, descent: 4, xHeight: 7 });
+    try {
+      const h = open();
+      const baseline = (type: string) =>
+        (
+          h.root as unknown as {
+            layout: {
+              getAppliedStyleObject(id: string): { leafBaseline?: number };
+            };
+          }
+        ).layout.getAppliedStyleObject(h.ofType(type)[0]!.id).leafBaseline!;
+      const light = h.place("StatusLight")!;
+      // (the dot's bottom edge — an `svg` has no baseline: (18 − 10) / 2 + 10)
+      expect(baseline("StatusLight")).toBe(14);
+      h.style(light, { height: "60px", alignItems: "flex-end" });
+      expect(baseline("StatusLight")).toBe(60);
+      h.style(light, { alignItems: "flex-start" });
+      expect(baseline("StatusLight")).toBe(10);
+      const link = h.place("Link")!;
+      h.style(link, { height: "60px", alignItems: "flex-start" });
+      const top = baseline("Link");
+      h.style(link, { alignItems: "flex-end" });
+      const end = baseline("Link");
+      h.style(link, { alignItems: "center" });
+      expect(end - top).toBeGreaterThan(30);
+      expect(baseline("Link") - top).toBeCloseTo((end - top) / 2, 3);
+    } finally {
+      delete measure.fontBox;
+    }
+  });
+
+  it("a Button narrower than its words in a row that wraps lays them out in its own box", () => {
+    const h = open();
+    const frame = h.place("frame")!;
+    h.style(frame, { display: "flex", flexWrap: "wrap", width: "60px" });
+    into(h, h.place("Button", { label: "Resources resources" })!, frame);
+    const box = (type: string) => {
+      const { id } = h.ofType(type)[0]!;
+      return h.root.getGeometry([id]).get(id)!;
+    };
+    const label = box("Text");
+    h.style(frame, { flexWrap: "nowrap" });
+    // (The layout engine's: only the wrapping row left them at the Button's natural width.)
+    expect(label).toMatchObject({
+      x: box("Text").x,
+      width: box("Text").width,
+    });
+  });
+
+  it("an ancestor's underline runs under a field's value and placeholder", () => {
+    const h = open();
+    const id = h.place("TextField", { placeholder: "Name" })!;
+    h.style(id, { textDecoration: "underline", letterSpacing: "3px" });
+    const [text] = h.words("Input");
+    expect(text!.decoration).toBe(1);
+    // (A native `<input>` resets the rest.)
+    expect(text!.letterSpacing).toBeUndefined();
+  });
+
   const into = (h: ReturnType<typeof open>, id: NodeId, parent: NodeId) =>
     h.workspace.execute(
       moveNodes({

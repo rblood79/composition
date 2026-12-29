@@ -9,9 +9,13 @@ import {
 } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
+import type { SideWidths } from "../workspace/canvas/styleConversion/borderGeometry";
 import { textFitsLine } from "../workspace/canvas/skia/textParagraphKey";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
-import { catalogEmptyDropSpot } from "../../../../../packages/shared/src/catalog/runtime/elementless";
+import {
+  catalogEmptyDropSpot,
+  catalogRuleElementless,
+} from "../../../../../packages/shared/src/catalog/runtime/elementless";
 import { catalogResolveFontRelativeText } from "../../../../../packages/shared/src/catalog/runtime/fontRelativeLengths";
 import {
   CATALOG_SKELETON_LOOK,
@@ -24,6 +28,7 @@ import { catalogParticipatesInLayout } from "../../../../../packages/shared/src/
 import {
   getIconData,
   getSkiaPrimitiveMode,
+  isSkiaMarkPrimitive,
   chartPartsNeeded,
   resolveToken,
   snapBorderWidth,
@@ -112,6 +117,7 @@ import {
   catalogDateInputPaintProps,
   placeFlexWords,
   catalogRuleNodeData,
+  skiaPrimitiveKeys,
   skiaFontSlant,
   skiaWordBreaks,
 } from "./ruleShapes";
@@ -561,6 +567,9 @@ function containerWithAuthoredPaint(
     : container(node, rect);
 }
 
+/** (`glyph` reads its box model as `box`.) */
+const boxOf = box;
+
 const glyph: Binding = (node, rect) => {
   assertSupportedVisual(node);
   // A glyph the owner names (`catalogDerivedProps` — a Disclosure's open chevron) over its own value.
@@ -620,7 +629,7 @@ const glyph: Binding = (node, rect) => {
       column ? box.justifyContent : box.alignItems,
       column && reverse,
     );
-  return {
+  const icon: SkiaNodeData = {
     type: "icon_path",
     elementId: node.id,
     ...rect,
@@ -641,6 +650,20 @@ const glyph: Binding = (node, rect) => {
       ),
       strokeWidth: Number(node.props.strokeWidth ?? 2),
     },
+  };
+  // (Its box is drawn only when it has one to draw — a background, border or shadow on the DOM's root.)
+  const visual = node.visual;
+  if (
+    visual.fill === undefined &&
+    visual.borderColor === undefined &&
+    visual.boxShadow === undefined &&
+    !node.fills?.length
+  )
+    return icon;
+  const { elementId: _id, ...mark } = icon;
+  return {
+    ...boxOf(node, rect),
+    children: [{ ...mark, x: 0, y: 0 }],
   };
 };
 
@@ -1108,10 +1131,10 @@ function ownerDrawnPartNodeData(
     throw new Error(`CATALOG_CANVAS_PART_OWNER_REQUIRED:${node.id}`);
   const primitive = OWNER_DRAWN_PART_PRIMITIVES[root.typeOf(node)];
   // The owner's input with every primitive (its part child is this node).
-  const input = {
+  const input = withoutOwnBox({
     ...ruleShapeInput(root, owner, rect),
     childPrimitive: undefined,
-  };
+  });
   let data: SkiaNodeData;
   if (getSkiaPrimitiveMode(primitive) === "replace")
     data = catalogRuleNodeData(input);
@@ -1412,6 +1435,63 @@ function fieldBoxShapeInput(
   };
 }
 
+/** The node's box values a mark rule (`isSkiaMarkPrimitive`) must not take for its mark. */
+const OWN_BOX_KEYS = [
+  "fill",
+  "backgroundColor",
+  "borderColor",
+  "borderWidth",
+  "borderStyle",
+  "radius",
+] as const;
+
+function withoutOwnBox(input: CatalogRuleShapeInput): CatalogRuleShapeInput {
+  const authoredVisual = Object.fromEntries(
+    Object.entries(input.authoredVisual).filter(
+      ([key]) => !(OWN_BOX_KEYS as readonly string[]).includes(key),
+    ),
+  );
+  return { ...input, authoredVisual };
+}
+
+/**
+ * A mark (status dot · progress arc · checkbox · radio · switch) in the box its author painted: the DOM
+ * puts an authored background · border on the root element and the mark keeps the rule's colors.
+ */
+function withOwnBox(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  rect: Rect,
+  mark: SkiaNodeData,
+): SkiaNodeData {
+  const authored = catalogVisualWithBackground({
+    visual: catalogAuthoredVisual(root, node),
+  } as CatalogConsumerNode).visual;
+  const own = Object.fromEntries(
+    OWN_BOX_KEYS.filter((key) => authored[key] !== undefined).map((key) => [
+      key,
+      authored[key],
+    ]),
+  ) as CatalogConsumerNode["visual"];
+  if (
+    !Object.keys(own).length &&
+    !node.fills?.length &&
+    !CATALOG_SIDE_WIDTH_KEYS.some((key) => authored[key] !== undefined)
+  )
+    return mark;
+  const {
+    elementId: _id,
+    presentationFillTargets: _fillTargets,
+    ...inner
+  } = mark;
+  return {
+    // (Its corner is the rule's where the author gave none — a Switch's `full`.)
+    ...box({ ...node, visual: { radius: node.visual.radius, ...own } }, rect),
+    clipChildren: mark.clipChildren,
+    children: [{ ...inner, x: 0, y: 0 }],
+  };
+}
+
 /** Canvas node data for a rule-backed node (`ruleShapes.ts`). */
 function ruleNodeData(
   root: CatalogCompositionRoot,
@@ -1419,11 +1499,13 @@ function ruleNodeData(
   rect: Rect,
 ): SkiaNodeData {
   const input = fieldBoxShapeInput(root, node, rect);
-  const data = withRuleTextRuns(
-    catalogRuleNodeData(input),
+  const isMark = skiaPrimitiveKeys(input.type).some(isSkiaMarkPrimitive);
+  const mark = withRuleTextRuns(
+    catalogRuleNodeData(isMark ? withoutOwnBox(input) : input),
     node,
     tokenInputChips(root, node),
   );
+  const data = isMark ? withOwnBox(root, node, rect, mark) : mark;
   const content: SkiaNodeData[] = [];
   if (catalogButtonPending(root.typeOf(node), node.props))
     content.push(
@@ -1716,6 +1798,13 @@ function paintedRestNode(
   binding: Binding | undefined,
   parent: CatalogConsumerNode | undefined,
 ): SkiaNodeData {
+  // (No element of its own in the DOM — a trigger wrapper, Autocomplete, Skeleton: a box paint, shadow
+  //  or opacity written on it reaches nothing there.)
+  const type = root.typeOf(node);
+  if (catalogRuleElementless(type))
+    return catalogEmptyDropSpot(type, node.children.length)
+      ? emptyDropSpot(node, rect)
+      : container({ ...node, visual: {} }, rect);
   return withOverflowClip(
     node,
     withOpacity(
@@ -2325,16 +2414,30 @@ function withDisclosureBorders(
     last: props._lastChild === true,
   });
   if (!borders || (!borders.top && !borders.bottom)) return data;
+  const authored = catalogAuthoredVisual(root, node);
+  const all = authored.borderWidth;
+  const [top, right, bottom, left] = (
+    [borders.top, 0, borders.bottom, 0] as const
+  ).map((rule, side) =>
+    snapBorderWidth(
+      Number(authored[CATALOG_SIDE_WIDTH_KEYS[side]] ?? all ?? rule),
+    ),
+  );
   return {
     ...data,
     box: {
       fillColor: Float32Array.of(0, 0, 0, 0),
       borderRadius: 0,
       ...data.box,
-      strokeColor: rgba(cssVarColor(borders.color, root.colorMode)),
-      strokeWidth: Math.max(borders.top, borders.bottom),
-      strokeWidths: [borders.top, 0, borders.bottom, 0],
-      strokeStyle: "solid",
+      strokeColor: rgba(
+        cssVarColor(authored.borderColor ?? borders.color, root.colorMode),
+      ),
+      strokeWidth: Math.max(top, right, bottom, left),
+      strokeWidths:
+        top === right && right === bottom && bottom === left
+          ? undefined
+          : [top, right, bottom, left],
+      strokeStyle: (authored.borderStyle ?? "solid") as "solid",
     },
   };
 }
@@ -2360,12 +2463,34 @@ function withOverflowClip(
     ),
   );
   const even = top === right && right === bottom && bottom === left;
+  const inset =
+    even && top === 0
+      ? undefined
+      : even
+        ? top!
+        : ([top, right, bottom, left] as SideWidths);
+  // (The words the rule draws are the box's content as its child nodes are — a Select's value ran over
+  //  its chevron: `text-overflow` moves nothing in a flex box, its `overflow` still cuts.)
+  const clip = (item: SkiaNodeData) => {
+    if (item.text) {
+      item.text.clipText = true;
+      if (inset !== undefined) item.text.clipTextInset = inset;
+    }
+    // (In this box: a Badge's words are cut at their own item — `placeFlexWords`.)
+    for (const child of item.children ?? [])
+      if (
+        child.x === 0 &&
+        child.y === 0 &&
+        child.width === data.width &&
+        child.height === data.height
+      )
+        clip(child);
+  };
+  clip(data);
   return {
     ...data,
     clipChildren: true,
-    ...(even && top === 0
-      ? {}
-      : { clipBorderInset: even ? top : [top, right, bottom, left] }),
+    ...(inset === undefined ? {} : { clipBorderInset: inset }),
   };
 }
 

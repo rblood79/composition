@@ -158,6 +158,12 @@ export interface SkiaNodeData {
     textIndent?: number;
     fontVariant?: string;
     clipText?: boolean;
+    /** The borders `clipText` leaves out of its cut (CSS clips at the padding box): one width, or top · right · bottom · left. */
+    clipTextInset?: number | SideWidths;
+    /** Cut this many px outside the text's own band (`paddingLeft` · `maxWidth`): a label whose element clips inside a bigger drawing. */
+    clipBand?: number;
+    /** CSS `text-overflow: ellipsis` over lines that wrap: each line wider than the band ends in an ellipsis. */
+    ellipsisLines?: boolean;
     /** G4: CSS text-shadow 목록 (shadow-first 2-pass 렌더링) */
     textShadows?: TextShadow[];
     /**

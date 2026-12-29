@@ -167,6 +167,81 @@ describe("ADR-321 G4 — Rating 등록 · 정지 모양", () => {
     t.workspace.dispose();
   });
 
+  it("the stars stand where the written flex values put them — input: one row, display only: each star", async () => {
+    const t = await place();
+    const put = (values: Record<string, unknown>, layout = {}) => {
+      const set = (from: Record<string, unknown>) =>
+        Object.fromEntries(
+          Object.entries(from).map(([k, value]) => [k, { kind: "set", value }]),
+        ) as never;
+      t.workspace.execute(
+        setFields({
+          targets: [t.workspace.itemOfRecord(t.rating().id)!.target],
+          sizing: set({ width: 200, height: 160 }),
+          visual: set(values),
+          layout: set(layout),
+        }),
+      );
+    };
+    const at = () =>
+      t.canvas().stars.map((star) =>
+        star
+          .split("@")[1]!
+          .split(",")
+          .map((n) => Math.round(Number(n))),
+      );
+    // Input: 5 × 18 + 4 × 10 = 130 wide row.
+    put({ gap: 10 }, { justifyContent: "center", alignItems: "flex-end" });
+    expect(at()).toEqual([0, 28, 56, 84, 112].map((x) => [35 + x, 142]));
+    // (The press areas follow the written gap: the track's slot is 28 wide.)
+    await dom(t);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+    const track = document.querySelector<HTMLElement>(".rating-track");
+    if (track) {
+      expect(track.style.width).toBe("140px");
+      // Its margin box is the star row: 140 − 19 + 9 = 130.
+      expect(track.style.marginLeft).toBe("-19px");
+      expect(track.style.marginRight).toBe("9px");
+    }
+    put({ gap: 10 }, { flexDirection: "column", alignItems: "flex-start" });
+    expect(at()[4]).toEqual([112, 71]);
+    // Display only: the stars themselves are the items.
+    t.write({ isReadOnly: true });
+    put(
+      { gap: 10 },
+      {
+        flexDirection: "column",
+        justifyContent: "flex-start",
+        alignItems: "center",
+      },
+    );
+    expect(at()).toEqual([0, 28, 56, 84, 112].map((y) => [91, y]));
+    put(
+      { gap: 0 },
+      { flexDirection: "row-reverse", justifyContent: "space-between" },
+    );
+    expect(at().map(([x]) => x)).toEqual([182, 137, 91, 46, 0]);
+    t.workspace.dispose();
+  });
+
+  it("a fit-content Rating is its star row plus padding", async () => {
+    const t = await place();
+    t.workspace.execute(
+      setFields({
+        targets: [t.workspace.itemOfRecord(t.rating().id)!.target],
+        sizing: {} as never,
+        visual: {
+          width: { kind: "set", value: "fit-content" },
+          height: { kind: "set", value: "fit-content" },
+          gap: { kind: "set", value: 10 },
+          paddingX: { kind: "set", value: 6 },
+        } as never,
+      }),
+    );
+    expect(t.box()).toEqual([142, 18]);
+    t.workspace.dispose();
+  });
+
   it("the start value's stars — Canvas = DOM: none placed (0), then 3, then display-only 2.5", async () => {
     const t = await place();
     // M: stars 18 apart 22 (18 + 4), top 7.

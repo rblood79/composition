@@ -28,9 +28,10 @@ import { createLazyModule } from "../../utils/lazyModule";
 import { useLazyModule } from "../../hooks/useLazyModule";
 import { FieldSearch } from "./filterFieldsOrigin.components";
 import { FilterBar, FilterChip } from "../../components/FilterBar";
+import { MenuTrigger } from "../../components/MenuTrigger";
+import { OverlayTriggerPress } from "../../components/OverlayTriggerPress";
 import { DialogTrigger } from "react-aria-components/Dialog";
 import { I18nProvider } from "react-aria-components/I18nProvider";
-import { MenuTrigger } from "react-aria-components/Menu";
 import { PressResponder } from "react-aria/private/interactions/PressResponder";
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
 import { FilterValueOrigin } from "./columnFilterOrigin.components";
@@ -257,7 +258,7 @@ function CatalogFilterBarRun({
               isOpen={builderOpen}
               onOpenChange={setBuilderOpen}
             >
-              {element}
+              <OverlayTriggerPress>{element}</OverlayTriggerPress>
               {builderOpen && <FilterBuilderSlot overlay />}
             </DialogTrigger>
           )
@@ -559,7 +560,7 @@ export function ValueEditor({
   const valueEditor = run.dialogs.get("valueeditor");
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
-      {trigger}
+      <OverlayTriggerPress>{trigger}</OverlayTriggerPress>
       {open && valueEditor && run.root.domInputs.get(valueEditor) && (
         <I18nProvider locale={run.locale}>
           <Suspense fallback={null}>

@@ -78,6 +78,18 @@ function canvasWords(data: SkiaNodeData): Words {
   };
 }
 
+/** Whether the Canvas ends a line of the words in an ellipsis: it draws less than the words uncut. */
+function canvasCuts(data: SkiaNodeData): boolean {
+  const uncut = (item: SkiaNodeData): SkiaNodeData => ({
+    ...item,
+    text: item.text && { ...item.text, ellipsisLines: false },
+    children: item.children?.map(uncut),
+  });
+  const cut = canvasWords(data);
+  const whole = canvasWords(uncut(data));
+  return cut.right !== whole.right;
+}
+
 /** The words of the DOM element, from its corner. */
 function domWords(element: HTMLElement): Words {
   const origin = element.getBoundingClientRect();
@@ -184,7 +196,11 @@ it("a Badge cuts its words at its padding", () => {
     // (The inline editor's field is the block between the paddings, however many lines — `resolveTextEditBox`.)
     expect(words.text!.verticalAlign).toBe("top");
     // (`text-overflow: ellipsis` — as the DOM draws a word wider than its line.)
-    expect(words.text!.content).toMatch(/^inter?n?…$/);
+    const data = catalogCanvasNodeData(root, id);
+    expect(canvasCuts(data)).toBe(true);
+    expect(canvasWords(data).right).toBeLessThanOrEqual(
+      words.x + words.width + 1,
+    );
     expect(words.x).toBeCloseTo(text.left - box.left, 0);
     expect(words.width).toBeCloseTo(text.width, 0);
   } finally {
@@ -272,7 +288,7 @@ it.each([
     )!;
     const item = dom.element(id).querySelector<HTMLElement>(".badge-text")!;
     // (A line wider than its item is the one the DOM cuts with an ellipsis.)
-    expect(words.text!.content.includes("…")).toBe(
+    expect(canvasCuts(catalogCanvasNodeData(root, id))).toBe(
       item.scrollWidth > item.clientWidth,
     );
     expect(root.getGeometry([id]).get(id)!.height).toBeCloseTo(

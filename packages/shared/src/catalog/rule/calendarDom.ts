@@ -15,6 +15,8 @@ interface Entry {
 const CELL = "var(--calendar-cell, 30px)";
 const NAV = "& header > .month > .react-aria-Button";
 
+export const CALENDAR_ERROR_SELECTOR = "& > .react-aria-FieldError";
+
 /** Calendar · RangeCalendar: the header row, its heading groups and the day cells' base look. */
 export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
   "& header": {
@@ -79,6 +81,10 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
   },
   [`${NAV}[data-hovered]`]: { styles: { background: "var(--bg-muted)" } },
   [`${NAV}[data-pressed]`]: { styles: { background: "var(--bg-emphasis)" } },
+  // (RAC: the calendar's `isDisabled`, or no month left that way inside Min · Max.)
+  [`${NAV}[data-disabled]`]: {
+    styles: { color: "var(--fg-disabled)", cursor: "not-allowed" },
+  },
   [`${NAV} > .react-aria-Icon`]: { styles: { height: "auto" } },
   "& .react-aria-CalendarCell": {
     styles: {
@@ -112,12 +118,10 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
   "& .react-aria-CalendarCell:where([data-pressed])": {
     styles: { background: "color-mix(in srgb, var(--bg-muted) 75%, black)" },
   },
-  '& [slot="errorMessage"]': {
-    styles: {
-      "font-size": "var(--text-xs)",
-      color: "var(--negative)",
-      "margin-top": "var(--spacing-sm)",
-    },
+  // The error text (a FieldError part): the calendar's width, never its own — S2 `helpTextStyles`
+  //   `contain: inline-size` (the Canvas reads this block — `manualBoxRules` Calendar).
+  [CALENDAR_ERROR_SELECTOR]: {
+    styles: { width: "0px", "min-width": "100%" },
   },
 };
 

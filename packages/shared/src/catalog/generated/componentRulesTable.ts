@@ -20,7 +20,7 @@ import {
   BREADCRUMBS_ROOT_SELECTORS,
   BREADCRUMBS_SIZE_SELECTORS,
 } from "../rule/breadcrumbsDom";
-import { tagGroupDomStyles } from "../rule/tagGroupDom";
+import { TAG_GROUP_SIDE, tagGroupDomStyles } from "../rule/tagGroupDom";
 import { TREE_PART_STATE_STYLES, TREE_ROW_RADIUS } from "../rule/treeDom";
 import {
   CALENDAR_GRID_ROOT_SELECTORS,
@@ -758,6 +758,7 @@ const BUTTON_INLINE_ROOT_BOX = {
  * 역할별 토큰으로 정렬). 트리 순서 = S2 키 순서 (fill → outline → disabled → static).
  * - #5 pressed = hover 의 단 (`baseColor` 의 `:pressed` = `:hovered` 와 같은 다음 단 · accent `accent-1000`).
  *   S2 fill 은 테두리 폭 0 — 테두리 색은 바탕과 같은 값이라 pressed 에 테두리 링이 생기지 않는다.
+ * - `isExpanded` (여는 overlay 가 열린 동안) = hover 의 단 — S2 `isHovered || overlayTriggerState.isOpen`.
  * - #2 outline: 휴지 투명 · hover · pressed `gray-100` (`neutral-surface`). 테두리 primary `baseColor('gray-800')`
  *   (`neutral-fill` → `neutral-fill-hover`) · secondary `baseColor('gray-300')` (`neutral-outline` → `neutral-outline-hover`); S2 에 outline
  *   테두리가 없는 variant 는 그대로.
@@ -813,6 +814,7 @@ function buttonStaticPaint(spec: ButtonPaintSpec, tone: StaticTone) {
     backgroundColor: {
       default: rest,
       isHovered: hover,
+      isExpanded: hover,
       isPressed: hover,
       isFocusVisible: hover,
       isDisabled: ov(100),
@@ -820,6 +822,7 @@ function buttonStaticPaint(spec: ButtonPaintSpec, tone: StaticTone) {
         outline: {
           default: TRANSPARENT,
           isHovered: ov(100),
+          isExpanded: ov(100),
           isPressed: ov(100),
           isFocusVisible: ov(100),
           isDisabled: TRANSPARENT,
@@ -842,6 +845,7 @@ function buttonStaticPaint(spec: ButtonPaintSpec, tone: StaticTone) {
         outline: {
           default: borderRest,
           isHovered: borderHover,
+          isExpanded: borderHover,
           isPressed: borderHover,
           isFocusVisible: borderHover,
           isDisabled: ov(300),
@@ -870,6 +874,7 @@ function buttonPaint(spec: ButtonPaintSpec) {
       backgroundColor: {
         default: rest,
         isHovered: hover,
+        isExpanded: hover,
         isPressed: hover,
         isFocusVisible: hover,
         isDisabled: "{color.disabled}",
@@ -877,6 +882,7 @@ function buttonPaint(spec: ButtonPaintSpec) {
           outline: {
             default: TRANSPARENT,
             isHovered: OUTLINE_HOVER_FILL,
+            isExpanded: OUTLINE_HOVER_FILL,
             isPressed: OUTLINE_HOVER_FILL,
             isFocusVisible: OUTLINE_HOVER_FILL,
             isDisabled: TRANSPARENT,
@@ -887,6 +893,7 @@ function buttonPaint(spec: ButtonPaintSpec) {
       color: {
         default: spec.text,
         isHovered: spec.textHover ?? spec.text,
+        isExpanded: spec.textHover ?? spec.text,
         isPressed: spec.textHover ?? spec.text,
         isFocusVisible: spec.textHover ?? spec.text,
         isDisabled: "{color.disabled-content}",
@@ -894,6 +901,7 @@ function buttonPaint(spec: ButtonPaintSpec) {
           outline: {
             default: spec.outlineText,
             isHovered: "{color.neutral-content-hover}",
+            isExpanded: "{color.neutral-content-hover}",
             isPressed: "{color.neutral-content-hover}",
             isFocusVisible: "{color.neutral-content-hover}",
             isDisabled: "{color.disabled-content}",
@@ -904,6 +912,7 @@ function buttonPaint(spec: ButtonPaintSpec) {
       borderColor: {
         default: borderRest,
         isHovered: borderHover,
+        isExpanded: borderHover,
         isPressed: borderHover,
         isFocusVisible: borderHover,
         isDisabled: "{color.disabled}",
@@ -911,6 +920,7 @@ function buttonPaint(spec: ButtonPaintSpec) {
           outline: {
             default: outlineRest,
             isHovered: outlineHover,
+            isExpanded: outlineHover,
             isPressed: outlineHover,
             isFocusVisible: outlineHover,
             isDisabled: "{color.border-disabled}",
@@ -973,6 +983,7 @@ function gradientButtonPaint(
       backgroundImage: {
         default: gradient(spec.rest),
         isHovered: hover,
+        isExpanded: hover,
         isPressed: hover,
         isFocusVisible: hover,
         isDisabled: null,
@@ -2030,7 +2041,9 @@ const CALENDAR_STRUCTURE = {
   },
   stateStyles: {
     ...FOCUS_RING_STATE,
-    ...DISABLED_STATE,
+    // (S2 `Calendar.tsx`: a disabled calendar dims nothing — its days and nav Buttons take the disabled
+    //  color. A root opacity over the days' own color dimmed them twice.)
+    ...BUTTON_DISABLED_STATE,
   },
   composition: {
     delegation: [],
@@ -2470,6 +2483,18 @@ const SELECT_RULE: ComponentRule = {
 };
 
 /**
+ * The dot's side at each size (S2 `NotificationBadge` without a value: a square pill — its S · M are 8,
+ * L · XL 12). The Canvas box reads the sheet's block below (`manualBoxRules` Badge).
+ */
+const BADGE_DOT_SIDE = {
+  XS: "8px",
+  S: "8px",
+  M: "10px",
+  L: "12px",
+  XL: "14px",
+} as const;
+
+/**
  * S2 Badge `overflowMode` — one block, two readers: the rule's `containerVariants` (the Canvas — layout
  * measure · paint) and the DOM's `white-space` (`structure.composition.rootSelectors`, derived below, so a
  * design system set that changes a mode changes both).
@@ -2591,32 +2616,32 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       ...Object.fromEntries(
         AVATAR_GROUP_SIZES.map((size) => [
           String(size),
-          { height: 0, borderRadius: "{radius.full}" },
+          { height: 0, borderRadius: "{radius.none}" },
         ]),
       ),
       XS: {
         fontSize: "{typography.text-2xs}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: 0,
       },
       S: {
         fontSize: "{typography.text-xs}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: 0,
       },
       M: {
         fontSize: "{typography.text-sm}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: 0,
       },
       L: {
         fontSize: "{typography.text-base}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: 0,
       },
       XL: {
         fontSize: "{typography.text-lg}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: 0,
       },
     },
@@ -3426,16 +3451,22 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "white-space": BADGE_OVERFLOW_MODE.truncate.styles["white-space"],
             },
           },
-          "&[data-badge][data-dot]": { styles: { padding: "0" } },
-          '&[data-badge][data-dot][data-size="S"]': {
-            styles: { width: "8px", height: "8px", "min-width": "8px" },
+          "&[data-badge][data-dot]": {
+            styles: { padding: "0", "border-radius": "var(--radius-full)" },
           },
-          '&[data-badge][data-dot][data-size="M"]': {
-            styles: { width: "10px", height: "10px", "min-width": "10px" },
-          },
-          '&[data-badge][data-dot][data-size="L"]': {
-            styles: { width: "12px", height: "12px", "min-width": "12px" },
-          },
+          ...Object.fromEntries(
+            Object.entries(BADGE_DOT_SIDE).map(([size, side]) => [
+              `&[data-badge][data-dot][data-size="${size}"]`,
+              {
+                styles: {
+                  width: side,
+                  height: side,
+                  "min-width": side,
+                  "min-height": side,
+                },
+              },
+            ]),
+          ),
           "&[data-badge][data-pulsing]": {
             styles: {
               animation: "badge-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
@@ -3770,6 +3801,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       defaultBorder: "color",
       composition: {
         delegation: [],
+        // S2 `Button.tsx` `textAlign: 'start'` (Button · LinkButton): lines that wrap start together —
+        //   not at the native `<button>`'s centre, nor where an ancestor's `text-align` puts them.
+        rootSelectors: { "&": { styles: { "text-align": "start" } } },
       },
     },
   },
@@ -3783,31 +3817,31 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     sizes: {
       XS: {
         fontSize: "{typography.text-xs}",
-        borderRadius: "{radius.sm}",
+        borderRadius: "{radius.none}",
         height: 0,
         gap: 8,
       },
       S: {
         fontSize: "{typography.text-sm}",
-        borderRadius: "{radius.md}",
+        borderRadius: "{radius.none}",
         height: 0,
         gap: 8,
       },
       M: {
         fontSize: "{typography.text-base}",
-        borderRadius: "{radius.md}",
+        borderRadius: "{radius.none}",
         height: 0,
         gap: 12,
       },
       L: {
         fontSize: "{typography.text-lg}",
-        borderRadius: "{radius.lg}",
+        borderRadius: "{radius.none}",
         height: 0,
         gap: 12,
       },
       XL: {
         fontSize: "{typography.text-xl}",
-        borderRadius: "{radius.xl}",
+        borderRadius: "{radius.none}",
         height: 0,
         gap: 12,
       },
@@ -3843,6 +3877,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               default: "var(--fg-on-accent-fill)",
               isInvalid: "var(--fg-on-negative)",
             },
+            // (S2: the dot is the day's `currentColor`.)
+            isDisabled: "var(--fg-disabled)",
           },
         },
       },
@@ -5480,6 +5516,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isFocusVisible: "var(--focus-ring-offset)" },
+        // (S2 has no `isDisabled` here — was the manual sheet's, which the Canvas could not read.)
+        opacity: { isDisabled: 0.2 },
       },
     },
     defaultVariant: "default",
@@ -6055,17 +6093,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "border-radius": "var(--radius-xs)",
                 "caret-color": "transparent",
               },
-              "[data-invalid]": {
-                color: "var(--negative)",
-              },
-              "[data-invalid]:focus": {
-                background: "var(--negative)",
-                color: "var(--color-white)",
-              },
+              // (S2 `DateField.tsx` `dateSegment` has no invalid color — the field's edge and icon show it.)
               // (2026-11-23: the DateInput rule's `isDisabled` text — `{color.disabled-content}`, the
               //  Canvas's color; a `color-mix` of `--fg` drew it darker on the DOM only — 174 vs 198.)
+              // (After `[data-placeholder]`: an empty segment keeps the disabled color whole, S2.)
               "[data-disabled]": {
                 color: "var(--fg-disabled)",
+                opacity: "1",
                 cursor: "not-allowed",
               },
             },
@@ -6905,7 +6939,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       stateStyles: {
         ...FOCUS_RING_STATE,
-        ...DISABLED_STATE,
+        // (S2 `Disclosure.tsx`: a disabled one dims nothing — its trigger takes the disabled color, below.)
+        ...BUTTON_DISABLED_STATE,
         // ADR-297 Phase 3c — quiet: no top · bottom border; in a group only the last keeps its bottom border
         //   (S2 `isInGroup` · `:last-child`). The Canvas reads the same tree (`catalogDisclosureBorders`).
         borderTopWidth: { isQuiet: "0" },
@@ -7127,6 +7162,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             outline: "var(--focus-ring-width) solid var(--focus-ring)",
             "border-radius": "var(--radius-md)",
           },
+          // S2 `buttonStyles` `color.isDisabled` — its own Disclosure's or its Accordion's `isDisabled` (the
+          //   Canvas: the Button rule's disabled content, `presence.ts` `contextDisabledButton`).
+          ".react-aria-Button[slot='trigger'][data-disabled]": {
+            color: "var(--fg-disabled)",
+          },
           // chevron — ADR-256 Phase 8c: the trigger's Icon node (the reference `<ChevronRight />`):
           //   a fixed box in the flex row; its glyph turns with the expansion (below).
           ".react-aria-Button[slot='trigger'] > .react-aria-Icon": {
@@ -7272,7 +7312,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       element: "div",
       stateStyles: {
         ...FOCUS_RING_STATE,
-        ...DISABLED_STATE,
+        // (Its Disclosures are disabled with it — RAC's group context: their triggers show it.)
+        ...BUTTON_DISABLED_STATE,
       },
       composition: {
         layout: "flex-column",
@@ -12284,19 +12325,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     sizes: {
       S: {
         fontSize: "{typography.text-xs}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: scaled(16),
         indicator: { strokeWidth: 2 },
       },
       M: {
         fontSize: "{typography.text-sm}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: scaled(32),
         indicator: { strokeWidth: 3 },
       },
       L: {
         fontSize: "{typography.text-base}",
-        borderRadius: "{radius.full}",
+        borderRadius: "{radius.none}",
         height: scaled(64),
         indicator: { strokeWidth: 4 },
       },
@@ -12673,6 +12714,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 isInvalid: "var(--fg-on-negative)",
               },
             },
+            isDisabled: "var(--fg-disabled)",
           },
         },
       },
@@ -15961,34 +16003,26 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       gap: "{spacing.xs}",
     },
     // ADR-912 단계5 step4 (2026-06-17): TagGroup.spec.composition.containerVariants 이관 —
-    //   RSP TagGroup `labelPosition="side"` 정본(label 옆 가로 배치). spec 삭제 후
-    //   resolveActiveContainerVariants(builder catalog fallback)이 Skia layout 에 적용.
-    //   DOM 은 수동 TagGroup.css `[data-label-position="side"]` selector 가 담당(별도 축).
+    //   RSP TagGroup `labelPosition="side"` 정본 (S2 `field()` grid — 라벨 1열, 목록 · 설명 · 오류 문구 2열).
+    //   Canvas 배치가 읽고, DOM 은 `partStateStyles` 의 같은 블록 (`rule/tagGroupDom.ts` `TAG_GROUP_SIDE`).
     containerVariants: {
       "label-position": {
         side: {
-          styles: {
-            "flex-direction": "row",
-            "align-items": "flex-start",
-          },
+          styles: TAG_GROUP_SIDE.root,
           nested: [
+            // S2 labelAlign (2026-10-10): the side label's text at `--form-label-align` (the fields' block).
+            { selector: "> .react-aria-Label", styles: TAG_GROUP_SIDE.label },
             {
-              // S2 labelAlign (2026-10-10): the side label's text at `--form-label-align` (the
-              //   fields' block). Its width is its text (S2 side label column `auto`, as Meter ·
-              //   ProgressBar) — the track / list takes the rest.
-              selector: "> .react-aria-Label",
-              styles: {
-                "text-align": "var(--form-label-align, start)",
-                "justify-content": "var(--form-label-align, start)",
-              },
+              selector: "> .react-aria-TagList",
+              styles: TAG_GROUP_SIDE.content,
             },
             {
-              // (S2 side field: the input area is the rest of the row — `1fr`.)
-              selector: "> .react-aria-TagList",
-              styles: {
-                flex: "1 1 0%",
-                "min-width": "0",
-              },
+              selector: '> [slot="description"]',
+              styles: TAG_GROUP_SIDE.content,
+            },
+            {
+              selector: "> .react-aria-FieldError",
+              styles: TAG_GROUP_SIDE.content,
             },
           ],
         },
@@ -17951,6 +17985,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // The item is a column on the Canvas — its row (SideNavItemContent) then its child items (RAC
       //   draws them as the next rows, the Tree's way).
       containerStyles: {
+        width: "100%",
         display: "flex",
         flexDirection: "column",
         gap: "6px",
@@ -17972,7 +18007,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "padding-inline-start": `calc(${scaledLengthRef(12)} + (var(--tree-item-level, 1) - 1) * var(--indent))`,
               "padding-inline-end": "4px",
               "min-height": scaledLengthRef(32),
-              width: "100%",
               "box-sizing": "border-box",
               // (Its color · font size are the paint tree's and the size's — a resting color here
               //   came after the tree in the sheet and beat the current row's.)

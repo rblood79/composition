@@ -336,8 +336,8 @@ export const DEFAULT_FONT_OPTIONS = [
     label: "System Sans",
   },
   {
-    value:
-      "'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+    // (The S2 code font in both consumers — `withSpectrumCodeFamily`; an OS font by name is the DOM's alone.)
+    value: "monospace",
     label: "Monospace",
   },
 ].filter(

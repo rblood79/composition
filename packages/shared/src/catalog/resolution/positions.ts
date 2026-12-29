@@ -1,8 +1,5 @@
 import { isLibrarySampleSlot } from "../runtime/originViewNode";
-import {
-  CAROUSEL_ROOT_TEMPLATE,
-  carouselControlOfTemplate,
-} from "../document/carouselOrigins";
+import { catalogOriginKeepsChild } from "../document/originKeptChildren";
 import { tableHasEditingForm } from "./tableEditorPresence";
 import { catalogColumnHasMenu } from "./tableColumns";
 import type {
@@ -20,7 +17,6 @@ import type {
   TemplateId,
 } from "../document/types";
 import { CatalogValidationError } from "../document/validation";
-import { catalogPartSource } from "../document/originFork";
 import { isPropVar } from "../document/valueType";
 import {
   hasStateTemplateSyntax,
@@ -671,11 +667,10 @@ export function childPositions(
     instancePath,
     scope.path,
   );
-  const carouselControls =
-    change?.kind === "fillSlot" &&
-    catalogPartSource(reader.library, templateId) === CAROUSEL_ROOT_TEMPLATE
+  const keptChildren =
+    change?.kind === "fillSlot"
       ? readTemplate(reader, templateId).children.flatMap((id) => {
-          if (!carouselControlOfTemplate(catalogPartSource(reader.library, id)))
+          if (!catalogOriginKeepsChild(reader.library, templateId, id))
             return [];
           const control = templatePosition(
             reader,
@@ -698,7 +693,7 @@ export function childPositions(
         );
         return child ? [child] : [];
       }),
-      ...carouselControls,
+      ...keptChildren,
     ];
   if (change?.kind === "fillSlot")
     return [
@@ -706,7 +701,7 @@ export function childPositions(
         .map((id) => readNode(reader, id))
         .filter((child) => ownedPresentWithGiven(reader, child, options))
         .map((child) => ownedPosition(child, [...instancePath, child.id])),
-      ...carouselControls,
+      ...keptChildren,
     ];
   const template = readTemplate(reader, templateId);
   const nestedRoot = templateRootOf(reader, template.definitionId);

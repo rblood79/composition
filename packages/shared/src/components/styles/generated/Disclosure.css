@@ -55,7 +55,6 @@
 }
 
 .react-aria-Disclosure.react-aria-Disclosure:where([data-disabled]) {
-  opacity: 0.38;
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -208,6 +207,10 @@
   .react-aria-Disclosure .react-aria-Button[slot='trigger'][data-focus-visible] {
     outline: var(--focus-ring-width) solid var(--focus-ring);
     border-radius: var(--catalog-token-radius-md);
+  }
+
+  .react-aria-Disclosure .react-aria-Button[slot='trigger'][data-disabled] {
+    color: var(--fg-disabled);
   }
 
   .react-aria-Disclosure .react-aria-Button[slot='trigger'] > .react-aria-Icon {

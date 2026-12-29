@@ -14,6 +14,7 @@
 
   /* Container styles (ADR-071 + ADR-083 Phase 1) */
   gap: 6px;
+  width: 100%;
   display: flex;
   flex-direction: column;
 
@@ -82,7 +83,6 @@
     padding-inline-start: calc(calc(var(--catalog-token-size-unit) * 12 / 1) + (var(--tree-item-level, 1) - 1) * var(--indent));
     padding-inline-end: 4px;
     min-height: calc(var(--catalog-token-size-unit) * 32 / 1);
-    width: 100%;
     box-sizing: border-box;
     outline: none;
     cursor: default;

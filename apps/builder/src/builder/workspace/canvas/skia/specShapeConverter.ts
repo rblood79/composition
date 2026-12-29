@@ -5,6 +5,7 @@
  * CanvasKit/Skia 렌더러가 이해하는 SkiaNodeData로 변환한다.
  */
 
+import { withSpectrumCodeFamily } from "@composition/rendering";
 import { cssBlurToSigma } from "./blurSigma";
 import { cssDashPattern } from "./nodeRendererShapes";
 import type { Shape, ColorValue } from "@composition/rendering";
@@ -1101,7 +1102,7 @@ export function specShapesToSkia(
         //  measured the OS face and lifted a Gantt bar label half a pixel, 2026-12-24.)
         const fontFamilies = shape.fontFamily
           ? [
-              ...shape.fontFamily
+              ...withSpectrumCodeFamily(shape.fontFamily)
                 .split(",")
                 .map((f: string) => f.trim().replace(/['"]/g, ""))
                 .filter(
@@ -1175,6 +1176,14 @@ export function specShapesToSkia(
             //   처리(줄바꿈 금지) → CSS Group white-space:nowrap 과 시각 정합.
             //   buildSpecNodeData:1416 의 style.whiteSpace(사용자 override)가 이후 우선 적용.
             ...(shape.whiteSpace ? { whiteSpace: shape.whiteSpace } : {}),
+            // (A label whose own element clips — a calendar's event, a Gantt bar's title. One that wraps
+            //  has no line to cut short.)
+            ...(shape.overflow === "clip"
+              ? { clipBand: shape.clipInset ?? 0 }
+              : {}),
+            ...(shape.overflow === "ellipsis" && shape.whiteSpace === "nowrap"
+              ? { textOverflow: "ellipsis" as const, clipText: true }
+              : {}),
             // shape.fontStyle (TextShape 선언) → CanvasKit slant (nodeRendererText fontSlantMap: 1 italic).
             ...(shape.fontStyle === "italic" ? { fontStyle: 1 } : {}),
             // shape.verticalAlign(primitive/escape 가 선언) → node.text.verticalAlign 전달.

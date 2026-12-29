@@ -1,35 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { getSkiaPrimitive } from "../skiaPrimitives";
+import { buildCatalogShapes } from "../buildCatalogShapes";
 
-const draw = getSkiaPrimitive("divider")!;
-
-describe("S2 Divider primitive", () => {
-  it.each([1, 2, 4])("draws a rounded %spx line", (thickness) => {
-    for (const orientation of ["horizontal", "vertical"]) {
-      const vertical = orientation === "vertical";
-      const shapes = draw({
-        props: { orientation },
-        size: { height: thickness },
-        visual: {},
-        paint: {
-          backgroundColor: "rgba(255, 255, 255, 0.14)",
-          backgroundAlpha: 1,
-          staticTrackWash: false,
-          hasVisibleBoxPaint: true,
-          hasOpaqueCatalogBackground: false,
-        },
-      });
-      expect(shapes).toEqual([
-        {
-          type: "roundRect",
-          x: 0,
-          y: 0,
-          width: vertical ? thickness : "auto",
-          height: vertical ? "auto" : thickness,
-          radius: thickness / 2,
-          fill: "rgba(255, 255, 255, 0.14)",
-        },
-      ]);
-    }
+/** S2 Divider = a box of `height` painted `backgroundColor` — the layout gives its length and thickness. */
+describe("S2 Divider box", () => {
+  it("fills its laid-out box in the line color, no border", () => {
+    const shapes = buildCatalogShapes(
+      {},
+      {
+        backgroundColor: "rgba(255, 255, 255, 0.14)",
+        backgroundAlpha: 1,
+        staticTrackWash: false,
+        hasVisibleBoxPaint: true,
+        hasOpaqueCatalogBackground: false,
+      },
+      { orientation: "horizontal" },
+      { height: 2, borderRadius: "{radius.full}", borderWidth: 0 } as never,
+    );
+    expect(shapes).toHaveLength(1);
+    expect(shapes[0]).toMatchObject({
+      type: "roundRect",
+      width: "auto",
+      height: "auto",
+      radius: "{radius.full}",
+      fill: "rgba(255, 255, 255, 0.14)",
+    });
   });
 });

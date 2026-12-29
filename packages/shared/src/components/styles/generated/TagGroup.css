@@ -7,17 +7,20 @@
 @layer components {
 
 .react-aria-TagGroup.react-aria-TagGroup:where([data-label-position="side"]) {
-  flex-direction: row;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
 }
 
 .react-aria-TagGroup.react-aria-TagGroup:where([data-label-position="side"]) > :is(.react-aria-Label, .react-aria-FieldLabel) {
+  grid-column: 1;
+  width: var(--form-label-width);
   text-align: var(--form-label-align, start);
   justify-content: var(--form-label-align, start);
 }
 
-.react-aria-TagGroup.react-aria-TagGroup:where([data-label-position="side"]) > .react-aria-TagList {
-  flex: 1 1 0%;
+.react-aria-TagGroup.react-aria-TagGroup:where([data-label-position="side"]) > :not(.react-aria-Label, .react-aria-FieldLabel) {
+  grid-column: 2;
   min-width: 0;
 }
 

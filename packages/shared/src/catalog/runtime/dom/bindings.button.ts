@@ -99,7 +99,11 @@ function buttonElement(
       // (A field's own button keeps its size's corner — the Button rule's `field-button` blocks;
       //  a Button elsewhere is S2's pill.)
       ...(typeof node.derivedProps?.fieldButton === "string"
-        ? { "data-field-button": node.derivedProps.fieldButton }
+        ? {
+            "data-field-button": node.derivedProps.fieldButton,
+            // (It opens its field's overlay — not a NumberField's stepper.)
+            isFieldTrigger: node.derivedProps._overlayOpen !== undefined,
+          }
         : {}),
       ...(node.derivedProps?._searchFieldPart === true
         ? { "data-search-field-part": "true" }

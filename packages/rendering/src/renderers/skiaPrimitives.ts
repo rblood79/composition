@@ -103,6 +103,7 @@ import {
   resolveSpecFontSize,
   resolveSpecIconSize,
 } from "./utils/resolveSpecFontSize";
+import { calendarCellHeight } from "./utils/calendarCell";
 import { resolveBorderWidthPx, resolveToken } from "./utils/tokenResolver";
 import { resolveTextSourceText } from "./utils/textSource";
 import type { ComponentVisualRule } from "./utils/resolveComponentVisual";
@@ -188,46 +189,78 @@ const iconFont: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
 };
 
 /**
- * `dot` — 채워진 원(텍스트 없는 점). size.height 기준 지름. fill 은 variant.fill base.
+ * `dot` — 채워진 원(텍스트 없는 점): 배치된 상자를 채운다 (크기는 rule 의 `[data-dot]` 블록이 상자에 준다). fill 은
+ * variant.fill base, 테두리 (outline) 는 variant 의 테두리 색.
  * `props.isDot` 일 때만 적용 — 아니면 null(text 는 보편 box+text 로 fallback).
  */
 const dot: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
   if (!props.isDot) return null;
-  const dotSize = size.height === 20 ? 8 : size.height === 24 ? 10 : 12;
+  const box = props as {
+    _containerWidth?: unknown;
+    _containerHeight?: unknown;
+  };
+  const width = Number(box._containerWidth) || Number(size.height) || 0;
+  const height = Number(box._containerHeight) || Number(size.height) || 0;
+  const radius = Math.min(width, height) / 2;
+  // (A box the author stretched is a pill — the sheet's full corner.)
+  const face: Shape =
+    width === height
+      ? {
+          id: "bg",
+          presentationRole: "background-fill",
+          type: "circle",
+          x: radius,
+          y: radius,
+          radius,
+          fill: paint.backgroundColor,
+        }
+      : {
+          id: "bg",
+          presentationRole: "background-fill",
+          type: "roundRect",
+          x: 0,
+          y: 0,
+          width,
+          height,
+          radius,
+          fill: paint.backgroundColor,
+        };
+  const borderWidth = parseBorderWidth(
+    (props.style as Record<string, unknown> | undefined)?.borderWidth,
+    resolveBorderWidthPx(size.borderWidth) ?? 0,
+  );
+  if (
+    !(borderWidth > 0) ||
+    !paint.borderColor ||
+    paint.borderColor === "{color.transparent}"
+  )
+    return [face];
   return [
+    face,
     {
-      presentationRole: "background-fill",
-      type: "circle",
-      x: dotSize / 2,
-      y: dotSize / 2,
-      radius: dotSize / 2,
-      fill: paint.backgroundColor,
+      type: "border",
+      target: "bg",
+      borderWidth,
+      color: paint.borderColor,
+      radius,
+      ...authoredBorderStyle(
+        props.style as Record<string, unknown> | undefined,
+      ),
     },
   ];
 };
 
-/** S2 Divider: the catalog paint is the line fill; orientation swaps thickness and length. */
-const divider: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
-  const isVertical = props.orientation === "vertical";
-  const thickness = size.height ?? 2;
-  return [
-    {
-      type: "roundRect",
-      x: 0,
-      y: 0,
-      width: isVertical ? thickness : ("auto" as unknown as number),
-      height: isVertical ? ("auto" as unknown as number) : thickness,
-      radius: thickness / 2,
-      fill: paint.backgroundColor,
-    },
-  ];
-};
+/** The authored `border-style` of a primitive's own border shape (unset → the converter's solid). */
+const authoredBorderStyle = (
+  style: Record<string, unknown> | undefined,
+): { style?: BorderStyleValue } =>
+  style?.borderStyle ? { style: style.borderStyle as BorderStyleValue } : {};
 
 /**
  * `table_row_divider` — Table 행 하단 구분선(append). bg box 위에 행 높이 아래쪽에 1px line.
  *
  * **ADR-912 Pattern B (TableRow catalog cutover, 2026-06-13)**: TableRow.spec.render.shapes 의
- *   하단 line(`y1: rowHeight, x2: _rowWidth`)을 이전. `divider`(Separator, y:0 선 자체)와 별개 —
+ *   하단 line(`y1: rowHeight, x2: _rowWidth`)을 이전. `divider`(Separator — 선 자체가 상자)와 별개 —
  *   본 module 은 행 배경(buildCatalogShapes bg box) **아래쪽 경계**에 그리는 구분선이라 append +
  *   `y: rowHeight` 절대 배치. 폭은 projection 이 주입한 `_rowWidth`(전체 컬럼 합) — 미주입 시
  *   layout width fallback. 선색 = style.borderColor → variant.border → `{color.border}`.
@@ -601,6 +634,7 @@ const gridListCard: SkiaPrimitiveDrawFn = ({
     ),
     color: borderColor,
     radius: cardBorderRadius,
+    ...authoredBorderStyle(style),
   });
 
   // label/description 수직 스택 (top-left) — slot 자식 순서/스타일 소비 (ADR-148 Phase 4).
@@ -1545,13 +1579,49 @@ function colorChecker(w: number, h: number, radius: number): Shape[] {
   ];
 }
 
+/** The border the author gave a color face, over the color (the rule has none). */
+function authoredFaceBorder(
+  w: number,
+  h: number,
+  radius: number,
+  own: unknown,
+): Shape[] {
+  const style = own as Record<string, unknown> | undefined;
+  const borderWidth = parseBorderWidth(style?.borderWidth, 0);
+  if (!(borderWidth > 0) || !style?.borderColor || style.borderStyle === "none")
+    return [];
+  return [
+    {
+      id: "face",
+      type: "roundRect",
+      x: 0,
+      y: 0,
+      width: w,
+      height: h,
+      radius,
+      fill: "transparent",
+    },
+    {
+      type: "border",
+      target: "face",
+      borderWidth,
+      color: style.borderColor as ColorValue,
+      radius,
+      ...authoredBorderStyle(style),
+    },
+  ];
+}
+
 /** `color_area_fill` (replace) — a ColorArea's gradient layers in its rounded box, S2's outline. */
 const colorAreaFill: SkiaPrimitiveDrawFn = ({ props, style }) => {
   const paint = colorPaintOf(props);
   if (!paint) return null;
   const { w, h } = colorBox(props);
   const radius = colorRadius(style);
-  const shapes = colorLayerShapes(paint, w, h, radius);
+  const shapes = [
+    ...colorLayerShapes(paint, w, h, radius),
+    ...authoredFaceBorder(w, h, radius, props.style),
+  ];
   return paint.kind === "solid"
     ? shapes
     : [...shapes, colorFaceOutline(w, h, radius)];
@@ -1673,8 +1743,14 @@ const colorSwatch: SkiaPrimitiveDrawFn = ({ props, style }) => {
   const { w, h } = colorBox(props);
   if (!(w > 0 && h > 0)) return null;
   const radius = Math.min(colorRadius(style), w / 2, h / 2);
-  const edge = colorFaceOutline(w, h, radius, CATALOG_COLOR_SWATCH_BORDER);
-  const face = [...colorSwatchFace(props._swatchColor, w, h, radius), edge];
+  // (An authored border takes the place of S2's own 1px edge, as the inline style does in the DOM.)
+  const own = authoredFaceBorder(w, h, radius, props.style);
+  const face = [
+    ...colorSwatchFace(props._swatchColor, w, h, radius),
+    ...(own.length
+      ? own
+      : [colorFaceOutline(w, h, radius, CATALOG_COLOR_SWATCH_BORDER)]),
+  ];
   if (!props._swatchSelected) return face;
   const { border, outline } = CATALOG_COLOR_SWATCH_SELECTION;
   const outlineInset = -outline.offset - outline.width / 2;
@@ -1941,9 +2017,10 @@ const calendarGrid: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
           {
             type: "border" as const,
             target: "bg",
-            borderWidth: 1,
+            borderWidth: parseBorderWidth(style?.borderWidth, 1),
             color: borderColor,
             radius: borderRadius,
+            ...authoredBorderStyle(style),
           },
         ]
       : []),
@@ -2147,6 +2224,9 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
   // ADR-345 Phase 1: the installed `{spacing.2xs}` — the active design system set's step.
   const CELL_PAD = Number(resolveToken("{spacing.2xs}" as TokenRef)) || 0;
   const cellBox = cellSize + CELL_PAD * 2;
+  // (A cell narrower than its line of text is that line tall: the rows never overlap.)
+  const cellHeight = calendarCellHeight(cellSize);
+  const rowBox = cellHeight + CELL_PAD * 2;
   const fontSize = resolveSpecFontSize(size.fontSize as string | number, 14);
   const ff =
     ((props.style as Record<string, unknown> | undefined)
@@ -2231,7 +2311,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
         const banded = col < cells.length && !!cells[col] && inBand(col);
         if (banded && runStart < 0) runStart = col;
         if (!banded && runStart >= 0) {
-          const top = gridStartY + row * cellBox + CELL_PAD;
+          const top = gridStartY + row * rowBox + CELL_PAD;
           const id = `range-band-${row}-${runStart}`;
           shapes.push({
             id,
@@ -2239,8 +2319,8 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
             x: runStart * cellBox + CELL_PAD,
             y: top,
             width: (col - runStart) * cellBox - CELL_PAD * 2,
-            height: cellSize,
-            radius: cellSize / 2,
+            height: cellHeight,
+            radius: cellHeight / 2,
             fill: bandFill ?? ("{color.accent-subtle}" as TokenRef),
           });
           shapes.push({
@@ -2248,7 +2328,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
             target: id,
             borderWidth: 1,
             color: bandBorder ?? ("{color.focus-ring}" as TokenRef),
-            radius: cellSize / 2,
+            radius: cellHeight / 2,
           });
           runStart = -1;
         }
@@ -2258,7 +2338,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
       cells.forEach((day, col) => {
         if (!day) return;
         const cellLeft = col * cellBox + CELL_PAD;
-        const cy = gridStartY + row * cellBox + CELL_PAD + cellSize / 2;
+        const cy = gridStartY + row * rowBox + CELL_PAD + cellHeight / 2;
         const isToday = row === todayRow && col === todayCol;
         const how = selection.get(`${row}:${col}`);
         const filled =
@@ -2267,13 +2347,25 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
           how === "end" ||
           how === "startEnd";
         if (filled)
-          shapes.push({
-            type: "circle" as const,
-            x: cellLeft + cellSize / 2,
-            y: cy,
-            radius: cellSize / 2,
-            fill: selectedFill,
-          });
+          shapes.push(
+            cellHeight > cellSize
+              ? {
+                  type: "roundRect" as const,
+                  x: cellLeft,
+                  y: cy - cellHeight / 2,
+                  width: cellSize,
+                  height: cellHeight,
+                  radius: cellSize / 2,
+                  fill: selectedFill,
+                }
+              : {
+                  type: "circle" as const,
+                  x: cellLeft + cellSize / 2,
+                  y: cy,
+                  radius: cellSize / 2,
+                  fill: selectedFill,
+                },
+          );
         const dayFill = filled
           ? selectedText
           : disabled.has(`${row}:${col}`)
@@ -2314,7 +2406,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
             x: cellLeft + cellSize / 2,
             y:
               cy +
-              cellSize / 2 -
+              cellHeight / 2 -
               CALENDAR_TODAY_DOT.bottom -
               CALENDAR_TODAY_DOT.radius,
             radius: CALENDAR_TODAY_DOT.radius,
@@ -2324,7 +2416,10 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
                   selectedText)
                 : ((props._selectedTodayDot as ColorValue | undefined) ??
                   selectedText)
-              : ("{color.accent}" as TokenRef),
+              : disabled.has(`${row}:${col}`)
+                ? ((props._disabledTodayDot as ColorValue | undefined) ??
+                  dayFill)
+                : ("{color.accent}" as TokenRef),
           });
       });
     });
@@ -2387,7 +2482,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
     const col = idx % 7;
     const cellLeft = col * cellBox + CELL_PAD;
     const cx = cellLeft + cellSize / 2;
-    const cy = gridStartY + row * cellBox + CELL_PAD + cellSize / 2;
+    const cy = gridStartY + row * rowBox + CELL_PAD + cellHeight / 2;
 
     shapes.push({
       type: "text" as const,
@@ -2410,7 +2505,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
         x: cx,
         y:
           cy +
-          cellSize / 2 -
+          cellHeight / 2 -
           CALENDAR_TODAY_DOT.bottom -
           CALENDAR_TODAY_DOT.radius,
         radius: CALENDAR_TODAY_DOT.radius,
@@ -2428,11 +2523,11 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
  *
  * 값/좌표식은 `buildDatePickerShapes`(DatePicker.spec.ts) 재사용 — display text 는 props 의
  * value/startDate·endDate/placeholder 에서 조립(DatePicker = value, DateRangePicker = range).
- * 자식이 있으면(`_hasChildren`) 투명 컨테이너(빈 배열). DateRangePicker 는 기본 폭 320.
+ * 자식이 있으면(`_hasChildren`) `null` — 상자 (작성한 배경 · 테두리) 는 base shell 이 그린다. DateRangePicker 는 기본 폭 320.
  * spec-free: buildDatePickerShapes 는 props.style/sizeEntry(size) 만 읽어 spec VariantSpec 미참조.
  */
 const datefieldTrigger: SkiaPrimitiveDrawFn = ({ props, size }) => {
-  if ((props as Record<string, unknown>)._hasChildren) return [];
+  if ((props as Record<string, unknown>)._hasChildren) return null;
 
   const locale = (props.locale as string) || "en-US";
   const isRange =
@@ -2642,6 +2737,7 @@ const datefieldSegments: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
             borderWidth: boxBorderWidth,
             color: borderColor,
             radius: boxRadius,
+            ...authoredBorderStyle(style),
           },
         ]
       : []),
@@ -2659,8 +2755,7 @@ const datefieldSegments: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
  * - `props.isIndeterminate` → 270° 정적 호.
  * - `props._hasChildren` → 자식이 담당 → `[]`.
  *
- * 색: track = `visual.fill.default.base`(neutral-subtle) / indicator = `style.color` →
- * `visual.fillBar` → `{color.accent}`.
+ * 색: track = `visual.fill.default.base`(neutral-subtle) / indicator = `visual.fillBar` → `{color.accent}`.
  */
 const valueFillArc: SkiaPrimitiveDrawFn = ({
   props,
@@ -2671,18 +2766,27 @@ const valueFillArc: SkiaPrimitiveDrawFn = ({
 }) => {
   if ((props as Record<string, unknown>)._hasChildren) return [];
 
-  const diameter =
-    (typeof size.width === "number" ? size.width : 0) ||
-    (typeof size.height === "number" ? size.height : 0) ||
-    32;
+  // (The largest circle in the laid-out content box, in its middle — `ProgressCircle.tsx` `cqw`/`cqh`.)
+  const laid = props as Record<string, unknown>;
+  const [top = 0, right = 0, bottom = 0, left = 0] = (laid._contentInset ??
+    []) as number[];
+  const boxWidth = Number(laid._containerWidth) - left - right;
+  const boxHeight = Number(laid._containerHeight) - top - bottom;
+  const isLaid = Number.isFinite(boxWidth) && Number.isFinite(boxHeight);
+  if (isLaid && !(boxWidth > 0 && boxHeight > 0)) return [];
+  const diameter = isLaid
+    ? Math.min(boxWidth, boxHeight)
+    : (typeof size.width === "number" ? size.width : 0) ||
+      (typeof size.height === "number" ? size.height : 0) ||
+      32;
   // (S2 S 2 · M 3 · L 4 — rule `indicator.strokeWidth`; a flat `strokeWidth` is the caller's own.)
   const strokeWidth =
     typeof size.strokeWidth === "number"
       ? size.strokeWidth
       : (size.indicator?.strokeWidth ?? 3);
   const outerRadius = diameter / 2;
-  const cx = outerRadius;
-  const cy = outerRadius;
+  const cx = isLaid ? left + boxWidth / 2 : outerRadius;
+  const cy = isLaid ? top + boxHeight / 2 : outerRadius;
   const trackRadius = outerRadius - strokeWidth / 2;
 
   // staticColor(over background, §2-F 2026-08-21): S2 1.8.0 `ProgressCircle` (2026-10-10) — track =
@@ -2701,14 +2805,10 @@ const valueFillArc: SkiaPrimitiveDrawFn = ({
       ? S2_STATIC_OVERLAY_ALPHA[300]
       : undefined;
   const indicatorAlpha =
-    staticArc != null && style?.color == null
-      ? S2_STATIC_OVERLAY_ALPHA[900]
-      : undefined;
+    staticArc != null ? S2_STATIC_OVERLAY_ALPHA[900] : undefined;
+  // (S2 strokes a fixed color — the component has no words for an authored `color` to paint.)
   const indicatorColor =
-    (style?.color as string | undefined) ??
-    staticArc ??
-    visual?.fillBar ??
-    ("{color.accent}" as TokenRef);
+    staticArc ?? visual?.fillBar ?? ("{color.accent}" as TokenRef);
 
   const shapes: Shape[] = [
     {
@@ -2937,11 +3037,11 @@ const statusLight: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
       : typeof size.height === "number" && size.height > 0
         ? size.height
         : 24;
-  // (Where the row lays the label — `flexWordsPlace`: the dot stands before it, on the row's cross axis.)
+  // (Where the flex box lays the label and the dot before it — `flexWordsPlace`.)
   const words = (props as Record<string, unknown>)._flexWords as
-    { x: number; rowStart: number; crossShare: number } | undefined;
-  const dotLeft = words?.rowStart ?? 0;
-  const centerY = words ? dotRadius + (h - dotSize) * words.crossShare : h / 2;
+    { x: number; dot?: { x: number; y: number } } | undefined;
+  const dotLeft = words?.dot?.x ?? 0;
+  const centerY = words?.dot ? words.dot.y + dotRadius : h / 2;
 
   const dotColor =
     paint.backgroundColor ?? ("{color.neutral-subdued}" as TokenRef);
@@ -3013,30 +3113,72 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     _containerWidth?: unknown;
     _containerHeight?: unknown;
   };
-  const diameter =
+  const isLaid =
     typeof box._containerWidth === "number" &&
-    typeof box._containerHeight === "number"
-      ? Math.min(box._containerWidth, box._containerHeight)
-      : typeof size.height === "number"
-        ? size.height
-        : 32;
+    typeof box._containerHeight === "number";
+  const diameter = isLaid
+    ? Math.min(Number(box._containerWidth), Number(box._containerHeight))
+    : typeof size.height === "number"
+      ? size.height
+      : 32;
   const radius = diameter / 2;
+  // The whole laid-out box under the rule's corner (`full` — a circle while square, else a pill), with
+  //   the border the author gave it. The plain square stays the circle shape.
+  const own = props.style as Record<string, unknown> | undefined;
+  const width = isLaid ? Number(box._containerWidth) : diameter;
+  const height = isLaid ? Number(box._containerHeight) : diameter;
+  const borderWidth =
+    paint.borderColor && own?.borderStyle !== "none"
+      ? parseBorderWidth(own?.borderWidth, 0)
+      : 0;
+  const corner =
+    own?.borderRadius === undefined
+      ? Math.min(width, height) / 2
+      : parsePxValue(own.borderRadius as string, 0);
+  const isCircle =
+    width === height && borderWidth === 0 && own?.borderRadius === undefined;
 
   const bgColor =
     paint.backgroundColor ?? ("{color.neutral-subtle}" as TokenRef);
 
-  const shapes: Shape[] = [
-    // 원형 배경 (circle 전체가 아바타 외형)
-    {
-      id: "bg",
-      presentationRole: "background-fill",
-      type: "circle" as const,
-      x: radius,
-      y: radius,
-      radius,
-      fill: bgColor,
-    },
-  ];
+  const shapes: Shape[] = !isCircle
+    ? [
+        {
+          id: "bg",
+          presentationRole: "background-fill",
+          type: "roundRect" as const,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          radius: corner,
+          fill: bgColor,
+        },
+        ...(borderWidth > 0
+          ? [
+              {
+                type: "border" as const,
+                target: "bg",
+                borderWidth,
+                color: paint.borderColor!,
+                radius: corner,
+                ...authoredBorderStyle(own),
+              },
+            ]
+          : []),
+      ]
+    : [
+        // 원형 배경 (circle 전체가 아바타 외형)
+        {
+          id: "bg",
+          presentationRole: "background-fill",
+          type: "circle" as const,
+          x: radius,
+          y: radius,
+          radius,
+          fill: bgColor,
+        },
+      ];
   // S2 `isOverBackground`: a solid outline in the background color outside the circle — 1px, 2px
   // at numeric size 64 (S2 `imageStyles` `isLarge`); `lh` uses one line's actual height.
   // The DOM's `outline` (`Avatar.tsx`) is drawn last, over
@@ -3052,20 +3194,41 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
         : diameter >= 64;
   const outline = props.isOverBackground === true ? (large ? 2 : 1) : 0;
   const withOutline = (list: Shape[]): Shape[] =>
-    outline
+    outline && !isCircle
       ? [
           ...list,
           {
-            type: "circle" as const,
-            x: radius,
-            y: radius,
-            radius: radius + outline,
+            id: "ring",
+            type: "roundRect" as const,
+            x: -outline,
+            y: -outline,
+            width: width + outline * 2,
+            height: height + outline * 2,
+            radius: corner && corner + outline,
             fill: "transparent",
-            stroke: "{color.base}" as TokenRef,
-            strokeWidth: outline,
+          },
+          {
+            type: "border" as const,
+            target: "ring",
+            borderWidth: outline,
+            color: "{color.base}" as TokenRef,
+            radius: corner && corner + outline,
           },
         ]
-      : list;
+      : outline
+        ? [
+            ...list,
+            {
+              type: "circle" as const,
+              x: radius,
+              y: radius,
+              radius: radius + outline,
+              fill: "transparent",
+              stroke: "{color.base}" as TokenRef,
+              strokeWidth: outline,
+            },
+          ]
+        : list;
 
   // 자식 보유(미래 확장) 시 shell(circle bg)만 — 내용은 자식이 담당.
   if ((props as Record<string, unknown>)._hasChildren)
@@ -3075,12 +3238,12 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   if (props.src) {
     shapes.push({
       type: "image" as const,
-      x: 0,
-      y: 0,
-      width: diameter,
-      height: diameter,
+      x: borderWidth,
+      y: borderWidth,
+      width: width - borderWidth * 2,
+      height: height - borderWidth * 2,
       src: props.src as string,
-      radius,
+      radius: Math.max(0, corner - borderWidth),
     });
     return withOutline(shapes);
   }
@@ -3374,6 +3537,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({
       target: "chart-bg",
       borderWidth,
       color: paint.borderColor as TokenRef,
+      ...authoredBorderStyle(style),
     });
   }
 
@@ -3728,7 +3892,6 @@ export const SKIA_PRIMITIVES: Readonly<Record<string, SkiaPrimitiveDrawFn>> = {
   dot,
   // ADR-194: 차트 (replace — scene 전체를 자체 생성, box+text 대체).
   chart_scene: chartScene,
-  divider,
   // ADR-912 Pattern B (TableRow catalog cutover): 행 하단 구분선(append, y=rowHeight).
   table_row_divider: tableRowDivider,
   // ADR-912 projection 3 cutover (TabList): 하단/우측 구분선(append, table_row_divider 동형).
@@ -3788,6 +3951,22 @@ export type SkiaPrimitiveMode = "replace" | "prepend" | "append";
  *
  * 미등록 키는 `"replace"` 로 간주(기존 호환).
  */
+/**
+ * Primitives that draw a mark inside the node's box (a dot, an arc, a checkbox) — the box itself (an
+ * authored fill · border) is the consumer's to paint, never the mark's color.
+ */
+const MARK_PRIMITIVES: ReadonlySet<string> = new Set([
+  "checkbox",
+  "radio",
+  "switch_toggle",
+  "status_light",
+  "value_fill_arc",
+]);
+
+export function isSkiaMarkPrimitive(key: string | undefined): boolean {
+  return key !== undefined && MARK_PRIMITIVES.has(key);
+}
+
 const SKIA_PRIMITIVE_MODES: Readonly<Record<string, SkiaPrimitiveMode>> = {
   // ADR-194: chart_scene 은 컨테이너 box 부터 축·마크·범례까지 scene 전체를 자체 생성
   //   (좌표가 절대 배치라 buildCatalogShapes 의 box+center-text 가정과 충돌) → replace.

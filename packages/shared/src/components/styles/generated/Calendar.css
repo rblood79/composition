@@ -50,7 +50,6 @@
 }
 
 .react-aria-Calendar.react-aria-Calendar:where([data-disabled]) {
-  opacity: 0.38;
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -141,6 +140,10 @@
   background: var(--fg-on-negative);
 }
 
+.react-aria-Calendar.react-aria-Calendar .react-aria-CalendarCell:where([data-today][data-disabled])::after {
+  background: var(--fg-disabled);
+}
+
 /* ── Tier 2: Composite Delegation ── */
 
 
@@ -215,6 +218,11 @@
     background: var(--bg-emphasis);
   }
 
+  .react-aria-Calendar header > .month > .react-aria-Button[data-disabled] {
+    color: var(--fg-disabled);
+    cursor: not-allowed;
+  }
+
   .react-aria-Calendar header > .month > .react-aria-Button > .react-aria-Icon {
     height: auto;
   }
@@ -253,10 +261,9 @@
     background: color-mix(in srgb, var(--bg-muted) 75%, black);
   }
 
-  .react-aria-Calendar [slot="errorMessage"] {
-    font-size: var(--catalog-token-text-xs);
-    color: var(--negative);
-    margin-top: var(--spacing-sm);
+  .react-aria-Calendar > .react-aria-FieldError {
+    width: 0px;
+    min-width: 100%;
   }
 
 

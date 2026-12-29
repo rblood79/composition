@@ -452,6 +452,7 @@ function tableHeaderPartWidths(): ReadonlyMap<string, ReadonlySet<number>> {
  * - `sheet` — ADR-317 Phase 5: the Table sheet's `data-striped` · `data-stripe` blocks draw it,
  *   under the row's states — never inline, even on a node that writes its other derived blocks
  *   inline (a merged Table's Row · Cell). The Canvas paints it (`catalogDerivedRestVisual`).
+ *   So does the Button sheet's `[aria-expanded]` paint: an inline one would outlive the open state.
  */
 const DERIVED_VARIANT_DRAW: Readonly<
   Record<string, "layout" | "paint" | "sheet">
@@ -466,6 +467,7 @@ const DERIVED_VARIANT_DRAW: Readonly<
   striped: "sheet",
   cellStripe: "sheet",
   reference: "paint",
+  _overlayOpen: "sheet",
 };
 const derivedVariantEntries = Object.entries(DERIVED_VARIANT_DRAW);
 /**

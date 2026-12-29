@@ -1,5 +1,10 @@
 // field 값에서 읽는 것 (Slider 범위 · 라벨의 필수 표시 글자) — presence.ts 와 valueBindings.ts 가 같이 읽는다.
 // presence.ts 에 두면 두 파일이 서로를 import 한다.
+import { NumberFormatter } from "@internationalized/number";
+import {
+  catalogColorFieldChannel,
+  catalogColorFieldColor,
+} from "../document/colorValue";
 import { necessityLabel } from "./necessityLabels";
 import { catalogInheritedFlag } from "./inheritedProps";
 import type { CatalogConsumerNode } from "./compositionRoot";
@@ -52,6 +57,34 @@ export function snapValueToStep(
   } else if (!Number.isNaN(max) && snapped > max)
     snapped = Math.floor(roundToStepPrecision(max / step, step)) * step;
   return roundToStepPrecision(snapped, step);
+}
+
+/**
+ * The text a ColorField's input rests on (`catalogColorFieldChannel`): the channel's value as RAC's
+ * number state shows it (`useColorChannelFieldState` — snapped to the channel's step), else the
+ * color's hex. Empty without a color.
+ */
+export function catalogColorFieldText(
+  props: Readonly<Record<string, unknown>>,
+  value: unknown,
+  locale: string,
+): string {
+  const color = catalogColorFieldColor(value);
+  if (!color) return "";
+  const at = catalogColorFieldChannel(props, value);
+  if (!at) return color.toString("hex");
+  const shown = color.toFormat(at.colorSpace);
+  const { minValue, maxValue, step } = shown.getChannelRange(at.channel);
+  const format = shown.getChannelFormatOptions(at.channel);
+  const scale = format.style === "percent" && maxValue === 100 ? 100 : 1;
+  return new NumberFormatter(locale, format).format(
+    snapValueToStep(
+      shown.getChannelValue(at.channel) / scale,
+      minValue / scale,
+      maxValue / scale,
+      step / scale,
+    ),
+  );
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   copyNodes,
   detachInstances,
   duplicateNodes,
+  moveNodes,
   setFields,
   setSiteSettings,
 } from "../../../../../../packages/shared/src/catalog/commands";
@@ -18,6 +19,8 @@ import { getPaletteItems } from "../../panels/components/paletteItems";
 import { catalogPartSource } from "../../../../../../packages/shared/src/catalog/document/originFork";
 import { resolveCatalogNode } from "../../../../../../packages/shared/src/catalog/resolution/resolver";
 import { readPropSource } from "../../../../../../packages/shared/src/catalog/resolution/fieldSource";
+import { catalogOriginKeepsChild } from "../../../../../../packages/shared/src/catalog/document/originKeptChildren";
+import { catalogListPlace, catalogPlaceAmong } from "../insertParent";
 import { catalogPaletteInsertCommand } from "../paletteInsert";
 import { newCatalogProjectDocument } from "../project";
 import { CatalogStorage } from "../storage";
@@ -475,5 +478,86 @@ describe("an origin placed while the Library is unlocked owns its slots", () => 
     expect(resolveCatalogNode(graph, duplicate).props.label).toBe(
       "Order placed",
     );
+  });
+});
+
+/**
+ * An AvatarGroup's `{label}` Text follows the instance's prop, so the origin keeps it and the instance
+ * owns the avatars alone (`catalogOriginKeepsChild`) — before, the bound Text kept the whole slot the
+ * template's and no avatar could be dragged.
+ */
+describe("AvatarGroup — the avatars are owned, the label is the origin's", () => {
+  const kids = (workspace: CatalogWorkspace) => {
+    const { root } = workspace;
+    const group = [...root.canvasInputs.values()].find(
+      (record) => root.typeOf(record) === "AvatarGroup",
+    )!;
+    return group.children.map((id) => root.canvasInputs.get(id)!);
+  };
+  const types = (workspace: CatalogWorkspace) =>
+    kids(workspace).map((record) => workspace.root.typeOf(record));
+
+  it("a placed one: Avatar × 3 nodes, then the label; an avatar moves past another", async () => {
+    const { workspace, add } = await open();
+    const id = add("AvatarGroup");
+    const targets = kids(workspace).map(
+      (record) => workspace.positionOfRecord(record.id)!.target,
+    );
+    expect(types(workspace)).toEqual(["Avatar", "Avatar", "Avatar", "Text"]);
+    expect(targets.map((target) => target.kind)).toEqual([
+      "node",
+      "node",
+      "node",
+      "descendant",
+    ]);
+    const nodes = targets.flatMap((target) =>
+      target.kind === "node" ? [target.id] : [],
+    );
+    const place = catalogPlaceAmong(
+      workspace.runtime.graph,
+      catalogListPlace(workspace.runtime.graph, nodes[0]!)!.parent,
+      kids(workspace),
+      (record) => workspace.positionOfRecord(record.id)?.target,
+      // (Dropped after the label: the end of the avatars.)
+      4,
+      [nodes[0]!],
+    );
+    workspace.execute(
+      moveNodes({ ids: [nodes[0]!], ...place, newId: workspace.newId }),
+    );
+    expect(kids(workspace).map((record) => record.sourceId)).toEqual([
+      nodes[1],
+      nodes[2],
+      nodes[0],
+      "lib:template:component-avatargroup__label",
+    ]);
+    workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id }],
+        props: { label: { kind: "set", value: "Crew" } },
+      }),
+    );
+    expect(kids(workspace).at(-1)!.props.children).toBe("Crew");
+    expect(types(workspace)).toEqual(["Avatar", "Avatar", "Avatar", "Text"]);
+  });
+
+  it("the Carousel's controls stay the origin's the same way", async () => {
+    const { workspace, add } = await open();
+    add("AvatarGroup");
+    const { library } = workspace.runtime.graph;
+    expect(
+      catalogOriginKeepsChild(
+        library,
+        "lib:template:component-carousel",
+        "lib:template:component-carousel__indicators",
+      ),
+    ).toBe(true);
+    expect(
+      catalogOriginKeepsChild(
+        library,
+        "lib:template:component-carousel",
+        "lib:template:component-carousel__track",
+      ),
+    ).toBe(false);
   });
 });

@@ -534,10 +534,18 @@ const COLOR_CONTROL_KEYS = [
   "xChannel",
   "yChannel",
   "defaultValue",
+  // (ColorField's value.)
+  "value",
 ] as const;
 
+const COLOR_CONTROL_PATCH_TYPES: ReadonlySet<string> = new Set([
+  "ColorArea",
+  "ColorSlider",
+  "ColorField",
+]);
+
 /**
- * ADR-258 Decision 8 — a props patch on ColorArea · ColorSlider targets, widened per target
+ * ADR-258 Decision 8 — a props patch on ColorArea · ColorSlider · ColorField targets, widened per target
  * (`normalizeColorControlPatch` against that target's own effective props) so one write keeps the
  * color space and the channels a combination RAC accepts. Targets whose widened patch is the same
  * share one command. `undefined` when no target is a Color control or the patch touches none of
@@ -560,7 +568,7 @@ export function catalogColorControlPatchCommand(
       return "";
     }
   });
-  if (!types.some((type) => type === "ColorArea" || type === "ColorSlider"))
+  if (!types.some((type) => COLOR_CONTROL_PATCH_TYPES.has(type)))
     return undefined;
   const groups = new Map<
     string,

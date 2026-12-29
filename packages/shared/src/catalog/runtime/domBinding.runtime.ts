@@ -209,6 +209,7 @@ import {
 } from "./actionBarContainer";
 import type { CatalogGroupKeys } from "./groupSelection";
 import {
+  catalogCalendarPicker,
   CATALOG_DATE_INPUT_NODE_FIELDS,
   CATALOG_DELEGATED_DOM,
   CATALOG_INPUT_NODE_FIELDS,
@@ -1217,7 +1218,11 @@ export function catalogDomStyle(
       ? { minHeight: cssLength(box.minHeight) }
       : {}),
     ...(box.gap !== undefined
-      ? { rowGap: cssLength(box.gap), columnGap: cssLength(box.gap) }
+      ? // (A rule whose two gaps differ states its own `column-gap` — a LabeledValue's side label.)
+        {
+          rowGap: cssLength(node.layout.rowGap ?? box.gap),
+          columnGap: cssLength(node.layout.columnGap ?? box.gap),
+        }
       : {}),
     ...(box.padding
       ? {
@@ -1309,7 +1314,9 @@ export function catalogDomStyle(
       marginBottom: 0,
       marginLeft: 0,
       ...placed,
-      fontFamily: metrics.fontFamily ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily,
+      fontFamily: catalogCssFontFamily(
+        metrics.fontFamily ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily,
+      ),
       ...(sizeInherited ? {} : { fontSize: metrics.fontSize }),
       whiteSpace: (metrics.whiteSpace ??
         (CATALOG_NOWRAP_TEXT_BINDINGS.has(node.bindingId ?? "")
@@ -2238,6 +2245,22 @@ const tagGroupErrorBinding: DomBinding = (node, style) =>
     } as Parameters<typeof RAC.Text>[0],
     String(node.props.children ?? ""),
   );
+
+/**
+ * A calendar's FieldError part: its text while RAC finds the value invalid (`CatalogCalendarError`) — a
+ * running Preview's choice included. In a picker it is absent (`catalogCalendarPicker` below).
+ */
+const calendarErrorBinding: DomBinding = (node, style) =>
+  createElement(
+    catalogDomPart("CatalogCalendarError"),
+    { key: node.id, "data-catalog-id": node.id, style },
+    String(node.props.children ?? ""),
+  );
+
+const CALENDAR_HINT_HOSTS: ReadonlySet<string> = new Set([
+  "Calendar",
+  "RangeCalendar",
+]);
 
 /**
  * Hint hosts RAC gives no validation (S2 HelpText — the DOM hides their hint parts by the Canvas
@@ -3326,12 +3349,30 @@ function ruleDom(
   // `color_area_fill`).
   if (lower === "colorarea" && node.props.isDisabled !== true)
     style = { ...COLOR_FACE_OUTLINE, ...style };
+  // (The gradient is the content: an authored background blends into its `screen` layers.)
+  if (lower === "colorarea" && style) {
+    const {
+      backgroundColor: _color,
+      background: _background,
+      backgroundImage: _image,
+      ...face
+    } = style;
+    style = face;
+  }
   // S2 ColorSwatch: its border over its color (the rule's own is transparent), a translucent color
   // over the swatch checkerboard, alpha 0 = the red slash (`colorHandle.ts` — the Canvas `color_swatch`).
   if (lower === "colorswatch") {
+    // (Longhands: an authored width · color · style takes each one's place.)
+    const [borderWidth, borderStyle, ...color] =
+      CATALOG_COLOR_SWATCH_BORDER_CSS.split(" ");
+    const swatchEdge = {
+      borderWidth,
+      borderStyle,
+      borderColor: color.join(" "),
+    };
     style = {
+      ...swatchEdge,
       ...style,
-      border: CATALOG_COLOR_SWATCH_BORDER_CSS,
       ...colorSwatchBackground(node.derivedProps?._swatchColor),
     };
     rest.color = catalogRacColor(rest.color);
@@ -5637,6 +5678,15 @@ export function renderNode(
       false
   )
     return null;
+  // (A picker shows its own error text, not its calendar's — the Canvas's predicate.)
+  if (
+    partParent &&
+    partHost &&
+    node.bindingId === "fielderror" &&
+    CALENDAR_HINT_HOSTS.has(partHost) &&
+    catalogCalendarPicker(root, partParent)
+  )
+    return null;
   // (A NumberField's stepper Buttons while `hideStepper` — the Canvas's predicate, S2.)
   if (
     catalogStepperHidden(
@@ -6004,6 +6054,9 @@ export function renderNode(
   const errorBinding =
     node.bindingId === "fielderror" && partHost
       ? (UNVALIDATED_HINT_ERROR_BINDINGS[partHost] ??
+        (CALENDAR_HINT_HOSTS.has(partHost)
+          ? calendarErrorBinding
+          : undefined) ??
         (FIELD_HINT_OWNERS.has(partHost) ? fieldErrorBinding : undefined))
       : undefined;
   const binding =
@@ -6042,7 +6095,7 @@ export function renderNode(
   // Pagination were pills in the Preview (2026-10-30 live).
   const rest =
     node.derivedProps?.fieldButton || node.bindingId === "actionbutton"
-      ? catalogDerivedRestVisual(root, node)
+      ? catalogDerivedInlineVisual(root, node)
       : undefined;
   const stepper: CatalogConsumerNode = rest
     ? {
@@ -6359,6 +6412,8 @@ export function renderNode(
       }
       if (authored.borderColor === undefined) delete bound.borderColor;
       if (authored.color === undefined) delete bound.color;
+      // (An ActionButton is no text leaf: its record's color is not in `bound` yet.)
+      else bound.color ??= cssColor(authored.color);
     }
   }
   // Compact의 개별 코너는 생성 CSS가 담당한다. 기본 radius를 inline으로 덮지 않는다.

@@ -23,7 +23,7 @@
   /* Default size */
   padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
-  border-radius: var(--catalog-token-radius-md);
+  border-radius: var(--catalog-token-radius-none);
   gap: 12px;
 }
 
@@ -44,35 +44,35 @@
 .react-aria-ButtonGroup[data-size="XS"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-xs);
-  border-radius: var(--catalog-token-radius-sm);
+  border-radius: var(--catalog-token-radius-none);
   gap: 8px;
 }
 
 .react-aria-ButtonGroup[data-size="S"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
-  border-radius: var(--catalog-token-radius-md);
+  border-radius: var(--catalog-token-radius-none);
   gap: 8px;
 }
 
 .react-aria-ButtonGroup[data-size="M"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
-  border-radius: var(--catalog-token-radius-md);
+  border-radius: var(--catalog-token-radius-none);
   gap: 12px;
 }
 
 .react-aria-ButtonGroup[data-size="L"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-lg);
-  border-radius: var(--catalog-token-radius-lg);
+  border-radius: var(--catalog-token-radius-none);
   gap: 12px;
 }
 
 .react-aria-ButtonGroup[data-size="XL"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-xl);
-  border-radius: var(--catalog-token-radius-xl);
+  border-radius: var(--catalog-token-radius-none);
   gap: 12px;
 }
 

@@ -1222,11 +1222,13 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
     "mode": "composite",
     "accepts": {
       "locale": "string",
-      "calendarSystem": "string"
+      "calendarSystem": "string",
+      "errorMessage": "string"
     },
     "defaults": {
       "locale": "",
-      "calendarSystem": ""
+      "calendarSystem": "",
+      "errorMessage": ""
     },
     "visual": {},
     "stateRules": {},
@@ -1334,11 +1336,13 @@ export const REUSABLE_ORIGIN_DEFINITIONS: readonly LibraryDefinition[] = [
     "mode": "composite",
     "accepts": {
       "locale": "string",
-      "calendarSystem": "string"
+      "calendarSystem": "string",
+      "errorMessage": "string"
     },
     "defaults": {
       "locale": "",
-      "calendarSystem": ""
+      "calendarSystem": "",
+      "errorMessage": ""
     },
     "visual": {},
     "stateRules": {},
@@ -8194,7 +8198,8 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:type-Calendar",
     "children": [
       "lib:template:component-calendar__header",
-      "lib:template:component-calendar__months"
+      "lib:template:component-calendar__months",
+      "lib:template:component-calendar__error"
     ],
     "props": {
       "isDisabled": false,
@@ -8202,6 +8207,16 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "locale": "{locale}",
       "calendarSystem": "{calendarSystem}"
     },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-calendar__error",
+    "definitionId": "lib:definition:origin-component-fielderror",
+    "children": [],
+    "props": {
+      "children": "{errorMessage}"
+    },
+    "presentWhen": "nonEmptyText",
     "visual": {}
   },
   {
@@ -8980,7 +8995,8 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
     "definitionId": "lib:definition:type-RangeCalendar",
     "children": [
       "lib:template:component-rangecalendar__header",
-      "lib:template:component-rangecalendar__months"
+      "lib:template:component-rangecalendar__months",
+      "lib:template:component-rangecalendar__error"
     ],
     "props": {
       "isDisabled": false,
@@ -8988,6 +9004,16 @@ export const REUSABLE_ORIGIN_TEMPLATES: readonly LibraryTemplateNode[] = [
       "locale": "{locale}",
       "calendarSystem": "{calendarSystem}"
     },
+    "visual": {}
+  },
+  {
+    "id": "lib:template:component-rangecalendar__error",
+    "definitionId": "lib:definition:origin-component-fielderror",
+    "children": [],
+    "props": {
+      "children": "{errorMessage}"
+    },
+    "presentWhen": "nonEmptyText",
     "visual": {}
   },
   {

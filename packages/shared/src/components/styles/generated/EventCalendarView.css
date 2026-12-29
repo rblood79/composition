@@ -57,6 +57,7 @@
 
   .react-aria-EventCalendarView {
     container-type: size;
+    width: 100%;
   }
 
   .react-aria-EventCalendarView .schedule-title {

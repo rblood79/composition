@@ -148,6 +148,23 @@ export function cssDashPattern(
   return [dash, gap];
 }
 
+/**
+ * One straight side of a square-cornered dashed border: Chrome draws each side by itself, from outer corner
+ * to outer corner, a dash at both ends — the gap is the one nearest its default that fits a whole count
+ * (measured 2026-12-30: side 161 → dash 6 · gap 3.69, 36 → 4, 22 → 2).
+ */
+export function cssOpenDashPattern(width: number, length: number): number[] {
+  const [dash, gap] = cssDashPattern("dashed", width);
+  if (length <= dash * 2) return [length, 1];
+  const fewer = Math.max(2, Math.floor((length + gap) / (dash + gap)));
+  const gapOf = (count: number) => (length - count * dash) / (count - 1);
+  const [wide, narrow] = [gapOf(fewer), gapOf(fewer + 1)];
+  return [
+    dash,
+    narrow > 0 && Math.abs(narrow - gap) < Math.abs(wide - gap) ? narrow : wide,
+  ];
+}
+
 /** 코너별 반경 rrect 의 둘레 (dash 맞춤용) — 직선 합 + 사분원 호 4 */
 export function roundRectPerimeter(
   width: number,

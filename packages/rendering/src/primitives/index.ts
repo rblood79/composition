@@ -71,6 +71,7 @@ export {
   SPECTRUM_CODE_STACK,
   SPECTRUM_FONT_FACES,
   spectrumFontFacesFor,
+  withSpectrumCodeFamily,
 } from "./spectrumFonts";
 export type { SpectrumFontFace } from "./spectrumFonts";
 export { spectrumLocaleFont } from "./spectrumLocaleFonts";

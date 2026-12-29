@@ -29,7 +29,7 @@
   /* Default size */
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-ProgressCircle:where([data-variant="default"]) {
@@ -78,19 +78,19 @@
 .react-aria-ProgressCircle[data-size="S"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-xs);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-ProgressCircle[data-size="M"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-sm);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 .react-aria-ProgressCircle[data-size="L"] {
   padding: 0px 0px;
   font-size: var(--catalog-token-text-base);
-  border-radius: var(--catalog-token-radius-full);
+  border-radius: var(--catalog-token-radius-none);
 }
 
 

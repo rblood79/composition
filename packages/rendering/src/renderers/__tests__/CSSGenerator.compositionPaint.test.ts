@@ -16,7 +16,9 @@ it("composite layout explicitly retains variant paint without copying its condit
   expect(css).toContain("border: var(--border-width-thick) solid transparent");
   expect(css).toMatch(/data-selected[^}]*border-color: var\(--fg\)/);
   // (S2 `selectBoxStyles` 170 — a sizing number over the device set, D3 3단계 2026-12-06.)
-  expect(css).toContain("height: calc(var(--catalog-token-size-unit) * 170 / 1)");
+  expect(css).toContain(
+    "height: calc(var(--catalog-token-size-unit) * 170 / 1)",
+  );
   const legacy = generateCSS(
     { ...spec, composition: { ...spec.composition, rootPaint: undefined } },
     paint,

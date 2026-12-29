@@ -31,8 +31,7 @@ const weightOf = (
       undefined,
       "Badge",
     ).find((shape) => shape.type === "text") as
-      | { fontWeight?: number }
-      | undefined
+      { fontWeight?: number } | undefined
   )?.fontWeight;
 
 describe("buildCatalogShapes — text weight = the rule's size weight, as the CSS", () => {

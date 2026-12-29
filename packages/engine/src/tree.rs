@@ -1624,6 +1624,23 @@ impl LayoutTree {
         }
     }
 
+    /// grid 아이템의 **행 최소 기여** (margin-box). 선호 높이가 `auto` 처럼 동작하면 최소 기여는 *used
+    /// minimum size* 다 (CSS-GRID-1 §12.5) — 명시 `min-height` 가 있으면 내용이 아니라 그 값이라, 고정
+    /// 높이 grid 의 `auto` 행은 내용보다 낮아질 수 있다 (Chrome: 높이 120 grid 안 min-height 40 · 내용 53
+    /// 세 줄 → 40 씩). `outer` = 내용 기여 (margin 포함).
+    fn row_minimum_contribution(&self, child: usize, outer: f32, area_w: f32, area_h: f32) -> f32 {
+        let Some(node) = self.get(child) else {
+            return outer;
+        };
+        if !preferred_size_behaves_as_auto(node.style.height.as_deref()) {
+            return outer;
+        }
+        match resolve_dimension_opt(node.style.min_height.as_deref(), &self.ctx_for(area_h)) {
+            Some(min) => (min + self.child_block_margin(child, area_w)).min(outer),
+            None => outer,
+        }
+    }
+
     /// 자식의 **인라인 축** content 기여 `(min-content, max-content)`.
     ///
     /// CSS-GRID-1 §12.5 의 트랙 기여값이다. 두 값이 갈려야 `auto` 트랙이 base(min-content)
@@ -4012,6 +4029,8 @@ impl LayoutTree {
         //   (Chrome: body(column, minHeight 844) > section(flex:1, row) > frame(stretch) = 844 /
         //   구 엔진 0). 2차 3.5 는 `avail_main` 이 clamp 된 used 라 column_definite 가 서고
         //   (§9.8 2항 — clamp 뒤 used main 은 definite), 3.6 은 base == used 라 재실행 없이 끝난다.
+        // (item 이 3.5 에서 다시 풀린 main — 두 번째 바퀴의 비교 기준은 1차 solve 가 아니라 이 값이다.)
+        let mut relaid_main: Vec<Option<f32>> = vec![None; children.len()];
         let mut main_clamp_pass: u8 = 0;
         let mut clamped_auto_main: Option<f32> = None;
         loop {
@@ -4063,8 +4082,18 @@ impl LayoutTree {
                 // 가 used_main 을 **상속 available 로** 내려 자식의 `%` main 이 컨테이너
                 // content 크기에 풀린다 (CSS §10.5 위반 — 실측 `column height:auto` 안
                 // `h=50%` 상자가 content 50 의 절반 25 로 붕괴, 내부까지 25 기준 재배치).
-                let laid_out_main =
-                    resolve_dimension_opt(main_raw, &main_ctx).unwrap_or_else(|| {
+                //
+                // 폭이 intrinsic 키워드인 컨테이너는 available 이 아니라 **키워드가 해소된 폭** 으로
+                // 배치됐다 (`explicit_w`, 보고는 content-box). available 을 기준으로 두면 wrap 줄에서
+                // 최소 폭 (100) 보다 좁게 줄어든 item (60) 이 「used 60 = available 60」 으로 읽혀 안쪽이
+                // 100 에 남는다 (FilterBar · EventCalendar 의 버튼 글자가 상자 밖으로 나갔다).
+                let keyword_width = is_row && self.width_intrinsic_keyword(c, child_solves[i].0).is_some();
+                let laid_out_main = relaid_main[i]
+                    .or_else(|| resolve_dimension_opt(main_raw, &main_ctx))
+                    .unwrap_or_else(|| {
+                        if keyword_width {
+                            return child_sizes[i].0 + data[i * flex::FLEX_FIELD_COUNT + 7];
+                        }
                         let (cs_w, cs_h) = child_solves[i];
                         let solved_avail = if is_row { cs_w } else { cs_h };
                         if solved_avail >= 0.0 {
@@ -4187,6 +4216,7 @@ impl LayoutTree {
                     }
                 }
                 self.mark_subtree_dirty(c);
+                relaid_main[i] = Some(used_main);
                 // cross available 은 1차 solve 와 동일 규칙 (자식별 — 위 child_solve_cross).
                 let (cs_w, cs_h) = child_solves[i];
                 let (re_w, re_h) = if is_row {
@@ -4196,6 +4226,12 @@ impl LayoutTree {
                 };
 
                 if let Some(n) = self.get_mut(c) {
+                    // 되돌린 style 의 결과가 아니다 — 덮은 px 로 푼 반환값은 border-box 라, 남기면 다음
+                    // 계산의 증분 skip 이 그것을 내용 폭으로 읽어 padding 을 또 더한다 (row → column 으로
+                    // 바꾼 fit-content 그룹의 항목 50 이 74 — 새로고침하면 사라졌다).
+                    if intrinsic_main {
+                        n.last_solved = None;
+                    }
                     let style = Rc::make_mut(&mut n.style);
                     if is_row {
                         if overridden {
@@ -4283,17 +4319,9 @@ impl LayoutTree {
                 let base_main = if avail_main >= 0.0 {
                     avail_main
                 } else {
-                    let mut extent: f32 = 0.0;
-                    for i in 0..children.len() {
-                        let off = i * 4;
-                        let e = if is_row {
-                            out[off] + out[off + 2]
-                        } else {
-                            out[off + 1] + out[off + 3]
-                        };
-                        extent = extent.max(e);
-                    }
-                    extent
+                    // (margin-box — 마지막 item 의 끝 margin 도 내용이다, 4) 와 같다.)
+                    let (right, bottom) = flex_margin_box_extent(&out, &data, children.len());
+                    if is_row { right } else { bottom }
                 };
                 let mut used = base_main;
                 if let Some(mn) = min_main {
@@ -4355,16 +4383,8 @@ impl LayoutTree {
             let max_cross = resolve_dimension_opt(max_raw, &ctx_cross_size);
             if min_cross.is_some() || max_cross.is_some() {
                 let own_pb_cross = if is_row { own_pb_v } else { own_pb_h };
-                let mut content_cross: f32 = 0.0;
-                for i in 0..children.len() {
-                    let off = i * 4;
-                    let e = if is_row {
-                        out[off + 1] + out[off + 3]
-                    } else {
-                        out[off] + out[off + 2]
-                    };
-                    content_cross = content_cross.max(e);
-                }
+                let (right, bottom) = flex_margin_box_extent(&out, &data, children.len());
+                let content_cross = if is_row { bottom } else { right };
                 let mut used = content_cross;
                 if let Some(mn) = min_cross {
                     used = used.max(spec_to_content(mn, own_pb_cross));
@@ -5752,10 +5772,13 @@ impl LayoutTree {
 
         // 행별 content 기여. **블록 축은 min-content == max-content** 로 둔다 — 높이는 폭이
         // 정해진 뒤의 내용 크기 하나뿐이라 두 값이 갈리지 않는다 (인라인 축과 다른 점).
+        // 최소 기여만 다르다 — 명시 `min-height` 는 내용보다 작을 수 있다 (`row_minimum_contribution`).
         let mut row_intrinsic: Vec<f32> = vec![0.0; row_count];
+        let mut row_minimum: Vec<f32> = vec![0.0; row_count];
         // 미결정 축 전용 — 한 행 아이템의 기여만 (`row_spanning` 은 따로 §12.5.1 · §12.7.1).
         let mut row_single: Vec<f32> = vec![0.0; row_count];
         let mut row_spanning: Vec<(usize, usize, f32)> = Vec::new();
+        let mut row_minimum_spanning: Vec<(usize, usize, f32)> = Vec::new();
         if needs_row_measure && !children.is_empty() {
             // 열은 확정됐으니 placement 만으로 area 폭이 나온다 — 행 템플릿은 아직 미확정이라
             // 가배치 (y/h 는 버린다). 커널 호출은 자식을 모르므로 비용이 트랙 수에 비례한다.
@@ -5777,19 +5800,28 @@ impl LayoutTree {
             );
             for (i, &c) in children.iter().enumerate() {
                 let row = child_rows[i];
+                // 내용이 정하는 행을 재는 동안 area 높이는 미결정이다 — 아이템의 `height: 100%` 는 auto 로
+                // 계산한다 (CSS-GRID-1 §6.6 순환). 상속 available 을 내리면 그 값이 행 높이가 된다 (옆 라벨
+                // TagGroup 의 목록이 page 높이 1080 — parity `gridWrapFlexItem`). 확정된 행은 배치 pass 가 셀로 푼다.
+                let area_h = if block_indefinite
+                    || row_tokens.get(row).is_some_and(|t| track_needs_contribution(t))
+                {
+                    INDEFINITE_AVAIL
+                } else {
+                    container_h
+                };
                 let area_w = area_bounds.get(i * 4 + 2).copied().unwrap_or(container_w);
-                let area_w = if area_w > 0.0 { area_w } else { container_w };
-                let (cw, ch) = match self.grid_row_measure_hit(c, area_w, container_h) {
+                let (cw, ch) = match self.grid_row_measure_hit(c, area_w, area_h) {
                     Some(measured) => measured,
                     None => {
-                        let measured = self.solve_node(c, area_w, container_h);
+                        let measured = self.solve_node(c, area_w, area_h);
                         if self.measure_depth == 0 {
                             let viewport_gen = self.viewport_gen;
                             if let Some(n) = self.get_mut(c) {
                                 n.grid_row_measure = Some((
                                     n.subtree_gen.max(viewport_gen),
                                     area_w,
-                                    container_h,
+                                    area_h,
                                     measured.0,
                                     measured.1,
                                 ));
@@ -5800,13 +5832,13 @@ impl LayoutTree {
                 };
                 // auto 높이의 solve 반환은 content-box — 행 기여는 border-box 라 pad/border 를
                 // 더한다 (인라인 축 `col_contribution` 과 대칭. 실측: padded 컨테이너 행 20 / 40).
-                let ch = ch + self.child_auto_block_pad_border(c, area_w, container_h);
+                let ch = ch + self.child_auto_block_pad_border(c, area_w, area_h);
                 // §6.6 — 고정 max 트랙만 span 하는 auto-height 아이템의 최소 기여 clamp.
                 let fixed_max = row_tokens
                     .get(row)
                     .and_then(|t| track_fixed_max(t, container_h));
                 let ch = self.clamp_auto_min_contribution(c, ch, fixed_max, false);
-                let (_, ch) = self.track_contribution(c, cw, ch, area_w, container_h);
+                let (_, ch) = self.track_contribution(c, cw, ch, area_w, area_h);
                 // §12.5 기여는 **outer size(margin-box)** — `col_contribution` 과 대칭으로 세로
                 // margin 을 clamp **뒤**에 더한다 (min/max-height 는 border-box 대상). 종전엔 안
                 // 더해 auto 행 + `margin:10px` 자식의 컨테이너가 Chrome 60 / 엔진 40 이었다
@@ -5814,11 +5846,14 @@ impl LayoutTree {
                 // (Chrome 2열 400 + `margin:5%` → 10 · 트랙 60).
                 let ch = ch + self.child_block_margin(c, area_w);
                 let span = placed_cells.get(i).map_or(1, |p| p.2.max(1));
+                let minimum = self.row_minimum_contribution(c, ch, area_w, area_h);
                 if span == 1 && row < row_intrinsic.len() {
                     row_intrinsic[row] = row_intrinsic[row].max(ch);
+                    row_minimum[row] = row_minimum[row].max(minimum);
                 }
                 if span > 1 {
                     row_spanning.push((row, span, ch));
+                    row_minimum_spanning.push((row, span, minimum));
                 } else if row < row_single.len() {
                     row_single[row] = row_single[row].max(ch);
                 }
@@ -5854,12 +5889,24 @@ impl LayoutTree {
             // (그 뒤 §12.8 stretch 가 auto 트랙에 여유를 분배한다). 여러 행을 걸친 아이템은
             // 시작 행 하나의 기여가 아니다 (§12.5.1).
             spread_spanning_contributions(&row_tokens, &mut row_intrinsic, &row_spanning, row_gap);
+            spread_spanning_contributions(
+                &row_tokens,
+                &mut row_minimum,
+                &row_minimum_spanning,
+                row_gap,
+            );
             row_tokens
                 .iter()
                 .enumerate()
                 .map(|(r, tok)| {
                     let h = row_intrinsic.get(r).copied().unwrap_or(0.0);
-                    resolve_track_with_contribution(tok, h, h)
+                    // min 자리가 `auto` 인 트랙만 최소 기여를 읽는다 (`min-content` 는 내용 기여).
+                    let min = if split_track_sizing(tok).0 == SizingFn::Auto {
+                        row_minimum.get(r).copied().unwrap_or(0.0).min(h)
+                    } else {
+                        h
+                    };
+                    resolve_track_with_contribution(tok, min, h)
                 })
                 .collect::<Vec<_>>()
                 .join(" ")
@@ -6473,7 +6520,8 @@ impl LayoutTree {
             Some(n) if n == FIT_CONTENT => {
                 let m_l = resolve_signed(s.margin_left.as_deref(), &ctx);
                 let m_r = resolve_signed(s.margin_right.as_deref(), &ctx);
-                let stretch_fit = if avail_w > 0.0 {
+                // (미정은 음수 센티넬 — 0 은 확정이다: 폭 0 칸의 글자는 min-content 로 접힌다.)
+                let stretch_fit = if avail_w >= 0.0 {
                     (avail_w - m_l - m_r - pad_border_h).max(0.0)
                 } else {
                     // avail indefinite → max-content (CSS-SIZING-3 §5).
@@ -10618,6 +10666,32 @@ mod tests {
     /// 자식 (Text — generated base B22). 항목 폭 = 자식 max-content (Chrome: Tab 64 = 40 + padding 24,
     /// label 한 줄). 회귀: max-content 측정 available 센티넬 (−3) 을 `%` 의 기준으로 써 `100%` 가 −3 =
     /// `MIN_CONTENT` 센티넬과 같아져, 최대 폭 측정에서 min-content (24) 를 보고 → label 두 줄.
+    /// `width:fit-content` 버튼 (padding 12 · 아이콘 18 · 글자 52) 이 60 폭 줄에서 줄어들면 안쪽도 60 에
+    /// 맞춰 다시 배치된다 — wrap 줄에서만 100 대로 남아 글자가 상자 밖으로 나갔다 (Chrome: 글자 18).
+    #[test]
+    fn shrunk_fit_content_item_lays_its_children_at_the_used_width() {
+        let run = |wrap: &str, row_extra: &str| {
+            let mut tree = LayoutTree::new();
+            let handles = tree.build_tree_batch(&format!(
+                r#"[
+                {{"style":{{"display":"block","width":"18px","height":"18px","flexShrink":0}},"children":[]}},
+                {{"style":{{"display":"block","height":"18px","contentMinWidth":52,"contentMaxWidth":52,"minWidth":"0px"}},"children":[]}},
+                {{"style":{{"display":"flex","flexDirection":"row","width":"fit-content","minWidth":"0px","paddingLeft":"12px","paddingRight":"12px"}},"children":[0,1]}},
+                {{"style":{{"display":"flex","flexDirection":"row","flexWrap":"{wrap}"{row_extra}}},"children":[2]}},
+                {{"style":{{"display":"block","width":"60px"}},"children":[3]}}
+            ]"#
+            ))
+            .unwrap();
+            tree.compute_layout(handles[4], 60.0, 400.0);
+            (tree.get_layout(handles[2]).width, tree.get_layout(handles[1]).width)
+        };
+        assert_eq!(run("wrap", ""), (60.0, 18.0));
+        assert_eq!(run("nowrap", ""), (60.0, 18.0));
+        // 줄의 min-width 가 두 번째 배치를 부른다 — 버튼은 제 폭 (94) 으로 돌아가고 글자도 따라온다.
+        assert_eq!(run("wrap", r#","minWidth":"120px""#), (94.0, 52.0));
+        assert_eq!(run("nowrap", r#","minWidth":"120px""#), (94.0, 52.0));
+    }
+
     #[test]
     fn percent_width_text_in_fit_content_flex_item_reports_max_content() {
         let mut tree = LayoutTree::new();
@@ -16398,5 +16472,174 @@ mod inline_flow_tests {
         page_with(&mut tree, label, NodeStyle { display: Some("block".into()), ..Default::default() });
         assert_eq!(tree.get_layout(label).width, 28.0);
         assert_eq!(tree.get_layout(icon).width, 14.0);
+    }
+
+    // ── Canvas ↔ Preview 배치 점검 (2026-12-30) ──
+
+    fn rects(tree: &LayoutTree, handles: &[usize]) -> Vec<(f32, f32, f32, f32)> {
+        handles
+            .iter()
+            .map(|h| {
+                let l = tree.get_layout(*h);
+                (l.x, l.y, l.width, l.height)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn fit_content_text_in_a_zero_wide_column_wraps_at_min_content() {
+        // Chrome: `minmax(0,1fr) 60px` in 60 leaves the text's column 0 wide — a `fit-content` text is its
+        // longest word (30), not its one line (90).
+        let mut tree = LayoutTree::new();
+        let handles = tree
+            .build_tree_batch(
+                r#"[
+                {"style":{"display":"block","width":"fit-content","contentMinWidth":30,"contentMaxWidth":90,"contentHeight":18},"children":[]},
+                {"style":{"display":"block","height":"10px"},"children":[]},
+                {"style":{"display":"grid","width":"60px","gridTemplateColumns":["minmax(0, 1fr)","60px"]},"children":[0,1]}
+            ]"#,
+            )
+            .unwrap();
+        tree.compute_layout(handles[2], 60.0, 400.0);
+        assert_eq!(tree.get_layout(handles[0]).width, 30.0);
+        assert_eq!(tree.get_layout(handles[1]).x, 0.0);
+    }
+
+    #[test]
+    fn overflowing_grid_tracks_keep_center_and_end_alignment() {
+        // Chrome: 144 wide tracks in 60 — center −42, end −84; `space-between` falls back to start.
+        let x = |justify: &str| {
+            let mut tree = LayoutTree::new();
+            let handles = tree
+                .build_tree_batch(&format!(
+                    r#"[
+                    {{"style":{{"display":"block","height":"20px"}},"children":[]}},
+                    {{"style":{{"display":"grid","width":"60px","justifyContent":"{justify}","gridTemplateColumns":["144px"]}},"children":[0]}}
+                ]"#
+                ))
+                .unwrap();
+            tree.compute_layout(handles[1], 60.0, 400.0);
+            tree.get_layout(handles[0]).x
+        };
+        assert_eq!(x("center"), -42.0);
+        assert_eq!(x("end"), -84.0);
+        assert_eq!(x("start"), 0.0);
+        assert_eq!(x("space-between"), 0.0);
+    }
+
+    #[test]
+    fn min_max_clamped_flex_container_counts_the_end_margin() {
+        // Chrome: `min-height: 0` changes nothing — 20 + 4 (the last item's margin); an `auto` margin is 0,
+        // and a reversed axis keeps the same margin box.
+        let size = |style: &str, margin: &str| {
+            let mut tree = LayoutTree::new();
+            let handles = tree
+                .build_tree_batch(&format!(
+                    r#"[
+                    {{"style":{{"display":"block","width":"30px","height":"20px",{margin}}},"children":[]}},
+                    {{"style":{{"display":"flex","width":"fit-content",{style}}},"children":[0]}},
+                    {{"style":{{"display":"block","width":"300px"}},"children":[1]}}
+                ]"#
+                ))
+                .unwrap();
+            tree.compute_layout(handles[2], 300.0, 400.0);
+            let l = tree.get_layout(handles[1]);
+            (l.width, l.height)
+        };
+        let bottom = r#""marginBottom":"4px""#;
+        for direction in ["column", "column-reverse", "row", "row-reverse"] {
+            assert_eq!(
+                size(&format!(r#""flexDirection":"{direction}","minHeight":"0px""#), bottom),
+                (30.0, 24.0),
+                "{direction}"
+            );
+            assert_eq!(
+                size(
+                    &format!(r#""flexDirection":"{direction}","minWidth":"0px""#),
+                    r#""marginRight":"5px""#
+                ),
+                (35.0, 20.0),
+                "{direction}"
+            );
+        }
+        assert_eq!(
+            size(r#""flexDirection":"column","minHeight":"0px""#, r#""marginBottom":"auto""#),
+            (30.0, 20.0)
+        );
+    }
+
+    #[test]
+    fn padded_fit_content_items_keep_their_width_when_the_row_becomes_a_column() {
+        // A fit-content group of padded items, edited row → column: the same as laid out as a column.
+        let batch = |direction: &str| {
+            let item = |child: usize| {
+                format!(
+                    r#"{{"style":{{"display":"flex","width":"fit-content","paddingLeft":"12px","paddingRight":"12px"}},"children":[{child}]}}"#
+                )
+            };
+            format!(
+                r#"[
+                {{"style":{{"display":"block","contentMinWidth":22,"contentMaxWidth":22,"contentHeight":18}},"children":[]}},
+                {{"style":{{"display":"flex"}},"children":[0]}},
+                {},
+                {{"style":{{"display":"block","contentMinWidth":26,"contentMaxWidth":26,"contentHeight":18}},"children":[]}},
+                {{"style":{{"display":"flex"}},"children":[3]}},
+                {},
+                {{"style":{{"display":"flex","flexDirection":"{direction}","width":"fit-content"}},"children":[2,5]}},
+                {{"style":{{"display":"flex","flexDirection":"column","width":"900px"}},"children":[6]}}
+            ]"#,
+                item(1),
+                item(4),
+            )
+        };
+        let mut edited = LayoutTree::new();
+        let handles = edited.build_tree_batch(&batch("row")).unwrap();
+        edited.compute_layout(handles[7], 900.0, 800.0);
+        edited.update_style(
+            handles[6],
+            serde_json::from_str::<NodeStyle>(
+                r#"{"display":"flex","flexDirection":"column","width":"fit-content"}"#,
+            )
+            .unwrap(),
+        );
+        edited.compute_layout(handles[7], 900.0, 800.0);
+        let mut fresh = LayoutTree::new();
+        let same = fresh.build_tree_batch(&batch("column")).unwrap();
+        fresh.compute_layout(same[7], 900.0, 800.0);
+        assert_eq!(rects(&edited, &handles), rects(&fresh, &same));
+        assert_eq!(edited.get_layout(handles[5]).width, 50.0);
+    }
+
+    #[test]
+    fn auto_rows_of_a_fixed_height_grid_shrink_to_the_items_min_height() {
+        // Chrome: three items of content 53 · min-height 40 (border-box) in 120 → 40 each; with room (300)
+        // the rows hold the content; without a minimum they never go below it.
+        let heights = |height: &str, item: &str| {
+            let mut tree = LayoutTree::new();
+            let handles = tree
+                .build_tree_batch(&format!(
+                    r#"[
+                    {{"style":{{"display":"block","height":"53px"}},"children":[]}},
+                    {{"style":{{"display":"grid","width":"100%"{item}}},"children":[0]}},
+                    {{"style":{{"display":"block","height":"53px"}},"children":[]}},
+                    {{"style":{{"display":"grid","width":"100%"{item}}},"children":[2]}},
+                    {{"style":{{"display":"block","height":"53px"}},"children":[]}},
+                    {{"style":{{"display":"grid","width":"100%"{item}}},"children":[4]}},
+                    {{"style":{{"display":"grid","width":"200px","height":"{height}","alignContent":"start","gridTemplateColumns":["minmax(0, 1fr)"]}},"children":[1,3,5]}}
+                ]"#
+                ))
+                .unwrap();
+            tree.compute_layout(handles[6], 200.0, 800.0);
+            [tree.get_layout(handles[3]).y, tree.get_layout(handles[5]).y]
+        };
+        let min = r#","minHeight":"40px""#;
+        assert_eq!(heights("120px", min), [40.0, 80.0]);
+        assert_eq!(heights("300px", min), [53.0, 106.0]);
+        assert_eq!(heights("120px", ""), [53.0, 106.0]);
+        // (The minimum is a border-box: a padding inside it does not add to the row.)
+        assert_eq!(
+            heights("120px", r#","minHeight":"40px","paddingTop":"5px","paddingBottom":"5px""#),
+            [40.0, 80.0]
+        );
     }
 }

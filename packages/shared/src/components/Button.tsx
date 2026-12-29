@@ -27,10 +27,10 @@ import { useOverlayTriggerPress } from "./useOverlayTriggerPress";
 /** Read where no Select can be around the Button (the picker family is not installed). */
 const NO_SELECT = createContext<unknown>(null);
 
-const PickerTriggerButton = forwardRef<HTMLButtonElement, RACButtonProps>(
-  function PickerTriggerButton(props, ref) {
+const FieldTriggerButton = forwardRef<HTMLButtonElement, RACButtonProps>(
+  function FieldTriggerButton(props, ref) {
     const press = useOverlayTriggerPress();
-    // RAC Select의 ButtonContext.isPressed=open을 덮고 실제 press는 usePress에 맡긴다. 값은 RAC
+    // RAC Select · ComboBox · DatePicker · DateRangePicker 의 ButtonContext.isPressed=open을 덮고 실제 press는 usePress에 맡긴다. 값은 RAC
     // Button 의 props 로 준다 (`isPressed` = render 값 `ctx.isPressed || isPressed`, `onPressStart`
     // 는 context 와 mergeProps 로 이어진다) — PressResponder 로 감싸면 RAC 가 항목을 모으려 숨은
     // 트리에 한 번 더 그리는 사본 (RAC Button 은 null) 이 「pressable child 없음」 경고를 낸다.
@@ -74,6 +74,8 @@ type PendingRenderProps = Parameters<
 >[0];
 
 export interface ButtonProps extends RACButtonProps {
+  /** A field's own button that opens its overlay (ComboBox · DatePicker · DateRangePicker). */
+  isFieldTrigger?: boolean;
   variant?: ButtonVariant;
   /** Fill style: fill (solid) or outline (S2) */
   fillStyle?: "fill" | "outline";
@@ -97,6 +99,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       staticColor,
       className,
       style,
+      isFieldTrigger = false,
       ...restProps
     } = props;
     // (RAC's `SelectStateContext`, when the picker family is installed — importing it here would
@@ -109,7 +112,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const picker =
       select !== null ||
       (restProps as Record<string, unknown>)["data-picker"] === "true";
-    const AriaButton = picker ? PickerTriggerButton : RACButton;
+    const AriaButton =
+      picker || isFieldTrigger ? FieldTriggerButton : RACButton;
     const { focusProps, isFocusVisible } = useFocusRing();
     const quiet =
       (restProps as Record<string, unknown>)["data-quiet"] === "true";

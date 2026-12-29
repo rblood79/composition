@@ -156,11 +156,12 @@ export const BINDINGS_RANGE: Readonly<Record<string, DomBinding>> = {
   slideroutput: (node, style) =>
     createElement(
       RAC.SliderOutput as ElementType,
-      // (Its type size is the Slider sheet's — `.react-aria-Slider[data-size] .react-aria-SliderOutput`;
-      //  its variant named, so the sheet's disabled color — `[data-variant][data-disabled]` — reaches it.)
+      // (Its box and line are its own sheet's at the Slider's size; its variant named, so the sheet's
+      //  disabled color — `[data-variant][data-disabled]` — reaches it.)
       {
         key: node.id,
         "data-catalog-id": node.id,
+        "data-size": String(node.props.size ?? "M"),
         "data-variant": "default",
         style: sliderValueStyle(node, style),
       },

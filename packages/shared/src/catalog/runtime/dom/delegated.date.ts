@@ -22,7 +22,6 @@ import {
   DateRangePickerStateContext,
 } from "react-aria-components/DateRangePicker";
 import { RangeCalendar as RacRangeCalendar } from "react-aria-components/RangeCalendar";
-import { Text as AriaText } from "react-aria-components/Text";
 import {
   TimeField as AriaTimeField,
   TimeFieldContext,
@@ -224,7 +223,6 @@ function calendarElement(
   const props = input.node.props;
   const picker = catalogCalendarPicker(input.root, input.node);
   const own = (value: unknown) => (picker ? undefined : value);
-  const errorMessage = picker ? "" : str(props.errorMessage);
   const element = createElement(
     Component,
     {
@@ -262,15 +260,6 @@ function calendarElement(
       ...extra,
     },
     ...renderAll(input),
-    ...(errorMessage
-      ? [
-          createElement(
-            AriaText as ElementType,
-            { key: `${input.node.id}:error`, slot: "errorMessage" },
-            errorMessage,
-          ),
-        ]
-      : []),
   );
   return withI18n(element, props.locale, props.calendarSystem);
 }

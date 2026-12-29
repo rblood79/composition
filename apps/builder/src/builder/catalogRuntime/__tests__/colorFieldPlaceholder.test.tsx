@@ -1,6 +1,12 @@
 import "fake-indexeddb/auto";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { parseColor } from "react-stately";
+import {
+  catalogColorFieldHex,
+  catalogColorFieldValue,
+  normalizeColorControlPatch,
+} from "../../../../../../packages/shared/src/catalog/document/colorValue";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
 import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import type {
@@ -42,7 +48,8 @@ async function place() {
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
       newCatalogProjectDocument({
-        projectId: "project:project:colorfield-placeholder" as EntryId<"project">,
+        projectId:
+          "project:project:colorfield-placeholder" as EntryId<"project">,
         name: "ColorField",
       }),
       await buildCodeCatalogLibrary(),
@@ -125,6 +132,91 @@ async function place() {
     );
   return { canvasText, input, write };
 }
+
+/** The Preview throws nowhere and the Canvas shows the Preview's text (`catalogColorFieldChannel`). */
+describe("ColorField channel × colorSpace", () => {
+  const CHANNELS = [
+    "",
+    "hue",
+    "saturation",
+    "brightness",
+    "lightness",
+    "red",
+    "green",
+    "blue",
+    "alpha",
+  ];
+  const SPACES = ["", "rgb", "hsl", "hsb"];
+  const VALUES = [
+    "",
+    "#336699",
+    "hsla(200, 50%, 40%, 0.5)",
+    "hsb(210, 25.5%, 60%)",
+  ];
+
+  it("every combination renders in RAC with the Canvas's text", async () => {
+    const { canvasText, input, write } = await place();
+    const failures: unknown[] = [];
+    for (const channel of CHANNELS)
+      for (const colorSpace of SPACES)
+        for (const value of VALUES) {
+          write({ channel, colorSpace, value });
+          try {
+            const dom = input().value;
+            const canvas = canvasText();
+            if (dom !== canvas || (value !== "" && dom === ""))
+              failures.push({ channel, colorSpace, value, dom, canvas });
+          } catch (error) {
+            failures.push({ channel, colorSpace, value, error: String(error) });
+          }
+        }
+    expect(failures).toEqual([]);
+  });
+
+  it("shows the channel's value", async () => {
+    const { canvasText, write } = await place();
+    write({ channel: "hue", value: "#336699" });
+    expect(canvasText()).toBe("210°");
+    write({ channel: "red" });
+    expect(canvasText()).toBe("51");
+    write({ channel: "alpha" });
+    expect(canvasText()).toBe("100%");
+  });
+
+  it("a picked channel moves the space, a picked space the channel it lacks", () => {
+    const patch = (
+      props: Record<string, unknown>,
+      change: Record<string, unknown>,
+    ) => normalizeColorControlPatch("ColorField", props, change);
+    expect(patch({ colorSpace: "rgb" }, { channel: "hue" })).toEqual({
+      channel: "hue",
+      colorSpace: "hsl",
+    });
+    expect(patch({ channel: "red" }, { colorSpace: "hsb" })).toEqual({
+      channel: "hue",
+      colorSpace: "hsb",
+    });
+    expect(patch({}, { colorSpace: "hsb" })).toEqual({ colorSpace: "hsb" });
+    expect(
+      patch({ channel: "hue", colorSpace: "hsb" }, { value: "#fff" }),
+    ).toEqual({ value: "#fff" });
+    // (A value of another space than the unset one the channel reads: the space is written.)
+    expect(
+      patch({ channel: "hue", value: "hsl(0, 100%, 50%)" }, { value: "#fff" }),
+    ).toEqual({ value: "#fff", colorSpace: "hsl" });
+  });
+
+  it("an edited channel keeps its space and alpha; a condition still reads hex", () => {
+    const color = parseColor("hsba(120, 0%, 50%, 0.5)");
+    const held = catalogColorFieldValue({ channel: "hue" }, color);
+    expect(held).toBe("hsba(120, 0%, 50%, 0.5)");
+    expect(catalogColorFieldHex(held)).toBe("#808080");
+    expect(catalogColorFieldValue({}, color)).toBe("#808080");
+    expect(
+      catalogColorFieldValue({ channel: "red" }, parseColor("#336699")),
+    ).toBe("#336699");
+  });
+});
 
 describe("S2 ColorField placeholder", () => {
   it("the Design panel offers Placeholder", () => {

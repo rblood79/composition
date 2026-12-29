@@ -25,7 +25,38 @@ export const SPECTRUM_CODE_FAMILY = "source-code-pro";
 export const SPECTRUM_SERIF_STACK =
   'adobe-clean-spectrum-srf-vf, adobe-clean-serif, "Source Serif", Georgia, serif';
 export const SPECTRUM_CODE_STACK =
-  'source-code-pro, "Source Code Pro", Monaco, monospace';
+  'source-code-pro, "Source Code Pro", monospace';
+
+const CODE_GENERICS: ReadonlySet<string> = new Set([
+  "monospace",
+  "ui-monospace",
+]);
+const familyName = (family: string) =>
+  family.trim().replace(/^["']|["']$/g, "");
+
+/**
+ * A CSS font-family list with the S2 code font ahead of its `monospace`: the browser draws that generic
+ * with an OS font (Courier · Menlo), which the Canvas cannot read and drew as the default sans. Every reader
+ * of a family list goes through this one — the DOM's CSS, the Canvas's families and the faces to load. A list
+ * that names the default sans first draws that one, and stays as written.
+ */
+export function withSpectrumCodeFamily(familyList: string): string {
+  const parts = familyList.split(",").map((part) => part.trim());
+  const generic = parts.findIndex((part) =>
+    CODE_GENERICS.has(familyName(part).toLowerCase()),
+  );
+  if (
+    generic < 0 ||
+    parts
+      .slice(0, generic)
+      .some((part) =>
+        [SPECTRUM_CODE_FAMILY, DEFAULT_SANS_FAMILY].includes(familyName(part)),
+      )
+  )
+    return familyList;
+  parts.splice(generic, 0, SPECTRUM_CODE_FAMILY);
+  return parts.join(", ");
+}
 
 export interface SpectrumFontFace {
   family: string;
@@ -109,9 +140,9 @@ export function spectrumFontFacesFor(
   weight = 400,
   style = "normal",
 ): readonly SpectrumFontFace[] {
-  const families = familyList
+  const families = withSpectrumCodeFamily(familyList)
     .split(",")
-    .map((f) => f.trim().replace(/^["']|["']$/g, ""));
+    .map(familyName);
   return SPECTRUM_FONT_FACES.filter(
     (face) =>
       families.includes(face.family) &&

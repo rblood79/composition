@@ -232,12 +232,18 @@ describe("emitContainerStyles — every declared key", () => {
   it("every rule's structure.containerStyles key is written (borderWidth folds into border · the size axis)", () => {
     const dropped: string[] = [];
     for (const [name, rule] of Object.entries(
-      COMPONENT_RULES_TABLE as Record<string, { structure?: { containerStyles?: Record<string, unknown> } }>,
+      COMPONENT_RULES_TABLE as Record<
+        string,
+        { structure?: { containerStyles?: Record<string, unknown> } }
+      >,
     ))
-      for (const [key, value] of Object.entries(rule.structure?.containerStyles ?? {}))
+      for (const [key, value] of Object.entries(
+        rule.structure?.containerStyles ?? {},
+      ))
         if (
           key !== "borderWidth" &&
-          emitContainerStyles({ [key]: value } as ContainerStylesSchema).length === 0
+          emitContainerStyles({ [key]: value } as ContainerStylesSchema)
+            .length === 0
         )
           dropped.push(`${name}.${key}`);
     expect(dropped).toEqual([]);

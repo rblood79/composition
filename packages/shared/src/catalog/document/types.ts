@@ -325,9 +325,12 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  *      (`seriesConfig[].pattern` · `colorToken2` · `colorToken3` · `lineWidth`), 부호 · 단계 · 경로도 항목이 된다. 무늬 어휘가
  *      여덟으로 는다. 범위 띠의 계산과 모양, 새 주석 (`deadline` · `projection`), 레이어의 누적 · 앞뒤, 게이지의 부품, 분포 종류의
  *      방향 · 묶음, 달력의 분기 따위가 는다 (목록은 `ChartProps` 의 「Phase 7-B」 절). 옛 118 문서는 변환 없이 거절한다.
+ * 120 — Calendar · RangeCalendar 의 오류 글자가 원본의 부품이다 (`component-calendar__error` · `component-rangecalendar__error`
+ *      — S2 `errorMessage`). AvatarGroup 의 `{label}` 글자는 원본이 갖고 (`originKeptChildren.ts`) 놓은 인스턴스는 Avatar 만
+ *      소유한다 — 라벨까지 복사해 둔 옛 119 문서는 라벨이 둘이 된다. 옛 119 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 119 as const;
+export const LIBRARY_CONTRACT_VERSION = 120 as const;
 
 export type EntryKind =
   | "project"

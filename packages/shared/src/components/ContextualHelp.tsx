@@ -19,6 +19,7 @@ import {
 import { useCatalogLocalized } from "../catalog/runtime/localizedStrings";
 import type { ComponentSize } from "../types";
 import { ActionButton } from "./ActionButton";
+import { OverlayTriggerPress } from "./OverlayTriggerPress";
 
 /**
  * ADR-259 Phase 3 — inside a field's label row (`FieldLabel`): the help's name joins the field's
@@ -111,7 +112,7 @@ export function ContextualHelp({
     >
       <ContextualHelpTriggerContext.Provider value={trigger}>
         <ContextualHelpOverlay titleId={titled ? titleId : undefined}>
-          {children}
+          <OverlayTriggerPress>{children}</OverlayTriggerPress>
         </ContextualHelpOverlay>
       </ContextualHelpTriggerContext.Provider>
     </RACDialogTrigger>

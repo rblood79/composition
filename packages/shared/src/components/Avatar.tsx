@@ -32,6 +32,7 @@ import { resolveComponentRule } from "../catalog/resolvers/resolveComponentRule"
 import { colorTokenToCss } from "../catalog/resolvers/colorTokenToCss";
 import { paintAt } from "../catalog/rule/rulePaintTree";
 import { resolveAssetUrl } from "../utils/assetRef";
+import { tokenToCSSVar } from "@composition/rendering";
 
 export interface AvatarProps {
   slot?: string | null;
@@ -134,7 +135,8 @@ export function Avatar(ownProps: AvatarProps): React.ReactElement {
       style={{
         width: diameter,
         height: diameter,
-        borderRadius: "50%",
+        // (The rule's `full` — a circle while square, a pill when the author sizes one side.)
+        borderRadius: tokenToCSSVar("{radius.full}"),
         overflow: "hidden",
         display: "flex",
         alignItems: "center",

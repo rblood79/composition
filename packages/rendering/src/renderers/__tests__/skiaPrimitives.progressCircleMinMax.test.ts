@@ -64,3 +64,28 @@ describe("value_fill_arc minValue/maxValue 정규화 (§1-3, 2026-08-21)", () =>
     ).toBeUndefined();
   });
 });
+
+describe("value_fill_arc 자리 — content box 의 짧은 변 원을 가운데에 (2026-12-30)", () => {
+  const arc = (props: Record<string, unknown>) =>
+    draw({
+      props,
+      size: sizeMd,
+      visual: undefined,
+      style: undefined,
+    } as never)?.[0];
+  it("늘린 상자", () => {
+    expect(
+      arc({ value: 25, _containerWidth: 160, _containerHeight: 64 }),
+    ).toMatchObject({ x: 80, y: 32, radius: 30.5 });
+  });
+  it("테두리 · 여백 안쪽, 남는 자리가 없으면 그리지 않는다", () => {
+    const inset = (px: number) => ({
+      value: 25,
+      _containerWidth: 48,
+      _containerHeight: 48,
+      _contentInset: [px, px, px, px],
+    });
+    expect(arc(inset(4))).toMatchObject({ x: 24, y: 24, radius: 18.5 });
+    expect(arc(inset(24))).toBeUndefined();
+  });
+});

@@ -4,12 +4,14 @@ import { RATING_STAR_COUNT } from "../rule/rating";
 //  Canvas reads; it imports this file only (breakdown §3.1 — no rule · record · graph).)
 export {
   catalogRatingBox,
+  catalogRatingContent,
   catalogRatingSize,
   catalogRatingStarColor,
   catalogRatingStarFills,
   catalogRatingStarPaths,
-  catalogRatingTrack,
+  catalogRatingTrackStyle,
   RATING_STAR_COUNT,
+  RATING_TYPE,
   type RatingSize,
   type RatingStarFill,
 } from "../rule/rating";

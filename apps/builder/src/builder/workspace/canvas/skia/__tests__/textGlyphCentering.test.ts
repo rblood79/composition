@@ -348,7 +348,7 @@ describe("nodeRendererText 는 한 줄을 글리프 잉크로 가운데 놓지 �
     );
     // (asked at the longest word's width the measure counted every line that wide)
     expect(root).toMatch(
-      /const wrapped = this\.textMeasure!\(\s+leaf\.text,\s+leaf\.font,\s+contentWidth,/,
+      /const wrapped = this\.textMeasure!\(\s+leaf\.text,\s+leaf\.font,\s+Math\.max\(contentWidth, 1\),/,
     );
   });
 

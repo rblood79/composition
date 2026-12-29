@@ -3,8 +3,7 @@ import {
   type MenuTriggerProps as RACMenuTriggerProps,
 } from "react-aria-components/Menu";
 import type { ReactNode } from "react";
-import { PressResponder } from "react-aria/private/interactions/PressResponder";
-import { useOverlayTriggerPress } from "./useOverlayTriggerPress";
+import { OverlayTriggerPress } from "./OverlayTriggerPress";
 
 export interface MenuTriggerProps extends Omit<
   RACMenuTriggerProps,
@@ -33,7 +32,6 @@ export function MenuTrigger({
   direction: _direction,
   align: _align,
 }: MenuTriggerProps) {
-  const { isPressed, onPressStart } = useOverlayTriggerPress();
   return (
     <RACMenuTrigger
       isOpen={isOpen}
@@ -41,9 +39,7 @@ export function MenuTrigger({
       onOpenChange={onOpenChange}
       trigger={trigger}
     >
-      <PressResponder onPressStart={onPressStart} isPressed={isPressed}>
-        {children}
-      </PressResponder>
+      <OverlayTriggerPress>{children}</OverlayTriggerPress>
     </RACMenuTrigger>
   );
 }

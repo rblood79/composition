@@ -1,5 +1,6 @@
 import { tokenToCSSVar } from "@composition/rendering";
 import type { ComponentRule } from "../../types/catalog-style.types";
+import { catalogCssFontFamily } from "../runtime/fontDefaults";
 import { colorTokenToCss } from "../resolvers/colorTokenToCss";
 
 export const OTP_CELL = {
@@ -53,7 +54,7 @@ export const OTP_INPUT_RULE: ComponentRule = {
           "border-radius": `${OTP_CELL.radius}px`,
           "border-color": colorTokenToCss(OTP_CELL.borderColor),
           color: colorTokenToCss(OTP_CELL.color),
-          "font-family": OTP_CELL.fontFamily,
+          "font-family": catalogCssFontFamily(OTP_CELL.fontFamily),
           "font-size": `${OTP_CELL.fontSize}px`,
         },
         "& [data-otp-active]": {

@@ -14,7 +14,10 @@ import { buildCodeCatalogLibrary } from "../../../../../../packages/shared/src/c
 import { setFields } from "../../../../../../packages/shared/src/catalog/commands";
 import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { tokenFieldBinding } from "../../../../../../packages/shared/src/catalog/bindings/TokenField.binding";
-import { catalogFieldBoxStyle } from "../../../../../../packages/shared/src/catalog/runtime/fieldPrefix";
+import {
+  catalogFieldBoxMinHeight,
+  catalogFieldBoxStyle,
+} from "../../../../../../packages/shared/src/catalog/runtime/fieldPrefix";
 import type {
   EntryId,
   NodeId,
@@ -158,8 +161,16 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
         box.paddingLeft + box.paddingRight + 2 * box.borderWidth,
         1,
       );
-      expect(group.height - input.height).toBeCloseTo(
-        box.paddingTop + box.paddingBottom + 2 * box.borderWidth,
+      // (and never under the Input rule's minimum — the sheet's `min-height` on the FieldBox: this
+      //  fixture measures no text, so an empty input is 0 tall.)
+      expect(group.height).toBeCloseTo(
+        Math.max(
+          catalogFieldBoxMinHeight(size)!,
+          input.height +
+            box.paddingTop +
+            box.paddingBottom +
+            2 * box.borderWidth,
+        ),
         1,
       );
     },
@@ -188,12 +199,15 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
   });
 
   it("Canvas — 긴 값은 칸 폭에서 줄바꿈하고 TokenInput · Group 이 그만큼 자란다 (RAC contenteditable `pre-wrap`)", async () => {
-    const value = "Ask @alexandra about #design-system and @morgan with #frontend-tokens today ";
+    const value =
+      "Ask @alexandra about #design-system and @morgan with #frontend-tokens today ";
     const wide = await fixture({ value }, undefined, wrapMeasure);
     const narrow = await fixture({ value }, undefined, wrapMeasure);
     narrow.workspace.execute(
       setFields({
-        targets: [{ kind: "node", id: narrow.of("TokenField").sourceId as NodeId }],
+        targets: [
+          { kind: "node", id: narrow.of("TokenField").sourceId as NodeId },
+        ],
         sizing: { width: { kind: "set", value: 200 } },
       }),
     );
@@ -214,7 +228,9 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     await fixture({ value: "Hi @person and #tag " }, undefined, spy);
     const measured = calls.find((call) => call.runs?.some((run) => run.inset));
     // M: padding 6 + border 1, the two tokens only
-    expect(measured?.runs?.map((run) => run.inset ?? 0)).toEqual([0, 7, 0, 7, 0]);
+    expect(measured?.runs?.map((run) => run.inset ?? 0)).toEqual([
+      0, 7, 0, 7, 0,
+    ]);
   });
 
   it("라벨 색 = S2 TextArea 처럼 field 의 상태 트리 — disabled 면 disabled 글자색 (Canvas 파생 · 생성 CSS)", async () => {
@@ -233,7 +249,10 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
   it("binding: labelPosition (top · side) · labelAlign (side 에서만) — S2 TextArea 와 같은 선택지", () => {
     const accepts = (
       tokenFieldBinding.props as {
-        accepts: Record<string, { options?: { value: string }[]; visibleWhen?: unknown }>;
+        accepts: Record<
+          string,
+          { options?: { value: string }[]; visibleWhen?: unknown }
+        >;
       }
     ).accepts;
     expect(accepts.labelPosition?.options?.map((o) => o.value)).toEqual([
@@ -262,7 +281,9 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     const html = renderToStaticMarkup(
       renderCatalogDom(root, of("TokenField").id),
     );
-    expect(html).toMatch(/class="react-aria-TokenField[^"]*"[^>]*data-label-position="side"|data-label-position="side"[^>]*class="react-aria-TokenField/);
+    expect(html).toMatch(
+      /class="react-aria-TokenField[^"]*"[^>]*data-label-position="side"|data-label-position="side"[^>]*class="react-aria-TokenField/,
+    );
   });
 
   it("labelAlign end: Canvas 라벨 행이 끝 정렬, DOM 에 data-label-align", async () => {
@@ -298,7 +319,10 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     const rules = COMPONENT_RULES_TABLE as unknown as Record<string, Rule>;
     const token = rules.Token!;
     expect(token.variants.default.paint).toEqual({
-      backgroundColor: { default: "{color.layer-1}", isSelected: "{color.neutral}" },
+      backgroundColor: {
+        default: "{color.layer-1}",
+        isSelected: "{color.neutral}",
+      },
       color: {
         default: "{color.neutral}",
         isSelected: "{color.base}",
@@ -308,12 +332,19 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     });
     // (the Tag's own tree — the same rest · selected values)
     const tag = rules.Tag!.variants.default.paint;
-    expect(token.variants.default.paint.backgroundColor!.default).toBe(tag.backgroundColor!.default);
+    expect(token.variants.default.paint.backgroundColor!.default).toBe(
+      tag.backgroundColor!.default,
+    );
     expect(token.variants.default.paint.borderColor!.isSelected).toBe(
       (tag.borderColor!.isSelected as Tree).default,
     );
     expect(
-      Object.fromEntries(Object.entries(token.sizes).map(([k, v]) => [k, [v.paddingX, v.paddingY, v.borderRadius, v.borderWidth]])),
+      Object.fromEntries(
+        Object.entries(token.sizes).map(([k, v]) => [
+          k,
+          [v.paddingX, v.paddingY, v.borderRadius, v.borderWidth],
+        ]),
+      ),
     ).toEqual({
       S: [5, 0, "{radius.sm}", "{border.width.thin}"],
       M: [6, 0, "{radius.sm}", "{border.width.thin}"],
@@ -323,7 +354,9 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     // an inline box — the line height stays the TokenInput's
     expect(token.structure.containerStyles.display).toBe("inline");
     const { root, of } = await fixture({ value: "Hi @person " });
-    const html = renderToStaticMarkup(renderCatalogDom(root, of("TokenField").id));
+    const html = renderToStaticMarkup(
+      renderCatalogDom(root, of("TokenField").id),
+    );
     const span = html.match(/<span[^>]*react-aria-Token[^>]*>/)?.[0] ?? "";
     expect(span).toContain('data-variant="default"');
     expect(span).toContain('data-size="M"');
@@ -345,7 +378,11 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
       [15, 19],
     ]);
     // M: padding 6 + border 1 · radius sm 4
-    expect(chips[0]!.chip).toMatchObject({ inset: 7, borderWidth: 1, radius: 4 });
+    expect(chips[0]!.chip).toMatchObject({
+      inset: 7,
+      borderWidth: 1,
+      radius: 4,
+    });
     expect(chips[0]!.chip!.fill).toBeDefined();
     expect(chips[0]!.chip!.stroke).toBeDefined();
     expect(runs.filter((run) => !run.chip)).toHaveLength(runs.length - 2);
@@ -353,15 +390,18 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     expect(chipRuns(l).find((run) => run.chip)!.chip!.inset).toBe(8);
     const off = await fixture({ value: "Hi @person ", isDisabled: true });
     const on = chipRuns(m).find((run) => run.chip)!.color!;
-    expect(Array.from(chipRuns(off).find((run) => run.chip)!.color!)).not.toEqual(
-      Array.from(on),
-    );
+    expect(
+      Array.from(chipRuns(off).find((run) => run.chip)!.color!),
+    ).not.toEqual(Array.from(on));
   });
 
   it("binding: isRequired · necessityIndicator · isInvalid · errorMessage — S2 TextArea 와 같은 선택지", () => {
     const accepts = (
       tokenFieldBinding.props as {
-        accepts: Record<string, { kind?: string; options?: { value: string }[] }>;
+        accepts: Record<
+          string,
+          { kind?: string; options?: { value: string }[] }
+        >;
       }
     ).accepts;
     expect(accepts.isRequired?.kind).toBe("boolean");
@@ -388,8 +428,12 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     expect(shown(invalid, "Description")).toBe(false);
     expect(invalid.of("Group").derivedProps?.isInvalid).toBe(true);
     expect(valid.of("Group").derivedProps?.isInvalid).not.toBe(true);
-    expect(invalid.of("TokenInput").derivedProps?._fieldErrorIcon).toBeDefined();
-    expect(valid.of("TokenInput").derivedProps?._fieldErrorIcon).toBeUndefined();
+    expect(
+      invalid.of("TokenInput").derivedProps?._fieldErrorIcon,
+    ).toBeDefined();
+    expect(
+      valid.of("TokenInput").derivedProps?._fieldErrorIcon,
+    ).toBeUndefined();
   });
 
   it("D1 예외 — DOM: TokenInput (role=textbox) 이 aria-required · aria-invalid 를, aria-describedby 로 오류 문구를 가리킨다", async () => {
@@ -411,14 +455,18 @@ describe("S2 §4.1 TokenField — 상자 = control Group (S2 TextArea 의 FieldG
     const error = host.querySelector(".react-aria-FieldError")!;
     expect(error.textContent).toBe("Pick a person");
     expect(error.id).not.toBe("");
+    expect((input.getAttribute("aria-describedby") ?? "").split(" ")).toContain(
+      error.id,
+    );
     expect(
-      (input.getAttribute("aria-describedby") ?? "").split(" "),
-    ).toContain(error.id);
-    expect(host.querySelector(".react-aria-FieldBox")?.hasAttribute("data-invalid")).toBe(true);
+      host.querySelector(".react-aria-FieldBox")?.hasAttribute("data-invalid"),
+    ).toBe(true);
     // S2 HelpText: the error replaces the Description (the Canvas's predicate)
     expect(host.querySelector('[slot="description"]')).toBeNull();
     // S2 FieldErrorIcon in the box, after the input
-    expect(host.querySelector(".react-aria-FieldBox [data-field-error-icon]")).not.toBeNull();
+    expect(
+      host.querySelector(".react-aria-FieldBox [data-field-error-icon]"),
+    ).not.toBeNull();
     // a valid · optional field writes none of the three
     const plain = await fixture({ errorMessage: "Pick a person" });
     await act(async () =>

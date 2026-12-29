@@ -9,9 +9,9 @@ import { ColorSwatch } from "./ColorSwatch";
 import { ColorSlider } from "./ColorSlider";
 import { ColorArea } from "./ColorArea";
 import { ColorField } from "./ColorField";
+import { OverlayTriggerPress } from "./OverlayTriggerPress";
 import { Popover } from "./Popover";
 import type { ComponentSize } from "../types";
-
 
 /**
  * 🚀 Phase 4: data-* 패턴 전환
@@ -63,9 +63,11 @@ export function ColorPicker({
     <div className={colorPickerClassName} data-size={size}>
       <AriaColorPicker {...props}>
         <DialogTrigger>
-          <Button className="color-picker-button">
-            <ColorSwatch />
-          </Button>
+          <OverlayTriggerPress>
+            <Button className="color-picker-button">
+              <ColorSwatch />
+            </Button>
+          </OverlayTriggerPress>
           <Popover placement="bottom start" className="color-picker-popover">
             {children || (
               <>

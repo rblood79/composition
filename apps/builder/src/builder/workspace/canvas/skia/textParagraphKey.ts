@@ -82,6 +82,7 @@ export function getTextParagraphCacheKey(
     overflowWrap,
     isEllipsis ? node.text.maxWidth : "0",
     textIndent,
+    node.text.ellipsisLines ? "lines" : "",
     // ADR-299 — a range-formatted text's runs and its ancestor decoration (absent: "").
     node.text.runs ? runsKey(node.text) : "",
   ].join("\u0000");

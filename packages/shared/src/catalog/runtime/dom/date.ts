@@ -9,6 +9,7 @@ import {
 } from "../providerContexts";
 import { BINDINGS_DATE } from "./bindings.date";
 import { DELEGATED_DATE } from "./delegated.date";
+import { CatalogCalendarError } from "../calendarError.components";
 import {
   CalendarCell,
   CalendarContext,
@@ -60,6 +61,7 @@ export const DOM_FAMILY: CatalogDomFamily = {
     ),
   ],
   parts: {
+    CatalogCalendarError,
     RacCalendarCell: CalendarCell,
     RacCalendarGrid: CalendarGrid,
     RacCalendarGridBody: CalendarGridBody,
