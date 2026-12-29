@@ -175,9 +175,10 @@ import type {
 import type { CatalogCommand, CatalogCommandPlan } from "../commands/compose";
 import { CatalogValidationError } from "../document/validation";
 import { componentPropertiesOf } from "../document/componentProperties";
-import type {
-  CatalogOperation,
-  CatalogTransactionResult,
+import {
+  unchangedResult,
+  type CatalogOperation,
+  type CatalogTransactionResult,
 } from "../transactions/transaction";
 import {
   catalogNodeState,
@@ -344,6 +345,8 @@ import {
   catalogBreadcrumbSeparator,
   catalogItemLabels,
   catalogTableRowOfCellContent,
+  catalogInItemTextColumn,
+  catalogItemGridChildren,
   catalogItemIconGrid,
   catalogFieldLabelPart,
   catalogFieldLabelRowColor,
@@ -3527,6 +3530,9 @@ export class CatalogCompositionRoot {
     for (let attempt = 0; ; attempt++) {
       const revision = options.expectedRevision ?? this.runtime.graph.revision;
       const plan = command(this.runtime.graph.commandReader);
+      // (Nothing to write — a node put back where it was: no step, no history entry.)
+      if (!plan.ops.length)
+        return { plan, result: unchangedResult(this.runtime.graph.revision) };
       try {
         return {
           plan,
@@ -7150,6 +7156,10 @@ export class CatalogCompositionRoot {
             ),
           }
         : {}),
+      // (…and all it holds but the icon is in the text's column — a sheet value the author's beats.)
+      ...(!record.hidden && catalogInItemTextColumn(record, get, this.typeOf)
+        ? this.authoredOver(record, { gridColumnStart: "2" })
+        : {}),
       ...(record.hidden ? {} : this.fieldBoxLayout(record, get)),
       ...(!withoutAddedRoom &&
       !record.hidden &&
@@ -10714,9 +10724,20 @@ export class CatalogCompositionRoot {
         ...catalogLabelSuffixDependents(update.record, get, this.typeOf),
         ...catalogBreadcrumbItems(update.record, get, this.typeOf),
         ...catalogCarouselLayoutParts(this, update.record, get),
-        // An icon slot child's presence decides its ListBox item's inset.
-        ...(update.record.props.slot === "icon" && get(update.record.parentId)
-          ? [get(update.record.parentId)!]
+        // An icon slot child's presence decides its ListBox item's grid, and so the column of
+        // what else the item holds (added · removed, it is a structure change — the plan's own
+        // `placed`).
+        ...((update.record.props.slot === "icon" ||
+          this.records.get(update.id)?.props.slot === "icon") &&
+        get(update.record.parentId)
+          ? [
+              get(update.record.parentId)!,
+              ...catalogItemGridChildren(
+                get(update.record.parentId)!,
+                get,
+                this.typeOf,
+              ),
+            ]
           : []),
         ...catalogDerivedPropsDependents(update.record, get, this.typeOf),
         // (ADR-326 Phase 4: a Cascader's rows — their repeat · selection — after the field's value
@@ -11661,22 +11682,28 @@ export class CatalogCompositionRoot {
         this.deriveCascaderScreens(next, lookup);
         // (ADR-259 Phase 2: a prefix put in or taken out of a field's control Group makes its
         // Input a box part or a plain part again — its layout input changes with it; a NumberField
-        // stepper shown or hidden changes the Input's end padding.)
-        const boxPart = (
+        // stepper shown or hidden changes the Input's end padding. An icon put in, taken out
+        // of or shown by a condition in a ListBox item gives or takes the item's grid and the
+        // column of what else it holds.)
+        const placed = (
           record: CatalogConsumerNode,
           get: (key: string) => CatalogConsumerNode | undefined,
         ) =>
           catalogFieldBoxOfInput(record, get, this.typeOf)
             ? `box:${catalogFieldBoxInputEnd(record, get, this.typeOf) ?? "own"}:${catalogFieldBoxInputStart(record, get, this.typeOf) ?? 0}`
-            : "plain";
+            : catalogInItemTextColumn(record, get, this.typeOf)
+              ? "text column"
+              : catalogItemIconGrid(record, get, this.typeOf)
+                ? "icon grid"
+                : "plain";
         const updates = [...next]
           .filter(([id, record]) => {
             const old = this.records.get(id);
             return (
               !old ||
               !sameRecord(old, record) ||
-              boxPart(old, (key) => this.records.get(key)) !==
-                boxPart(record, lookup)
+              placed(old, (key) => this.records.get(key)) !==
+                placed(record, lookup)
             );
           })
           .map(([id, record]) => this.planRecord(id, record, rootId, lookup));

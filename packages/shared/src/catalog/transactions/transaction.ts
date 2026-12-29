@@ -152,6 +152,22 @@ export interface CatalogTransactionResult {
   revision: number;
   impact: CatalogTransactionImpact;
 }
+/** The result of a command that had nothing to write: the document as it is. */
+export const unchangedResult = (
+  revision: number,
+): CatalogTransactionResult => ({
+  forward: [],
+  inverse: [],
+  changedIds: new Set(),
+  removedIds: new Set(),
+  revision,
+  impact: {
+    affectedParents: new Set(),
+    affectedPages: new Set(),
+    structural: false,
+    layout: false,
+  },
+});
 /** Visual keys that only repaint: every other visual key may change box geometry. */
 const PAINT_ONLY_VISUAL_KEYS: ReadonlySet<string> = new Set([
   "color",

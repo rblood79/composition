@@ -105,6 +105,7 @@ import {
   nodePosition,
   type CatalogPosition,
 } from "../resolution/positions";
+import { inDocumentOrder } from "./documentOrder";
 import { fillTableTemplateCells } from "./collections";
 import { withRowFieldsCleared } from "./rowFields";
 
@@ -964,7 +965,6 @@ export function reorderReadsIndex(reader: CatalogReader, id: NodeId): boolean {
   return holdsRacTable(reader) && revisionType(reader, id) === "Column";
 }
 
-/** Move (or reorder) nodes; nodes under another moved node travel with it. */
 /**
  * A collection's EmptyState (its direct IllustratedMessage — RAC `renderEmptyState`, 2026-10-23
  * user report 「삭제가 되면 안 되는 것」): it goes only with its collection. Refused: deleting it
@@ -981,12 +981,19 @@ function emptyStateCollectionOf(
   return catalogIsEmptyState(type, parentType) ? parentType : undefined;
 }
 
+/**
+ * Move (or reorder) nodes; nodes under another moved node travel with it. Several stand in the
+ * order the document showed them (`inDocumentOrder`), not the order they were picked in. A move to
+ * where they are writes nothing (an empty plan).
+ */
 export const moveNodes =
   (input: MoveNodesInput): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
-    const roots = topLevel(reader, input.ids);
+    const picked = topLevel(reader, input.ids);
+    const roots = input.asWritten ? picked : inDocumentOrder(reader, picked);
     const place = input.asWritten ? input : filledListPlace(draft, input);
+    const before = childList(draft, place.parent);
     const parentNode =
       input.parent.kind === "node"
         ? input.parent.id
@@ -1033,6 +1040,15 @@ export const moveNodes =
     }
     placeAt(draft, place.parent, place.index, roots, input.newId);
     reweaveResizableGroup(draft, place.parent);
+    const label = input.label ?? "Move";
+    // (Put back where they were: nothing to write.)
+    const after = childList(draft, place.parent);
+    if (
+      before &&
+      before.length === after?.length &&
+      before.every((id, index) => id === after[index])
+    )
+      return { label, ops: [], selectAfter: picked };
     for (const order of columnOrders) order.follow();
     pruneMovedPropertyTargets(draft, roots);
     dropAddressesLeftOrigin(draft, roots, owners);
@@ -1057,11 +1073,7 @@ export const moveNodes =
               (input.parent as Exclude<NodeParent, { kind: "descendant" }>).id,
           ),
     );
-    const plan = {
-      label: input.label ?? "Move",
-      ops: draft.ops(),
-      selectAfter: roots,
-    };
+    const plan = { label, ops: draft.ops(), selectAfter: picked };
     return input.asWritten ? plan : withItemsMoved(reader, plan, roots, input);
   };
 
@@ -1747,7 +1759,7 @@ export interface CatalogClipboard {
   tokens?: readonly TokenEntry[];
 }
 /**
- * Read-only: the top-level nodes' subtrees and their owned state variables and interactions. A Tab
+ * Read-only: the top-level nodes' subtrees (in document order) and their owned state variables and interactions. A Tab
  * · a Step takes its panels along, as a delete · duplicate of it does — its content is there.
  */
 export function copyNodes(
@@ -1755,7 +1767,7 @@ export function copyNodes(
   ids: readonly NodeId[],
 ): CatalogClipboard {
   const draft = new CommandDraft(reader);
-  const picked = topLevel(reader, ids);
+  const picked = inDocumentOrder(reader, topLevel(reader, ids));
   const panels = panelsOf(draft, picked);
   const panelIds = panels.flatMap((item) => item.rootIds);
   // (A panel picked with its Tab comes with it: the two never share a parent.)

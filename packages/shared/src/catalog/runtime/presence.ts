@@ -6483,6 +6483,29 @@ export function catalogItemIconGrid(
   );
 }
 
+/**
+ * `ListBox.css` `… > :not([slot="icon"]) { grid-column: 2 }`: whatever an item with that grid holds
+ * beside its icon — a Text the author added too — is in the text's column.
+ */
+export function catalogInItemTextColumn(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): boolean {
+  if (node.props.slot === "icon") return false;
+  const item = get(node.parentId);
+  return !!item && catalogItemIconGrid(item, get, typeOf);
+}
+
+/** The children whose column reads the item's grid (`catalogInItemTextColumn`). */
+export function catalogItemGridChildren(
+  item: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): CatalogConsumerNode[] {
+  return typeOf(item) === "ListBoxItem" ? childrenOf(item, get) : [];
+}
+
 /** A crumb's label children (inside its RAC Link · current `div` — they take the current crumb's weight). */
 export function catalogBreadcrumbLabels(
   crumb: CatalogConsumerNode,

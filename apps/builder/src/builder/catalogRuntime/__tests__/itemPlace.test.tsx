@@ -496,6 +496,158 @@ describe("the other reorders read the same place", () => {
   });
 });
 
+describe("several nodes keep the document's order, whatever order they were picked in", () => {
+  it("moved within a list, from both of a list's lists, and from two lists", () => {
+    const { t, items } = mixedListBox();
+    const [a, b, c, x, y] = items;
+    t.drop([y!, c!, a!], b!, "after");
+    expect(t.items("ListBoxItem", A!)).toEqual([b, a, c, y, x]);
+    t.place("ListBox", C!);
+    const there = t.items("ListBoxItem", C!);
+    // (B is after A on the page.)
+    const own = t.items("ListBoxItem", B!)[0]!;
+    t.drop([own, x!, a!], there[0]!, "before");
+    expect(t.items("ListBoxItem", C!)).toEqual([a, x, own, ...there]);
+  });
+
+  it("a slot's content is before the node's own children", () => {
+    const t = open([A!, "Card"], [B!, "ListBox"]);
+    const parts = t.recordOf(A!).children;
+    const slots = parts.flatMap((id) => {
+      const target = t.workspace.itemOfRecord(id)?.target;
+      return target?.kind === "descendant" ? [target as NodeParent] : [];
+    });
+    expect(slots.length).toBeGreaterThan(1);
+    // (The last position is filled first: its override is written before the first one's.)
+    const texts = ["last", "first"].map((id) => `project:node:${id}` as NodeId);
+    [slots.at(-1)!, slots[0]!].forEach((parent, index) => {
+      t.place("Text", texts[index]!);
+      t.workspace.execute(
+        moveNodes({ ids: [texts[index]!], parent, newId: t.newId }),
+      );
+    });
+    t.workspace.execute(
+      moveNodes({
+        ids: texts,
+        parent: { kind: "node", id: BODY },
+        newId: t.newId,
+      }),
+    );
+    expect(t.listOf(texts[0]!).slice(-2)).toEqual([texts[1], texts[0]]);
+  });
+
+  it("copied: pasted in the document's order", () => {
+    const t = open([A!, "ListBox"], [B!, "ListBox"]);
+    const picked = t.items("ListBoxItem", A!);
+    const mark = (id: NodeId) =>
+      (t.graph.getEntry(id) as NodeEntry).visual.opacity;
+    picked.forEach((id, index) =>
+      t.workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id }],
+          visual: { opacity: { kind: "set", value: (index + 1) / 10 } },
+        }),
+      ),
+    );
+    t.workspace.execute(
+      pasteNodes({
+        clipboard: copyNodes(t.graph, [picked[2]!, picked[0]!, picked[1]!]),
+        parent: { kind: "node", id: B! },
+        newId: t.newId,
+      }),
+    );
+    expect(t.items("ListBoxItem", B!).slice(-3).map(mark)).toEqual(
+      picked.map(mark),
+    );
+  });
+
+  it("the moved nodes stay selected as they were picked", () => {
+    const { t, drag, boxes } = canvas();
+    const [a, b, c] = boxes;
+    const selected = () =>
+      t.workspace.session
+        .getSnapshot()
+        .selection.map(({ target }) => (target as { id: NodeId }).id);
+    drag([b!, a!], c!, 0, 15);
+    expect(t.listOf(a!)).toEqual([c, a, b]);
+    expect(selected()).toEqual([b, a]);
+    t.drop([b!, a!], c!, "before");
+    expect(t.listOf(a!)).toEqual([a, b, c]);
+    expect(selected()).toEqual([b, a]);
+  });
+
+  it("Alt-dropped copies: in order, each with its original's cells", () => {
+    const { t, drag, boxes } = canvas();
+    const [a, b, c] = boxes;
+    t.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: BODY }],
+        layout: {
+          display: { kind: "set", value: "grid" },
+          gridTemplateColumns: { kind: "set", value: "200px 200px 200px" },
+          gridTemplateRows: { kind: "set", value: "60px 60px 60px 60px" },
+        },
+      }),
+    );
+    t.workspace.execute(
+      setFields({
+        targets: [{ kind: "node", id: b! }],
+        layout: { gridColumnEnd: { kind: "set", value: "span 2" } },
+      }),
+    );
+    drag([b!, a!], c!, 0, 130, true);
+    const layouts = t
+      .listOf(a!)
+      .filter((id) => !boxes.includes(id))
+      .map((id) => (t.graph.getEntry(id) as NodeEntry).layout ?? {});
+    expect(layouts.map(({ gridColumnEnd }) => gridColumnEnd)).toEqual([
+      undefined,
+      { kind: "set", value: "span 2" },
+    ]);
+  });
+});
+
+describe("a node put back where it was is no edit", () => {
+  const still = (t: Scene, run: () => void) => {
+    const { runtime } = t.workspace;
+    const before = [runtime.historyDepth.undo, t.graph.revision];
+    run();
+    expect([runtime.historyDepth.undo, t.graph.revision]).toEqual(before);
+  };
+
+  it.each(FAMILIES)("%s: beside its neighbour", (type, item) => {
+    const t = open([A!, type]);
+    const all = t.items(item, A!);
+    const list = t.listOf(all[0]!);
+    const items = all.filter((id) => list.includes(id));
+    if (items.length < 2) {
+      t.workspace.execute(duplicateNodes({ ids: items, newId: t.newId }));
+      items.push(t.items(item, A!).find((id) => !items.includes(id))!);
+    }
+    still(t, () => t.drop([items[0]!], items[1]!, "before"));
+    still(t, () => t.drop([items[1]!], items[0]!, "after"));
+    still(t, () => t.drop([items[1]!, items[0]!], items[0]!, "before"));
+    expect(t.listOf(items[0]!)).toEqual(expect.arrayContaining(items));
+  });
+
+  it("the last one onto its list", () => {
+    const t = open([A!, "ListBox"]);
+    const items = t.items("ListBoxItem", A!);
+    still(t, () => t.drop([items[2]!], A!, "on"));
+  });
+
+  it("a real move after it is one step", () => {
+    const t = open([A!, "ListBox"]);
+    const items = t.items("ListBoxItem", A!);
+    const { undo } = t.workspace.runtime.historyDepth;
+    t.drop([items[0]!], items[1]!, "before");
+    t.drop([items[0]!], items[1]!, "after");
+    expect(t.workspace.runtime.historyDepth.undo).toBe(undo + 1);
+    t.workspace.undo();
+    expect(t.items("ListBoxItem", A!)).toEqual(items);
+  });
+});
+
 describe("nodes duplicated together each stand beside their original", () => {
   const isCopy = (before: readonly NodeId[], after: readonly NodeId[]) =>
     after.map((id) => (before.includes(id) ? before.indexOf(id) : "copy"));

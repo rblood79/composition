@@ -24,6 +24,7 @@ import {
 } from "@composition/shared";
 import {
   copyNodes,
+  inDocumentOrder,
   moveNodes,
   pasteNodes,
   setFields,
@@ -334,15 +335,31 @@ export type CatalogSpacingClick = Readonly<
   Extract<Gesture, { kind: "spacing" }>
 >;
 
+/** A move's plan with the moved nodes selected in the order they were. */
+const selectingInOrder =
+  (command: CatalogCommand, selected: readonly NodeId[]): CatalogCommand =>
+  (reader) => {
+    const plan = command(reader);
+    const { selectAfter } = plan;
+    return selectAfter
+      ? {
+          ...plan,
+          selectAfter: selected.filter((id) => selectAfter.includes(id)),
+        }
+      : plan;
+  };
+
 type Gesture =
   | {
       kind: "move";
       startX: number;
       startY: number;
       leader: string;
-      /** The dragged document nodes (the selection's node targets). */
+      /** The dragged document nodes (the selection's node targets), in document order. */
       ids: NodeId[];
       records: string[];
+      /** `ids` as they were selected (the panels edit the first). */
+      selected: NodeId[];
       startBox: BoundingBox;
       /** The leader is an authored absolute box (ADR-275): it moves by offset. */
       absolute?: true;
@@ -678,12 +695,21 @@ export class CatalogCanvasGestures {
       !isNodeSource(leaderRecord.sourceId)
     )
       return false;
-    const moving = selection.filter(
-      (item) =>
-        item.target.kind === "node" &&
-        records.get(item.identity)?.parentId !== PAGE_GRID,
+    const picked = selection.flatMap((item) =>
+      item.target.kind === "node" &&
+      records.get(item.identity)?.parentId !== PAGE_GRID
+        ? [{ identity: item.identity, id: item.target.id }]
+        : [],
     );
-    if (!moving.some((item) => item.identity === leader)) return false;
+    if (!picked.some((item) => item.identity === leader)) return false;
+    // (They land — and take grid cells — in the order the page shows them.)
+    const order = inDocumentOrder(
+      this.host.graph,
+      picked.map(({ id }) => id),
+    );
+    const moving = [...picked].sort(
+      (a, b) => order.indexOf(a.id) - order.indexOf(b.id),
+    );
     const authored = catalogIsAuthoredPlaced(leaderRecord);
     // A stylesheet-placed sub-part (out of flow by its rule, not authored — ADR-275) does not move.
     if (!authored && catalogIsOutOfFlow(leaderRecord)) return false;
@@ -692,18 +718,14 @@ export class CatalogCanvasGestures {
       startX: x,
       startY: y,
       leader,
-      ids: moving.map(
-        (item) => item.target.kind === "node" && item.target.id,
-      ) as NodeId[],
-      records: moving.map((item) => item.identity),
+      ids: moving.map(({ id }) => id),
+      records: moving.map(({ identity }) => identity),
+      selected: picked.map(({ id }) => id),
       startBox,
       zoom: 1,
       ...(authored ? { absolute: true as const } : {}),
       absolutes: moving.flatMap((item) => {
-        const absolute =
-          item.target.kind === "node"
-            ? this.movingAbsolute(item.identity, item.target.id)
-            : undefined;
+        const absolute = this.movingAbsolute(item.identity, item.id);
         return absolute ? [absolute] : [];
       }),
       active: false,
@@ -1518,7 +1540,11 @@ export class CatalogCanvasGestures {
       else this.host.selectRecords(gesture.hits);
       return false;
     }
-    const command = this.commandOf(gesture);
+    const planned = this.commandOf(gesture);
+    const command =
+      planned && gesture.kind === "move" && !gesture.copy
+        ? selectingInOrder(planned, gesture.selected)
+        : planned;
     if (!command) {
       // Refused everywhere, or the accepting ancestor is where it already is: nothing moves.
       const violation =

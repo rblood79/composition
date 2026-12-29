@@ -1371,16 +1371,9 @@ function listBoxItemParts(): CompiledPartRule[] {
       childType: "Text",
       via: "ListBoxItem",
       childProps: { slot: "label" },
-      // (An item with an icon is S2's grid — the text in the second column, `catalogListBoxItemIconGrid`.)
-      layout: { gridColumnStart: "2" },
+      // (An item with an icon is S2's grid — its text's column: `catalogInItemTextColumn`.)
+      layout: {},
       visual: { fontWeight: 500 },
-    },
-    {
-      childType: "Text",
-      via: "ListBoxItem",
-      childProps: { slot: "description" },
-      layout: { gridColumnStart: "2" },
-      visual: {},
     },
     // S2 `Menu.tsx` `icon` (Picker · ComboBox items — `listboxItem`'s `icon` area): `size: '1lh'` — the
     //   item text's line — and `marginEnd: 'text-to-visual'` (6/14 em, touch 8/17), in the label's row

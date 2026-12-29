@@ -9,6 +9,7 @@ export {
   type CatalogCommandPlan,
 } from "./compose";
 export type { EditTarget, NodeParent } from "./context";
+export { inDocumentOrder } from "./documentOrder";
 export type { NewId } from "./materialize";
 export {
   copyNodes,

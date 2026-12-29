@@ -1229,13 +1229,15 @@ export class CatalogWorkspace {
       ),
       options,
     );
-    this.afterStep(executed.result);
+    const changed = executed.plan.ops.length > 0;
+    if (changed) this.afterStep(executed.result);
     if (executed.plan.selectAfter)
       this.selectItems(
         executed.plan.selectAfter.flatMap((id) => this.selectableItemsOf(id)),
       );
-    for (const listener of [...this.executeListeners])
-      listener(executed.result);
+    if (changed)
+      for (const listener of [...this.executeListeners])
+        listener(executed.result);
     return executed;
   }
   /** Each user action's step after it runs (not undo / redo) — the component edit confirmation. */
