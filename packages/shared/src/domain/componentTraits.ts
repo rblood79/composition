@@ -563,19 +563,28 @@ export const COMPONENT_TRAITS: Readonly<Record<string, ComponentTraits>> = {
     families: ["emptyStateCollection", "actionBarCollection"],
     children: ["TableHeader", "TableBody"],
   },
+  // (2026-12-29: the table's parts name their owner as other collections' do — a Row cut and pasted
+  //  on the page was no item of anything, and RAC threw for the whole Preview. A TreeItem names
+  //  none: on its own it is drawn in a Tree of its own.)
   TableHeader: {
     container: "collection",
     families: ["tableItemHost"],
+    owners: ["Table"],
     children: ["Column"],
   },
   TableBody: {
     container: "collection",
     families: ["tableItemHost"],
+    owners: ["Table"],
     children: ["Row"],
   },
+  Column: { owners: ["TableHeader"] },
+  Cell: { owners: ["Row"] },
   Row: {
     container: "collection",
     families: ["tableItemHost"],
+    owners: ["TableBody", "TableFooter", "Row"],
+    directOwner: true,
     // (ADR-315 Phase 5 증분 5e — a Row template's detail Row: RAC's nested `<Row>` after the cells.)
     children: ["Cell", "Row"],
   },

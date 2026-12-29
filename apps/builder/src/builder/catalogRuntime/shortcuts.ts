@@ -1,9 +1,13 @@
 import {
   moveNodes,
+  pasteNodes,
   setFields,
 } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
-import type { NodeId } from "../../../../../packages/shared/src/catalog/document/types";
+import type {
+  NodeId,
+  NodeParent,
+} from "../../../../../packages/shared/src/catalog/document/types";
 import { catalogViewBodyRecord } from "./openView";
 import { catalogBoxModel } from "./boxModel";
 import { catalogIsAuthoredAbsolute } from "../../../../../packages/shared/src/catalog/runtime/positioning";
@@ -11,7 +15,16 @@ import {
   catalogPositionLayoutWrites,
   catalogReadPositionConstraint,
 } from "./positionConstraint";
-import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
+import { catalogPairedTabPanels } from "../../../../../packages/shared/src/catalog/commands/collections";
+import {
+  CommandDraft,
+  definitionTypeName,
+  parentAncestorTypes,
+} from "../../../../../packages/shared/src/catalog/commands/context";
+import {
+  RAC_COLLECTION_CHILD_TYPES,
+  RAC_SUBPART_OWNER_TYPES,
+} from "../../../../../packages/shared/src/catalog/nesting/nestingRules";
 import {
   notifyBodyLocked,
   notifyInsertRelocated,
@@ -30,7 +43,11 @@ import {
   distributeElements,
   type DistributionType,
 } from "../stores/utils/elementDistribution";
-import { catalogCanvasMenuItems, type CatalogMenuHost } from "./canvasMenu";
+import {
+  catalogCanvasMenuItems,
+  catalogListPlace,
+  type CatalogMenuHost,
+} from "./canvasMenu";
 import { catalogParentOfNode } from "./insertParent";
 import { catalogGridCellPasteCommand } from "./gridCellPaste";
 import { useGridTrackSelection } from "../stores/gridTrackSelection";
@@ -40,7 +57,7 @@ import { catalogPageDropCommand } from "./canvasPage";
 import { confirmCatalogDetach } from "./componentConfirm";
 import { catalogComponentCommands } from "./componentActions";
 import type { CatalogConsumerNode } from "./compositionRoot";
-import type { CatalogWorkspace } from "./workspace";
+import type { CatalogCutPlace, CatalogWorkspace } from "./workspace";
 
 const PAGE_GRID = "catalog:root";
 
@@ -79,6 +96,10 @@ export function catalogMenuHost(
     ...(view ? { view } : {}),
     graph: workspace.runtime.graph,
     records: root.domInputs,
+    nodeOf: (identity) => {
+      const target = workspace.itemOfRecord(identity)?.target;
+      return target?.kind === "node" ? target.id : undefined;
+    },
     selection: () => workspace.session.getSnapshot().selection,
     execute: (command: CatalogCommand) => {
       try {
@@ -105,6 +126,8 @@ export function catalogMenuHost(
       // The copy also goes to the system clipboard (paste in another tab · project · after a reload).
       set: (value) => {
         workspace.clipboard = value;
+        // (A copy is no cut: the same rows cut before, back by an Undo, have the same ids.)
+        workspace.cutPlace = undefined;
         writeCatalogClipboardToSystem(value);
       },
     },
@@ -324,6 +347,63 @@ function singleElement(workspace: CatalogWorkspace) {
   return record && record.parentId !== PAGE_GRID ? record : undefined;
 }
 
+/**
+ * Where the items about to be cut sit, when they are a list's own items (a Table's row, a Tag, a
+ * CardView's card): the cut leaves nothing selected, and a paste then puts them back in their list
+ * — a page is no place for one. `undefined` = other elements, items of more than one list, or one
+ * with a panel of its own (a Tab: the copy holds no TabPanel, so it would come back empty).
+ */
+function catalogCutPlace(
+  workspace: CatalogWorkspace,
+): CatalogCutPlace | undefined {
+  const { clipboard } = workspace;
+  const { graph } = workspace.runtime;
+  if (!clipboard?.rootIds.length) return undefined;
+  const places = clipboard.rootIds.map((id) => catalogListPlace(graph, id));
+  const [first] = places;
+  if (
+    !first ||
+    places.some(
+      (place) => JSON.stringify(place?.parent) !== JSON.stringify(first.parent),
+    )
+  )
+    return undefined;
+  const draft = new CommandDraft(graph);
+  const [listType = ""] = parentAncestorTypes(draft, first.parent);
+  const items = clipboard.rootIds.every((id) => {
+    const entry = graph.getEntry(id);
+    if (
+      entry?.kind !== "node" ||
+      catalogPairedTabPanels(draft, { kind: "node", id }).length
+    )
+      return false;
+    const type = definitionTypeName(graph, entry.definitionId);
+    return (
+      !!RAC_SUBPART_OWNER_TYPES[type] ||
+      !!RAC_COLLECTION_CHILD_TYPES[listType]?.includes(type)
+    );
+  });
+  return items
+    ? {
+        rootIds: clipboard.rootIds,
+        parent: first.parent,
+        index: Math.min(...places.map((place) => place!.index)),
+      }
+    : undefined;
+}
+
+/** Whether a list is drawn on the open page. */
+function onOpenPage(workspace: CatalogWorkspace, list: NodeParent): boolean {
+  if (list.kind === "page") return false;
+  const body = pageBodyRecord(workspace);
+  const { domInputs } = workspace.root;
+  let id: string | undefined = workspace.recordsOfNode(
+    list.kind === "node" ? list.id : list.ownerId,
+  )[0];
+  while (id && id !== body) id = domInputs.get(id)?.parentId;
+  return !!id;
+}
+
 const NUDGE: Record<string, readonly [number, number]> = {
   arrowUp: [0, -1],
   arrowDown: [0, 1],
@@ -441,6 +521,37 @@ export function planCatalogShortcut(
     return command ? () => host.execute(command) : undefined;
   };
 
+  /** Cut list items pasted with nothing selected: back where they were (`catalogCutPlace`). */
+  const pasteBackIntoList = (): CatalogShortcutPlan | undefined => {
+    const { clipboard, cutPlace } = workspace;
+    if (
+      !clipboard ||
+      !cutPlace ||
+      clipboard.sourceProjectId !== workspace.projectId ||
+      clipboard.rootIds.join() !== cutPlace.rootIds.join() ||
+      singleElement(workspace) ||
+      workspace.session.getSnapshot().selection.length > 1 ||
+      !onOpenPage(workspace, cutPlace.parent)
+    )
+      return undefined;
+    const { graph } = workspace.runtime;
+    // (After an Undo the items are there again: beside them.)
+    const last = catalogListPlace(graph, clipboard.rootIds.at(-1)!);
+    const command = pasteNodes({
+      clipboard,
+      parent: last?.parent ?? cutPlace.parent,
+      index: last ? last.index + 1 : cutPlace.index,
+      newId: host.newId,
+    });
+    try {
+      command(graph);
+      return () => host.execute(command);
+    } catch {
+      // (Its list changed since: the page answers below.)
+      return undefined;
+    }
+  };
+
   switch (id) {
     case "undo":
       return workspace.runtime.historyDepth.undo > 0
@@ -458,7 +569,10 @@ export function planCatalogShortcut(
       return copy && remove
         ? () => {
             void copy.run();
+            // (Read before the delete: nothing says where the copy was once it is gone.)
+            const place = catalogCutPlace(workspace);
             void remove.run();
+            workspace.cutPlace = place;
           }
         : refusedPlan("delete");
     }
@@ -470,11 +584,17 @@ export function planCatalogShortcut(
         const paste = planMenu("paste");
         if (paste) return paste;
         if (!workspace.clipboard) return undefined;
+        // (Why the place aimed at refused it — the page's own refusal comes after.)
+        const aimed = refusals.get("paste");
+        const back = pasteBackIntoList();
+        if (back) return back;
         const body = pageBodyRecord(workspace);
         const item = catalogCanvasMenuItems(host, "canvas-empty", body).find(
           (entry) => entry.kind === "action" && entry.id === "paste",
         );
-        return item?.kind === "action" ? () => void item.run() : undefined;
+        if (item?.kind === "action") return () => void item.run();
+        const refusal = aimed ?? refusals.get("paste");
+        return refusal ? () => notifyOperationRefused(refusal) : undefined;
       };
       // The system clipboard first (another tab · project · after a reload — the old paste): a
       // readable copy of ours replaces the in-app one; other text pastes nothing; no API or a

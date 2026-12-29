@@ -11,6 +11,7 @@ import type {
 } from "../document/types";
 import {
   CATALOG_REPEAT_TYPES,
+  CATALOG_ROW_ITEM_TYPES,
   COLLECTION_TYPE_TABLE,
 } from "../document/collectionItems";
 import { SWATCH_COLORS } from "../document/colorSwatchPickerOrigins";
@@ -445,10 +446,35 @@ const rowsOf = (entry: NodeEntry): string =>
     : "";
 
 /**
+ * Whether a list item repeated under `parent` has rows to repeat over: its own binding's, a bound
+ * owner's above it, or those of an owner that makes them itself (a FilterBar's chips, a Table
+ * column menu's list of columns).
+ */
+function rowsReach(
+  draft: CommandDraft,
+  parent: NodeParent,
+  item: NodeEntry,
+): boolean {
+  const type = typeNameOr(draft.reader, item.definitionId);
+  if (!CATALOG_ROW_ITEM_TYPES.has(type) || rowsOf(item)) return true;
+  for (let at: NodeParent | undefined = parent; at; at = parentOf(draft, at)) {
+    // (A template position's owner is above it: its binding's rows pass down to it.)
+    const holder = at.kind === "descendant" ? at.ownerId : at.id;
+    const entry = draft.read(holder);
+    if (entry?.kind === "node" && entry.binding) return true;
+    const above = positionType(draft, at);
+    if (above === "FilterBar" || (above === "Column" && type === "MenuItem"))
+      return true;
+  }
+  return false;
+}
+
+/**
  * 2026-12-29 (Preview 「Duplicate key "project:page:home" found in collection」): a copy of a bound
  * list's row template (`repeat` — ADR-310) placed in a level that already repeats the same rows is a
  * static item, as an unbound template is: two templates draw every row twice under one key, and RAC
- * throws for the whole Preview. A level without one (the original was cut) keeps the mark.
+ * throws for the whole Preview. A level without one (the original was cut) keeps the mark — where a
+ * row reaches it: a Card pasted on the page is a plain card.
  */
 export function catalogCopiesAsStaticItems(
   draft: CommandDraft,
@@ -495,7 +521,7 @@ export function catalogCopiesAsStaticItems(
       !CATALOG_REPEAT_TYPES.has(typeNameOr(draft.reader, root.definitionId))
     )
       continue;
-    if (taken.has(levelKey(root))) {
+    if (taken.has(levelKey(root)) || !rowsReach(draft, parent, root)) {
       release(id);
       released?.push(id);
     } else taken.add(levelKey(root));

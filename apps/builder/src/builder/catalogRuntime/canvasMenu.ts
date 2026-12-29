@@ -22,10 +22,10 @@ import {
   CommandDraft,
   definitionTypeName,
 } from "../../../../../packages/shared/src/catalog/commands/context";
+import { tableBodyPosition } from "../../../../../packages/shared/src/catalog/commands/collections";
 import { authoredGanttTableOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import type {
-  CatalogEntry,
   CatalogReader,
   DefinitionId,
   NodeId,
@@ -76,6 +76,11 @@ const PAGE_GRID = "catalog:root";
 export interface CatalogMenuHost {
   readonly graph: CatalogReader;
   readonly records: ReadonlyMap<string, CatalogConsumerNode>;
+  /**
+   * The node an edit of a drawn record writes to (`undefined` = a position of an instance's
+   * template). Absent = the record's source node.
+   */
+  nodeOf?(identity: string): NodeId | undefined;
   selection(): readonly CatalogSelectionItem[];
   /** Read selection and active definition atomically for one menu build. */
   context?(): {
@@ -153,31 +158,68 @@ const DISTRIBUTE_ITEMS: readonly [DistributionType, CatalogArrangeItem][] = [
   ["vertical", "distributeV"],
 ];
 
-/**
- * Table rows pasted onto a row go after it, as every list's items do: a Row in a Row is that row's
- * detail row (ADR-315), which its own switch adds. (An authored Gantt's Row holds its child tasks.)
- */
-function rowsOntoRow(
+/** Where the document lists a node: its parent, and its index there. */
+export function catalogListPlace(
   graph: CatalogReader,
-  clipboard: CatalogClipboard | undefined,
   id: NodeId,
-): boolean {
-  if (!clipboard) return false;
-  const isRow = (entry: CatalogEntry | undefined) => {
-    if (entry?.kind !== "node") return false;
+): { parent: NodeParent; index: number } | undefined {
+  const parent = catalogParentOfNode(graph, id);
+  const index = parent
+    ? (childList(new CommandDraft(graph), parent)?.indexOf(id) ?? -1)
+    : -1;
+  return parent && index >= 0 ? { parent, index } : undefined;
+}
+
+/**
+ * Where copied Table rows go for a selection in a Table: after the row it is in — a Row in a Row is
+ * that row's detail row (ADR-315), which its own switch adds — else after the Table's rows. (An
+ * authored Gantt's Row holds its child tasks: its paste goes into it, as any other's.)
+ */
+function rowPastePlace(
+  host: CatalogMenuHost,
+  clipboard: CatalogClipboard | undefined,
+  selected: string,
+): { parent: NodeParent; index?: number } | undefined {
+  const { graph, records } = host;
+  if (!clipboard?.rootIds.length) return undefined;
+  const typeName = (definitionId: () => DefinitionId): string => {
     try {
-      return definitionTypeName(graph, entry.definitionId) === "Row";
+      return definitionTypeName(graph, definitionId());
     } catch {
-      return false;
+      return "";
     }
   };
-  return (
-    isRow(graph.getEntry(id)) &&
-    !authoredGanttTableOf(graph, { kind: "node", id }) &&
-    clipboard.rootIds.every((rootId) =>
-      isRow(clipboard.entries.find((entry) => entry.id === rootId)),
-    )
-  );
+  const rows = clipboard.rootIds.every((rootId) => {
+    const entry = clipboard.entries.find((item) => item.id === rootId);
+    return (
+      entry?.kind === "node" && typeName(() => entry.definitionId) === "Row"
+    );
+  });
+  if (!rows) return undefined;
+  for (
+    let record = records.get(selected);
+    record;
+    record = records.get(record.parentId)
+  ) {
+    const id = host.nodeOf
+      ? host.nodeOf(record.id)
+      : isNodeSource(record.sourceId)
+        ? (record.sourceId as NodeId)
+        : undefined;
+    const entry = id && graph.getEntry(id);
+    if (!id || entry?.kind !== "node") continue;
+    const type = typeName(() => entry.definitionId);
+    if (type === "Row") {
+      if (authoredGanttTableOf(graph, { kind: "node", id })) return undefined;
+      const place = catalogListPlace(graph, id);
+      return place && { parent: place.parent, index: place.index + 1 };
+    }
+    if (type === "Table") {
+      const parent = tableBodyPosition(graph, id);
+      return parent && { parent };
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -361,8 +403,21 @@ export function catalogCanvasMenuItems(
   const ids = elements.map(
     (item) => item.target.kind === "node" && item.target.id,
   ) as NodeId[];
-  // (Only descendants: copy · paste · component actions take owned nodes — deletion alone.)
-  if (!ids.length) return removable.length ? deletion().slice(1) : [];
+  // (Copied rows go into the Table the selection is in, whatever part of it is selected.)
+  const lastSelected = removable.at(-1);
+  const rowPlace =
+    lastSelected && rowPastePlace(host, clipboard, lastSelected.identity);
+  const rowPaste = rowPlace && pasteInto(rowPlace.parent, rowPlace.index);
+  const pasteItem = (command: CatalogCommand) =>
+    action("paste", "contextMenu.paste", command, "paste", ACTION_ICONS.paste);
+  // (Only descendants: copy · other pastes · component actions take owned nodes.)
+  if (!ids.length)
+    return removable.length
+      ? dropEmptySeparators([
+          ...(rowPaste ? pasteItem(rowPaste) : []),
+          ...deletion(),
+        ])
+      : [];
   const items: ContextMenuItem[] = [];
   const copy: ContextMenuItem = {
     kind: "action",
@@ -381,9 +436,7 @@ export function catalogCanvasMenuItems(
   // or the layout's template node the parent record was projected from.
   const into = catalogParentOfNode(host.graph, ids[ids.length - 1]);
   const lastId = ids[ids.length - 1]!;
-  const inside = rowsOntoRow(host.graph, clipboard, lastId)
-    ? undefined
-    : pasteInto({ kind: "node", id: lastId });
+  const inside = rowPaste ? undefined : pasteInto({ kind: "node", id: lastId });
   let refusedInside: unknown;
   if (inside)
     try {
@@ -393,35 +446,18 @@ export function catalogCanvasMenuItems(
       if (process.env.NODE_ENV === "development") docCounters.menuRefusals += 1;
       refusedInside = error;
     }
-  if (inside && refusedInside === undefined)
-    items.push(
-      ...action(
-        "paste",
-        "contextMenu.paste",
-        inside,
-        "paste",
-        ACTION_ICONS.paste,
-      ),
-    );
+  if (rowPaste) items.push(...pasteItem(rowPaste));
+  else if (inside && refusedInside === undefined)
+    items.push(...pasteItem(inside));
   else if (parent && into) {
     // (Its place in the document's list: a bound list draws its row template once per row.)
-    const listed = childList(new CommandDraft(host.graph), into)?.indexOf(
-      lastId,
-    );
     const at =
-      (listed !== undefined && listed >= 0
-        ? listed
-        : parent.children.indexOf(last.id)) + 1;
+      (catalogListPlace(host.graph, lastId)?.index ??
+        parent.children.indexOf(last.id)) + 1;
     const paste = pasteInto(into, at);
     if (paste)
       items.push(
-        ...action(
-          "paste",
-          "contextMenu.paste",
-          paste,
-          "paste",
-          ACTION_ICONS.paste,
-        ).map((item) =>
+        ...pasteItem(paste).map((item) =>
           item.kind === "action" && refusedInside !== undefined
             ? {
                 ...item,

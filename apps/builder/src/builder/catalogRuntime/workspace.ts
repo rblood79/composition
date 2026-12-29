@@ -17,6 +17,7 @@ import type {
   EntryId,
   LibraryDefinitionId,
   NodeId,
+  NodeParent,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import type {
   CatalogCommand,
@@ -204,6 +205,13 @@ function libraryForksKey(graph: CatalogGraph): string {
       ([id, fork]) => [id, fork.templateRootId],
     ),
   );
+}
+
+/** Where the items of the last cut sat in their list (`shortcuts.ts` `catalogCutPlace`). */
+export interface CatalogCutPlace {
+  readonly rootIds: readonly NodeId[];
+  readonly parent: NodeParent;
+  readonly index: number;
 }
 
 /**
@@ -1171,6 +1179,8 @@ export class CatalogWorkspace {
 
   /** Copied subtrees of this project (in memory; paste re-creates them with new ids). */
   clipboard: CatalogClipboard | undefined;
+  /** Where the clipboard's list items were cut from (`undefined` = the last cut took none). */
+  cutPlace: CatalogCutPlace | undefined;
 
   /** Asset GC memory roots: the open documents, unsaved commits, undo/redo operations, clipboard. */
   assetRootPayloads(): unknown[] {

@@ -427,6 +427,12 @@ describe("componentTraits — nestingRules 층 2 파생", () => {
       TabList: ["Tabs"],
       TabPanels: ["Tabs"],
       TabPanel: ["Tabs"],
+      // (2026-12-29: a Table's parts stand only in a Table.)
+      TableHeader: ["Table"],
+      TableBody: ["Table"],
+      Column: ["TableHeader"],
+      Row: ["TableBody", "TableFooter", "Row"],
+      Cell: ["Row"],
       // (ADR-320: a FilterBar's chip.)
       FilterChip: ["FilterBar"],
       ListBoxItem: ["ListBox"],
