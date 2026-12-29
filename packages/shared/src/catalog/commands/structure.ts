@@ -32,7 +32,11 @@ import type {
   TokenEntry,
   LayoutWrites,
 } from "../document/types";
-import { stageOver, type CatalogCommand } from "./compose";
+import {
+  stageOver,
+  type CatalogCommand,
+  type CatalogCommandPlan,
+} from "./compose";
 
 import { CatalogStage } from "../transactions/transaction";
 import { OWNER_DRAWN_PART_OWNERS } from "../resolvers/resolveDelegatedChildFontSize";
@@ -65,6 +69,9 @@ import {
   catalogCopiesAsStaticItems,
   catalogCopiesWithFreshKeys,
   catalogPairedTabPanels,
+  catalogPanelHostOf,
+  catalogPanelOwnerOf,
+  catalogPanelPlaceOf,
   dropTableColumnTemplateCells,
   tableAlignedIn,
   tableColumnCells,
@@ -899,6 +906,8 @@ export interface MoveNodesInput {
   index?: number;
   newId: NewId;
   label?: string;
+  /** The caller places a moved Tab's · Step's panels itself (the Code view writes every child list). */
+  panelsStay?: boolean;
 }
 /**
  * Whether `moveNodes` of this node reads the target index beyond placing it (ADR-265 C7): a RAC
@@ -1003,18 +1012,70 @@ export const moveNodes =
               (input.parent as Exclude<NodeParent, { kind: "descendant" }>).id,
           ),
     );
-    return {
+    const plan = {
       label: input.label ?? "Move",
       ops: draft.ops(),
       selectAfter: roots,
     };
+    return input.panelsStay
+      ? plan
+      : withPanelsMoved(reader, plan, roots, input);
   };
+
+/**
+ * A Tab · a Step moved into another Tabs · Stepper takes its panels along (one step), under a new
+ * key where the list it joins has its key already — its content stayed behind with no Tab to show
+ * it. (A list whose items have no panels leaves them where they are.)
+ */
+function withPanelsMoved(
+  reader: CatalogReader,
+  plan: CatalogCommandPlan,
+  roots: readonly NodeId[],
+  { parent, newId }: MoveNodesInput,
+): CatalogCommandPlan {
+  const before = new CommandDraft(reader);
+  const host = catalogPanelHostOf(before, parent);
+  const ownerOf = (draft: CommandDraft, id: NodeId) =>
+    JSON.stringify(catalogPanelOwnerOf(draft, { kind: "node", id }));
+  const panels = host ? panelsOf(before, roots) : [];
+  if (!panels.length) return plan;
+  const stage = stageOver(reader);
+  stage.apply(plan.ops);
+  const after = new CommandDraft(stage);
+  const moved = panels.filter(
+    ({ itemId }) => ownerOf(before, itemId) !== ownerOf(after, itemId),
+  );
+  if (!moved.length) return plan;
+  // (Read before the move: the keys the list has without them.)
+  const keyed = catalogCopiesWithFreshKeys(
+    before,
+    parent,
+    moved.map(({ itemId }) => before.node(itemId)),
+    newId,
+  );
+  const ops = [...plan.ops];
+  const apply = (next: CatalogCommandPlan["ops"]) => {
+    stage.apply(next);
+    ops.push(...next);
+  };
+  moved.forEach(({ itemId, rootIds }, at) => {
+    const draft = new CommandDraft(stage);
+    const item = { ...draft.node(itemId), props: keyed[at]!.props };
+    draft.write(item);
+    for (const id of rootIds) draft.write(withPanelKey(draft.node(id), item));
+    apply(draft.ops());
+    const place = catalogPanelPlaceOf(new CommandDraft(stage), itemId);
+    if (place) apply(moveNodes({ ids: rootIds, ...place, newId })(stage).ops);
+  });
+  return { ...plan, ops };
+}
 
 /**
  * ADR-261 Phase 5 (Codex M3): a node moved out of a component's origin is no position of that
  * component any more — other instances' overrides addressed through it go (Figma: an instance's
  * changes to a layer moved out of the main component are gone), and what such an override owned
- * (a swap's replacement, slot contents there) goes with it. A move inside the origin keeps them.
+ * (a swap's replacement, slot contents there) goes with it. A move inside the origin keeps them,
+ * addressed through the node's new place.
  */
 function dropAddressesLeftOrigin(
   draft: CommandDraft,
@@ -1057,7 +1118,10 @@ function dropAddressesLeftOrigin(
       ? originOf(before, (id) => draft.reader.ownerOf(id))
       : undefined;
     if (!from || from === root) continue;
-    if (originOf(root, ownerAfter) === from) continue;
+    if (originOf(root, ownerAfter) === from) {
+      readdressMoved(draft, root, from, ownerAfter);
+      continue;
+    }
     for (const id of subtree(draft, root)) left.add(id);
   }
   if (!left.size) return;
@@ -1089,6 +1153,52 @@ function dropAddressesLeftOrigin(
       draft,
       gone.flatMap((id) => subtree(draft, id as NodeId)),
     );
+}
+
+/**
+ * The stored addresses that step through a node moved inside its origin (`from`: the template root),
+ * with the steps to its new place.
+ */
+function readdressMoved(
+  draft: CommandDraft,
+  root: NodeId,
+  from: string,
+  ownerAfter: (id: string) => string | undefined,
+): void {
+  const steps: string[] = [];
+  for (
+    let id: string | undefined = root;
+    id && !steps.includes(id);
+    id = id === from ? undefined : ownerAfter(id)
+  )
+    steps.unshift(id);
+  if (steps[0] !== from) return;
+  const map = (value: unknown): unknown => {
+    if (!value || typeof value !== "object") return value;
+    if (Array.isArray(value)) {
+      const next = value.map(map);
+      return next.some((item, at) => item !== value[at]) ? next : value;
+    }
+    const { instances, templatePath } = value as Partial<
+      Record<string, unknown>
+    >;
+    if (Array.isArray(instances) && Array.isArray(templatePath)) {
+      const at = templatePath.indexOf(root);
+      return at < 0 || templatePath[0] !== from
+        ? value
+        : { ...value, templatePath: [...steps, ...templatePath.slice(at + 1)] };
+    }
+    const entries = Object.entries(value);
+    const next = entries.map(([key, item]) => [key, map(item)] as const);
+    return next.some(([, item], at) => item !== entries[at]![1])
+      ? Object.fromEntries(next)
+      : value;
+  };
+  for (const id of draft.reader.referrersOf(root)) {
+    const entry = draft.read(id);
+    const next = entry && (map(entry) as typeof entry);
+    if (next && next !== entry) draft.write(next);
+  }
 }
 
 export interface RemoveInput {
@@ -1543,10 +1653,30 @@ function duplicatePairedPanels(
   }
 }
 
+/** A keyed item and the panels paired with it (ADR-310 Decision 4 · ADR-321 Phase 3). */
+export interface CopiedPanels {
+  itemId: NodeId;
+  rootIds: readonly NodeId[];
+}
+/** The own panels of the given items (a Tab's TabPanels, a Step's StepPanels). */
+const panelsOf = (
+  draft: CommandDraft,
+  itemIds: readonly NodeId[],
+): CopiedPanels[] =>
+  itemIds.flatMap((itemId) => {
+    const rootIds = catalogPairedTabPanels(draft, {
+      kind: "node",
+      id: itemId,
+    }).flatMap((panel) => (panel.kind === "node" ? [panel.id] : []));
+    return rootIds.length ? [{ itemId, rootIds }] : [];
+  });
+
 /** A copied selection: its records as they were (pasted later with new IDs). */
 export interface CatalogClipboard {
   rootIds: readonly NodeId[];
   entries: readonly (NodeEntry | Related)[];
+  /** The panels of copied Tabs · Steps (their records are in `entries`; no roots of the copy). */
+  panels?: readonly CopiedPanels[];
   /**
    * ADR-260 Decision 13 — what a paste needs beyond the copied records (absent in an older copy):
    * the project copied from, the project definitions the copied nodes rest on (each with its
@@ -1556,14 +1686,23 @@ export interface CatalogClipboard {
   definitions?: readonly (DefinitionEntry | NodeEntry)[];
   tokens?: readonly TokenEntry[];
 }
-/** Read-only: the top-level nodes' subtrees and their owned state variables and interactions. */
+/**
+ * Read-only: the top-level nodes' subtrees and their owned state variables and interactions. A Tab
+ * · a Step takes its panels along, as a delete · duplicate of it does — its content is there.
+ */
 export function copyNodes(
   reader: CatalogReader,
   ids: readonly NodeId[],
 ): CatalogClipboard {
   const draft = new CommandDraft(reader);
-  const rootIds = topLevel(reader, ids);
-  const nodes = new Set(rootIds.flatMap((id) => subtree(draft, id)));
+  const picked = topLevel(reader, ids);
+  const panels = panelsOf(draft, picked);
+  const panelIds = panels.flatMap((item) => item.rootIds);
+  // (A panel picked with its Tab comes with it: the two never share a parent.)
+  const rootIds = picked.filter((id) => !panelIds.includes(id));
+  const nodes = new Set(
+    [...rootIds, ...panelIds].flatMap((id) => subtree(draft, id)),
+  );
   const entries: (NodeEntry | Related)[] = [];
   const related = new Set<string>();
   for (const id of nodes) {
@@ -1612,6 +1751,7 @@ export function copyNodes(
   return {
     rootIds,
     entries,
+    ...(panels.length ? { panels } : {}),
     sourceProjectId: reader.projectId,
     ...(definitions.length ? { definitions } : {}),
     ...(tokens.length ? { tokens } : {}),
@@ -1633,7 +1773,9 @@ export interface PasteNodesInput {
  * create an instance」); an instance of a definition the target lacks (another project, a
  * dissolved component) pastes as ordinary nodes from the copied snapshot; a project token the
  * target lacks becomes the target's token of the same name and type, else its copied value; an
- * interaction acting on something the target lacks stays behind.
+ * interaction acting on something the target lacks stays behind. A Tab's · a Step's panels go to
+ * the panels of the list it is pasted into, paired by the copy's key; a list whose items have none
+ * (a StepList outside a Stepper) leaves them.
  */
 export const pasteNodes =
   (input: PasteNodesInput): CatalogCommand =>
@@ -1661,7 +1803,7 @@ export const pasteNodes =
     let related: Related[] = [];
     const rootIds: NodeId[] = [];
     const clones: ReturnType<typeof cloneNodeSubgraph>[] = [];
-    for (const rootId of clipboard.rootIds) {
+    const cloneRoot = (rootId: NodeId): NodeId => {
       const clone = cloneNodeSubgraph(
         source,
         rootId,
@@ -1671,7 +1813,15 @@ export const pasteNodes =
       );
       clones.push(clone);
       related.push(...clone.relatedEntries);
-      rootIds.push(clone.rootId);
+      return clone.rootId;
+    };
+    const panels: CopiedPanels[] = [];
+    for (const rootId of clipboard.rootIds) {
+      const itemId = cloneRoot(rootId);
+      rootIds.push(itemId);
+      for (const item of clipboard.panels ?? [])
+        if (item.itemId === rootId)
+          panels.push({ itemId, rootIds: item.rootIds.map(cloneRoot) });
     }
     // (ADR-320: a filter bar pasted with its lists filters their copies.)
     for (const copied of connectCopiedFilterBars(
@@ -1683,7 +1833,7 @@ export const pasteNodes =
       reader,
       clipboard.definitions ?? [],
       entries,
-      rootIds,
+      [...rootIds, ...panels.flatMap((item) => item.rootIds)],
       input.newId,
     );
     entries = entries.map((entry) =>
@@ -1695,6 +1845,13 @@ export const pasteNodes =
     related = keepPlaceableRelated(reader, entries, related).map((entry) =>
       withTargetTokens(reader, clipboard.tokens ?? [], entry),
     );
+    // (The panels are placed after their items: no item's key · place is theirs.)
+    const copies = panelCopies(panels, entries, related);
+    if (panels.length) {
+      const apart = new Set(copies.flatMap((item) => [...item.ids]));
+      entries = entries.filter((entry) => !apart.has(entry.id));
+      related = related.filter((entry) => !apart.has(entry.ownerId));
+    }
     const into = new CommandDraft(reader);
     const released: NodeId[] = [];
     entries = catalogCopiesWithFreshKeys(
@@ -1713,20 +1870,116 @@ export const pasteNodes =
       rootIds.map((id) => entries.find((entry) => entry.id === id)!),
       input.placement,
     );
+    const plan = insertNodes({
+      parent: input.parent,
+      index: input.index,
+      entries,
+      rootIds,
+      related,
+      newId: input.newId,
+      label: input.label ?? "Paste",
+    })(reader);
     return withRowFieldsCleared(
       reader,
-      insertNodes({
-        parent: input.parent,
-        index: input.index,
-        entries,
-        rootIds,
-        related,
-        newId: input.newId,
-        label: input.label ?? "Paste",
-      })(reader),
+      withPanelCopies(reader, plan, copies, input.newId, released),
       released,
     );
   };
+
+interface PanelCopy {
+  itemId: NodeId;
+  rootId: NodeId;
+  /** The records of the panel's subtree. */
+  ids: ReadonlySet<string>;
+  entries: readonly NodeEntry[];
+  related: readonly Related[];
+}
+/** The copied panels one by one, each with the records it owns. */
+function panelCopies(
+  panels: readonly CopiedPanels[],
+  entries: readonly NodeEntry[],
+  related: readonly Related[],
+): PanelCopy[] {
+  if (!panels.length) return [];
+  const byId = new Map<string, NodeEntry>(
+    entries.map((entry) => [entry.id, entry]),
+  );
+  return panels.flatMap(({ itemId, rootIds }) =>
+    rootIds.map((rootId) => {
+      const own: NodeEntry[] = [];
+      const stack: string[] = [rootId];
+      while (stack.length) {
+        const entry = byId.get(stack.pop()!);
+        if (!entry) continue;
+        own.push(entry);
+        stack.push(...ownedChildren(entry));
+      }
+      const ids = new Set<string>(own.map((entry) => entry.id));
+      return {
+        itemId,
+        rootId,
+        ids,
+        entries: own,
+        related: related.filter((entry) => ids.has(entry.ownerId)),
+      };
+    }),
+  );
+}
+
+/** A paste's items with their panels placed too, each under its item's key (one step). */
+function withPanelCopies(
+  reader: CatalogReader,
+  plan: CatalogCommandPlan,
+  panels: readonly PanelCopy[],
+  newId: NewId,
+  released: NodeId[],
+): CatalogCommandPlan {
+  if (!panels.length) return plan;
+  const stage = stageOver(reader);
+  stage.apply(plan.ops);
+  const ops = [...plan.ops];
+  for (const { itemId, rootId, entries, related } of panels) {
+    const draft = new CommandDraft(stage);
+    const place = catalogPanelPlaceOf(draft, itemId);
+    // (Pasted into a list whose items have no panels.)
+    if (!place) continue;
+    const item = draft.node(itemId);
+    // (A template Tab's copy that became a static item: so does its panel's.)
+    const kept = item.repeat
+      ? entries
+      : catalogCopiesAsStaticItems(
+          draft,
+          place.parent,
+          entries,
+          [rootId],
+          released,
+        );
+    const next = insertNodes({
+      ...place,
+      entries: kept.map((entry) =>
+        entry.id === rootId ? withPanelKey(entry, item) : entry,
+      ),
+      rootIds: [rootId],
+      related,
+      newId,
+    })(stage);
+    stage.apply(next.ops);
+    ops.push(...next.ops);
+  }
+  return { ...plan, ops };
+}
+
+/** A panel paired with an item: its `itemId` is the item's key. */
+const withPanelKey = (panel: NodeEntry, item: NodeEntry): NodeEntry =>
+  item.props.id?.kind === "set"
+    ? {
+        ...panel,
+        props: {
+          ...panel.props,
+          itemId: { kind: "set", value: item.props.id.value },
+        },
+      }
+    : panel;
 
 /**
  * Pasted instances of project definitions the target lacks become ordinary nodes: each is

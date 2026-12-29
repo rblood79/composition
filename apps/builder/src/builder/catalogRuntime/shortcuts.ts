@@ -15,7 +15,6 @@ import {
   catalogPositionLayoutWrites,
   catalogReadPositionConstraint,
 } from "./positionConstraint";
-import { catalogPairedTabPanels } from "../../../../../packages/shared/src/catalog/commands/collections";
 import {
   CommandDraft,
   definitionTypeName,
@@ -350,8 +349,7 @@ function singleElement(workspace: CatalogWorkspace) {
 /**
  * Where the items about to be cut sit, when they are a list's own items (a Table's row, a Tag, a
  * CardView's card): the cut leaves nothing selected, and a paste then puts them back in their list
- * — a page is no place for one. `undefined` = other elements, items of more than one list, or one
- * with a panel of its own (a Tab: the copy holds no TabPanel, so it would come back empty).
+ * — a page is no place for one. `undefined` = other elements, or items of more than one list.
  */
 function catalogCutPlace(
   workspace: CatalogWorkspace,
@@ -372,11 +370,7 @@ function catalogCutPlace(
   const [listType = ""] = parentAncestorTypes(draft, first.parent);
   const items = clipboard.rootIds.every((id) => {
     const entry = graph.getEntry(id);
-    if (
-      entry?.kind !== "node" ||
-      catalogPairedTabPanels(draft, { kind: "node", id }).length
-    )
-      return false;
+    if (entry?.kind !== "node") return false;
     const type = definitionTypeName(graph, entry.definitionId);
     return (
       !!RAC_SUBPART_OWNER_TYPES[type] ||

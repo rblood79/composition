@@ -1185,3 +1185,58 @@ describe("ADR-352 G7 — a range condition reads back from the request", () => {
     expect(left[0]).not.toHaveProperty("skip");
   });
 });
+
+/**
+ * 2026-12-29: a Tab moved into another Tabs takes its TabPanel along (`moveNodes`) — the code says
+ * where each element is, so an edit that moves the Tab's lines alone moves the Tab alone.
+ */
+it("a Tab's lines moved into another Tabs, its TabPanel's left: applied as written", async () => {
+  const h = await open(["Tabs", "Tabs"]);
+  const under = (id: string): string[] => {
+    const entry = h.node(id)!;
+    return [
+      id,
+      ...[
+        ...entry.children,
+        ...entry.descendantOverrides.flatMap((item) =>
+          item.kind === "fillSlot" ? item.childIds : [],
+        ),
+      ].flatMap(under),
+    ];
+  };
+  const keyed = (tabs: string, prop: "id" | "itemId", key: string) =>
+    under(tabs).filter((id) => {
+      const write = h.node(id)!.props[prop];
+      return write?.kind === "set" && write.value === key;
+    });
+  const [first, second] = h.body();
+  for (const prop of ["id", "itemId"] as const)
+    h.workspace.execute(
+      setFields({
+        targets: keyed(first!, prop, "tab-1").map((id) => ({
+          kind: "node" as const,
+          id: id as NodeId,
+        })),
+        props: { [prop]: { kind: "set", value: "uniq" } },
+      }),
+    );
+  const session = begin(h);
+  const from = session.code.indexOf('<Tab id="uniq"');
+  expect(from).toBeGreaterThan(0);
+  const start = session.code.lastIndexOf("\n", from) + 1;
+  const close = session.code.indexOf("}} />", from);
+  const lines = session.code.slice(
+    start,
+    session.code.indexOf("\n", close) + 1,
+  );
+  const cut = { from: start, to: start + lines.length, insert: "" };
+  const rest = edited(session, [cut]);
+  const at = rest.lastIndexOf("</TabList>");
+  const into = rest.lastIndexOf("\n", at) + 1;
+  expect(
+    applyCode(h, session, [cut, { from: into, to: into, insert: lines }]),
+  ).toEqual({ applied: true, reasons: [] });
+  expect(keyed(first!, "id", "uniq")).toEqual([]);
+  expect(keyed(second!, "id", "uniq")).toHaveLength(1);
+  expect(keyed(first!, "itemId", "uniq")).toHaveLength(1);
+});

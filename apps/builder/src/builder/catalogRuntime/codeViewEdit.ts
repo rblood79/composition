@@ -1531,6 +1531,7 @@ class Planner {
                 index,
                 newId: this.input.newId,
                 label: "Move",
+                panelsStay: true,
               })(stage);
           stage.apply(plan.ops);
           ops.push(...plan.ops);

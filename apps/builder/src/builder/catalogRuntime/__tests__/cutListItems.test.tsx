@@ -230,15 +230,6 @@ describe("a cut list item pasted with nothing selected", () => {
     expect(node(BODY).children).toEqual([LIST, OTHER]);
   });
 
-  it("a Tab does not come back without its panel: refused, and it says so", async () => {
-    const { ofType, select, press } = await open("Tabs");
-    select(ofType("Tab")[0]!);
-    press("cut");
-    press("paste");
-    expect(ofType("Tab")).toHaveLength(1);
-    expect(toasts()).toContain("errors.nestingOwnerRejected");
-  });
-
   it("another element goes to the page, as before", async () => {
     const { node, place, select, press } = await open("frame");
     place("Text", OTHER, LIST);

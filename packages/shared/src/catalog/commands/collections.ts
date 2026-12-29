@@ -31,6 +31,7 @@ import {
   CommandDraft,
   definitionTypeName,
   fail,
+  locate,
   overrideAt,
   parentAncestorTypes,
   setChildList,
@@ -310,10 +311,18 @@ function collectionKeys(draft: CommandDraft, host: NodeParent): Set<string> {
  * a StepList outside a Stepper has no panels).
  */
 const PANEL_PAIRS: Readonly<
-  Record<string, { owner: string; panel: string; panelsHost?: string }>
+  Record<
+    string,
+    { list: string; owner: string; panel: string; panelsHost?: string }
+  >
 > = {
-  Tab: { owner: "Tabs", panel: "TabPanel", panelsHost: "TabPanels" },
-  Step: { owner: "Stepper", panel: "StepPanel" },
+  Tab: {
+    list: "TabList",
+    owner: "Tabs",
+    panel: "TabPanel",
+    panelsHost: "TabPanels",
+  },
+  Step: { list: "StepList", owner: "Stepper", panel: "StepPanel" },
 };
 
 /** Stepper parts keep their owner through layout frames. A panel starts a new content scope. */
@@ -352,10 +361,18 @@ export function catalogPanelOwnerOf(
   item: NodeParent,
 ): NodeParent | undefined {
   const pair = PANEL_PAIRS[positionType(draft, item)];
-  if (!pair) return undefined;
-  let owner = parentOf(draft, item);
+  return pair && panelOwnerOver(draft, pair, parentOf(draft, item));
+}
+
+/** The panels' owner of a pair's items under `parent`. */
+function panelOwnerOver(
+  draft: CommandDraft,
+  pair: (typeof PANEL_PAIRS)[string],
+  parent: NodeParent | undefined,
+): NodeParent | undefined {
+  let owner = parent;
   if (pair.owner === "Stepper")
-    return owner && positionType(draft, owner) === "StepList"
+    return owner && positionType(draft, owner) === pair.list
       ? stepperOfList(draft, owner)
       : undefined;
   while (
@@ -365,6 +382,85 @@ export function catalogPanelOwnerOf(
   )
     owner = parentOf(draft, owner);
   return owner && owner.kind !== "page" ? owner : undefined;
+}
+
+/**
+ * Where the panels of a keyed list's items go (`list` = a TabList · a StepList): the authored
+ * TabPanels host, else the Tabs' own content; a Stepper. `undefined` = not such a list, or one
+ * whose items have no panels (a StepList outside a Stepper).
+ */
+export function catalogPanelHostOf(
+  draft: CommandDraft,
+  list: NodeParent,
+): NodeParent | undefined {
+  const type = positionType(draft, list);
+  const pair = Object.values(PANEL_PAIRS).find((item) => item.list === type);
+  const owner = pair && panelOwnerOver(draft, pair, list);
+  if (!owner) return undefined;
+  const host =
+    (pair.panelsHost &&
+      childPositions(draft, owner).find(
+        (child) => positionType(draft, child) === pair.panelsHost,
+      )) ||
+    owner;
+  // (A placed Tabs holds its tab list and panels in its root slot — ADR-310 Phase 2.)
+  return (
+    collectionRootSlot(draft, host) ?? instanceRootSlot(draft, host) ?? host
+  );
+}
+
+/**
+ * The root slot of a placed Tabs · TabPanels that is a position of a component's instance (its
+ * origin's node): the address steps into it, where its own children are the origin's `fillSlot`.
+ */
+function instanceRootSlot(
+  draft: CommandDraft,
+  host: NodeParent,
+): NodeParent | undefined {
+  const id =
+    host.kind === "descendant" ? host.address.templatePath.at(-1) : undefined;
+  if (host.kind !== "descendant" || !id || id.startsWith("lib:"))
+    return undefined;
+  const slot = collectionRootSlot(draft, { kind: "node", id: id as NodeId });
+  return slot?.kind === "descendant"
+    ? {
+        ...host,
+        address: {
+          instances: [...host.address.instances, id],
+          templatePath: slot.address.templatePath,
+        },
+      }
+    : undefined;
+}
+
+/**
+ * Where an item's own panel goes: beside its neighbour's (after the item before it, else before the
+ * item after it), else at the end of the panels' host. `undefined` = its list has no panels.
+ */
+export function catalogPanelPlaceOf(
+  draft: CommandDraft,
+  itemId: NodeId,
+): { parent: NodeParent; index?: number } | undefined {
+  const { parent, index } = locate(draft, itemId);
+  const host = catalogPanelHostOf(draft, parent);
+  if (!host) return undefined;
+  const items = childList(draft, parent) ?? [];
+  const panelBeside = (id: NodeId, last: boolean) => {
+    const panels = catalogPairedTabPanels(draft, { kind: "node", id }).flatMap(
+      (panel) => (panel.kind === "node" ? [panel.id] : []),
+    );
+    const panel = last ? panels.at(-1) : panels[0];
+    return panel && locate(draft, panel);
+  };
+  for (const id of items.slice(0, index).reverse()) {
+    const place = panelBeside(id, true);
+    if (place) return { parent: place.parent, index: place.index + 1 };
+  }
+  for (const id of items.slice(index + 1)) {
+    const place = panelBeside(id, false);
+    if (place) return place;
+  }
+  return { parent: host };
 }
 
 /**
@@ -739,28 +835,11 @@ export const insertCollectionItem =
     );
     // (A StepList's Steps have panels only inside a Stepper — ADR-321 Phase 3.)
     if (family.panels) {
-      const owner =
-        family.item === "Step"
-          ? stepperOfList(draft, input.host)
-          : parentOf(draft, input.host);
-      const panels =
-        owner && family.item === "Tab"
-          ? childPositions(draft, owner).find(
-              (child) => positionType(draft, child) === "TabPanels",
-            )
-          : undefined;
-      const panelHost = panels ?? owner;
+      const panelHost = catalogPanelHostOf(draft, input.host);
       if (panelHost) {
         if (!input.panel) fail("TAB_PANEL_REQUIRED", positionId(input.host));
         else
-          place(
-            draft,
-            // (A placed Tabs holds its tab list and panels in its root slot — ADR-310 Phase 2.)
-            collectionRootSlot(draft, panelHost) ?? panelHost,
-            [input.panel],
-            input.panel.id,
-            input.newId,
-          );
+          place(draft, panelHost, [input.panel], input.panel.id, input.newId);
       }
     }
     const extra: CatalogOperation[] = [];

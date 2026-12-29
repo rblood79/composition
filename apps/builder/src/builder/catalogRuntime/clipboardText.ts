@@ -16,6 +16,7 @@ export function serializeCatalogClipboard(clipboard: CatalogClipboard): string {
     JSON.stringify({
       rootIds: clipboard.rootIds,
       entries: clipboard.entries,
+      ...(clipboard.panels ? { panels: clipboard.panels } : {}),
       // ADR-260 Decision 13: the source project, definition and token snapshots.
       ...(clipboard.sourceProjectId
         ? { sourceProjectId: clipboard.sourceProjectId }
@@ -36,8 +37,10 @@ export function parseCatalogClipboard(
       text.slice(CATALOG_CLIPBOARD_PREFIX.length),
     );
     if (!parsed || typeof parsed !== "object") return undefined;
-    const { rootIds, entries, sourceProjectId, definitions, tokens } =
+    const { rootIds, entries, panels, sourceProjectId, definitions, tokens } =
       parsed as Record<string, unknown>;
+    const ids = (value: unknown) =>
+      Array.isArray(value) && value.every((id) => typeof id === "string");
     const records = (value: unknown) =>
       Array.isArray(value) &&
       value.every(
@@ -47,17 +50,22 @@ export function parseCatalogClipboard(
           typeof (entry as { id?: unknown }).id === "string" &&
           typeof (entry as { kind?: unknown }).kind === "string",
       );
-    if (
-      !Array.isArray(rootIds) ||
-      !rootIds.every((id) => typeof id === "string") ||
-      !records(entries)
-    )
-      return undefined;
+    const paired = (value: unknown) =>
+      Array.isArray(value) &&
+      value.every(
+        (item) =>
+          !!item &&
+          typeof item === "object" &&
+          typeof (item as { itemId?: unknown }).itemId === "string" &&
+          ids((item as { rootIds?: unknown }).rootIds),
+      );
+    if (!ids(rootIds) || !records(entries)) return undefined;
     // (The ADR-260 fields are optional: an older copy pastes as before; a malformed one is dropped.
     // ADR-279: an older copy's `origins` is ignored — a template root pastes as an instance by id.)
     return {
       rootIds,
       entries,
+      ...(paired(panels) ? { panels } : {}),
       ...(typeof sourceProjectId === "string" ? { sourceProjectId } : {}),
       ...(records(definitions) ? { definitions } : {}),
       ...(records(tokens) ? { tokens } : {}),
