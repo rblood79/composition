@@ -12,8 +12,14 @@ import {
   SAMPLE_NAME_PLACES,
   type SampleNamePlace,
 } from "../../panels/datatable/presets/world/build";
-import { SAMPLE_CONCEPT_TABLES } from "../../panels/datatable/presets/world/concepts";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import {
+  SAMPLE_CONCEPT_TABLES,
+  SAMPLE_CONCEPTS,
+} from "../../panels/datatable/presets/world/concepts";
+import {
+  SAMPLE_READY_INDUSTRIES,
+  sampleContent,
+} from "../../panels/datatable/presets/world/industries";
 import { findSampleWorlds } from "../../panels/datatable/presets/world/mark";
 import type {
   SampleModel,
@@ -273,12 +279,43 @@ describe("ADR-355 G1 — names become ids", () => {
           rows: () => ({ tasks: [{ id: "T-1", nothing: 3 }] }),
         } satisfies SampleModel,
       ],
+      ["NAME_UNKNOWN", { ...COVER_MODEL, rows: () => ({ taks: [] }) }],
+      ["NAME_UNKNOWN", { ...COVER_MODEL, rows: () => ({ items: [] }) }],
+      [
+        "FIELD_DUPLICATE",
+        {
+          ...COVER_MODEL,
+          sharedFields: { items: { price: tasks.fields.price! } },
+        },
+      ],
       ["INDUSTRY_MISMATCH", { ...COVER_MODEL, industries: ["logistics"] }],
       ["TABLE_DUPLICATE", { ...COVER_MODEL, tables: { items: tasks } }],
     ] as const)
       expect(() => build({}, [model])).toThrow(
         expect.objectContaining({ code }),
       );
+  });
+
+  it("every name an industry gives stands on a table, a field or a choice there is", () => {
+    for (const industry of SAMPLE_READY_INDUSTRIES) {
+      const { names, options } = sampleContent(industry);
+      const unknown = Object.keys(names).filter((name) => {
+        const [, table, key, value] =
+          /^§(\w+)(?:\.(\w+))?(?:=(\w+))?$/.exec(name) ?? [];
+        const fields = SAMPLE_CONCEPTS.tables[table ?? ""]?.fields;
+        if (!fields || !key) return !fields;
+        const own = fields[key]?.options;
+        const choices =
+          own && typeof own === "object" && "content" in own
+            ? options[own.content]
+            : own;
+        return value
+          ? !Array.isArray(choices) ||
+              !choices.some((choice) => choice.value === value)
+          : !fields[key];
+      });
+      expect(unknown).toEqual([]);
+    }
   });
 
   it("a refused change leaves no table", async () => {

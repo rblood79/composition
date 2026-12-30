@@ -41,6 +41,7 @@ export class SampleDefinitionError extends Error {
       | "ROW_FIELD_UNKNOWN"
       | "ROW_FIELD_DERIVED"
       | "TABLE_DUPLICATE"
+      | "FIELD_DUPLICATE"
       | "INDUSTRY_MISMATCH",
     readonly at: string,
   ) {
@@ -191,6 +192,9 @@ export function buildSampleChange(
     for (const [name, fields] of Object.entries(model.sharedFields ?? {})) {
       const shared = tables[name];
       if (!shared) throw new SampleDefinitionError("NAME_UNKNOWN", name);
+      for (const key of Object.keys(fields))
+        if (Object.hasOwn(shared.fields, key))
+          throw new SampleDefinitionError("FIELD_DUPLICATE", `${name}.${key}`);
       tables[name] = { ...shared, fields: { ...shared.fields, ...fields } };
     }
   }
@@ -431,7 +435,16 @@ export function buildSampleChange(
   if (input.size !== "structure") {
     const made = createSampleWorld(input);
     Object.assign(rows, SAMPLE_CONCEPTS.rows(made));
-    for (const model of models) Object.assign(rows, model.rows(made));
+    for (const model of models)
+      for (const [name, list] of Object.entries(model.rows(made))) {
+        // (A model gives its own tables' rows — never a shared table's, never a table it lacks.)
+        if (!Object.hasOwn(model.tables, name))
+          throw new SampleDefinitionError(
+            "NAME_UNKNOWN",
+            `${model.id}: ${name}`,
+          );
+        rows[name] = list;
+      }
   }
 
   const tableNames = numberedNames(

@@ -6452,6 +6452,8 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.bindingScope": "Element bindings must be applied to the document.",
   "dataError.unknown": "Unknown data operation.",
   "dataError.noProject": "Open a project first.",
+  "dataError.engineLoad":
+    "The formula engine could not be loaded, so the data was not changed. Reload the page.",
   "dataError.projectSwitched":
     "Another project was opened, so the data was not changed.",
   "dataError.documentEdited":

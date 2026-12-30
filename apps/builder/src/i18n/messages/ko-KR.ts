@@ -6416,6 +6416,8 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.bindingScope": "요소 바인딩은 문서에 적용해야 합니다.",
   "dataError.unknown": "알 수 없는 데이터 작업입니다.",
   "dataError.noProject": "먼저 프로젝트를 여세요.",
+  "dataError.engineLoad":
+    "계산 엔진을 불러오지 못해 데이터를 바꾸지 않았습니다. 페이지를 새로고침하세요.",
   "dataError.projectSwitched":
     "다른 프로젝트를 열어 데이터를 바꾸지 않았습니다.",
   "dataError.documentEdited":

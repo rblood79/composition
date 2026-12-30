@@ -15,7 +15,11 @@ import {
  * ADR-355 G1 (a) · (b) — what a change does when the document changes while it waits for the formula
  * engine. The engine is the real one; only when it counts as loaded is held here.
  */
-const engine = vi.hoisted(() => ({ cold: true, open: () => {} }));
+const engine = vi.hoisted(() => ({
+  cold: true,
+  broken: false,
+  open: () => {},
+}));
 vi.mock(
   "../../../../../../packages/shared/src/collections/formula/engine",
   async (original) => {
@@ -28,6 +32,7 @@ vi.mock(
       formulaRuntimeSync: () =>
         engine.cold ? undefined : actual.formulaRuntimeSync(),
       loadFormulaEngine: async () => {
+        if (engine.broken) throw new TypeError("Failed to fetch module");
         const loaded = await actual.loadFormulaEngine();
         if (engine.cold)
           await new Promise<void>((resolve) => {
@@ -41,6 +46,7 @@ vi.mock(
 );
 beforeEach(() => {
   engine.cold = true;
+  engine.broken = false;
   engine.open = () => {};
 });
 /** Lets the wait end once it has begun. */
@@ -174,6 +180,15 @@ describe("ADR-355 G1 — the document a waiting change was made for", () => {
     await sent;
     expect(rebuild).not.toHaveBeenCalled();
     expect(collectionsOf(workspace)).toHaveLength(2);
+  });
+
+  it("the engine cannot be loaded: refused with words a person can act on", async () => {
+    const workspace = await openWorkspace("adr355-no-engine");
+    engine.broken = true;
+    await expect(applyOps(ORDERS)).rejects.toMatchObject({
+      messageKey: "dataError.engineLoad",
+    });
+    expect(collectionsOf(workspace)).toHaveLength(0);
   });
 
   it("a change that needs no engine is applied at the call, engine or not", async () => {

@@ -1482,7 +1482,21 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
   const waitsForEngine = (change: DataChange): boolean => {
     if (formulaRuntimeSync()) return false;
     const { collectionOps } = partitionDataOps(change.ops);
-    if (!collectionOps.length) return false;
+    // (Only a computed field makes a definition need it: without one nothing is reduced twice.)
+    const computed = (field: object | undefined) =>
+      typeof (field as { formula?: unknown } | undefined)?.formula === "string";
+    if (
+      !collectionOps.some(
+        (op) =>
+          (op.op === "create_collection" && op.schema.some(computed)) ||
+          (op.op === "add_field" && computed(op.field)) ||
+          (op.op === "update_field" && computed(op.patch)),
+      ) &&
+      ![...get().collections.values()].some((item) =>
+        item.schema.some(computed),
+      )
+    )
+      return false;
     const { collections } = reduceDataOps(get().collections, collectionOps, {
       // (Only the definitions are read of this reduce — nothing of it is written.)
       projectId: "unwritten",
@@ -1502,7 +1516,11 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
   ): Promise<ApplyDataChangeResult> => {
     const sink = requireSink(change.ops[0]);
     const before = sink.target();
-    await loadFormulaEngine();
+    try {
+      await loadFormulaEngine();
+    } catch {
+      throw new DataChangeError("dataError.engineLoad", change.ops[0]);
+    }
     const now = dataDefinitionSink === sink ? sink.target() : undefined;
     if (now?.projectId !== before.projectId)
       throw new DataChangeError("dataError.projectSwitched", change.ops[0]);
