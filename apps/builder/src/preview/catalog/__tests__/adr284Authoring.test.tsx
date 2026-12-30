@@ -38,6 +38,7 @@ import {
   catalogPropFollowCommand,
   catalogPropFollows,
 } from "../../../builder/catalogRuntime/propFollow";
+import { catalogVariableCommands } from "../../../builder/catalogRuntime/stateVariables";
 import { openAdr280Preview } from "./support/adr280Harness";
 
 /**
@@ -1184,6 +1185,50 @@ describe("ADR-352 G7 — a Chart's range filters a list", () => {
       controls: [{ nodeId: chart }],
     });
   });
+  it("the chosen marks filter by their field values — the variable follows the Chart, not its keys", async () => {
+    const h = await boundList(["GridList", "Chart"]);
+    const chart = h.ids[1] as NodeId;
+    setProps(h, chart, { chartType: "bar", selectionMode: "multiple" });
+    const made = h.add("Chart", JOINED, { nodeId: chart });
+    expect(made.ruleId).toBeUndefined();
+    expect(h.graph().getEntry(made.variableId)).toMatchObject({
+      valueType: "string[]",
+      source: { nodeId: chart, prop: "selectedValues" },
+    });
+    expect(
+      (h.graph().getEntry(chart) as NodeEntry).props.selectedKeys,
+    ).toBeUndefined();
+    expect(catalogFilterConnections(h.graph(), h.list)[0]).toMatchObject({
+      condition: { op: "oneOf", value: `!var.${made.variableId}` },
+      controls: [{ nodeId: chart }],
+    });
+    // (Nothing chosen: every row stays.)
+    await settle();
+    expect(h.shown()).toEqual(["Kim", "Park", "Lee"]);
+    // (The chosen dates, as the Chart says them, narrow the date field.)
+    h.workspace.execute(
+      catalogVariableCommands.setJsonDefault(
+        h.graph().getEntry(made.variableId) as never,
+        ["2026-03-10"],
+      ),
+    );
+    h.flush();
+    await settle();
+    expect(h.shown()).toEqual(["Park"]);
+    // (Code view: the state is the array the Chart says, not a RAC key Selection.)
+    const graph = h.graph();
+    const { code } = generateCodeView({
+      reader: graph,
+      pageId: (
+        graph.getEntry(graph.projectId) as unknown as { pageIds: string[] }
+      ).pageIds[0],
+      collections: [{ id: "users", name: "users", schema: [NAME, JOINED] }],
+    } as never);
+    expect(code).toContain("joinedFilter.includes(item.joined)");
+    expect(code).toContain("joinedFilter.length === 0");
+    expect(code).not.toContain("joinedFilter.has(");
+  });
+
   it("a Chart sorted by value lists what was picked; one that reads the list's shared view is not offered", async () => {
     const h = await boundList(["GridList", "Chart"]);
     const chart = h.ids[1] as NodeId;

@@ -4,6 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  chartItemsOf,
   chartRangeRows,
   chartSyncGroup,
   fieldKey,
@@ -218,22 +219,54 @@ function chartRangeValues(
   return { start: from, end: to, ...(large ? {} : { values: [from, to] }) };
 }
 
-/** 가리킨 값 · 보이는 구간을 밖 (이름 붙인 상태) 에 알린다. 같은 내용은 다시 알리지 않는다. */
+const NO_VALUES: readonly unknown[] = [];
+
+/**
+ * 고른 표식의 차원 값 (ADR-352 G7) — 목록의 조건이 읽는다. 선택 key 는 표식의 이름이라 필드 값과 맞지 않아, 규칙의
+ * `!item` 과 같은 항목 (`chartItemsOf`) 에서 차원 값을 낸다. 고른 것이 없거나 모두면 비워 거르지 않는다.
+ * (좁힌 구간 밖의 고른 표식도 남게, 좁혔으면 전체 행에서 읽는다. 대량 파일은 행을 넘겨받지 않는다.)
+ */
+function chartSelectedDimension(
+  props: ChartProps,
+  { selected, rows: all }: ChartReports,
+  shown: { rows: readonly ChartRow[]; targets: readonly ChartTarget[] },
+  zoomed: boolean,
+): readonly unknown[] {
+  if (!selected || selected === "all" || selected.size === 0) return NO_VALUES;
+  const keys = [...selected];
+  const items =
+    zoomed && all
+      ? chartItemsOf(props, all, keys)
+      : chartItemsOf(props, shown.rows, keys, shown.targets);
+  const values = new Set<unknown>();
+  for (const item of items) {
+    const value = readField(item as ChartRow, props.dimension);
+    if (value !== undefined && value !== null) values.add(value);
+  }
+  return [...values];
+}
+
+/** 가리킨 값 · 보이는 구간 · 고른 값을 밖 (이름 붙인 상태) 에 알린다. 같은 내용은 다시 알리지 않는다. */
 function useChartReports(
-  { onActiveChange, onVisibleRangeChange }: ChartReports,
+  {
+    onActiveChange,
+    onVisibleRangeChange,
+    onSelectedValuesChange,
+  }: ChartReports,
   chartType: string,
   target: ChartTarget | null,
   targets: readonly ChartTarget[],
   shown: BrushRange | null,
   inside: Readonly<Record<string, unknown>>,
+  picked: readonly unknown[],
   count = targets.length,
 ): void {
-  const said = useRef(["", ""]);
+  const said = useRef(["", "", ""]);
   useEffect(() => {
-    const say = (
+    const say = <T,>(
       at: number,
-      fn: ChartReports["onActiveChange"],
-      value: Readonly<Record<string, unknown>>,
+      fn: ((value: T) => void) | undefined,
+      value: T,
     ) => {
       const text = JSON.stringify(value);
       if (!fn || said.current[at] === text) return;
@@ -263,6 +296,7 @@ function useChartReports(
           }
         : inside,
     );
+    say(2, onSelectedValuesChange, picked);
   });
 }
 
@@ -369,6 +403,19 @@ export function ChartLink({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [reports, axis, range, role, rowIndexOf, rows, props.dimension, field],
   );
+  const picked = useMemo(
+    () =>
+      reports?.onSelectedValuesChange && !field
+        ? chartSelectedDimension(
+            props,
+            reports,
+            { rows, targets },
+            range !== null,
+          )
+        : NO_VALUES,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reports, range, rows, targets, props.dimension, field],
+  );
   useChartReports(
     reports ?? {},
     props.chartType,
@@ -376,6 +423,7 @@ export function ChartLink({
     ends,
     shown,
     inside,
+    picked,
     field?.count,
   );
   return null;

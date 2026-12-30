@@ -101,7 +101,11 @@ it.each([
       touch(mark, x + width / 2, y + height / 2, TAP.slice(0, 3));
       await settle();
       if (kind === "선택") expect(tip()).not.toBe("");
-      else expect(document.querySelector("[data-chart-pinned]")).not.toBeNull();
+      // (고정 창은 늦게 받는 chunk 다 — 처음은 `settle` 보다 오래 걸릴 수 있다.)
+      else
+        await vi.waitFor(() =>
+          expect(document.querySelector("[data-chart-pinned]")).not.toBeNull(),
+        );
     };
     const unpin = async () => {
       if (kind === "선택") return;

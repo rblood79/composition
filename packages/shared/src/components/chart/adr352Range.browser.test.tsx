@@ -676,3 +676,33 @@ describe("ADR-352 G7 — 구간 상태가 목록의 조건이 읽을 값을 낸�
     expect(last()).toMatchObject({ start: "2026-05", end: "2026-06-30" });
   });
 });
+
+describe("ADR-352 G7 — 고른 표식이 목록의 조건이 읽을 값을 낸다", () => {
+  it("점을 고르면 내부 key 가 아니라 그 날짜 값을 내고, 풀면 비운다", async () => {
+    const seen: (readonly unknown[])[] = [];
+    const onSelectedValuesChange = (values: readonly unknown[]) =>
+      void seen.push(values);
+    await mount([{ selectionMode: "multiple", onSelectedValuesChange }]);
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([]));
+    const press = async (name: string) => {
+      key(surface(0), name);
+      await settle();
+    };
+    await vi.waitFor(() =>
+      expect(surface(0).getAttribute("role")).toBe("listbox"),
+    );
+    surface(0).focus();
+    await press("Home");
+    await press(" ");
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([ROWS[0]!.day]));
+    await press("ArrowRight");
+    await press(" ");
+    await vi.waitFor(() =>
+      expect(seen.at(-1)).toEqual([ROWS[0]!.day, ROWS[1]!.day]),
+    );
+    await press(" ");
+    await press("ArrowLeft");
+    await press(" ");
+    await vi.waitFor(() => expect(seen.at(-1)).toEqual([]));
+  });
+});

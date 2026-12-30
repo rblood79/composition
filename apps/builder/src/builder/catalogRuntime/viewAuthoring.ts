@@ -25,7 +25,10 @@ import {
   chartSyncRangeRole,
   FIELD_ID_PATH_JOIN,
 } from "@composition/rendering";
-import { chartRange } from "../../../../../packages/shared/src/interactions/concepts/chart";
+import {
+  chartRange,
+  chartSelectedValues,
+} from "../../../../../packages/shared/src/interactions/concepts/chart";
 import { readPropSource } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import { fieldReferenceOf } from "../../../../../packages/shared/src/collections/fieldReference";
 import { catalogGroupSelectionStoreProp } from "../../../../../packages/shared/src/catalog/runtime/groupSelection";
@@ -260,6 +263,21 @@ export const CATALOG_FILTER_CONTROLS: readonly CatalogFilterControl[] = (() => {
       if (!shape) continue;
       const id = concept.id === "inputValue" ? `${type}:input` : type;
       if (out.some((control) => control.id === id)) continue;
+      // (A Chart's selection keys name marks, not field values — the variable follows the chosen
+      //  marks' values instead.)
+      if (type === "Chart" && concept.id === "multiSelection") {
+        out.push({
+          id,
+          type,
+          trigger: chartSelectedValues.state.callback,
+          arg: "values",
+          shape: "keys",
+          valueType: VARIABLE_TYPE.keys,
+          insertable: false,
+          follows: chartSelectedValues.state.prop,
+        });
+        continue;
+      }
       const items = filterItemsOf(type, shape);
       out.push({
         id,
@@ -275,7 +293,7 @@ export const CATALOG_FILTER_CONTROLS: readonly CatalogFilterControl[] = (() => {
     }
   }
   // (A Chart's zoomed range — `{ start, end }` of its axis values and their list. Its other value is
-  //  the chosen marks.)
+  //  the chosen marks' values — `Chart`, above.)
   out.push({
     id: "Chart:range",
     type: "Chart",
@@ -452,7 +470,7 @@ export function catalogFilterCondition(
   field: CatalogFilterField,
   variableRef: string,
   checkValue?: string,
-  /** A Chart's range — it also lists its values (`sorted`: drawn by value, not along the axis). */
+  /** A Chart's state — its range also lists its values (`sorted`: drawn by value, not along the axis). */
   chart?: { readonly sorted: boolean },
 ): Omit<ViewCondition, "id" | "fields"> {
   const shape =
@@ -471,6 +489,12 @@ export function catalogFilterCondition(
     case "key":
       return { op: "equals", value: variableRef, skip: CATALOG_FILTER_ALL };
     case "keys":
+      // (A Chart's chosen values are the field's own — dates too, as its range's values below.)
+      if (chart)
+        return {
+          op: fieldKind === "list" ? "containsAny" : "oneOf",
+          value: variableRef,
+        };
       return { op: pick("oneOf"), value: variableRef };
     case "check":
       // (A switch turns a condition on: a yes/no field is 「예」; another field 「= 고른 값」.)
@@ -1006,7 +1030,7 @@ export function catalogFilterCommand(
       return catalogVariableCommands.nameSource(
         ownerId as EntryId<"page">,
         controlId,
-        { prop: follows, type: "object" },
+        { prop: follows, type: spec.valueType as "array" | "object" },
         undefined,
         variableName(stage, ownerId, plan.field),
         (() => variableId) as NewId,
@@ -1473,7 +1497,10 @@ export function catalogFilterControlsOnPage(
       .filter(
         (control) =>
           !control.follows ||
-          (chartNarrows(reader, nodeId) &&
+          // (A range needs a viewer who can narrow it; a chart that reads the list's own view
+          //  would filter itself.)
+          ((control.follows !== chartRange.state.prop ||
+            chartNarrows(reader, nodeId)) &&
             !readsListView(reader, nodeId, listId)),
       )
       .map((control) => ({ nodeId, kind: control.id }));

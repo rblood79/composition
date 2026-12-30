@@ -380,6 +380,10 @@ export type ChartView = ReturnType<typeof useChartZoom>;
 export interface ChartReports {
   onActiveChange?: (value: Readonly<Record<string, unknown>>) => void;
   onVisibleRangeChange?: (value: Readonly<Record<string, unknown>>) => void;
+  onSelectedValuesChange?: (values: readonly unknown[]) => void;
+  /** `onSelectedValuesChange` 와 같이 온다 — 고른 key 와 전체 행. */
+  selected?: ReadonlySet<string> | "all";
+  rows?: readonly ChartRow[];
 }
 
 /** 구간이 덮는 그린 범주의 자리 — `rowsOf` = 범주마다의 행 번호 (전체를 그린 개요). */

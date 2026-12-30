@@ -469,6 +469,7 @@ function ChartView(input: ChartViewProps): React.ReactElement {
     syncScope,
     onActiveChange,
     onVisibleRangeChange,
+    onSelectedValuesChange,
     variant = "default",
     data,
     dataBinding,
@@ -486,7 +487,11 @@ function ChartView(input: ChartViewProps): React.ReactElement {
   const familyKey = JSON.stringify(familyProps);
   // ADR-327 Phase 3 — 실행 규칙 (`onAction`) 이 있는 Chart (Decision 13).
   const actionKeys = onAction !== undefined;
-  const reporting = !!(onActiveChange || onVisibleRangeChange);
+  const reporting = !!(
+    onActiveChange ||
+    onVisibleRangeChange ||
+    onSelectedValuesChange
+  );
   // ADR-306 (R1) — family 로드는 여기서 건다. epoch 가 memo 키라 로드 · 실패 뒤 다시 계산한다.
   //   (ADR-328 — 레이어가 있는 직교 Chart 는 조립이 든 `category` chunk.)
   //   (ADR-352 Phase 7-B — 얹는 모양은 목록 밖의 두 prop, 쌓기와 시리즈 표에서도 켜진다.)
@@ -715,12 +720,28 @@ function ChartView(input: ChartViewProps): React.ReactElement {
     ],
   );
   // ADR-352 Phase 3 — 이름 붙인 상태 · 규칙이 듣는 가리킨 값 · 구간 (듣는 쪽이 있을 때만 대상을 낸다).
+  // (행은 고른 값을 듣는 쪽이 있을 때만 의존한다 — 빈 `data ?? []` 는 그릴 때마다 새 배열이다.)
+  const pickedRows = onSelectedValuesChange ? rows : undefined;
   const reports = React.useMemo(
     () =>
-      onActiveChange || onVisibleRangeChange
-        ? { onActiveChange, onVisibleRangeChange }
+      reporting
+        ? {
+            onActiveChange,
+            onVisibleRangeChange,
+            // (고른 값은 고른 key 와 전체 행에서 낸다.)
+            ...(onSelectedValuesChange
+              ? { onSelectedValuesChange, selected, rows: pickedRows }
+              : {}),
+          }
         : undefined,
-    [onActiveChange, onVisibleRangeChange],
+    [
+      reporting,
+      onActiveChange,
+      onVisibleRangeChange,
+      onSelectedValuesChange,
+      selected,
+      pickedRows,
+    ],
   );
   const hiddenKey = JSON.stringify(hiddenNow ?? null);
   const hiddenItems = React.useMemo(

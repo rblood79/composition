@@ -72,6 +72,25 @@ export const chartRange = {
 } as const satisfies InteractionConcept;
 
 /**
+ * ADR-352 G7 — the dimension values of the rows behind a Chart's chosen marks, for a list's condition. A selection key
+ * names a mark (`["2026-03-10"]`, a row key), not a field value, so a list cannot compare it. Observed only.
+ */
+export const chartSelectedValues = {
+  id: "chartSelectedValues",
+  racDoc: "ADR-352 G7 — 고른 값",
+  racType: "composition Chart extension",
+  // (No When: the selection's own event says when — `onSelectionChange`.)
+  events: [],
+  state: {
+    prop: "selectedValues",
+    callback: "onSelectedValuesChange",
+    valueType: "strings",
+  },
+  conditions: [],
+  capabilities: {},
+} as const satisfies InteractionConcept;
+
+/**
  * ADR-327 Phase 4 (Decision 7) — a Chart's highlight (`highlight` — an item name or a mode: `max` · `min` ·
  * `first` · `last` · `none`). A state with no event: a rule sets it, nothing reports it.
  */

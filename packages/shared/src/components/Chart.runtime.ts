@@ -135,6 +135,8 @@ export interface ChartProps {
   /** ADR-352 Phase 3 — 가리킨 값 · 보이는 구간이 바뀔 때 (이름 붙인 상태 · 규칙). composition 확장. */
   onActiveChange?: (value: Readonly<Record<string, unknown>>) => void;
   onVisibleRangeChange?: (value: Readonly<Record<string, unknown>>) => void;
+  /** ADR-352 G7 — 고른 표식의 차원 값이 바뀔 때 (이름 붙인 상태 · 목록의 조건). composition 확장. */
+  onSelectedValuesChange?: (values: readonly unknown[]) => void;
   /** ADR-327 Phase 4 — 범례 항목을 눌러 숨기기 · 보이기 (React Spectrum Charts `Legend` `isToggleable`). */
   legendToggle?: boolean;
   // ── ADR-306 — family 종류의 역할 · 옵션 (`CHART_FAMILY_PROP_KEYS` 와 같은 목록 — 컴포넌트는 그

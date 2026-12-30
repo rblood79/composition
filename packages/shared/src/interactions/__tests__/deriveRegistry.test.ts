@@ -397,7 +397,12 @@ describe("ADR-280 G1 — IMPLICIT_STATE_SOURCES is derived from the same concept
       await import("../../state/implicitState");
     // (ADR-352 Phase 3 — two of a Chart's states are observed only: they say their value as the Chart is drawn, so a rule
     //  on them would run on load — no When is offered.)
-    const observedOnly = ["Chart.activeValue", "Chart.visibleRange"];
+    // (G7 — its chosen values are observed too: the When of a selection is `onSelectionChange`.)
+    const observedOnly = [
+      "Chart.activeValue",
+      "Chart.visibleRange",
+      "Chart.selectedValues",
+    ];
     for (const [type, sources] of Object.entries(IMPLICIT_STATE_SOURCES))
       for (const source of sources) {
         if (observedOnly.includes(`${type}.${source.prop}`)) {

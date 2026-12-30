@@ -76,6 +76,7 @@ import {
   chartActive,
   chartHighlight,
   chartRange,
+  chartSelectedValues,
   chartSeriesVisibility,
 } from "./concepts/chart";
 import {
@@ -352,6 +353,7 @@ export const COMPONENT_INTERACTION_SPECS = {
       // (ADR-352 Phase 3 — what the viewer points at · the range shown, for a Text · a KPI.)
       { concept: chartActive },
       { concept: chartRange },
+      { concept: chartSelectedValues },
     ],
   },
   Table: {
@@ -640,6 +642,9 @@ interface ChartLegendStateProps {
   onActiveChange?: (value: Readonly<Record<string, unknown>>) => void;
   visibleRange?: Readonly<Record<string, unknown>>;
   onVisibleRangeChange?: (value: Readonly<Record<string, unknown>>) => void;
+  /** ADR-352 G7 — the chosen marks' field values (observed). */
+  selectedValues?: readonly unknown[];
+  onSelectedValuesChange?: (values: readonly unknown[]) => void;
 }
 
 type Specs = typeof COMPONENT_INTERACTION_SPECS;

@@ -321,6 +321,8 @@ function isSelectionVariable(
   entry: StateVariableEntry,
   interactions: readonly InteractionEntry[],
 ): boolean {
+  // (ADR-352 G7 — a Chart's chosen values are field values the Chart says as a plain array.)
+  if (entry.source?.prop === "selectedValues") return false;
   if (entry.valueType === "string[]") return true;
   if (entry.valueType !== "array") return false;
   if (entry.source || !Array.isArray(entry.defaultValue)) return true;
@@ -2437,6 +2439,9 @@ class Generator {
         ? [`${v} === 'all'`, `${v}.size === 0`]
         : [`${v} === 'all'`, `${v}.has(${literal(skip)})`];
     if (skip !== "empty") return [`${v} === ${literal(skip)}`];
+    // (A plain array — a Chart's chosen values — is empty by its length.)
+    if (Array.isArray(value.variable.entry.defaultValue))
+      return [`${v}.length === 0`];
     const text = ["contains", "startsWith", "endsWith"].includes(condition.op);
     if (text) return [];
     if (value.variable.entry.valueType === "boolean") return [];
