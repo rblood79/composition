@@ -137,33 +137,33 @@
 
 **Context 의 사실 스물하나**
 
-| 사실       | 근거                                                                                                                                                                            | 지금              |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| 1          | 배포와 같은 빌드에서 게시 버튼을 눌렀다 — 새 탭이 `…/publish/?project=blob:…` 을 연다 (`adr356-publish-button-live.mjs`)                                                        | 그대로            |
-| 2          | 같은 실행 — 게시 탭이 받은 파일 129 건 가운데 128 건이 `publish/` 밖 (`/composition/assets/`) 이다                                                                              | Phase 2 가 고친다 |
-| 3          | 변경 전 빌드의 진입 문서와 정의 자료의 주소가 `/composition/…` 이다. 기본 프로젝트 주소는 `projectRequestScript.static.test.ts` 가 고정한다                                     | Phase 2           |
-| 4          | 같은 프로젝트를 zip 으로 내보냈다 — part 는 `document` · `fonts` 둘이다. 게시한 파일에는 `icons` 가 있다                                                                        | Phase 4           |
-| 5 ~ 7 · 17 | Phase 1 이 고쳤다 (§5 의 실측)                                                                                                                                                  | 없어졌다          |
-| 8          | `{{env.API}}` 를 path 에 적으면 「풀 수 없습니다」 로 멈추고, 주소에 적으면 글자 그대로 (`%7B%7Benv.API%7D%7D`) 요청 주소가 된다                                                | Phase 3           |
-| 9          | `splitApiUrl("/api/x")` 가 `https://api.example.com` 을 준다                                                                                                                    | Phase 3           |
-| 10         | 시험 API 의 쿠키를 심고 게시 화면을 다른 origin 에서 열었다 — 게시 화면의 요청에는 쿠키가 없고, 같은 화면에서 `credentials: "include"` 로 보낸 대조 요청에는 있다 (두 브라우저) | Phase 3           |
-| 11         | 시험 API 가 받은 header 가 `Authorization: Bearer {{secret.STAFF}}` 다 — Preview 와 게시 화면 모두, 다음 페이지를 준 두 번째 서버도 같다                                        | Phase 3           |
-| 12         | Phase 1 뒤의 검사는 HTML · CSS 도 본다. 남은 host 글자 여덟은 요청을 만들지 않는다 (목록 E)                                                                                     | 없어졌다          |
-| 13         | cURL 의 `Authorization` · `X-Auth-Token` · `-u` · `api_key` · `token` 이 초안에 글자로 남는다. 게시한 파일의 endpoint 에도 header 가 그대로 있다                                | Phase 3           |
-| 14         | 표본 문서를 모두 `?project=` 로 열었다 — 첫 요청이 그 주소다                                                                                                                    | Phase 2 (묶음만)  |
-| 15         | `/` 와 `/records` 는 `http://records/` 가 된다. 시험 API 가 준 두 번째 서버의 절대 주소를 Preview 와 게시 화면이 그대로 따라갔다                                                | Phase 3           |
-| 16         | 코드 판독 (`FileUploadActive.runtime.ts:107` · `queue.ts:144`) — 고정값 `true` 다. 쿠키가 실제로 가는지는 G3 이 시험 서버로 본다                                                | Phase 3           |
-| 18         | Phase 1 이 등록부를 주소로 가린다 (§5)                                                                                                                                          | 게시에서 없어졌다 |
-| 19         | `localhost` 가 아닌 HTTP 주소 (LAN) 에서 표본 다섯이 두 브라우저 모두 열리지 않는다 — 「Cannot read properties of undefined (reading 'digest')」                                | Phase 2           |
-| 20         | 세 목록을 옮겨 대조했다 (목록 C)                                                                                                                                                | Phase 3           |
-| 21         | 아래 업로드 실측                                                                                                                                                                | Phase 3           |
+| 사실       | 근거                                                                                                                                                                                                                                                                                 | 지금              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| 1          | 배포와 같은 빌드에서 게시 버튼을 눌렀다 — 새 탭이 `…/publish/?project=blob:…` 을 연다 (`adr356-publish-button-live.mjs`)                                                                                                                                                             | 그대로            |
+| 2          | 같은 실행 — 게시 탭이 받은 파일 129 건 가운데 128 건이 `publish/` 밖 (`/composition/assets/`) 이다                                                                                                                                                                                   | Phase 2 가 고친다 |
+| 3          | 변경 전 빌드의 진입 문서와 정의 자료의 주소가 `/composition/…` 이다. 기본 프로젝트 주소는 `projectRequestScript.static.test.ts` 가 고정한다                                                                                                                                          | Phase 2           |
+| 4          | 같은 프로젝트를 zip 으로 내보냈다 — part 는 `document` · `fonts` 둘이다. 게시한 파일에는 `icons` 가 있다                                                                                                                                                                             | Phase 4           |
+| 5 ~ 7 · 17 | Phase 1 이 고쳤다 (§5 의 실측)                                                                                                                                                                                                                                                       | 없어졌다          |
+| 8          | `{{env.API}}` 를 path 에 적으면 「풀 수 없습니다」 로 멈추고, 주소에 적으면 글자 그대로 (`%7B%7Benv.API%7D%7D`) 요청 주소가 된다                                                                                                                                                     | Phase 3           |
+| 9          | `splitApiUrl("/api/x")` 가 `https://api.example.com` 을 준다                                                                                                                                                                                                                         | Phase 3           |
+| 10         | 시험 API 의 쿠키를 심고 게시 화면을 다른 origin 에서 열었다 — 게시 화면의 요청에는 쿠키가 없고, 같은 화면에서 `credentials: "include"` 로 보낸 대조 요청에는 있다 (두 브라우저)                                                                                                      | Phase 3           |
+| 11         | 시험 API 가 받은 header 가 `Authorization: Bearer {{secret.STAFF}}` 다 — Preview 와 게시 화면 모두, 다음 페이지를 준 두 번째 서버도 같다                                                                                                                                             | Phase 3           |
+| 12         | Phase 1 뒤의 검사는 HTML · CSS 도 본다. 남은 host 글자 여덟은 요청을 만들지 않는다 (목록 E)                                                                                                                                                                                          | 없어졌다          |
+| 13         | cURL 의 `Authorization` · `X-Auth-Token` · `-u` · `api_key` · `token` 이 초안에 글자로 남는다. 게시한 파일의 endpoint 에도 header 가 그대로 있다                                                                                                                                     | Phase 3           |
+| 14         | 표본 문서를 모두 `?project=` 로 열었다 — 첫 요청이 그 주소다                                                                                                                                                                                                                         | Phase 2 (묶음만)  |
+| 15         | `/` 와 `/records` 는 `http://records/` 가 된다. 시험 API 가 준 두 번째 서버의 절대 주소를 Preview 와 게시 화면이 그대로 따라갔다                                                                                                                                                     | Phase 3           |
+| 16         | 다른 origin 의 시험 서버에 올렸다 — 제품이 고정한 값 (`FileUploadActive.runtime.ts:107` 의 `true`) 이면 만들기와 조각 모두 쿠키가 가고, 대조로 `false` 를 주면 가지 않는다 (두 브라우저). 투영 캐시의 키 (`endpointOf`) 와 응답 지문 (`computeSourceRev`) 의 입력에 쿠키 동반이 없다 | Phase 3           |
+| 18         | Phase 1 이 등록부를 주소로 가린다 (§5)                                                                                                                                                                                                                                               | 게시에서 없어졌다 |
+| 19         | `localhost` 가 아닌 HTTP 주소 (LAN) 에서 표본 다섯이 두 브라우저 모두 열리지 않는다 — 「Cannot read properties of undefined (reading 'digest')」                                                                                                                                     | Phase 2           |
+| 20         | 세 목록을 옮겨 대조했다 (목록 C)                                                                                                                                                                                                                                                     | Phase 3           |
+| 21         | 아래 업로드 실측                                                                                                                                                                                                                                                                     | Phase 3           |
 
 **조사로 고친 사실**
 
 - A7: 업로드 경로도 `Bearer {{secret.NAME}}` 은 거절하지 않는다. 값이 `{{secret.` 로 **시작할 때만** 참조로 본다 (`isVaultPlaceholder`). Phase 3 의 판정은 접두어를 떼고 본다 (§6.4 「글자 값만 본다」 그대로).
 - query 와 path 의 비밀 값 참조는 게시 화면에서 글자로 나가지 않고 「풀 수 없습니다」 오류로 요청이 만들어지지 않는다. header 와 본문은 글자 그대로 나간다.
 - 주소 칸에 붙여 넣은 URL 의 query 는 `path` 에 남는다. 점검이 `path` 의 query 도 봐야 한다.
-- R11: 저장소의 키에는 프로젝트 id 가 들어간다 (표 상태 · 크기 조절 · 변수 셋 모두). 서로 다른 프로젝트의 묶음은 겹치지 않는다. **같은 프로젝트**를 한 서버의 두 경로 (예: 검증과 운영) 에 올리면 표의 열 설정과 저장된 변수를 나눠 쓴다. 키에 묶음의 경로를 넣는 일은 Phase 4 로 둔다. 전체 자료 표시 (`composition:definitions:whole`) 는 탭 단위이고 겹쳐도 자료를 더 받을 뿐이다.
+- R11: 저장소의 키에는 프로젝트 id 가 들어간다 (표 상태 · 크기 조절 · 변수 셋 모두). 서로 다른 프로젝트의 묶음은 겹치지 않는다. **같은 프로젝트**를 한 서버의 두 경로 (예: 검증과 운영) 에 올리면 표의 열 설정과 저장된 변수를 나눠 쓴다. 키에 묶음의 경로를 넣는 일은 Phase 4 로 둔다. 업로드의 재개 기록 (`cu:<지문>`) 에는 프로젝트 id 가 없다 — 지문은 파일과 업로드 주소로 만들므로, 같은 파일을 같은 주소로 올릴 때만 두 묶음이 나눠 쓴다. 전체 자료 표시 (`composition:definitions:whole`) 는 탭 단위이고 겹쳐도 자료를 더 받을 뿐이다.
 - `apps/publish/index.html` 과 그 `vite.config.ts` 는 따로 띄우는 개발 서버 (3001) 의 것이고 배포되지 않는다. 묶음의 진입 문서는 `apps/builder/publish/index.html` 하나다. 두 문서의 inline script 는 시험이 같게 지킨다.
 
 **업로드의 전송** (R18 · R24 — 업로드 엔진의 시험 서버, `fetch` 드라이버에 `redirect: "manual"` 을 준 것)
@@ -197,7 +197,7 @@
 
 **규모**: endpoint 주소를 읽고 쓰는 파일은 약 45 개다 (목록 A). §11 의 추정 (변경 소스 52) 안이다.
 
-**G0 판정: 통과** (2026-12-31). 조건마다의 근거 — 사실 스물하나 · 요청 목록 · 상대 경로 (위), 라이선스 표 (§5 와 목록 F), 필드 · 브라우저 기능 · host 의 전수 (목록 B · D · E), G5 의 조건 · 인증 이름 · 업로드 실측 (위). 사실 16 은 실행이 아니라 코드 판독이다.
+**G0 판정: 통과** (2026-12-31). 조건마다의 근거 — 사실 스물하나 · 요청 목록 · 상대 경로 (위), 라이선스 표 (§5 와 목록 F), 필드 · 브라우저 기능 · host 의 전수 (목록 B · D · E), G5 의 조건 · 인증 이름 · 업로드 실측 (위).
 
 ## 3. 묶음의 구조
 
@@ -263,7 +263,7 @@
 | 런타임 목록이 산출물과 같다                        | 파일 627 개 — 누락 0 · 남는 것 0, 크기와 `shasum` 의 해시가 모두 같다. 상주 시험도 본다 (`publishFirstLoad.build.test.ts`)                                                     |
 | 두 경로에서 모든 type 의 문서가 열리고 404 가 0    | `/` 와 `/a/b/` × 표본 다섯 × Chromium · WebKit — 모두 열림, 404 0, 외부 요청 0                                                                                                 |
 | 게시 버튼                                          | 빌드한 Builder 에서 눌렀다. 게시 탭의 요청 129 건이 모두 `/composition/publish/` 아래의 파일이다 (전에는 128 건이 그 밖이었다)                                                 |
-| `pnpm test:publish-scope` 와 배포의 진입 파일 검사 | 깨끗한 빌드 뒤 둘 다 통과했다. 폴더에 남은 파일 하나를 넣으면 진입 파일 검사가 실패한다                                                                                        |
+| `pnpm test:publish-scope` 와 배포의 진입 파일 검사 | 깨끗한 빌드 뒤 둘 다 통과했다. pre-push hook 도 push 없이 돌려 이 게이트가 켜지고 통과하는 것을 봤다. 폴더에 남은 파일 하나를 넣으면 진입 파일 검사가 실패한다                 |
 | 묶음은 외부 주소의 `?project=` 를 따르지 않는다    | 외부 host · 같은 서버의 다른 파일 · blob 셋 × 두 브라우저 — 첫 요청부터 그 주소로 간 요청 0, 화면은 묶음의 프로젝트. 프로젝트가 없으면 사유 화면이고 파일 고르기 · 놓기가 없다 |
 | `localhost` 가 아닌 HTTP 주소                      | LAN 주소에서 표본 다섯과 묶음이 두 브라우저 모두 열린다. Gantt 에서 새 작업이 만들어진다 (`crypto.randomUUID` 가 없는 화면)                                                    |
 
