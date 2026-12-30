@@ -20,7 +20,7 @@
 
 #### [356](356-static-delivery-bundle-export.md) — 게시 화면을 서버 없는 정적 묶음으로 납품
 
-- **상태** Proposed. 2026-12-30 에 작성했고 사용자 결정 여섯을 같은 날 확정했다. 설계 리뷰 Round 1 (codex — CRITICAL 1 · HIGH 9 · MEDIUM 1) 과 수리 검증 Round 2 (CRITICAL 1 · HIGH 3) 의 지적을 반영했다. Round 2 수리의 확인과 구현 전이다.
+- **상태** Proposed. 2026-12-30 에 작성했고 사용자 결정 여섯을 같은 날 확정했다. 설계 리뷰 Round 1 (codex — CRITICAL 1 · HIGH 9 · MEDIUM 1) 과 수리 검증 Round 2 (CRITICAL 1 · HIGH 3) 의 지적을 반영했고, 수리 확인에서 모두 닫혔다 (fixed 15 · pending 0 · LOW 보류 1). 설계 리뷰는 끝났고 구현 전이다.
 - **범위** 게시 런타임을 자기 폴더와 상대 경로로 닫고, Builder 가 런타임 · 프로젝트 · 환경 설정 파일을 한 묶음으로 내보낸다. 제품이 내는 외부 요청 (서체) 을 없애고 API 주소를 환경마다 바꾼다. 묶음은 묶음 안의 프로젝트만 열고 요청은 설정한 API 서버 안으로만 나간다. [상세 설계](design/356-static-delivery-bundle-export-breakdown.md)
 
 #### [355](355-sample-data-business-models.md) — 샘플 데이터를 하나의 업무 세계로
@@ -62,14 +62,14 @@
 
 진행 중인 ADR-352는 실행 기록에서 이어간다. 아직 시작하지 않은 안의 순서는 기존 우선순위를 유지한다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 355와 356이다.
 
-| 순위 | ADR                                                     | 착수 전에 확인할 사항                                   |
-| ---- | ------------------------------------------------------- | ------------------------------------------------------- |
-| 1    | [311](311-catalog-anatomy-svg-asset-previews.md)        | 설계 리뷰, 자산 목록과 기준선                           |
-| 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정            |
-| 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포  |
-| 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                 |
-| 5    | [355](355-sample-data-business-models.md)               | 설계 리뷰, 남은 사용자 결정 다섯 (크기, 산업 순서 등)   |
-| 6    | [356](356-static-delivery-bundle-export.md)             | Round 2 수리의 확인, Phase 0 의 실측과 서체 라이선스 표 |
+| 순위 | ADR                                                     | 착수 전에 확인할 사항                                  |
+| ---- | ------------------------------------------------------- | ------------------------------------------------------ |
+| 1    | [311](311-catalog-anatomy-svg-asset-previews.md)        | 설계 리뷰, 자산 목록과 기준선                          |
+| 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정           |
+| 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포 |
+| 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                |
+| 5    | [355](355-sample-data-business-models.md)               | 설계 리뷰, 남은 사용자 결정 다섯 (크기, 산업 순서 등)  |
+| 6    | [356](356-static-delivery-bundle-export.md)             | 사용자의 착수 요청, Phase 0 의 실측과 서체 라이선스 표 |
 
 ### 부분 완료와 보류
 
