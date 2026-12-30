@@ -1,0 +1,1 @@
+import{Um as e}from"./publish-1phDQso3.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

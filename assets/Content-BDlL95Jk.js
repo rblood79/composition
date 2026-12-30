@@ -1,0 +1,1 @@
+import{Zr as e}from"./aria-runtime-DikCHe5h.js";import{t}from"./jsx-runtime-BB9-612F.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,className:`react-aria-Text`})}export{r as t};

@@ -1,0 +1,1 @@
+import{o as e}from"./rolldown-runtime-BCiCTKAo.js";import{Ia as t}from"./aria-runtime-DikCHe5h.js";import{a as n}from"./delegatedDom.components-BodrDaFa.js";import{h as r}from"./delegatedDom.base-CQr3oJRH.js";var i=e(t(),1),a=(e,t)=>{let{key:a,...o}=r(e);return(0,i.createElement)(n,{key:a,markerProps:{...o,style:{display:`contents`}},element:t})};export{a as t};

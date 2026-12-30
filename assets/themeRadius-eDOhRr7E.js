@@ -1,1 +1,0 @@
-import{Um as e}from"./publish-COx417Df.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
