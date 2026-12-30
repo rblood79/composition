@@ -765,6 +765,10 @@ export function FamilySceneHost({
   // 칠 위 글자 (칸 안 이름표) — 렌더 뒤 실제 칠 · 바탕 색으로 검정 · 흰색 (`useChartInks`).
   const inkSpots = useMemo(() => chartInkSpots(scene), [scene]);
   const { inks, attach: attachInkRoot } = useChartInks(inkSpots);
+  const inkOf = useCallback<ChartInkOf>(
+    (n, alpha) => inks.get(chartInkKey(n, alpha)),
+    [inks],
+  );
   const shownFor = useRef<string | null>(null);
   const stopCount = useRef<(() => void) | null>(null);
   /** 걸린 진입 animation — 그림 층 fade + 자라는 막대 (`data-chart-grow`). */
@@ -866,7 +870,7 @@ export function FamilySceneHost({
             attach={attachMarks}
             chartType={props.chartType}
             scene={scene}
-            inkOf={(n, alpha) => inks.get(chartInkKey(n, alpha))}
+            inkOf={inkOf}
             active={target?.id ?? null}
             guide={target?.guideBar ?? null}
             grouped={grouped}
@@ -1029,7 +1033,7 @@ export function FamilySceneHost({
           brush.handlers.onPointerDown?.(event);
         }}
         onPointerUp={(event) => {
-          pointing.handlers.onPointerUp?.(event);
+          pointing.handlers.onPointerUp(event);
           brush.handlers.onPointerUp?.(event);
         }}
         onPointerCancel={brush.handlers.onPointerCancel}
@@ -1045,8 +1049,8 @@ export function FamilySceneHost({
             });
           }
         }}
-        onPointerLeave={() => {
-          pointing.handlers.onPointerLeave();
+        onPointerLeave={(event) => {
+          pointing.handlers.onPointerLeave(event);
           source?.visit?.track?.(null);
         }}
         onBlur={pointing.handlers.onBlur}
@@ -1119,9 +1123,7 @@ export function FamilySceneHost({
             {interaction.map((mark, i) => renderMark(mark, `interaction-${i}`))}
             {emphasized
               ? target?.lift?.map((mark, i) =>
-                  renderMark(mark, `lift-${i}`, (n, alpha) =>
-                    inks.get(chartInkKey(n, alpha)),
-                  ),
+                  renderMark(mark, `lift-${i}`, inkOf),
                 )
               : null}
             {guide && guide.kind !== "dashed" ? (

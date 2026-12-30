@@ -7,6 +7,7 @@ import { useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { chartWantsTargets, type ChartTarget } from "@composition/rendering";
 import type { ChartSelectionState } from "../chartSelection";
+import { useTouchPoint } from "../useTouchPoint";
 import type { LargePointing, LargePointingInput } from "./chartSource";
 
 interface Held {
@@ -141,6 +142,64 @@ export function useLargePointing({
   const part = held?.part ?? 0;
   const spoken = keyed && item >= 0 && target && pinnedItem < 0;
   const optionId = `${baseId}-option-${held?.raw}-${part}`;
+  /** 그림 위의 포인터 자리를 가리킨다. */
+  const point = (event: PointerEvent<HTMLElement>) => {
+    const from = down.current;
+    if (
+      from &&
+      Math.hypot(event.clientX - from.x, event.clientY - from.y) >= PRESS_SLOP
+    )
+      down.current = null;
+    const before = moved.current;
+    moved.current = { x: event.clientX, y: event.clientY };
+    if (
+      (held?.by === "keys" || dismissed.current) &&
+      before?.x === event.clientX &&
+      before.y === event.clientY
+    )
+      return;
+    dismissed.current = false;
+    const { x, y } = pointerOf(event);
+    const own = field?.near(x, y) ?? -1;
+    if (own < 0) release("pointer");
+    else
+      hold(
+        own,
+        keyed ? Math.max(0, partAt(field!.target(own), x, y, false)) : 0,
+        "pointer",
+      );
+  };
+  const touch = useTouchPoint(
+    held !== null,
+    () => release("pointer"),
+    () => setHeld(null),
+  );
+  /** 누르기 (선택 · 실행 · 고정). */
+  const lift =
+    keyed || pinnable
+      ? (event: PointerEvent<HTMLElement>) => {
+          const from = down.current;
+          down.current = null;
+          if (
+            !from ||
+            Math.hypot(event.clientX - from.x, event.clientY - from.y) >=
+              PRESS_SLOP
+          )
+            return;
+          const { x, y } = pointerOf(event);
+          const own = field?.near(x, y) ?? -1;
+          if (own < 0) return;
+          const pressed = field!.target(own);
+          if (!keyed) {
+            setPinned({ raw: field!.rawOf(own), plot: true });
+            return;
+          }
+          const on = partAt(pressed, x, y, true);
+          if (on < 0) return;
+          hold(own, on, "pointer");
+          press(pressed, on, "pointer");
+        }
+      : null;
   const pointing: LargePointing["pointing"] = {
     index: at >= 0 ? at : null,
     target,
@@ -186,37 +245,15 @@ export function useLargePointing({
       </div>
     ) : null,
     handlers: {
-      onPointerMove: (event: PointerEvent<HTMLElement>) => {
-        const from = down.current;
-        if (
-          from &&
-          Math.hypot(event.clientX - from.x, event.clientY - from.y) >=
-            PRESS_SLOP
-        )
-          down.current = null;
-        const before = moved.current;
-        moved.current = { x: event.clientX, y: event.clientY };
-        if (
-          (held?.by === "keys" || dismissed.current) &&
-          before?.x === event.clientX &&
-          before.y === event.clientY
-        )
-          return;
-        dismissed.current = false;
-        const { x, y } = pointerOf(event);
-        const own = field?.near(x, y) ?? -1;
-        if (own < 0) release("pointer");
-        else
-          hold(
-            own,
-            keyed ? Math.max(0, partAt(field!.target(own), x, y, false)) : 0,
-            "pointer",
-          );
-      },
-      onPointerLeave: () => {
+      onPointerMove: point,
+      onPointerLeave: (event) => {
         moved.current = null;
         dismissed.current = false;
-        release("pointer");
+        touch.leave(event);
+      },
+      onPointerUp: (event) => {
+        touch.up(event, () => point(event));
+        lift?.(event);
       },
       ...(keyed || pinnable
         ? {
@@ -225,28 +262,6 @@ export function useLargePointing({
                 event.button === 0
                   ? { x: event.clientX, y: event.clientY }
                   : null;
-            },
-            onPointerUp: (event: PointerEvent<HTMLElement>) => {
-              const from = down.current;
-              down.current = null;
-              if (
-                !from ||
-                Math.hypot(event.clientX - from.x, event.clientY - from.y) >=
-                  PRESS_SLOP
-              )
-                return;
-              const { x, y } = pointerOf(event);
-              const own = field?.near(x, y) ?? -1;
-              if (own < 0) return;
-              const pressed = field!.target(own);
-              if (!keyed) {
-                setPinned({ raw: field!.rawOf(own), plot: true });
-                return;
-              }
-              const on = partAt(pressed, x, y, true);
-              if (on < 0) return;
-              hold(own, on, "pointer");
-              press(pressed, on, "pointer");
             },
           }
         : {}),

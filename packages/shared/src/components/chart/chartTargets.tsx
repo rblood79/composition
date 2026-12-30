@@ -26,6 +26,7 @@ import {
 import type { ChartRefind } from "./source/chartSource";
 import { paintVar, seriesVar } from "./svgDecorations";
 import { chartPointerPosition, ChartTooltip } from "./chartInteraction";
+import { useTouchPoint } from "./useTouchPoint";
 
 /** 채운 모양 히트 (`ChartTarget.path`) — path data 마다 `Path2D` 하나, 판정은 2D context 의 `isPointInPath`. */
 const hitPaths = new Map<string, Path2D>();
@@ -541,9 +542,9 @@ export function useChartTargets(
   at: { x: number; y: number } | null;
   handlers: {
     onPointerMove: (event: PointerEvent<HTMLElement>) => void;
-    onPointerLeave: () => void;
+    onPointerLeave: (event: PointerEvent<HTMLElement>) => void;
     onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
-    onPointerUp?: (event: PointerEvent<HTMLElement>) => void;
+    onPointerUp: (event: PointerEvent<HTMLElement>) => void;
     onBlur: () => void;
     onFocus: (event: FocusEvent<HTMLElement>) => void;
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
@@ -747,6 +748,66 @@ export function useChartTargets(
   const spoken = keyed
     ? options.flatMap((o, i) => (i === optionIndex || selectedOf(o) ? [i] : []))
     : [];
+  /** 그림 위의 포인터 자리를 가리킨다. */
+  const point = (event: PointerEvent<HTMLElement>) => {
+    // (되돌아와 놓아도 끌기다.)
+    if (
+      down.current &&
+      Math.hypot(
+        event.clientX - down.current.x,
+        event.clientY - down.current.y,
+      ) >= PRESS_SLOP
+    )
+      down.current = null;
+    const last = moved.current;
+    moved.current = { x: event.clientX, y: event.clientY };
+    if (
+      (held?.by === "keys" || dismissed.current) &&
+      last !== null &&
+      last.x === event.clientX &&
+      last.y === event.clientY
+    )
+      return;
+    dismissed.current = false;
+    const { x, y, at } = optionAt(event);
+    over.current = { x, y };
+    if (followPointer && at >= 0) {
+      // 새 대상 또는 키보드 → 포인터일 때만 갱신한다. 반대로 키보드가 같은 대상을
+      // 고르더라도 null 로 바뀌면 렌더가 일어나 포인터 자리가 남지 않는다.
+      if (!pointer || at !== optionIndex) setPointer({ x, y });
+      const tip = event.currentTarget.querySelector<HTMLElement>(
+        ":scope > .react-aria-Chart-tooltip",
+      );
+      if (tip) tip.style.transform = chartTooltipTransform(x, y);
+    }
+    if (at >= 0) hold(at, "pointer");
+    else release("pointer");
+  };
+  const touch = useTouchPoint(
+    held !== null,
+    () => release("pointer"),
+    () => setHeld(null),
+  );
+  /** 누르기 (선택 · 실행 · 고정). */
+  const lift =
+    keyed || pinnable
+      ? (event: PointerEvent<HTMLElement>) => {
+          const from = down.current;
+          down.current = null;
+          if (
+            !from ||
+            Math.hypot(event.clientX - from.x, event.clientY - from.y) >=
+              PRESS_SLOP ||
+            pressBlocked?.()
+          )
+            return;
+          const { at } = optionAt(event, keyed);
+          if (at < 0) return;
+          hold(at, "pointer");
+          if (keyed) press(at, "pointer");
+          else pinAt(options[at]!.target, true);
+        }
+      : null;
   return {
     index: shown,
     target: shown !== null ? targets[shown]! : null,
@@ -799,44 +860,15 @@ export function useChartTargets(
       </div>
     ) : null,
     handlers: {
-      onPointerMove: (event) => {
-        // (되돌아와 놓아도 끌기다.)
-        if (
-          down.current &&
-          Math.hypot(
-            event.clientX - down.current.x,
-            event.clientY - down.current.y,
-          ) >= PRESS_SLOP
-        )
-          down.current = null;
-        const last = moved.current;
-        moved.current = { x: event.clientX, y: event.clientY };
-        if (
-          (held?.by === "keys" || dismissed.current) &&
-          last !== null &&
-          last.x === event.clientX &&
-          last.y === event.clientY
-        )
-          return;
-        dismissed.current = false;
-        const { x, y, at } = optionAt(event);
-        over.current = { x, y };
-        if (followPointer && at >= 0) {
-          // 새 대상 또는 키보드 → 포인터일 때만 갱신한다. 반대로 키보드가 같은 대상을
-          // 고르더라도 null 로 바뀌면 렌더가 일어나 포인터 자리가 남지 않는다.
-          if (!pointer || at !== optionIndex) setPointer({ x, y });
-          const tip = event.currentTarget.querySelector<HTMLElement>(
-            ":scope > .react-aria-Chart-tooltip",
-          );
-          if (tip) tip.style.transform = chartTooltipTransform(x, y);
-        }
-        if (at >= 0) hold(at, "pointer");
-        else release("pointer");
-      },
-      onPointerLeave: () => {
+      onPointerMove: point,
+      onPointerLeave: (event) => {
         moved.current = null;
         dismissed.current = false;
-        release("pointer");
+        touch.leave(event);
+      },
+      onPointerUp: (event) => {
+        touch.up(event, () => point(event));
+        lift?.(event);
       },
       ...(keyed || pinnable
         ? {
@@ -846,22 +878,6 @@ export function useChartTargets(
                 event.button === 0
                   ? { x: event.clientX, y: event.clientY }
                   : null;
-            },
-            onPointerUp: (event: PointerEvent<HTMLElement>) => {
-              const from = down.current;
-              down.current = null;
-              if (
-                !from ||
-                Math.hypot(event.clientX - from.x, event.clientY - from.y) >=
-                  PRESS_SLOP ||
-                pressBlocked?.()
-              )
-                return;
-              const { at } = optionAt(event, keyed);
-              if (at < 0) return;
-              hold(at, "pointer");
-              if (keyed) press(at, "pointer");
-              else pinAt(options[at]!.target, true);
             },
           }
         : {}),

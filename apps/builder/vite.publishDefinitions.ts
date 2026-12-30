@@ -36,6 +36,11 @@ export const PUBLISH_DEFINITION_SEAMS: Readonly<Record<string, string>> = {
     SHARED,
     "scope/scopedOriginLibrarySource.ts",
   ),
+  // (Not data: whether a root makes the layout engine's input — Publish draws DOM only.)
+  [resolve(SHARED, "runtime/rootLayoutSource.ts")]: resolve(
+    SHARED,
+    "scope/domOnlyRootLayoutSource.ts",
+  ),
 };
 
 export function publishDefinitionSeams(): Plugin {
@@ -45,7 +50,7 @@ export function publishDefinitionSeams(): Plugin {
     async resolveId(source, importer, options) {
       if (
         !importer ||
-        !/(?:defaultRuleTableSource|originLibrarySource|primitiveBindingSource)$/.test(
+        !/(?:defaultRuleTableSource|originLibrarySource|primitiveBindingSource|rootLayoutSource)$/.test(
           source,
         )
       )

@@ -247,6 +247,9 @@ import {
   PersistentLayoutTree,
   type PersistentBatchNode,
 } from "./persistentLayoutTree";
+import { DomOnlyLayoutTree, type CatalogLayoutTree } from "./domOnlyLayoutTree";
+import { NullLayoutEngine } from "./nullLayoutEngine";
+import { ROOT_LAYS_OUT } from "./rootLayoutSource";
 import type { LayoutEngineAPI } from "./layoutEngine";
 import type { LayoutResult, StickyConstraints } from "./engineTypes";
 import { parseGridTemplate } from "./gridStyleAdapter";
@@ -2035,7 +2038,7 @@ function disclosureEngineBorders(
 
 function styleOf(
   node: CatalogConsumerNode,
-  measure: CatalogTextMeasure | undefined,
+  textMeasure: CatalogTextMeasure | undefined,
   typeName: string,
   wrappedHeight?: number,
   segmentText?: CatalogDateSegments,
@@ -2046,6 +2049,8 @@ function styleOf(
   authoredVisual?: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   if (!catalogParticipatesInLayout(node)) return { display: "none" };
+  // (A root the browser lays out measures no text.)
+  const measure = ROOT_LAYS_OUT ? textMeasure : undefined;
   const box = catalogBoxModel(node, authoredVisual);
   if (
     typeName === "Avatar" &&
@@ -2860,12 +2865,15 @@ const ITEM_ROW_STYLE_KEYS: readonly string[] = [
     `margin${side}`,
   ]),
 ];
+const NO_PARTS: readonly CatalogComposedPart[] = [];
 export class CatalogCompositionRoot {
   private readonly stepConsumer: CatalogRootOptions["consumeStep"];
   /** A record's author-written visual (not its library default) — `catalogFixedMainShrink`. */
   private readonly authoredVisualOf = (node: CatalogConsumerNode) =>
     catalogAuthoredVisual(this, node);
-  private readonly layout: PersistentLayoutTree;
+  private readonly layout: CatalogLayoutTree;
+  /** The engine's tree of a root laid out here (`layout`) — a theme replacement hands it on. */
+  private readonly engineLayout?: PersistentLayoutTree;
   private geometryCandidate: CatalogCompositionRoot | undefined;
   /** Active breakpoint (desktop-first cascade); a switch builds a new root (cold path). */
   readonly breakpoint: BreakpointName;
@@ -3089,6 +3097,12 @@ export class CatalogCompositionRoot {
   private readonly stagedLoad: CatalogRootOptions["stagedLoad"];
   private readonly imageSize: CatalogRootOptions["imageSize"];
   private imageSizesPending = false;
+  /**
+   * The browser lays this root out (the Preview's · Publish's — `NullLayoutEngine`): no engine tree, measured
+   * words, composed parts or settled overlays are made. Publish knows it at build time (`ROOT_LAYS_OUT`),
+   * so that code leaves its bundle. A record's style (`recordStyle`) stays: a virtual list reads it.
+   */
+  private readonly drawsDomOnly: boolean;
   /** ADR-307: the page roots that still miss records (absent = filled). */
   private readonly fillStates = new Map<NodeId, FillState>();
   /** ADR-307: page roots whose last fill task failed, with the document revision it failed at. */
@@ -3109,6 +3123,8 @@ export class CatalogCompositionRoot {
     private readonly locale?: string,
     options: CatalogRootOptions = {},
   ) {
+    // (That engine itself — one built on it reads the batches.)
+    this.drawsDomOnly = engine.constructor === NullLayoutEngine;
     this.stepConsumer = options.consumeStep;
     this.imageSize = options.imageSize;
     this.breakpoint = options.breakpoint ?? "desktop";
@@ -3251,10 +3267,12 @@ export class CatalogCompositionRoot {
       viewed?.kind === "definition" && viewed.usage === "layout";
     this.stagedLoad = options.stagedLoad;
     this.devicePixelRatio = options.devicePixelRatio;
-    this.layout = new PersistentLayoutTree(engine, {
-      definiteZeroHeight: true,
-      devicePixelRatio: this.devicePixelRatio,
-    });
+    if (ROOT_LAYS_OUT && !this.drawsDomOnly)
+      this.engineLayout = new PersistentLayoutTree(engine, {
+        definiteZeroHeight: true,
+        devicePixelRatio: this.devicePixelRatio,
+      });
+    this.layout = this.engineLayout ?? new DomOnlyLayoutTree();
     this.geometryCandidate = options.reuseGeometryFrom;
     // `vw` · `vh` are of the breakpoint's page — the viewport the Preview iframe shows (Blink
     // `CSSToLengthConversionData::ViewportSize`). Unset, the engine used 1920×1080 on every
@@ -3274,7 +3292,7 @@ export class CatalogCompositionRoot {
   }
 
   /** An external row/measure callback reading the old root aborts speculative construction. */
-  guardGeometryReads(): ReturnType<PersistentLayoutTree["guardGeometryReads"]> {
+  guardGeometryReads(): ReturnType<CatalogLayoutTree["guardGeometryReads"]> {
     return this.layout.guardGeometryReads();
   }
 
@@ -6820,6 +6838,7 @@ export class CatalogCompositionRoot {
     /** The record's whole style when the caller holds it (`recordStyle` — a page body's split). */
     whole?: Record<string, unknown>,
   ): readonly CatalogComposedPart[] {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return NO_PARTS;
     const parts = [...catalogComposedParts(record, get, this.typeOf)];
     // A page body's content — the box that grows with its children (`pageBodySplit`).
     const body = this.pageBody(record);
@@ -7531,7 +7550,7 @@ export class CatalogCompositionRoot {
     record: CatalogConsumerNode,
     get: (id: string) => CatalogConsumerNode | undefined,
   ): { width: number; minWidth?: number } | undefined {
-    if (!this.textMeasure) return undefined;
+    if (!ROOT_LAYS_OUT || !this.textMeasure) return undefined;
     const type = this.typeOf(record);
     const leaf = textLeaf(
       type === "Input" ? withDerivedText(record) : record,
@@ -7560,7 +7579,7 @@ export class CatalogCompositionRoot {
       }
     | undefined {
     const record = this.records.get(id);
-    if (!record || !this.textMeasure) return undefined;
+    if (!ROOT_LAYS_OUT || !record || !this.textMeasure) return undefined;
     const segmentText = this.segmentText(record);
     if (!segmentText || !(Number(record.visual.fontSize) > 0)) return undefined;
     const { runs } = segmentRuns(record, segmentText, this.textMeasure);
@@ -7637,6 +7656,7 @@ export class CatalogCompositionRoot {
         oneLine: boolean;
       }
     | undefined {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return undefined;
     const record = this.records.get(id);
     if (!record || !wordsAreFlexItem(record)) return undefined;
     const leaf = this.rewrapLeaf(record);
@@ -7701,7 +7721,13 @@ export class CatalogCompositionRoot {
   }
   textKeptOnOneLine(id: string): boolean {
     const record = this.records.get(id);
-    if (!this.textMeasure || !record || this.wrapHeights.has(id)) return false;
+    if (
+      !ROOT_LAYS_OUT ||
+      !this.textMeasure ||
+      !record ||
+      this.wrapHeights.has(id)
+    )
+      return false;
     if (heightOnlyTextTypes.has(this.typeOf(record))) return false;
     return (
       textLeaf(
@@ -7999,6 +8025,7 @@ export class CatalogCompositionRoot {
   }
   /** 열린 portal을 viewport와 trigger의 최종 엔진 좌표에 배치한다. */
   private settleOverlays(): string[] {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return [];
     const get = (id: string) => this.records.get(id);
     const changed = new Set<string>();
     const ids = new Set<string>();
@@ -8203,6 +8230,7 @@ export class CatalogCompositionRoot {
    * collapse or button changed (the lists and their tags — their Canvas paint changes).
    */
   private settleTagRows(roots?: readonly NodeId[]): string[] {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return [];
     const get = (key: string) => this.records.get(key);
     const lists: Array<[CatalogConsumerNode, number, string]> = [];
     for (const id of this.tagLists.keys()) {
@@ -8351,6 +8379,7 @@ export class CatalogCompositionRoot {
    * again. Returns the records whose collapse changed (the lists and their crumbs).
    */
   private settleBreadcrumbs(roots?: readonly NodeId[]): string[] {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return [];
     const get = (key: string) => this.records.get(key);
     const lists: CatalogConsumerNode[] = [];
     for (const id of this.breadcrumbLists.keys()) {
@@ -8485,6 +8514,7 @@ export class CatalogCompositionRoot {
    * Returns the owners whose area changed (their Canvas paint changes).
    */
   private settleRowRemainders(): string[] {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return [];
     const changed: string[] = [];
     for (const id of this.rowOwners.keys()) {
       const owner = this.records.get(id);
@@ -8642,6 +8672,7 @@ export class CatalogCompositionRoot {
     }
   >();
   private rewrapLeaf(record: CatalogConsumerNode): ReturnType<typeof textLeaf> {
+    if (!ROOT_LAYS_OUT) return undefined;
     const lineHeight = inheritedLineHeight(record, (key) =>
       this.records.get(key),
     );
@@ -8660,6 +8691,7 @@ export class CatalogCompositionRoot {
    * (a text leaf's new height waits for the closing layout, so the rects before it hold).
    */
   private rewrap(candidates: Iterable<string>): void {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return;
     let changed = false;
     type Item = {
       readonly id: string;
@@ -8749,6 +8781,7 @@ export class CatalogCompositionRoot {
     },
     rect: LayoutResult | undefined,
   ): boolean {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return false;
     const { id, record } = item;
     if (item.kind === "image") {
       // The picture's height at the laid-out content width (`styleOf` reads it as the content
@@ -8915,6 +8948,7 @@ export class CatalogCompositionRoot {
     ids: Iterable<string>,
     parentRects?: ReadonlyMap<string, LayoutResult>,
   ): Set<string> {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return new Set();
     const scope = new Set<string>();
     const list = [...ids];
     const named = new Set(list);
@@ -9139,6 +9173,7 @@ export class CatalogCompositionRoot {
     // (A whole build lays every tag · crumb out: the collapse is counted again after it.)
     this.tagRows.clear();
     this.crumbCollapses.clear();
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return;
     const batch: PersistentBatchNode[] = [];
     const childIds = new Map<string, string[]>();
     const indexes = new Map<string, number>();
@@ -9198,9 +9233,9 @@ export class CatalogCompositionRoot {
     const candidate = this.geometryCandidate;
     this.geometryCandidate = undefined;
     const adopted =
-      candidate &&
-      this.layout.tryAdoptCurrentInputs(
-        candidate.layout,
+      candidate?.engineLayout &&
+      this.engineLayout?.tryAdoptCurrentInputs(
+        candidate.engineLayout,
         "catalog:root",
         batch,
         childIds,
@@ -9372,6 +9407,7 @@ export class CatalogCompositionRoot {
    * record is kept). Returns the subscriber errors.
    */
   previewRecord(id: string, patch?: CatalogRecordPreview): unknown[] {
+    if (!ROOT_LAYS_OUT || this.drawsDomOnly) return [];
     const held = this.previews.get(id);
     const current = this.records.get(id);
     const ours = !!held && current === held.shown;

@@ -255,7 +255,7 @@ function stayIds(
 
 /**
  * 표식이 이보다 많은 그림은 하나하나 흐리지 않는다 — 이어진 표식을 한 묶음으로 흐리고, 남는 표식만 그 위에 다시 그린다. 점 2,000 개의
- * 투명도 전환은 가리킬 때마다 프레임을 80 ms 로 늘렸다 (2026-12-29 측정, 묶음은 16.7 ms).
+ * 투명도 전환은 가리킬 때마다 프레임을 80 ms 로 늘렸다. 묶음은 CPU 4 배 감속에서도 16.8 ms 다 (2026-12-30 측정 — 전환을 두면 33 ms).
  */
 const CROWDED_MARKS = 200;
 
@@ -1373,6 +1373,58 @@ function spotlightDim(
   };
 }
 
+/** 범례 항목의 표식이면 그 번호의 묶음으로 감싼다 (`chartKeyClass`). */
+function keyed(
+  mark: Mark,
+  node: React.ReactElement,
+  key: string,
+  /** 범례가 고를 수 있는 번호 (`legendFocusKeys`). */
+  focus: ReadonlySet<number>,
+  grouped: boolean,
+): React.ReactElement {
+  const k = focus.size > 0 || grouped ? markColorKey(mark) : undefined;
+  return k !== undefined &&
+    (grouped || focus.has(k) || mark.legendKey !== undefined) ? (
+    <g key={key} className={chartKeyClass(k)}>
+      {node}
+    </g>
+  ) : (
+    node
+  );
+}
+
+/** 묶음으로 흐리는 그림의 표식 하나 — 가리킨 대상을 모른다. */
+function crowdedMark(
+  scene: ChartScene,
+  i: number,
+  key: string,
+  focus: ReadonlySet<number>,
+  inkOf: ChartInkOf | undefined,
+): React.ReactElement | null {
+  const mark = scene.marks[i]!;
+  const drawn = renderMark(mark, key, inkOf, null);
+  return drawn ? keyed(mark, drawn, key, focus, false) : null;
+}
+
+/** 묶음의 표식들 (`CROWDED_MARKS`) — 가리킴에 기대지 않아 포인터가 움직여도 다시 그리지 않는다. */
+const CrowdedMarks = React.memo(function CrowdedMarks({
+  scene,
+  from,
+  to,
+  inkOf,
+}: {
+  scene: ChartScene;
+  from: number;
+  to: number;
+  inkOf: ChartInkOf | undefined;
+}) {
+  const focus = new Set(legendFocusKeys(scene.legend));
+  const marks: (React.ReactElement | null)[] = [];
+  for (let i = from; i <= to; i++)
+    marks.push(crowdedMark(scene, i, `mark-${i}`, focus, inkOf));
+  return marks;
+});
+
 export function renderChartScene(
   scene: ChartScene,
   inkOf?: ChartInkOf,
@@ -1406,47 +1458,56 @@ export function renderChartScene(
   const crowded =
     emphasis?.on &&
     !grouped &&
+    !spotlight &&
     !emphasis.stacked &&
     scene.marks.length > CROWDED_MARKS;
-  /** 지금 모으는 묶음 (`CROWDED_MARKS`) — 흐림이 같은 이어진 표식과, 그 위에 다시 그릴 남는 표식. */
-  let run: {
-    rest: ChartRestKey | undefined;
-    at: number;
-    marks: React.ReactElement[];
-    kept: React.ReactElement[];
-  } | null = null;
+  /** 지금 모으는 묶음 (`CROWDED_MARKS`) — 흐림이 같은 이어진 표식 (`from` ~ `to`). */
+  let run: { rest: ChartRestKey | undefined; from: number; to: number } | null =
+    null;
   const closeRun = () => {
     if (!run) return;
+    const { rest, from, to } = run;
+    run = null;
     nodes.push(
       <g
-        key={`run-${run.at}`}
+        key={`run-${from}`}
         data-chart-focus=""
         {...(active ? { "data-chart-dim": "" } : {})}
         style={
-          run.rest
-            ? ({
-                "--chart-rest": emphasis!.values[run.rest],
-              } as React.CSSProperties)
-            : undefined
+          {
+            // (바로 흐린다 — 전환하는 동안 묶음 전체를 프레임마다 다시 칠한다.)
+            transition: "none",
+            ...(rest ? { "--chart-rest": emphasis!.values[rest] } : {}),
+          } as React.CSSProperties
         }
       >
-        {run.marks}
+        <CrowdedMarks scene={scene} from={from} to={to} inkOf={inkOf} />
       </g>,
-      ...run.kept,
     );
-    run = null;
+    if (!active) return;
+    // 남는 표식 — 흐린 묶음 위에 다시 그린다.
+    for (let i = from; i <= to; i++)
+      if (stayIds(scene.marks[i]!, emphasis)?.includes(active)) {
+        const node = crowdedMark(scene, i, `kept-${i}`, focus, inkOf);
+        if (node) nodes.push(node);
+      }
   };
   scene.marks.forEach((mark, i) => {
     const stay = crowded ? stayIds(mark, emphasis) : undefined;
     const rest = mark.rest ?? emphasis?.rest;
     if (run && (!stay || run.rest !== rest)) closeRun();
+    if (stay) {
+      if (run) run.to = i;
+      else run = { rest, from: i, to: i };
+      return;
+    }
     const drawn = renderMark(
       mark,
       `mark-${i}`,
       inkOf,
-      stay ? null : active,
+      active,
       brightenFilter,
-      stay ? undefined : emphasis,
+      emphasis,
     );
     if (!drawn) return;
     const dim = dimOf?.(i);
@@ -1468,24 +1529,7 @@ export function renderChartScene(
       ) : (
         drawn
       );
-    const k = focus.size > 0 || grouped ? markColorKey(mark) : undefined;
-    const placed =
-      k !== undefined &&
-      (grouped || focus.has(k) || mark.legendKey !== undefined) ? (
-        <g key={`mark-${i}`} className={chartKeyClass(k)}>
-          {node}
-        </g>
-      ) : (
-        node
-      );
-    if (!stay) {
-      nodes.push(placed);
-      return;
-    }
-    run ??= { rest, at: i, marks: [], kept: [] };
-    run.marks.push(placed);
-    if (active && stay.includes(active))
-      run.kept.push(React.cloneElement(placed, { key: `kept-${i}` }));
+    nodes.push(keyed(mark, node, `mark-${i}`, focus, grouped));
   });
   closeRun();
   // (key 는 축의 자리로 — 보조 축 · 레이어의 둘째 값 축은 주 축과 같은 종류 (`x` · `y`) 라 종류로 만들면 겹친다.)

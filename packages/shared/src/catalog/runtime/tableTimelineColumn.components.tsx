@@ -51,7 +51,11 @@ import { ganttWords } from "../document/ganttLabels";
 import { useCatalogLocalized } from "./localizedStrings";
 import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
-import { GanttSpotlight, relightGanttCell } from "./ganttSpotlight";
+import {
+  GanttFocusTooltip,
+  GanttSpotlight,
+  relightGanttCell,
+} from "./ganttSpotlight";
 import {
   ganttArrowPath,
   ganttBendPath,
@@ -907,6 +911,7 @@ function TimelineBar({
               {(isHovered || isFocusVisible) && (
                 <GanttSpotlight bar={button} itemKey={bar.key} />
               )}
+              {isFocusVisible && <GanttFocusTooltip bar={button} />}
               {bar.kind === "task" && (
                 <>
                   <span data-gantt-progress="" style={progressStyle(bar)} />

@@ -3372,7 +3372,7 @@ function SeriesRechartsChart({
           brush.handlers.onPointerDown?.(event);
         }}
         onPointerUp={(event) => {
-          pointing.handlers.onPointerUp?.(event);
+          pointing.handlers.onPointerUp(event);
           brush.handlers.onPointerUp?.(event);
         }}
         onPointerCancel={brush.handlers.onPointerCancel}

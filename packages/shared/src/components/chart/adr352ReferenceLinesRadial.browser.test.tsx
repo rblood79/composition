@@ -192,6 +192,12 @@ it("표식이 많은 차트는 한 묶음으로 흐리고 가리킨 점만 위�
   await place("beeswarm", { data }, 400);
   const dots = all("[data-chart-family] path");
   expect(new Set(dots.map(opacity))).toEqual(new Set([1]));
+  // 가리킴이 옮겨 가도 묶음 안의 점은 다시 그리지 않고 (React 가 props 를 새로 만들지 않는다), 전환 없이 흐려진다.
+  const propsOf = (el: Element) =>
+    (el as unknown as Record<string, unknown>)[
+      Object.keys(el).find((k) => k.startsWith("__reactProps"))!
+    ];
+  const before = propsOf(dots[7]!);
   await hover(middle(dots[200]!));
   await vi.waitFor(() => {
     // 흐려지는 요소는 묶음 몇 개뿐이다 (점마다 전환을 걸지 않는다).
@@ -200,6 +206,9 @@ it("표식이 많은 차트는 한 묶음으로 흐리고 가리킨 점만 위�
     expect(now.filter((o) => o === 0.3).length).toBe(dots.length);
     expect(now.filter((o) => o === 1)).toHaveLength(1);
   });
+  expect(propsOf(dots[7]!)).toBe(before);
+  const group = dots[7]!.closest("[data-chart-dim]")!;
+  expect(getComputedStyle(group).transitionDuration).toBe("0s");
 });
 
 it("stream — 계열을 고르는 차트를 키보드로 가리키면 그 띠만 남는다", async () => {

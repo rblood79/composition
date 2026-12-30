@@ -361,6 +361,59 @@ describe("Gantt 가리킨 작업 강조", () => {
     }
   });
 
+  it("키보드로 화면 밖 막대에 가면 스크롤이 멎은 뒤 툴팁이 그 막대 옆에 보인다", async () => {
+    const g = open();
+    // (표가 제 상자 안에서 스크롤한다 — 마지막 행은 화면 밖)
+    g.table.style.cssText = "height:125px;overflow:auto;position:relative";
+    // (RAC 은 가리킴이 바꿔 닫은 초점 툴팁을, 초점이 떠날 때 `data-exiting` · 투명도 0 으로 남긴다 — 보이지 않으니 세지 않는다)
+    const tips = () => [
+      ...document.querySelectorAll('[role="tooltip"]:not([data-exiting])'),
+    ];
+    const settle = () => new Promise((done) => setTimeout(done, 250));
+    const title = () =>
+      tips().map((tip) => tip.querySelector("strong")?.textContent);
+    try {
+      await away();
+      await userEvent.keyboard("{Tab}");
+      g.bar("a").focus();
+      await until(() => expect(title()).toEqual(["A"]));
+      g.bar("m").focus();
+      await until(() => expect(g.table.scrollTop).toBeGreaterThan(0));
+      await settle();
+      expect(title()).toEqual(["M"]);
+      const bar = g.bar("m").getBoundingClientRect();
+      const tip = tips()[0]!.getBoundingClientRect();
+      expect(
+        Math.min(
+          Math.abs(bar.top - tip.bottom),
+          Math.abs(tip.top - bar.bottom),
+        ),
+      ).toBeLessThan(12);
+      // 다른 막대를 가리키면 툴팁은 하나다
+      // (막대 밖에서 먼저 움직인다 — RAC 은 마지막 입력이 포인터일 때만 가리킴으로 연다)
+      await userEvent.hover(document.body, { position: { x: 9, y: 9 } });
+      await userEvent.hover(g.bar("c"));
+      await until(() => expect(title()).toEqual(["C"]));
+      await away();
+      // 초점을 받은 뒤의 스크롤 · Escape 에는 닫힌 채로 있다 (RAC 그대로)
+      await userEvent.keyboard("{Tab}");
+      g.bar("a").focus();
+      await settle();
+      expect(title()).toEqual(["A"]);
+      g.table.scrollTop += 5;
+      await settle();
+      expect(title()).toEqual([]);
+      g.bar("m").focus();
+      await settle();
+      expect(title()).toEqual(["M"]);
+      await userEvent.keyboard("{Escape}");
+      await settle();
+      expect(title()).toEqual([]);
+    } finally {
+      g.close();
+    }
+  });
+
   it("가리킨 막대의 행이 사라지면 돌아오고, 가리킨 동안 새로 그린 칸은 강조를 잇는다", async () => {
     const g = open();
     try {

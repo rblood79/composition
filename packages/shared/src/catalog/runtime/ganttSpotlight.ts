@@ -1,4 +1,5 @@
-import { useLayoutEffect, type RefObject } from "react";
+import { useContext, useLayoutEffect, useRef, type RefObject } from "react";
+import { TooltipTriggerStateContext } from "react-aria-components/Tooltip";
 
 /**
  * 가리킨 작업 강조 (2026-12-28 — shadcn.io `gantt-default`): 막대와 거기 닿는 의존선에 `data-gantt-lit`, 표에
@@ -54,3 +55,53 @@ export function relightGanttCell(cell: Element | null | undefined) {
   const keys = table && shown.get(table);
   if (cell && keys?.length) light(cell, keys.at(-1));
 }
+
+/** 스크롤이 이만큼의 프레임 동안 없으면 초점이 부른 스크롤이 끝난 것으로 본다. */
+const QUIET_FRAMES = 3;
+
+/**
+ * 키보드로 화면 밖 막대에 가면 RAC 이 툴팁을 열고 막대를 화면 안으로 스크롤하는데, 그 스크롤이 막 연 툴팁을 닫는다
+ * (`useCloseOnScroll`). 스크롤이 멎으면 RAC 의 상태로 한 번 다시 연다 — 자리도 멎은 뒤의 자리다. 초점이 온 직후의 스크롤만
+ * 해당한다: 그 뒤의 스크롤 · Escape · 누르기에 닫히는 것은 RAC 그대로다. 막대 Button 안에, 키보드 초점이 있는 동안만 그린다.
+ */
+export function GanttFocusTooltip({
+  bar,
+}: {
+  bar: RefObject<HTMLElement | null>;
+}) {
+  const state = useContext(TooltipTriggerStateContext);
+  const latest = useRef(state);
+  useLayoutEffect(() => {
+    latest.current = state;
+  });
+  useLayoutEffect(() => {
+    let scrolled = false;
+    let quiet = 0;
+    let frame = 0;
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("scroll", onScroll, true);
+      for (const type of INPUT) document.removeEventListener(type, stop, true);
+    };
+    const onScroll = ({ target }: Event) => {
+      if (!bar.current || !(target as Node).contains(bar.current)) return;
+      scrolled = true;
+      quiet = 0;
+    };
+    const tick = () => {
+      if (++quiet <= QUIET_FRAMES) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      stop();
+      if (scrolled && !latest.current?.isOpen) latest.current?.open(true);
+    };
+    document.addEventListener("scroll", onScroll, true);
+    for (const type of INPUT) document.addEventListener(type, stop, true);
+    frame = requestAnimationFrame(tick);
+    return stop;
+  }, [bar]);
+  return null;
+}
+/** 방문자가 무엇이든 하면 다시 열지 않는다. */
+const INPUT = ["keydown", "pointerdown", "wheel", "touchmove"] as const;

@@ -1,0 +1,1 @@
+**2026-12-30 ADR-352 Phase 7-D 에서 남긴 것 마무리 (Accepted 유지)** — [본문](../352-chart-presentation-interaction-data.md)의 Gantt 키보드 툴팁, 점 2,000개 차트의 느린 가리킴, 터치로 톡 쳤을 때 사라지던 툴팁을 고쳤다. WebKit 과 gauge 도 확인했다. Publish 는 배치 코드를 빼 한도 안으로 돌아왔다(1,482,075 B). 기록: [breakdown §7](../design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록).
