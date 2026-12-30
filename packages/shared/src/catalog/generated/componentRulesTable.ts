@@ -15148,19 +15148,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         "--selected-color": { isSelected: "var(--tbl-cb-selected-on)" },
         "--checkmark-color": { isSelected: "var(--tbl-cb-checkmark-on)" },
       },
-      // S2 체크리스트 §9.3 (6-6) — S2 `EditableCell`'s edit button: `visibility: hidden` at rest, the
-      //   row's hover · focus within shows it (S2 `:is([role="row"]:hover *)` ·
-      //   `[data-focus-visible-within]` — CSS `:hover`: a Row without selection · action has no
-      //   `data-hovered`); an open popover keeps it (`data-editing` — S2
-      //   `isForcedVisible`). The Canvas draws its box, not its glyph (`_editButtonHidden`).
-      '& .react-aria-Row .react-aria-Cell [slot="edit"]%': {
-        visibility: { default: "hidden" },
-      },
-      '& .react-aria-Row:is(:hover, [data-focus-visible-within]) .react-aria-Cell [slot="edit"]%':
-        { visibility: { default: "visible" } },
-      '& .react-aria-Cell[data-editing] [slot="edit"]%': {
-        visibility: { default: "visible" },
-      },
+      // S2 체크리스트 §9.3 (6-6) — S2 `EditableCell`'s edit button is not drawn at rest: the row's hover
+      //   · focus within shows it (S2 `:is([role="row"]:hover *)` — CSS `:hover`: a Row without
+      //   selection · action has no `data-hovered`), an open popover keeps it (`data-editing` — S2
+      //   `isForcedVisible`). `opacity`, not S2's `visibility: hidden`: that one takes no focus — a
+      //   press on the cell focuses the button (no ring) and lost it as the pointer left, a closed
+      //   popover could not give it back, and the Table's keys went nowhere (2026-12-30). Not drawn it
+      //   takes no press: a tap has no hover before it. The Canvas draws its box, not its glyph
+      //   (`_editButtonHidden`).
+      '& .react-aria-Row:not(:hover, :focus-within) .react-aria-Cell:not([data-editing]) [slot="edit"]%':
+        { opacity: { default: "0" }, pointerEvents: { default: "none" } },
       "& .react-aria-Cell%": {
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
