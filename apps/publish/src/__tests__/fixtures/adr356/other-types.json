@@ -1,0 +1,187 @@
+{
+  "format": "composition-catalog-project",
+  "version": 1,
+  "exportedAt": "2026-12-24T19:58:54.397Z",
+  "project": {
+    "id": "project:project:adr356-other-types",
+    "name": "Other types"
+  },
+  "document": {
+    "format": "composition-catalog",
+    "schemaVersion": 1,
+    "libraryContractVersion": 120,
+    "revision": 0,
+    "projectId": "project:project:adr356-other-types",
+    "rootId": "project:project:adr356-other-types",
+    "entries": {
+      "project:project:adr356-other-types": {
+        "kind": "project",
+        "id": "project:project:adr356-other-types",
+        "name": "Other types",
+        "pageIds": ["project:page:home"],
+        "definitionIds": [],
+        "overrideIds": [],
+        "themeIds": [],
+        "tokenIds": [],
+        "stateVariableIds": [],
+        "interactionIds": [],
+        "assetIds": []
+      },
+      "project:page:home": {
+        "kind": "page",
+        "id": "project:page:home",
+        "route": "/",
+        "name": "Home",
+        "children": ["project:node:body"]
+      },
+      "project:node:body": {
+        "kind": "node",
+        "id": "project:node:body",
+        "definitionId": "lib:definition:type-body",
+        "children": [
+          "project:node:n0",
+          "project:node:n1",
+          "project:node:n2",
+          "project:node:n3",
+          "project:node:n4",
+          "project:node:n5",
+          "project:node:n6",
+          "project:node:n7",
+          "project:node:n8",
+          "project:node:n10",
+          "project:node:n11"
+        ],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n0": {
+        "kind": "node",
+        "id": "project:node:n0",
+        "definitionId": "lib:definition:origin-component-meter",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n1": {
+        "kind": "node",
+        "id": "project:node:n1",
+        "definitionId": "lib:definition:origin-component-skeletoncollection",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n2": {
+        "kind": "node",
+        "id": "project:node:n2",
+        "definitionId": "lib:definition:origin-component-toast",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n3": {
+        "kind": "node",
+        "id": "project:node:n3",
+        "definitionId": "lib:definition:type-Paragraph",
+        "children": [],
+        "props": {
+          "children": {
+            "kind": "set",
+            "value": "Paragraph"
+          }
+        },
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n4": {
+        "kind": "node",
+        "id": "project:node:n4",
+        "definitionId": "lib:definition:type-Code",
+        "children": [],
+        "props": {
+          "children": {
+            "kind": "set",
+            "value": "Code"
+          }
+        },
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n5": {
+        "kind": "node",
+        "id": "project:node:n5",
+        "definitionId": "lib:definition:type-Kbd",
+        "children": [],
+        "props": {
+          "children": {
+            "kind": "set",
+            "value": "Kbd"
+          }
+        },
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n6": {
+        "kind": "node",
+        "id": "project:node:n6",
+        "definitionId": "lib:definition:type-Field",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n7": {
+        "kind": "node",
+        "id": "project:node:n7",
+        "definitionId": "lib:definition:type-SideNavHeader",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n8": {
+        "kind": "node",
+        "id": "project:node:n8",
+        "definitionId": "lib:definition:type-SideNavSection",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n10": {
+        "kind": "node",
+        "id": "project:node:n10",
+        "definitionId": "lib:definition:origin-component-menu-section",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      },
+      "project:node:n11": {
+        "kind": "node",
+        "id": "project:node:n11",
+        "definitionId": "lib:definition:type-UnavailableMenuItemTrigger",
+        "children": [],
+        "props": {},
+        "visual": {},
+        "sizing": {},
+        "descendantOverrides": []
+      }
+    }
+  },
+  "assets": []
+}
