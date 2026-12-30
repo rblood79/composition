@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-otlzSP4n.js";

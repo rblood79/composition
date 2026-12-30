@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./resizable-BEmjoy_i.js";

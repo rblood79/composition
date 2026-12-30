@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./table-Bd52YgF4.js";

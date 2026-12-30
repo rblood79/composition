@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./date-4CftgP-n.js";

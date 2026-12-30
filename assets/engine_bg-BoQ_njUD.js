@@ -1,1 +1,0 @@
-var e=`/composition/assets/engine_bg-CmDumpba.wasm`;export{e as t};
