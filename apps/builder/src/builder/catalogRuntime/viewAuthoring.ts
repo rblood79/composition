@@ -1558,6 +1558,15 @@ export function catalogEditFilterCondition(
             // (No skip value: the condition skips on an empty value — the default.)
             if (patch.skip === undefined && "skip" in patch)
               delete (next as { skip?: unknown }).skip;
+            // (「Has a value」 · 「Has no value」 compare with none: a fixed value goes with the change —
+            //  kept, the write was refused — and an empty one is there again after it. A control's
+            //  stays: without it the condition would no longer follow the control.)
+            if (patch.op && !("value" in patch)) {
+              const none = patch.op === "exists" || patch.op === "notExists";
+              if (none && !String(item.value ?? "").startsWith("!"))
+                delete (next as { value?: unknown }).value;
+              else if (!none && item.value === undefined) next.value = "";
+            }
             return next;
           })()
         : item;

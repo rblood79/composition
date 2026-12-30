@@ -21,6 +21,7 @@ import {
   catalogFilterControlsOfType,
   catalogChartSortCommands,
   catalogEditFilterCondition,
+  catalogStaticConditionCommand,
   catalogFilterCommand,
   catalogFilterConnections,
   catalogFilterControlsOnPage,
@@ -431,6 +432,24 @@ describe("ADR-284 G3 — the control entry point, re-entry, edit, unlink", () =>
       ),
     ).toEqual([b.list]);
     b.view.unmount();
+  });
+
+  it("a fixed value goes when its comparison becomes 「Has a value」, and is asked for again after it", async () => {
+    const h = await boundList();
+    const { command, created } = catalogStaticConditionCommand(
+      { listId: h.list, field: NAME, value: "Park" },
+      h.workspace.newId,
+    );
+    h.workspace.execute(command);
+    const edit = (op: "exists" | "notExists" | "contains") => {
+      h.workspace.execute(
+        catalogEditFilterCondition(h.list, created.conditionId, { op }),
+      );
+      return catalogFilterConnections(h.graph(), h.list)[0]!.condition;
+    };
+    expect(edit("exists")).not.toHaveProperty("value");
+    expect(edit("notExists")).not.toHaveProperty("value");
+    expect(edit("contains")).toMatchObject({ op: "contains", value: "" });
   });
 
   it("re-entry edits the connection (no new variable · rule); 「또는」 wraps it; unlink drops only the condition", async () => {
