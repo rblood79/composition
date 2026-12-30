@@ -26,6 +26,11 @@ import {
   type DataOp,
   type VariableDefinition,
 } from "@composition/shared";
+import { derivedCheckNeedsEngine } from "../../../../../../packages/shared/src/collections/derivedField";
+import {
+  formulaRuntimeSync,
+  loadFormulaEngine,
+} from "../../../../../../packages/shared/src/collections/formula/engine";
 import type { EndpointQuerySerialization } from "../../../../../../packages/shared/src/collections/view/serialize";
 import { secretOrigin } from "../../panels/datatable/utils/secretVault";
 import { redactEndpointSecrets } from "../../../services/ai/security/redactEndpointAuth";
@@ -1311,6 +1316,15 @@ export interface ApplyDataChangeOptions {
    * columns and binding, a legacy variable's move onto its page. One history entry, one save.
    */
   document?: readonly unknown[];
+  /**
+   * ADR-355 — makes the change again from the document as it is now. A change that waited for the
+   * formula engine is not run on a document edited meanwhile (`set_cell` names a row by its number);
+   * with this it is made anew and applied in the same turn, without it the change is refused.
+   */
+  rebuild?: () => {
+    change: DataChange;
+    document?: readonly unknown[];
+  };
 }
 
 export interface ApplyDataChangeResult {
@@ -1358,6 +1372,8 @@ export interface DataDefinitionSink {
   hasElement(elementId: string): boolean;
   readBinding(elementId: string): DataBindingSnapshot | null;
   documentVariableNames(): ReadonlySet<string>;
+  /** ADR-355 — the document written to and its revision: a change that waited compares them. */
+  target(): { readonly projectId: string; readonly revision: number };
   commit(write: DataDefinitionWrite): void;
 }
 
@@ -1459,11 +1475,50 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
       endpointIds: [...result.endpointsUpserted, ...result.endpointsDeleted],
     };
   };
+  /**
+   * Whether the definitions after this change are judged only with the formula engine (an aggregate
+   * over a computed field) while it is not loaded — the document would refuse them.
+   */
+  const waitsForEngine = (change: DataChange): boolean => {
+    if (formulaRuntimeSync()) return false;
+    const { collectionOps } = partitionDataOps(change.ops);
+    if (!collectionOps.length) return false;
+    const { collections } = reduceDataOps(get().collections, collectionOps, {
+      // (Only the definitions are read of this reduce — nothing of it is written.)
+      projectId: "unwritten",
+      variables: get().variables,
+      apiEndpoints: get().apiEndpoints,
+    });
+    return derivedCheckNeedsEngine([...collections.values()]);
+  };
+  /**
+   * ADR-355 — the change waits for the engine, then goes to the document it was made for or nowhere.
+   * The sink is one global: another project may be open by now, whatever `projectId` the change
+   * carries. The comparison and the write are one turn — no await between them.
+   */
+  const applyAfterEngine = async (
+    change: DataChange,
+    options: ApplyDataChangeOptions,
+  ): Promise<ApplyDataChangeResult> => {
+    const sink = requireSink(change.ops[0]);
+    const before = sink.target();
+    await loadFormulaEngine();
+    const now = dataDefinitionSink === sink ? sink.target() : undefined;
+    if (now?.projectId !== before.projectId)
+      throw new DataChangeError("dataError.projectSwitched", change.ops[0]);
+    if (now.revision === before.revision) return applyNow(change, options);
+    if (!options.rebuild)
+      throw new DataChangeError("dataError.documentEdited", change.ops[0]);
+    const { change: rebuilt, document } = options.rebuild();
+    return applyNow(rebuilt, { ...options, document });
+  };
   return (
     change: DataChange,
     options: ApplyDataChangeOptions = {},
   ): Promise<ApplyDataChangeResult> => {
     try {
+      if (dataDefinitionSink && waitsForEngine(change))
+        return applyAfterEngine(change, options);
       return Promise.resolve(applyNow(change, options));
     } catch (error) {
       return Promise.reject(error);

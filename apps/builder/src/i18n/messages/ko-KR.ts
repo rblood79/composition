@@ -6416,6 +6416,10 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.bindingScope": "요소 바인딩은 문서에 적용해야 합니다.",
   "dataError.unknown": "알 수 없는 데이터 작업입니다.",
   "dataError.noProject": "먼저 프로젝트를 여세요.",
+  "dataError.projectSwitched":
+    "다른 프로젝트를 열어 데이터를 바꾸지 않았습니다.",
+  "dataError.documentEdited":
+    "기다리는 동안 문서가 바뀌어 적용하지 않았습니다. 다시 시도하세요.",
   "dataError.bindingRestore": "문서 기록에서 요소 바인딩을 복원하세요.",
   "dataError.elementMissing": (args) =>
     `요소를 찾을 수 없습니다: ${String(args?.id ?? "")}`,

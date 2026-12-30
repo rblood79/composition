@@ -81,3 +81,46 @@ export const formulaField = (
   key: string,
   formula: string,
 ): OpField => ({ id, key, type: "number", formula }) as OpField;
+
+/** Documents and lines: the total sums a computed amount, so its check needs the engine (F5). */
+export const ORDERS: DataOp[] = [
+  {
+    op: "create_collection",
+    id: "docs",
+    name: "docs",
+    keyField: "d-id",
+    schema: [
+      { id: "d-id", key: "id", type: "string" },
+      {
+        id: "d-total",
+        key: "total",
+        type: "number",
+        rollup: {
+          from: { collectionId: "lines", field: "l-doc" },
+          fn: "sum",
+          field: "l-amount",
+        },
+      },
+    ],
+    rows: [{ id: "d1" }],
+  },
+  {
+    op: "create_collection",
+    id: "lines",
+    name: "lines",
+    keyField: "l-id",
+    schema: [
+      { id: "l-id", key: "id", type: "string" },
+      {
+        id: "l-doc",
+        key: "doc",
+        type: "reference",
+        reference: { collectionId: "docs", keyField: "d-id", constraints: {} },
+      },
+      { id: "l-qty", key: "qty", type: "number" },
+      { id: "l-price", key: "price", type: "number" },
+      formulaField("l-amount", "amount", "'l-qty' * 'l-price'"),
+    ],
+    rows: [{ id: "l1", doc: "d1", qty: 2, price: 30 }],
+  },
+];

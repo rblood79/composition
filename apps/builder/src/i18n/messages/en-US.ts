@@ -6452,6 +6452,10 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.bindingScope": "Element bindings must be applied to the document.",
   "dataError.unknown": "Unknown data operation.",
   "dataError.noProject": "Open a project first.",
+  "dataError.projectSwitched":
+    "Another project was opened, so the data was not changed.",
+  "dataError.documentEdited":
+    "The document changed while this was waiting, so it was not applied. Try again.",
   "dataError.bindingRestore":
     "Restore element bindings through document history.",
   "dataError.elementMissing": (args) =>

@@ -672,6 +672,8 @@ export interface DataStoreActions {
       expectBindings?: Readonly<
         Record<string, { props?: unknown; extension?: unknown }>
       >;
+      /** ADR-355 — 엔진을 기다리는 동안 문서가 바뀌면 지금 문서로 변경을 다시 만든다 (없으면 거절). */
+      rebuild?: () => { change: DataChange; document?: readonly unknown[] };
     },
   ) => Promise<{
     applied: DataOp[];

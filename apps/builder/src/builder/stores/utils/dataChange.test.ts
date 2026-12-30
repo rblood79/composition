@@ -582,6 +582,7 @@ describe("applyDataChange — ADR-286: one document write per change", () => {
       hasElement: () => false,
       readBinding: () => null,
       documentVariableNames: () => new Set(),
+      target: () => ({ projectId: "test", revision: 0 }),
       commit: (_write: DataDefinitionWrite) => {
         throw new Error("COLLECTION_ROW_LIMIT");
       },

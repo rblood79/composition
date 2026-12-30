@@ -87,6 +87,7 @@ export function installTestDataChangeRecorder(
         ? { props: testElementBindings.get(elementId) }
         : null,
     documentVariableNames: () => documentNames,
+    target: () => ({ projectId: "test", revision: testDataCommits.length }),
     commit(write) {
       testDataCommits.push(write);
       applyTestDataWrite(write);

@@ -382,6 +382,10 @@ export function bindCatalogDataStore(
       return node ? { props: node.binding } : null;
     },
     documentVariableNames: () => catalogDocumentVariableNames(graph()),
+    target: () => ({
+      projectId: graph().projectId,
+      revision: graph().revision,
+    }),
     commit(write) {
       // API rows a reduce carried (a renamed field moves them too) stay the store's.
       const runtime = new Map(useDataStore.getState().runtimeRows);
