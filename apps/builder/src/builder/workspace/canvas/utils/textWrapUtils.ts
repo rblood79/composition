@@ -380,11 +380,15 @@ export function lineUnits(
     : units;
 }
 
-const LETTER = /[\p{L}\p{N}]/u;
+/** Marks no `break-all` break stands before · after · on either side of (measured in Chrome, 2026-12-30). */
+const CLOSING_MARK = /^[/.,:;!?)\]}%…、。，．！？）」』】》〉]/u;
+const OPENING_MARK = /^[([{$€£₩¥（「『【《〈]/u;
+const QUOTE_MARK = /^['"–‘’“”]/u;
 
 /**
- * `word-break: break-all` (CSS Text 3 §5.2): letters and digits break as ideographs do — between two
- * of them. A mark keeps its place: "devices." goes down as "s.", never as "." alone.
+ * `word-break: break-all` (CSS Text 3 §5.2): letters and digits break as ideographs do — between any two
+ * characters but the marks' own rules: "devices." goes down as "s.", never as "." alone, and "2/3" breaks after
+ * its slash. The engine's inline flow has the same table (`inline.rs` `break_all_sides`).
  */
 function breakAllUnits(
   text: string,
@@ -398,7 +402,13 @@ function breakAllUnits(
   let before = "";
   for (const end of characterEnds(text, unit, atoms)) {
     const character = text.slice(from, end);
-    if (LETTER.test(before) && LETTER.test(character)) {
+    if (
+      before &&
+      !QUOTE_MARK.test(before) &&
+      !QUOTE_MARK.test(character) &&
+      !OPENING_MARK.test(before) &&
+      !CLOSING_MARK.test(character)
+    ) {
       pieces.push({ ...unit, start, end: from, breakable: true });
       start = from;
     }

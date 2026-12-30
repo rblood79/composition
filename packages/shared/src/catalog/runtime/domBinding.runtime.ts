@@ -2,6 +2,7 @@ import { catalogOtpDeviceStyle } from "./otpInputLayout";
 import { catalogCarouselControlOf } from "./carouselLayout";
 import { catalogHasMainSlot, catalogLandmarkOf } from "./landmarks";
 import { CatalogLandmarkElement } from "./landmarks.components";
+import { catalogElementlessType } from "./elementless";
 import { catalogHasDisplayedLayout } from "./layoutParticipation";
 import { catalogLineCenterPaddingCss } from "./lineCenterPadding";
 import { catalogRacColor } from "./colorControlParts";
@@ -3361,7 +3362,12 @@ function ruleDom(
       backgroundImage: _image,
       ...face
     } = style;
-    style = face;
+    // (Under an authored border the gradient spans the whole box, as the Canvas paints it: from the padding
+    //  box it repeats there — a dashed one showed the far edge's color in its gaps.)
+    style =
+      face.borderWidth === undefined
+        ? face
+        : { ...face, backgroundOrigin: "border-box" };
   }
   // S2 ColorSwatch: its border over its color (the rule's own is transparent), a translucent color
   // over the swatch checkerboard, alpha 0 = the red slash (`colorHandle.ts` — the Canvas `color_swatch`).
@@ -4620,6 +4626,19 @@ export function authoredStyle(
     bindings[holder.bindingId ?? "composite"]
   )
     style.textDecoration = String(line);
+  // The family of an ancestor without an element (Autocomplete) reaches nothing by the cascade: the first
+  // component in it carries it for its parts — a SearchField's input reads it as `--font-sans`.
+  for (
+    let above = holder;
+    above &&
+    style.fontFamily === undefined &&
+    catalogElementlessType(root.typeOf(above));
+    above = root.domInputs.get(above.parentId)
+  ) {
+    const family = catalogAuthoredVisual(root, above).fontFamily;
+    if (family !== undefined)
+      Object.assign(style, typographyCss("fontFamily", family));
+  }
   // A side width with no box width (a Cell's divider · a pinned column's edge — ADR-315 Phase 4):
   // the other sides draw nothing, as on the Canvas. Under the inline `border-style` CSS would
   // draw them at `medium` (live 2026-11-20: a pinned cell stood in a 3px frame).

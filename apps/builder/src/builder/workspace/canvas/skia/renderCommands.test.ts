@@ -248,7 +248,7 @@ describe("executeRenderCommands scroll-aware culling", () => {
     expect(translates).not.toContainEqual([0, 2400]);
   });
 
-  it("does not restore a clip layer that was not saved for zero-size children", () => {
+  it("cuts everything in a box with no size (its clip is saved and restored)", () => {
     const body = makeElement("zero-clip-body", { type: "body" });
     const owner = makeElement("zero-clip-owner", { parent_id: body.id });
     const child = makeElement("zero-clip-child", { parent_id: owner.id });
@@ -282,9 +282,9 @@ describe("executeRenderCommands scroll-aware culling", () => {
       height: 600,
     } as DOMRect);
 
-    // body, owner, child element saves only; the zero-width clip opens no save.
-    expect(recording.saveCount).toBe(3);
-    expect(recording.restoreCount).toBe(3);
+    // body, owner, child element saves and the owner's clip — CSS `overflow` cuts to nothing there.
+    expect(recording.saveCount).toBe(4);
+    expect(recording.restoreCount).toBe(4);
   });
 
   it("draws a node's own box at its paintHeight and keeps its bounds", () => {

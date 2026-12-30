@@ -51,17 +51,18 @@ const visual: ComponentVisualRule = {
 const draw = getSkiaPrimitive("avatar")!;
 
 type TextShape = Extract<Shape, { type: "text" }>;
-type CircleShape = Extract<Shape, { type: "circle" }>;
+type BoxShape = Extract<Shape, { type: "roundRect" }>;
 
 function textOf(shapes: Shape[]): TextShape {
   const t = shapes.find((s) => s.type === "text");
   if (!t) throw new Error("text shape 없음");
   return t as TextShape;
 }
-function circleOf(shapes: Shape[]): CircleShape {
-  const c = shapes.find((s) => s.type === "circle");
-  if (!c) throw new Error("circle shape 없음");
-  return c as CircleShape;
+/** A box of the avatar by id — `bg` (the first shape: the node's own box takes its corner) or the `ring`. */
+function boxOf(shapes: Shape[], id = "bg"): BoxShape {
+  const box = shapes.find((s) => s.type === "roundRect" && s.id === id);
+  if (!box) throw new Error(`${id} 없음`);
+  return box as BoxShape;
 }
 
 describe("skiaPrimitive 'avatar'", () => {
@@ -85,12 +86,19 @@ describe("skiaPrimitive 'avatar'", () => {
         visual,
         style: undefined,
       })!;
-      const circles = shapes.filter((shape) => shape.type === "circle");
-      const ring = circles.find((shape) => shape.strokeWidth) as CircleShape;
-      expect(ring.strokeWidth).toBe(outline);
-      // The converter strokes a circle inside its edge (a box border), so the ring's edge is the
-      // circle's plus the outline: the DOM's `outline` starts at the circle's edge and goes out.
-      expect(ring.radius).toBe(diameter / 2 + outline);
+      const ring = boxOf(shapes, "ring");
+      const line = shapes.find(
+        (shape) => shape.type === "border" && shape.target === "ring",
+      ) as Extract<Shape, { type: "border" }>;
+      expect(line.borderWidth).toBe(outline);
+      // A box border lies inside its edge, so the ring's box is the avatar's plus the outline: the
+      // DOM's `outline` starts at the avatar's edge and goes out.
+      expect(ring).toMatchObject({
+        x: -outline,
+        y: -outline,
+        width: diameter + outline * 2,
+        radius: diameter / 2 + outline,
+      });
     },
   );
   it("registry 에 replace 모드로 등록 (circle 이 전체 외형 → base box 무의미)", () => {
@@ -98,17 +106,20 @@ describe("skiaPrimitive 'avatar'", () => {
     expect(getSkiaPrimitiveMode("avatar")).toBe("replace");
   });
 
-  it("circle bg 는 지름(size.height) 기준 — 중심 (r, r), 반지름 r", () => {
+  it("bg 는 지름(size.height) 상자 · 반경 r — 노드 상자가 되어 그림자도 둥글다", () => {
     const shapes = draw({
       props: { initials: "A" },
       size: sizeMd,
       visual,
       style: undefined,
     })!;
-    const bg = circleOf(shapes);
-    expect(bg.x).toBe(16);
-    expect(bg.y).toBe(16);
-    expect(bg.radius).toBe(16);
+    expect(boxOf(shapes)).toMatchObject({
+      x: 0,
+      y: 0,
+      width: 32,
+      height: 32,
+      radius: 16,
+    });
   });
 
   describe("이니셜 정렬 — 원 정중앙 (CSS justifyContent:center 대칭)", () => {
@@ -150,7 +161,7 @@ describe("skiaPrimitive 'avatar'", () => {
       expect(text.x).toBe(0);
       expect(text.y).toBe(0);
       // 원 자체는 지름(48)을 따른다 — 텍스트만 컨테이너 상대 정렬.
-      expect(circleOf(shapes).radius).toBe(24);
+      expect(boxOf(shapes).radius).toBe(24);
     });
   });
 
@@ -195,6 +206,21 @@ describe("skiaPrimitive 'avatar'", () => {
     })!;
     expect(shapes.some((s) => s.type === "image")).toBe(true);
     expect(shapes.some((s) => s.type === "text")).toBe(false);
+  });
+
+  it("작성한 정렬 (`_wordsAt`) 이 이니셜을 그 변에 붙인다 — 없으면 가운데", () => {
+    const at = (x: number, y: number) =>
+      textOf(
+        draw({
+          props: { initials: "A", _wordsAt: { x, y } },
+          size: sizeMd,
+          visual,
+          style: undefined,
+        })!,
+      );
+    expect(at(0, 0)).toMatchObject({ align: "left", baseline: "top" });
+    expect(at(1, 1)).toMatchObject({ align: "right", verticalAlign: "bottom" });
+    expect(at(0.5, 0.5)).toMatchObject({ align: "center", baseline: "middle" });
   });
 
   it("한쪽만 늘린 상자는 상자 전체를 짧은 변 반경으로 (rule `full` = 알약)", () => {

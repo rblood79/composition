@@ -51,7 +51,11 @@ const loadEditorField = () =>
   ));
 import type { CatalogSelectionItem } from "../../../catalogRuntime/session";
 import { useToastStore } from "../../../stores/toast";
-import { catalogTextBinding } from "../../../catalogRuntime/textBinding";
+import {
+  catalogTextBinding,
+  catalogTextFromRow,
+} from "../../../catalogRuntime/textBinding";
+import { notifyRowText } from "../../../catalogRuntime/operationNotice";
 import { catalogPropertyTextTarget } from "../../../catalogRuntime/componentProperties";
 import type { CatalogWorkspace } from "../../../catalogRuntime/workspace";
 import type { BoundingBox } from "../selection/types";
@@ -160,6 +164,15 @@ function TextField({
       bound,
       text,
       rich,
+      fromRow:
+        !!key &&
+        catalogTextFromRow(
+          workspace.runtime.graph,
+          workspace.root.domInputs,
+          record,
+          key,
+          binding,
+        ),
       // The value the edit starts from — the written runs of a range-formatted text, else the text.
       written: rich && key && record ? catalogTextValueOf(record, key) : text,
     };
@@ -273,6 +286,12 @@ function TextField({
     // The record's own text back first (no-op when nothing is shown); the command then lays out
     // the committed text.
     workspace.root.previewRecord(item.identity);
+    const typed = richTextPlain(draft.current);
+    if (start.fromRow && typed !== start.text && !typed.includes("{")) {
+      committed.current = true;
+      notifyRowText();
+      return;
+    }
     const command =
       start.key &&
       (start.bound

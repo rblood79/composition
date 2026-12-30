@@ -68,9 +68,22 @@ struct Unit {
     hard: bool,
     nowrap: bool,
     break_all: bool,
-    letter: bool,
+    /// `break-all` 이 이 글자 앞 · 뒤를 여는가 (`break_all_sides`).
+    opens: (bool, bool),
     keep_all: bool,
     cjk: bool,
+}
+
+/// `word-break: break-all` 에서 글자의 앞 · 뒤가 열리는가 — 닫는 문장부호 앞, 여는 것 (통화 기호 포함) 뒤,
+/// 따옴표 양쪽은 열리지 않는다 (Chrome 실측 2026-12-30). TS `breakAllUnits` (`textWrapUtils.ts`) 와 같은 표.
+fn break_all_sides(ch: Option<char>) -> (bool, bool) {
+    let Some(ch) = ch else { return (false, false) };
+    if ch.is_whitespace() || "'\"\u{2013}\u{2018}\u{2019}\u{201c}\u{201d}".contains(ch) {
+        return (false, false);
+    }
+    let closes = "/.,:;!?)]}%\u{2026}\u{3001}\u{3002}\u{ff0c}\u{ff0e}\u{ff01}\u{ff1f}\u{ff09}\u{300d}\u{300f}\u{3011}\u{300b}\u{3009}".contains(ch);
+    let opens = "([{$\u{20ac}\u{a3}\u{20a9}\u{a5}\u{ff08}\u{300c}\u{300e}\u{3010}\u{300a}\u{3008}".contains(ch);
+    (!closes, !opens)
 }
 
 fn utf16_bytes(text: &str) -> Vec<usize> {
@@ -107,7 +120,7 @@ pub fn layout(
                     end_byte: text.len(), width: cluster.width, height: cluster.height,
                     baseline: cluster.baseline, space, hard: value == "\n",
                     nowrap: shaped.nowrap, break_all: shaped.break_all,
-                    letter: value.chars().any(char::is_alphanumeric), keep_all: shaped.keep_all,
+                    opens: break_all_sides(value.chars().next()), keep_all: shaped.keep_all,
                     cjk: value.chars().any(|ch| matches!(ch as u32, 0x2e80..=0x9fff | 0xac00..=0xd7af | 0xf900..=0xfaff)) });
             }
         } else {
@@ -128,7 +141,7 @@ pub fn layout(
                 hard: false,
                 nowrap: false,
                 break_all: false,
-                letter: false,
+                opens: (false, false),
                 keep_all: false,
                 cjk: false,
             });
@@ -180,10 +193,10 @@ pub fn layout(
             let glued = same_span && unit.nowrap;
             let cjk_kept = same_span && unit.keep_all && unit.cjk && units[end].cjk;
             // `break-all` (CSS Text 3 §5.2): letters and digits break as ideographs do, marks keep
-            // their own rules ("s." goes down whole).
-            let between_letters =
-                unit.break_all && unit.letter && end < units.len() && units[end].letter;
-            if !glued && !cjk_kept && (opportunities[unit.end_byte] || between_letters)
+            // their own rules ("s." goes down whole, "2/" stays and "3" goes down).
+            let breaks_all =
+                unit.break_all && unit.opens.1 && end < units.len() && units[end].opens.0;
+            if !glued && !cjk_kept && (opportunities[unit.end_byte] || breaks_all)
             {
                 last_break = Some(end);
             }
@@ -293,6 +306,13 @@ mod tests {
         // seven letters fit: "s." goes down whole
         let result = layout(&[item], 70.0, 20.0, 15.0, 8.0);
         assert_eq!(result.fragments[0].iter().map(|f| (f.start, f.end)).collect::<Vec<_>>(), [(0, 6), (6, 8)]);
+    }
+    #[test]
+    fn break_all_breaks_after_a_slash_and_not_before_it() {
+        let mut item = text("ab/3/24");
+        std::rc::Rc::get_mut(item.text.as_mut().unwrap()).unwrap().break_all = true;
+        let result = layout(&[item], 30.0, 20.0, 15.0, 8.0);
+        assert_eq!(result.fragments[0].iter().map(|f| (f.start, f.end)).collect::<Vec<_>>(), [(0, 3), (3, 6), (6, 7)]);
     }
     #[test]
     fn line_breaks_cross_text_nodes_and_keep_punctuation_and_emoji_ranges() {

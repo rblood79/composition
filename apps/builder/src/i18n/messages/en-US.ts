@@ -1042,6 +1042,8 @@ const catalog: TranslationKeys = {
     pagesSystemCollection:
       "The Pages collection cannot be deleted or filled from an API",
     routeTaken: "Another page already has this route",
+    rowTextFromData:
+      "This text comes from the connected data. Change the data or the page name, or remove the binding.",
     homePageFixed: "Home stays at the top with the route /",
     routeEmpty: "A page needs a route",
     routeCharacters:

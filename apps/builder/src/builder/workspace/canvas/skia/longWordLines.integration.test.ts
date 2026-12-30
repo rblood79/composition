@@ -582,6 +582,18 @@ describe("word-break: break-all — letters break like ideographs, marks stay wi
     expect(painted("devices.", width, { ...all, runs })).toHaveLength(2);
   });
 
+  it("a line breaks after a slash, before a digit too, and never before it", () => {
+    // (Chrome 실측 2026-12-30 — 「PNG • 2/3/2024」 in 48px: "PNG • 2/" · "3/2024".)
+    const text = "PNG • 2/3/2024";
+    expect(painted(text, one("PNG • 2/") + 0.5, all)).toEqual([
+      near(one("PNG • 2/")),
+      near(one("3/2024")),
+    ]);
+    expect(painted(text, one("PNG • 2") + 0.5, all)[0]).toEqual(
+      near(one("PNG •")),
+    );
+  });
+
   it("a centred line leaves out the space it breaks at", () => {
     const text = "ab cd";
     const { lines } = drawn(text, one("ab ") + 1, { ...all, align: "center" });

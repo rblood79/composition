@@ -149,6 +149,60 @@ describe("an item dragged on the Canvas", () => {
     expect(list.rows()).toEqual(before);
   });
 
+  // 2026-12-30: a card's menu · button takes its size from the card (`{assetMenuSize}`), so the origin kept
+  // the whole slot and nothing in it could be dragged. The drop makes the slot's children nodes, then moves one.
+  it("AssetCard: its description goes over its title, in one step", () => {
+    const list = open("CheckboxGroup", "Checkbox");
+    const { workspace } = list;
+    const id = list.place("AssetCard");
+    const root = [...workspace.recordsOfNode(id)][0]!;
+    const content = () =>
+      list
+        .record(root)!
+        .children.find((child) => list.typeOf(child) === "Content")!;
+    const words = () =>
+      list
+        .record(content())!
+        .children.map((child) => String(list.record(child)!.props.children));
+    const before = words();
+    const texts = () =>
+      list
+        .record(content())!
+        .children.filter((child) => list.typeOf(child) === "Text");
+    list.drag(texts()[1]!, texts()[0]!, { x: 0.05, y: 0.08 });
+    const after = words();
+    expect(after).not.toEqual(before);
+    expect([...after].sort()).toEqual([...before].sort());
+    workspace.undo();
+    expect(words()).toEqual(before);
+  });
+
+  it("ProductCard: its button leaves the card for the page", () => {
+    const list = open("CheckboxGroup", "Checkbox");
+    const { workspace } = list;
+    const heading = list.place("Heading");
+    const id = list.place("ProductCard");
+    const root = [...workspace.recordsOfNode(id)][0]!;
+    const footer = list
+      .record(root)!
+      .children.find((child) => list.typeOf(child) === "Footer")!;
+    const [button] = list.record(footer)!.children;
+    const size = list.record(button!)!.props.size;
+    list.drag(button!, [...workspace.recordsOfNode(heading)][0]!, {
+      x: 0.5,
+      y: 0.9,
+    });
+    expect(list.record(footer)!.children).toHaveLength(0);
+    const body = list.record(root)!.parentId;
+    const moved = list
+      .record(body)!
+      .children.filter((child) => list.typeOf(child) === "Button");
+    expect(moved).toHaveLength(1);
+    expect(list.record(moved[0]!)!.props.size).toBe(size);
+    workspace.undo();
+    expect(list.record(footer)!.children).toHaveLength(1);
+  });
+
   it("a copy (Alt) goes where it is dropped, with a key of its own", () => {
     const list = open("RadioGroup", "Radio");
     const count = list.items().length;

@@ -133,6 +133,11 @@ function notifyAnswer(tone: "info" | "error", key: string): void {
     .showToast(tone, key, { messageKey: key, bypassCooldown: true });
 }
 
+/** A connected item's text typed on the Canvas: the data (a page's name, a row's field) holds it. */
+export function notifyRowText(): void {
+  notifyAnswer("info", "operation.rowTextFromData");
+}
+
 const ORIGIN_EDIT_KEY: Record<CatalogOriginEditError["code"], string> = {
   ORIGIN_ROOT_ONLY: "operation.originRootOnly",
   // ADR-282: the Library page's lock is on.

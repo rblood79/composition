@@ -42,6 +42,7 @@ import { catalogPageDropCommand } from "../../../catalogRuntime/canvasPage";
 import {
   CatalogCanvasPicking,
   catalogEmptyCellText,
+  catalogEditsLabelInPlace,
   resolveCatalogTextEditRecord,
 } from "../../../catalogRuntime/canvasPick";
 import {
@@ -1986,18 +1987,15 @@ export function CatalogCanvas({
         workspace.session.startTextEdit(item);
         return true;
       };
-      // ADR-276: a Button · ToggleButton's words are its Text{label} child — one double click on
-      // the box edits them (as the old own-label button did), without entering the instance. An
-      // empty Table cell's Text the same: there is no text to double click.
+      // A box of one label (a Button, a crumb, a Tab): one double click on it edits the words, without
+      // entering it. An empty Table cell's Text the same: there is no text to double click.
       const target = picking.target(x, y, false);
       const picked = picking.pick(x, y);
       const record = target && records.get(target.id);
-      const binding = record?.bindingId;
       const boxEdited =
         !!target &&
         !!picked &&
-        (binding === "button" ||
-          binding === "togglebutton" ||
+        (catalogEditsLabelInPlace(record) ||
           catalogEmptyCellText(records, record) !== undefined) &&
         editText(target.id, picked);
       if (!boxEdited && !picking.doubleClick(x, y)) {

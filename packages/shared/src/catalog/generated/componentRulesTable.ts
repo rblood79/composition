@@ -13442,6 +13442,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "inline-flex",
         alignItems: "center",
         flexShrink: 0,
+        // (Its width is its digits' — `minWidth: ${n}ch`: a wider letter spacing runs on, on one line.)
+        whiteSpace: "nowrap",
       },
       stateStyles: {
         ...FOCUS_RING_STATE,

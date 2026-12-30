@@ -297,6 +297,7 @@ export interface TranslationKeys {
     pagesColumnReserved: string;
     pagesSystemCollection: string;
     routeTaken: string;
+    rowTextFromData: string;
     homePageFixed: string;
     routeEmpty: string;
     routeCharacters: string;

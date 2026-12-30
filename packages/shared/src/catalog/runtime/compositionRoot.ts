@@ -1234,17 +1234,17 @@ const ownPlacedWords: ReadonlySet<string> = new Set([
  * in the DOM its words are a flex item (CSS Flexbox §4), sized and placed by the row — not a block of lines
  * as wide as the box.
  */
-const stacksItems = (node: CatalogConsumerNode): boolean =>
+export const stacksItems = (node: CatalogConsumerNode): boolean =>
   String(node.layout.flexDirection ?? "row").startsWith("column");
 /** Where `align-items` puts an item in its line's free space: 0 at the start, 1 at the end. */
-const alignShare = (align: unknown): number =>
+export const alignShare = (align: unknown): number =>
   String(align ?? "").endsWith("center")
     ? 0.5
     : /(^|-| )end$/.test(String(align ?? ""))
       ? 1
       : 0;
 /** `justify-content`, the same — of items that may not spread (one item, or a dot and its label). */
-const justifyShare = (justify: unknown): number =>
+export const justifyShare = (justify: unknown): number =>
   /^(unsafe )?center$/.test(String(justify ?? ""))
     ? 0.5
     : /(^|-| )(end|right)$/.test(String(justify ?? ""))
@@ -2393,6 +2393,11 @@ function styleOf(
       //  the DOM's same inline values, `catalogTimelineDomStyle`.)
       ...catalogTimelineLayout(node.derivedProps),
     }),
+    // (A loading Select's value leaves its trigger's spinner room — the DOM's flex item after it.)
+    ...(node.derivedProps?._pickerValue === true &&
+    typeof node.derivedProps._pickerSpinner === "number"
+      ? { marginRight: `${node.derivedProps._pickerSpinner}px` }
+      : {}),
     ...itemLayout(node),
     // (S2 `selectBoxStyles`' `:has` blocks — a SelectBox's grid by the parts it shows, the DOM's sheet.)
     ...catalogSelectBoxContentStyle(node),
@@ -7881,10 +7886,17 @@ export class CatalogCompositionRoot {
   ): CatalogTagShowAll {
     const num = (value: unknown, fallback = 0) =>
       typeof value === "number" && Number.isFinite(value) ? value : fallback;
+    /** A size block's length — a number, or a token of the active set's installed maps. */
+    const length = (value: unknown, fallback: number) => {
+      const px = Number(
+        typeof value === "string" ? resolveToken(value as TokenRef) : value,
+      );
+      return Number.isFinite(px) ? px : fallback;
+    };
     // S2 `ActionGroup`'s buttons are quiet `ActionButton`s at the group's size — the ActionButton
-    // rule's size (weight · corner · no border). Its height is the size's control height and its
-    // font the size's control font, as the Tag chip's (S2 Tag `control()`), so those come from the
-    // chip's resolved box; the side padding is the control's `edge-to-text` (height × 3/8).
+    // rule's size (side padding · weight · corner · no border; the DOM button's own sheet). Its height is
+    // the size's control height and its font the size's control font, as the Tag chip's (S2 Tag
+    // `control()`), so those come from the chip's resolved box.
     const size = String(tag.props.size ?? list.props.size ?? "M");
     const action = (
       activeComponentRulesTable() as Record<string, ComponentRule>
@@ -7895,7 +7907,7 @@ export class CatalogCompositionRoot {
     const fontWeight = num(actionSize?.fontWeight, 500);
     // (A Tag's control height is its minimum — S 24 · L 40.)
     const height = num(tag.visual.height ?? tag.visual.minHeight, 32);
-    const paddingX = (height * 3) / 8;
+    const paddingX = length(actionSize?.paddingX, (height * 3) / 8);
     const paddingY = (height - fontSize * lineHeight) / 2;
     // (The group's family — its own or inherited, else the theme's: the DOM button's `--font-sans`.)
     const { fontFamily, locale } = catalogTextTypography(list);
@@ -7921,7 +7933,7 @@ export class CatalogCompositionRoot {
       paddingX,
       paddingY,
       borderWidth: 0,
-      radius: num(actionSize?.borderRadius, 8),
+      radius: length(actionSize?.borderRadius, 8),
       style: {
         display: "block",
         width: `${Math.ceil(textWidth) + 2 * paddingX}px`,

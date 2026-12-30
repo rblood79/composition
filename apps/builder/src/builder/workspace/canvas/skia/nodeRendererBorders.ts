@@ -108,8 +108,19 @@ function renderSolidBorder(
       ? (br as [number, number, number, number])
       : [br as number, br as number, br as number, br as number];
     const outer = resolveCssCornerRadii(radii, node.width, node.height);
-    if (strokeStyle === "dashed" && outer.every((radius) => radius === 0)) {
+    // (Straight where the corners do not reach the inner edge — Blink `BorderWillArcInnerEdge`: a Separator's
+    //  round ends under a 2px border — each side by itself, cut at the round corners.)
+    if (strokeStyle === "dashed" && outer.every((radius) => radius <= sw)) {
       const { width: w, height: h } = node;
+      const rounded = outer.some((radius) => radius > 0);
+      if (rounded) {
+        canvas.save();
+        canvas.clipRRect(
+          rrectFromRadii(0, 0, w, h, outer),
+          ck.ClipOp.Intersect,
+          true,
+        );
+      }
       const sides = [
         [w, 0, inset, w, inset],
         [h, w - inset, 0, w - inset, h],
@@ -123,6 +134,7 @@ function renderSolidBorder(
         paint.setPathEffect(null);
         effect.delete();
       }
+      if (rounded) canvas.restore();
       return;
     }
     const center: [number, number, number, number] = [
@@ -133,12 +145,19 @@ function renderSolidBorder(
     ];
     const cw = node.width - sw;
     const ch = node.height - sw;
+    const path = createRoundRectPath(ck, inset, inset, cw, ch, center);
+    // (The path's own measured length, as the browser fits its dashes: its arcs measure a px shorter than
+    //  π — enough for another count on a long pill.)
+    const contours = new ck.ContourMeasureIter(path, true, 1);
+    const contour = contours.next();
+    const length = contour?.length() ?? roundRectPerimeter(cw, ch, center);
+    contour?.delete();
+    contours.delete();
     const dashEffect = ck.PathEffect.MakeDash(
-      cssDashPattern(strokeStyle, sw, roundRectPerimeter(cw, ch, center)),
+      cssDashPattern(strokeStyle, sw, length),
     );
     paint.setPathEffect(dashEffect);
     if (strokeStyle === "dotted") paint.setStrokeCap(ck.StrokeCap.Round);
-    const path = createRoundRectPath(ck, inset, inset, cw, ch, center);
     canvas.drawPath(path, paint);
     path.delete();
     paint.setPathEffect(null);

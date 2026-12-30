@@ -1,5 +1,7 @@
+import { isRowContentKey } from "../../../../../packages/shared/src/catalog/document/rowSampleContent";
 import type {
   CatalogLibrary,
+  CatalogReader,
   LibraryTemplateId,
   LibraryDefinitionId,
 } from "../../../../../packages/shared/src/catalog/document/types";
@@ -112,6 +114,45 @@ export function catalogTextBinding(
     currentKey = match[1];
   }
   return found;
+}
+
+/**
+ * Whether a drawn text is a connected item's row (a crumb's page name, an option's field): a literal typed over
+ * it is only the item's sample, which the rows replace (`withoutSampleContent`) — nothing would change. The text
+ * is the item's own prop (`binding`), or a position in the item that shows other words than the document holds
+ * there. A text the author put in the item (it shows what is written) is its own.
+ */
+export function catalogTextFromRow(
+  graph: Pick<CatalogReader, "library" | "getEntry">,
+  records: ReadonlyMap<string, CatalogConsumerNode>,
+  record: CatalogConsumerNode | undefined,
+  key: string,
+  binding: CatalogTextBinding | undefined,
+): boolean {
+  if (!record) return false;
+  if (binding)
+    return (
+      binding.source.rowIndex !== undefined && isRowContentKey(binding.prop)
+    );
+  if (!isRowContentKey(key)) return false;
+  let item: CatalogConsumerNode | undefined = record;
+  while (item && item.rowIndex === undefined) item = records.get(item.parentId);
+  if (!item) return false;
+  const entry = graph.getEntry(record.sourceId);
+  const write = entry?.kind === "node" ? entry.props[key] : undefined;
+  const written = write
+    ? write.kind === "set"
+      ? write.value
+      : undefined
+    : graph.library.templates.get(record.sourceId as LibraryTemplateId)?.props[
+        key
+      ];
+  return (
+    typeof written === "string" &&
+    // (A `{field}` the author wrote is theirs to replace; an origin's `{label}` is the row's place.)
+    !(write && written.includes("{")) &&
+    written !== record.props[key]
+  );
 }
 
 /**

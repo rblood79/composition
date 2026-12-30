@@ -1,3 +1,4 @@
+import { CATALOG_PICKER_SPINNER } from "../../../../../packages/shared/src/catalog/runtime/pickerSpinnerBox";
 import { sameIds } from "./canvasRecord";
 import {
   measureCarouselPages,
@@ -1805,61 +1806,116 @@ function paintedRestNode(
     return catalogEmptyDropSpot(type, node.children.length)
       ? emptyDropSpot(node, rect)
       : container({ ...node, visual: {} }, rect);
-  return withOverflowClip(
+  const drawn = withOpacity(
+    root,
     node,
-    withOpacity(
-      root,
-      node,
-      applyCatalogAuthoredPaint(
-        withFontRelativeTransform(root, withStateBoxShadow(root, node, rect)),
-        withDisclosureBorders(
-          root,
-          node,
-          OWNER_DRAWN_PART_OWNERS[root.typeOf(node)]
-            ? ownerDrawnPartNodeData(root, node, rect)
-            : // (ADR-300: a SideNav row's chevron button is the `SideNavItem` rule's `all: unset`
-              //  box — no Button paint; its glyph draws itself.)
-              catalogSideNavChevronItem(
+    applyCatalogAuthoredPaint(
+      withFontRelativeTransform(root, withStateBoxShadow(root, node, rect)),
+      withDisclosureBorders(
+        root,
+        node,
+        OWNER_DRAWN_PART_OWNERS[root.typeOf(node)]
+          ? ownerDrawnPartNodeData(root, node, rect)
+          : // (ADR-300: a SideNav row's chevron button is the `SideNavItem` rule's `all: unset`
+            //  box — no Button paint; its glyph draws itself.)
+            catalogSideNavChevronItem(
+                node,
+                (id) => root.canvasInputs.get(id),
+                root.typeOf,
+              )
+            ? container(node, rect)
+            : binding &&
+                // (ADR-259 Phase 2: a prefix box Group draws the Input rule's box — not a Group's.)
+                !catalogFieldBox(
                   node,
                   (id) => root.canvasInputs.get(id),
                   root.typeOf,
                 )
-              ? container(node, rect)
-              : binding &&
-                  // (ADR-259 Phase 2: a prefix box Group draws the Input rule's box — not a Group's.)
-                  !catalogFieldBox(
+              ? ruleDrawnPart(node)
+                ? rulePartNodeData(
+                    root,
                     node,
-                    (id) => root.canvasInputs.get(id),
-                    root.typeOf,
+                    input,
+                    rect,
+                    ruleDrawnPart(node)!,
                   )
-                ? ruleDrawnPart(node)
-                  ? rulePartNodeData(
-                      root,
+                : placeFlexWords(
+                    binding(
                       node,
-                      input,
                       rect,
-                      ruleDrawnPart(node)!,
-                    )
-                  : placeFlexWords(
-                      binding(
-                        node,
-                        rect,
-                        parent,
-                        root.textWraps(node.id),
-                        root.labelSuffix(node.id),
-                      ),
-                      root.flexWordsPlace(node.id, rect),
-                      node,
-                      rect.height,
-                    )
-                : ruleNodeData(root, node, rect),
-        ),
-        rect,
-        root.colorMode,
-        () => textColorOf(root, node),
+                      parent,
+                      root.textWraps(node.id),
+                      root.labelSuffix(node.id),
+                    ),
+                    root.flexWordsPlace(node.id, rect),
+                    node,
+                    rect.height,
+                  )
+              : ruleNodeData(root, node, rect),
       ),
+      rect,
+      root.colorMode,
+      () => textColorOf(root, node),
     ),
   );
+  return withOverflowClip(node, withPickerSpinner(root, node, rect, drawn));
+}
+
+/**
+ * A loading picker's field spinner at rest (`pickerSpinner.ts`): before a Select trigger's chevron, or over a
+ * ComboBox's input before its button — the ProgressCircle rule's own indeterminate mark.
+ */
+function withPickerSpinner(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  rect: Rect,
+  data: SkiaNodeData,
+): SkiaNodeData {
+  if (
+    typeof node.derivedProps?._pickerSpinner !== "number" ||
+    node.derivedProps._pickerValue === true
+  )
+    return data;
+  const rule = root.runtime.graph.library.rules.get("ProgressCircle" as never);
+  if (!rule) return data;
+  const { diameter, size, comboBoxEnd } = CATALOG_PICKER_SPINNER;
+  const last = node.children[node.children.length - 1];
+  const glyph =
+    node.derivedProps._pickerTrigger === true && last !== undefined
+      ? root.getGeometry([last]).get(last)
+      : undefined;
+  const mark = catalogRuleNodeData({
+    node: {
+      ...node,
+      props: { size, isIndeterminate: true },
+      derivedProps: undefined,
+      visual: {},
+      layout: {},
+      sizing: {},
+      children: [],
+    } as unknown as CatalogConsumerNode,
+    rect: { width: diameter, height: diameter },
+    rule,
+    type: "ProgressCircle",
+    authoredVisual: {},
+    theme: root.colorMode,
+  });
+  return {
+    ...data,
+    children: [
+      ...(data.children ?? []),
+      {
+        ...mark,
+        x: glyph
+          ? glyph.x - node.derivedProps._pickerSpinner
+          : rect.width -
+            edgePixels(catalogBoxModel(node).borderWidth) -
+            comboBoxEnd -
+            diameter,
+        y: (rect.height - diameter) / 2,
+      },
+    ],
+  };
 }
 
 /** Boxes whose authored `color` the DOM does not write (`catalogDomStyle` — their Text carries its own). */

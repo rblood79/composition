@@ -1037,6 +1037,8 @@ const catalog: TranslationKeys = {
     pagesColumnReserved: "Pages 시스템 열의 이름이다 — 다른 이름을 쓴다",
     pagesSystemCollection: "Pages collection 은 지우거나 API 로 채울 수 없다",
     routeTaken: "다른 페이지가 이미 이 경로를 쓴다",
+    rowTextFromData:
+      "연결된 데이터의 글자라 여기서 바꿀 수 없습니다. 데이터나 페이지 이름을 바꾸거나 연결을 해제하세요.",
     homePageFixed: "Home 은 맨 위 · 경로 / 로 고정",
     routeEmpty: "페이지에는 경로가 있어야 한다",
     routeCharacters: "경로는 영문 · 숫자 · 하이픈 또는 :param 조각으로 쓴다",

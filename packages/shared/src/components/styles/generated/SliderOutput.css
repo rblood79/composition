@@ -16,6 +16,7 @@
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
+  white-space: nowrap;
 
   /* Default variant */
   background: transparent;

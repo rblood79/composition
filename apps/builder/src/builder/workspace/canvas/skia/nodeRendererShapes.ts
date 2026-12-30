@@ -142,8 +142,16 @@ export function cssDashPattern(
   let gap = style === "dotted" ? width * 2 : width < 3 ? width * 2 : width;
   gap = Math.max(gap, 1);
   if (pathLength && pathLength > dash + gap) {
-    const n = Math.max(1, Math.round(pathLength / (dash + gap)));
-    gap = Math.max(1, pathLength / n - dash);
+    // (Blink `StyledStrokeData` — of the two whole counts around it, the one whose gap is nearest the default.)
+    const fewer = Math.max(1, Math.floor(pathLength / (dash + gap)));
+    const wide = pathLength / fewer - dash;
+    const narrow = pathLength / (fewer + 1) - dash;
+    gap = Math.max(
+      1,
+      narrow <= 0 || Math.abs(wide - gap) < Math.abs(narrow - gap)
+        ? wide
+        : narrow,
+    );
   }
   return [dash, gap];
 }

@@ -158,6 +158,20 @@ export function catalogEmptyCellText(
 }
 
 /**
+ * Boxes whose words are one text child (ADR-276 — a Button · ToggleButton's Text{label}; a crumb's, a Tab's): a
+ * double click on the box edits that child, without entering the box.
+ */
+const LABELLED_BOX_BINDINGS: ReadonlySet<string> = new Set([
+  "button",
+  "togglebutton",
+  "breadcrumb",
+  "tab",
+]);
+export const catalogEditsLabelInPlace = (
+  record: { readonly bindingId?: string } | undefined,
+): boolean => LABELLED_BOX_BINDINGS.has(record?.bindingId ?? "");
+
+/**
  * The record a double click edits the text of, when it enters nothing (`resolveCatalogContextEntry`
  * is `undefined`): the click target when it has its own text, else the text drawn under the
  * pointer inside it (a container the double click cannot enter). `undefined` = no text to edit.
@@ -170,11 +184,9 @@ export function resolveCatalogTextEditRecord(
 ): string | undefined {
   if (hasText(targetId)) return targetId;
   if (pickedId === targetId) {
-    // ADR-276: a Button · ToggleButton's words are its Text{label} child — a double click on the
-    // box edits that child (as the old own-label button edited in place).
     const target = records.get(targetId);
-    if (target?.bindingId === "button" || target?.bindingId === "togglebutton")
-      return target.children?.find((id) => hasText(id));
+    if (catalogEditsLabelInPlace(target))
+      return target?.children?.find((id) => hasText(id));
     // An empty Table cell's Text has no width to double click: the cell's box stands for it.
     return catalogEmptyCellText(records, target);
   }

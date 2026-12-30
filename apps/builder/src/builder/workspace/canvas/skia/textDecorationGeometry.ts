@@ -56,10 +56,14 @@ export function resolveCssDecorationLines(
 /**
  * SkParagraph adds half the letter spacing before each glyph and half after; CSS adds it all after.
  * Moving the paragraph by this puts the glyphs where the Preview has them (the line width is the
- * same — every glyph carries the whole spacing in both).
+ * same — every glyph carries the whole spacing in both). Only a start-aligned line stands late: SkParagraph
+ * centres · ends a line by its whole width, the leading half left out (measured 2026-12-30: spacing 3,
+ * "Toggle" 60.42 in 200 → first glyph 69.79 centred, 139.58 at the end, 1.5 at the start).
  */
 export function cssLetterSpacingShift(
   letterSpacing: number | undefined,
+  align?: unknown,
 ): number {
-  return letterSpacing ? -letterSpacing / 2 : 0;
+  if (!letterSpacing || align === "center" || align === "right") return 0;
+  return -letterSpacing / 2;
 }

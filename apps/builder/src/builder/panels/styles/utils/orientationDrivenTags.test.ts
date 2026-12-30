@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ORIENTATION_DRIVEN_TAGS,
   LABEL_POSITION_DRIVEN_TAGS,
+  isOrientationDerivedTag,
   resolveDirectionDrivenProp,
   isDirectionDrivenTag,
   flexDirectionToDrivenValue,
@@ -24,9 +25,11 @@ describe("orientationDrivenTags", () => {
         "actionbuttongroup",
         "colorslider",
         "illustratedmessage",
+        "resizablepanelgroup",
         "segmentedcontrol",
         "selectboxgroup",
         "steplist",
+        "timeline",
         "togglebuttongroup",
         "toolbar",
       ]);
@@ -282,5 +285,18 @@ describe("orientationDrivenTags", () => {
       ).toBeUndefined();
       expect(resolveDrivenFlexDirection("frame", {})).toBeUndefined();
     });
+  });
+
+  it("방향이 orientation 의 파생값인 타입은 그 prop 만 읽는다 — 없으면 binding 기본값", () => {
+    for (const type of ["ResizablePanelGroup", "StepList", "Timeline"])
+      expect(isOrientationDerivedTag(type)).toBe(true);
+    expect(isOrientationDerivedTag("ToggleButtonGroup")).toBe(false);
+    expect(resolveDrivenFlexDirection("Timeline", {})).toBe("column");
+    expect(resolveDrivenFlexDirection("ResizablePanelGroup", {})).toBe("row");
+    expect(
+      resolveDrivenFlexDirection("ResizablePanelGroup", {
+        orientation: "vertical",
+      }),
+    ).toBe("column");
   });
 });

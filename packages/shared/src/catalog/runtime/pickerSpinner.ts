@@ -5,6 +5,7 @@ import {
   useState,
   type ReactElement,
 } from "react";
+import { CATALOG_PICKER_SPINNER } from "./pickerSpinnerBox";
 import { ProgressCircle } from "../../components/ProgressCircle";
 // (the pickers' state contexts come with the picker family — a named import here would keep RAC's
 //  Select · ComboBox, and everything they draw with, in what every document receives: ADR-353)
@@ -27,7 +28,7 @@ function PickerSpinner({
   if (loadingState !== "loading" || isOpen) return null;
   return createElement(ProgressCircle, {
     isIndeterminate: true,
-    size: "S",
+    size: CATALOG_PICKER_SPINNER.size,
     "aria-label": "Loading…",
   });
 }
@@ -63,14 +64,13 @@ function ComboBoxSpinner({
     shown && (!!state?.isOpen || manual || loadingState === "loading");
   if (!visible) return null;
   // (The field's button lies over the input's end — the ComboBox sheet's negative margin — so the
-  // spinner lies over it too, just before the button: S2's place. The Canvas loads nothing, so it
-  // has no counterpart.)
+  // spinner lies over it too, just before the button: S2's place.)
   return createElement(
     "span",
     {
       style: {
         position: "absolute",
-        insetInlineEnd: 30,
+        insetInlineEnd: CATALOG_PICKER_SPINNER.comboBoxEnd,
         top: "50%",
         transform: "translateY(-50%)",
         display: "flex",
@@ -79,7 +79,7 @@ function ComboBoxSpinner({
     },
     createElement(ProgressCircle, {
       isIndeterminate: true,
-      size: "S",
+      size: CATALOG_PICKER_SPINNER.size,
       "aria-label": "Loading…",
     }),
   );
@@ -88,7 +88,8 @@ function ComboBoxSpinner({
 /**
  * The field spinner a bound picker's part carries (`useAsyncList.loadingState` → S2
  * `loadingState`): a Select's trigger Button, a ComboBox's control Group. `undefined` for any
- * other part or an idle picker. The Canvas loads nothing, so it has no counterpart.
+ * other part or an idle picker. The Canvas draws the same one at rest (`_pickerSpinner`, `presence.ts`) for a
+ * picker whose own `loadingState` is `loading`.
  */
 export function catalogPickerSpinner(
   pickerType: string | undefined,

@@ -10,7 +10,10 @@ import {
 import * as RAC from "react-aria-components";
 import { CATALOG_COLOR_CONTROL_OUTLINE_CSS } from "@composition/rendering";
 import { CatalogColorHandle } from "../colorHandleDom.runtime";
-import { CATALOG_COLOR_WHEEL_TRACK } from "../../resolvers/resolveCatalogRuleCanvasBox";
+import {
+  CATALOG_COLOR_WHEEL_TRACK,
+  catalogColorWheelDiameter,
+} from "../../resolvers/resolveCatalogRuleCanvasBox";
 import {
   COLOR_FACE_OUTLINE,
   type DomBinding,
@@ -46,8 +49,13 @@ export const BINDINGS_COLOR: Readonly<Record<string, DomBinding>> = {
     }),
   // S2 ColorWheel: the track's outline (offset −1) and the inner border `div` (inset = the track,
   // its outline outside) — none while disabled (`colorHandle.ts`, the Canvas `color_wheel_track`).
-  colorwheeltrack: (node, style) =>
-    createElement(
+  // (The ring follows the track — its static place, right after it — so an authored border · padding on
+  //  the wheel moves both, as the Canvas draws them in the track's one box.)
+  colorwheeltrack: (node, style, _children, _context, root) => {
+    const wheel = root?.domInputs.get(node.parentId);
+    const diameter = catalogColorWheelDiameter(wheel?.props.size);
+    const inner = diameter - 2 * CATALOG_COLOR_WHEEL_TRACK;
+    return createElement(
       Fragment,
       { key: node.id },
       createElement(RAC.ColorWheelTrack as ElementType, {
@@ -63,11 +71,14 @@ export const BINDINGS_COLOR: Readonly<Record<string, DomBinding>> = {
         className: "color-wheel-inner-ring",
         style: {
           position: "absolute",
-          inset: CATALOG_COLOR_WHEEL_TRACK,
+          width: inner,
+          height: inner,
+          transform: `translate(${CATALOG_COLOR_WHEEL_TRACK}px, ${CATALOG_COLOR_WHEEL_TRACK - diameter}px)`,
           pointerEvents: "none",
           borderRadius: "50%",
           outline: CATALOG_COLOR_CONTROL_OUTLINE_CSS,
         },
       }),
-    ),
+    );
+  },
 };

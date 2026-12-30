@@ -43,6 +43,7 @@ const clipped = { overflow: "hidden", "white-space": "nowrap" };
 /** 일정 chip 의 칠 — 일정 색 (`--schedule-color`, 없으면 accent) 의 옅은 칠 (Gantt 작업 막대와 같다). */
 const headText = {
   "text-align": "center",
+  "word-break": "normal",
   color: "var(--fg-muted)",
   "font-weight": String(EVENT_CALENDAR_HEAD_WEIGHT),
 };
@@ -191,6 +192,8 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             "align-items": "center",
             "justify-content": "center",
             "border-radius": "var(--radius-full)",
+            // (the calendar's `word-break` is not for a number)
+            "word-break": "normal",
           },
         },
         "& .schedule-cell[data-outside-month] .schedule-day": {

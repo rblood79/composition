@@ -225,6 +225,7 @@ import { RAC_SLOT_PROVIDERS } from "../generated/racSlotProviders";
 import { activeComponentRulesTable } from "../designSystem/active";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import { catalogBoxModel } from "./boxModel";
+import { CATALOG_PICKER_SPINNER } from "./pickerSpinnerBox";
 import {
   catalogContainerLayerAbove,
   catalogContainerLayerOf,
@@ -3819,6 +3820,22 @@ function derivedPropsBeforeSkeleton(
           ...(typeOf(node) === "Icon" ? { _pickerIcon: true } : {}),
           _pickerInvalid: picker.props.isInvalid === true,
           _overlayOpen: catalogOverlayOpen(picker, get, typeOf),
+          // (S2 Picker `loadingState`: the closed trigger's spinner before the chevron — `pickerSpinner.ts`.)
+          ...(typeOf(node) !== "Icon" &&
+          typeOf(picker) === "Select" &&
+          picker.props.loadingState === "loading" &&
+          !catalogOverlayOpen(picker, get, typeOf)
+            ? {
+                _pickerSpinner:
+                  CATALOG_PICKER_SPINNER.diameter +
+                  (Number(
+                    catalogBoxModel(
+                      (typeOf(node) === "Button" ? node : get(node.parentId)) ??
+                        node,
+                    ).gap,
+                  ) || 0),
+              }
+            : {}),
           isDisabled:
             picker.props.isDisabled === true ||
             node.props.isDisabled === true ||
@@ -3826,6 +3843,17 @@ function derivedPropsBeforeSkeleton(
           isQuiet: picker.props.isQuiet === true,
         }
       : {};
+  // (S2 ComboBox `loadingState`: the spinner over the field's end, before its button.)
+  const comboLoading =
+    typeOf(node) === "Group" &&
+    (() => {
+      const field = get(node.parentId);
+      return (
+        !!field &&
+        typeOf(field) === "ComboBox" &&
+        field.props.loadingState === "loading"
+      );
+    })();
   // (A trigger Button's open overlay — S2 `Button` `isHovered || overlayTriggerState.isOpen`: the
   //  rule's `isExpanded` branch, the DOM's `aria-expanded`.)
   const triggerOpen =
@@ -3844,6 +3872,9 @@ function derivedPropsBeforeSkeleton(
       ? { isDisabled: true }
       : {}),
     ...pickerPart,
+    ...(comboLoading
+      ? { _pickerSpinner: CATALOG_PICKER_SPINNER.diameter }
+      : {}),
     // (ADR-326 §4.4 · §4.5 — a Cascader's open screen: an item's row state and `tree` level, a
     //  `tree` row's chevron, a `drill` trail's crumbs and their label text.)
     ...catalogCascaderOpenDerived(node, get, typeOf, locale),

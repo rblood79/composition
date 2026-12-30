@@ -154,9 +154,11 @@ export const CALENDAR_GRID_ROOT_SELECTORS: Record<string, Entry> = {
       "line-height": "var(--text-sm--line-height)",
       padding: "var(--spacing-xs)",
       height: CELL,
+      "word-break": "normal",
     },
   },
   [BODY_CELL]: { styles: { padding: "var(--spacing-2xs)" } },
+  // (A day's number never breaks — the calendar's `word-break` is for its heading: 「1 · 0」 on two lines.)
   [`${BODY_CELL} .react-aria-CalendarCell`]: {
     styles: {
       "aspect-ratio": "1",
@@ -167,6 +169,7 @@ export const CALENDAR_GRID_ROOT_SELECTORS: Record<string, Entry> = {
       "align-items": "center",
       "justify-content": "center",
       "border-radius": "var(--radius-full)",
+      "word-break": "normal",
     },
   },
 };

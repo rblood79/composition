@@ -2243,10 +2243,12 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
   // `calendarModel.ts` — RAC's date arithmetic for the calendar's duration, first day and weeks).
   if (model) {
     const shapes: Shape[] = [];
+    // (The weekday cell's own side padding — the sheet's `th`: a name wider than what it leaves starts there.)
+    const weekdayPad = Number(resolveToken("{spacing.xs}" as TokenRef)) || 0;
     model.weekdays.forEach((weekday, col) => {
       shapes.push({
         type: "text" as const,
-        x: col * cellBox + CELL_PAD,
+        x: col * cellBox + weekdayPad,
         y: weekdayY,
         text: weekday,
         fontSize,
@@ -2255,7 +2257,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
         fill: "{color.neutral-subdued}" as TokenRef,
         align: "center" as const,
         baseline: "middle" as const,
-        maxWidth: cellSize,
+        maxWidth: Math.max(1, cellBox - weekdayPad * 2),
         whiteSpace: "nowrap" as const,
       });
     });
@@ -2386,9 +2388,11 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
             strokeCap: "round" as const,
           });
         }
+        // (The day is centred in its cell even where it is wider than it — the DOM cell is a flex box, its
+        //  text an item that runs out both sides; a text's own `center` starts such a line at its edge.)
         shapes.push({
           type: "text" as const,
-          x: cellLeft,
+          x: cellLeft - fontSize,
           y: cy,
           text: day,
           fontSize,
@@ -2397,7 +2401,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
           fill: dayFill,
           align: "center" as const,
           baseline: "middle" as const,
-          maxWidth: cellSize,
+          maxWidth: cellSize + fontSize * 2,
           whiteSpace: "nowrap" as const,
         });
         if (isToday)
@@ -3121,9 +3125,8 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     : typeof size.height === "number"
       ? size.height
       : 32;
-  const radius = diameter / 2;
   // The whole laid-out box under the rule's corner (`full` — a circle while square, else a pill), with
-  //   the border the author gave it. The plain square stays the circle shape.
+  //   the border the author gave it.
   const own = props.style as Record<string, unknown> | undefined;
   const width = isLaid ? Number(box._containerWidth) : diameter;
   const height = isLaid ? Number(box._containerHeight) : diameter;
@@ -3135,56 +3138,39 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     own?.borderRadius === undefined
       ? Math.min(width, height) / 2
       : parsePxValue(own.borderRadius as string, 0);
-  const isCircle =
-    width === height && borderWidth === 0 && own?.borderRadius === undefined;
-
   const bgColor =
     paint.backgroundColor ?? ("{color.neutral-subtle}" as TokenRef);
 
-  const shapes: Shape[] = !isCircle
-    ? [
-        {
-          id: "bg",
-          presentationRole: "background-fill",
-          type: "roundRect" as const,
-          x: 0,
-          y: 0,
-          width,
-          height,
-          radius: corner,
-          fill: bgColor,
-        },
-        ...(borderWidth > 0
-          ? [
-              {
-                type: "border" as const,
-                target: "bg",
-                borderWidth,
-                color: paint.borderColor!,
-                radius: corner,
-                ...authoredBorderStyle(own),
-              },
-            ]
-          : []),
-      ]
-    : [
-        // 원형 배경 (circle 전체가 아바타 외형)
-        {
-          id: "bg",
-          presentationRole: "background-fill",
-          type: "circle" as const,
-          x: radius,
-          y: radius,
-          radius,
-          fill: bgColor,
-        },
-      ];
+  const shapes: Shape[] = [
+    {
+      id: "bg",
+      presentationRole: "background-fill",
+      type: "roundRect" as const,
+      x: 0,
+      y: 0,
+      width,
+      height,
+      radius: corner,
+      fill: bgColor,
+    },
+    ...(borderWidth > 0
+      ? [
+          {
+            type: "border" as const,
+            target: "bg",
+            borderWidth,
+            color: paint.borderColor!,
+            radius: corner,
+            ...authoredBorderStyle(own),
+          },
+        ]
+      : []),
+  ];
   // S2 `isOverBackground`: a solid outline in the background color outside the circle — 1px, 2px
   // at numeric size 64 (S2 `imageStyles` `isLarge`); `lh` uses one line's actual height.
   // The DOM's `outline` (`Avatar.tsx`) is drawn last, over
-  // the image or the initials it does not touch. The converter strokes a circle inside its edge
-  // (a box border — `renderSolidBorder`), so the ring's edge is the circle's plus the whole outline:
-  // half of it put the ring over the circle's last pixel and left it a pixel short outside.
+  // the image or the initials it does not touch. A box border lies inside its edge, so the ring's box
+  // is the avatar's plus the whole outline.
   const sourceSize = props.size;
   const large =
     typeof sourceSize === "number"
@@ -3194,7 +3180,7 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
         : diameter >= 64;
   const outline = props.isOverBackground === true ? (large ? 2 : 1) : 0;
   const withOutline = (list: Shape[]): Shape[] =>
-    outline && !isCircle
+    outline
       ? [
           ...list,
           {
@@ -3215,20 +3201,7 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
             radius: corner && corner + outline,
           },
         ]
-      : outline
-        ? [
-            ...list,
-            {
-              type: "circle" as const,
-              x: radius,
-              y: radius,
-              radius: radius + outline,
-              fill: "transparent",
-              stroke: "{color.base}" as TokenRef,
-              strokeWidth: outline,
-            },
-          ]
-        : list;
+      : list;
 
   // 자식 보유(미래 확장) 시 shell(circle bg)만 — 내용은 자식이 담당.
   if ((props as Record<string, unknown>)._hasChildren)
@@ -3267,11 +3240,9 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
   const ff = (style?.fontFamily as string) || fontFamily.sans;
   const textColor = paint.color ?? ("{color.neutral}" as TokenRef);
 
-  // x=0/y=0 + align:center/baseline:middle → 컨테이너(=원 지름) 전체 기준 정중앙.
-  // specShapeConverter 의 text x 계약은 "중심 좌표"가 아니라 "좌측 오프셋 padding" 이다:
-  //   x>0 + align:center → paddingLeft=x, maxWidth=containerWidth-2x (좌우 대칭 여백 축소)
-  // 따라서 x=radius 를 넘기면 정렬 기준 구간이 [radius, radius+diameter] 로 밀려
-  // 이니셜이 원 우측 가장자리에 그려진다(DOM Avatar.tsx 의 justifyContent:center 와 발산).
+  // x=0/y=0 + align:center/baseline:middle → 컨테이너 전체 기준 정중앙 (text 의 x 는 중심이 아니라 왼쪽
+  // 오프셋이다). 작성한 정렬 (`_wordsAt` — DOM 의 flex 상자가 span 을 놓는 자리) 이 있으면 그 변에 붙는다.
+  const at = props._wordsAt as { x: number; y: number } | undefined;
   shapes.push({
     type: "text" as const,
     x: 0,
@@ -3281,8 +3252,13 @@ const avatar: SkiaPrimitiveDrawFn = ({ props, size, paint, style }) => {
     fontFamily: ff,
     fontWeight: fw,
     fill: textColor,
-    align: "center" as const,
-    baseline: "middle" as const,
+    align: at?.x === 0 ? "left" : at?.x === 1 ? "right" : "center",
+    ...(at?.y === 0
+      ? { baseline: "top" as const }
+      : {
+          baseline: "middle" as const,
+          ...(at?.y === 1 ? { verticalAlign: "bottom" as const } : {}),
+        }),
   });
 
   return withOutline(shapes);

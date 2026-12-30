@@ -1079,8 +1079,8 @@ export function childClipRectOf(
   },
   clipRect: ClipRect,
 ): ClipRect {
-  if (!children.clipChildren || children.width <= 0 || children.height <= 0)
-    return clipRect;
+  // (A box squeezed to nothing — a Carousel's track in a 20px Carousel — cuts all of its content.)
+  if (!children.clipChildren) return clipRect;
   const [top, right, bottom, left] = clipInsetSides(children.clipBorderInset);
   // 조상 clip 과 교차가 비면 EMPTY_CLIP — null(=클립 없음)로 되돌리면
   //   전부 잘린 서브트리가 오히려 무제한 히트 가능해진다.
@@ -3369,7 +3369,7 @@ function executeCommandRange(
       }
 
       case CMD_CHILDREN_BEGIN: {
-        const clip = cmd.clipChildren && cmd.width > 0 && cmd.height > 0;
+        const clip = cmd.clipChildren;
         if (clip) {
           canvas.save();
           const [top, right, bottom, left] = clipInsetSides(

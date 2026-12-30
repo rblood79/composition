@@ -10,6 +10,7 @@ import type {
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import {
   resolveCatalogContextEntry,
+  catalogEditsLabelInPlace,
   resolveCatalogTextEditRecord,
 } from "../canvasPick";
 import { catalogTextKey } from "../canvasText";
@@ -70,8 +71,7 @@ async function open(origin: string) {
     catalogHasOwnText(library, records, id, catalogTextKey);
   /** The Canvas double click (no editing context, `picked` under the pointer): the text it edits. */
   const doubleClick = (picked: string) =>
-    top.bindingId !== "button" &&
-    top.bindingId !== "togglebutton" &&
+    !catalogEditsLabelInPlace(top) &&
     resolveCatalogContextEntry(records, picked, undefined)
       ? "enters"
       : resolveCatalogTextEditRecord(records, picked, top.id, hasText);
@@ -85,7 +85,15 @@ async function open(origin: string) {
   const text = under(top.id).find(
     (id) => workspace.root.typeOf(records.get(id)!) === "Text",
   );
-  return { top, doubleClick, label, text };
+  return {
+    top,
+    doubleClick,
+    label,
+    text,
+    records,
+    hasText,
+    typeOf: workspace.root.typeOf,
+  };
 }
 
 describe("a double click on a field's own area does not edit the text its Label part draws", () => {
@@ -103,4 +111,24 @@ describe("a double click on a field's own area does not edit the text its Label 
     expect(text).toBeDefined();
     expect(doubleClick(top.id)).toBe(text);
   });
+
+  it.each([
+    ["breadcrumbs", "Breadcrumb"],
+    ["tabs", "Tab"],
+  ])(
+    "a %s item edits its one label, without being entered",
+    async (origin, type) => {
+      const { records, typeOf, hasText } = await open(origin);
+      const item = [...records.values()].find((r) => typeOf(r) === type)!;
+      expect(catalogEditsLabelInPlace(item)).toBe(true);
+      const edited = resolveCatalogTextEditRecord(
+        records,
+        item.id,
+        item.id,
+        hasText,
+      )!;
+      expect(records.get(edited)!.parentId).toBe(item.id);
+      expect(typeOf(records.get(edited)!)).toBe("Text");
+    },
+  );
 });

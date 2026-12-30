@@ -1279,6 +1279,20 @@ export function instanceBindings(
         : scalarValue(draft, defaults[key]));
     if (value !== undefined) bindings[key] = value;
   }
+  // (The keys another prop's value picks, as the resolver reads them — a ProductCard's `{productButtonSize}`
+  //  from its `size`: a copy without them kept the placeholder's own words.)
+  const maps =
+    definition && "bindingMaps" in definition
+      ? definition.bindingMaps
+      : undefined;
+  for (const [key, map] of Object.entries(maps ?? {})) {
+    const chosen = bindings[map.from];
+    const value =
+      chosen !== undefined && Object.hasOwn(map.values, String(chosen))
+        ? map.values[String(chosen)]
+        : map.otherwise;
+    if (value !== undefined) bindings[key] = value;
+  }
   return bindings;
 }
 

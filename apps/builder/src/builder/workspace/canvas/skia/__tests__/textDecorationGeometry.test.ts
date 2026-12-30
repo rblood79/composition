@@ -75,4 +75,9 @@ describe("cssLetterSpacingShift — SkParagraph splits the spacing around each g
     expect(cssLetterSpacingShift(-2)).toBe(1);
     expect(cssLetterSpacingShift(undefined)).toBe(0);
   });
+  it("a centred · end-aligned line stands by its whole width already", () => {
+    expect(cssLetterSpacingShift(4, "left")).toBe(-2);
+    expect(cssLetterSpacingShift(4, "center")).toBe(0);
+    expect(cssLetterSpacingShift(4, "right")).toBe(0);
+  });
 });

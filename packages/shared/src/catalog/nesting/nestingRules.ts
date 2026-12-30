@@ -359,6 +359,8 @@ export const DOM_LEAF_TYPES: ReadonlySet<string> = new Set([
   "Avatar",
   "Chart",
   "ProgressCircle",
+  // (ADR-321 — its stars are its own: the DOM renders no node put in it, the Canvas drew one.)
+  "Rating",
   "DataTable",
   "Separator",
   // (Skeleton — ADR-314: an S2 context around content, no longer a placeholder leaf.)

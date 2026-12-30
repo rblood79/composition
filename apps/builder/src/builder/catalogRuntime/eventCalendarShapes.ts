@@ -44,6 +44,8 @@ export function eventCalendarShapes(
   if (typeof source !== "string") return [];
   const scene = eventCalendarScene(JSON.parse(source) as EventCalendarSource);
   const { width, height } = input.rect;
+  // (No room, no grid: squeezed to nothing in a row, its lines stood in the place of the box.)
+  if (!(width > 0) || !(height > 0)) return [];
   const fg = color("{color.neutral}");
   const subdued = color("{color.neutral-subdued}");
   const border = color("{color.border}");

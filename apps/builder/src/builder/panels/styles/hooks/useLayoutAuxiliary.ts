@@ -3,6 +3,7 @@ import { resolveLayoutSpecPreset } from "../utils/specPresetResolver";
 import { firstDefined } from "../utils/styleValueHelpers";
 import { useElementStyleContext } from "./useElementStyleContext";
 import {
+  isOrientationDerivedTag,
   resolveDirectionDrivenProp,
   resolveDrivenFlexDirection,
 } from "../utils/orientationDrivenTags";
@@ -58,7 +59,9 @@ function useResolvedLayoutFields(id: string | null): ResolvedLayoutFields {
     const drivenFlexDirection =
       premiseFlexDirection === undefined
         ? undefined
-        : (renderedFlexDirection ?? premiseFlexDirection);
+        : isOrientationDerivedTag(type)
+          ? premiseFlexDirection
+          : (renderedFlexDirection ?? premiseFlexDirection);
 
     return {
       display: resolvedDisplay,

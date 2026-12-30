@@ -97,6 +97,7 @@
   .react-aria-EventCalendarView .schedule-column-title {
     padding: 0 4px;
     text-align: center;
+    word-break: normal;
     color: var(--fg-muted);
     font-weight: 700;
     box-shadow: inset 0 -1px var(--border);
@@ -159,6 +160,7 @@
   .react-aria-EventCalendarView .schedule-grid th {
     padding: 0 4px;
     text-align: center;
+    word-break: normal;
     color: var(--fg-muted);
     font-weight: 700;
   }
@@ -189,6 +191,7 @@
     align-items: center;
     justify-content: center;
     border-radius: var(--catalog-token-radius-full);
+    word-break: normal;
   }
 
   .react-aria-EventCalendarView .schedule-cell[data-outside-month] .schedule-day {

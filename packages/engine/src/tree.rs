@@ -1637,6 +1637,13 @@ impl LayoutTree {
         }
         match resolve_dimension_opt(node.style.min_height.as_deref(), &self.ctx_for(area_h)) {
             Some(min) => (min + self.child_block_margin(child, area_w)).min(outer),
+            // 자동 최소 크기는 scroll container 에서 0 이다 (CSS-GRID-1 §6.6) — padding · border · margin 만
+            // 남는다. 낮은 행을 받은 GridListItem 의 두 줄 (말줄임이라 `overflow: hidden`) 이 그 높이를 나눈다.
+            None if is_scroll_container(&node.style) => {
+                (axis_pad_border(&node.style, &self.ctx_for(area_w), false)
+                    + self.child_block_margin(child, area_w))
+                .min(outer)
+            }
             None => outer,
         }
     }
@@ -3724,7 +3731,7 @@ impl LayoutTree {
                 (INDEFINITE_AVAIL, child_containing_h) // column → cross = width
             }
         };
-        let child_solves: Vec<(f32, f32)> = children.iter().map(|&c| child_cross_solve(c)).collect();
+        let mut child_solves: Vec<(f32, f32)> = children.iter().map(|&c| child_cross_solve(c)).collect();
         let mut child_sizes: Vec<(f32, f32)> = Vec::with_capacity(children.len());
         let wraps = matches!(style.flex_wrap.as_deref(), Some("wrap") | Some("wrap-reverse"));
 
@@ -3802,6 +3809,9 @@ impl LayoutTree {
             };
             let cs = if let Some((fit, pbh)) = fit {
                 self.mark_subtree_dirty(c);
+                // (3.5 재-solve 도 이 폭에서 — 높이가 줄면 indefinite 로 다시 풀려 글자가 도로 한 줄이 됐다:
+                //  60 × 24 CheckboxGroup, Chrome 69.6 / 엔진 81.3.)
+                child_solves[i].0 = fit + pbh;
                 let (_, h) = self.solve_node(c, fit + pbh, sh);
                 (fit, h)
             } else if wraps {
@@ -7547,6 +7557,10 @@ fn preferred_size_behaves_as_auto(v: Option<&str>) -> bool {
         return true;
     };
     if t.is_empty() || t.eq_ignore_ascii_case("auto") || t.ends_with('%') {
+        return true;
+    }
+    // (`fit-content` 낱말은 트랙 함수 `fit-content(…)` 가 아니라 `SizingFn` 이 모른다.)
+    if size_is_intrinsic_keyword(Some(t)) {
         return true;
     }
     matches!(

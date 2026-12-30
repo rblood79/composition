@@ -93,9 +93,37 @@ const ORIENTATION_NOT_DRIVEN: ReadonlySet<string> = new Set([
   "tab",
 ]);
 
+/**
+ * 방향이 sheet 의 블록이 아니라 `orientation` 의 파생값인 컨테이너 (`catalogResizableLayout` · `catalogStepListLayout`
+ * · `catalogTimelineLayout`). `flexDirection` 을 직접 쓰면 손잡이 · 연결선은 옛 축에 남아 1×0 으로 접힌다.
+ */
+const ORIENTATION_DERIVED_TYPES = [
+  "ResizablePanelGroup",
+  "StepList",
+  "Timeline",
+] as const;
+
 /** Direction 토글이 `props.orientation` 으로 번역되는 컨테이너. */
-export const ORIENTATION_DRIVEN_TAGS: ReadonlySet<string> =
-  directionDrivenTypes("orientation", "orientation", ORIENTATION_NOT_DRIVEN);
+export const ORIENTATION_DRIVEN_TAGS: ReadonlySet<string> = new Set([
+  ...directionDrivenTypes("orientation", "orientation", ORIENTATION_NOT_DRIVEN),
+  ...ORIENTATION_DERIVED_TYPES.map((type) => type.toLowerCase()),
+]);
+
+/**
+ * 방향의 유일한 출처가 prop 인 컨테이너 (`ORIENTATION_DERIVED_TYPES`) — record 의 `flexDirection` 은 rule 의 휴지
+ * 값이라 그려진 축이 아니다 (파생값은 배치 입력에만 실린다).
+ */
+export function isOrientationDerivedTag(type: string | undefined): boolean {
+  return ORIENTATION_DEFAULTS.has((type ?? "").toLowerCase());
+}
+
+/** 값이 없을 때의 `orientation` (binding 기본값 — Timeline 은 vertical). */
+const ORIENTATION_DEFAULTS: ReadonlyMap<string, unknown> = new Map(
+  ORIENTATION_DERIVED_TYPES.map((type) => [
+    type.toLowerCase(),
+    getPrimitiveBinding(type)?.props?.accepts?.orientation?.default,
+  ]),
+);
 
 /**
  * 식은 맞지만 현행 집합에 없는 타입 — Form 은 위 ⚠️ 제외 사유.
@@ -214,5 +242,8 @@ export function resolveDrivenFlexDirection(
 ): "row" | "column" | undefined {
   const prop = resolveDirectionDrivenProp(type);
   if (!prop) return undefined;
-  return drivenValueToFlexDirection(prop, props?.[prop]);
+  return drivenValueToFlexDirection(
+    prop,
+    props?.[prop] ?? ORIENTATION_DEFAULTS.get((type ?? "").toLowerCase()),
+  );
 }

@@ -93,9 +93,12 @@ import {
 } from "../workspace/canvas/skia/specBuildHelpers";
 import { specShapesToSkia } from "../workspace/canvas/skia/specShapeConverter";
 import { resolveBorderGeometry } from "../workspace/canvas/styleConversion/borderGeometry";
-import type {
-  CatalogCompositionRoot,
-  CatalogConsumerNode,
+import {
+  alignShare,
+  justifyShare,
+  stacksItems,
+  type CatalogCompositionRoot,
+  type CatalogConsumerNode,
 } from "./compositionRoot";
 import {
   catalogItemTrailingIcon,
@@ -741,7 +744,7 @@ export function catalogRatingStarShapes(
     width: input.rect.width - left - right,
     height: input.rect.height - top - bottom,
   });
-  return catalogRatingStarFills(catalogRatingStart(props)).flatMap(
+  const stars = catalogRatingStarFills(catalogRatingStart(props)).flatMap(
     (state, index) => {
       const place = places[index]!;
       const base = {
@@ -764,6 +767,20 @@ export function catalogRatingStarShapes(
       return shapes;
     },
   );
+  // (The stars are the box's content: its `overflow` cuts them, as it cuts a child node.)
+  return catalogOverflowClips(input.node.visual.overflow)
+    ? [
+        {
+          type: "container",
+          x: 0,
+          y: 0,
+          width: input.rect.width,
+          height: input.rect.height,
+          clip: true,
+          children: stars,
+        } as Shape,
+      ]
+    : stars;
 }
 
 /**
@@ -1108,6 +1125,7 @@ function ruleShapes(input: CatalogRuleShapeInput): Shape[] {
     props._containerWidth = rect.width;
     props._containerHeight = rect.height;
   }
+  if (type === "Avatar") props._wordsAt = avatarWordsAt(input.node);
   if (type === "ProgressCircle") props._contentInset = contentInset(input.node);
   if (type === "Chart" && rule.chart) {
     props._chartRule = rule.chart;
@@ -1210,7 +1228,10 @@ function lineHeightOfRecord<T extends { lineHeight?: unknown }>(
   { node }: CatalogRuleShapeInput,
   size: T,
 ): T {
-  const line = Number(node.visual.lineHeight) * Number(node.visual.fontSize);
+  // (Inherited where the record states none — a Meter's value takes its owner's, as its sheet leaves it.)
+  const line =
+    Number(node.visual.lineHeight ?? node.inheritedText?.lineHeight) *
+    Number(node.visual.fontSize);
   if (!(line > 0) || size.lineHeight === undefined) return size;
   const block = resolveLineHeightValue(size.lineHeight);
   return block !== undefined &&
@@ -1229,6 +1250,13 @@ function contentInset(node: CatalogConsumerNode): number[] {
   return (["top", "right", "bottom", "left"] as const).map(
     (side) => border + px(padding?.[side]),
   );
+}
+
+/** Where an Avatar's flex box puts its initials on each axis (0 start · 0.5 · 1 end) — centred by its rule. */
+function avatarWordsAt(node: CatalogConsumerNode): { x: number; y: number } {
+  const main = justifyShare(node.layout.justifyContent ?? "center");
+  const cross = alignShare(node.layout.alignItems ?? "center");
+  return stacksItems(node) ? { x: cross, y: main } : { x: main, y: cross };
 }
 
 /** The Skia primitives a component type draws with. */
@@ -1347,13 +1375,26 @@ function applyRuleTypography(
     if (type.letterSpacing !== undefined)
       text.letterSpacing ??= type.letterSpacing;
     if (decoration) text.decoration ??= decoration;
-    if (aligns && textAlign !== undefined)
+    // (A calendar's weekday names · day numbers are centred by their own elements; a chip's words inherit.)
+    const placed =
+      input.type === "EventCalendarView" &&
+      text.align !== undefined &&
+      text.align !== "left";
+    if (aligns && textAlign !== undefined && !placed)
       text.align =
         textAlign === "center"
           ? "center"
           : textAlign === "right" || textAlign === "end"
             ? "right"
             : "left";
+    // (RAC ends the editable text with a zero-width space: a space before it takes its room in the line,
+    //  where a paragraph's own trailing space hangs past the aligned end.)
+    if (
+      input.type === "TokenInput" &&
+      text.align !== "left" &&
+      /\s$/.test(text.content)
+    )
+      text.content += "\u200B";
     Object.assign(text, breaks);
   });
   if (ellipsis) ellipsize(data);

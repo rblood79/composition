@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cssOpenDashPattern } from "../nodeRendererShapes";
+import { cssDashPattern, cssOpenDashPattern } from "../nodeRendererShapes";
 
 /** Chrome 의 변별 점선 (모서리 0) — 2026-12-30 Preview 픽셀에서 읽은 간격. */
 describe("cssOpenDashPattern", () => {
@@ -24,5 +24,18 @@ describe("cssOpenDashPattern", () => {
 
   it("dash 둘이 안 들어가면 이어진 선", () => {
     expect(cssOpenDashPattern(2, 10)).toEqual([10, 1]);
+  });
+});
+
+/** 닫힌 경로 — Blink 는 기본 간격에 더 가까운 개수를 고른다 (Slider 1860 × 54 알약: 377 개). */
+describe("cssDashPattern", () => {
+  it.each([
+    [3774.3, 377],
+    // (반올림은 10 — 간격 4.49 와 3.54 중 4 에 가까운 쪽)
+    [104.9, 11],
+    [20.5, 2],
+  ])("둘레 %d → dash %d 개", (length, count) => {
+    const [dash, gap] = cssDashPattern("dashed", 2, length) as [number, number];
+    expect(length / (dash + gap)).toBeCloseTo(count, 6);
   });
 });

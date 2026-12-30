@@ -679,6 +679,7 @@ export function renderText(
     drawX: number,
     drawY: number,
     painted: PaintedText,
+    align: unknown = node.text?.align,
   ): void => {
     const shouldClip = node.text?.clipText === true && !isEllipsis;
     // A rotated label (Chart category X axis — D2b) turns the whole draw (shadows, glyphs, decorations) about
@@ -737,7 +738,8 @@ export function renderText(
       );
     }
     // Glyphs where CSS puts them: SkParagraph splits the letter spacing around each glyph.
-    const glyphX = drawX + cssLetterSpacingShift(node.text?.letterSpacing);
+    const glyphX =
+      drawX + cssLetterSpacingShift(node.text?.letterSpacing, align);
     const skeleton = node.text?.skeleton;
     if (skeleton) {
       // (No decoration: the generated `CatalogSkeleton.css` hides it on the DOM too.)
@@ -1478,6 +1480,7 @@ export function renderText(
           Math.round(lines[from]!.baseline) -
           Math.round(block.getLineMetrics()[0]?.baseline ?? 0),
         paintedTextOf(text, runs),
+        out ? "left" : node.text.align,
       );
     }
     return {

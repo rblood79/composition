@@ -33,13 +33,23 @@ import {
 } from "../../../../../packages/shared/src/catalog/commands";
 import {
   composeCommands,
+  composeOver,
   stageOver,
   type CatalogCommand,
+  type CatalogCommandPlan,
 } from "../../../../../packages/shared/src/catalog/commands/compose";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
-import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
+import {
+  childList,
+  CommandDraft,
+  definitionTypeName,
+} from "../../../../../packages/shared/src/catalog/commands/context";
 import { catalogColorWheelSizeOfBox } from "../../../../../packages/shared/src/catalog/resolvers/resolveCatalogRuleCanvasBox";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
+import {
+  ownSlotChildren,
+  slotTemplateChildren,
+} from "../../../../../packages/shared/src/catalog/commands/slotOwnership";
 import type {
   BreakpointName,
   CatalogReader,
@@ -364,6 +374,33 @@ const selectingInOrder =
       : plan;
   };
 
+/** A slot whose template children a drop makes the instance's nodes before it moves one (`owningSlot`). */
+interface OwningSlot {
+  plan: CatalogCommandPlan;
+  /** The document as the plan leaves it. */
+  reader: CatalogReader;
+  /** The slot's position. */
+  parent: string;
+  /** Template child → the node it becomes, in order. */
+  nodes: ReadonlyMap<string, NodeId>;
+  /** The dragged child's place among them. */
+  index: number;
+}
+
+/** The template child of `children` that an instance address goes through. */
+const templateChildOf = (
+  target: EditTarget | undefined,
+  children: Iterable<string>,
+): string | undefined => {
+  if (target?.kind !== "descendant") return undefined;
+  const steps = new Set<string>([
+    ...target.address.instances,
+    ...target.address.templatePath,
+  ]);
+  for (const child of children) if (steps.has(child)) return child;
+  return undefined;
+};
+
 type Gesture =
   | {
       kind: "move";
@@ -376,6 +413,8 @@ type Gesture =
       /** `ids` as they were selected (the panels edit the first). */
       selected: NodeId[];
       startBox: BoundingBox;
+      /** The leader was a library slot's template child: the drop makes the slot's children nodes first. */
+      owning?: OwningSlot;
       /** The leader is an authored absolute box (ADR-275): it moves by offset. */
       absolute?: true;
       /** Every absolutely placed node of the selection (the leader's included). */
@@ -703,23 +742,24 @@ export class CatalogCanvasGestures {
     const records = this.host.records;
     const leaderRecord = records.get(leader);
     const startBox = this.host.bounds(leader);
-    if (
-      !leaderRecord ||
-      !startBox ||
-      leaderRecord.parentId === PAGE_GRID ||
-      !isNodeSource(leaderRecord.sourceId)
-    )
+    if (!leaderRecord || !startBox || leaderRecord.parentId === PAGE_GRID)
       return false;
-    const picked = selection.flatMap((item) =>
-      item.target.kind === "node" &&
-      records.get(item.identity)?.parentId !== PAGE_GRID
-        ? [{ identity: item.identity, id: item.target.id }]
-        : [],
-    );
+    const owning = isNodeSource(leaderRecord.sourceId)
+      ? undefined
+      : this.owningSlot(leaderRecord);
+    if (!owning && !isNodeSource(leaderRecord.sourceId)) return false;
+    const picked = owning
+      ? [{ identity: leader, id: [...owning.nodes.values()][owning.index]! }]
+      : selection.flatMap((item) =>
+          item.target.kind === "node" &&
+          records.get(item.identity)?.parentId !== PAGE_GRID
+            ? [{ identity: item.identity, id: item.target.id }]
+            : [],
+        );
     if (!picked.some((item) => item.identity === leader)) return false;
     // (They land — and take grid cells — in the order the page shows them.)
     const order = inDocumentOrder(
-      this.host.graph,
+      owning?.reader ?? this.host.graph,
       picked.map(({ id }) => id),
     );
     const moving = [...picked].sort(
@@ -728,8 +768,10 @@ export class CatalogCanvasGestures {
     const authored = catalogIsAuthoredPlaced(leaderRecord);
     // A stylesheet-placed sub-part (out of flow by its rule, not authored — ADR-275) does not move.
     if (!authored && catalogIsOutOfFlow(leaderRecord)) return false;
+    if (owning && authored) return false;
     this.gesture = {
       kind: "move",
+      ...(owning ? { owning } : {}),
       startX: x,
       startY: y,
       leader,
@@ -749,6 +791,37 @@ export class CatalogCanvasGestures {
       copy: !!options.copy,
     };
     return true;
+  }
+
+  /**
+   * The slot of a selected library template child (an AssetCard's menu, a ProductCard's button) as the drop would
+   * own it: its children become the instance's nodes and the drag moves the leader's — one step with the move.
+   */
+  private owningSlot(leader: CatalogConsumerNode): OwningSlot | undefined {
+    const { graph, newId } = this.host;
+    if (this.host.selection().length !== 1) return undefined;
+    const parent = this.host.itemOfRecord(leader.parentId)?.target;
+    const children = parent && slotTemplateChildren(graph, parent);
+    if (!children) return undefined;
+    const child = templateChildOf(
+      this.host.itemOfRecord(leader.id)?.target,
+      children,
+    );
+    if (child === undefined) return undefined;
+    const at = parent as NodeParent;
+    const plan = ownSlotChildren({ parent: at, newId })(graph);
+    const reader = stageOver(graph);
+    reader.apply(plan.ops);
+    // (What the origin keeps — `catalogOriginKeepsChild` — is no child here.)
+    const owned = childList(new CommandDraft(reader), at) ?? [];
+    if (owned.length !== children.length) return undefined;
+    return {
+      plan,
+      reader,
+      parent: JSON.stringify(at),
+      nodes: new Map(children.map((id, index) => [id, owned[index]!])),
+      index: children.indexOf(child),
+    };
   }
 
   /** A record's drawn box model (the host's, else the record's own). */
@@ -1557,7 +1630,16 @@ export class CatalogCanvasGestures {
       else this.host.selectRecords(gesture.hits);
       return false;
     }
-    const planned = this.commandOf(gesture);
+    const asked = this.commandOf(gesture);
+    const owning = gesture.kind === "move" ? gesture.owning : undefined;
+    const planned: CatalogCommand | undefined =
+      asked && owning
+        ? (reader) =>
+            composeOver(reader, asked(owning.reader).label, [
+              () => owning.plan,
+              asked,
+            ])
+        : asked;
     const command =
       planned && gesture.kind === "move" && !gesture.copy
         ? selectingInOrder(planned, gesture.selected)
@@ -2006,7 +2088,12 @@ export class CatalogCanvasGestures {
       return this.copyCommand(gesture.ids, gesture.records, drop);
     if (drop.stays) return undefined;
     const leader = this.host.records.get(gesture.leader)!;
-    const lines = this.gridLineCommands(gesture.ids, gesture.records, drop);
+    const lines = this.gridLineCommands(
+      gesture.ids,
+      gesture.records,
+      drop,
+      gesture.owning,
+    );
     const commands: CatalogCommand[] = [];
     if (
       gesture.ids.length !== 1 ||
@@ -2023,8 +2110,7 @@ export class CatalogCanvasGestures {
       );
     if (!commands.length && !lines.length) return undefined;
     if (!lines.length) return commands[0];
-    const graph = this.host.graph as CatalogGraph;
-    return () => composeCommands(graph, "Move", [...commands, ...lines]);
+    return (reader) => composeOver(reader, "Move", [...commands, ...lines]);
   }
 
   /** A page body's resize: its width and height axis (`pageBodySizing`), one step. */
@@ -2128,7 +2214,7 @@ export class CatalogCanvasGestures {
           },
         }),
       );
-      const entry = graph.getEntry(id);
+      const entry = (gesture.owning?.reader ?? graph).getEntry(id);
       const fill = entry?.kind === "node" ? entry.fillSizing : undefined;
       for (const axis of ["width", "height"] as const) {
         if (!fill?.[axis]) continue;
@@ -2145,8 +2231,7 @@ export class CatalogCanvasGestures {
         );
       }
     });
-    return () =>
-      composeCommands(graph as CatalogGraph, "Absolute position", commands);
+    return (reader) => composeOver(reader, "Absolute position", commands);
   }
 
   /**
@@ -2525,7 +2610,8 @@ export class CatalogCanvasGestures {
           this.flowSlot(record, excluded, x, y, entries));
       const at = this.drawnIndex(record, excluded, slot, entries);
       // The place in the document's list there, read from the neighbour the drop is beside.
-      const place = catalogPlaceAmong(
+      const { owning } = gesture;
+      const among = catalogPlaceAmong(
         graph,
         parent,
         record.children.filter((id) => !excluded.has(id)),
@@ -2533,13 +2619,22 @@ export class CatalogCanvasGestures {
         at,
         gesture.copy ? [] : gesture.ids,
       );
+      // (Within the slot the drop owns, the place counts the dragged child still in the template's list.)
+      const place =
+        owning &&
+        !gesture.copy &&
+        among.index !== undefined &&
+        among.index > owning.index &&
+        JSON.stringify(among.parent) === owning.parent
+          ? { ...among, index: among.index - 1 }
+          : among;
       try {
         // The command's own checks (nesting, not into itself) decide whether the drop is allowed.
         moveNodes({
           ids: gesture.ids,
           ...place,
           newId: this.host.newId,
-        })(graph);
+        })(owning?.reader ?? graph);
       } catch (error) {
         if ((error as { code?: unknown })?.code !== "NESTING_NOT_ALLOWED")
           return undefined;
@@ -3151,6 +3246,7 @@ export class CatalogCanvasGestures {
     ids: readonly NodeId[],
     records: readonly string[],
     drop: CatalogDropTarget,
+    owning?: OwningSlot,
   ): CatalogCommand[] {
     const breakpoint = this.host.breakpoint();
     const clear: WriteValue<string> =
@@ -3159,11 +3255,18 @@ export class CatalogCanvasGestures {
         : { kind: "set", value: "auto" };
     /** Starts: a cell (1-based) or `null` = unpin; spans: the cells taken (1 = none). */
     const write = (
-      target: EditTarget,
+      drawn: EditTarget,
       record: string | undefined,
       starts: { column: number; row: number } | null | undefined,
       spans?: { columnSpan: number; rowSpan: number },
     ) => {
+      // (A slot sibling the drop makes a node: the write is the node's.)
+      const sibling =
+        owning &&
+        owning.nodes.get(templateChildOf(drawn, owning.nodes.keys()) ?? "");
+      const target: EditTarget = sibling
+        ? { kind: "node", id: sibling }
+        : drawn;
       const lines = record ? this.gridLines(record) : {};
       const layout: Partial<Record<LayoutField, WriteValue<string>>> = {};
       if (starts)

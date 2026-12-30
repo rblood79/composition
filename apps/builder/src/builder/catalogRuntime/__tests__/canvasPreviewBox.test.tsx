@@ -426,3 +426,76 @@ describe("side Form 안의 TagGroup", () => {
     expect(group.box(label).width).toBe(176);
   });
 });
+
+/** Every text node data a record draws. */
+const textsOf = (data: SkiaNodeData): NonNullable<SkiaNodeData["text"]>[] => [
+  ...(data.text ? [data.text] : []),
+  ...(data.children ?? []).flatMap(textsOf),
+];
+
+describe("남은 차이 (2026-12-30 2차)", () => {
+  it("Meter 의 값 글자는 물려받은 줄 높이로 그린다", async () => {
+    const meter = await open("Meter", { visual: { lineHeight: 2 } });
+    const value = meter.all("MeterValue")[0]!;
+    const [text] = textsOf(meter.canvas(value.id));
+    expect(text!.lineHeight).toBe(Number(value.visual.fontSize) * 2);
+  });
+
+  it("Avatar 의 그림자 상자는 원이고, 작성한 정렬이 글자를 옮긴다", async () => {
+    const avatar = await open("Avatar", {
+      layout: { alignItems: "flex-end", justifyContent: "flex-start" },
+      sizing: { height: 120 },
+    });
+    const data = avatar.canvas();
+    expect(data.box!.borderRadius).toBe(data.width / 2);
+    const [text] = textsOf(data);
+    expect(text).toMatchObject({ align: "left", verticalAlign: "bottom" });
+  });
+
+  it("Rating 의 별은 자기 상자의 overflow 에 잘린다", async () => {
+    const clipped = await open("Rating", { visual: { overflow: "hidden" } });
+    const cuts = (data: SkiaNodeData): boolean =>
+      !!data.clipPath || (data.children ?? []).some(cuts);
+    expect(cuts(clipped.canvas())).toBe(true);
+    expect(cuts((await open("Rating")).canvas())).toBe(false);
+  });
+
+  it("불러오는 중인 Select 는 화살표 앞에 회전 표시를 그리고 그 자리를 비운다", async () => {
+    const select = await open("Select");
+    const width = () => select.box(select.all("SelectValue")[0]!.id).width;
+    const trigger = () => select.all("Button")[0]!;
+    const arcs = (data: SkiaNodeData): number =>
+      (data.arc ? 1 : 0) +
+      (data.children ?? []).reduce((sum, child) => sum + arcs(child), 0);
+    const idle = width();
+    expect(arcs(select.canvas(trigger().id))).toBe(0);
+    select.edit({ props: { loadingState: "loading" } });
+    expect(idle - width()).toBeCloseTo(
+      16 + Number(catalogBoxModel(trigger()).gap),
+      1,
+    );
+    expect(arcs(select.canvas(trigger().id))).toBeGreaterThan(0);
+    select.workspace.undo();
+    expect(width()).toBe(idle);
+    expect(arcs(select.canvas(trigger().id))).toBe(0);
+  });
+
+  it("오른쪽 정렬한 TokenField 는 끝 공백의 자리를 남긴다 (RAC 의 끝 U+200B)", async () => {
+    const field = await open("TokenField", { visual: { textAlign: "right" } });
+    const [text] = textsOf(field.canvas(field.all("TokenInput")[0]!.id));
+    expect(text!.align).toBe("right");
+    expect(text!.content).toMatch(/ \u200B$/);
+  });
+
+  it("요소 없는 Autocomplete 의 글꼴은 첫 컴포넌트가 이어받는다", async () => {
+    const search = await open("Autocomplete", {
+      visual: { fontFamily: "monospace" },
+    });
+    const host = document.createElement("div");
+    host.innerHTML = renderToStaticMarkup(
+      renderCatalogDom(search.root, search.owner().id),
+    );
+    const field = host.querySelector<HTMLElement>(".react-aria-SearchField")!;
+    expect(field.style.getPropertyValue("--font-sans")).toContain("monospace");
+  });
+});
