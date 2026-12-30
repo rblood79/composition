@@ -1,6 +1,6 @@
 # ADR-356 breakdown — 정적 납품 묶음
 
-> 본문: [ADR-356](../356-static-delivery-bundle-export.md). 코드 위치는 `1d460d1bd2` (2026-12-30) 기준이다. 제품 코드는 바꾸지 않았다. 새로 제안하는 이름 (`runtime.json` · `config.json` · `bundle.json` · `ApiServerEntry`) 은 모양만 보인 것이고 Phase 0 에서 확정한다. 사용자 결정 다섯은 2026-12-30 에 모두 권고안으로 확정됐고 아래는 그 결정을 반영한 설계다.
+> 본문: [ADR-356](../356-static-delivery-bundle-export.md). 코드 위치는 `1d460d1bd2` (2026-12-30) 기준이다. 제품 코드는 바꾸지 않았다. 새로 제안하는 이름 (`runtime.json` · `config.json` · `bundle.json` · `ApiServerEntry`) 은 모양만 보인 것이고 Phase 0 에서 확정한다. 사용자 결정 다섯은 2026-12-30 에 확정됐고 아래는 그 결정을 반영한 설계다 — 결정 3 은 같은 날 사용자가 「싣지 않는다」 로 바꿨다 (첫 출시의 언어는 한국어와 영어다).
 
 ## 1. 분리 기록과 범위
 
@@ -11,18 +11,19 @@
 3. **선행 ADR 의 전제**: ADR-286 은 접근 보호의 비밀을 「publish 서버 측」 에 둔다고 정했다 (사용자 결정 2). 2026-12-30 범위 결정으로 composition 쪽 서버는 없다 — 그 전제를 승계하지 않는다. 이 ADR 은 접근 보호를 다루지 않고 (다음 ADR), 묶음이 그것을 집행하지 않는다는 사실만 적는다. ADR-346 의 「Preview · Publish 안의 문서 요청은 브라우저 fetch 를 유지한다」 (결정 2) 는 그대로 승계한다 — 코드로 확인했다 (§2 V14).
 4. 전제 검증을 판독에 미루지 않는다. 위 1 ~ 3 과 §2 의 사실이 그 검증이다.
 
-| 범위 안                                                | 범위 밖 (이유)                                                                   |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| 묶음의 구조와 내보내기 동작                            | 현재 사용자와 역할 · 401 처리 · 요청과 승인의 완성 (다음 ADR 「보는 사람」)      |
-| 게시 런타임의 폴더 · 상대 경로 · 파일 목록             | 사이트 접근 설정 · sitemap · robots · redirect (ADR-286 의 열린 phase 그대로)    |
-| 제품이 내는 외부 요청 0 (서체) 과 그 게이트            | Builder 의 배포 형태 (ADR-346)                                                   |
-| API 서버 · 환경 설정 파일 · 쿠키 동반 · 비밀 값의 제외 | Builder 안에서 환경을 바꿔 가며 미리 보는 기능                                   |
-| 내보내기 전 점검 · 묶음 기록 · 갱신 납품 · 설치 안내   | 명령줄 내보내기 도구 · service worker · 서체 subset · 게시본의 서버 쪽 버전 기록 |
-| `<head>` 의 정적 반영 (제목 · 언어 · 설명 · favicon)   | Builder 사용 설명서                                                              |
+| 범위 안                                                | 범위 밖 (이유)                                                                    |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| 묶음의 구조와 내보내기 동작                            | 현재 사용자와 역할 · 401 처리 · 요청과 승인의 완성 (다음 ADR 「보는 사람」)       |
+| 게시 런타임의 폴더 · 상대 경로 · 파일 목록             | 사이트 접근 설정 · sitemap · robots · redirect (ADR-286 의 열린 phase 그대로)     |
+| 제품이 내는 외부 요청 0 (서체) 과 그 게이트            | Builder 의 배포 형태 (ADR-346)                                                    |
+| 언어별 서체 경로 (ja · zh) 의 삭제                     | 일본어 · 중국어를 위한 서체 싣기 (첫 출시의 언어는 한국어 · 영어 — 사용자 결정 3) |
+| API 서버 · 환경 설정 파일 · 쿠키 동반 · 비밀 값의 제외 | Builder 안에서 환경을 바꿔 가며 미리 보는 기능                                    |
+| 내보내기 전 점검 · 묶음 기록 · 갱신 납품 · 설치 안내   | 명령줄 내보내기 도구 · service worker · 서체 subset · 게시본의 서버 쪽 버전 기록  |
+| `<head>` 의 정적 반영 (제목 · 언어 · 설명 · favicon)   | Builder 사용 설명서                                                               |
 
 ## 2. 확인한 사실
 
-출처 표시: **[읽음]** 은 이 ADR 을 쓰며 코드를 직접 읽어 확인한 것, **[조사]** 는 위임한 조사의 보고이고 다시 읽지 않은 것이다. 모두 코드 판독이다 — 빌드 · 실행 · 브라우저 확인은 하지 않았다.
+출처 표시: **[읽음]** 은 이 ADR 을 쓰며 코드를 직접 읽어 확인한 것, **[조사]** 는 위임한 조사의 보고이고 다시 읽지 않은 것, **[실측]** 은 파일을 도구로 읽어 센 것이다 (F14 하나). 나머지는 모두 코드 판독이다 — 빌드 · 실행 · 브라우저 확인은 하지 않았다.
 
 ### 2.1 게시 런타임과 프로젝트 파일
 
@@ -47,21 +48,22 @@
 
 ### 2.2 외부 요청과 서체
 
-| #   | 사실                                                                                                                                                                                                                                    | 자리                                                                                                 | 출처                     |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------ |
-| F1  | 열 때마다 `fonts.googleapis.com/css2` 를 한 번 부른다. family 는 Inter · Roboto · Open Sans · Lora · Roboto Mono 다. 뒤 넷은 선택 목록에 없다                                                                                           | `apps/publish/src/App.tsx:66-92,412` · `apps/builder/src/builder/fonts/customFonts.ts:328-347`       | [읽음]                   |
-| F2  | Adobe 서버 (`use.typekit.net`) 의 face 여섯을 `@font-face` 로 항상 주입한다 — Adobe Clean Spectrum (sans · serif, 정자 · 기울임) 과 `source-code-pro` (400 · 700). 파일은 그 family 가 그려질 때 요청된다 (브라우저 동작 — 실행 미확인) | `packages/rendering/src/primitives/spectrumFonts.ts:16-135` · `App.tsx:68-74`                        | [읽음]                   |
-| F3  | Code · Kbd · OtpInput 의 기본 rule 이 `source-code-pro` 다. 서체를 고르지 않은 문서도 이 컴포넌트를 쓰면 Adobe 서버를 부른다                                                                                                            | `packages/shared/src/components/styles/generated/Code.css:93` · `Kbd.css:99` · `OtpInput.css:56`     | [읽음]                   |
-| F4  | 문서 언어가 ja · zh 이고 글자가 언어 기본 서체를 쓰면 `use.typekit.net/<kit>.js` 를 부른다. ko 는 해당 없다                                                                                                                             | `packages/shared/src/catalog/runtime/spectrumLocaleFonts.ts:37,155-188` · `documentHead.ts:312`      | [조사]                   |
-| F5  | Publish 에는 Inter 의 로컬 `@font-face` 가 없다 — Google 로만 온다. Preview 는 로컬 woff2 를 쓴다                                                                                                                                       | `apps/builder/src/fonts/builtinFonts.ts:11-41` · `apps/builder/src/preview/index.tsx`                | [조사]                   |
-| F6  | 저장소의 서체 파일은 넷이다 (`apps/builder/public/fonts/`) — Inter 가변 woff2 352 KB · ttf 880 KB, Pretendard 가변 woff2 2.06 MB · ttf 6.74 MB. 옆에 라이선스 파일이 없다                                                               | `ls apps/builder/public/fonts`                                                                       | [읽음]                   |
-| F7  | Publish 의 Pretendard 는 npm `pretendard` 의 정적 CSS 다 (`pretendard/dist/web/static/pretendard.css`). 패키지는 `OFL-1.1` 로 적는다                                                                                                    | `apps/publish/src/App.tsx:58` · `node_modules/.pnpm/pretendard@1.3.9`                                | [읽음] · 라이선스 [조사] |
-| F8  | Canvas 는 서체를 `fetch` 로 받아 IndexedDB 에 둔다. Pretendard · Inter 는 로컬 ttf, S2 face 는 Adobe 서버의 주소, ja · zh 는 kit 의 버퍼, 올린 서체는 자산의 바이트다                                                                   | `apps/builder/src/builder/workspace/canvas/skia/fontManager.ts` · `loadCustomFontsToSkia.ts:118-250` | [조사]                   |
-| F9  | 올린 서체는 자산으로 저장되고 등록부는 참조만 갖는다. 옛 형식에서 온 `remote-url` face 는 그대로 통과한다                                                                                                                               | `packages/shared/src/types/font.types.ts` · `packages/shared/src/utils/fontRegistry.ts`              | [조사]                   |
-| F10 | 빌드 테스트의 host 기준선이 `fonts.googleapis.com` · `use.typekit.net` · `dummyjson.com` · `jsonplaceholder.typicode.com` 을 허용한다. 실행 중의 외부 요청을 보는 검사와 CSP 가 없다                                                    | `apps/builder/src/publish/__tests__/publishFirstLoad.build.test.ts:196-214`                          | [읽음]                   |
-| F11 | 옛 바인딩 키워드 `JSONPLACEHOLDER` · `DUMMYJSON` 이 외부 주소로 풀린다. 게시 런타임에서 닿는지는 확인하지 못했다                                                                                                                        | `packages/shared/src/hooks/useCollectionData.tsx:114-134`                                            | [읽음]                   |
-| F12 | 작성자가 적은 주소는 그대로 나간다 — Image 의 `src` · favicon · Chart 의 파일. `asset:` 이 아닌 값은 바꾸지 않는다                                                                                                                      | `packages/shared/src/utils/assetRef.ts` · `domBinding.runtime.ts` · `documentHead.ts`                | [조사]                   |
-| F13 | 아이콘은 모두 같은 origin 이다 — 기본 묶음, 프로젝트 파일의 `icons`, 없는 이름을 처음 그릴 때 받는 전체 청크                                                                                                                            | `packages/shared/src/catalog/runtime/coreIconData.ts` · `apps/publish/src/catalogSession.ts:14,30`   | [조사]                   |
+| #   | 사실                                                                                                                                                                                                                                                                          | 자리                                                                                                                                                                                                        | 출처                     |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| F1  | 열 때마다 `fonts.googleapis.com/css2` 를 한 번 부른다. family 는 Inter · Roboto · Open Sans · Lora · Roboto Mono 다. 뒤 넷은 선택 목록에 없다                                                                                                                                 | `apps/publish/src/App.tsx:66-92,412` · `apps/builder/src/builder/fonts/customFonts.ts:328-347`                                                                                                              | [읽음]                   |
+| F2  | Adobe 서버 (`use.typekit.net`) 의 face 여섯을 `@font-face` 로 항상 주입한다 — Adobe Clean Spectrum (sans · serif, 정자 · 기울임) 과 `source-code-pro` (400 · 700). 파일은 그 family 가 그려질 때 요청된다 (브라우저 동작 — 실행 미확인)                                       | `packages/rendering/src/primitives/spectrumFonts.ts:16-135` · `App.tsx:68-74`                                                                                                                               | [읽음]                   |
+| F3  | Code · Kbd · OtpInput 의 기본 rule 이 `source-code-pro` 다. 서체를 고르지 않은 문서도 이 컴포넌트를 쓰면 Adobe 서버를 부른다                                                                                                                                                  | `packages/shared/src/components/styles/generated/Code.css:93` · `Kbd.css:99` · `OtpInput.css:56`                                                                                                            | [읽음]                   |
+| F4  | 문서나 요소의 `lang` 이 ja · zh 이고 글자가 언어 기본 서체를 쓰면 `use.typekit.net/<kit>.js` 를 부른다. ko · en 은 해당 없다 (언어별 서체가 없다)                                                                                                                             | `packages/shared/src/catalog/runtime/spectrumLocaleFonts.ts:37,155-188` · `documentHead.ts:312` · `packages/rendering/src/primitives/spectrumLocaleFonts.ts`                                                | [읽음]                   |
+| F5  | Publish 에는 Inter 의 로컬 `@font-face` 가 없다 — Google 로만 온다. Preview 는 로컬 woff2 를 쓴다                                                                                                                                                                             | `apps/builder/src/fonts/builtinFonts.ts:11-41` · `apps/builder/src/preview/index.tsx`                                                                                                                       | [조사]                   |
+| F6  | 저장소의 서체 파일은 넷이다 (`apps/builder/public/fonts/`) — Inter 가변 woff2 352 KB · ttf 880 KB, Pretendard 가변 woff2 2.06 MB · ttf 6.74 MB. 옆에 라이선스 파일이 없다                                                                                                     | `ls apps/builder/public/fonts`                                                                                                                                                                              | [읽음]                   |
+| F7  | Publish 의 Pretendard 는 npm `pretendard` 의 정적 CSS 다 (`pretendard/dist/web/static/pretendard.css`). 패키지는 `OFL-1.1` 로 적는다                                                                                                                                          | `apps/publish/src/App.tsx:58` · `node_modules/.pnpm/pretendard@1.3.9`                                                                                                                                       | [읽음] · 라이선스 [조사] |
+| F8  | Canvas 는 서체를 `fetch` 로 받아 IndexedDB 에 둔다. Pretendard · Inter 는 로컬 ttf, S2 face 는 Adobe 서버의 주소, ja · zh 는 kit 의 버퍼, 올린 서체는 자산의 바이트다                                                                                                         | `apps/builder/src/builder/workspace/canvas/skia/fontManager.ts` · `loadCustomFontsToSkia.ts:118-250`                                                                                                        | [조사]                   |
+| F9  | 올린 서체는 자산으로 저장되고 등록부는 참조만 갖는다. 옛 형식에서 온 `remote-url` face 는 그대로 통과한다                                                                                                                                                                     | `packages/shared/src/types/font.types.ts` · `packages/shared/src/utils/fontRegistry.ts`                                                                                                                     | [조사]                   |
+| F10 | 빌드 테스트의 host 기준선이 `fonts.googleapis.com` · `use.typekit.net` · `dummyjson.com` · `jsonplaceholder.typicode.com` 을 허용한다. 실행 중의 외부 요청을 보는 검사와 CSP 가 없다                                                                                          | `apps/builder/src/publish/__tests__/publishFirstLoad.build.test.ts:196-214`                                                                                                                                 | [읽음]                   |
+| F11 | 옛 바인딩 키워드 `JSONPLACEHOLDER` · `DUMMYJSON` 이 외부 주소로 풀린다. 게시 런타임에서 닿는지는 확인하지 못했다                                                                                                                                                              | `packages/shared/src/hooks/useCollectionData.tsx:114-134`                                                                                                                                                   | [읽음]                   |
+| F12 | 작성자가 적은 주소는 그대로 나간다 — Image 의 `src` · favicon · Chart 의 파일. `asset:` 이 아닌 값은 바꾸지 않는다                                                                                                                                                            | `packages/shared/src/utils/assetRef.ts` · `domBinding.runtime.ts` · `documentHead.ts`                                                                                                                       | [조사]                   |
+| F13 | 아이콘은 모두 같은 origin 이다 — 기본 묶음, 프로젝트 파일의 `icons`, 없는 이름을 처음 그릴 때 받는 전체 청크                                                                                                                                                                  | `packages/shared/src/catalog/runtime/coreIconData.ts` · `apps/publish/src/catalogSession.ts:14,30`                                                                                                          | [조사]                   |
+| F14 | 기본 서체 Pretendard 에는 한글 11,172 자와 가나 174 / 176 자가 있고 한자 (CJK 통합 한자 20,992 자) 는 하나도 없다. Inter 에는 셋 다 없다. 기본 서체의 CSS 목록은 generic 으로 끝나 DOM 은 없는 글자를 기기의 서체로 그리고, Canvas 는 기기의 서체를 읽지 못한다 (실행 미확인) | `apps/builder/public/fonts/PretendardVariable.ttf` · `InterVariable.ttf` 의 cmap (fontTools, 2026-12-30) · `packages/rendering/src/primitives/spectrumFonts.ts:9` · `defaultFontFallback.test.ts` 의 머리말 | [실측] · 뒤 문장 [읽음]  |
 
 ### 2.3 API 요청
 
@@ -136,23 +138,23 @@
 
 ## 5. 서체 — 제품이 내는 외부 요청 0
 
-| 서체                                                  | 지금 Publish               | 지금 Canvas       | 바꾼 뒤                                                              |
-| ----------------------------------------------------- | -------------------------- | ----------------- | -------------------------------------------------------------------- |
-| Pretendard (기본)                                     | npm 정적 CSS (같은 origin) | 로컬 ttf          | 같은 origin 그대로. 싣는 형태는 Phase 0 이 정한다 (아래)             |
-| Inter                                                 | Google Fonts               | 로컬 ttf          | 로컬 woff2 — Preview 와 같은 `@font-face`                            |
-| Roboto · Open Sans · Lora · Roboto Mono               | Google CSS 에만 있다       | 없음              | 지운다 (선택 목록에 없다)                                            |
-| `source-code-pro` (Code · Kbd · OtpInput · Monospace) | Adobe 서버                 | Adobe 서버의 주소 | OFL 배포본 파일을 저장소에 싣고 Canvas · Preview · Publish 가 읽는다 |
-| Adobe Clean Spectrum (sans · serif)                   | Adobe 서버                 | Adobe 서버의 주소 | 제품에서 뺀다 — 선택 목록과 face 목록에서 지운다                     |
-| Adobe Clean Han (ja · zh 넷)                          | Adobe 서버의 script        | kit 의 버퍼       | 재배포할 수 있는 서체 파일로 바꾼다. 문서가 그 언어를 쓸 때만 받는다 |
-| 올린 서체                                             | 자산 → blob 주소           | 자산의 바이트     | 묶음 안 자산의 주소 (결정 5)                                         |
-| `remote-url` face (옛 형식)                           | 그대로 통과                | —                 | 묶음에 싣지 않고 점검이 알린다                                       |
+| 서체                                                  | 지금 Publish               | 지금 Canvas       | 바꾼 뒤                                                                              |
+| ----------------------------------------------------- | -------------------------- | ----------------- | ------------------------------------------------------------------------------------ |
+| Pretendard (기본)                                     | npm 정적 CSS (같은 origin) | 로컬 ttf          | 같은 origin 그대로. 싣는 형태는 Phase 0 이 정한다 (아래)                             |
+| Inter                                                 | Google Fonts               | 로컬 ttf          | 로컬 woff2 — Preview 와 같은 `@font-face`                                            |
+| Roboto · Open Sans · Lora · Roboto Mono               | Google CSS 에만 있다       | 없음              | 지운다 (선택 목록에 없다)                                                            |
+| `source-code-pro` (Code · Kbd · OtpInput · Monospace) | Adobe 서버                 | Adobe 서버의 주소 | OFL 배포본 파일을 저장소에 싣고 Canvas · Preview · Publish 가 읽는다                 |
+| Adobe Clean Spectrum (sans · serif)                   | Adobe 서버                 | Adobe 서버의 주소 | 제품에서 뺀다 — 선택 목록과 face 목록에서 지운다                                     |
+| Adobe Clean Han (ja · zh 넷)                          | Adobe 서버의 script        | kit 의 버퍼       | 제품에서 뺀다 — 언어별 서체 경로를 지운다. 대신할 서체는 싣지 않는다 (사용자 결정 3) |
+| 올린 서체                                             | 자산 → blob 주소           | 자산의 바이트     | 묶음 안 자산의 주소 (결정 5)                                                         |
+| `remote-url` face (옛 형식)                           | 그대로 통과                | —                 | 묶음에 싣지 않고 점검이 알린다                                                       |
 
 - **이름은 그대로 둔다.** rule 의 `font-family` 값 (`source-code-pro`) 은 바꾸지 않고 face 의 출처만 바꾼다. D3 의 값이 움직이지 않는다.
 - **같은 파일**: DOM 은 woff2, Canvas 는 ttf 를 읽는다. ttf 는 지금처럼 woff2 에서 만든다 (`scripts/prepare-skia-fonts.py`).
 - **Pretendard 의 형태**: 지금 Publish 는 정적 9 굵기 (woff2 · woff 18 파일), Preview 는 가변 woff2 하나다. 묶음에는 한 형태만 싣는다. Phase 0 이 첫 화면에 받는 양을 재서 정한다 — 정적은 쓰는 굵기만 받고, 가변은 한 번에 2.06 MB 다.
 - **Adobe Clean Spectrum** (사용자 결정 2): 선택 목록의 「Adobe Clean Spectrum」 을 지우고, `SPECTRUM_SANS_FONT_CSS` 에서 그 face 를 뺀다. 그 서체를 고른 옛 문서는 기본 서체로 그려진다 — 점검이 알린다.
-- **일본어 · 중국어** (사용자 결정 3): 언어마다 재배포할 수 있는 서체 파일을 싣고 `spectrumLocaleFont` 가 그 family 를 돌려준다. Adobe 서버의 script 를 부르는 경로 (`spectrumLocaleFonts.ts`) 와 Canvas 가 kit 의 버퍼를 읽는 경로를 지운다. 받는 조건은 지금과 같다 — 문서 언어가 그 언어이고 글자가 언어 기본 서체를 쓸 때. 후보와 라이선스는 Phase 0 의 표에서 정한다.
-- **Adobe 서버에서 서체를 받던 시험**: parity 의 `spectrumFont.browser.test.ts` · `spectrumLocaleFont.browser.test.ts` 는 저장소의 파일을 읽도록 고친다. 시험이 외부 서버에 기대지 않게 된다.
+- **일본어 · 중국어** (사용자 결정 2 · 3): 언어별 서체를 없애고 대신할 서체를 싣지 않는다. 지우는 것은 언어별 조회와 CSS (`spectrumLocaleFont` · `SPECTRUM_LOCALE_FONT_CSS`), Adobe 서버의 script 를 부르는 경로 (`loadSpectrumLocaleFont` · `observeSpectrumLocaleFonts` 와 `documentHead.ts` 의 호출), 기본 서체를 언어별로 바꾸는 자리 (`catalogLocaleFontFamily` 와 `compositionRoot.ts` 의 호출), Canvas 가 kit 의 버퍼를 읽는 경로 (`loadSpectrumLocaleFontsToSkia` 와 `CatalogBuilderCore.tsx` 의 호출) 다. 그 언어의 문서도 기본 서체로 그린다 — 가나는 Pretendard 가 그리고, 한자는 Preview 와 묶음에서 기기의 서체가 그린다 (F14). Canvas 는 한자를 같게 그리지 못한다 — 첫 출시의 언어 밖이라 받아들인다 (R15). `lang` 속성과 언어 설정은 그대로 둔다 — 없어지는 것은 서체뿐이다. 그 언어를 쓰게 되면 사용자 결정 3 을 다시 열고, 그때 서체와 라이선스를 정한다.
+- **Adobe 서버에서 서체를 받던 시험**: parity 의 `spectrumFont.browser.test.ts` 는 저장소의 파일을 읽도록 고친다. 언어별 서체만 보는 시험 둘 (`spectrumLocaleFont.browser.test.ts` · `adr344LocaleLookup.test.ts`) 은 지우는 경로의 시험이라 함께 없어진다 — 파일 삭제는 그때 사용자에게 따로 확인한다. 언어별 서체를 기대하는 시험 넷 (`defaultFontFallback.test.ts` · `ruleTextDocumentFont.test.ts` · `phase4eTheme.test.tsx` · `s2FrameLocaleTextFont.test.tsx`) 은 기대값을 「언어가 달라도 기본 서체」 로 고치고, 그것만 보는 시험이면 지운다 — Phase 1 이 시험마다 정한다. 규칙 문서 `.claude/rules/text-font.md` §1 의 상속 줄 (기본 서체를 가장 가까운 언어로 푼다) 도 같이 고친다. 시험이 외부 서버에 기대지 않게 된다.
 
 ### 라이선스 표 (Phase 0 이 채운다 — G0)
 
@@ -163,7 +165,6 @@
 | Source Code Pro      | 없음 (새로 들인다)                   | 가능 (OFL) | 배포본과 원문을 받아 대조한다                     |
 | Adobe Clean Spectrum | 없음                                 | **불가**   | 싣지 않는다 (Adobe Fonts 약관)                    |
 | Adobe Clean Han      | 없음                                 | **불가**   | 싣지 않는다                                       |
-| 일본어 · 중국어 후보 | 없음                                 | 확인 전    | 원문을 확인한 것만 후보로 둔다                    |
 | Lucide 아이콘        | 확인 전                              | 확인 전    | 묶음에 아이콘 path 가 실린다 — 고지 문구를 싣는다 |
 | 런타임의 npm 의존    | 확인 전 (배포물에 고지가 남는지)     | —          | 빌드가 고지 문서를 모아 `licenses/` 에 싣는다     |
 
@@ -301,14 +302,14 @@ interface ApiServerEntry {
 
 실행 순서는 0 → 5 다. 1 과 3 은 서로 독립이라 순서를 바꿀 수 있다. 2 는 4 의 선행이다.
 
-| Phase | 내용                                                                                                                                                                                       | Gate |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
-| 0     | §2.4 의 확인과 실측. 요청 목록 기준선. 상대 경로 시험 빌드. 라이선스 표. endpoint 주소의 읽기 · 쓰기 전수. 일본어 · 중국어 서체의 후보. 제품 코드 변경 0 (상주 시험은 추가한다)            | G0   |
-| 1     | 서체 — Google 주입 삭제, Inter 로컬, Source Code Pro 파일, Adobe 서버 전용 서체의 제거, 일본어 · 중국어 서체의 교체, 옛 표본 주소 분기 정리. host 기준선 비우기. Canvas 와 Preview 의 대조 | G1   |
-| 2     | 게시 런타임 — 출력 폴더, 상대 경로, 정의 자료와 프로젝트의 주소, `runtime.json`. Builder 의 게시 버튼 확인                                                                                 | G2   |
-| 3     | API 서버와 환경 설정 — 문서 스키마 · 명령 · `DataChange` · 패널 · 스키마 가져오기 · 투영 · `credentials` · 비밀 값 header 제외 · 설정 파일 읽기                                            | G3   |
-| 4     | 내보내기 — 점검, 내용 모으기, v2 쓰기, 진입 문서, 묶음 기록, 라이선스 · 안내 문서, zip · 폴더, 메뉴와 명령, 자산을 주소로 가리키기 (결정 5)                                                | G4   |
-| 5     | 끝에서 끝 — 인터넷을 끊은 두 브라우저, 하위 경로, 환경 전환, 갱신 납품, Preview 와의 대조, 첫 화면 시간. 변경 기록과 문서                                                                  | G5   |
+| Phase | 내용                                                                                                                                                                                              | Gate |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 0     | §2.4 의 확인과 실측. 요청 목록 기준선. 상대 경로 시험 빌드. 라이선스 표. endpoint 주소의 읽기 · 쓰기 전수. 제품 코드 변경 0 (상주 시험은 추가한다)                                                | G0   |
+| 1     | 서체 — Google 주입 삭제, Inter 로컬, Source Code Pro 파일, Adobe 서버 전용 서체의 제거, 언어별 서체 경로 (ja · zh) 의 삭제, 옛 표본 주소 분기 정리. host 기준선 비우기. Canvas 와 Preview 의 대조 | G1   |
+| 2     | 게시 런타임 — 출력 폴더, 상대 경로, 정의 자료와 프로젝트의 주소, `runtime.json`. Builder 의 게시 버튼 확인                                                                                        | G2   |
+| 3     | API 서버와 환경 설정 — 문서 스키마 · 명령 · `DataChange` · 패널 · 스키마 가져오기 · 투영 · `credentials` · 비밀 값 header 제외 · 설정 파일 읽기                                                   | G3   |
+| 4     | 내보내기 — 점검, 내용 모으기, v2 쓰기, 진입 문서, 묶음 기록, 라이선스 · 안내 문서, zip · 폴더, 메뉴와 명령, 자산을 주소로 가리키기 (결정 5)                                                       | G4   |
+| 5     | 끝에서 끝 — 인터넷을 끊은 두 브라우저, 하위 경로, 환경 전환, 갱신 납품, Preview 와의 대조, 첫 화면 시간. 변경 기록과 문서                                                                         | G5   |
 
 추정: 신규 소스 약 22 · 변경 소스 약 40 · 시험 약 28 파일. Phase 0 이 다시 센다. 1.5 배를 넘으면 Phase 0 의 목록을 보강한다 (새 ADR 로 나누는 사유가 아니다).
 
@@ -316,13 +317,13 @@ interface ApiServerEntry {
 
 ### 측정 조건
 
-| 질문        | 이 ADR 의 답                                                                                                                                                                     |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 대상의 출처 | 시험 문서는 만든 것이다 (모든 type · 세 언어 · 올린 서체 · 큰 이미지). 요청의 **유무** 만 판정한다. 크기와 시간은 G5 의 첫 화면 하나만 재고, 그 값은 이 문서에 한한다고 적는다   |
-| 불리한 경우 | 깊이가 다른 하위 경로, WebKit, ja · zh 문서, Code 가 있는 문서, 설정 파일이 없는 묶음, 캐시에 옛 설정이 남은 상태, 교차 출처 API 와 쿠키, 같은 폴더에 다시 내보내기              |
-| 대조군      | Phase 0 의 요청 목록 (변경 전). 같은 문서 · 같은 브라우저 · 같은 서버로 변경 뒤를 잰다                                                                                           |
-| 소비 경로   | 묶음을 실제 정적 서버에 올려 연다. 내보내기 함수의 반환값만 보지 않는다. API 는 시험 서버가 받은 요청 (주소 · 쿠키 · header) 으로 확인한다                                       |
-| oracle      | 브라우저의 네트워크 기록과 시험 서버의 수신 기록이다. 제품 코드가 만든 목록 (`runtime.json` · `bundle.json`) 을 판정 기준으로 쓰지 않는다 — 그것들은 실제 파일과 대조되는 쪽이다 |
+| 질문        | 이 ADR 의 답                                                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 대상의 출처 | 시험 문서는 만든 것이다 (모든 type · 올린 서체 · 큰 이미지 · 문서 언어 ko · en 과 불리한 경우의 ja · zh). 요청의 **유무** 만 판정한다. 크기와 시간은 G5 의 첫 화면 하나만 재고, 그 값은 이 문서에 한한다고 적는다         |
+| 불리한 경우 | 깊이가 다른 하위 경로, WebKit, ja · zh 문서 (서체를 싣지 않는 언어 — 요청이 나가지 않는지만 본다), Code 가 있는 문서, 설정 파일이 없는 묶음, 캐시에 옛 설정이 남은 상태, 교차 출처 API 와 쿠키, 같은 폴더에 다시 내보내기 |
+| 대조군      | Phase 0 의 요청 목록 (변경 전). 같은 문서 · 같은 브라우저 · 같은 서버로 변경 뒤를 잰다                                                                                                                                    |
+| 소비 경로   | 묶음을 실제 정적 서버에 올려 연다. 내보내기 함수의 반환값만 보지 않는다. API 는 시험 서버가 받은 요청 (주소 · 쿠키 · header) 으로 확인한다                                                                                |
+| oracle      | 브라우저의 네트워크 기록과 시험 서버의 수신 기록이다. 제품 코드가 만든 목록 (`runtime.json` · `bundle.json`) 을 판정 기준으로 쓰지 않는다 — 그것들은 실제 파일과 대조되는 쪽이다                                          |
 
 ### 반례 목록 (Gate 가 요구하는 것)
 
@@ -333,7 +334,7 @@ interface ApiServerEntry {
 - **비밀 값**: 시험 서버가 받은 header 에 `{{secret.` 이 없다.
 - **갱신**: 고친 `config.json` 이 다시 내보낸 뒤에도 같다. 없어진 파일은 지워지고 고객이 둔 파일은 남는다.
 - **온전함**: 묶음의 모든 파일이 `bundle.json` 의 해시와 같다. zip 과 폴더의 내용이 같다.
-- **서체 대칭**: 같은 문서의 Canvas 와 Preview 가 같은 서체 파일을 읽고 글자 폭이 기준 안이다 (`cross-check`).
+- **서체 대칭**: 같은 문서의 Canvas 와 Preview 가 같은 서체 파일을 읽고 글자 폭이 기준 안이다 (`cross-check`). 대상은 한국어 · 영어 글자다 (R15).
 - **Preview 와 묶음**: 같은 문서와 같은 시험 API 로 두 화면의 표 · 차트 · 폼이 같은 값을 보인다 (R14).
 
 ### 완료 전
@@ -349,4 +350,5 @@ interface ApiServerEntry {
 - Builder 안에서 환경을 바꿔 가며 미리 보기. Builder 는 API 서버마다 주소 하나를 쓴다.
 - 명령줄 내보내기와 자동 배포. 묶음의 구조가 정해지면 뒤에 더할 수 있다.
 - 서체 subset, service worker, 오프라인 캐시.
+- 일본어 · 중국어를 위한 서체. 첫 출시의 언어는 한국어와 영어다 (사용자 결정 3).
 - Builder 의 사내망 설치 (ADR-346) 와 Builder 사용 설명서.
