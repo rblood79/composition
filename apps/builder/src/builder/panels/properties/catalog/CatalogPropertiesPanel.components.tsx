@@ -98,6 +98,7 @@ import {
 } from "../useChartPropertyExtras";
 import {
   CatalogChartAuthoringNotices,
+  CatalogPictureNotice,
   CatalogSideNavBreakpointNotice,
   CatalogTableSearchNotice,
 } from "./CatalogAuthoringNotices";
@@ -641,6 +642,16 @@ const CatalogFields = memo(function CatalogFields({
         <CatalogFieldPrefixField elementId={elementId} />
       ) : null}
     </>
+  ) : // (One element's: a file for several would replace the pictures the others show.)
+  (contract.type === "Image" || contract.type === "Avatar") &&
+    targets.length === 1 &&
+    targets[0] ? (
+    <CatalogPictureNotice
+      key={`picture:${elementId}`}
+      identity={elementId}
+      target={targets[0]}
+      onChange={(src) => handleSemanticUpdate("src", src)}
+    />
   ) : undefined;
   const target = targets[0];
   // The Components page: only a sample's root props and styles are its origin's project defaults

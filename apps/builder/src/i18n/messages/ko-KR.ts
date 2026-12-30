@@ -5755,6 +5755,9 @@ const formattedMessages: Record<
     `${String(args?.total ?? 0)}행 중 ${String(args?.count ?? 0)}행이 ${String(args?.type ?? "")} 값이 아닙니다.`,
   "datatable.fieldAdded": (args) =>
     `필드 "${String(args?.key ?? "")}" 를 추가했습니다.`,
+  "pictureNotice.unreadable": () =>
+    "이 사진을 올린 사이트가 막아 두어 편집 화면에는 보이지 않습니다. Preview 에는 보입니다. 파일로 올리면 두 화면에 모두 보입니다.",
+  "pictureNotice.upload": () => "파일 올리기…",
   "sideNavNotice.tabletFolds": () =>
     "App frame 의 nav 슬롯이라 Tablet 폭에서 접힙니다. 접힘 값을 지정하면 그 값이 우선합니다.",
   "chartNotice.keyDuplicate": () =>

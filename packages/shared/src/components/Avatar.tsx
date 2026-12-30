@@ -27,11 +27,11 @@ import { useCatalogSlotProps } from "./catalogSlotContexts";
  * D3: circle bg 색 = rule fill base / 이니셜 색 = rule text(theme rule SSOT). Skia escape ↔ DOM 대칭.
  */
 
-import React from "react";
+import React, { useCallback, useSyncExternalStore } from "react";
 import { resolveComponentRule } from "../catalog/resolvers/resolveComponentRule";
 import { colorTokenToCss } from "../catalog/resolvers/colorTokenToCss";
 import { paintAt } from "../catalog/rule/rulePaintTree";
-import { resolveAssetUrl } from "../utils/assetRef";
+import { resolveAssetUrl, subscribeAssetUrls } from "../utils/assetRef";
 import { tokenToCSSVar } from "@composition/rendering";
 
 export interface AvatarProps {
@@ -100,6 +100,13 @@ export function Avatar(ownProps: AvatarProps): React.ReactElement {
     className,
     ...rest
   } = contextProps;
+  // ADR-235 — `asset:` 참조 해석 (준비 전이면 이니셜 — 바이트가 준비되면 다시 그린다)
+  const readSrc = useCallback(() => (src ? resolveAssetUrl(src) : null), [src]);
+  const resolvedSrc = useSyncExternalStore(
+    subscribeAssetUrls,
+    readSrc,
+    readSrc,
+  );
   const sizeKey = String(size).toUpperCase();
   const diameter = catalogAvatarCssSize(size);
   const fontSize = FONT_SIZE[sizeKey] ?? 14;
@@ -125,8 +132,6 @@ export function Avatar(ownProps: AvatarProps): React.ReactElement {
     ? `${outlineWidth} solid var(--bg)`
     : undefined;
 
-  // ADR-235 — `asset:` 참조 해석 (준비 전이면 이니셜 표시)
-  const resolvedSrc = src ? resolveAssetUrl(src) : null;
   return (
     <div
       {...rest}

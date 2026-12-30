@@ -5,6 +5,10 @@
  * (`CatalogTableWholeRowsNotice`).
  */
 import { useI18n } from "../../../../i18n";
+import type { EditTarget } from "../../../../../../../packages/shared/src/catalog/document/types";
+import { UnreadablePictureNotice } from "../../../components/picture/UnreadablePictureNotice";
+import { assetStorageEnabled } from "../../../config/assetStorage";
+import { useToastStore } from "../../../stores/toast";
 import { catalogSideNavBreakpointCollapsed } from "../../../../../../../packages/shared/src/catalog/runtime/sideNav";
 import { VIEW_LOCAL_LOAD_CAP } from "../../../../../../../packages/shared/src/collections/view/loadCap";
 import {
@@ -65,6 +69,52 @@ export function CatalogChartAuthoringNotices({
         </p>
       ))}
     </>
+  );
+}
+
+/**
+ * An Image's · an Avatar's address the Canvas cannot read — above its Content section's fields. The file goes to
+ * the asset store as an image fill's does; an address that comes from data is not the element's to replace.
+ */
+export function CatalogPictureNotice({
+  identity,
+  target,
+  onChange,
+}: {
+  identity: string;
+  target: EditTarget;
+  onChange: (src: string) => void;
+}) {
+  const { t } = useI18n();
+  const workspace = useCatalogWorkspace();
+  const { url, own } = useCatalogStepReading(workspace, () => {
+    const url = workspace.root.canvasInputs.get(identity)?.props.src ?? null;
+    return {
+      url,
+      own: workspace.readModel.propSource(target, "src").value === url,
+    };
+  });
+  const store = (file: File) => {
+    void import("../../../../lib/assets/assetWriter")
+      .then(({ storeUploadedFile }) => storeUploadedFile(file))
+      .then(
+        (stored) => onChange(stored.ref),
+        (error: unknown) => {
+          console.warn("[assets] 이미지 자산 저장 실패", error);
+          useToastStore
+            .getState()
+            .showToast("error", t("settings.siteImageFailed"), {
+              messageKey: "settings.siteImageFailed",
+              bypassCooldown: true,
+            });
+        },
+      );
+  };
+  return (
+    <UnreadablePictureNotice
+      url={url}
+      onFile={own && assetStorageEnabled() ? store : undefined}
+    />
   );
 }
 

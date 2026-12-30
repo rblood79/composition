@@ -30,6 +30,7 @@ import { useResolvedAssetUrl } from "../../../../lib/assets/useResolvedAssetUrl"
 import { assetStorageEnabled } from "../../../config/assetStorage";
 import { useStylesHost, useStylesSelectedId } from "../stylesHost";
 import { Input } from "react-aria-components/Input";
+import { UnreadablePictureNotice } from "../../../components/picture/UnreadablePictureNotice";
 import { isImeComposing } from "@/builder/utils/imeComposition";
 
 interface ImageFillEditorProps {
@@ -215,6 +216,8 @@ export const ImageFillEditor = memo(function ImageFillEditor({
           aria-label={textLabel("Image URL")}
         />
       </div>
+
+      <UnreadablePictureNotice url={fill.url} onFile={handleFileSelect} />
 
       {/* 모드 선택 */}
       <div className="image-fill-editor__mode-row">

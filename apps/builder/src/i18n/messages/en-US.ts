@@ -5785,6 +5785,9 @@ const formattedMessages: Record<
   "datatable.fieldTypeChangeInvalid": (args) =>
     `${String(args?.count ?? 0)} of ${String(args?.total ?? 0)} rows are not valid ${String(args?.type ?? "")}.`,
   "datatable.fieldAdded": (args) => `Added field "${String(args?.key ?? "")}".`,
+  "pictureNotice.unreadable": () =>
+    "The site this picture is on does not let the Canvas read it, so only the Preview shows it. Upload it as a file to see it in both.",
+  "pictureNotice.upload": () => "Upload file…",
   "sideNavNotice.tabletFolds": () =>
     "The breakpoint folds this panel at Tablet — it is the App frame\u2019s nav slot. Set Collapsed to override.",
   "chartNotice.keyDuplicate": () =>

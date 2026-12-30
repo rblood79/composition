@@ -30,6 +30,10 @@ import {
 } from "./deferredDisposal";
 import { resolveAssetUrlAsync } from "@composition/shared";
 import { renderCounters, renderDebug } from "./renderCounters";
+import {
+  clearUnreadablePictures,
+  noteUnreadablePicture,
+} from "./unreadablePictures";
 
 // ============================================
 // 재렌더 트리거 콜백 레지스트리
@@ -584,6 +588,7 @@ export function clearImageCache(): void {
   pending.clear();
   dimensionsCache.clear();
   failedLoads.clear();
+  clearUnreadablePictures();
   lastOverflowWarnSize = 0;
   // 프레임 밖 일괄 정리 — 지연 큐를 곧바로 배수 (deferredDisposal.ts §drain 지점)
   drainPendingWasmDisposals();
@@ -819,6 +824,7 @@ async function readUndrawnPictureSize(
   if (!(element.naturalWidth > 0 && element.naturalHeight > 0)) return;
   // Before the completion: the records it builds again ask nothing.
   failedLoads.set(url, Infinity);
+  noteUnreadablePicture(url);
   dimensionsCache.set(url, {
     width: element.naturalWidth,
     height: element.naturalHeight,

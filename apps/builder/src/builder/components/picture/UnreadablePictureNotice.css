@@ -1,0 +1,14 @@
+@layer builder-system {
+  .unreadable-picture-notice {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--spacing-xs);
+    font-size: var(--text-xs);
+    color: var(--fg-muted);
+  }
+
+  .unreadable-picture-notice p {
+    margin: 0;
+  }
+}

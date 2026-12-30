@@ -233,7 +233,12 @@ import {
 
 import { catalogAspectRatio, catalogLayoutCss } from "./fillLayout";
 
-import { resolveAssetUrl } from "../../utils/assetRef";
+import {
+  ASSET_REF_PREFIX,
+  assetUrlRevision,
+  resolveAssetUrl,
+  subscribeAssetUrls,
+} from "../../utils/assetRef";
 
 import {
   catalogAuthoredLayout,
@@ -7277,6 +7282,17 @@ export function CatalogCalendarGrid({
   });
 }
 
+/** Whether the node draws an uploaded file (`asset:`) — its `src`, or an image fill. */
+function drawsAssetPicture(node: CatalogConsumerNode): boolean {
+  const { src } = node.props;
+  return (
+    (typeof src === "string" && src.startsWith(ASSET_REF_PREFIX)) ||
+    !!node.fills?.some(
+      (fill) => fill.kind === "image" && fill.url.startsWith(ASSET_REF_PREFIX),
+    )
+  );
+}
+
 /**
  * One node's binding, subscribed to that node's `subscribeDom` delta through
  * `useSyncExternalStore`: React re-reads the record when it registers the subscription, so an
@@ -7306,15 +7322,25 @@ export const CatalogDomNode = memo(function CatalogDomNode({
     read,
   );
   const runtime = context.runtime;
+  // (An uploaded picture's bytes come after the document names it — ADR-235: the node that draws it is
+  //  told when they are here. In this store, not one of its own: every record has it.)
+  const drawsAsset = !!node && drawsAssetPicture(node);
   const readRevision = useCallback(
-    () => runtime?.revisionOf(id) ?? 0,
-    [runtime, id],
+    () =>
+      (runtime?.revisionOf(id) ?? 0) + (drawsAsset ? assetUrlRevision() : 0),
+    [runtime, id, drawsAsset],
   );
   useSyncExternalStore(
     useCallback(
-      (notify: () => void) =>
-        runtime ? runtime.subscribe(id, notify) : () => {},
-      [runtime, id],
+      (notify: () => void) => {
+        const offRuntime = runtime?.subscribe(id, notify);
+        const offAssets = drawsAsset ? subscribeAssetUrls(notify) : undefined;
+        return () => {
+          offRuntime?.();
+          offAssets?.();
+        };
+      },
+      [runtime, id, drawsAsset],
     ),
     readRevision,
     readRevision,

@@ -40,6 +40,13 @@ let resolverLoader: (() => Promise<AssetUrlResolver>) | null = null;
 let resolverLoading: Promise<AssetUrlResolver | null> | null = null;
 let unsubscribeActive: (() => void) | undefined;
 const listeners = new Set<() => void>();
+let revision = 0;
+function notifyAssetUrls(): void {
+  revision += 1;
+  for (const listener of [...listeners]) listener();
+}
+/** 준비된 참조가 늘 때마다 커진다 — 구독자의 snapshot. */
+export const assetUrlRevision = (): number => revision;
 /** 렌더 중 miss 난 참조 — 한 번만 요청한다 (참조 공개 전 바이트 저장 계약 §3.1 — 문서에
  *  보인 참조의 바이트가 없으면 계속 없다). */
 const requested = new Set<string>();
@@ -49,9 +56,7 @@ export function setAssetUrlResolver(resolver: AssetUrlResolver | null): void {
   unsubscribeActive?.();
   activeResolver = resolver;
   resolverLoading = null;
-  unsubscribeActive = resolver?.subscribe(() => {
-    for (const listener of [...listeners]) listener();
-  });
+  unsubscribeActive = resolver?.subscribe(notifyAssetUrls);
 }
 
 export function setAssetUrlResolverLoader(
@@ -67,7 +72,7 @@ export function loadAssetUrlResolver(): Promise<AssetUrlResolver | null> {
       if (activeResolver !== resolver) {
         setAssetUrlResolver(resolver);
         // writer 가 설치 전에 등록해 둔 참조가 있을 수 있다 — 한 번 알려 다시 그리게 한다.
-        for (const listener of [...listeners]) listener();
+        notifyAssetUrls();
       }
       return resolver;
     },

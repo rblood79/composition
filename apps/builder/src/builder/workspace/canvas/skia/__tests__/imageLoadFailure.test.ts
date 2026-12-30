@@ -38,6 +38,7 @@ const {
   loadSkImage,
   registerImageLoadCallback,
 } = await import("../imageCache");
+const { isUnreadablePicture } = await import("../unreadablePictures");
 
 /** What an `<img>` can load (no CORS needed): address → the picture's size. */
 const pictures = new Map<string, { width: number; height: number }>();
@@ -115,6 +116,8 @@ describe("a picture the Canvas cannot fetch", () => {
     expect(elements[0]!.src).toBe(url);
     expect(elements[0]!.crossOrigin).toBeNull();
     expect(loaded.mock.calls).toEqual([[url]]);
+    // (The panels say why — `UnreadablePictureNotice`.)
+    expect(isUnreadablePicture(url)).toBe(true);
 
     // The completion records the element again, and so does every edit: no request, no `<img>`,
     // no completion (a completion here would record it again — a loop).
@@ -134,6 +137,7 @@ describe("a picture the Canvas cannot fetch", () => {
 
     expect(await loadSkImage(url)).toBeNull();
     await settled();
+    expect(isUnreadablePicture(url)).toBe(false);
     expect(await loadSkImage(url)).toBeNull();
     await settled();
 
