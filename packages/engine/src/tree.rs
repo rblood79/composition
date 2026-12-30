@@ -631,6 +631,10 @@ struct TreeNode {
     /// 높이가 auto 인 row 에서 늘어난 item 의 used 상자 `(폭, 높이, 부모가 준 available 높이)` —
     /// compute 끝에 그 높이로 내용을 다시 배치한다 (`settle_stretched_items`).
     stretched: Option<(f32, f32, f32)>,
+    /// 내용이 지금 놓인 늘어난 상자 (`stretched` 와 같은 값) 와, 이번 compute 가 그 상자를 다시 확인했는가.
+    /// 증분 key (`last_*`) 는 늘어나기 **전** 배치의 것이라, 편집하지 않은 item 은 첫 solve 를 건너뛰고 같은
+    /// 상자로 늘어나면 다시 풀지 않는다 (perf-ratchet `600:nested-flex` edit 1,254 → 9,351).
+    settled: Option<((f32, f32, f32), bool)>,
     /// ADR-206 — aspect w→h 전송값 (border-box). 상자 자신은 auto (내용 하한, §5.2.2) 로 풀되
     /// 자식 `%` 의 containing block 높이는 이 값이다 (Chrome: `w300 ratio 2` > `h50%` = 75,
     /// 내용 200 이 넘어도 `%` 는 150 기준 → 상자 275). dispatch 동안만 Some.
@@ -728,6 +732,8 @@ pub struct LayoutTree {
     leaf_absolute_cbs: Vec<(usize, f32, f32, f32)>,
     /// `stretched` 가 있는 노드 (안쪽이 먼저 들어온다 — `settle_stretched_items`).
     stretched_items: Vec<usize>,
+    /// 첫 solve 를 건너뛴 늘어난 item (`settled`) — 이번에는 늘어나지 않으면 제 높이로 되돌린다.
+    settled_hits: Vec<usize>,
 }
 
 impl LayoutTree {
@@ -907,6 +913,7 @@ impl LayoutTree {
             definite_h: None,
             last_definite_h: None,
             stretched: None,
+            settled: None,
             pct_base_h: None,
             definite_consumer: None,
             masonry_lanes: None,
@@ -1209,6 +1216,7 @@ impl LayoutTree {
                 definite_h: None,
                 last_definite_h: None,
                 stretched: None,
+                settled: None,
                 pct_base_h: None,
                 definite_consumer: None,
                 masonry_lanes: None,
@@ -1296,6 +1304,7 @@ impl LayoutTree {
         };
         self.leaf_absolute_cbs.clear();
         self.stretched_items.clear();
+        self.settled_hits.clear();
         self.solve_node(root, solve_w, available_height);
         // flex/grid 분배 뒤 폭이 달라진 컨테이너만 확정 폭으로 높이 제약을 다시 잰다.
         // 폭과 무관한 leaf 스칼라는 TS 재측정 경로가 소유한다. 무조건 반복 solve 하지 않는다.
@@ -1919,14 +1928,35 @@ impl LayoutTree {
     /// 바깥을 풀 때 새로 적히거나 (다시 풀렸다) 지워지므로 (높이를 바로 받았다), 뒤에서부터 꺼내면
     /// 바깥이 먼저이고 남은 옛 항목은 비어 있다.
     fn settle_stretched_items(&mut self) {
+        for c in std::mem::take(&mut self.settled_hits) {
+            let Some(n) = self.get(c) else { continue };
+            // (다른 상자로 늘어난 것은 아래에서 다시 놓인다.)
+            if !matches!(n.settled, Some((_, false))) || n.stretched.is_some() {
+                continue;
+            }
+            let (Some((w, h)), definite_h, placed) = (n.last_avail, n.last_definite_h, n.layout) else {
+                continue;
+            };
+            self.mark_subtree_dirty(c);
+            self.solve_node_definite(c, w, h, definite_h);
+            if let Some(n) = self.get_mut(c) {
+                n.layout = placed;
+            }
+        }
         while let Some(c) = self.stretched_items.pop() {
             let Some((w, h, avail_h)) = self.get_mut(c).and_then(|n| n.stretched.take()) else {
                 continue;
             };
-            let placed = self.get(c).map(|n| n.layout);
+            let before = self
+                .get(c)
+                .map(|n| (n.layout, n.last_solved, n.last_avail, n.last_definite_h));
             self.solve_stretched(c, w, h, avail_h);
-            if let (Some(n), Some(placed)) = (self.get_mut(c), placed) {
+            if let (Some(n), Some((placed, solved, avail, definite_h))) = (self.get_mut(c), before) {
                 n.layout = placed;
+                n.last_solved = solved;
+                n.last_avail = avail;
+                n.last_definite_h = definite_h;
+                n.settled = Some(((w, h, avail_h), true));
             }
         }
     }
@@ -2332,6 +2362,12 @@ impl LayoutTree {
             definite_h_in,
         );
         if let Some(prev) = skip_prev {
+            if self.measure_depth == 0 && node.settled.is_some() {
+                if let Some(settled) = self.get_mut(handle).and_then(|n| n.settled.as_mut()) {
+                    settled.1 = false;
+                }
+                self.settled_hits.push(handle);
+            }
             if self.trace.is_some() {
                 self.trace_push(handle, || TraceEvent::IncrementalSkip {
                     reason: skip_reason,
@@ -2353,6 +2389,7 @@ impl LayoutTree {
         if let Some(n) = self.get_mut(handle) {
             if !measuring {
                 n.stretched = None;
+                n.settled = None;
             }
             n.inline_fragments.clear();
             n.last_avail = Some((avail_w, avail_h));
@@ -4474,8 +4511,16 @@ impl LayoutTree {
                 if cross_definite {
                     self.solve_stretched(c, used_w, used_cross, child_containing_h);
                 } else {
+                    let used = (used_w, used_cross, child_containing_h);
                     if let Some(n) = self.get_mut(c) {
-                        n.stretched = Some((used_w, used_cross, child_containing_h));
+                        if let Some((at, confirmed)) = n.settled.as_mut() {
+                            if *at == used {
+                                *confirmed = true;
+                                n.stretched = None;
+                                continue;
+                            }
+                        }
+                        n.stretched = Some(used);
                     }
                     self.stretched_items.push(c);
                 }
@@ -14362,6 +14407,127 @@ mod tests {
         assert_eq!(visits("1080px", ""), 64);
         assert_eq!(visits("1080px", r#","height":"50%""#), 64);
         assert!(visits("100%", "") > 64);
+    }
+
+    /// 높이가 다른 카드가 한 줄에 선 문서 (perf-ratchet `600:nested-flex`): 카드 하나의 편집이 줄 높이로
+    /// 늘어난 다른 카드의 안을 다시 풀지 않는다.
+    #[test]
+    fn editing_one_card_keeps_the_other_stretched_cards() {
+        let visits = |cards: usize| {
+            let mut tree = LayoutTree::new();
+            let ids: Vec<usize> = (0..cards)
+                .map(|i| {
+                    let inner = tree.create_node(px_leaf(40.0, 20.0 + (i % 3) as f32 * 10.0));
+                    let head = tree.create_node(flex_row_auto());
+                    tree.set_children(head, vec![inner]);
+                    let card = tree.create_node(NodeStyle {
+                        display: Some("flex".into()),
+                        flex_direction: Some("column".into()),
+                        width: Some("100px".into()),
+                        ..NodeStyle::default()
+                    });
+                    tree.set_children(card, vec![head]);
+                    card
+                })
+                .collect();
+            let row = tree.create_node(NodeStyle { flex_wrap: Some("wrap".into()), ..flex_row_auto() });
+            tree.set_children(row, ids.clone());
+            tree.compute_layout(row, 1000.0, INDEFINITE_AVAIL);
+            tree.reset_counters();
+            let mut style = (*tree.get(ids[0]).unwrap().style).clone();
+            style.width = Some("90px".into());
+            tree.update_style(ids[0], style);
+            tree.compute_layout(row, 1000.0, INDEFINITE_AVAIL);
+            tree.counters()[0]
+        };
+        // 카드 하나에 진입 1 (건너뜀) 만 는다.
+        assert_eq!(visits(40) - visits(10), 30);
+    }
+
+    /// 편집을 이어 간 배치는 새로 만든 배치와 같다 — 줄 높이로 늘어난 item 의 증분 재사용 (`settled`) 을
+    /// 무작위 트리 · 편집으로 대조한다.
+    #[test]
+    fn incremental_layout_of_stretched_rows_matches_a_fresh_one() {
+        let mut seed: u32 = 20261231;
+        let mut rnd = |n: u32| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed % n
+        };
+        fn style(container: bool, rnd: &mut dyn FnMut(u32) -> u32) -> NodeStyle {
+            let px = |v: u32| Some(format!("{v}px"));
+            if !container {
+                return NodeStyle {
+                    width: px(10 + rnd(5) * 10),
+                    height: (rnd(4) > 0).then(|| format!("{}px", 10 + rnd(6) * 10)),
+                    flex_grow: (rnd(4) == 0).then_some(1.0),
+                    align_self: (rnd(8) == 0).then(|| "center".into()),
+                    ..NodeStyle::default()
+                };
+            }
+            let row = rnd(2) == 0;
+            NodeStyle {
+                display: Some("flex".into()),
+                flex_direction: Some(if row { "row" } else { "column" }.into()),
+                flex_wrap: (row && rnd(3) == 0).then(|| "wrap".into()),
+                align_items: match rnd(6) {
+                    0 => Some("center".into()),
+                    1 => Some("flex-start".into()),
+                    _ => None,
+                },
+                width: (rnd(3) == 0).then(|| format!("{}px", 80 + rnd(8) * 20)),
+                height: (rnd(8) == 0).then(|| format!("{}px", 60 + rnd(8) * 20)),
+                padding_top: (rnd(3) == 0).then(|| "5px".into()),
+                padding_left: (rnd(3) == 0).then(|| "7px".into()),
+                flex_grow: (rnd(4) == 0).then_some(1.0),
+                ..NodeStyle::default()
+            }
+        }
+        for case in 0..400 {
+            let mut tree = LayoutTree::new();
+            // (style, 자식 — 앞 번호가 부모.)
+            let mut kids: Vec<Vec<usize>> = vec![Vec::new()];
+            let mut styles = vec![NodeStyle { display: Some("flex".into()), ..NodeStyle::default() }];
+            let mut containers = vec![0usize];
+            for i in 1..24 {
+                let parent = containers[rnd(containers.len() as u32) as usize];
+                let container = rnd(5) < 3;
+                styles.push(style(container, &mut rnd));
+                kids.push(Vec::new());
+                kids[parent].push(i);
+                if container {
+                    containers.push(i);
+                }
+            }
+            let handles: Vec<usize> = styles.iter().map(|s| tree.create_node(s.clone())).collect();
+            let link = |tree: &mut LayoutTree, handles: &[usize], kids: &[Vec<usize>]| {
+                for (i, list) in kids.iter().enumerate() {
+                    if !list.is_empty() {
+                        tree.set_children(handles[i], list.iter().map(|&k| handles[k]).collect());
+                    }
+                }
+            };
+            link(&mut tree, &handles, &kids);
+            tree.compute_layout(handles[0], 600.0, INDEFINITE_AVAIL);
+            for step in 0..12 {
+                let at = 1 + rnd(23) as usize;
+                styles[at] = style(containers.contains(&at), &mut rnd);
+                tree.update_style(handles[at], styles[at].clone());
+                tree.compute_layout(handles[0], 600.0, INDEFINITE_AVAIL);
+                let mut fresh = LayoutTree::new();
+                let new: Vec<usize> = styles.iter().map(|s| fresh.create_node(s.clone())).collect();
+                link(&mut fresh, &new, &kids);
+                fresh.compute_layout(new[0], 600.0, INDEFINITE_AVAIL);
+                for i in 0..handles.len() {
+                    let (a, b) = (tree.get_layout(handles[i]), fresh.get_layout(new[i]));
+                    let off = [(a.x, b.x), (a.y, b.y), (a.width, b.width), (a.height, b.height)]
+                        .iter()
+                        .any(|(a, b)| (a - b).abs() > 0.01);
+                    assert!(!off, "case {case} step {step} edited {at} node {i}: {a:?} vs fresh {b:?}");
+                }
+            }
+        }
     }
 
     // ── style 공유 (2026-12-23) ──
