@@ -169,6 +169,80 @@ describe("RAC's Home and End in a collection", () => {
     expect(seen).toContain(screen.getAllByRole("row")[3]);
   });
 
+  describe("a focused cell that is gone in a table of groups (`patches/react-stately`)", () => {
+    // (RAC looked for the row by its place among its group's children — in the table's own rows.)
+    const groups = { g1: ["1", "2"], g2: ["3", "4", "5"], g3: ["6"] };
+    const cells = (row: string) =>
+      ["a", "b", "c"].map((cell) => <Cell key={cell}>{`${cell}${row}`}</Cell>);
+    const grouped = ({
+      empty = "",
+      without = "",
+      open = ["g1", "g2", "g3"],
+    } = {}) => (
+      <Table aria-label="T" treeColumn="a" expandedKeys={open}>
+        <TableHeader>
+          <Column id="a" isRowHeader>
+            A
+          </Column>
+          <Column id="b">B</Column>
+          <Column id="c">C</Column>
+        </TableHeader>
+        <TableBody>
+          {Object.entries(groups)
+            .filter(([group]) => group !== without)
+            .map(([group, rows]) => (
+              <Row key={group} id={group}>
+                {group !== empty && cells(group)}
+                {rows
+                  .filter((row) => !without.split(" ").includes(row))
+                  .map((row) => (
+                    <Row key={row} id={row}>
+                      {row !== empty && cells(row)}
+                    </Row>
+                  ))}
+              </Row>
+            ))}
+        </TableBody>
+      </Table>
+    );
+    const at = () =>
+      document.activeElement!.getAttribute("role") === "row"
+        ? `row ${(document.activeElement as HTMLElement).dataset.key}`
+        : document.activeElement!.textContent;
+    const after = async (
+      focused: string,
+      next: Parameters<typeof grouped>[0],
+    ) => {
+      const { rerender } = render(grouped());
+      act(() => screen.getByText(focused).focus());
+      rerender(grouped(next));
+      await act(() => new Promise<void>((r) => setTimeout(() => r(), 60)));
+      return at();
+    };
+
+    it("goes to its own row when a group's row lost its cells", async () => {
+      expect(await after("b4", { empty: "4" })).toBe("row 4");
+    });
+    it("goes to the group's own row, not to a row in it", async () => {
+      expect(await after("bg2", { empty: "g2" })).toBe("row g2");
+    });
+    it("goes to the next row of the group when its row is gone", async () => {
+      expect(await after("b4", { without: "4" })).toBe("b5");
+    });
+    it("goes to the row before it when the group's last row is gone", async () => {
+      expect(await after("b5", { without: "5" })).toBe("b4");
+    });
+    it("goes to the group when its only row is gone", async () => {
+      expect(await after("b6", { without: "6" })).toBe("bg3");
+    });
+    it("goes to the group, not on to the next one, when all its rows are gone", async () => {
+      expect(await after("b4", { without: "3 4 5" })).toBe("bg2");
+    });
+    it("goes to the next group when the group is gone", async () => {
+      expect(await after("b4", { without: "g2" })).toBe("bg3");
+    });
+  });
+
   describe("beside a row that has no cells yet", () => {
     afterEach(() => vi.restoreAllMocks());
 

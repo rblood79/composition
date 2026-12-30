@@ -68,3 +68,6 @@ patchedDependencies:
   # React DEV render logger 가 props 의 getter 를 호출해 throw (react-aria CollectionNode.childNodes) →
   # flushPassiveEffects 중단. React DevTools 가 있는 브라우저에서만 재현 (ProfileMode). React #35126 / #36430
   react-dom@19.3.0: patches/react-dom@19.3.0.patch
+  # focus 된 칸이 사라진 행이 남아 있으면 그 행이 focus 를 받는다 (가상 표의 창 밖) · 그룹 · 트리 안의 행이 없어지면
+  # 가장 가까운 남은 행으로 간다 — 행의 index 는 부모 안의 자리인데 표 전체의 자리로 읽어 엉뚱한 행으로 갔다
+  react-stately@3.51.0: patches/react-stately@3.51.0.patch

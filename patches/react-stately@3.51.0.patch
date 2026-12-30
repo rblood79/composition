@@ -1,0 +1,90 @@
+diff --git a/dist/private/grid/useGridState.cjs b/dist/private/grid/useGridState.cjs
+index 75254a11872ba6f66108a14f8cd129c53d591c65..ed22af7b2a2ff929074f57bcabddc9897b022481 100644
+--- a/dist/private/grid/useGridState.cjs
++++ b/dist/private/grid/useGridState.cjs
+@@ -66,6 +66,25 @@ function $041063183149bf8f$export$4007ac09ff9c68ed(props) {
+                     break;
+                 }
+             }
++            // composition patch: a row still there without its cells (outside a windowed table's window) keeps
++            // the focus. And a row's index is its place among its parent's children: of a row nested in another
++            // (a group's, a tree's) it found an unrelated row of the table. That one goes to the nearest row
++            // left — of its parent's first, then before it (its parent, when the parent is closed).
++            const kept = parentNode !== node ? collection.getItem(parentNode.key) : null;
++            if (kept?.type === 'item' && !selectionManager.isDisabled(kept.key)) newRow = kept;
++            else if (parentNode.type === 'item' && cachedRows[parentNode.index]?.key !== parentNode.key) {
++                const at = cachedRows.findIndex((row)=>row.key === parentNode.key);
++                const shown = new Map(rows.map((row)=>[
++                        row.key,
++                        row
++                    ]));
++                const left = (row)=>shown.has(row.key) && !selectionManager.isDisabled(row.key);
++                const outer = parentNode.parentKey != null ? shown.get(parentNode.parentKey) : null;
++                const after = at < 0 ? [] : cachedRows.slice(at + 1);
++                const end = outer ? after.findIndex((row)=>row.level <= outer.level) : -1;
++                const near = (end < 0 ? after : after.slice(0, end)).find(left) ?? cachedRows.slice(0, Math.max(at, 0)).findLast(left);
++                if (near) newRow = shown.get(near.key);
++            }
+             if (newRow) {
+                 const childNodes = newRow.hasChildNodes ? [
+                     ...(0, $c731fb93d14b07fc$exports.getChildNodes)(newRow, collection)
+diff --git a/dist/private/grid/useGridState.js b/dist/private/grid/useGridState.js
+index f013ad46399123be5b6a4c0ac5dfe788d935a102..12d0041477e6ee58dd1377c841c8ee14fdab2705 100644
+--- a/dist/private/grid/useGridState.js
++++ b/dist/private/grid/useGridState.js
+@@ -62,6 +62,25 @@ function $5f05a272399e60e1$export$4007ac09ff9c68ed(props) {
+                     break;
+                 }
+             }
++            // composition patch: a row still there without its cells (outside a windowed table's window) keeps
++            // the focus. And a row's index is its place among its parent's children: of a row nested in another
++            // (a group's, a tree's) it found an unrelated row of the table. That one goes to the nearest row
++            // left — of its parent's first, then before it (its parent, when the parent is closed).
++            const kept = parentNode !== node ? collection.getItem(parentNode.key) : null;
++            if (kept?.type === 'item' && !selectionManager.isDisabled(kept.key)) newRow = kept;
++            else if (parentNode.type === 'item' && cachedRows[parentNode.index]?.key !== parentNode.key) {
++                const at = cachedRows.findIndex((row)=>row.key === parentNode.key);
++                const shown = new Map(rows.map((row)=>[
++                        row.key,
++                        row
++                    ]));
++                const left = (row)=>shown.has(row.key) && !selectionManager.isDisabled(row.key);
++                const outer = parentNode.parentKey != null ? shown.get(parentNode.parentKey) : null;
++                const after = at < 0 ? [] : cachedRows.slice(at + 1);
++                const end = outer ? after.findIndex((row)=>row.level <= outer.level) : -1;
++                const near = (end < 0 ? after : after.slice(0, end)).find(left) ?? cachedRows.slice(0, Math.max(at, 0)).findLast(left);
++                if (near) newRow = shown.get(near.key);
++            }
+             if (newRow) {
+                 const childNodes = newRow.hasChildNodes ? [
+                     ...(0, $684db7aaf37fc901$export$1005530eda016c13)(newRow, collection)
+diff --git a/dist/private/grid/useGridState.mjs b/dist/private/grid/useGridState.mjs
+index 0c95908d957b60cc54c0279deb028591b44493db..0baa14287f5b667f98c78c10103fdcedd5b42450 100644
+--- a/dist/private/grid/useGridState.mjs
++++ b/dist/private/grid/useGridState.mjs
+@@ -60,6 +60,25 @@ function $183b79a1dd6664c1$export$4007ac09ff9c68ed(props) {
+                     break;
+                 }
+             }
++            // composition patch: a row still there without its cells (outside a windowed table's window) keeps
++            // the focus. And a row's index is its place among its parent's children: of a row nested in another
++            // (a group's, a tree's) it found an unrelated row of the table. That one goes to the nearest row
++            // left — of its parent's first, then before it (its parent, when the parent is closed).
++            const kept = parentNode !== node ? collection.getItem(parentNode.key) : null;
++            if (kept?.type === 'item' && !selectionManager.isDisabled(kept.key)) newRow = kept;
++            else if (parentNode.type === 'item' && cachedRows[parentNode.index]?.key !== parentNode.key) {
++                const at = cachedRows.findIndex((row)=>row.key === parentNode.key);
++                const shown = new Map(rows.map((row)=>[
++                        row.key,
++                        row
++                    ]));
++                const left = (row)=>shown.has(row.key) && !selectionManager.isDisabled(row.key);
++                const outer = parentNode.parentKey != null ? shown.get(parentNode.parentKey) : null;
++                const after = at < 0 ? [] : cachedRows.slice(at + 1);
++                const end = outer ? after.findIndex((row)=>row.level <= outer.level) : -1;
++                const near = (end < 0 ? after : after.slice(0, end)).find(left) ?? cachedRows.slice(0, Math.max(at, 0)).findLast(left);
++                if (near) newRow = shown.get(near.key);
++            }
+             if (newRow) {
+                 const childNodes = newRow.hasChildNodes ? [
+                     ...(0, $cd5ea4b915021f1d$export$1005530eda016c13)(newRow, collection)
