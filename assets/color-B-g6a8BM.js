@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./color-Dyp6hrqv.js";

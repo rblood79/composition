@@ -1,1 +1,0 @@
-import{Um as e}from"./publish--oQMadz2.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

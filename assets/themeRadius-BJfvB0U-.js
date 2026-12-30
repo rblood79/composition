@@ -1,0 +1,1 @@
+import{Um as e}from"./publish-CETXuCRC.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
