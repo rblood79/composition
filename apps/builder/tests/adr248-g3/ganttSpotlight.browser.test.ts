@@ -361,14 +361,35 @@ describe("Gantt 가리킨 작업 강조", () => {
     }
   });
 
+  it("마우스가 바꿔 닫은 초점 툴팁은 초점이 떠나도 남지 않는다", async () => {
+    // (RAC — 전환 없이 닫은 툴팁의 나가는 상태가 남아, 뒤의 렌더가 투명한 툴팁을 다시 붙였다. patches/)
+    const g = open();
+    const settle = () => new Promise((done) => setTimeout(done, 300));
+    const all = () => document.querySelectorAll('[role="tooltip"]');
+    try {
+      await away();
+      await userEvent.keyboard("{Tab}");
+      g.bar("a").focus();
+      await until(() => expect(all()).toHaveLength(1));
+      await userEvent.hover(document.body, { position: { x: 9, y: 9 } });
+      await userEvent.hover(g.bar("c"));
+      await until(() => expect(all()).toHaveLength(1));
+      await away();
+      await until(() => expect(all()).toHaveLength(0));
+      g.bar("a").blur();
+      await settle();
+      expect(all()).toHaveLength(0);
+    } finally {
+      await away();
+      g.close();
+    }
+  });
+
   it("키보드로 화면 밖 막대에 가면 스크롤이 멎은 뒤 툴팁이 그 막대 옆에 보인다", async () => {
     const g = open();
     // (표가 제 상자 안에서 스크롤한다 — 마지막 행은 화면 밖)
     g.table.style.cssText = "height:125px;overflow:auto;position:relative";
-    // (RAC 은 가리킴이 바꿔 닫은 초점 툴팁을, 초점이 떠날 때 `data-exiting` · 투명도 0 으로 남긴다 — 보이지 않으니 세지 않는다)
-    const tips = () => [
-      ...document.querySelectorAll('[role="tooltip"]:not([data-exiting])'),
-    ];
+    const tips = () => [...document.querySelectorAll('[role="tooltip"]')];
     const settle = () => new Promise((done) => setTimeout(done, 250));
     const title = () =>
       tips().map((tip) => tip.querySelector("strong")?.textContent);

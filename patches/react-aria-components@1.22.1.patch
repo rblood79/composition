@@ -1,0 +1,72 @@
+diff --git a/dist/private/Tooltip.cjs b/dist/private/Tooltip.cjs
+index c6403cf401018b932c56e5f83329cdd9defd44f7..0e827423e97e729b8ff6a69b0824e57b64291570 100644
+--- a/dist/private/Tooltip.cjs
++++ b/dist/private/Tooltip.cjs
+@@ -77,7 +77,12 @@ const $1f7d7e07fe5bbfc5$export$28c660c63b792dea = /*#__PURE__*/ (0, $cQApC$react
+     // Skip the automatic exit animation when closing instantly (e.g. swapping between tooltips
+     // during warmup). An explicitly provided isExiting prop still takes precedence.
+     let exitAnimation = (0, $cQApC$reactariaprivateutilsanimation.useExitAnimation)(ref, state.isOpen);
+-    let isExiting = props.isExiting || !state.shouldSkipAnimation && exitAnimation || false;
++    // composition: a tooltip closed with its animation skipped never mounts for it, so the exit state stays
++    // 'exiting' and a later render mounts an invisible tooltip that nothing removes.
++    let [closedAtOnce, setClosedAtOnce] = (0, $cQApC$react.useState)(false);
++    let atOnce = !state.isOpen && (closedAtOnce || state.shouldSkipAnimation);
++    if (atOnce !== closedAtOnce) setClosedAtOnce(atOnce);
++    let isExiting = props.isExiting || !atOnce && !state.shouldSkipAnimation && exitAnimation || false;
+     if (!state.isOpen && !isExiting) return null;
+     return /*#__PURE__*/ (0, ($parcel$interopDefault($cQApC$react))).createElement((0, $cQApC$reactariaprivateoverlaysuseModal.OverlayContainer), {
+         portalContainer: UNSTABLE_portalContainer
+diff --git a/dist/private/Tooltip.js b/dist/private/Tooltip.js
+index eb79b826253e64d2886b4d3c5edd925aad835f3e..888cacda5fd47a6f80b572da222a17aaea7c91b4 100644
+--- a/dist/private/Tooltip.js
++++ b/dist/private/Tooltip.js
+@@ -5,7 +5,7 @@ import {filterDOMProps as $kbHsW$filterDOMProps} from "react-aria/filterDOMProps
+ import {FocusableProvider as $kbHsW$FocusableProvider} from "react-aria/private/interactions/useFocusable";
+ import {mergeProps as $kbHsW$mergeProps} from "react-aria/mergeProps";
+ import {OverlayContainer as $kbHsW$OverlayContainer} from "react-aria/private/overlays/useModal";
+-import $kbHsW$react, {createContext as $kbHsW$createContext, useRef as $kbHsW$useRef, forwardRef as $kbHsW$forwardRef, useContext as $kbHsW$useContext} from "react";
++import $kbHsW$react, {createContext as $kbHsW$createContext, useRef as $kbHsW$useRef, forwardRef as $kbHsW$forwardRef, useContext as $kbHsW$useContext, useState as $compositionUseState} from "react";
+ import {useTooltipTriggerState as $kbHsW$useTooltipTriggerState} from "react-stately/useTooltipTriggerState";
+ import {useExitAnimation as $kbHsW$useExitAnimation, useEnterAnimation as $kbHsW$useEnterAnimation} from "react-aria/private/utils/animation";
+ import {useTooltipTrigger as $kbHsW$useTooltipTrigger, useTooltip as $kbHsW$useTooltip} from "react-aria/useTooltipTrigger";
+@@ -64,7 +64,12 @@ const $86371daa326220e5$export$28c660c63b792dea = /*#__PURE__*/ (0, $kbHsW$forwa
+     // Skip the automatic exit animation when closing instantly (e.g. swapping between tooltips
+     // during warmup). An explicitly provided isExiting prop still takes precedence.
+     let exitAnimation = (0, $kbHsW$useExitAnimation)(ref, state.isOpen);
+-    let isExiting = props.isExiting || !state.shouldSkipAnimation && exitAnimation || false;
++    // composition: a tooltip closed with its animation skipped never mounts for it, so the exit state stays
++    // 'exiting' and a later render mounts an invisible tooltip that nothing removes.
++    let [closedAtOnce, setClosedAtOnce] = (0, $compositionUseState)(false);
++    let atOnce = !state.isOpen && (closedAtOnce || state.shouldSkipAnimation);
++    if (atOnce !== closedAtOnce) setClosedAtOnce(atOnce);
++    let isExiting = props.isExiting || !atOnce && !state.shouldSkipAnimation && exitAnimation || false;
+     if (!state.isOpen && !isExiting) return null;
+     return /*#__PURE__*/ (0, $kbHsW$react).createElement((0, $kbHsW$OverlayContainer), {
+         portalContainer: UNSTABLE_portalContainer
+diff --git a/dist/private/Tooltip.mjs b/dist/private/Tooltip.mjs
+index 48eec90d5f3934cd6a24ee16d69e3f4829f4ef31..2af1ff3666f775a162903af0735c25793937905f 100644
+--- a/dist/private/Tooltip.mjs
++++ b/dist/private/Tooltip.mjs
+@@ -5,7 +5,7 @@ import {filterDOMProps as $4nVq8$filterDOMProps} from "react-aria/filterDOMProps
+ import {FocusableProvider as $4nVq8$FocusableProvider} from "react-aria/private/interactions/useFocusable";
+ import {mergeProps as $4nVq8$mergeProps} from "react-aria/mergeProps";
+ import {OverlayContainer as $4nVq8$OverlayContainer} from "react-aria/private/overlays/useModal";
+-import $4nVq8$react, {createContext as $4nVq8$createContext, useRef as $4nVq8$useRef, forwardRef as $4nVq8$forwardRef, useContext as $4nVq8$useContext} from "react";
++import $4nVq8$react, {createContext as $4nVq8$createContext, useRef as $4nVq8$useRef, forwardRef as $4nVq8$forwardRef, useContext as $4nVq8$useContext, useState as $compositionUseState} from "react";
+ import {useTooltipTriggerState as $4nVq8$useTooltipTriggerState} from "react-stately/useTooltipTriggerState";
+ import {useExitAnimation as $4nVq8$useExitAnimation, useEnterAnimation as $4nVq8$useEnterAnimation} from "react-aria/private/utils/animation";
+ import {useTooltipTrigger as $4nVq8$useTooltipTrigger, useTooltip as $4nVq8$useTooltip} from "react-aria/useTooltipTrigger";
+@@ -64,7 +64,12 @@ const $05a50f7d78b03ad9$export$28c660c63b792dea = /*#__PURE__*/ (0, $4nVq8$forwa
+     // Skip the automatic exit animation when closing instantly (e.g. swapping between tooltips
+     // during warmup). An explicitly provided isExiting prop still takes precedence.
+     let exitAnimation = (0, $4nVq8$useExitAnimation)(ref, state.isOpen);
+-    let isExiting = props.isExiting || !state.shouldSkipAnimation && exitAnimation || false;
++    // composition: a tooltip closed with its animation skipped never mounts for it, so the exit state stays
++    // 'exiting' and a later render mounts an invisible tooltip that nothing removes.
++    let [closedAtOnce, setClosedAtOnce] = (0, $compositionUseState)(false);
++    let atOnce = !state.isOpen && (closedAtOnce || state.shouldSkipAnimation);
++    if (atOnce !== closedAtOnce) setClosedAtOnce(atOnce);
++    let isExiting = props.isExiting || !atOnce && !state.shouldSkipAnimation && exitAnimation || false;
+     if (!state.isOpen && !isExiting) return null;
+     return /*#__PURE__*/ (0, $4nVq8$react).createElement((0, $4nVq8$OverlayContainer), {
+         portalContainer: UNSTABLE_portalContainer
