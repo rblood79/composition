@@ -13,6 +13,7 @@ Proposed — 2026-11-15
 - 2026-11-15 보완: Nexvyn 갤러리를 브라우저에서 실측하고 (Context §Nexvyn 실측 요약, [breakdown §2.1](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)) 설계 공백을 채웠다 — 대안 B′, 가이드 어휘, 카드 폭 단계, 생성 실행 환경, 노드 안 부품 key, 외부 기준 gate, 버전 필드의 소비자.
 - 2026-11-26 착수 전 보완. coss Particles의 접합 표현을 Decision §1에 반영하고, G2에 공유 경계와 간격을 구별하는 검사를 추가했다.
 - 2026-12-03 착수 전 보완. dimensional-drawing 의 도면 표기 규칙을 대조해 ([breakdown §2.4](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)) 치수 계층의 규칙을 Decision §1 에 더했다 — 숫자는 정해진 값에만, 좁은 구간의 숫자 배치, 뜻마다 다른 선 종류, 치수 사슬이 맞지 않는 축은 정렬 가이드. 내보내는 파일에 치수 계층이 없다는 것도 명시했다. G2 에 해당 검사를 추가했다. 수치는 제안값이다 — [시안 4차](design/311-anatomy-cards-v4.html)에 넣어 Chrome 에서 숫자 겹침 0 을 확인했고 ([breakdown §7](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)), 사용자 판정은 아직이다.
+- 2026-12-31 설계 리뷰 ([reviews/311.md](reviews/311.md)) 반영. ADR-345 (활성 디자인 시스템 한 벌) · ADR-352 (Chart 표현) · ADR-329 (Blocks) 뒤의 코드에 맞췄다 — emitter 의 입력을 최종 노드 데이터로 정하고, 동적 생성이 전역 토큰을 바꾸지 않게 하고, digest 에서 wasm 파일 hash 를 뺐으며, G0 ~ G6 의 판정식을 고쳤다.
 
 ## Context
 
@@ -24,17 +25,21 @@ Proposed — 2026-11-15
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1 구조·접근성 | 설치된 RAC와 공식 anatomy/API/slot 레퍼런스. 문서의 역할을 현재 catalog 부품에 연결한다. RAC 문서의 예제 CSS를 치수 정본으로 채택하지 않는다. |
 | D2 Props/API   | 기존 Spectrum/RAC/custom 계약을 그대로 사용한다. 미리보기 때문에 사용자 컴포넌트의 prop을 추가하지 않는다.                                    |
-| D3 시각        | catalog + theme/tokens + 기존 layout/paint 계산. SVG는 이 결과의 추가 소비자다.                                                               |
+| D3 시각        | 활성 디자인 시스템 한 벌 (ADR-345) 의 rule + theme/tokens + 기존 layout/paint 계산. SVG는 이 결과의 추가 소비자다.                            |
 | Builder chrome | Grid 카드, 가이드선 배치와 공개 순서, hover/focus 연출. anatomy 메타데이터는 기하·문서 구조의 두 번째 정본이 아니다.                          |
 | 사용자 문서    | `CatalogGraph`가 계속 정본이다. 미리보기와 캐시는 저장하지 않으며, 삽입·레이아웃 적용만 기존 명령 → `workspace.execute` 경로를 쓴다.          |
 
-선행 관계: [ADR-248](completed/248-unified-catalog-document.md)의 graph/runtime과 [ADR-305](completed/305-builder-chrome-component-css-separation.md)의 chrome 경계를 소비하는 응용 ADR이다. [ADR-309](completed/309-date-value-authoring.md)의 날짜 모델과 [ADR-310](completed/310-collection-item-repeat-marker.md)의 collection 구조를 재사용한다. [ADR-304](completed/304-app-frame-layout-presets.md)의 App frame preset과 [ADR-306](completed/306-chart-36-types-recharts-size-removal.md)의 Chart 확대는 이 설계의 착수 조건에서 제외했다. 이후 추가되는 항목도 같은 등록·coverage gate에 들어온다. 이 ADR은 기존 ADR의 미완료 Phase를 이전하거나 [ADR-921](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/921-render-scene-backend-integration.md)을 재개하지 않는다.
+선행 관계: [ADR-248](completed/248-unified-catalog-document.md)의 graph/runtime과 [ADR-305](completed/305-builder-chrome-component-css-separation.md)의 chrome 경계를 소비하는 응용 ADR이다. [ADR-309](completed/309-date-value-authoring.md)의 날짜 모델과 [ADR-310](completed/310-collection-item-repeat-marker.md)의 collection 구조를 재사용한다. [ADR-304](completed/304-app-frame-layout-presets.md)의 App frame preset과 [ADR-306](completed/306-chart-36-types-recharts-size-removal.md) · [ADR-352](completed/352-chart-presentation-interaction-data.md)의 Chart 종류 · 표현은 이미 반영돼 있어 이 설계의 입력이다. [ADR-345](completed/345-design-system-set-d3-values-and-shape.md)의 활성 한 벌이 도형과 치수의 값을 정한다. 이후 추가되는 항목도 같은 등록·coverage gate에 들어온다. **`block` 종류는 [ADR-329](329-component-blocks-recipe-insert.md)가 선행이고 이번 범위가 아니다** — 블록 목록 · recipe · 삽입은 329 의 등록표가 정본이며, 이 ADR 은 그 등록표를 읽어 그림을 만드는 쪽이다. 여기서는 329 가 요구하는 계약 (`assetId` = 블록 id, 읽기 전용 graph snapshot 입력) 의 형식만 합성 fixture 로 확인하고 별도 block 등록표를 만들지 않는다. 이 ADR은 기존 ADR의 미완료 Phase를 이전하거나 [ADR-921](https://github.com/rblood79/composition/blob/c73ed623014a2977753e6b84e460f28c21a881bb/docs/adr/completed/921-render-scene-backend-integration.md)을 재개하지 않는다.
 
 ### 확인된 구현 경계
 
 - `catalogRuleShapes()`는 노드의 `Shape[]`를 생성한다. `catalogRuleNodeData()`는 이후 텍스트 보정·Skia 변환·outline 처리를 더한다. 따라서 `Shape[]`의 단순 XML 직렬화만으로 기존 Canvas와 같다고 할 수 없다.
-- `Shape`는 rect/roundRect/circle/arc/text/shadow/border/container/gradient/image/line/path/icon을 표현하고 `PathShape.d`는 이미 SVG path 문자열이다. 토큰, `auto` 치수, 자식 배치, clip, paint 순서는 해소가 필요하다.
+- `Shape`는 rect/roundRect/circle/arc/text/shadow/border/container/gradient/image/line/path/icon_font를 표현하고 `PathShape.d`는 이미 SVG path 문자열이다. 토큰, `auto` 치수, 자식 배치, clip, paint 순서는 해소가 필요하다.
 - `canvasBinding.ts`에는 노드 바깥의 scene 구성과 합성 paint도 있다. 재사용 경계는 **해소된 layout·도형·clip·paint 순서**이고 CanvasKit 객체나 `SkPicture`가 아니다.
+- ellipsis · 낱말 배치 · 표 정렬 · Slider 값 글자는 Skia 변환 **뒤** 의 노드 데이터를 고치고 (`ruleShapes.ts` `catalogRuleNodeData`), 상태 그림자 · Disclosure 선 · opacity · overflow clip · spinner · backdrop · overlay 화살표 · 작성 칠의 다중 fill · mask 는 그 뒤 `canvasBinding.ts` 에서 더해진다. 이 결과를 화면 등록 없이 돌려주는 함수가 이미 있다 (`catalogCanvasNodeData(root, id)` — ADR-300 · 319 하니스가 쓴다).
+- Chart 도형에는 끝 흐림 (`fade`) · 채움과 선의 gradient · 빗금 (`fillPattern`) · 번짐 (`glow`) · 상자 자르기 (`clip`) 가 있다. DOM 은 흐림과 빗금을 `<mask>` · `<pattern>` 으로 그린다 (`svgDecorations.tsx`). Chart 장면 하나를 SVG 파일로 내보내는 기능 (`components/chart/explore/exportSvg.ts`) 은 있지만 모든 컴포넌트에 쓰는 SVG consumer 는 아니다.
+- 토큰 맵과 활성 한 벌은 모듈 전역이다 (`runtime/themeMaps.ts` · `designSystem/active.ts`). 다른 테마의 값을 설치한 채 다른 작업이 돌면 live Canvas 가 그 값으로 그려진다.
+- 일정표 · Gantt · Chart family 의 도형 모듈은 늦게 불러오며, 준비되기 전에는 빈 배열이나 자리 상자를 낸다. 달력과 일정표는 날짜를 넘기지 않으면 오늘을 읽는다.
 - 당시 Python 생성기는 palette TypeScript를 정규식으로 읽었고, 검증기는 manifest의 ID 순서를 비교했다. 이 방식으로는 이름·section·노출 조건만 바뀐 경우를 모두 검출할 수 없었다.
 - 일반 SVG 출력 consumer와 anatomy 연결·연출 계약은 현재 구현되지 않았다. 기존 CSS 생성기는 DOM selector/variant를 생성하지만 anatomy 앵커나 SVG 상태 쌍을 출력하지 않는다. 이번 변경에는 별도의 SVG emitter와 연결 검증이 필요하다.
 - layout은 Rust wasm 엔진이, 글자 측정은 CanvasKit과 Pretendard가 준비된 뒤에만 값을 낸다 (`catalogRuntime/textMeasure.ts`). 생성기는 이 둘 없이 장면을 만들 수 없다.
@@ -53,7 +58,7 @@ Proposed — 2026-11-15
 
 ### 제약
 
-1. 내보내기 `300×300`, `viewBox="0 0 300 300"`, 투명 배경, 무채색, 비율 유지. 기본 도형·path·gradient·filter만 사용하고 raster·외부 리소스·`foreignObject`·실행 script를 넣지 않는다.
+1. 내보내기 `300×300`, `viewBox="0 0 300 300"`, 투명 배경, 무채색, 비율 유지. 기본 도형·path·gradient·filter·clipPath·mask·pattern만 사용하고 raster·외부 리소스·`foreignObject`·실행 script를 넣지 않는다.
 2. 콘텐츠 글자는 짧은 막대로 단순화한다. `/`·`:`는 벡터 기호로 유지한다. anatomy 이름과 실제 측정값은 메타데이터/접근성 설명에서 제공하며 기본 SVG에 설명 문장을 넣지 않는다.
 3. DateField 구분자 중심, TimeField 균등 간격, DatePicker 입력/달력 좌우 일치, DateRangePicker 2개월·입력/달력 너비 일치·단일 달력 대비 2배, RangeCalendar 날짜 중심/선택 범위 정렬을 fixture와 좌표 검사로 보존한다. 일반 사용자 문서의 날짜 레이아웃을 이 비율로 강제하지 않는다.
 4. hover/focus/카드 재생성으로 graph revision·Undo·autosave·외부 데이터 요청이 발생하면 실패다. live 문서와 미리보기는 독립 입력을 사용한다.
@@ -125,15 +130,19 @@ RAC anatomy 역할은 현재 catalog의 template/slot/primitive identity에 연�
 
 ### 2. SVG는 공통 계산 결과의 소비자다
 
+**입력은 Canvas 가 그리는 최종 노드 데이터다.** `catalogCanvasNodeData` 와 같은 경로의 결과 (Skia 변환과 그 뒤의 보정 · 합성 paint 까지 끝난 값) 를 순수 숫자 · 색 · 경로의 장면으로 옮기고, emitter 는 그 장면만 읽는다. `Shape[]` 를 따로 해석하지 않으므로 후처리를 두 번 구현하지 않는다. CanvasKit 객체가 들어 있는 곳은 이미지 bitmap · image fill 의 tile 설정뿐이고, 둘은 같은 상자의 기하 placeholder 로 바꾼다.
+
 catalog와 기존 layout/paint 로직에서 동일한 입력으로 도형·노드 bounds·clip·paint 순서·semantic part를 구한다. SVG consumer는 해당 결과를 편집 가능한 벡터로 출력한다. Skia의 렌더 루프를 호출하거나 bitmap을 SVG에 넣지 않는다.
 
-공통화는 미리보기에 필요한 순수 계산에 한정한다. 텍스트 측정·outline·token 해소처럼 현재 변환 뒤에 있는 처리를 분리할 때 Canvas의 동일 입력 결과를 회귀 검사한다. 이 중간 표현은 일시적인 출력 계약이며 새 문서 모델이 아니다.
+공통화는 최종 노드 데이터가 담지 않는 것 (노드 바깥의 scene 구성 · 그리기 순서) 에 한정하고, 옮긴 부분은 Canvas의 동일 입력 결과를 회귀 검사한다. 이 중간 표현은 일시적인 출력 계약이며 새 문서 모델이 아니다.
 
-**생성은 브라우저 환경 한 곳에서 한다.** 빌드 생성과 프로젝트 정의의 요청 시 생성이 같은 wasm 엔진·CanvasKit 글자 측정·내장 Pretendard를 쓴다. Node 전용 이식 경로를 따로 만들지 않는다. layout과 글자 측정이 브라우저의 layout이 아니라 wasm이므로 결과는 실행 기기와 무관해야 하며, G0에서 같은 fixture의 layout·측정 결과가 실행마다 같은지 확인하고, 산출물 byte 일치는 G4에서 본다. 엔진 wasm·CanvasKit·폰트 파일의 hash는 정의 digest의 입력이다.
+**생성은 브라우저 환경 한 곳에서 한다.** 빌드 생성과 프로젝트 정의의 요청 시 생성이 같은 wasm 엔진·CanvasKit 글자 측정·내장 Pretendard를 쓴다. Node 전용 이식 경로를 따로 만들지 않는다. layout과 글자 측정이 브라우저의 layout이 아니라 wasm이므로 결과는 실행 기기와 무관해야 하며, G0에서 같은 fixture의 layout·측정 결과가 실행마다 같은지 확인하고, 산출물 byte 일치는 G4에서 본다. 정의 digest 의 환경 입력은 **엔진 소스 (`packages/engine` 의 추적 파일과 `Cargo.lock`) · `canvaskit-wasm` 버전 · 폰트 파일** 의 hash 다. 빌드된 엔진 wasm 의 파일 hash 는 넣지 않는다 — 산출물에 빌드 기기의 절대 경로가 들어가고 CI 가 다시 빌드하므로 결과가 같아도 hash 가 다르다. wasm hash 는 생성 기록에만 남기고, 결과가 같은지는 산출물 digest 로 판정한다.
 
-**노드 안 부품에는 part key를 붙인다.** 한 노드의 `Shape[]` 안에서 그려지는 부품 (달력 셀·선택 범위, Chart 계열, 날짜 segment) 은 도형 생성 단계에서 선택 필드로 역할 key를 적는다. Skia 변환은 이 필드를 읽지 않으며 Canvas 결과는 변하지 않아야 한다. key가 없는 부품은 앵커 대상이 아니고 가이드를 그리지 않는다.
+**생성 환경의 시계 · timezone · locale 은 고정한다.** 날짜 항목의 fixture 는 값과 보이는 달을 반드시 적는다. 늦게 불러오는 도형 모듈 · Chart family 는 모두 준비된 뒤에 생성하며, 불러오기 실패는 생성 실패다.
 
-정적 배포 항목은 빌드 시 생성하고, 프로젝트 정의는 읽기 전용 snapshot에서 지연 생성한다. 프로젝트 정의의 현재 SVG·해시는 로컬 캐시이며 Git 자산 manifest에 사용자 문서나 데이터를 넣지 않는다. 알려지지 않은 geometry는 등록 누락으로 판정하고 일반 박스로 조용히 대체하지 않는다.
+**노드 안 부품에는 part key를 붙인다.** 한 노드의 `Shape[]` 안에서 그려지는 부품 (달력 셀·선택 범위, Chart 계열, 날짜 segment) 은 도형 생성 단계에서 선택 필드로 역할 key를 적고, Skia 변환은 그 key 를 노드 데이터에 그대로 옮긴다. 위치 보정이 변환 뒤에 있으므로 가이드는 옮겨진 key 의 **최종** 좌표를 읽는다. 그리는 코드는 key 를 읽지 않으며 Canvas 결과는 변하지 않아야 한다. key가 없는 부품은 앵커 대상이 아니고 가이드를 그리지 않는다.
+
+정적 배포 항목은 빌드 시 생성하고, 프로젝트 정의는 읽기 전용 snapshot에서 지연 생성한다. **요청 시 생성은 그때 설치된 프로젝트의 한 벌과 테마만 읽는다.** 토큰이나 활성 한 벌을 바꿔 설치하지 않으므로 중간에 멈춰도 live Canvas 가 영향을 받지 않는다. 생성 중에 활성 한 벌의 key 나 테마 revision 이 바뀌면 결과를 버리고 다시 요청한다. light 기하 · 회색은 root 의 색 모드로 정하며 전역 상태를 쓰지 않는다. 빌드 생성처럼 다른 한 벌이 필요한 경우는 별도 페이지 (다른 realm) 에서 한다. 프로젝트 정의의 현재 SVG·해시는 로컬 캐시이며 Git 자산 manifest에 사용자 문서나 데이터를 넣지 않는다. 알려지지 않은 geometry는 등록 누락으로 판정하고 일반 박스로 조용히 대체하지 않는다.
 
 ### 3. 네 종류와 section은 독립이다
 
@@ -144,7 +153,7 @@ catalog와 기존 layout/paint 로직에서 동일한 입력으로 도형·노�
 | `layout`    | 페이지/영역의 구조와 콘텐츠 Slot                      | 기존 `usage: "layout"` definition과 preset          | 기존 layout 생성/적용 명령; component 삽입으로 바꾸지 않음 |
 | `template`  | layout·block·component를 결합한 페이지 시작 구성      | 등록된 page composition recipe                      | 향후 page 생성/적용 adapter 계약을 충족할 때 제공          |
 
-`kind`는 자산 종류, `sectionId`는 해당 목록의 분류다. Components의 `layout` category와 Navigator Layouts의 definition은 합치지 않는다. 기존 Navigator Layouts 탭은 유지하며 같은 미리보기 consumer를 재사용할 수 있다. 공통 카드가 네 종류를 지원한다는 이유로 모든 종류를 Components 패널의 새 탭으로 즉시 노출하지 않는다.
+`kind`는 자산 종류, `sectionId`는 해당 목록의 분류다. Components의 `layout` category와 Navigator Layouts의 definition은 합치지 않는다. 기존 Navigator Layouts 탭은 유지하며 같은 미리보기 consumer를 재사용할 수 있다. Components 패널에는 이미 `Components | Blocks` 탭이 있고 (ADR-329 사용자 결정 3), Blocks 탭의 내용은 329 가 채운다. 공통 카드가 네 종류를 지원한다는 이유로 새 탭을 더하지 않는다.
 
 새 종류의 등록·미리보기·버전 검증은 이 ADR에서 설계하고 fixture로 검증한다. 완성되지 않은 Blocks/Templates의 편집·배포·삽입 기능을 구현 완료로 세지 않는다. 실제 등록 전까지 빈 종류를 제품에 노출하지 않고, activation adapter가 없는 항목은 삽입 버튼을 제공하지 않는다.
 
@@ -174,16 +183,20 @@ catalog와 기존 layout/paint 로직에서 동일한 입력으로 도형·노�
 
 Nexvyn diagram/공통 drawing primitives는 CC BY-NC 4.0, 다른 소스는 MIT with Commons Clause다. 구현에는 해당 코드를 vendor하지 않고 구체적인 도면을 tracing하지 않는다. Adobe Apache 2.0 소스 또는 기존 아이콘 코드를 실제 재사용하는 경우 해당 라이선스·고지를 보존한다. 아이디어 참고와 구체적 표현 복제의 경계는 산출물을 기준으로 확인하며, 이 ADR은 포괄적인 법적 무위험 보증이 아니다.
 
-### 사용자 결정 3건 — 해당 기능을 제품에 노출하기 전
+### 사용자 결정 — 해당 기능을 제품에 노출하기 전
 
-1. **Blocks 삽입 후 관계**: 권고는 snapshot 조합 삽입을 기본으로 하고, 기존 definition 참조형은 기존 instance 규칙을 따르게 하는 것. 모든 block을 자동으로 새로운 linked definition으로 만들지는 않는다. 실제 Blocks 활성화 단계에서 확정한다.
+1. **Blocks 삽입 후 관계** — [ADR-329](329-component-blocks-recipe-insert.md) 의 사용자 결정 1 로 옮겨졌다. 이 ADR 에서는 정하지 않는다.
 2. **Templates 적용 대상**: 권고는 새 페이지 생성이 기본이고 현재 페이지 덮어쓰기는 초기 범위에서 제외하는 것. 실제 Templates 활성화 단계에서 확정한다.
 
 3. **ID 교체 때 즐겨찾기·최근 사용 정규화** — **확정 (사용자 confirm 2026-11-15, 권고대로)**: 정규화 코드를 두지 않는다. alias·tombstone은 배포 기록에만 남기고, 저장값 중 모르는 ID는 읽을 때 버린다. 2026-10-14 「개발 단계에서는 옛 값 전환 코드를 넣지 않는다」 지침과 같은 성격이다. 운영 단계에서 정규화가 필요해지면 그때 다시 정한다.
 
+4. **내장 카드를 어느 디자인 시스템 · 테마 · 원본으로 그리는가** — **대기 (2026-12-31 설계 리뷰 h1)**. 정해지기 전에는 Phase 0 에 들어가지 않는다.
+   - (a) **권고**: 프로젝트가 실제로 쓰는 것으로 그린다. 내장 한 벌마다 정적 SVG 를 만들고, 도형이나 치수가 달라지는 프로젝트 (크기 · 여백 · 모서리 · 글자 · 테두리 토큰 변경, 저장된 한 벌, 고친 원본) 만 요청 시 생성한다. 색만 바꾼 테마는 정적 SVG 를 그대로 쓴다. 카드와 삽입 결과가 같다. 대신 요청 시 생성이 Components 패널에도 들어와 cache 상한과 기다리는 동안의 표시를 다시 정해야 한다.
+   - (b) 항상 기본 한 벌로 그리고 「기본 스타일의 예시」 임을 밝히며 치수 숫자를 뺀다. 단순하지만 다른 한 벌을 쓰는 프로젝트에서는 삽입 결과와 모양이 다르고, 목표였던 치수 설명이 없어진다.
+
 **시안 판정 (사용자 2026-11-15)**: 패널 열 수는 (가) 최소 카드 폭 160px, 가이드는 본체와 구분되게, 치수선은 뜻이 전달되게, 내용 글자는 막대 유지 (제약 2 그대로). 목표 결과는 사용자가 지정한 Nexvyn 구조 분석이다.
 
-이 세 항목은 component SVG·anatomy 생성과 종류별 preview adapter 검증을 막지 않는다. 새 영속 스키마가 필요해지면 이 ADR의 문서 무변경 전제를 조용히 바꾸지 않고 사용자에게 범위 변경을 확인한다.
+1 ~ 3 은 component SVG·anatomy 생성과 종류별 preview adapter 검증을 막지 않는다. 새 영속 스키마가 필요해지면 이 ADR의 문서 무변경 전제를 조용히 바꾸지 않고 사용자에게 범위 변경을 확인한다.
 
 > 구현 상세: [311-catalog-anatomy-svg-asset-previews-breakdown.md](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)
 
@@ -201,21 +214,22 @@ Nexvyn diagram/공통 drawing primitives는 CC BY-NC 4.0, 다른 소스는 MIT w
 | R8  | 생성 환경 (엔진 wasm·CanvasKit·폰트) 차이로 산출물 byte가 달라짐                         | MEDIUM | 환경 hash를 digest 입력에 포함, 2회 생성 일치; G0/G4                                                                          |
 | R9  | part key 추가가 Canvas 도형 생성 결과를 바꿈                                             | MEDIUM | 선택 필드로만 추가, Skia 변환 무변경, 공통 경로 회귀; G1                                                                      |
 | R10 | 카드가 커져 목록이 길어짐 — 228px 패널에서 90개 스크롤이 현재의 약 3.2배 (시안 2차 실측) | MEDIUM | 사용자 판정 (가) 로 수용. 검색·최근 사용·즐겨찾기·Section 접기 유지, 실제 패널에서 찾기 흐름 확인; G3                         |
+| R12 | 요청 시 생성이 전역 토큰 · 활성 한 벌을 바꿔 live Canvas 가 다른 테마로 그려짐           | HIGH   | 설치된 테마만 읽음, 생성 중 key · revision 변화 시 폐기, live Canvas 픽셀 불변 검사; G3                                       |
 | R11 | 진입 연출이 패널 열기 때 여러 카드에서 함께 재생되어 frame 비용이 늘어남                 | MEDIUM | CSS animation 1회·최대 지연 450ms, reduced motion 제외, 넘으면 화면에 보이는 카드로 제한; G6                                  |
 
 ## Gates
 
 모든 gate는 구현 단계의 통과 조건이다. 현재는 미실행이며 문서 작성 검증과 구분한다. 실패를 baseline 갱신으로 숨기지 않는다. 자동 검사는 로컬 명시 명령과 pre-push 또는 `push: main` workflow로 집행한다.
 
-| Gate | 시점         | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                     | 실패 시 대안                                             |
-| ---- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| G0   | 착수         | 실행되는 palette 목록/필터와 anatomy 출처 전수표, Shape·후처리·layout 경계 표, 기준 번들/성능, 라이선스 provenance 확정, 같은 fixture의 layout·글자 측정 결과 2회 실행 일치, 폭 단계 S·M·L 시안 3–5종을 실제 패널 폭에서 판독 확인 (사용자 confirm)                                                                                                                                                           | 지원 불명 항목을 식별하고 원인 해결 전 전면 전환 금지    |
-| G1   | SVG emitter  | 모든 대상 geometry/clip/paint 순서 지원, 미해소 값 0, 300×300·순수 벡터·무채색·instance ID 검증, 공통화된 Canvas 경로 회귀 0, 표현 변환 전 SVG를 래스터한 결과와 같은 fixture의 Canvas 렌더 픽셀 대조                                                                                                                                                                                                         | emitter 범위 보강 또는 추출 철회; raster fallback 금지   |
-| G2   | Anatomy·상태 | RAC 역할 연결 누락 0, 조건부 part 처리, 앵커 bounds를 같은 fixture의 Preview DOM `getBoundingClientRect`와 대조 (기존 parity 허용 오차), 가이드 오차 ≤ 0.5 source px, 공유 경계·gap 보존, 내용·부모가 정하는 크기의 치수 숫자 0, 치수를 단 축은 사슬 합 = root 크기 (≤ 0.5 source px), 겹치는 숫자 0, 내보내는 파일의 치수 계층 0과 가이드 선 종류 구분, 날짜/시간 조건, 두 배경 필수 경계 대비 ≥ 3:1, 잘림 0 | 가이드 밀도/표현 수정; 측정값 임의 보정 금지             |
-| G3   | 실제 패널    | 검색·최근·즐겨찾기·Section·삽입/Undo 보존, hover/focus 중 문서 쓰기·외부 요청 0, 키보드/touch/reduced motion, 중복 SVG ID 0                                                                                                                                                                                                                                                                                   | 해당 UI 전환 보류; 기존 아이콘 유지                      |
-| G4   | 등록·릴리스  | 동일 입력 재생성 byte 일치, section-only·theme·nested dependency 변경 감지, alias/tombstone 검사, 원자적 manifest/artifact 일치, 사용자 데이터 유출 0                                                                                                                                                                                                                                                         | release 생성 실패; 직전 일치하는 release 유지            |
-| G5   | 종류 확장    | 네 kind adapter fixture 통과, Navigator Layouts와 apply/Undo 유지, 미지원 activation 비노출, 프로젝트 정의 편집/삭제 시 cache invalidation                                                                                                                                                                                                                                                                    | 해당 kind 비활성 유지; component/layout 완료와 분리 보고 |
-| G6   | 최종         | G0 대비 비용·현재 ADR-201 번들 gate 통과, cache/재생·SVG 요소 수 상한 준수, 범위별 typecheck/인접 회귀/브라우저 및 `codex:preflight` 통과                                                                                                                                                                                                                                                                     | rollout 보류·병목 수정; 예산 변경은 근거와 사용자 결정   |
+| Gate | 시점         | 통과 조건                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 실패 시 대안                                                                         |
+| ---- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| G0   | 착수         | 실행되는 palette 목록/필터와 anatomy 출처 전수표, 최종 노드 데이터의 종류 · 후처리 · layout 경계 표, 라이선스 provenance 확정, 성능 · 초기 로드 크기 기준과 측정 조건 기록, 같은 fixture 의 layout·글자 측정 결과가 새 브라우저 context 2회와 시스템 날짜를 옮긴 1회에서 일치 (날짜 의존 항목은 목록으로 식별), 폭 단계 S·M·L 시안을 사용자가 판정                                                                                                                             | 지원 불명 항목을 식별하고 원인 해결 전 전면 전환 금지                                |
+| G1   | SVG emitter  | 모든 대상 geometry/clip/paint 순서 지원, 미해소 값 0, 항목마다 최소 도형 · 필수 part 존재 (빈 그림 0), 300×300·순수 벡터·무채색·instance ID 검증, Canvas 경로 회귀 0. 픽셀 대조 (표현 변환 전 SVG 를 Chrome 으로 래스터 ↔ 같은 fixture 의 Canvas, DPR 2): 글자를 뺀 도형은 가장자리 1 device px 을 제외하고 채널 차 > 16 인 픽셀 0.1 % 이하 · ink 상자 차 ≤ 0.5 CSS px, 글자는 픽셀이 아니라 줄 상자 차 ≤ 1 CSS px. 그림자 · clip · border 하나를 뺀 변이가 각각 실패해야 한다 | emitter 범위 보강; 수치 변경은 근거를 적고 사용자에게 보고; raster fallback 금지     |
+| G2   | Anatomy·상태 | RAC 역할 연결 누락 0, 조건부 part 처리, 앵커 bounds를 같은 fixture의 Preview DOM `getBoundingClientRect`와 대조 (기존 parity 허용 오차), 가이드 오차 ≤ 0.5 source px, 공유 경계·gap 보존, 내용·부모가 정하는 크기의 치수 숫자 0, 치수를 단 축은 사슬 합 = root 크기 (≤ 0.5 source px), 겹치는 숫자 0, 내보내는 파일의 치수 계층 0과 가이드 선 종류 구분, 날짜/시간 조건, 두 배경 필수 경계 대비 ≥ 3:1, 잘림 0                                                                  | 가이드 밀도/표현 수정; 측정값 임의 보정 금지                                         |
+| G3   | 실제 패널    | 검색·최근·즐겨찾기·Section·삽입/Undo 보존, hover/focus 중 문서 쓰기·외부 요청 0, 요청 시 생성 중 live Canvas 픽셀과 테마 revision · 활성 한 벌 key 불변, 키보드/touch/reduced motion, 중복 SVG ID 0                                                                                                                                                                                                                                                                            | 해당 UI 전환 보류; 기존 아이콘 유지                                                  |
+| G4   | 등록·릴리스  | 동일 입력 재생성 byte 일치 (시스템 날짜를 다른 달로 옮긴 1회 포함), section-only·theme·nested dependency 변경 감지, alias/tombstone 검사, 원자적 manifest/artifact 일치, 사용자 데이터 유출 0                                                                                                                                                                                                                                                                                  | release 생성 실패; 직전 일치하는 release 유지                                        |
+| G5   | 종류 확장    | component · layout · template adapter fixture 통과, block 은 합성 fixture 의 형식 검사만 (실제 블록은 ADR-329), Navigator Layouts와 apply/Undo 유지, 미지원 activation 비노출, 프로젝트 정의 편집/삭제 시 cache invalidation                                                                                                                                                                                                                                                   | 해당 kind 비활성 유지; component/layout 완료와 분리 보고                             |
+| G6   | 최종         | G0 대비 비용 통과. Builder · Preview 크기는 기록만 하고 (2026-12-04 사용자 결정 — 절대 상한 없음), emitter · 생성 코드 · SVG 모듈이 초기 로드 밖인지는 import 닫힘으로 검사, Publish 첫 로드 증가는 part key 만이고 ADR-353 의 허용치 안, cache/재생·SVG 요소 수 상한 준수, 범위별 typecheck/인접 회귀/브라우저 및 `codex:preflight` 통과                                                                                                                                      | rollout 보류·병목 수정; Publish 허용치를 넘으면 part key 를 줄이거나 사용자에게 보고 |
 
 ## Consequences
 
