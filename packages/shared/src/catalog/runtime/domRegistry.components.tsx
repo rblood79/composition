@@ -51,6 +51,7 @@ import {
   CatalogRowPinMenu,
   CatalogTableRowPinMeasure,
 } from "./tableOperationsDom.components";
+import { watchCatalogTablePendingCell } from "./tablePendingCell";
 import { watchCatalogTableCover } from "./tableScrollCover";
 
 /** A Table's default name by language (S2 intl style — English otherwise). */
@@ -270,12 +271,18 @@ export function CatalogTable({
   const boxStyle = quiet ? { ...style, ...quiet } : style;
   const given = (props as { ref?: Ref<HTMLElement> }).ref;
   // (One callback while the given ref is the same: a new one each render detaches the element. A
-  //  focused row · cell scrolls clear of the sticky header and the pinned ones — the watch.)
+  //  focused row · cell scrolls clear of the sticky header and the pinned ones, and a key to a row
+  //  without its cells yet goes on to the cell — the watches.)
   const ref = useMemo(
     () =>
-      mergeRefs(tableElement, given, (element: HTMLElement | null) =>
-        element ? watchCatalogTableCover(element) : undefined,
-      ),
+      mergeRefs(tableElement, given, (element: HTMLElement | null) => {
+        if (!element) return undefined;
+        const releases = [
+          watchCatalogTableCover(element),
+          watchCatalogTablePendingCell(element),
+        ];
+        return () => releases.forEach((release) => release());
+      }),
     [given],
   );
   const table = createElement(RacTable as ElementType, {

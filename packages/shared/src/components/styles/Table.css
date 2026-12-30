@@ -938,8 +938,9 @@
     }
 
     /* A focused row · cell scrolls clear of what stands over the rows — the sticky header, the
-       pinned rows and columns (`tableScrollCover.ts` measures them). The header's and the pinned
-       ones' own places are over the rows: they take none. */
+       pinned rows and columns (`tableScrollCover.ts` measures them). The header and the
+       pinned ones stand over the rows: they take none of the block's, and the header's cells take
+       the pinned columns'. */
     .react-aria-Row:not([data-pinned-row]),
     .react-aria-Row:not([data-pinned-row]) > .react-aria-Cell,
     .react-aria-Row:not([data-pinned-row])
@@ -948,7 +949,8 @@
       scroll-margin-block: var(--table-cover-top, 0px)
         var(--table-cover-bottom, 0px);
     }
-    .react-aria-Cell:not([data-pinned]) {
+    .react-aria-Cell:not([data-pinned]),
+    .react-aria-Column:not([data-pinned]) {
       scroll-margin-inline: var(--table-cover-start, 0px)
         var(--table-cover-end, 0px);
     }
