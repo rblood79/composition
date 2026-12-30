@@ -20,7 +20,7 @@
 
 #### [356](356-static-delivery-bundle-export.md) — 게시 화면을 서버 없는 정적 묶음으로 납품
 
-- **상태** Accepted. Phase 1 (서체 · 외부 요청 0) 을 실행했다 (2026-12-30). 나머지 Phase 0 확인과 Phase 2 ~ 5 는 시작 전이다. 2026-12-30 에 작성했고 사용자 결정 여섯을 같은 날 확정했다. 설계 리뷰 Round 1 (codex — CRITICAL 1 · HIGH 9 · MEDIUM 1) 과 수리 검증 Round 2 (CRITICAL 1 · HIGH 3) 의 지적을 반영했고, 수리 확인에서 모두 닫혔다 (fixed 15 · pending 0 · LOW 보류 1). 설계 리뷰는 끝났다.
+- **상태** Accepted. Phase 1 (서체 · 외부 요청 0, 2026-12-30) 과 Phase 0 의 나머지 · Phase 2 (게시 런타임을 자기 폴더와 상대 경로로, 2026-12-31) 를 실행했다. Phase 3 (API 서버와 환경 설정) ~ 5 는 시작 전이다. 2026-12-30 에 작성했고 사용자 결정 여섯을 같은 날 확정했다. 설계 리뷰 Round 1 (codex — CRITICAL 1 · HIGH 9 · MEDIUM 1) 과 수리 검증 Round 2 (CRITICAL 1 · HIGH 3) 의 지적을 반영했고, 수리 확인에서 모두 닫혔다 (fixed 15 · pending 0 · LOW 보류 1). 설계 리뷰는 끝났다.
 - **범위** 게시 런타임을 자기 폴더와 상대 경로로 닫고, Builder 가 런타임 · 프로젝트 · 환경 설정 파일을 한 묶음으로 내보낸다. 제품이 내는 외부 요청 (서체) 을 없애고 API 주소를 환경마다 바꾼다. 묶음은 묶음 안의 프로젝트만 열고 요청은 설정한 API 서버 안으로만 나간다. [상세 설계](design/356-static-delivery-bundle-export-breakdown.md)
 
 #### [355](355-sample-data-business-models.md) — 샘플 데이터를 하나의 업무 세계로
@@ -64,7 +64,7 @@
 | 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포           |
 | 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                          |
 | 5    | [355](355-sample-data-business-models.md)               | Phase 3 부터 한다. 남은 사용자 결정 셋은 Phase 4 · 5 전에 정한다 |
-| 6    | [356](356-static-delivery-bundle-export.md)             | Phase 1 은 끝났다. 남은 Phase 0 의 실측부터 한다                 |
+| 6    | [356](356-static-delivery-bundle-export.md)             | Phase 0 ~ 2 는 끝났다. 355 의 Phase 1 뒤에 Phase 3 을 한다       |
 
 ### 부분 완료와 보류
 
