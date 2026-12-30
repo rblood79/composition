@@ -924,6 +924,14 @@ export interface CatalogRowWindow {
    * the resolver leaves it out (`ResolvedCatalogNode.rowKept`) and the consumer keeps what it has.
    */
   readonly kept?: (index: number, key: string) => boolean;
+  /**
+   * `start` · `limit` are a first cut of this window (`CatalogPreviewSession.stageRowWindows`):
+   * taken whole at once when every row in it is one the consumer holds at that place (`holds`) —
+   * nothing is resolved for it, and the cut would only take those rows down and put them back.
+   */
+  readonly whole?: { readonly start: number; readonly limit: number };
+  /** Whether the consumer holds the row `key` at `index` (`kept`, without keeping it). */
+  readonly holds?: (index: number, key: string) => boolean;
 }
 /** The window of a row owner (its resolved identity — `instancePath::sourceId`); none = every row. */
 export type CatalogRowWindowSource = (
@@ -2067,16 +2075,23 @@ export function resolveCatalogNode(
       bottom += 1;
     const middle = rowSet.length - top - bottom;
     if (middle <= window.limit) return rowSet;
-    const start =
+    const startOf = (span: { start: number; limit: number }) =>
       top +
-      Math.max(
-        0,
-        Math.min(Math.floor(window.start) - top, middle - window.limit),
-      );
+      Math.max(0, Math.min(Math.floor(span.start) - top, middle - span.limit));
+    const holdsAll = (span: { start: number; limit: number }) => {
+      const from = startOf(span);
+      for (let index = from; index < from + span.limit; index += 1)
+        if (!window.holds?.(index, rowSet[index]!.key)) return false;
+      return true;
+    };
+    const { whole } = window;
+    const span =
+      whole && whole.limit < middle && holdsAll(whole) ? whole : window;
+    const start = startOf(span);
     let keys = ROW_KEYS.get(rowSet);
     if (!keys) ROW_KEYS.set(rowSet, (keys = rowSet.map((row) => row.key)));
     const meta = rowSet as CatalogBoundRows;
-    const cut = rowSet.slice(start, start + window.limit);
+    const cut = rowSet.slice(start, start + span.limit);
     return Object.assign(
       top || bottom
         ? [

@@ -7899,13 +7899,14 @@ export class CatalogPreviewSession {
   }
   /** A virtual-scrolled list's record rows (`CatalogRootOptions.rowWindow`); none = every row. */
   private rowWindowOf(owner: string): CatalogRowWindow | undefined {
-    return this.rowDisplayOf(this.rowOwnerNode(owner))?.mode === "virtual"
-      ? (this.stagedRowWindows.get(owner) ??
-          this.rowWindows.get(owner) ?? {
-            start: 0,
-            limit: CATALOG_VIRTUAL_ROW_WINDOW,
-          })
-      : undefined;
+    if (this.rowDisplayOf(this.rowOwnerNode(owner))?.mode !== "virtual")
+      return undefined;
+    const whole = this.rowWindows.get(owner) ?? {
+      start: 0,
+      limit: CATALOG_VIRTUAL_ROW_WINDOW,
+    };
+    const staged = this.stagedRowWindows.get(owner);
+    return staged ? { ...staged, whole } : whole;
   }
   /**
    * ADR-315 Phase 3 — the rows of `nodeId` (a virtual-scrolled Table's bound node) are about to be
@@ -7914,7 +7915,8 @@ export class CatalogPreviewSession {
    * the paint (`moveRowWindow` — the rows drawn first keep their records). The rows off screen are
    * most of a window (60 rows over 14 in view, live): resolving them before the paint is what a
    * keystroke waited for. A key typed before the paint stages again — the rest waits for that
-   * frame. A window with no rows reported in view, or one the rows in view nearly fill, is left.
+   * frame. A window with no rows reported in view, or one the rows in view nearly fill, is left —
+   * and one whose rows are all still at their places is not cut (`CatalogRowWindow.whole`).
    */
   private stageRowWindows(nodeId: string): void {
     for (const [owner, seen] of this.rowsSeen) {

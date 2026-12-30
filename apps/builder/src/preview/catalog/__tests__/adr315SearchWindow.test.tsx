@@ -193,4 +193,36 @@ describe("a virtual Table's search keeps the rows that stay (ADR-315 Phase 3)", 
     expect(t.rows().has(100)).toBe(true);
     t.h.view.unmount();
   }, 120_000);
+
+  it("a search with the same rows takes no row down before the paint, and an empty row is no record's node", async () => {
+    const t = await openVirtualTable();
+    const owner = t.body().rowWindow!.owner;
+    act(() => t.showRows(owner, 0, 13, 250));
+    await settle();
+    const before = t.rows();
+    const root = t.h.session.root!;
+    const unknown: string[] = [];
+    const subscribe = root.subscribeDom.bind(root);
+    vi.spyOn(root, "subscribeDom").mockImplementation((id, notify) => {
+      if (!root.domInputs.has(id)) unknown.push(id);
+      return subscribe(id, notify);
+    });
+
+    // (Cut to the rows in view first, the other 42 were resolved again after the paint — live,
+    //  10,000 rows, 2026-12-30: 25 ms of CPU a key for the same rows.)
+    act(() => t.h.session.tables.searchTable(t.table().id, "Person"));
+    expect(t.rows()).toEqual(before);
+    for (const [index, record] of before)
+      expect(t.rows().get(index)).toBe(record);
+    await painted();
+    for (const [index, record] of before)
+      expect(t.rows().get(index)).toBe(record);
+
+    // Another result: the rows outside the window are RAC Rows, not nodes that watch the root.
+    act(() => t.h.session.tables.searchTable(t.table().id, "Person1"));
+    await painted();
+    expect(t.body().rowWindow?.keys.length).toBe(111);
+    expect(unknown).toEqual([]);
+    t.h.view.unmount();
+  }, 120_000);
 });

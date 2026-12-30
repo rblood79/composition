@@ -56,6 +56,8 @@ allowBuilds:
   esbuild: true
 
 patchedDependencies:
+  # ① ColorArea 의 focus 된 input 을 가리지 않는다 ② 자리가 그대로인 collection 항목은 복사하지 않는다
+  # (`Document` 의 index setter — 가상 표의 행 하나를 바꿔 끼우면 뒤의 행 전부를 다시 만들던 것)
   react-aria@3.53.1: patches/react-aria@3.53.1.patch
   # React DEV render logger 가 props 의 getter 를 호출해 throw (react-aria CollectionNode.childNodes) →
   # flushPassiveEffects 중단. React DevTools 가 있는 브라우저에서만 재현 (ProfileMode). React #35126 / #36430

@@ -937,6 +937,11 @@ export function catalogBoundRows(
   }
   const sort = slices?.sorts;
   const { sorts: _sorts, ...unsorted } = slices ?? {};
+  // (ADR-341 Phase 3 — the rows given carry their collection's display plan: a display place reads
+  //  a choice's label · a formatted number · a reference's title, a value place the stored value.)
+  const display = rowDisplayPlan(found.schema, (id) =>
+    given.find((source) => source.id === id),
+  );
   let shown = boundRowsOf(
     ref,
     dataBinding,
@@ -958,6 +963,7 @@ export function catalogBoundRows(
           : slices,
     remoteLevels,
     arrivedRows,
+    display ?? found.schema,
   );
   // (The server answered in the Table's sort: the rows say so — their reader does not sort them.)
   if (shown && sort?.length && ref.query?.served?.state)
@@ -1032,11 +1038,6 @@ export function catalogBoundRows(
     Object.assign(shown, { missingPages: missing.pages });
   if (shown && missing.targets)
     Object.assign(shown, { missingTargets: missing.targets });
-  // (ADR-341 Phase 3 — the rows given carry their collection's display plan: a display place reads
-  //  a choice's label · a formatted number · a reference's title, a value place the stored value.)
-  const display = rowDisplayPlan(found.schema, (id) =>
-    given.find((source) => source.id === id),
-  );
   if (shown && display) {
     const mark = (rows: readonly CatalogBoundRow[]) => {
       for (const row of rows) {
@@ -1453,6 +1454,53 @@ function rowTemplateValues(
   const values = buildCollectionRowTemplateItem(row);
   rowSourceItems.set(values, row.item);
   return values;
+}
+
+/** The rows as bound, by their source rows and the roles they are read in (`plainBoundRows`). */
+const plainRowsBound = new WeakMap<
+  readonly unknown[],
+  WeakMap<object, Map<string, ((index: number) => CatalogBoundRow) | null>>
+>();
+const NO_MEANING = {};
+/**
+ * A flat list's rows as bound, one by one and once: a row's key and values are its item's alone, so
+ * the same source rows give the same rows whatever a Table's search · sort keeps of them. Live
+ * (10,000 rows, 2026-12-30) every keystroke of a search built all of them again — 13 ms of CPU
+ * before the paint, the filter itself 1. Undefined = two rows share a key: a duplicate's mark
+ * depends on the rows shown with it.
+ *
+ * `meaning` = what the rows are marked with after (their display plan, else their schema): the marks
+ * are kept by a row's values (`registerRowDisplay` · `registerRowLimits`) and none is taken off, so
+ * rows read under another definition — a field's choices · limit removed — are other rows.
+ */
+function plainBoundRows(
+  sourceRows: readonly unknown[],
+  roles: Parameters<typeof toItemProjectionRow>[2],
+  meaning: object = NO_MEANING,
+): ((index: number) => CatalogBoundRow) | undefined {
+  let byMeaning = plainRowsBound.get(sourceRows);
+  if (!byMeaning) plainRowsBound.set(sourceRows, (byMeaning = new WeakMap()));
+  let held = byMeaning.get(meaning);
+  if (!held) byMeaning.set(meaning, (held = new Map()));
+  const signature = JSON.stringify(roles ?? null);
+  let read = held.get(signature);
+  if (read === undefined) {
+    const keys = new Set<string>();
+    sourceRows.forEach((item, index) =>
+      keys.add(getItemKey(item, index, roles)),
+    );
+    const rows: CatalogBoundRow[] = [];
+    read =
+      keys.size === sourceRows.length
+        ? (index) =>
+            (rows[index] ??= ((row) => ({
+              key: row.itemKey,
+              values: rowTemplateValues(row),
+            }))(toItemProjectionRow(sourceRows[index], index, roles)))
+        : null;
+    held.set(signature, read);
+  }
+  return read ?? undefined;
 }
 
 /** The role names a row's template values carry over its item's own fields (`buildCollectionRowTemplateItem`). */
@@ -2311,6 +2359,8 @@ function boundRowsOf(
   /** Rows that arrive apart from the collection's, as its own are read (`catalogBoundRows`). */
   arrivedRows: (rows: readonly unknown[]) => readonly unknown[] = (rows) =>
     rows,
+  /** What the rows are marked with after (`plainBoundRows`). */
+  meaning?: object,
 ): CatalogBoundRows | undefined {
   // (No entry is no sort.)
   const sort = slices?.sorts?.length ? slices.sorts : undefined;
@@ -2578,8 +2628,20 @@ function boundRowsOf(
         ? all.filter((row, index) => index < limit || keeps(row))
         : all;
   const taken = rest ? Math.min(Math.max(0, limit), rest.length) : 0;
-  const projected =
-    sourceRows && rest
+  const flatRows =
+    !childrenKey &&
+    !parentKey &&
+    !pins &&
+    !keep &&
+    !whole &&
+    !remoteLevels &&
+    ref.key === undefined
+      ? (sourceRows ?? readDataBindingRows(dataBinding, collections))
+      : undefined;
+  const plain = flatRows && plainBoundRows(flatRows, roles, meaning);
+  const projected = plain
+    ? []
+    : sourceRows && rest
       ? Array.from({ length: taken }, (_, place) =>
           toItemProjectionRow(sourceRows[rest[place]!], rest[place]!, roles),
         )
@@ -2636,39 +2698,46 @@ function boundRowsOf(
         ),
       )
     : undefined;
-  const rows: CatalogBoundRow[] = flatRoots
-    ? keep || whole
-      ? windowed(
-          flatRoots.map(function visit(node): CatalogBoundRow {
-            const row = boundRow(node.row);
-            const children = node.children.map(visit);
-            return children.length ? { ...row, children } : row;
-          }),
-        )
-      : flatRoots
-          .slice(0, ref.key === undefined ? limit : undefined)
-          .map(function visit(node): CatalogBoundRow {
-            const row = boundRow(node.row);
-            const children = node.children.map(visit);
-            return children.length ? { ...row, children } : row;
-          })
-    : sourceRows && rest && taken === rest.length
-      ? // (Every row is shown: a duplicate key's index mark goes by the source order — the same
-        //  row keeps the same key under every sort.)
-        //  The rows placed by their source place, then bound in that order — no sort.
-        (() => {
-          const at = new Array<(typeof projected)[number] | undefined>(
-            sourceRows.length,
-          );
-          for (const row of projected) at[row.rowIndex] = row;
-          const bound = new Array<CatalogBoundRow>(sourceRows.length);
-          for (let index = 0; index < at.length; index += 1) {
-            const row = at[index];
-            if (row) bound[index] = boundRow(row, childRows(row.item));
-          }
-          return projected.map((row) => bound[row.rowIndex]!);
-        })()
-      : windowed(projected.map((row) => boundRow(row, childRows(row.item))));
+  const rows: CatalogBoundRow[] = plain
+    ? Array.from(
+        {
+          length: rest ? taken : Math.min(Math.max(0, limit), flatRows!.length),
+        },
+        (_, place) => plain(rest ? rest[place]! : place),
+      )
+    : flatRoots
+      ? keep || whole
+        ? windowed(
+            flatRoots.map(function visit(node): CatalogBoundRow {
+              const row = boundRow(node.row);
+              const children = node.children.map(visit);
+              return children.length ? { ...row, children } : row;
+            }),
+          )
+        : flatRoots
+            .slice(0, ref.key === undefined ? limit : undefined)
+            .map(function visit(node): CatalogBoundRow {
+              const row = boundRow(node.row);
+              const children = node.children.map(visit);
+              return children.length ? { ...row, children } : row;
+            })
+      : sourceRows && rest && taken === rest.length
+        ? // (Every row is shown: a duplicate key's index mark goes by the source order — the same
+          //  row keeps the same key under every sort.)
+          //  The rows placed by their source place, then bound in that order — no sort.
+          (() => {
+            const at = new Array<(typeof projected)[number] | undefined>(
+              sourceRows.length,
+            );
+            for (const row of projected) at[row.rowIndex] = row;
+            const bound = new Array<CatalogBoundRow>(sourceRows.length);
+            for (let index = 0; index < at.length; index += 1) {
+              const row = at[index];
+              if (row) bound[index] = boundRow(row, childRows(row.item));
+            }
+            return projected.map((row) => bound[row.rowIndex]!);
+          })()
+        : windowed(projected.map((row) => boundRow(row, childRows(row.item))));
   /** (The rows a sort ordered say so — their reader does not sort them again. A totals row's.) */
   const marked = (out: CatalogBoundRows): CatalogBoundRows => {
     if (totals) Object.assign(out, { totals });

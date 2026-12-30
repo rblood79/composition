@@ -3467,10 +3467,16 @@ try {
         await pub.keyboard.press("Backspace");
         await pub.waitForTimeout(700);
         await pub.evaluate(() => (window.__events = []));
+        // (`--search-interval <ms>`: 응답을 기다리지 않고 그 간격으로 — 앞 글자가 밀리면 뒤 글자에 쌓인다.)
+        const interval = Number(arg("--search-interval", "0"));
+        const sent = [];
         for (const char of text) {
-          await pub.keyboard.type(char);
-          await pub.waitForTimeout(rate === 4 ? 900 : 450);
+          if (interval) sent.push(pub.keyboard.type(char));
+          else await pub.keyboard.type(char);
+          await pub.waitForTimeout(interval || (rate === 4 ? 900 : 450));
         }
+        await Promise.all(sent);
+        if (interval) await pub.waitForTimeout(rate === 4 ? 2000 : 800);
         await pub.waitForTimeout(600);
         // (한 글자 = 한 interaction: 그 interaction 의 가장 긴 entry — 입력 → 다음 paint.)
         const events = await pub.evaluate(() => window.__events);
@@ -3487,6 +3493,7 @@ try {
         await cdp.send("Profiler.start");
         const durations = await typed(arg("--profile-text", "Person 12"), 1);
         const { profile } = await cdp.send("Profiler.stop");
+        writeFileSync(`${OUT}/search.cpuprofile`, JSON.stringify(profile));
         const resolve = createFrameResolver(distDir);
         const parent = new Map();
         for (const n of profile.nodes)
@@ -3811,21 +3818,25 @@ try {
   }
 
   // ── 대조군 둘 ──
-  const src = await baselinesUrl();
-  results.mount = await pub.evaluate(
-    async ({ src, url, COLUMNS, box }) => {
-      const m = await import(src);
-      const { items } = await (await fetch(url)).json();
-      const out = {};
-      for (const kind of ["rac", "tanstack"]) {
-        out[kind] =
-          Math.round((await m.mount(kind, items, COLUMNS, box)) * 10) / 10;
-        await new Promise((r) => setTimeout(r, 800));
-      }
-      return out;
-    },
-    { src, url: `${REMOTE_BASE}/grid`, COLUMNS, box },
-  );
+  // (`--ours-only`: 대조군 없이 우리 Table 의 스크롤 · 정렬만 — 두 빌드를 빨리 번갈아 비교할 때.)
+  const OURS_ONLY = process.argv.includes("--ours-only");
+  const src = OURS_ONLY ? undefined : await baselinesUrl();
+  results.mount = OURS_ONLY
+    ? null
+    : await pub.evaluate(
+        async ({ src, url, COLUMNS, box }) => {
+          const m = await import(src);
+          const { items } = await (await fetch(url)).json();
+          const out = {};
+          for (const kind of ["rac", "tanstack"]) {
+            out[kind] =
+              Math.round((await m.mount(kind, items, COLUMNS, box)) * 10) / 10;
+            await new Promise((r) => setTimeout(r, 800));
+          }
+          return out;
+        },
+        { src, url: `${REMOTE_BASE}/grid`, COLUMNS, box },
+      );
   log(`mount (render → 첫 행 + 1 frame, ms) ${JSON.stringify(results.mount)}`);
 
   // (Builder 탭의 Canvas · 패널 일이 같은 renderer 에 섞이지 않게 비운다.)
@@ -3892,6 +3903,10 @@ try {
     );
 
   if (BASELINES) delete ARMS.ours;
+  if (OURS_ONLY) {
+    delete ARMS.rac;
+    delete ARMS.tanstack;
+  }
   // ── dom ──
   results.dom = {};
   for (const arm of Object.keys(ARMS)) {
@@ -4677,7 +4692,7 @@ try {
   results.scroll = {};
   results.sort = {};
   const names = Object.keys(ARMS);
-  for (const rate of [1, 4]) {
+  for (const rate of arg("--cpu", "1,4").split(",").map(Number)) {
     await cdp.send("Emulation.setCPUThrottlingRate", { rate });
     const runs = Object.fromEntries(names.map((n) => [n, []]));
     for (let i = 0; i < 3; i++) {
@@ -4711,6 +4726,8 @@ try {
         },
       ]),
     );
+    // (`--scroll-only`: 정렬은 재지 않는다.)
+    if (process.argv.includes("--scroll-only")) continue;
     results.sort[`cpu${rate}x`] = {};
     for (const arm of names) {
       // (4x 는 클릭 3 회 — 큰 행 수에서 한 번이 수십 초일 수 있다.)
@@ -4721,6 +4738,7 @@ try {
     }
   }
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  if (OURS_ONLY) throw new Error("load only");
   results.refreshMs = await pub.evaluate(
     () =>
       new Promise((resolve) => {

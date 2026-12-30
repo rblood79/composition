@@ -3975,13 +3975,16 @@ export class CatalogCompositionRoot {
   private readonly rowWindowOf: CatalogRowWindowSource = (owner) => {
     const window = this.rowWindow?.(owner);
     const held = window && this.rowsHeld(owner);
+    const heldId = (index: number, key: string) =>
+      held!.keys[index] === key && !this.rowsChanged?.has(key)
+        ? held!.ids.get(index)
+        : undefined;
     return held
       ? {
           ...window,
+          holds: (index, key) => heldId(index, key) !== undefined,
           kept: (index, key) => {
-            if (this.rowsChanged?.has(key)) return false;
-            const id =
-              held.keys[index] === key ? held.ids.get(index) : undefined;
+            const id = heldId(index, key);
             if (id === undefined) return false;
             this.rowsKeptIds!.add(id);
             return true;

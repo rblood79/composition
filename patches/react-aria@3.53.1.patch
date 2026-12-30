@@ -1,35 +1,47 @@
-diff --git a/dist/private/color/useColorArea.js b/dist/private/color/useColorArea.js
---- a/dist/private/color/useColorArea.js
-+++ b/dist/private/color/useColorArea.js
-@@ -275,6 +275,9 @@ function $9e8e53809a0bcfb8$export$2f92a7a615a014f6(props, state) {
-         else if (target === inputYRef.current) state.setYValue(parseFloat(target.value));
-     };
-     let isMobile = (0, $d5a2be505488529f$export$fedb369cb70207f1)() || (0, $d5a2be505488529f$export$a11b0059900ceec8)();
-+    // Keep the currently focused native input exposed during the render where
-+    // focusedInput state is catching up with the browser focus change.
-+    const isActiveInput = (inputRef)=>typeof document !== 'undefined' && inputRef.current === document.activeElement;
-     let value = state.getDisplayColor();
-     const getAriaValueTextForChannel = (0, $fI39H$useCallback)((channel)=>{
-         const isAfterInput = valueChangedViaInputChangeEvent || valueChangedViaKeyboard;
-@@ -374,7 +377,7 @@ function $9e8e53809a0bcfb8$export$2f92a7a615a014f6(props, state) {
-         So that only a single "2d slider" control shows up when listing form elements for screen readers,
-         add aria-hidden="true" to the unfocused control when the value has not changed via the keyboard,
-         but remove aria-hidden to reveal the input for each channel when the value has changed with the keyboard.
--      */ 'aria-hidden': isMobile || !focusedInput || focusedInput === 'x' || valueChangedViaKeyboard ? undefined : 'true',
-+      */ 'aria-hidden': isMobile || !focusedInput || focusedInput === 'x' || valueChangedViaKeyboard || isActiveInput(inputXRef) ? undefined : 'true',
-             onChange: onChange
-         },
-         yInputProps: {
-@@ -399,7 +402,7 @@ function $9e8e53809a0bcfb8$export$2f92a7a615a014f6(props, state) {
-         So that only a single "2d slider" control shows up when listing form elements for screen readers,
-         add aria-hidden="true" to the unfocused input when the value has not changed via the keyboard,
-         but remove aria-hidden to reveal the input for each channel when the value has changed with the keyboard.
--      */ 'aria-hidden': isMobile || focusedInput === 'y' || valueChangedViaKeyboard ? undefined : 'true',
-+      */ 'aria-hidden': isMobile || focusedInput === 'y' || valueChangedViaKeyboard || isActiveInput(inputYRef) ? undefined : 'true',
-             onChange: onChange
-         }
-     };
+diff --git a/dist/private/collections/Document.cjs b/dist/private/collections/Document.cjs
+index f0230dba21100c04527385c89aab0601a2bce01b..f222497644ad00aef0aca7217d2b7635d75a9897 100644
+--- a/dist/private/collections/Document.cjs
++++ b/dist/private/collections/Document.cjs
+@@ -167,6 +167,9 @@ class $d25e7dd485e8c002$export$dc064fe9e59310fd extends $d25e7dd485e8c002$export
+         return this._index;
+     }
+     set index(index) {
++        // composition patch: an unchanged index changes no node. Without this a row put in or taken out
++        // of a collection copies every row after it, though its place is the same.
++        if (index === this._index) return;
+         this._index = index;
+         this.ownerDocument.markDirty(this);
+     }
+diff --git a/dist/private/collections/Document.js b/dist/private/collections/Document.js
+index db57e0fc327ea2d4bed9dc8cfb4baa00d65fb9b9..f4a2da09d5a92240f8692437cf75087d1dd0fd23 100644
+--- a/dist/private/collections/Document.js
++++ b/dist/private/collections/Document.js
+@@ -157,6 +157,9 @@ class $b4d65d3a608b09a7$export$dc064fe9e59310fd extends $b4d65d3a608b09a7$export
+         return this._index;
+     }
+     set index(index) {
++        // composition patch: an unchanged index changes no node. Without this a row put in or taken out
++        // of a collection copies every row after it, though its place is the same.
++        if (index === this._index) return;
+         this._index = index;
+         this.ownerDocument.markDirty(this);
+     }
+diff --git a/dist/private/collections/Document.mjs b/dist/private/collections/Document.mjs
+index eeabd49ee935e64b027cdf433adb778e9406546c..44fbfd64df461b61be57b6107184f2ea9e961ba6 100644
+--- a/dist/private/collections/Document.mjs
++++ b/dist/private/collections/Document.mjs
+@@ -161,6 +161,9 @@ class $96ead35620b8fd36$export$dc064fe9e59310fd extends $96ead35620b8fd36$export
+         return this._index;
+     }
+     set index(index) {
++        // composition patch: an unchanged index changes no node. Without this a row put in or taken out
++        // of a collection copies every row after it, though its place is the same.
++        if (index === this._index) return;
+         this._index = index;
+         this.ownerDocument.markDirty(this);
+     }
 diff --git a/dist/private/color/useColorArea.cjs b/dist/private/color/useColorArea.cjs
+index 542379171d059f8d4bb0ea5b1530b12246fa0bfb..89ec722130692ac89a5dd207511edce5616ddd90 100644
 --- a/dist/private/color/useColorArea.cjs
 +++ b/dist/private/color/useColorArea.cjs
 @@ -276,6 +276,9 @@ function $68bc5baedf6c23cc$export$2f92a7a615a014f6(props, state) {
@@ -60,7 +72,40 @@ diff --git a/dist/private/color/useColorArea.cjs b/dist/private/color/useColorAr
              onChange: onChange
          }
      };
+diff --git a/dist/private/color/useColorArea.js b/dist/private/color/useColorArea.js
+index fb7d8582824f0d0a4271b6130159e7cc9b03e412..ef1e6018cd58d03988016cd8dab7afecf4b5b5d1 100644
+--- a/dist/private/color/useColorArea.js
++++ b/dist/private/color/useColorArea.js
+@@ -275,6 +275,9 @@ function $9e8e53809a0bcfb8$export$2f92a7a615a014f6(props, state) {
+         else if (target === inputYRef.current) state.setYValue(parseFloat(target.value));
+     };
+     let isMobile = (0, $d5a2be505488529f$export$fedb369cb70207f1)() || (0, $d5a2be505488529f$export$a11b0059900ceec8)();
++    // Keep the currently focused native input exposed during the render where
++    // focusedInput state is catching up with the browser focus change.
++    const isActiveInput = (inputRef)=>typeof document !== 'undefined' && inputRef.current === document.activeElement;
+     let value = state.getDisplayColor();
+     const getAriaValueTextForChannel = (0, $fI39H$useCallback)((channel)=>{
+         const isAfterInput = valueChangedViaInputChangeEvent || valueChangedViaKeyboard;
+@@ -374,7 +377,7 @@ function $9e8e53809a0bcfb8$export$2f92a7a615a014f6(props, state) {
+         So that only a single "2d slider" control shows up when listing form elements for screen readers,
+         add aria-hidden="true" to the unfocused control when the value has not changed via the keyboard,
+         but remove aria-hidden to reveal the input for each channel when the value has changed with the keyboard.
+-      */ 'aria-hidden': isMobile || !focusedInput || focusedInput === 'x' || valueChangedViaKeyboard ? undefined : 'true',
++      */ 'aria-hidden': isMobile || !focusedInput || focusedInput === 'x' || valueChangedViaKeyboard || isActiveInput(inputXRef) ? undefined : 'true',
+             onChange: onChange
+         },
+         yInputProps: {
+@@ -399,7 +402,7 @@ function $9e8e53809a0bcfb8$export$2f92a7a615a014f6(props, state) {
+         So that only a single "2d slider" control shows up when listing form elements for screen readers,
+         add aria-hidden="true" to the unfocused input when the value has not changed via the keyboard,
+         but remove aria-hidden to reveal the input for each channel when the value has changed with the keyboard.
+-      */ 'aria-hidden': isMobile || focusedInput === 'y' || valueChangedViaKeyboard ? undefined : 'true',
++      */ 'aria-hidden': isMobile || focusedInput === 'y' || valueChangedViaKeyboard || isActiveInput(inputYRef) ? undefined : 'true',
+             onChange: onChange
+         }
+     };
 diff --git a/dist/private/color/useColorArea.mjs b/dist/private/color/useColorArea.mjs
+index 91db194261da79dd97869532e66232b97d292a4c..092348847aba2bf6b40e7faecd6c36d8e098b717 100644
 --- a/dist/private/color/useColorArea.mjs
 +++ b/dist/private/color/useColorArea.mjs
 @@ -270,6 +270,9 @@ function $12db0b624ec2ac09$export$2f92a7a615a014f6(props, state) {
@@ -91,84 +136,11 @@ diff --git a/dist/private/color/useColorArea.mjs b/dist/private/color/useColorAr
              onChange: onChange
          }
      };
-diff --git a/dist/private/dialog/useDialog.js b/dist/private/dialog/useDialog.js
---- a/dist/private/dialog/useDialog.js
-+++ b/dist/private/dialog/useDialog.js
-@@ -30,7 +30,12 @@
-     let isRefocusing = (0, $9DK7h$useRef)(false);
-     // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
-     (0, $9DK7h$useEffect)(()=>{
--        if (!isEntering && ref.current && !(0, $d8ac7ed472840322$export$b4f377a2b6254582)(ref.current)) {
-+        // A Builder compare frame displays saved dialogs while the author edits the host.
-+        const mayFocus = () => {
-+            const doc = ref.current?.ownerDocument;
-+            return !doc?.documentElement.hasAttribute('data-catalog-compare') || doc.hasFocus();
-+        };
-+        if (!isEntering && ref.current && mayFocus() && !(0, $d8ac7ed472840322$export$b4f377a2b6254582)(ref.current)) {
-             (0, $56c81cdebdc6a696$export$80f3e147d781571c)(ref.current);
-             // Safari on iOS does not move the VoiceOver cursor to the dialog
-             // or announce that it has opened until it has rendered. A workaround
-@@ -38,6 +43,7 @@
-             let timeout = setTimeout(()=>{
-                 // Check that the dialog is still focused, or focused was lost to the body.
-                 if ((0, $d8ac7ed472840322$export$cd4e5573fbe2b576)() === ref.current || (0, $d8ac7ed472840322$export$cd4e5573fbe2b576)() === document.body) {
-+                    if (!mayFocus()) return;
-                     isRefocusing.current = true;
-                     if (ref.current) {
-                         ref.current.blur();
-diff --git a/dist/private/focus/FocusScope.js b/dist/private/focus/FocusScope.js
---- a/dist/private/focus/FocusScope.js
-+++ b/dist/private/focus/FocusScope.js
-@@ -298,6 +298,8 @@
-                 // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
-                 // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
-                 let modality = (0, $b50b1cc8a843ace7$export$630ff653c5ada6a9)();
-+                // Focus may have intentionally left this embedded comparison for the editor.
-+                if (ownerDocument.documentElement.hasAttribute('data-catalog-compare') && !ownerDocument.hasFocus()) return;
-                 let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $d5a2be505488529f$export$a11b0059900ceec8)() && (0, $d5a2be505488529f$export$6446a186d09e379e)();
-                 // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
-                 let activeElement = (0, $d8ac7ed472840322$export$cd4e5573fbe2b576)(ownerDocument);
-diff --git a/dist/private/dialog/useDialog.mjs b/dist/private/dialog/useDialog.mjs
---- a/dist/private/dialog/useDialog.mjs
-+++ b/dist/private/dialog/useDialog.mjs
-@@ -30,7 +30,12 @@
-     let isRefocusing = (0, $8glMc$useRef)(false);
-     // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
-     (0, $8glMc$useEffect)(()=>{
--        if (!isEntering && ref.current && !(0, $23f2114a1b82827e$export$b4f377a2b6254582)(ref.current)) {
-+        // A Builder compare frame displays saved dialogs while the author edits the host.
-+        const mayFocus = () => {
-+            const doc = ref.current?.ownerDocument;
-+            return !doc?.documentElement.hasAttribute('data-catalog-compare') || doc.hasFocus();
-+        };
-+        if (!isEntering && ref.current && mayFocus() && !(0, $23f2114a1b82827e$export$b4f377a2b6254582)(ref.current)) {
-             (0, $f192c2f16961cbe0$export$80f3e147d781571c)(ref.current);
-             // Safari on iOS does not move the VoiceOver cursor to the dialog
-             // or announce that it has opened until it has rendered. A workaround
-@@ -38,6 +43,7 @@
-             let timeout = setTimeout(()=>{
-                 // Check that the dialog is still focused, or focused was lost to the body.
-                 if ((0, $23f2114a1b82827e$export$cd4e5573fbe2b576)() === ref.current || (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)() === document.body) {
-+                    if (!mayFocus()) return;
-                     isRefocusing.current = true;
-                     if (ref.current) {
-                         ref.current.blur();
-diff --git a/dist/private/focus/FocusScope.mjs b/dist/private/focus/FocusScope.mjs
---- a/dist/private/focus/FocusScope.mjs
-+++ b/dist/private/focus/FocusScope.mjs
-@@ -292,6 +292,8 @@
-                 // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
-                 // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
-                 let modality = (0, $8f5a2122b0992be3$export$630ff653c5ada6a9)();
-+                // Focus may have intentionally left this embedded comparison for the editor.
-+                if (ownerDocument.documentElement.hasAttribute('data-catalog-compare') && !ownerDocument.hasFocus()) return;
-                 let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $2add3ce32c6007eb$export$a11b0059900ceec8)() && (0, $2add3ce32c6007eb$export$6446a186d09e379e)();
-                 // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
-                 let activeElement = (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)(ownerDocument);
 diff --git a/dist/private/dialog/useDialog.cjs b/dist/private/dialog/useDialog.cjs
+index 3c8a736f33ec8af21c7399fbcf6297209eecca63..e1e9922779654bb18374249e6afb0dea41005882 100644
 --- a/dist/private/dialog/useDialog.cjs
 +++ b/dist/private/dialog/useDialog.cjs
-@@ -36,7 +36,12 @@
+@@ -36,7 +36,12 @@ function $f80cba525f142541$export$d55e7ee900f34e93(props, ref) {
      let isRefocusing = (0, $9X3JZ$react.useRef)(false);
      // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
      (0, $9X3JZ$react.useEffect)(()=>{
@@ -182,7 +154,7 @@ diff --git a/dist/private/dialog/useDialog.cjs b/dist/private/dialog/useDialog.c
              (0, $4a053a4bf25e52fb$exports.focusSafely)(ref.current);
              // Safari on iOS does not move the VoiceOver cursor to the dialog
              // or announce that it has opened until it has rendered. A workaround
-@@ -44,6 +49,7 @@
+@@ -44,6 +49,7 @@ function $f80cba525f142541$export$d55e7ee900f34e93(props, ref) {
              let timeout = setTimeout(()=>{
                  // Check that the dialog is still focused, or focused was lost to the body.
                  if ((0, $da02ee888921bc9e$exports.getActiveElement)() === ref.current || (0, $da02ee888921bc9e$exports.getActiveElement)() === document.body) {
@@ -190,10 +162,63 @@ diff --git a/dist/private/dialog/useDialog.cjs b/dist/private/dialog/useDialog.c
                      isRefocusing.current = true;
                      if (ref.current) {
                          ref.current.blur();
+diff --git a/dist/private/dialog/useDialog.js b/dist/private/dialog/useDialog.js
+index 61f9dc84047a8184fd06d0fa905f7d4721c2d23b..5f9716464a598d780dbe57b844a387ea6d510972 100644
+--- a/dist/private/dialog/useDialog.js
++++ b/dist/private/dialog/useDialog.js
+@@ -30,7 +30,12 @@ function $0d89cc846b391ea6$export$d55e7ee900f34e93(props, ref) {
+     let isRefocusing = (0, $9DK7h$useRef)(false);
+     // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
+     (0, $9DK7h$useEffect)(()=>{
+-        if (!isEntering && ref.current && !(0, $d8ac7ed472840322$export$b4f377a2b6254582)(ref.current)) {
++        // A Builder compare frame displays saved dialogs while the author edits the host.
++        const mayFocus = () => {
++            const doc = ref.current?.ownerDocument;
++            return !doc?.documentElement.hasAttribute('data-catalog-compare') || doc.hasFocus();
++        };
++        if (!isEntering && ref.current && mayFocus() && !(0, $d8ac7ed472840322$export$b4f377a2b6254582)(ref.current)) {
+             (0, $56c81cdebdc6a696$export$80f3e147d781571c)(ref.current);
+             // Safari on iOS does not move the VoiceOver cursor to the dialog
+             // or announce that it has opened until it has rendered. A workaround
+@@ -38,6 +43,7 @@ function $0d89cc846b391ea6$export$d55e7ee900f34e93(props, ref) {
+             let timeout = setTimeout(()=>{
+                 // Check that the dialog is still focused, or focused was lost to the body.
+                 if ((0, $d8ac7ed472840322$export$cd4e5573fbe2b576)() === ref.current || (0, $d8ac7ed472840322$export$cd4e5573fbe2b576)() === document.body) {
++                    if (!mayFocus()) return;
+                     isRefocusing.current = true;
+                     if (ref.current) {
+                         ref.current.blur();
+diff --git a/dist/private/dialog/useDialog.mjs b/dist/private/dialog/useDialog.mjs
+index 45993d3b61a094f2ce1b8df251d89f9d05692619..60d48e43865a3b8cfb5aec4ec1b0128d10f90daf 100644
+--- a/dist/private/dialog/useDialog.mjs
++++ b/dist/private/dialog/useDialog.mjs
+@@ -30,7 +30,12 @@ function $13150e6629d46e45$export$d55e7ee900f34e93(props, ref) {
+     let isRefocusing = (0, $8glMc$useRef)(false);
+     // Focus the dialog itself on mount (or once it has entered), unless a child element is already focused.
+     (0, $8glMc$useEffect)(()=>{
+-        if (!isEntering && ref.current && !(0, $23f2114a1b82827e$export$b4f377a2b6254582)(ref.current)) {
++        // A Builder compare frame displays saved dialogs while the author edits the host.
++        const mayFocus = () => {
++            const doc = ref.current?.ownerDocument;
++            return !doc?.documentElement.hasAttribute('data-catalog-compare') || doc.hasFocus();
++        };
++        if (!isEntering && ref.current && mayFocus() && !(0, $23f2114a1b82827e$export$b4f377a2b6254582)(ref.current)) {
+             (0, $f192c2f16961cbe0$export$80f3e147d781571c)(ref.current);
+             // Safari on iOS does not move the VoiceOver cursor to the dialog
+             // or announce that it has opened until it has rendered. A workaround
+@@ -38,6 +43,7 @@ function $13150e6629d46e45$export$d55e7ee900f34e93(props, ref) {
+             let timeout = setTimeout(()=>{
+                 // Check that the dialog is still focused, or focused was lost to the body.
+                 if ((0, $23f2114a1b82827e$export$cd4e5573fbe2b576)() === ref.current || (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)() === document.body) {
++                    if (!mayFocus()) return;
+                     isRefocusing.current = true;
+                     if (ref.current) {
+                         ref.current.blur();
 diff --git a/dist/private/focus/FocusScope.cjs b/dist/private/focus/FocusScope.cjs
+index 7fb60ed6f28eebe225cd89179ff7771d2bc74521..3be8718ee9e788a99950c8957f2c9c5bb21b89af 100644
 --- a/dist/private/focus/FocusScope.cjs
 +++ b/dist/private/focus/FocusScope.cjs
-@@ -306,6 +306,8 @@
+@@ -306,6 +306,8 @@ function $9fb4ac1cc58342cc$var$useFocusContainment(scopeRef, contain) {
                  // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
                  // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
                  let modality = (0, $d0df89f3abe2c2ca$exports.getInteractionModality)();
@@ -202,3 +227,29 @@ diff --git a/dist/private/focus/FocusScope.cjs b/dist/private/focus/FocusScope.c
                  let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $d0b4a781cf26e80b$exports.isAndroid)() && (0, $d0b4a781cf26e80b$exports.isChrome)();
                  // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
                  let activeElement = (0, $da02ee888921bc9e$exports.getActiveElement)(ownerDocument);
+diff --git a/dist/private/focus/FocusScope.js b/dist/private/focus/FocusScope.js
+index 939af4469d9d1d2b78285eb230693c9786f5e827..3378a26799cd48bbd771ce63159dc6ff7c427469 100644
+--- a/dist/private/focus/FocusScope.js
++++ b/dist/private/focus/FocusScope.js
+@@ -298,6 +298,8 @@ function $903814aeb7d53b38$var$useFocusContainment(scopeRef, contain) {
+                 // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
+                 // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
+                 let modality = (0, $b50b1cc8a843ace7$export$630ff653c5ada6a9)();
++                // Focus may have intentionally left this embedded comparison for the editor.
++                if (ownerDocument.documentElement.hasAttribute('data-catalog-compare') && !ownerDocument.hasFocus()) return;
+                 let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $d5a2be505488529f$export$a11b0059900ceec8)() && (0, $d5a2be505488529f$export$6446a186d09e379e)();
+                 // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
+                 let activeElement = (0, $d8ac7ed472840322$export$cd4e5573fbe2b576)(ownerDocument);
+diff --git a/dist/private/focus/FocusScope.mjs b/dist/private/focus/FocusScope.mjs
+index 4c5f0410ff15361b3c856f1a9e485f2ca92ad541..dbd62d7c7a27878425928d89ec20d2d1b4e4894b 100644
+--- a/dist/private/focus/FocusScope.mjs
++++ b/dist/private/focus/FocusScope.mjs
+@@ -292,6 +292,8 @@ function $535772f9d2c1f38d$var$useFocusContainment(scopeRef, contain) {
+                 // if within a containing focus scope. Bug filed against Chrome: https://issuetracker.google.com/issues/384844019.
+                 // Note that this means focus can leave focus containing modals due to this, but it is isolated to Chrome Talkback.
+                 let modality = (0, $8f5a2122b0992be3$export$630ff653c5ada6a9)();
++                // Focus may have intentionally left this embedded comparison for the editor.
++                if (ownerDocument.documentElement.hasAttribute('data-catalog-compare') && !ownerDocument.hasFocus()) return;
+                 let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $2add3ce32c6007eb$export$a11b0059900ceec8)() && (0, $2add3ce32c6007eb$export$6446a186d09e379e)();
+                 // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
+                 let activeElement = (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)(ownerDocument);

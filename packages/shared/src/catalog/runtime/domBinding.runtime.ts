@@ -4994,8 +4994,6 @@ function catalogRowSpans(
   );
 }
 
-/** No record: a windowed row outside its Table's record window (`CatalogDomNodeProps.id`). */
-const CATALOG_ROW_PENDING_ID = "catalog:row-pending";
 /**
  * A windowed Table's Row element key — the same for the row's record and its empty row, so the
  * RAC Row (its collection node) stays when the window moves over it. A row whose RAC id or spans
@@ -5067,6 +5065,34 @@ export function catalogWindowRowPending(
   );
 }
 
+/**
+ * A windowed Table's row: its record's node, or — no record (`id` undefined) — the empty Row itself.
+ * An empty row is every row of the data but the window's: a `CatalogDomNode` for each kept a dozen
+ * store subscriptions a row, and a search that changed the result took thousands of them down and
+ * up (10,000 rows, 2026-12-30). A row coming into the window is another element in RAC's collection
+ * for that: only the row itself is built again (`patches/react-aria` — an unchanged index).
+ */
+function windowRowElement(
+  root: CatalogCompositionRoot,
+  context: CatalogDomContext,
+  rowKey: string,
+  id: string | undefined,
+  shape: CatalogRowShape,
+  nested?: readonly ReactElement[],
+): ReactElement {
+  return id === undefined
+    ? catalogWindowRowPending(rowKey, shape, nested)
+    : createElement(CatalogDomNode, {
+        key: rowKey,
+        root,
+        id,
+        context,
+        windowRow: rowKey,
+        rowShape: shape,
+        nestedRows: nested,
+      });
+}
+
 /** Rows a chunk: a window move re-renders the chunks it crosses, not every row of the Table. */
 const WINDOW_ROW_CHUNK = 64;
 const NO_ROW_IDS: readonly string[] = [];
@@ -5095,14 +5121,7 @@ const CatalogWindowRowChunk = memo(
     const rows: ReactElement[] = [];
     for (let index = from; index < to; index += 1)
       rows.push(
-        createElement(CatalogDomNode, {
-          key: keys[index],
-          root,
-          id: ids[index - at] ?? CATALOG_ROW_PENDING_ID,
-          context,
-          windowRow: keys[index]!,
-          rowShape: shape,
-        }),
+        windowRowElement(root, context, keys[index]!, ids[index - at], shape),
       );
     return createElement(Fragment, null, rows);
   },
@@ -5363,18 +5382,14 @@ const CatalogWindowRowNest = memo(
           ),
         );
       rows.push(
-        createElement(CatalogDomNode, {
+        windowRowElement(
+          props.root,
+          props.context,
           key,
-          root: props.root,
-          id:
-            index >= start && index < end
-              ? ids[index - start]!
-              : CATALOG_ROW_PENDING_ID,
-          context: props.context,
-          windowRow: key,
-          rowShape: shape,
-          nestedRows: nested,
-        }),
+          index >= start && index < end ? ids[index - start] : undefined,
+          shape,
+          nested,
+        ),
       );
     }
     return createElement(Fragment, null, rows);
