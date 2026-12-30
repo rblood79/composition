@@ -1,0 +1,1 @@
+export{t as resolveAssetUrlAsync}from"./assetRefAsync-ByMLGZoZ.js";
