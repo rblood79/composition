@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./table-Bp8TY4jX.js";

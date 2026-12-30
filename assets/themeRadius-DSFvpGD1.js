@@ -1,1 +1,0 @@
-import{Um as e}from"./publish-C-0xUAr2.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

@@ -1,1 +1,0 @@
-import{So as e,uo as t}from"./publish-C-0xUAr2.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,className:`react-aria-Text`})}export{r as t};
