@@ -41,6 +41,7 @@ import { registerSkiaCacheDestroy, SkiaDisposable } from "./disposable";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
 import { drawSkeletonLines } from "./skeletonLines";
 import { buildPath } from "./buildPath";
+import { withSystemGlyphs } from "./systemGlyphFonts";
 import { skiaFontManager } from "./fontManager";
 import { noteTextFaces } from "./nodeRendererTextFonts";
 import { observe } from "../../../utils/perfMarks";
@@ -52,7 +53,11 @@ import {
 } from "./deferredDisposal";
 import type { SkiaNodeData, SkiaTextRun } from "./nodeRendererTypes";
 import { alignTextRuns, sliceTextRuns } from "../utils/textRunAlign";
-import { addChipPlaceholder, chipParagraphIndices } from "./inlineEdge";
+import {
+  addChipPlaceholder,
+  changesSize,
+  chipParagraphIndices,
+} from "./inlineEdge";
 import {
   getTextParagraphCacheKey,
   textNeedsEllipsis,
@@ -325,12 +330,26 @@ export function renderText(
   const alignedRuns = richRuns
     ? alignTextRuns(node.text.content, richRuns, richText)
     : undefined;
+  // The families a part of the text is drawn in: the node's, and the fonts of the characters they miss.
+  const paintFamilies = (text: string, run?: SkiaTextRun): string[] => {
+    const { fontFamilies, fontSize, fontWeight, fontStyle, locale } =
+      node.text!;
+    return withSystemGlyphs(
+      fontFamilies.map((family) => skiaFontManager.resolveFamily(family)),
+      text,
+      {
+        families: fontFamilies,
+        fontSize: run?.fontSize ?? fontSize,
+        fontWeight: run?.fontWeight ?? fontWeight,
+        italic: !!(run?.fontStyle ?? fontStyle),
+        locale,
+      },
+    );
+  };
   // A chip run's text on its own (its width is the placeholder's · drawn at it — `addChipPlaceholder`):
   //   the main paragraph's text style with the run's weight · size · color. Laid out; the caller deletes.
   const chipTextParagraph = (run: SkiaTextRun, text: string): Paragraph => {
-    const families = node.text!.fontFamilies.map((family) =>
-      skiaFontManager.resolveFamily(family),
-    );
+    const families = paintFamilies(text, run);
     const features = [
       ...DEFAULT_FONT_FEATURES,
       ...resolveFontVariantFeatures(node.text!.fontVariant ?? "normal"),
@@ -869,9 +888,7 @@ export function renderText(
     const heightMultiplierOpt =
       heightMultiplier > 0 ? heightMultiplier : undefined;
 
-    const resolvedFamilies = node.text.fontFamilies.map((f) =>
-      skiaFontManager.resolveFamily(f),
-    );
+    const resolvedFamilies = paintFamilies(processedText);
 
     const paraStyle = new ck.ParagraphStyle({
       textStyle: {
@@ -904,8 +921,9 @@ export function renderText(
                 ? { heightMultiplier: heightMultiplierOpt, halfLeading: true }
                 : {}),
               // (Runs of other sizes grow their line past the strut, as a CSS line box grows with
-              //  its tallest inline box — ADR-299. A one-style text keeps the forced strut.)
-              forceStrutHeight: !alignedRuns,
+              //  its tallest inline box — ADR-299. A text of one size keeps the forced strut: a line
+              //  that holds a token chip alone is a line high too.)
+              forceStrutHeight: !changesSize(alignedRuns, node.text.fontSize),
             },
           }
         : {}),
@@ -965,7 +983,7 @@ export function renderText(
         const result = cssNormalBreakProcess(
           ck,
           paraStyle,
-          fontMgr,
+          skiaFontManager.getFontCollection(),
           processedText,
           layoutMaxWidth,
         );
@@ -979,7 +997,7 @@ export function renderText(
           effectiveLayoutWidth = computeKeepAllWidth(
             ck,
             paraStyle,
-            fontMgr,
+            skiaFontManager.getFontCollection(),
             processedText,
             layoutMaxWidth,
             true,
@@ -988,7 +1006,7 @@ export function renderText(
           renderableText = preprocessBreakWordText(
             ck,
             paraStyle,
-            fontMgr,
+            skiaFontManager.getFontCollection(),
             processedText,
             layoutMaxWidth,
           );
@@ -998,7 +1016,7 @@ export function renderText(
         effectiveLayoutWidth = computeKeepAllWidth(
           ck,
           paraStyle,
-          fontMgr,
+          skiaFontManager.getFontCollection(),
           processedText,
           layoutMaxWidth,
           false,
@@ -1027,7 +1045,9 @@ export function renderText(
     // Preview by Chrome's rules — `drawCssDecorations` draws them after the text (2026-11-02).
     const runTextStyle = (fontSize: number, run?: SkiaTextRun) =>
       new ck.TextStyle({
-        fontFamilies: resolvedFamilies,
+        fontFamilies: run
+          ? paintFamilies(processedText, run)
+          : resolvedFamilies,
         locale: node.text!.locale,
         fontSize,
         fontStyle: {
@@ -1283,7 +1303,7 @@ export function renderText(
       renderableText = preprocessBreakWordText(
         ck,
         paraStyle,
-        fontMgr,
+        skiaFontManager.getFontCollection(),
         processedText,
         layoutMaxWidth,
       );
@@ -1347,15 +1367,23 @@ export function renderText(
       }
     }
 
+    // (SkParagraph lays out at the whole px below the width it is given: a centred · right-aligned
+    //  text in a 150.9px box stood up to a px left of the browser's — the rest is put back here.)
+    const laidOutWidth = Math.floor(effectiveLayoutWidth);
+    const alignWidth = isEllipsis ? node.text.maxWidth : layoutMaxWidth;
     let alignOffset = 0;
-    if (effectiveLayoutWidth > layoutMaxWidth && layoutMaxWidth < 100000) {
-      const widthDiff = effectiveLayoutWidth - layoutMaxWidth;
+    if (ellipsisRunsOut) {
+      // (A line too long for its box starts at its start edge and is cut there — the cut line is a
+      //  little short of the box, and its alignment moved it into the middle of what was left.)
+      alignOffset = -(paragraph.getLineMetrics()[0]?.left ?? 0);
+    } else if (alignWidth < 100000) {
+      const widthDiff = laidOutWidth - alignWidth;
       if (textAlign === ck.TextAlign.Center) {
         alignOffset = -widthDiff / 2;
       } else if (textAlign === ck.TextAlign.Right) {
         alignOffset = -widthDiff;
       }
-    } else if (!isEllipsis && layoutMaxWidth >= 100000) {
+    } else if (!isEllipsis) {
       // nowrap/pre + center/right 정렬 (ADR-151 후속 2026-07-17): nowrap 은 위에서 paragraph 를 자기
       // 폭 (올림 + 1) 으로 재layout 하므로 paragraph 내부 align 은 그 폭 안에서만 동작한다 — CSS 는
       // white-space:nowrap 이어도 밴드 (`maxWidth`) 안에서 text-align 을 유지하므로 남는 만큼을 밖에서
@@ -1370,12 +1398,8 @@ export function renderText(
               : "left",
         band: node.text.maxWidth,
         lineWidth: paragraph.getMaxIntrinsicWidth(),
-        layoutWidth: effectiveLayoutWidth,
+        layoutWidth: laidOutWidth,
       });
-    } else if (ellipsisRunsOut) {
-      // (A line too long for its box starts at its start edge and is cut there — the cut line is a
-      //  little short of the box, and its alignment moved it into the middle of what was left.)
-      alignOffset = -(paragraph.getLineMetrics()[0]?.left ?? 0);
     }
 
     // CSS aligns each line in the box, and one wider than the box starts at its start edge. The
@@ -1401,10 +1425,10 @@ export function renderText(
           align: textAlign === ck.TextAlign.Center ? "center" : "right",
           band,
           lineWidth: lines[0]!.width,
-          layoutWidth: effectiveLayoutWidth,
+          layoutWidth: laidOutWidth,
         });
       else {
-        const rest = band - effectiveLayoutWidth;
+        const rest = band - laidOutWidth;
         alignOffset =
           textAlign === ck.TextAlign.Center
             ? rest / 2

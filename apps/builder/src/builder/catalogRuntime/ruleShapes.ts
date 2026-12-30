@@ -1348,6 +1348,7 @@ function applyRuleTypography(
       ? 0
       : parseTextDecoration(type.textDecoration);
   const slant = skiaFontSlant(type.fontStyle);
+  const { locale } = catalogTextTypography(node);
   const breaks = skiaWordBreaks(type);
   const ellipsis =
     !flex &&
@@ -1372,6 +1373,8 @@ function applyRuleTypography(
   eachText(data, (text) => {
     text.content = applyTextTransform(text.content, textTransform);
     if (slant) text.fontStyle ??= slant;
+    // (The language picks the font of a character the text's own fonts miss — a Han one's.)
+    if (locale) text.locale ??= locale;
     if (type.letterSpacing !== undefined)
       text.letterSpacing ??= type.letterSpacing;
     if (decoration) text.decoration ??= decoration;
@@ -1564,6 +1567,12 @@ function sliderValueText(
     if (item.text) {
       item.text.fontVariant = "tabular-nums";
       item.text.align = align;
+      // (An item at its row's end runs out over the start: a value wider than its digits' box —
+      //  letter spacing is not in `ch` — keeps its end.)
+      if (align === "right") {
+        item.text.paddingLeft -= item.text.maxWidth;
+        item.text.maxWidth *= 2;
+      }
     }
     for (const child of item.children ?? []) paint(child);
   };

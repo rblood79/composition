@@ -1,3 +1,4 @@
+import { gridRatio } from "./paintGrid";
 import type { CanvasKit, Canvas, Paint, Path, Shader } from "canvaskit-wasm";
 import {
   CHART_PATTERN_TILES,
@@ -123,54 +124,173 @@ export function renderArc(
   releasePooledPaint(paint);
 }
 
+/** Blink `SelectBestDashGap`: of the two whole counts around `length`, the gap nearest its default. */
+function bestDashGap(
+  length: number,
+  dash: number,
+  gap: number,
+  closed: boolean,
+): number {
+  const fewer = Math.floor((closed ? length : length + gap) / (dash + gap));
+  const gapOf = (count: number) =>
+    (length - count * dash) / (closed ? count : count - 1);
+  const [wide, narrow] = [gapOf(fewer), gapOf(fewer + 1)];
+  return narrow <= 0 || Math.abs(wide - gap) < Math.abs(narrow - gap)
+    ? wide
+    : narrow;
+}
+
+/** A width in device px (a width snapped to them comes back from css px a rounding away). */
+const deviceWidth = (width: number): number =>
+  Math.round(width * gridRatio() * 64) / 64;
+
+/** Dots wider than 3 device px are round; thinner ones are squares (Blink `StrokeIsDashed`). */
+export function cssDotsAreRound(width: number): boolean {
+  return deviceWidth(width) > 3;
+}
+
 /**
- * CSS dashed/dotted 의 dash 배열 — Chrome 실측 (ADR-219 G2, 2026-09-14 Preview 픽셀):
+ * CSS dashed · dotted 의 dash 배열 — Blink `StyledStrokeData` (2026-12-30 Chrome 픽셀과 대조, 1배 · 2배).
+ * 굵기의 문턱 3 은 **device px** 다: 2배 화면의 2px 선은 4 device px.
  *
- * - dashed: 폭 < 3 → dash 3w · gap 2w (w=2: 6/4), 폭 ≥ 3 → dash 2w · gap w (w=3: 6/3 ·
- *   w=4: 8/4 · w=8: 16/9). 종전 `[3w, 2w]` 고정은 w=4 에서 12/8 이라 대칭이 0.040 이었다.
- * - dotted: `[0, 2w]` + round cap → 지름 w 점이 2w 주기 (w=4: 점 3~4 · 간격 5).
- *   종전 `[w, 1.5w]` + round cap 은 점 2w · 간격 0.5w.
- * - `pathLength` 를 주면 Chrome 처럼 **gap 을 늘여 패턴이 경로 길이에 정확히 맞게** 한다
- *   (닫힌 경로에서 시작·끝이 이어지고, 위상은 경로 시작 = TL 호 끝에서 dash 로 시작).
+ * - dashed: 폭 < 3 → dash 3w · gap 2w, 폭 ≥ 3 → dash 2w · gap w
+ * - dotted: 폭 > 3 → 지름 w 의 둥근 점 (`[0, 주기]` + round cap), 아니면 `[w, w]` 네모 점 (맞춤 없음)
+ * - `pathLength` 를 주면 gap 을 고쳐 패턴이 경로 길이에 맞는다 (`closed` — 시작 · 끝이 이어진다)
  */
 export function cssDashPattern(
   style: "dashed" | "dotted",
   width: number,
   pathLength?: number,
+  closed = true,
 ): number[] {
-  const dash = style === "dotted" ? 0 : width < 3 ? width * 3 : width * 2;
-  let gap = style === "dotted" ? width * 2 : width < 3 ? width * 2 : width;
-  gap = Math.max(gap, 1);
-  if (pathLength && pathLength > dash + gap) {
-    // (Blink `StyledStrokeData` — of the two whole counts around it, the one whose gap is nearest the default.)
-    const fewer = Math.max(1, Math.floor(pathLength / (dash + gap)));
-    const wide = pathLength / fewer - dash;
-    const narrow = pathLength / (fewer + 1) - dash;
-    gap = Math.max(
-      1,
-      narrow <= 0 || Math.abs(wide - gap) < Math.abs(narrow - gap)
-        ? wide
-        : narrow,
-    );
+  if (style === "dotted") {
+    if (!cssDotsAreRound(width)) return [width, width];
+    if (!pathLength || pathLength < width * 2) return [0, width * 2];
+    // (Blink's epsilon: the last dot of a closed path is not dropped to a rounding.)
+    return [
+      0,
+      bestDashGap(pathLength, width, width, closed) +
+        width -
+        0.01 / gridRatio(),
+    ];
   }
-  return [dash, gap];
+  const thin = deviceWidth(width) < 3;
+  const dash = width * (thin ? 3 : 2);
+  const gap = width * (thin ? 2 : 1);
+  if (!pathLength) return [dash, gap];
+  if (pathLength <= dash * 2) return [pathLength, 1];
+  if (pathLength <= dash * 2 + gap) {
+    const scale = pathLength / (dash * 2 + gap);
+    return [dash * scale, gap * scale];
+  }
+  return [dash, bestDashGap(pathLength, dash, gap, closed)];
 }
 
 /**
- * One straight side of a square-cornered dashed border: Chrome draws each side by itself, from outer corner
- * to outer corner, a dash at both ends — the gap is the one nearest its default that fits a whole count
- * (measured 2026-12-30: side 161 → dash 6 · gap 3.69, 36 → 4, 22 → 2).
+ * One straight side of a dashed · dotted border whose corners are square: Chrome draws each side by itself,
+ * from outer corner to outer corner, a dash (a dot) at both ends. `at` · `along`: the side's start, and its
+ * direction; `paint` is a stroke paint in the border's color.
  */
-export function cssOpenDashPattern(width: number, length: number): number[] {
-  const [dash, gap] = cssDashPattern("dashed", width);
-  if (length <= dash * 2) return [length, 1];
-  const fewer = Math.max(2, Math.floor((length + gap) / (dash + gap)));
-  const gapOf = (count: number) => (length - count * dash) / (count - 1);
-  const [wide, narrow] = [gapOf(fewer), gapOf(fewer + 1)];
-  return [
-    dash,
-    narrow > 0 && Math.abs(narrow - gap) < Math.abs(wide - gap) ? narrow : wide,
+export function drawCssOpenSide(
+  ck: CanvasKit,
+  canvas: Canvas,
+  paint: Paint,
+  style: "dashed" | "dotted",
+  width: number,
+  side: { x: number; y: number; length: number; vertical: boolean },
+): void {
+  const { x, y, length, vertical } = side;
+  if (style === "dotted" && !cssDotsAreRound(width)) {
+    // Square dots: one at each end, the ones between a width apart, the rest shared by both ends —
+    // on whole device px (Chrome does not antialias them).
+    const ratio = gridRatio();
+    const w = Math.max(1, Math.round(width * ratio));
+    const between = Math.round(length * ratio) - 2 * w;
+    const count = Math.max(0, Math.floor(between / (2 * w)));
+    const spare = between - (2 * count - 1) * w;
+    const start =
+      w +
+      (between % (2 * w) < w ? Math.floor(spare / 2) : Math.ceil(spare / 2));
+    const dot = (device: number) => {
+      const offset = device / ratio;
+      canvas.drawRect(
+        ck.XYWHRect(
+          vertical ? x : x + offset,
+          vertical ? y + offset : y,
+          width,
+          width,
+        ),
+        paint,
+      );
+    };
+    paint.setStyle(ck.PaintStyle.Fill);
+    dot(0);
+    for (let i = 0; i < count; i++) dot(start + 2 * w * i);
+    if (between > -w) dot(Math.max(0, between + w));
+    paint.setStyle(ck.PaintStyle.Stroke);
+    return;
+  }
+  const round = style === "dotted";
+  const effect = ck.PathEffect.MakeDash(
+    cssDashPattern(style, width, length, false),
+  );
+  // (Round caps reach past the line's ends: the line is that much shorter.)
+  const end = round ? width / 2 : 0;
+  const middle = width / 2;
+  paint.setStrokeWidth(width);
+  paint.setStrokeCap(round ? ck.StrokeCap.Round : ck.StrokeCap.Butt);
+  paint.setPathEffect(effect);
+  if (vertical)
+    canvas.drawLine(x + middle, y + end, x + middle, y + length - end, paint);
+  else
+    canvas.drawLine(x + end, y + middle, x + length - end, y + middle, paint);
+  paint.setPathEffect(null);
+  effect.delete();
+}
+
+/**
+ * The line a dashed · dotted border with round corners is stroked along, as Blink has it: half the width
+ * in, in whole device px (a 3px border's is 1 in), its dashes a device px wider than the border and cut to
+ * it by the caller. `pattern` fits the path's own measured length.
+ */
+export function cssRoundedDashPath(
+  ck: CanvasKit,
+  style: "dashed" | "dotted",
+  width: number,
+  box: { x: number; y: number; width: number; height: number },
+  outer: readonly [number, number, number, number],
+): { path: Path; pattern: number[]; strokeWidth: number; round: boolean } {
+  const ratio = gridRatio();
+  const inset = Math.floor(deviceWidth(width) / 2) / ratio;
+  const w = box.width - 2 * inset;
+  const h = box.height - 2 * inset;
+  const radii = outer.map((radius) => Math.max(0, radius - inset)) as [
+    number,
+    number,
+    number,
+    number,
   ];
+  const path = createRoundRectPath(
+    ck,
+    box.x + inset,
+    box.y + inset,
+    w,
+    h,
+    radii,
+  );
+  // (Measured in device px: Skia's arcs measure a px shorter than π — enough for another count.)
+  const contours = new ck.ContourMeasureIter(path, true, ratio);
+  const contour = contours.next();
+  const length = contour?.length() ?? roundRectPerimeter(w, h, radii);
+  contour?.delete();
+  contours.delete();
+  const round = style === "dotted" && cssDotsAreRound(width);
+  return {
+    path,
+    pattern: cssDashPattern(style, width, length),
+    strokeWidth: round ? width : width + 1 / ratio,
+    round,
+  };
 }
 
 /** 코너별 반경 rrect 의 둘레 (dash 맞춤용) — 직선 합 + 사분원 호 4 */
@@ -197,8 +317,10 @@ export interface SidedStrokeSpec {
   radii: readonly [number, number, number, number];
   widths: readonly [number, number, number, number];
   color: Float32Array;
-  /** 변 폭에 맞춘 dash 배열 (없으면 solid) — 변마다 자기 폭 · 그 중심선 둘레로 맞춘다 */
-  dashFor?: (sideWidth: number, pathLength: number) => number[] | null;
+  /** CSS dashed · dotted — 변마다 자기 폭으로 그린다 (없으면 solid 또는 `dash`) */
+  dashStyle?: "dashed" | "dotted";
+  /** 정해진 dash 배열 (`dashStyle` 이 없을 때) */
+  dash?: readonly number[];
   roundCap?: boolean;
 }
 
@@ -240,7 +362,6 @@ export function renderSidedStroke(
   paint.setAntiAlias(true);
   paint.setStyle(ck.PaintStyle.Stroke);
   paint.setColor(color);
-  paint.setStrokeCap(spec.roundCap ? ck.StrokeCap.Round : ck.StrokeCap.Butt);
 
   // 변 wedge: [바깥 시작, 바깥 끝, 안쪽 끝, 안쪽 시작] (시계 방향)
   const wedges: Array<[number, [number, number][]]> = [
@@ -282,41 +403,18 @@ export function renderSidedStroke(
     ],
   ];
 
-  for (const [sideWidth, quad] of wedges) {
+  const { dashStyle } = spec;
+  const box = { x, y, width: w, height: h };
+  // (Each side straight from corner to corner, where no corner reaches the inner edge.)
+  const straight = Math.max(...radii) <= 0;
+  const sides = [
+    { x: ox0, y: oy0, length: w, vertical: false },
+    { x: ix1, y: oy0, length: h, vertical: true },
+    { x: ox0, y: iy1, length: w, vertical: false },
+    { x: ox0, y: oy0, length: h, vertical: true },
+  ];
+  for (const [index, [sideWidth, quad]] of wedges.entries()) {
     if (sideWidth <= 0) continue;
-    const inset = sideWidth / 2;
-    paint.setStrokeWidth(sideWidth);
-
-    // 중심선 rrect — 이 변 폭만큼 안쪽, 반경은 바깥 반경 − 반폭. 경로 시작은 TL 호 끝
-    //   (Chrome 의 dash 위상과 같다) — `createRoundRectPath` 가 그 순서로 만든다.
-    const c = (r: number) => Math.max(0, r - inset);
-    const cw = w - sideWidth;
-    const ch = h - sideWidth;
-    const centerRadii: [number, number, number, number] = [
-      c(rTL),
-      c(rTR),
-      c(rBR),
-      c(rBL),
-    ];
-    const centerline = createRoundRectPath(
-      ck,
-      x + inset,
-      y + inset,
-      cw,
-      ch,
-      centerRadii,
-    );
-
-    let dashEffect: ReturnType<typeof ck.PathEffect.MakeDash> | null = null;
-    const dash =
-      spec.dashFor?.(sideWidth, roundRectPerimeter(cw, ch, centerRadii)) ??
-      null;
-    if (dash && dash.length >= 2) {
-      dashEffect = ck.PathEffect.MakeDash(dash);
-      paint.setPathEffect(dashEffect);
-    } else {
-      paint.setPathEffect(null);
-    }
     const wedge = buildPath(ck, (path) => {
       path.moveTo(quad[0][0], quad[0][1]);
       path.lineTo(quad[1][0], quad[1][1]);
@@ -324,18 +422,47 @@ export function renderSidedStroke(
       path.lineTo(quad[3][0], quad[3][1]);
       path.close();
     });
-
     canvas.save();
     canvas.clipPath(wedge, ck.ClipOp.Intersect, true);
-    canvas.drawPath(centerline, paint);
-    canvas.restore();
-
-    wedge.delete();
-    centerline.delete();
-    if (dashEffect) {
+    if (dashStyle && straight)
+      drawCssOpenSide(ck, canvas, paint, dashStyle, sideWidth, sides[index]!);
+    else {
+      // 중심선 rrect — 이 변 폭만큼 안쪽, 반경은 바깥 반경 − 반폭. 경로 시작은 TL 호 끝
+      //   (Chrome 의 dash 위상과 같다) — `createRoundRectPath` 가 그 순서로 만든다.
+      const inset = sideWidth / 2;
+      const c = (radius: number) => Math.max(0, radius - inset);
+      const dashed = dashStyle
+        ? cssRoundedDashPath(ck, dashStyle, sideWidth, box, radii)
+        : undefined;
+      const centerline =
+        dashed?.path ??
+        createRoundRectPath(
+          ck,
+          x + inset,
+          y + inset,
+          w - sideWidth,
+          h - sideWidth,
+          [c(rTL), c(rTR), c(rBR), c(rBL)],
+        );
+      const pattern = dashed?.pattern ?? spec.dash;
+      const effect =
+        pattern && pattern.length >= 2
+          ? ck.PathEffect.MakeDash([...pattern])
+          : null;
+      paint.setStrokeWidth(dashed?.strokeWidth ?? sideWidth);
+      paint.setStrokeCap(
+        (dashed?.round ?? spec.roundCap)
+          ? ck.StrokeCap.Round
+          : ck.StrokeCap.Butt,
+      );
+      paint.setPathEffect(effect);
+      canvas.drawPath(centerline, paint);
       paint.setPathEffect(null);
-      dashEffect.delete();
+      effect?.delete();
+      centerline.delete();
     }
+    canvas.restore();
+    wedge.delete();
   }
 
   releasePooledPaint(paint);
@@ -366,11 +493,8 @@ export function renderPartialBorder(
     radii,
     widths: [on(sides.top), on(sides.right), on(sides.bottom), on(sides.left)],
     color: strokeColor,
-    dashFor:
-      strokeDasharray && strokeDasharray.length >= 2
-        ? () => strokeDasharray
-        : undefined,
-    // dotted (`[0, 2w]`) 는 round cap 이어야 점이 보인다 (butt 은 0 길이 dash 가 사라진다)
+    dash: strokeDasharray,
+    // 둥근 점 (`[0, 2w]`) 는 round cap 이어야 점이 보인다 (butt 은 0 길이 dash 가 사라진다)
     roundCap: strokeDasharray?.[0] === 0,
   });
 }

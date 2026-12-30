@@ -19,8 +19,10 @@ import {
   measureTextWithWhiteSpace,
 } from "../workspace/canvas/layout/engines/utils";
 import { skiaFontManager } from "../workspace/canvas/skia/fontManager";
+import { withSystemGlyphs } from "../workspace/canvas/skia/systemGlyphFonts";
 import {
   addChipPlaceholder,
+  changesSize,
   chipParagraphIndices,
 } from "../workspace/canvas/skia/inlineEdge";
 import {
@@ -129,9 +131,20 @@ function measureParagraphOf(
   runs: readonly CatalogTextRunFont[] | undefined,
 ): Paragraph {
   const ck = getCanvasKit();
-  const families = catalogFontFamilies(font.fontFamily).map((family) =>
-    skiaFontManager.resolveFamily(family),
-  );
+  const named = catalogFontFamilies(font.fontFamily);
+  const familiesOf = (text: string, font: Font): string[] =>
+    withSystemGlyphs(
+      named.map((family) => skiaFontManager.resolveFamily(family)),
+      text,
+      {
+        families: named,
+        fontSize: font.fontSize,
+        fontWeight: font.fontWeight,
+        italic: font.fontStyle === "italic" || font.fontStyle === "oblique",
+        locale: font.locale,
+      },
+    );
+  const families = familiesOf(text, font);
   const slant =
     font.fontStyle === "italic"
       ? ck.FontSlant.Italic
@@ -165,6 +178,8 @@ function measureParagraphOf(
               fontSize: font.fontSize,
               heightMultiplier,
               halfLeading: true,
+              // (As the paint's: a chip alone on its line leaves it a line high.)
+              forceStrutHeight: !!runs && !changesSize(runs, font.fontSize),
             },
           }
         : {}),
@@ -189,6 +204,7 @@ function measureParagraphOf(
         ) ?? ck.FontWeight.Normal;
       const runStyle = new ck.TextStyle({
         ...textStyle,
+        fontFamilies: familiesOf(text.slice(run.start, run.end), runFont),
         fontSize: runFont.fontSize,
         fontStyle: {
           weight: runWeight,

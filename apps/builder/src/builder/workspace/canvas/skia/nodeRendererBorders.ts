@@ -12,10 +12,9 @@ import {
 } from "./paints";
 import { createRoundRectPath, rrectFromRadii } from "./nodeRendererClip";
 import {
-  cssDashPattern,
-  cssOpenDashPattern,
+  cssRoundedDashPath,
+  drawCssOpenSide,
   renderSidedStroke,
-  roundRectPerimeter,
 } from "./nodeRendererShapes";
 import type { SkiaNodeData } from "./nodeRendererTypes";
 import {
@@ -101,67 +100,60 @@ function renderSolidBorder(
   paint.setColor(strokeColor);
 
   if (strokeStyle === "dashed" || strokeStyle === "dotted") {
-    // Chrome 실측 패턴 + 둘레 맞춤 (cssDashPattern) — ADR-219 G2 대조군 0.040 의 병인이
-    //   종전 고정식 `[3w,2w]`/`[w,1.5w]` 와 rrect 시작점 위상. 경로는 TL 호 끝에서 시작하는
-    //   createRoundRectPath 하나 (dash 위상 기준), solid 는 아래 종전 경로 그대로 (HC1).
+    // (Chrome's own dashes — `cssDashPattern`; solid keeps its path below.)
     const radii: [number, number, number, number] = isArrayRadius
       ? (br as [number, number, number, number])
       : [br as number, br as number, br as number, br as number];
-    const outer = resolveCssCornerRadii(radii, node.width, node.height);
+    const { width: w, height: h } = node;
+    const outer = resolveCssCornerRadii(radii, w, h);
+    const rounded = outer.some((radius) => radius > 0);
     // (Straight where the corners do not reach the inner edge — Blink `BorderWillArcInnerEdge`: a Separator's
     //  round ends under a 2px border — each side by itself, cut at the round corners.)
-    if (strokeStyle === "dashed" && outer.every((radius) => radius <= sw)) {
-      const { width: w, height: h } = node;
-      const rounded = outer.some((radius) => radius > 0);
-      if (rounded) {
-        canvas.save();
+    const straight = outer.every((radius) => radius <= sw);
+    if (rounded) {
+      canvas.save();
+      canvas.clipRRect(
+        rrectFromRadii(0, 0, w, h, outer),
+        ck.ClipOp.Intersect,
+        true,
+      );
+    }
+    if (straight) {
+      for (const side of [
+        { x: 0, y: 0, length: w, vertical: false },
+        { x: w - sw, y: 0, length: h, vertical: true },
+        { x: 0, y: h - sw, length: w, vertical: false },
+        { x: 0, y: 0, length: h, vertical: true },
+      ])
+        drawCssOpenSide(ck, canvas, paint, strokeStyle, sw, side);
+    } else {
+      const iw = w - 2 * sw;
+      const ih = h - 2 * sw;
+      if (iw > 0 && ih > 0) {
+        const inner = resolveInnerCornerRadii(outer, [sw, sw, sw, sw]);
         canvas.clipRRect(
-          rrectFromRadii(0, 0, w, h, outer),
-          ck.ClipOp.Intersect,
+          rrectFromRadii(sw, sw, iw, ih, inner.rx, inner.ry),
+          ck.ClipOp.Difference,
           true,
         );
       }
-      const sides = [
-        [w, 0, inset, w, inset],
-        [h, w - inset, 0, w - inset, h],
-        [w, 0, h - inset, w, h - inset],
-        [h, inset, 0, inset, h],
-      ] as const;
-      for (const [length, x1, y1, x2, y2] of sides) {
-        const effect = ck.PathEffect.MakeDash(cssOpenDashPattern(sw, length));
-        paint.setPathEffect(effect);
-        canvas.drawLine(x1, y1, x2, y2, paint);
-        paint.setPathEffect(null);
-        effect.delete();
-      }
-      if (rounded) canvas.restore();
-      return;
+      const { path, pattern, strokeWidth, round } = cssRoundedDashPath(
+        ck,
+        strokeStyle,
+        sw,
+        { x: 0, y: 0, width: w, height: h },
+        outer,
+      );
+      const effect = ck.PathEffect.MakeDash(pattern);
+      paint.setStrokeWidth(strokeWidth);
+      paint.setStrokeCap(round ? ck.StrokeCap.Round : ck.StrokeCap.Butt);
+      paint.setPathEffect(effect);
+      canvas.drawPath(path, paint);
+      paint.setPathEffect(null);
+      effect.delete();
+      path.delete();
     }
-    const center: [number, number, number, number] = [
-      Math.max(0, outer[0] - inset),
-      Math.max(0, outer[1] - inset),
-      Math.max(0, outer[2] - inset),
-      Math.max(0, outer[3] - inset),
-    ];
-    const cw = node.width - sw;
-    const ch = node.height - sw;
-    const path = createRoundRectPath(ck, inset, inset, cw, ch, center);
-    // (The path's own measured length, as the browser fits its dashes: its arcs measure a px shorter than
-    //  π — enough for another count on a long pill.)
-    const contours = new ck.ContourMeasureIter(path, true, 1);
-    const contour = contours.next();
-    const length = contour?.length() ?? roundRectPerimeter(cw, ch, center);
-    contour?.delete();
-    contours.delete();
-    const dashEffect = ck.PathEffect.MakeDash(
-      cssDashPattern(strokeStyle, sw, length),
-    );
-    paint.setPathEffect(dashEffect);
-    if (strokeStyle === "dotted") paint.setStrokeCap(ck.StrokeCap.Round);
-    canvas.drawPath(path, paint);
-    path.delete();
-    paint.setPathEffect(null);
-    dashEffect.delete();
+    if (rounded) canvas.restore();
     return;
   }
 
@@ -244,9 +236,7 @@ function renderSidedDashedBorder(
     ),
     widths,
     color: strokeColor,
-    // 균일 경로 (renderSolidBorder) 와 같은 Chrome 실측 dash 식 (둘레 맞춤)
-    dashFor: (sw, len) => cssDashPattern(strokeStyle, sw, len),
-    roundCap: strokeStyle === "dotted",
+    dashStyle: strokeStyle,
   });
 }
 

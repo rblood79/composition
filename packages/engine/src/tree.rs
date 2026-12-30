@@ -4972,8 +4972,17 @@ impl LayoutTree {
             // "overflow other than visible" 문면을 scroll container 로 갱신한 조항 — r9l1).
             // clip 은 scroll container 가 아니라 제외 (r8 Chrome 실측 ib-overflow-clip-
             // baseline: last line box baseline 유지 — Codex r8 과제6 반증).
+            // flex · grid 컨테이너는 이 조항 밖이다 (블록 컨테이너만) — 자기 첫 item 의 baseline 을
+            // border-box 안으로 당겨 쓴다 (§9.1, Chrome 실측 2026-12-30: 낮게 자른 inline-flex DropZone).
             let child_baseline = if is_scroll_container(&cstyle) {
-                BASELINE_NONE
+                match classify_container_display(cstyle.display.as_deref()) {
+                    ContainerDisplay::Block => BASELINE_NONE,
+                    _ => self
+                        .get(c)
+                        .map(|n| n.layout.baseline)
+                        .map(|b| if b == BASELINE_NONE { b } else { b.clamp(0.0, ch.max(0.0)) })
+                        .unwrap_or(BASELINE_NONE),
+                }
             } else {
                 self.get(c).map(|n| n.layout.baseline).unwrap_or(BASELINE_NONE)
             };

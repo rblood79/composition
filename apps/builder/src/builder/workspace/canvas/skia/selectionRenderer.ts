@@ -20,6 +20,7 @@ import type {
 } from "canvaskit-wasm";
 import { SkiaDisposable } from "./disposable";
 import { skiaFontManager } from "./fontManager";
+import { withSystemGlyphs } from "./systemGlyphFonts";
 import { DEFAULT_FONT_FEATURES } from "../layout/engines/cssResolver";
 import { CANVAS_FONT_FALLBACK_FAMILIES } from "../../../fonts/customFonts";
 import { acquireScopedPaint } from "./paints";
@@ -551,7 +552,11 @@ function acquirePageTitleParagraph(
   const textStyle = {
     color,
     fontSize: PAGE_TITLE_FONT_SIZE,
-    fontFamilies: [...CANVAS_FONT_FALLBACK_FAMILIES],
+    fontFamilies: withSystemGlyphs([...CANVAS_FONT_FALLBACK_FAMILIES], title, {
+      families: CANVAS_FONT_FALLBACK_FAMILIES,
+      fontSize: PAGE_TITLE_FONT_SIZE,
+      fontWeight: PAGE_TITLE_FONT_WEIGHT,
+    }),
     heightMultiplier: 1,
     halfLeading: true,
   };

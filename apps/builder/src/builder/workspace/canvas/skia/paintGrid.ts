@@ -36,7 +36,7 @@ export function paintGridY(): number {
 }
 
 /** The device px of one css px the grid is in — the ratio boxes snap to, or the window's. */
-function gridRatio(): number {
+export function gridRatio(): number {
   const ratio =
     boxSnapRatio() ??
     (typeof globalThis.devicePixelRatio === "number"
@@ -81,6 +81,17 @@ export function gridEdgeX(px: number): number {
 export function gridEdgeY(px: number): number {
   return on ? snapBoxEdge(px, originY) : px;
 }
+
+/**
+ * A place on the page rounded to a whole device px — where a layer of its own starts (`ownLayer`).
+ * `slack`: the DOM rounds each text's width up to its layout unit (1/64 px), so a place after texts
+ * is a hair past the engine's — 415.49 there is 415.5, a whole px on.
+ */
+export function layerOrigin(place: number, slack = 0): number {
+  return place + snapBoxEdge(slack, place);
+}
+/** That hair, along a line of texts. */
+export const LAYER_TEXT_SLACK = 1 / 64;
 
 const AS_GIVEN = { x: 0, y: 0, width: 0, height: 0 };
 

@@ -2025,8 +2025,11 @@ export function toSkiaTextGeometry(
   // 돌린 글자 (2단계 D2b — 범주 X 축) — 오른쪽 끝이 앵커. 상자 왼쪽이 앵커인 기본 「end」 (`maxWidth` = x) 는
   //   앵커가 상자 왼쪽에 가까우면 글자를 줄바꿈한다 (돌린 첫 글자는 축 왼쪽 끝 근처) — 글자보다 넉넉한 폭을 앵커
   //   왼쪽에 둔다 (상자 밖 음수 x 도 된다 — 문단은 돌려 그린 뒤 상자 안에 든다).
-  if (mark.angle && mark.anchor === "end") {
-    const width = r2(approxTextWidth(mark.text, fontSize) * 2 + fontSize * 2);
+  // 돌리지 않은 글자도 앵커 왼쪽이 글자보다 좁으면 같은 상자를 준다 (작은 차트의 값 눈금 — 상자보다 넓은 줄은 왼쪽
+  //   끝에 붙어, 왼쪽으로 넘쳐 잘리는 DOM 과 달리 축 위에 놓인다).
+  const room = approxTextWidth(mark.text, fontSize) * 2 + fontSize * 2;
+  if (mark.anchor === "end" && (mark.angle || mark.x < room)) {
+    const width = r2(room);
     return { x: r2(mark.x - width), align: "right", maxWidth: width };
   }
   if (mark.anchor === "start") return { x: r2(mark.x), align: "left" };

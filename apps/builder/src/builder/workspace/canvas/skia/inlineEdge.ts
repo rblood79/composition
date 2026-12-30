@@ -46,3 +46,10 @@ export function chipParagraphIndices(
   map[text.length] = p;
   return map;
 }
+
+/** Whether a run is of another size than its text's `fontSize` (its line may be a taller one). */
+export const changesSize = (
+  runs: readonly { readonly fontSize?: number }[] | undefined,
+  fontSize: number,
+): boolean =>
+  runs?.some((run) => (run.fontSize ?? fontSize) !== fontSize) === true;

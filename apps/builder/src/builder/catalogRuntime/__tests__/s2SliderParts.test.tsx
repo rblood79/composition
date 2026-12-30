@@ -125,7 +125,12 @@ async function open(type: string, props: Record<string, unknown>) {
   const shownOutput = parts("SliderOutput").find((output) => !output.hidden)!;
   // (the rule painter's text child)
   type Painted = {
-    text?: { fontVariant?: string; align?: string };
+    text?: {
+      fontVariant?: string;
+      align?: string;
+      paddingLeft: number;
+      maxWidth: number;
+    };
     children?: Painted[];
   };
   const textOf = (data: Painted | undefined): Painted["text"] =>
@@ -335,6 +340,11 @@ describe("S2 Slider parts — the track row, the bar, S2 colors", () => {
       expect(high.width).toBe(low.width);
       expect(low.outputText?.fontVariant).toBe("tabular-nums");
       expect(low.outputText?.align).toBe(canvasAlign);
+      // (At its row's end the text keeps its end where it is wider than its digits — letter spacing —
+      //  and runs out over the start.)
+      const { paddingLeft, maxWidth } = low.outputText!;
+      expect(paddingLeft + maxWidth).toBeCloseTo(low.width, 3);
+      expect(maxWidth).toBe(align === "end" ? 2 * low.width : low.width);
       const output = element(low.html).querySelector<HTMLElement>(
         ".react-aria-SliderOutput",
       )!;

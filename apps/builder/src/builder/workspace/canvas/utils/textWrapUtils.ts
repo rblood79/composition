@@ -9,7 +9,7 @@
 
 import type {
   CanvasKit,
-  FontMgr,
+  FontCollection,
   Paragraph,
   ParagraphStyle,
 } from "canvaskit-wasm";
@@ -28,17 +28,17 @@ import {
  *
  * @param ck - CanvasKit 인스턴스
  * @param paraStyle - ParagraphStyle 객체
- * @param fontMgr - FontManager
+ * @param fonts - 공유 FontCollection (그리는 문단과 같은 글꼴)
  * @param token - 측정할 텍스트 토큰
  * @returns 토큰의 intrinsic width (px)
  */
 export function measureTokenWidth(
   ck: CanvasKit,
   paraStyle: ParagraphStyle,
-  fontMgr: FontMgr,
+  fonts: FontCollection,
   token: string,
 ): number {
-  const b = ck.ParagraphBuilder.Make(paraStyle, fontMgr);
+  const b = ck.ParagraphBuilder.MakeFromFontCollection(paraStyle, fonts);
   b.addText(token);
   const p = b.build();
   p.layout(1e6);
@@ -64,7 +64,7 @@ export function measureTokenWidth(
  *
  * @param ck - CanvasKit 인스턴스
  * @param paraStyle - ParagraphStyle 객체
- * @param fontMgr - FontManager
+ * @param fonts - 공유 FontCollection (그리는 문단과 같은 글꼴)
  * @param text - 원본 텍스트
  * @param maxWidth - 컨테이너 최대 너비 (px)
  * @returns 줄바꿈 삽입된 텍스트와 effectiveWidth
@@ -72,7 +72,7 @@ export function measureTokenWidth(
 export function cssNormalBreakProcess(
   ck: CanvasKit,
   paraStyle: ParagraphStyle,
-  fontMgr: FontMgr,
+  fonts: FontCollection,
   text: string,
   maxWidth: number,
 ): { text: string; effectiveWidth: number } {
@@ -87,13 +87,7 @@ export function cssNormalBreakProcess(
         parts.push("");
         continue;
       }
-      const r = cssNormalBreakProcess(
-        ck,
-        paraStyle,
-        fontMgr,
-        segment,
-        maxWidth,
-      );
+      const r = cssNormalBreakProcess(ck, paraStyle, fonts, segment, maxWidth);
       parts.push(r.text);
       effectiveWidth = Math.max(effectiveWidth, r.effectiveWidth);
     }
@@ -110,7 +104,7 @@ export function cssNormalBreakProcess(
 
   // Early exit: 전체 텍스트의 intrinsic width가 maxWidth 이내이면
   // 수동 줄바꿈 불필요 (개별 단어 합산은 커닝/셰이핑으로 인해 전체보다 넓을 수 있음)
-  const fb = ck.ParagraphBuilder.Make(paraStyle, fontMgr);
+  const fb = ck.ParagraphBuilder.MakeFromFontCollection(paraStyle, fonts);
   fb.addText(text);
   const fp = fb.build();
   fp.layout(1e6);
@@ -128,7 +122,7 @@ export function cssNormalBreakProcess(
       ?.wordSpacing ?? 0;
   let maxWordWidth = 0;
   const widths = tokens.map((t) => {
-    let w = measureTokenWidth(ck, paraStyle, fontMgr, t.text);
+    let w = measureTokenWidth(ck, paraStyle, fonts, t.text);
     if (/^\s+$/.test(t.text)) {
       if (wordSpacing) w += wordSpacing * (t.text.match(/ /g) ?? []).length;
     } else if (w > maxWordWidth) {
@@ -177,7 +171,7 @@ export function cssNormalBreakProcess(
  *
  * @param ck - CanvasKit 인스턴스
  * @param paraStyle - ParagraphStyle 객체
- * @param fontMgr - FontManager
+ * @param fonts - 공유 FontCollection (그리는 문단과 같은 글꼴)
  * @param text - 원본 텍스트
  * @param maxWidth - 컨테이너 최대 너비 (px)
  * @param allowOverflowBreak - true면 단어가 maxWidth 초과 시 CanvasKit 기본 분할 허용
@@ -186,7 +180,7 @@ export function cssNormalBreakProcess(
 export function computeKeepAllWidth(
   ck: CanvasKit,
   paraStyle: ParagraphStyle,
-  fontMgr: FontMgr,
+  fonts: FontCollection,
   text: string,
   maxWidth: number,
   allowOverflowBreak: boolean,
@@ -196,7 +190,7 @@ export function computeKeepAllWidth(
 
   let maxWordWidth = 0;
   for (const word of words) {
-    const ww = measureTokenWidth(ck, paraStyle, fontMgr, word);
+    const ww = measureTokenWidth(ck, paraStyle, fonts, word);
     if (ww > maxWordWidth) maxWordWidth = ww;
   }
 
@@ -215,7 +209,7 @@ export function computeKeepAllWidth(
  *
  * @param ck - CanvasKit 인스턴스
  * @param paraStyle - ParagraphStyle 객체
- * @param fontMgr - FontManager
+ * @param fonts - 공유 FontCollection (그리는 문단과 같은 글꼴)
  * @param text - 원본 텍스트
  * @param maxWidth - 컨테이너 최대 너비 (px)
  * @returns ZWS/\n 전처리된 텍스트
@@ -223,7 +217,7 @@ export function computeKeepAllWidth(
 export function preprocessBreakWordText(
   ck: CanvasKit,
   paraStyle: ParagraphStyle,
-  fontMgr: FontMgr,
+  fonts: FontCollection,
   text: string,
   maxWidth: number,
 ): string {
@@ -242,7 +236,7 @@ export function preprocessBreakWordText(
     }
 
     // 단어 폭 측정
-    const ww = measureTokenWidth(ck, paraStyle, fontMgr, token);
+    const ww = measureTokenWidth(ck, paraStyle, fonts, token);
 
     if (ww > maxWidth) {
       // maxWidth 초과 단어: 앞에 \n 삽입하여 새 줄로 이동 + ZWS로 문자 분할

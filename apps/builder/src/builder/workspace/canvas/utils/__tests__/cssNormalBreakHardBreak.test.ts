@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CanvasKit, FontMgr, ParagraphStyle } from "canvaskit-wasm";
+import type { CanvasKit, FontCollection, ParagraphStyle } from "canvaskit-wasm";
 import { cssNormalBreakProcess } from "../textWrapUtils";
 
 /**
@@ -9,7 +9,7 @@ import { cssNormalBreakProcess } from "../textWrapUtils";
  */
 const fakeCk = {
   ParagraphBuilder: {
-    Make: () => {
+    MakeFromFontCollection: () => {
       let text = "";
       return {
         addText: (t: string) => {
@@ -26,7 +26,7 @@ const fakeCk = {
   },
 } as unknown as CanvasKit;
 const ps = {} as ParagraphStyle;
-const fm = {} as FontMgr;
+const fm = {} as FontCollection;
 
 describe("cssNormalBreakProcess — hard break 보존", () => {
   it("조각마다 따로 접고 `\\n` 으로 잇는다", () => {
@@ -62,7 +62,9 @@ describe("cssNormalBreakProcess — hard break 보존", () => {
   });
 
   it("wordSpacing 은 공백 토큰에 직접 더한다 (skparagraph 는 줄 첫 공백에 안 준다)", () => {
-    const psWs = { textStyle: { wordSpacing: 10 } } as unknown as ParagraphStyle;
+    const psWs = {
+      textStyle: { wordSpacing: 10 },
+    } as unknown as ParagraphStyle;
     // "AB CD EF" (fake 80 > 55 라 early exit 없음). wordSpacing 0: "AB CD" 50 ≤ 55 → 2줄.
     //   wordSpacing 10: AB 20 + 공백 (10 + 10) + CD 20 = 60 > 55 → 3줄.
     expect(cssNormalBreakProcess(fakeCk, ps, fm, "AB CD EF", 55).text).toBe(

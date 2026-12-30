@@ -51,10 +51,25 @@ export class SkiaFontManager {
   private buffers: Map<string, ArrayBuffer> = new Map();
   /** userFamily → CanvasKit 내부 폰트 이름 매핑 (바이너리 name 테이블 기준) */
   private nameMap: Map<string, string> = new Map();
-  private dirty = true;
+  private fontsDirty = true;
+  /** 글꼴 구성이 바뀔 때마다 오른다 — 어떤 글자가 있는지를 기억하는 곳이 본다. */
+  private fontRevision = 0;
+  /** 브라우저 글자로 만든 글꼴 (`systemGlyphFonts.ts`) — provider 를 다시 만들 때 함께 등록한다. */
+  private readonly glyphFonts = new Map<string, ArrayBuffer>();
   /** 공유 FontCollection — paragraph 간 (typeface × fontVariations) 인스턴스 캐시 공유 */
   private fontCollection: FontCollection | null = null;
   private fontProvider: TypefaceFontProvider | null = null;
+  private get dirty(): boolean {
+    return this.fontsDirty;
+  }
+  private set dirty(dirty: boolean) {
+    this.fontsDirty = dirty;
+    if (dirty) this.fontRevision += 1;
+  }
+  get revision(): number {
+    return this.fontRevision;
+  }
+
   /** 이 fontMgr 인스턴스 기준으로 collection 이 구축됐는가 — mgr 교체 = collection 재구축 신호 */
   private fontCollectionForMgr: FontMgr | null = null;
 
@@ -227,6 +242,8 @@ export class SkiaFontManager {
       // resolveFamily 경유로 전달됨 — renderText resolvedFamilies).
       provider.registerFont(buffer, this.resolveFamily(familyFromKey(key)));
     }
+    for (const [name, bytes] of this.glyphFonts)
+      provider.registerFont(bytes, name);
     const collection = ck.FontCollection.Make();
     collection.setDefaultFontManager(provider);
     collection.enableFontFallback();
@@ -274,6 +291,23 @@ export class SkiaFontManager {
     }
     // family-only: 아무 변형이라도 존재하는지 확인
     return this.keysForFamily(family).length > 0;
+  }
+
+  /** 패밀리의 어느 변형이든 이 글자를 갖고 있는가. */
+  hasGlyph(family: string, char: string): boolean {
+    return this.keysForFamily(family).some((key) => {
+      const [glyph] = this.typefaces.get(key)!.getGlyphIDs(char);
+      return glyph !== undefined && glyph !== 0;
+    });
+  }
+
+  /**
+   * 브라우저 글자로 만든 글꼴 하나를 더한다. 이름이 늘 새것이라 지금 쓰는 collection 에 바로
+   * 등록한다 — FontMgr 재구축 (모든 글꼴 재파싱) 도, 보유한 paragraph 의 무효화도 없다.
+   */
+  addGlyphFont(name: string, bytes: ArrayBuffer): void {
+    this.glyphFonts.set(name, bytes);
+    if (this.fontProvider) this.fontProvider.registerFont(bytes, name);
   }
 
   /** 로드된 고유 폰트 패밀리 목록 (중복 제거) */

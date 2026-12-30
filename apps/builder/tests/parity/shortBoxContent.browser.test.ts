@@ -125,7 +125,44 @@ const textLines = (c: ParityCase, extra: StyleRecord): ParityCase => ({
 });
 
 const CLIP: StyleRecord = { overflowX: "hidden", overflowY: "hidden" };
+/** An inline-flex box cut shorter than its item, on a line beside another box (a DropZone 60 × 24). */
+const onALine = (name: string, box: StyleRecord): ParityCase => ({
+  name,
+  availW: 400,
+  availH: 300,
+  nodes: [
+    node("item", { width: "20px", height: "60px", flexShrink: 0 }),
+    node(
+      "box",
+      {
+        display: "inline-flex",
+        alignItems: "center",
+        width: "60px",
+        height: "24px",
+        ...box,
+      },
+      [0],
+    ),
+    node("beside", { display: "inline-block", width: "30px", height: "40px" }),
+    node(
+      "root",
+      { display: "block", width: "400px", fontSize: "0px", lineHeight: 0 },
+      [1, 2],
+    ),
+  ],
+});
+
 const CASES = [
+  onALine("inline-flex, plain", {}),
+  onALine("inline-flex, clipped", CLIP),
+  onALine("inline-flex, clipped, item at its start", {
+    ...CLIP,
+    alignItems: "flex-start",
+  }),
+  onALine("inline-flex, clipped, item at its end", {
+    ...CLIP,
+    alignItems: "flex-end",
+  }),
   listCase("short list, clipped lines", { height: "20px" }, {}, CLIP),
   listCase("short list, plain lines", { height: "20px" }, {}, {}),
   listCase("tall list", { height: "120px" }, {}, CLIP),

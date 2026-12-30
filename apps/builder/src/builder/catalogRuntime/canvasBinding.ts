@@ -1,3 +1,4 @@
+import { catalogHasOwnLayer } from "./ownLayer";
 import { CATALOG_PICKER_SPINNER } from "../../../../../packages/shared/src/catalog/runtime/pickerSpinnerBox";
 import { sameIds } from "./canvasRecord";
 import {
@@ -3131,9 +3132,12 @@ function bindInColorMode(
         : given;
     // ADR-275 Phase 7: a fixed box is drawn in its page's viewport (`renderCommands` — out of its
     // ancestors' clips and scrolls).
-    const fixed = drawnInViewport(node)
-      ? { ...textData, isFixed: true, isOverlay: drawnAsOverlay(node) }
+    const layered = catalogHasOwnLayer(node)
+      ? { ...textData, ownLayer: true }
       : textData;
+    const fixed = drawnInViewport(node)
+      ? { ...layered, isFixed: true, isOverlay: drawnAsOverlay(node) }
+      : layered;
     const backed =
       node.derivedProps?._overlayModal === true
         ? withModalBackdrop(root, node, fixed, given)

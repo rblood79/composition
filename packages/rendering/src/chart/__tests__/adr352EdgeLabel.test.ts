@@ -21,3 +21,18 @@ describe("toSkiaTextGeometry — 가운데 정렬", () => {
     expect(skiaTextAnchorX(box)).toBe(200);
   });
 });
+
+describe("toSkiaTextGeometry — 오른쪽 끝이 앵커", () => {
+  it("앵커 왼쪽이 글자보다 좁으면 상자가 왼쪽으로 나간다 — 낮은 차트의 값 눈금 (DOM 은 왼쪽을 자른다)", () => {
+    const box = toSkiaTextGeometry({ x: 3, anchor: "end", text: "40" }, 11);
+    expect(box.x).toBeLessThan(0);
+    expect(box.maxWidth!).toBeGreaterThan(approxTextWidth("40", 11));
+    expect(skiaTextAnchorX(box)).toBeCloseTo(3, 1);
+  });
+
+  it("자리가 넉넉하면 상자 끝까지 그대로다", () => {
+    expect(
+      toSkiaTextGeometry({ x: 80, anchor: "end", text: "40" }, 11),
+    ).toEqual({ x: 80, align: "right" });
+  });
+});

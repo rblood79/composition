@@ -103,6 +103,8 @@ import {
   paintGridPhase,
   paintGridReach,
   setPaintGrid,
+  LAYER_TEXT_SLACK,
+  layerOrigin,
 } from "./paintGrid";
 import {
   CMD_CHILDREN_BEGIN,
@@ -282,6 +284,8 @@ interface ElementBeginCmd {
   /** The layout offset from the parent where `x` · `y` hold more (a sticky box's moved place). */
   layoutX?: number;
   layoutY?: number;
+  /** A layer of its own: the grid starts again at its origin, rounded (`layerOrigin`). */
+  ownLayer?: boolean;
 }
 
 interface DrawCmd {
@@ -1852,6 +1856,7 @@ function elementBeginOf(
     isFixed: skiaData.isFixed,
     ...(unscrollOwnerId ? { unscrollOwnerId } : {}),
     maskImage: skiaData.maskImage,
+    ...(skiaData.ownLayer ? { ownLayer: true } : {}),
     ...grid,
   };
 }
@@ -3101,6 +3106,15 @@ function executeCommandRange(
             : cmd.grid === "scene"
               ? cmd.y
               : gridY[stackTop - 1] + (cmd.layoutY ?? cmd.y);
+        let layerX = 0;
+        let layerY = 0;
+        if (cmd.ownLayer && gridOn[stackTop - 1]) {
+          layerX =
+            layerOrigin(gridX[stackTop], LAYER_TEXT_SLACK) - gridX[stackTop];
+          layerY = layerOrigin(gridY[stackTop]) - gridY[stackTop];
+          gridX[stackTop] += layerX;
+          gridY[stackTop] += layerY;
+        }
 
         canvas.save();
         // position: fixed — camera 역보정 인프라 (TODO: cameraX/Y 파라미터 수신 후 활성화)
@@ -3108,7 +3122,7 @@ function executeCommandRange(
         // translate는 일반 경로와 동일하게 처리.
         // 향후: executeRenderCommands(ck, canvas, commands, bounds, fontMgr, cameraX, cameraY)
         // 로 시그니처 확장 후 isFixed 요소에 canvas.translate(-cameraX, -cameraY) 적용.
-        canvas.translate(cmd.x + dox, cmd.y + doy);
+        canvas.translate(cmd.x + dox + layerX, cmd.y + doy + layerY);
 
         // A-8: 드래그 중인 요소 반투명 처리 (alpha 1 = 불투명 — layer 없음)
         const dragAlpha = dragOff?.alpha ?? DRAG_ELEMENT_ALPHA;
@@ -3824,8 +3838,7 @@ function streamGridOf(
   elementId: string,
   commandAtIndex: ReturnType<typeof createCommandReader>,
 ): { x: number; y: number } | null {
-  let x = 0;
-  let y = 0;
+  const chain: ElementBeginCmd[] = [];
   for (let id: string | null | undefined = elementId; id;) {
     const span: SubtreeSpan | undefined = stream.subtreeSpans?.get(id);
     const begin: RenderCommand | undefined = span
@@ -3833,11 +3846,22 @@ function streamGridOf(
       : undefined;
     if (begin?.type !== CMD_ELEMENT_BEGIN || begin.elementId !== id) break;
     if (begin.transform) return null;
-    if (begin.grid === "root") break;
-    x += begin.grid === "scene" ? begin.x : (begin.layoutX ?? begin.x);
-    y += begin.grid === "scene" ? begin.y : (begin.layoutY ?? begin.y);
-    if (begin.grid === "scene") break;
+    chain.push(begin);
+    if (begin.grid) break;
     id = stream.subtreeBuildContextByElement?.get(id)?.parentElementId;
+  }
+  // (From the page down, as the executor adds them: a layer's origin is rounded on the way.)
+  let x = 0;
+  let y = 0;
+  for (const begin of chain.reverse()) {
+    if (begin.grid !== "root") {
+      x += begin.grid === "scene" ? begin.x : (begin.layoutX ?? begin.x);
+      y += begin.grid === "scene" ? begin.y : (begin.layoutY ?? begin.y);
+    }
+    if (begin.ownLayer) {
+      x = layerOrigin(x, LAYER_TEXT_SLACK);
+      y = layerOrigin(y);
+    }
   }
   return { x, y };
 }

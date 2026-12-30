@@ -2206,13 +2206,15 @@ function styleOf(
           };
         })()
       : undefined;
-  // An Input without text (no value, no placeholder) keeps its line box, as the DOM `<input>`
+  // An Input · TokenInput without text (no value, no placeholder) keeps its line box, as the DOM's
   // does: its height is one line + padding + border either way (ADR-253 — the Input rule's
   // content height).
   const emptyLine =
     !leaf &&
-    typeName === "Input" &&
-    node.children.length === 0 &&
+    // (Without a measure a TokenInput's tokens lay it out.)
+    ((typeName === "TokenInput" && measure !== undefined) ||
+      ((typeName === "Input" || typeName === "TokenInput") &&
+        node.children.length === 0)) &&
     Number(node.visual.fontSize) > 0 &&
     Number(node.visual.lineHeight) > 0
       ? {

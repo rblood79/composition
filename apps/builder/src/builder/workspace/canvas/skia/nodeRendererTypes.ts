@@ -326,6 +326,8 @@ export interface SkiaNodeData {
    * id): `visitElement` moves the box by that container's scroll position (`resolveStickyOffset`).
    */
   sticky?: StickyConstraints<string | null>;
+  /** A layer of its own (`will-change: transform`): its origin stands on a whole device px of the page. */
+  ownLayer?: boolean;
   /** CSS position: fixed — top layer (no producer before ADR-267 Phase 2). */
   isFixed?: boolean;
   /** Portal 본체·Sheet viewport: 페이지의 일반 내용과 fixed 요소 위에 그린다. */

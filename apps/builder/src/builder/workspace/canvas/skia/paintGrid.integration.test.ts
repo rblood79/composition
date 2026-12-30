@@ -164,6 +164,26 @@ describe("a box at a fractional place — the page's device px grid", () => {
     expect(at(10, 35)).toEqual(WHITE);
   });
 
+  it("a layer of its own rounds its origin and starts again: 6.3 into one at 7.3 starts at 14", () => {
+    setBorderSnapRatio(RATIO);
+    const stream = streamOf([
+      {
+        id: "layer",
+        rect: { x: 0, y: 7.3, width: 30, height: 30 },
+        patch: { ownLayer: true },
+        children: [
+          { id: "leaf", rect: { x: 2, y: 6.3, width: 10, height: 4 } },
+        ],
+      },
+    ]);
+    const at = pixelsOf(stream, { pictures: true });
+    // 7.3 → 7.5, 7.5 + 6.3 = 13.8 → 28 device px (carried on: 13.6 → 27)
+    expect(at(10, 27)).toEqual(WHITE);
+    expect(at(10, 28)).toEqual(RED);
+    // (…and the picture recorded ahead of the frame stands on the same grid)
+    expect(isNodePictureWarmable(stream, "leaf")).toBe(false);
+  });
+
   it("the page's own place in the scene is not part of it — the grid starts at the page root", () => {
     setBorderSnapRatio(RATIO);
     const stream = streamOf([
