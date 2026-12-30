@@ -1,0 +1,1 @@
+import{vn as e}from"./aria-runtime-oUNujbTE.js";import{t}from"./OverlayTriggerPress-CENhwZVq.js";import{t as n}from"./jsx-runtime-BB9-612F.js";var r=n();function i({isOpen:n,defaultOpen:i,onOpenChange:a,trigger:o,children:s,direction:c,align:l}){return(0,r.jsx)(e,{isOpen:n,defaultOpen:i,onOpenChange:a,trigger:o,children:(0,r.jsx)(t,{children:s})})}export{i as t};

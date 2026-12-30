@@ -1,1 +1,0 @@
-import{Im as e}from"./publish-hCvGTTMW.js";async function t(t){if(typeof t!=`string`)return null;if(!t.startsWith(`asset:sha256-`))return t;let n=await e();if(!n)return null;let r=t;return n.resolveSync(r)||(await n.ensure([r]),n.resolveSync(r))}export{t as resolveAssetUrlAsync};

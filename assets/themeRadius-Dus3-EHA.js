@@ -1,1 +1,0 @@
-import{Hm as e}from"./publish-hCvGTTMW.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
