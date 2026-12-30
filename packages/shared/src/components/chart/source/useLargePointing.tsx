@@ -274,6 +274,7 @@ export function useLargePointing({
           event.currentTarget.focus({ preventScroll: true });
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        touch.forget();
         if (event.key === "Escape" && pinnedItem >= 0) {
           event.preventDefault();
           event.stopPropagation();

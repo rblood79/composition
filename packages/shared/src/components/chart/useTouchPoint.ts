@@ -36,6 +36,10 @@ export function useTouchPoint(
     };
   }, [held]);
   return {
+    /** 다른 입력 (키보드) 이 가리킴을 넘겨받았다 — 밖에서 움직이는 마우스가 그것을 지우지 않는다. */
+    forget: () => {
+      plot.current = null;
+    },
     /** 손가락을 뗐다 — 터치면 `point` 로 그 자리를 가리킨다 (톡 치기는 이동 이벤트가 없다). */
     up: (event: PointerEvent<HTMLElement>, point: () => void) => {
       if (event.pointerType !== "touch") return;

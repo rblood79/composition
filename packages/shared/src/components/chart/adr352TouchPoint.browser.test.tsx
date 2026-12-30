@@ -128,3 +128,38 @@ it.each([
     expect(tip()).toBe("");
   },
 );
+
+it("톡 친 뒤 방향키로 가리키면 밖에서 마우스를 움직여도 남는다", async () => {
+  const props = await completeChartCreationProps(
+    createChartInitialProps("bar") as unknown as Record<string, unknown>,
+  );
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(
+    <Chart
+      {...(props as object)}
+      isAnimationActive={false}
+      showTooltip
+      style={{ width: 640, height: 360 }}
+    />,
+  );
+  const bars = () => host!.querySelectorAll(".recharts-bar-rectangle path");
+  await vi.waitFor(() => expect(bars().length).toBeGreaterThan(3));
+  const mark = bars()[2]!;
+  const { x, y, width, height } = mark.getBoundingClientRect();
+  touch(mark, x + width / 2, y + height / 2, TAP);
+  await settle();
+  const plot = host.querySelector<HTMLElement>('[tabindex="0"]')!;
+  plot.focus();
+  plot.dispatchEvent(
+    new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }),
+  );
+  await settle();
+  expect(tip()).not.toBe("");
+  document.body.dispatchEvent(
+    new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }),
+  );
+  await settle();
+  expect(tip()).not.toBe("");
+});

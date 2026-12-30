@@ -907,6 +907,7 @@ export function useChartTargets(
           hold(0, "keys");
       },
       onKeyDown: (event) => {
+        touch.forget();
         // 고정이 가장 안쪽 층이다 — 같은 Escape 로 확대 · 선택 · 바깥 대화상자까지 닫지 않는다.
         if (event.key === "Escape" && pinnedAt >= 0) {
           event.preventDefault();

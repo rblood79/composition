@@ -324,6 +324,30 @@ describe("ADR-352 G4c — 구간 도구와 묶음", () => {
     expect(host!.querySelectorAll("[data-chart-targets]")).toHaveLength(2);
   });
 
+  it("톡 친 뒤 방향키로 가리키면 밖에서 마우스를 움직여도 남는다", async () => {
+    serve({ [REF]: LINE });
+    draw([{}]);
+    await ready();
+    const box = surface(0)!.getBoundingClientRect();
+    surface(0)!.dispatchEvent(
+      new PointerEvent("pointerup", {
+        bubbles: true,
+        pointerType: "touch",
+        clientX: box.left + box.width / 2,
+        clientY: box.top + box.height / 2,
+      }),
+    );
+    await vi.waitFor(() => expect(tip(0)).not.toBe(""));
+    surface(0)!.focus();
+    key(0, "End");
+    await vi.waitFor(() => expect(tip(0)).toContain("5,000"));
+    document.body.dispatchEvent(
+      new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }),
+    );
+    await settle(120);
+    expect(tip(0)).toContain("5,000");
+  });
+
   it("받지 못한 파일은 다시 시도할 수 있다", async () => {
     serve({ [REF]: LINE.slice(0, 50) });
     const real = globalThis.fetch;
