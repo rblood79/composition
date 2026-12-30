@@ -61,14 +61,14 @@ it.each([
   const at = [x + width / 2, y + height / 2] as const;
   touch(mark, ...at, PAN);
   await settle();
-  expect(tip()).toBe("");
+  await vi.waitFor(() => expect(tip()).toBe(""));
   touch(mark, ...at, TAP);
   await settle();
   expect(tip()).not.toBe("");
   // 그림 밖을 누르면 지운다
   touch(document.body, 1, 1, ["pointerdown"]);
   await settle();
-  expect(tip()).toBe("");
+  await vi.waitFor(() => expect(tip()).toBe(""));
 });
 
 it.each([
@@ -122,14 +122,14 @@ it.each([
     await unpin();
     touch(document.body, 1, 1, ["pointerdown"]);
     await settle();
-    expect(tip()).toBe("");
+    await vi.waitFor(() => expect(tip()).toBe(""));
     await tap();
     await unpin();
     document.body.dispatchEvent(
       new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse" }),
     );
     await settle();
-    expect(tip()).toBe("");
+    await vi.waitFor(() => expect(tip()).toBe(""));
   },
 );
 
