@@ -1,0 +1,1 @@
+import{Rn as e}from"./aria-runtime-GHBsBKMZ.js";import{t}from"./useOverlayTriggerPress-DMmE3uSR.js";import{t as n}from"./jsx-runtime-BB9-612F.js";var r=n();function i({children:n}){let{isPressed:i,onPressStart:a}=t();return(0,r.jsx)(e,{onPressStart:a,isPressed:i,children:n})}export{i as t};
