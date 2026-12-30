@@ -18,6 +18,8 @@ import { DAY } from "../../world";
 
 export const COVER_MODEL: SampleModel = {
   id: "cover",
+  name: ["Cover", "시험"],
+  description: ["Cover", "시험"],
   industries: ["defense", "manufacturing"],
   tables: {
     tasks: {

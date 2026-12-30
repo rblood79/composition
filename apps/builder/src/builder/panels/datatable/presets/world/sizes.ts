@@ -29,6 +29,12 @@ export interface SampleCounts {
   };
   /** Visits in which a major component is changed. */
   readonly swaps: number;
+  // ── the operations model's own rows (its records are `operations`)
+  readonly cancelled: number;
+  readonly planned: number;
+  readonly measurements: number;
+  readonly inspections: number;
+  readonly plannedWork: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -55,6 +61,11 @@ export const SAMPLE_COUNTS: Readonly<
     visits: 3,
     now: { maintenance: 1, waitingParts: 1, inspection: 1 },
     swaps: 2,
+    cancelled: 3,
+    planned: 12,
+    measurements: 60,
+    inspections: 20,
+    plannedWork: 2,
   },
   medium: {
     orgs: 30,
@@ -77,6 +88,11 @@ export const SAMPLE_COUNTS: Readonly<
     visits: 27,
     now: { maintenance: 2, waitingParts: 1, inspection: 2 },
     swaps: 8,
+    cancelled: 15,
+    planned: 45,
+    measurements: 480,
+    inspections: 120,
+    plannedWork: 6,
   },
   large: {
     orgs: 60,
@@ -99,5 +115,10 @@ export const SAMPLE_COUNTS: Readonly<
     visits: 80,
     now: { maintenance: 4, waitingParts: 3, inspection: 3 },
     swaps: 20,
+    cancelled: 24,
+    planned: 76,
+    measurements: 960,
+    inspections: 400,
+    plannedWork: 14,
   },
 };

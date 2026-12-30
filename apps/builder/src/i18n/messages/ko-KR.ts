@@ -3377,6 +3377,22 @@ const catalog: TranslationKeys = {
       "표시 이름입니다. 바인딩은 id 로 참조하므로 나중에 바꿔도 됩니다.",
     startMethod: "시작 방법",
     methodEmpty: "빈 테이블",
+    world: "업무 세계",
+    worldHint: "가상 조직 하나의 서로 이어진 표입니다. 실제 데이터가 아닙니다.",
+    worldTarget: "넣을 곳",
+    worldNew: "새 벌로 만들기",
+    worldIndustry: "산업",
+    worldSize: "크기",
+    worldDate: "기준일",
+    worldModels: "업무 모델",
+    worldModelAdded: "추가됨",
+    worldSharedTables: "공유 표",
+    worldModelTables: "업무 표",
+    worldReusedTables: "다시 쓰는 표",
+    worldRefused: "이 세계에 이어 붙일 수 없습니다",
+    worldRefusedHint:
+      "지금 표는 그대로 둡니다. 「새 벌로 만들기」 를 고르면 따로 만듭니다.",
+    worldGone: "샘플 세계를 이 프로젝트에서 찾지 못했습니다.",
     methodPreset: "프리셋",
     dropFileHint: "CSV · JSON 파일을 끌어다 놓거나 클릭",
     clearFile: "파일 제거",
@@ -5492,6 +5508,39 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.worldNamed": (args) =>
+    `${String(args?.industry ?? "")} — ${String(args?.table ?? "")}`,
+  "datatable.worldTableCount": (args) => `표 ${Number(args?.count ?? 0)}개`,
+  "datatable.worldRows": (args) => `행 ${Number(args?.count ?? 0)}개`,
+  "datatable.worldSummary": (args) =>
+    `만들 표 — ${Number(args?.tables ?? 0)}개 · 행 ${Number(args?.rows ?? 0)}개`,
+  "datatable.worldCreated": (args) =>
+    `표 ${Number(args?.count ?? 0)}개를 만들었습니다.`,
+  "datatable.worldMismatch.present": (args) =>
+    `「${String(args?.table ?? "")}」 표가 이미 있습니다.`,
+  "datatable.worldMismatch.table": (args) =>
+    `「${String(args?.table ?? "")}」 표의 key 필드가 바뀌었습니다.`,
+  "datatable.worldMismatch.field": (args) =>
+    `「${String(args?.table ?? "")}」 표에 「${String(args?.field ?? "")}」 필드가 없습니다.`,
+  "datatable.worldMismatch.keyTaken": (args) =>
+    `「${String(args?.table ?? "")}」 표에 「${String(args?.field ?? "")}」 필드가 이미 있습니다.`,
+  "datatable.worldMismatch.declaration": (args) =>
+    `「${String(args?.table ?? "")}」 표의 「${String(args?.field ?? "")}」 필드 정의가 다릅니다.`,
+  "datatable.worldMismatch.keyMissing": (args) =>
+    `「${String(args?.table ?? "")}」 표에 ${String(args?.key ?? "")} 행이 없습니다.`,
+  "datatable.worldMismatch.key": (args) =>
+    `「${String(args?.table ?? "")}」 표에 key 가 ${String(args?.key ?? "")} 인 행이 ${Number(args?.rows ?? 0)}개 있습니다.`,
+  "datatable.worldMismatch.value": (args) =>
+    `「${String(args?.table ?? "")}」 표의 「${String(args?.field ?? "")}」 값이 ${Number(args?.rows ?? 0)}개 행에서 다릅니다.`,
+  "datatable.worldIndustries.enterprise": () => "기업",
+  "datatable.worldIndustries.manufacturing": () => "제조업",
+  "datatable.worldIndustries.logistics": () => "물류",
+  "datatable.worldIndustries.infrastructure": () => "인프라",
+  "datatable.worldIndustries.defense": () => "방위산업",
+  "datatable.worldSizes.small": () => "작게",
+  "datatable.worldSizes.medium": () => "보통",
+  "datatable.worldSizes.large": () => "크게",
+  "datatable.worldSizes.structure": () => "구조만",
   "datatable.presetFields": (args) => `필드 ${Number(args?.count ?? 0)}개`,
   "datatable.importReference": (args) =>
     `${String(args?.target ?? "")} 참조 · 일치 ${Number(args?.matched ?? 0)} (${Number(args?.percent ?? 0)}%) · 누락 ${Number(args?.missing ?? 0)} · 중복 ${Number(args?.duplicates ?? 0)}${args?.sampled ? " · 표본" : ""}`,

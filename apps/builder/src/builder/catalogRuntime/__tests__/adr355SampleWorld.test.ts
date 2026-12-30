@@ -21,6 +21,7 @@ import {
   sampleContent,
 } from "../../panels/datatable/presets/world/industries";
 import { findSampleWorlds } from "../../panels/datatable/presets/world/mark";
+import { SAMPLE_MODELS } from "../../panels/datatable/presets/world/models";
 import type {
   SampleModel,
   SampleWorldInput,
@@ -297,21 +298,36 @@ describe("ADR-355 G1 — names become ids", () => {
   });
 
   it("every name an industry gives stands on a table, a field or a choice there is", () => {
+    const fieldsOf = (table: string) => {
+      const all = [SAMPLE_CONCEPTS, ...SAMPLE_MODELS];
+      const own = all.find((model) => Object.hasOwn(model.tables, table));
+      return (
+        own && {
+          ...own.tables[table]!.fields,
+          ...Object.assign(
+            {},
+            ...SAMPLE_MODELS.map((model) => model.sharedFields?.[table]),
+          ),
+        }
+      );
+    };
     for (const industry of SAMPLE_READY_INDUSTRIES) {
       const { names, options } = sampleContent(industry);
       const unknown = Object.keys(names).filter((name) => {
         const [, table, key, value] =
           /^§(\w+)(?:\.(\w+))?(?:=(\w+))?$/.exec(name) ?? [];
-        const fields = SAMPLE_CONCEPTS.tables[table ?? ""]?.fields;
+        const fields = fieldsOf(table ?? "");
         if (!fields || !key) return !fields;
         const own = fields[key]?.options;
         const choices =
           own && typeof own === "object" && "content" in own
-            ? options[own.content]
+            ? options[own.content as keyof typeof options]
             : own;
         return value
           ? !Array.isArray(choices) ||
-              !choices.some((choice) => choice.value === value)
+              !choices.some(
+                (choice: { value: string }) => choice.value === value,
+              )
           : !fields[key];
       });
       expect(unknown).toEqual([]);

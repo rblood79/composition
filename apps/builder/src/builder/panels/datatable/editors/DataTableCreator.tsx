@@ -60,7 +60,15 @@ import {
   Braces,
 } from "lucide-react";
 import Papa from "papaparse";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "react-aria-components/Button";
 import { DropZone } from "react-aria-components/DropZone";
 import { FileTrigger } from "react-aria-components/FileTrigger";
@@ -116,6 +124,7 @@ import {
 import { ToggleButton } from "react-aria-components/ToggleButton";
 import { Input } from "react-aria-components/Input";
 import { TextArea } from "react-aria-components/TextArea";
+import type { SampleWorldDraft } from "./SampleWorldSection";
 import "./DataTableCreator.css";
 import { iconEditProps, iconProps } from "../../../../utils/ui/uiConstants";
 
@@ -160,6 +169,9 @@ const iconMap: Record<string, React.ComponentType<{ size?: number }>> = {
 // ============================================
 // Types
 // ============================================
+
+// ADR-355 — the sample worlds' definitions are large: read when the samples are shown.
+const SampleWorldSection = lazy(() => import("./SampleWorldSection"));
 
 export type CreatorMethod =
   "empty" | "preset" | "paste" | "file" | "schema" | "api" | "ai";
@@ -289,6 +301,13 @@ export function DataTableCreator({
   const [selectedPreset, setSelectedPreset] = useState<DataTablePreset | null>(
     null,
   );
+  // ADR-355 — a world's models instead of one preset; another `worldCleared` lets them go.
+  const [worldDraft, setWorldDraft] = useState<SampleWorldDraft | null>(null);
+  const [worldCleared, setWorldCleared] = useState(0);
+  const handleWorldDraft = useCallback((draft: SampleWorldDraft | null) => {
+    setWorldDraft(draft);
+    if (draft) setSelectedPreset(null);
+  }, []);
   const [sampleCount, setSampleCount] = useState(10);
   // 생성 조건 (randomuser `?seed=` · mockaroo Blank %) — preset 에만
   const [seed, setSeed] = useState("");
@@ -326,6 +345,8 @@ export function DataTableCreator({
   const handlePresetSelect = useCallback((preset: DataTablePreset) => {
     setSelectedPreset(preset);
     setSampleCount(preset.defaultSampleCount);
+    setWorldDraft(null);
+    setWorldCleared((count) => count + 1);
   }, []);
 
   /** 붙여넣기 · 파일의 현재 입력 → 원본 행 + 원본 종류 */
@@ -447,7 +468,7 @@ export function DataTableCreator({
       case "empty":
         return true;
       case "preset":
-        return selectedPreset !== null;
+        return selectedPreset !== null || worldDraft !== null;
       case "paste":
       case "file":
         return imported !== null && imported.rows.length > 0;
@@ -476,6 +497,30 @@ export function DataTableCreator({
         );
         setPanelWorkspacePanelVisibility("ai", true);
         onClose();
+        return;
+      }
+      if (method === "preset" && worldDraft && !connect) {
+        setIsSubmitting(true);
+        // (Made from the document now, and again if it changed while the formula engine loaded.)
+        let made = worldDraft.build();
+        const change = () => ({
+          change: { ops: made.ops, origin: "user" as const },
+        });
+        await applyDataChange(change().change, {
+          rebuild: () => {
+            made = worldDraft.build();
+            return change();
+          },
+        });
+        if (!mountedRef.current) return;
+        const tables = Object.values(made.tables);
+        announceDataPanelStatus(
+          t("worldCreated", {
+            count: tables.filter((table) => table.created).length,
+          }),
+          { tone: "success" },
+        );
+        openTableEditor(made.tables[worldDraft.firstTable]!.collectionId);
         return;
       }
       // 생성 입력 — 방법별 draft 하나로 정규화 (일반 생성과 연결 모드가 같은 값을 쓴다)
@@ -615,7 +660,9 @@ export function DataTableCreator({
       console.error("DataTable 생성 실패:", error);
       if (!mountedRef.current) return;
       globalToast.error(
-        t("createFailed", { message: (error as Error).message }),
+        t("createFailed", {
+          message: worldDraft?.explain(error) ?? (error as Error).message,
+        }),
       );
     } finally {
       if (mountedRef.current) setIsSubmitting(false);
@@ -625,6 +672,7 @@ export function DataTableCreator({
     method,
     tableName,
     selectedPreset,
+    worldDraft,
     sampleCount,
     seed,
     blankPercent,
@@ -679,22 +727,27 @@ export function DataTableCreator({
           title={localize("table", "Table")}
           collapsible={false}
         >
-          <PropertyFieldset legend={localize("tableName", "Table Name")}>
-            <Input
-              className="react-aria-Input"
-              type="text"
-              value={tableName}
-              onChange={(e) => setTableName(e.target.value)}
-              placeholder={localize("newTable", "New Table")}
-              aria-label={localize("tableName", "Table Name")}
-            />
-          </PropertyFieldset>
-          <p className="creator-form-hint">
-            {localize(
-              "tableNameHint",
-              "Display name. Bindings reference the id, so you can rename it later.",
-            )}
-          </p>
+          {/* (A world names its own tables.) */}
+          {!(method === "preset" && worldDraft) && (
+            <>
+              <PropertyFieldset legend={localize("tableName", "Table Name")}>
+                <Input
+                  className="react-aria-Input"
+                  type="text"
+                  value={tableName}
+                  onChange={(e) => setTableName(e.target.value)}
+                  placeholder={localize("newTable", "New Table")}
+                  aria-label={localize("tableName", "Table Name")}
+                />
+              </PropertyFieldset>
+              <p className="creator-form-hint">
+                {localize(
+                  "tableNameHint",
+                  "Display name. Bindings reference the id, so you can rename it later.",
+                )}
+              </p>
+            </>
+          )}
           {connect && (
             <p
               className="creator-form-hint creator-connect-target"
@@ -799,57 +852,70 @@ export function DataTableCreator({
         {method === "preset" && (
           // 카테고리는 절 헤더 32 가 아니라 절 하나 안의 그룹 (legend 18 + 카운트) — 종전
           //   카테고리마다 절 32 + 카드 144 가 15 preset 에 1,000px
-          <Section
-            id="creator-presets"
-            title={localize("methodPreset", "Preset")}
-            className="creator-preset-section"
-            collapsible={false}
-          >
-            {PRESET_CATEGORIES.map((cat) => {
-              const presets = getPresetsByCategory(cat.id);
-              const categoryName = presetName(cat, locale);
-              if (presets.length === 0) return null;
-              return (
-                <div key={cat.id} className="list-subgroup">
-                  <div className="list-subgroup-header">
-                    <span className="list-subgroup-title">{categoryName}</span>
-                    <span className="list-subgroup-count">
-                      {presets.length}
-                    </span>
+          <>
+            {/* (Connecting a world's table to a component is Phase 5's.) */}
+            {!connect && (
+              <Suspense fallback={null}>
+                <SampleWorldSection
+                  cleared={worldCleared}
+                  onDraft={handleWorldDraft}
+                />
+              </Suspense>
+            )}
+            <Section
+              id="creator-presets"
+              title={localize("methodPreset", "Preset")}
+              className="creator-preset-section"
+              collapsible={false}
+            >
+              {PRESET_CATEGORIES.map((cat) => {
+                const presets = getPresetsByCategory(cat.id);
+                const categoryName = presetName(cat, locale);
+                if (presets.length === 0) return null;
+                return (
+                  <div key={cat.id} className="list-subgroup">
+                    <div className="list-subgroup-header">
+                      <span className="list-subgroup-title">
+                        {categoryName}
+                      </span>
+                      <span className="list-subgroup-count">
+                        {presets.length}
+                      </span>
+                    </div>
+                    <div
+                      className="list-group"
+                      role="group"
+                      aria-label={categoryName}
+                    >
+                      {presets.map((preset) => (
+                        <ToggleButton
+                          key={preset.id}
+                          className={`list-item preset-card ${
+                            selectedPreset?.id === preset.id ? "selected" : ""
+                          }`}
+                          isSelected={selectedPreset?.id === preset.id}
+                          onPress={() => handlePresetSelect(preset)}
+                        >
+                          <div className="list-item-icon">
+                            {renderIcon(preset.icon, 16)}
+                          </div>
+                          <div className="list-item-meta">
+                            {t("presetFields", { count: preset.schema.length })}
+                          </div>
+                          <div className="list-item-name">
+                            {presetName(preset, locale)}
+                          </div>
+                          <div className="list-item-desc">
+                            {tr(preset.descriptionKey)}
+                          </div>
+                        </ToggleButton>
+                      ))}
+                    </div>
                   </div>
-                  <div
-                    className="list-group"
-                    role="group"
-                    aria-label={categoryName}
-                  >
-                    {presets.map((preset) => (
-                      <ToggleButton
-                        key={preset.id}
-                        className={`list-item preset-card ${
-                          selectedPreset?.id === preset.id ? "selected" : ""
-                        }`}
-                        isSelected={selectedPreset?.id === preset.id}
-                        onPress={() => handlePresetSelect(preset)}
-                      >
-                        <div className="list-item-icon">
-                          {renderIcon(preset.icon, 16)}
-                        </div>
-                        <div className="list-item-meta">
-                          {t("presetFields", { count: preset.schema.length })}
-                        </div>
-                        <div className="list-item-name">
-                          {presetName(preset, locale)}
-                        </div>
-                        <div className="list-item-desc">
-                          {tr(preset.descriptionKey)}
-                        </div>
-                      </ToggleButton>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </Section>
+                );
+              })}
+            </Section>
+          </>
         )}
 
         {method === "paste" && (

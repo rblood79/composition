@@ -90,6 +90,20 @@
     text-align: start;
   }
 
+  /* A world's model has no icon, and says in full what it holds. */
+  .creator-preset-section .list-item.preset-card[data-world-model] {
+    grid-column: 1 / -1;
+    grid-template-rows: 18px auto;
+    grid-template-areas:
+      "name meta"
+      "desc desc";
+    block-size: auto;
+  }
+
+  .creator-preset-section [data-world-model] .list-item-desc {
+    white-space: normal;
+  }
+
   .creator-preset-section .list-item-icon {
     grid-area: icon;
     justify-self: start;
@@ -152,6 +166,14 @@
   /* 생성 조건 행 — 스키마 목록 (gap 0) 위에 한 줄, 아래 여백은 행이 든다 */
   .creator-generate-options {
     margin-bottom: var(--spacing-sm);
+  }
+
+  /* The date of the world there is — read, not set. */
+  .creator-world-date {
+    padding-inline: var(--spacing-sm);
+    font-size: var(--text-xs);
+    line-height: var(--control-size);
+    color: var(--fg-muted);
   }
 
   .creator-schema-field {

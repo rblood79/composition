@@ -186,6 +186,9 @@ export interface SampleConcepts extends SampleTables {
 }
 export interface SampleModel extends SampleTables {
   readonly id: string;
+  /** How the creation screen calls it. */
+  readonly name: SampleText;
+  readonly description: SampleText;
   readonly industries: readonly SampleIndustryId[];
   /** Aggregates the model puts on the shared tables. */
   readonly sharedFields?: Readonly<

@@ -3388,6 +3388,23 @@ const catalog: TranslationKeys = {
       "Display name. Bindings reference the id, so you can rename it later.",
     startMethod: "Start from",
     methodEmpty: "Empty table",
+    world: "Business world",
+    worldHint:
+      "Connected tables of one made-up organization. None of it is real data.",
+    worldTarget: "Add to",
+    worldNew: "A new world",
+    worldIndustry: "Industry",
+    worldSize: "Size",
+    worldDate: "Today in the data",
+    worldModels: "Business models",
+    worldModelAdded: "Added",
+    worldSharedTables: "Shared tables",
+    worldModelTables: "Business tables",
+    worldReusedTables: "Tables used as they are",
+    worldRefused: "Cannot join this world",
+    worldRefusedHint:
+      "Your tables are left as they are. Choose “A new world” to make a separate set.",
+    worldGone: "The sample world is no longer in this project.",
     methodPreset: "Preset",
     dropFileHint: "Drop a CSV or JSON file, or click",
     clearFile: "Remove file",
@@ -5515,6 +5532,45 @@ const formattedMessages: Record<
   string,
   (args: FormatterVariables | undefined) => string
 > = {
+  "datatable.worldNamed": (args) =>
+    `${String(args?.industry ?? "")} — ${String(args?.table ?? "")}`,
+  "datatable.worldTableCount": (args) => {
+    const count = Number(args?.count ?? 0);
+    return `${count} table${count === 1 ? "" : "s"}`;
+  },
+  "datatable.worldRows": (args) => {
+    const count = Number(args?.count ?? 0);
+    return `${count} row${count === 1 ? "" : "s"}`;
+  },
+  "datatable.worldSummary": (args) =>
+    `To be made — ${Number(args?.tables ?? 0)} tables · ${Number(args?.rows ?? 0)} rows`,
+  "datatable.worldCreated": (args) =>
+    `Made ${Number(args?.count ?? 0)} tables.`,
+  "datatable.worldMismatch.present": (args) =>
+    `“${String(args?.table ?? "")}” is already there.`,
+  "datatable.worldMismatch.table": (args) =>
+    `“${String(args?.table ?? "")}” has lost its key field.`,
+  "datatable.worldMismatch.field": (args) =>
+    `“${String(args?.table ?? "")}” no longer has “${String(args?.field ?? "")}”.`,
+  "datatable.worldMismatch.keyTaken": (args) =>
+    `“${String(args?.table ?? "")}” already has a field “${String(args?.field ?? "")}”.`,
+  "datatable.worldMismatch.declaration": (args) =>
+    `“${String(args?.field ?? "")}” of “${String(args?.table ?? "")}” is defined differently.`,
+  "datatable.worldMismatch.keyMissing": (args) =>
+    `“${String(args?.table ?? "")}” has no row ${String(args?.key ?? "")}.`,
+  "datatable.worldMismatch.key": (args) =>
+    `“${String(args?.table ?? "")}” has ${Number(args?.rows ?? 0)} rows with the key ${String(args?.key ?? "")}.`,
+  "datatable.worldMismatch.value": (args) =>
+    `“${String(args?.field ?? "")}” of “${String(args?.table ?? "")}” differs in ${Number(args?.rows ?? 0)} ${Number(args?.rows) === 1 ? "row" : "rows"}.`,
+  "datatable.worldIndustries.enterprise": () => "Enterprise",
+  "datatable.worldIndustries.manufacturing": () => "Manufacturing",
+  "datatable.worldIndustries.logistics": () => "Logistics",
+  "datatable.worldIndustries.infrastructure": () => "Infrastructure",
+  "datatable.worldIndustries.defense": () => "Defense",
+  "datatable.worldSizes.small": () => "Small",
+  "datatable.worldSizes.medium": () => "Standard",
+  "datatable.worldSizes.large": () => "Large",
+  "datatable.worldSizes.structure": () => "Structure only",
   "datatable.presetFields": (args) => {
     const count = Number(args?.count ?? 0);
     return `${count} ${count === 1 ? "field" : "fields"}`;

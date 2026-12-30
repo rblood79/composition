@@ -49,6 +49,13 @@ export interface SampleAssetType {
   /** The unit that is taken off and put on another asset, and the part in it that wears out. */
   readonly majorKey: string;
   readonly wearKey: string;
+  /** What a reading of the major unit says when it is new and when its life is used up. */
+  readonly readings: Readonly<
+    Record<
+      "temperature" | "vibration" | "pressure",
+      readonly [fresh: number, worn: number]
+    >
+  >;
 }
 
 export interface SampleOrgGroup {
