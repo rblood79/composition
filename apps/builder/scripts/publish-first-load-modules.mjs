@@ -125,6 +125,15 @@ const artifact = {
   ...sources,
   hosts: [...hosts].sort(),
   outsideResources: [...outsideResources].sort(),
+  // (ADR-356 — the runtime's own fonts and their licenses)
+  fonts: output
+    .filter((item) => /\.(woff2?|ttf|otf)$/.test(item.fileName))
+    .map((item) => item.fileName.replace(/-[\w-]{8}\.(\w+)$/, ".$1"))
+    .sort(),
+  licenses: output
+    .filter((item) => item.fileName.startsWith("publish/licenses/"))
+    .map((item) => item.fileName.split("/").pop())
+    .sort(),
   cssFiles: output
     .filter((item) => item.type === "asset" && item.fileName.endsWith(".css"))
     .map((item) => item.fileName.replace(/-[\w-]{8}\.css$/, ".css"))

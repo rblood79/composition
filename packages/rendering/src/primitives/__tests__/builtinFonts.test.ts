@@ -17,7 +17,7 @@ const publicFile = (path: string) =>
   );
 
 it("declares each family once, from a file under the app's base", () => {
-  const css = builtinFontFaceCss("/composition/");
+  const css = builtinFontFaceCss((file) => `/composition/${file}`);
   const families = [...css.matchAll(/font-family: "([^"]+)"/g)].map(
     (match) => match[1],
   );

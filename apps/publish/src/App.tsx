@@ -3,7 +3,10 @@ import { catalogFontCss } from "../../../packages/shared/src/catalog/runtime/fon
 // (값은 모듈 경로로 import 한다 — `@composition/shared` barrel 은 재수출하는 모든 모듈을 실행 대상으로 만들어,
 //   모듈 로드 때 실행되는 코드가 있는 것 (데이터 편집 schema 와 zod …) 을 방문자 첫 로드에 붙든다.)
 import { setAssetUrlResolver } from "../../../packages/shared/src/utils/assetRef";
-import { buildRegistryFontFaceCss } from "../../../packages/shared/src/utils/fontRegistry";
+import {
+  buildRegistryFontFaceCss,
+  sortFontFacesForBundle,
+} from "../../../packages/shared/src/utils/fontRegistry";
 import {
   useCallback,
   useEffect,
@@ -57,6 +60,7 @@ import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
 import "./styles/index.css";
 import { injectPublishBaseStyles } from "./publishBaseStyles";
+import { publishFontUrl } from "./fontFiles";
 
 // (Before anything renders: after the components bundle sheet, before the theme variables and fonts the
 //  app adds — the order the reset had inside one sheet.)
@@ -64,12 +68,11 @@ injectPublishBaseStyles();
 
 const FONT_CSS_ID = "composition-publish-fonts";
 
-/** The product's fonts are files beside the app — `fonts/` under the base, the Builder's public folder. */
 function injectFontCss() {
   if (document.getElementById(FONT_CSS_ID)) return;
   const style = document.createElement("style");
   style.id = FONT_CSS_ID;
-  style.textContent = catalogFontCss(import.meta.env.BASE_URL);
+  style.textContent = catalogFontCss(publishFontUrl);
   document.head.appendChild(style);
 }
 
@@ -277,13 +280,20 @@ export function App() {
           project.dispose();
           return;
         }
+        // (Only the fonts whose bytes the file carries: a face at another address is not declared, so a
+        //  published page asks no other host for a font — ADR-356 결정 4.)
+        const { resolver } = project;
+        const assetUrl = (ref: string) => resolver.resolveSync(ref as AssetRef);
         const fontCss = project.extras.fontRegistry
           ? buildRegistryFontFaceCss(
-              project.extras.fontRegistry as FontRegistryV2,
-              (url) =>
-                url.startsWith("asset:")
-                  ? project!.resolver.resolveSync(url as AssetRef)
-                  : url,
+              {
+                version: 2,
+                faces: sortFontFacesForBundle(
+                  project.extras.fontRegistry as FontRegistryV2,
+                  (ref) => assetUrl(ref) !== null,
+                ).bundled,
+              },
+              (url) => (url.startsWith("asset:") ? assetUrl(url) : url),
             )
           : "";
         const previous = lifecycle.current.accepted;

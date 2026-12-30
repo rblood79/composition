@@ -1969,6 +1969,8 @@ export interface TranslationKeys {
     folderDisconnect: string;
     folderCleared: string;
     projectFileUnavailable: string;
+    publishFontsOutside: string;
+    publishFontsRemoved: string;
     deleteProject: string;
     resetPanelLayout: string;
     settings: string;

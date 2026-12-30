@@ -182,13 +182,13 @@
 - **코드 서체는 Monoplex KR 이다** (사용자 결정 2026-12-30 — 본문 Status. 처음 안은 `source-code-pro` 라는 이름을 두고 출처만 바꾸는 것이었다). rule 의 `font-family` 값이 `"Monoplex KR", monospace` 로 바뀐다 — D3 의 값이 바뀌고, 한 벌 셋 (Spectrum 2 · shadcn · X) 이 같은 값을 받는다. 정의는 `packages/rendering/src/primitives/codeFont.ts` 한 곳이다.
   - **한글도 고정폭이다**: 한글 11,172 자가 영문의 두 배 폭이다 (528 : 1056 / 1000). Pretendard 와 견주면 한글이 폭 4% · 높이 5.5% 크고 영문은 x 높이가 6% 작다 (서체 파일의 glyf 실측) — 영문을 좁혀 한글 칸을 맞춘 서체라 그렇다. 견준 Yeomil Mono 는 크기가 Pretendard 와 같지만 한글 사이 여백이 네 배이고 ⌘ · ₩ 가 없어 고르지 않았다.
   - **Regular 하나만 싣는다** (사용자 결정 — 기본 rule 은 Bold 를 쓰지 않는다: Code 400 · Kbd 500 · OtpInput 지정 없음). 굵은 face 없이 굵게를 청하면 브라우저와 SkParagraph 가 서로 다르게 합성한다 (16 px 의 잉크 +17% / +59%). 그래서 `@font-face` 는 모든 굵기에 답하고 (`font-weight: 100 900` — 브라우저가 합성하지 않는다) Canvas 는 그 서체가 그리는 글자만 face 의 굵기로 청한다 (`codeFontParts` — `nodeRendererText.ts` 가 문단에 글자를 넣는 자리 둘). 그 서체에 없는 글자 (그리스 문자 · 가나 · 일부 기호) 는 기본 서체가 그리므로 두 쪽 모두 청한 굵기 그대로다. 굵기 목록에는 400 만 나온다. 굵은 face 가 필요해지면 파일과 face 한 줄을 더한다.
-  - **Publish** 는 자기 base 아래의 `fonts/` 에서 읽는다 (`codeFontFaceCss(import.meta.env.BASE_URL)` — Builder 의 public 폴더와 같은 `dist`). Phase 2 가 출력 폴더와 상대 경로를 바꿀 때 이 주소도 같이 옮긴다.
+  - **Publish** 는 자기 빌드가 낸 파일을 읽는다 (2026-12-31 — `apps/publish/src/fontFiles.ts`). 처음에는 Builder 의 `dist/fonts` 를 base 로 읽었다.
   - **Canvas 는 필요할 때 받는다**: 부팅 서체가 아니다. 문서가 그 서체를 쓰면 `loadSpectrumFontsToSkia` 가 ttf 하나를 받는다 (굵기 · 기울임과 무관하게 한 face). OTP input 의 숫자는 record 가 아니라 rule 의 도형이 서체를 가지므로 값이 있는 OTP input 이 따로 그 서체를 청한다 (`catalogFontUse.ts` — 전에는 Code · Kbd 가 같이 있어야 받았다).
   - **검증** (2026-12-30): parity `codeFont.browser.test.ts` (Canvas 폭 = DOM 폭 · 굵게를 청해도 두 쪽 모두 Regular · 그 서체에 없는 글자는 두 쪽 모두 굵게) · live `apps/builder/scripts/code-font-offline-live.mjs` — localhost 밖의 요청을 모두 끊고 Code · Kbd · OTP input · Monospace 글자를 놓아, Canvas 가 ttf 를 Preview 와 Publish 가 woff2 를 저장소에서 받고 Canvas 상자와 Preview 상자가 같은 것을 봤다. 끊긴 요청은 `fonts.googleapis.com` 하나다 (F1 — 남은 일).
   - **남긴 것**: `line-height: normal` 인 14 px 글자의 줄 높이가 DOM 16.5 / Canvas 16.0 이다 (CanvasKit 을 따로 돌린 실측 — Pretendard 는 17 / 17). 원인은 찾지 않았다. rule 이 줄 높이를 주는 Code · Kbd · OtpInput 과 본문 줄 높이를 물려받는 Text 는 닿지 않는다.
 - **한 원본**: 서체마다 원본은 woff2 하나다. DOM 은 그 woff2 를, Canvas 는 그것의 압축만 푼 ttf 를 읽는다 (F16 — `scripts/prepare-skia-fonts.py`). Monoplex KR 도 같은 스크립트에 더했다 — 그 woff2 는 배포본 TTF (1.3.0) 를 압축만 한 것이고 ttf 는 그것을 푼 것이다 (글리프 13,426 개의 윤곽 · 폭 · cmap · 이름 · 힌팅이 배포본과 같고 `head` 의 checksum 만 다르다). 게이트는 둘이다 — ttf 가 woff2 를 푼 것과 같은지 (글리프와 폭 테이블 대조), 한 family 에 `@font-face` 선언이 겹치지 않는지.
 - **Pretendard 의 형태** (리뷰 h5): 세 소비자의 원본을 가변 woff2 로 정한다. Canvas 가 이미 가변을 읽고, 정적 아홉 굵기로는 그 사이의 굵기를 Canvas 와 같게 그릴 수 없기 때문이다. Publish 와 Preview 의 정적 CSS import (`pretendard/dist/web/static/pretendard.css`) 를 지우고 둘이 같은 `@font-face` 모듈을 쓴다 (F15 의 겹친 선언이 없어진다). npm `pretendard` 는 쓰는 곳이 남지 않으면 뺀다. 받는 양은 이 조건 안에서만 견준다 — 가변은 한 번에 2.06 MB 이고, Phase 0 이 첫 화면 시간을 재서 (HC10) 넘으면 사용자에게 묻는다. 그때도 형태는 셋이 함께 바꾼다 (정적으로 가면 Canvas 도 굵기별 파일을 읽는다).
-- **싣는 서체는 주소로 가린다** (리뷰 h6): 묶음의 서체 목록은 face 의 `source.url` 을 직접 보고 만든다. `asset:` 참조이고 그 바이트가 묶음의 manifest 에 있으면 싣는다. `asset:` 인데 바이트가 없으면 「막음」 (없는 자산) 이다. 그 밖의 주소 (`http` · `https` · `//` · `data:` · `blob:`) 는 `source.type` 이 무엇이든 목록에서 빼고 알린다. 런타임도 「묶음」 표시가 있으면 `asset:` 이 아닌 face 를 등록하지 않는다 — 내보내기가 놓쳐도 요청이 나가지 않는다.
+- **싣는 서체는 주소로 가린다** (리뷰 h6): 묶음의 서체 목록은 face 의 `source.url` 을 직접 보고 만든다. `asset:` 참조이고 그 바이트가 묶음의 manifest 에 있으면 싣는다. `asset:` 인데 바이트가 없으면 「막음」 (없는 자산) 이다. 그 밖의 주소 (`http` · `https` · `//` · `blob:` — `data:` 는 2026-12-31 에 싣는 쪽으로 바꿨다, 아래) 는 `source.type` 이 무엇이든 목록에서 빼고 알린다. 런타임도 「묶음」 표시가 있으면 `asset:` 이 아닌 face 를 등록하지 않는다 — 내보내기가 놓쳐도 요청이 나가지 않는다.
 - **Adobe Clean Spectrum** (사용자 결정 2): 선택 목록의 「Adobe Clean Spectrum」 을 지우고, `SPECTRUM_SANS_FONT_CSS` 에서 그 face 를 뺀다. 그 서체를 고른 옛 문서는 기본 서체로 그려진다 — 점검이 알린다.
 - **일본어 · 중국어** (사용자 결정 2 · 3): 언어별 서체를 없애고 대신할 서체를 싣지 않는다. 지우는 것은 언어별 조회와 CSS (`spectrumLocaleFont` · `SPECTRUM_LOCALE_FONT_CSS`), Adobe 서버의 script 를 부르는 경로 (`loadSpectrumLocaleFont` · `observeSpectrumLocaleFonts` 와 `documentHead.ts` 의 호출), 기본 서체를 언어별로 바꾸는 자리 (`catalogLocaleFontFamily` 와 `compositionRoot.ts` 의 호출), Canvas 가 kit 의 버퍼를 읽는 경로 (`loadSpectrumLocaleFontsToSkia` 와 `CatalogBuilderCore.tsx` 의 호출) 다. 그 언어의 문서도 기본 서체로 그린다 — 가나는 Pretendard 가 그리고, 한자는 보는 기기의 서체가 그린다 (F14). Canvas 도 브라우저가 그 글자에 쓰는 글꼴을 읽어 그린다. 기기가 다르면 글자 모양이 다를 수 있고, 첫 출시의 언어 밖이라 받아들인다 (R15). `lang` 속성과 언어 설정은 그대로 둔다 — 없어지는 것은 서체뿐이다. 그 언어를 쓰게 되면 사용자 결정 3 을 다시 열고, 그때 서체와 라이선스를 정한다.
 - **Adobe 서버에서 서체를 받던 시험**: parity 의 `spectrumFont.browser.test.ts` 는 저장소의 파일을 읽도록 고친다. 언어별 서체만 보는 시험 둘 (`spectrumLocaleFont.browser.test.ts` · `adr344LocaleLookup.test.ts`) 은 지우는 경로의 시험이라 함께 없어진다 — 파일 삭제는 그때 사용자에게 따로 확인한다. 언어별 서체를 기대하는 시험 넷 (`defaultFontFallback.test.ts` · `ruleTextDocumentFont.test.ts` · `phase4eTheme.test.tsx` · `s2FrameLocaleTextFont.test.tsx`) 은 기대값을 「언어가 달라도 기본 서체」 로 고치고, 그것만 보는 시험이면 지운다 — Phase 1 이 시험마다 정한다. 규칙 문서 `.claude/rules/text-font.md` §1 의 상속 줄 (기본 서체를 가장 가까운 언어로 푼다) 도 같이 고친다. 시험이 외부 서버에 기대지 않게 된다.
@@ -200,14 +200,25 @@
 - **한 시트**: `catalogFontCss` (`packages/shared/src/catalog/runtime/fontDefaults.ts`) 가 Pretendard · Inter · Monoplex KR 의 `@font-face` 를 낸다. Builder · Preview · Publish 가 이 시트 하나를 넣는다. 정적 CSS import 셋 (Builder 의 `main.tsx` 포함) 과 npm `pretendard` 를 지웠다. 서체 정의는 `packages/rendering/src/primitives/builtinFonts.ts` 다. Builder 가 서체를 `FontFace` 로 한 번 더 등록하던 것도 없앴다 — 시트가 선언한 face 를 받기만 한다.
 - **지운 것**: Google Fonts 주입, Adobe Clean Spectrum (sans · serif) 의 face 와 선택 항목, 일본어 · 중국어의 언어별 서체 경로 전부, `JSONPLACEHOLDER` · `DUMMYJSON` 분기. 그 분기는 게시 런타임에 닿았다 — Chart · CheckboxGroup 이 쓰는 `useCollectionData` 안에 있고 빌드의 host 목록에도 있었다. 다만 그 값을 쓰는 화면은 제품에 없다.
 - **Canvas 의 서체 요청**: 받을 것이 코드 서체 하나뿐이라 서체 이름만 본다 (`catalogFontUse.ts` · `loadCodeFontToSkia`). 굵기 · 기울임 · 언어별 글자를 모으던 코드는 지웠다.
-- **서체를 가리는 함수** (R20): `sortFontFacesForBundle` (`fontRegistry.ts`) 이 주소로 셋을 가른다 — 싣는다 · 바이트가 없다 · 묶음 밖이다. 부르는 곳은 아직 없다 — Phase 2 의 「묶음」 표시와 Phase 4 의 점검이 쓴다.
+- **서체를 가리는 함수** (R20): `sortFontFacesForBundle` (`fontRegistry.ts`) 이 주소로 셋을 가른다 — 싣는다 · 바이트가 없다 · 묶음 밖이다. 게시 런타임과 게시 버튼이 읽는다 (2026-12-31 — 아래).
 - **외부 주소 검사**: 빌드 시험이 HTML 의 `src` · `href` 와 CSS 의 `url()` · `@import` 를 보고 0 을 요구한다. host 기준선은 열둘에서 여덟이 됐다 (요청을 내던 넷이 빠졌다).
 - **요청 목록** (빌드한 Publish · 같은 문서 · 일본어 frame 과 Adobe Clean Spectrum 을 고른 글자 포함): 전에는 `fonts.googleapis.com` 1 · `use.typekit.net` 2, 뒤에는 0 이다 (Chromium · WebKit).
 - **줄 수**: 글자 폭의 바로 아래와 위로 상자 폭을 준 열 자리 (한국어 · 영어, 굵기 400 · 550 · 600 · 700, Pretendard · Inter) 에서 Canvas · Preview · Publish 의 줄 수가 모두 같다. 전의 Publish 는 같은 문서에서 두 자리가 달랐다 — 굵기 550 (정적 서체에 없는 굵기) 과, 인터넷이 없어 받지 못한 Inter. 두 브라우저 모두 가변 face 하나를 쓴다.
 - **첫 화면** (빌드한 Publish, gzip, 번갈아 5 회 중앙값): 글자가 보이는 시각은 빠른 연결 0.19 초 · Fast 4G 1.97 초이고 전과 같다. 서체가 도착해 글자가 바뀌는 시각은 굵기 셋을 쓰는 문서가 Fast 4G 에서 3.9 → 4.0 초, 보통 굵기만 쓰는 문서가 2.4 → 4.0 초다 (받는 서체 0.77 → 2.41 MB, Inter 포함). 빠른 연결에서는 0.12 → 0.15 초다. 첫 화면 3 초 (HC10) 안이라 형태를 바꾸지 않았다. G5 의 정식 측정 조건은 Phase 0 이 정한다.
 - **독립 확인** (구현자와 다른 에이전트, Builder): 여섯 기준 중 다섯이 통과했다. 열지 못한 Design 패널의 글꼴 목록과, 언어를 바꾼 뒤의 Preview 는 아래 하니스가 채웠다. 코드 판독이 찾은 것 하나 (외부 자원 검사가 압축된 CSS 의 `@import` 를 놓침) 는 고쳤고, 외부 주소를 넣은 빌드에서 실패하는 것을 봤다.
-- **남긴 것**: `apps/publish` 를 따로 띄운 dev 서버 (3001) 에는 서체 파일이 없어 기기의 서체로 그린다 (배포 경로가 아니다). 성능 기준선 게이트는 돌리지 않았다.
+- **남긴 것**: 성능 기준선 게이트는 돌리지 않았다.
 - **하니스**: `apps/builder/scripts/builtin-fonts-live.mjs` — dev 서버의 Builder 를 보거나 (`--out`), 빌드한 Publish 를 두 브라우저로 열어 견준다 (`--dist`).
+
+### 남은 글꼴 일 가운데 묶음 없이 할 수 있는 것 (2026-12-31)
+
+사용자 요청 「글꼴과 관련된 작업 남은일 진행해」. 묶음 (Phase 2 의 폴더 · Phase 4 의 내보내기) 이 있어야 하는 것은 남겼다.
+
+- **서체 파일을 Publish 가 스스로 싣는다** (결정 2 의 서체 몫): `apps/publish/src/fontFiles.ts` 가 woff2 셋을 import 한다. 빌드가 자기 `assets/` 에 해시 이름으로 내고 주소는 빌드의 base 를 따른다. Phase 2 가 base 를 상대 경로로 바꾸면 서체 주소는 고칠 것이 없다. `dist/fonts` 는 Builder · Preview 만 읽는다. 배포물은 2.9 MB 늘었다. 따로 띄운 `apps/publish` (3001) 에도 서체가 나온다.
+- **라이선스 원문**: 같은 빌드가 `publish/licenses/` 에 셋을 낸다. 묶음의 `licenses/` 는 이 파일을 그대로 옮긴다. 오픈소스 고지는 Phase 4 의 일이다.
+- **게시할 서체를 가린다** (결정 4 — `publishedFontRegistry`): 게시 버튼은 문서와 디자인 시스템에 이름이 적힌 face 만 보낸다. 게시 런타임은 바이트가 있는 face 만 선언한다. 「묶음」 표시를 기다리지 않는다 — 외부 주소의 서체는 어디서 연 게시 화면이든 요청하지 않는다. Builder 와 그 Preview 는 그대로 그 주소를 읽는다.
+- **`data:` 주소의 서체는 싣는다** — 설계와 다르게 했다. 자산 저장소가 없을 때 올린 서체가 이 꼴이고, 바이트가 주소 안에 있어 요청이 나가지 않는다. 빼면 작성자가 올린 서체가 사라진다.
+- **알림**: 게시할 때 외부 주소의 서체 이름과, 없어진 서체를 쓰는 자리의 수를 알린다. 게시는 막지 않는다. §7 의 점검 화면이 생기면 같은 함수를 읽는다.
+- **남은 것** (Phase 4): 올린 서체를 blob 이 아니라 묶음 안 파일의 주소로 가리키는 일 (결정 5 — 이미지와 같은 길이다), 점검 화면에서 그 요소로 가는 일, 올린 서체의 라이선스 책임 안내다.
 
 ### 라이선스 표 (Phase 0 이 채운다 — G0)
 
@@ -328,7 +339,7 @@ interface ApiServerEntry {
 | 없어진 서체 (Adobe Clean Spectrum) 를 고른 요소                | 알림 | 요소. 기본 서체로 그려진다                                           |
 | 작성자가 적은 외부 주소 (이미지 · 차트 파일 · favicon)         | 알림 | 주소와 쓰는 요소. 막지 않는다 (사용자 결정 4)                        |
 | 올린 서체                                                      | 알림 | face 수. 라이선스의 책임                                             |
-| `asset:` 이 아닌 주소의 서체 (`source.type` 무관)              | 알림 | face 와 주소. 묶음에 실리지 않는다                                   |
+| 외부 주소의 서체 (`source.type` 무관 · `data:` 제외)           | 알림 | face 와 주소. 묶음에 실리지 않는다                                   |
 | 대상이 없는 규칙                                               | 알림 | 지금 게시 버튼의 경고 그대로 (`catalogUnsetTargetRuleCount`)         |
 | 옛 표본 주소를 쓰는 바인딩                                     | 알림 | F11 이 게시 런타임에서 닿는 경우에만                                 |
 

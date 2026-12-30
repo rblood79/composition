@@ -12,6 +12,7 @@
  * 은 Builder · Preview 의 공유를 위한 것이라 여기서는 쓰지 않는다 — Publish 의 묶음은 아래 셋이다
  * (부팅 모듈 · 모든 문서가 받는 core · DOM family 의 절반 이상이 같이 쓰는 RAC 모듈 — ADR-353 Phase 2).
  */
+import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -72,6 +73,27 @@ function publishBootScript(base: string): Plugin {
           },
         ];
       },
+    },
+  };
+}
+
+/**
+ * ADR-356 HC8 — the license of every font the runtime ships goes with it: `licenses/` beside the entry
+ * HTML (the fonts themselves are imported — `apps/publish/src/fontFiles.ts`).
+ */
+function publishFontLicenses(): Plugin {
+  const folder = resolve(import.meta.dirname, "public/fonts");
+  return {
+    name: "composition:publish-font-licenses",
+    apply: "build",
+    generateBundle() {
+      for (const name of readdirSync(folder))
+        if (name.endsWith("-LICENSE.txt"))
+          this.emitFile({
+            type: "asset",
+            fileName: `publish/licenses/${name}`,
+            source: readFileSync(resolve(folder, name)),
+          });
     },
   };
 }
@@ -213,9 +235,10 @@ export default defineConfig(({ command }) => ({
     // (`PUBLISH_FEATURES=off`: the manifest's generator reads the graph before they are split.)
     ...(featureManifest ? [publishFeatureSeams(featureManifest)] : []),
     entryImportedFirst(),
+    publishFontLicenses(),
   ],
   base: deployBase(command),
-  // (`public/` 은 Builder 빌드가 이미 dist 에 복사했다.)
+  // (`public/` 은 Builder 빌드가 이미 dist 에 복사했다. 서체는 거기서 읽지 않고 import 해 이 빌드가 낸다.)
   publicDir: false,
   build: {
     target: "baseline-widely-available",

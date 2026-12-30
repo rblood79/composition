@@ -30,7 +30,7 @@ paths:
 - Canvas는 OS 글꼴을 읽지 못한다. 글리프가 없는 글자는 `fontFamilies` 목록의 다음 등록 서체로만 대체되므로, 문서 기본 서체 (Pretendard) 를 `catalogFontFamilies` 와 `catalogCssFontFamily` 양쪽 목록 끝에 둔다. **Why (2026-11-07):** 영문 전용 서체의 한글이 DOM은 시스템 글꼴, Canvas는 ☒ 로 갈렸다. `enableFontFallback` 은 등록 서체를 자동 탐색하지 않는다 (CanvasKit 실측).
 - CSS normal 서체 폭을 Canvas의 variable font 축에도 명시한다.
 - 가장 가까운 locale 을 측정·페인트에 함께 전달한다. **Why (2026-11-06):** 같은 한국어 font bytes라도 DOM `lang=ko-KR`의 OpenType `locl`이 Canvas에서 빠지면 공백 advance가 달라졌다. 서체는 언어마다 다르지 않다 (ADR-356).
-- 기본 제공 서체는 저장소의 파일이다 — `@font-face` 는 `catalogFontCss` 한 시트 (Builder · Preview · Publish), Canvas 는 같은 서체의 ttf (`canvasAssetUrls.ts` · `codeFont.ts`). 한 family 의 선언은 하나로 두고, 다른 서버의 서체 (Google Fonts · Adobe Fonts) 를 더하지 않는다. **Why (2026-12-30, ADR-356):** 1차 고객 대부분이 폐쇄망이고, Publish 만 굵기별 정적 Pretendard 를 읽어 굵기 550 의 줄 수가 Canvas 와 갈렸다. 게이트 `builtinFont.browser` · `publishCodeFont.static` · `publishFirstLoad.build` (외부 자원 0).
+- 기본 제공 서체는 저장소의 파일이다 — `@font-face` 는 `catalogFontCss` 한 시트 (Builder · Preview · Publish), Canvas 는 같은 서체의 ttf (`canvasAssetUrls.ts` · `codeFont.ts`), Publish 는 자기 빌드가 낸 파일 (`apps/publish/src/fontFiles.ts`). 한 family 의 선언은 하나로 두고, 다른 서버의 서체 (Google Fonts · Adobe Fonts) 를 더하지 않는다. **Why (2026-12-30, ADR-356):** 1차 고객 대부분이 폐쇄망이고, Publish 만 굵기별 정적 Pretendard 를 읽어 굵기 550 의 줄 수가 Canvas 와 갈렸다. 게이트 `builtinFont.browser` · `publishCodeFont.static` · `publishFirstLoad.build` (외부 자원 0).
 
 - RAC SelectValue가 목록 Text를 재사용하면 선택값 context에서 typography를 상속하고 목록 context의 inline 크기를 그대로 가져오지 않는다.
 

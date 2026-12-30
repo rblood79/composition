@@ -2809,6 +2809,10 @@ const catalog: TranslationKeys = {
     storageQuotaExceeded:
       "저장 공간이 부족해 변경을 저장하지 못했습니다. 파일로 내보내 보관하세요.",
     projectFileUnavailable: "프로젝트가 아직 준비되지 않았습니다.",
+    publishFontsOutside:
+      "외부 주소의 글꼴은 게시 화면에 싣지 않아 기본 글꼴로 나옵니다: {names}. 글꼴 파일을 올리면 실립니다.",
+    publishFontsRemoved:
+      "더 이상 제공하지 않는 글꼴을 쓰는 곳이 {count}곳 있습니다. 기본 글꼴로 나옵니다.",
     deleteProject: "프로젝트 삭제",
     resetPanelLayout: "패널 레이아웃 초기화",
     settings: "설정",
@@ -5532,6 +5536,10 @@ const formattedMessages: Record<
     `프로젝트를 불러오지 못했습니다: ${String(args?.message ?? "")}`,
   "header.exportProjectFailed": (args) =>
     `프로젝트를 저장하지 못했습니다: ${String(args?.message ?? "")}`,
+  "header.publishFontsOutside": (args) =>
+    `외부 주소의 글꼴은 게시 화면에 싣지 않아 기본 글꼴로 나옵니다: ${String(args?.names ?? "")}. 글꼴 파일을 올리면 실립니다.`,
+  "header.publishFontsRemoved": (args) =>
+    `더 이상 제공하지 않는 글꼴을 쓰는 곳이 ${String(args?.count ?? 0)}곳 있습니다. 기본 글꼴로 나옵니다.`,
   "auth.errorLocked": (args) =>
     `시도 횟수를 초과했습니다. ${String(args?.seconds ?? 0)}초 후 다시 시도하세요`,
   "chart.rowCapHint": (args) =>

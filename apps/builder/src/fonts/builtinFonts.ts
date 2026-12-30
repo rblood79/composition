@@ -10,7 +10,7 @@ export function resolveFontUrl(path: string): string {
 
 export function injectBuiltinFontStyle(targetDoc: Document = document): void {
   const existing = targetDoc.getElementById(BUILTIN_FONT_STYLE_ID);
-  const css = catalogFontCss(resolveFontUrl(""));
+  const css = catalogFontCss(resolveFontUrl);
 
   if (existing) {
     existing.textContent = css;

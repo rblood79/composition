@@ -54,6 +54,9 @@ let artifact: {
   hosts: string[];
   /** 진입 HTML 과 CSS 파일이 가리키는 산출물 밖의 자원 (ADR-356 G1). */
   outsideResources: string[];
+  /** 런타임이 스스로 싣는 서체와 그 라이선스 원문 (ADR-356 결정 2 · HC8). */
+  fonts: string[];
+  licenses: string[];
   cssFiles: string[];
   cssPreloadChunks: string[];
   /** preload 목록 (`__vite__mapDeps`) 에 든 CSS 파일. */
@@ -193,6 +196,19 @@ describe("Publish 산출물 — ADR-353 G6", () => {
       worker: artifact.worker,
       variableImport: artifact.variableImport,
     }).toEqual({ eval: 0, newFunction: 0, worker: 0, variableImport: 0 });
+  });
+
+  it("서체와 라이선스 원문은 Publish 빌드가 스스로 낸다 (ADR-356 결정 2 · HC8)", () => {
+    expect(artifact.fonts).toEqual([
+      "assets/InterVariable.woff2",
+      "assets/MonoplexKR-Regular.woff2",
+      "assets/PretendardVariable.woff2",
+    ]);
+    expect(artifact.licenses).toEqual([
+      "Inter-LICENSE.txt",
+      "MonoplexKR-LICENSE.txt",
+      "Pretendard-LICENSE.txt",
+    ]);
   });
 
   it("HTML · CSS 가 가리키는 외부 자원이 없다 (ADR-356 G1)", () => {

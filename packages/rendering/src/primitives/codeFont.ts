@@ -1,4 +1,4 @@
-import { DEFAULT_SANS_FAMILY } from "./builtinFonts";
+import { DEFAULT_SANS_FAMILY, type FontFileUrl } from "./builtinFonts";
 
 /**
  * The monospace font the product ships — Monoplex KR (OFL 1.1), one Regular file in the repository
@@ -69,11 +69,11 @@ export function usesCodeFont(familyList: string): boolean {
     .some((part) => familyName(part) === CODE_FONT_FAMILY);
 }
 
-/** The code font's `@font-face` — `baseUrl` is the app's base (it ends in `/`). */
-export function codeFontFaceCss(baseUrl: string): string {
+/** The code font's `@font-face`. */
+export function codeFontFaceCss(urlOf: FontFileUrl): string {
   return `@font-face {
   font-family: ${CODE_FONT_CSS_NAME};
-  src: url("${baseUrl}${CODE_FONT_FACE.browserFile}") format("woff2");
+  src: url("${urlOf(CODE_FONT_FACE.browserFile)}") format("woff2");
   font-style: ${CODE_FONT_FACE.style};
   font-weight: ${CODE_FONT_FACE.weight};
   font-display: swap;

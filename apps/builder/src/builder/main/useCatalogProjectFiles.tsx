@@ -10,7 +10,11 @@ import type { EntryId } from "../../../../../packages/shared/src/catalog/documen
 import { useI18n } from "../../i18n";
 import { CatalogStorage, CatalogStorageError } from "../catalogRuntime/storage";
 import type { CatalogWorkspace } from "../catalogRuntime/workspace";
-import { mergeFontRegistry } from "@composition/shared";
+import {
+  type FontRegistryV2,
+  mergeFontRegistry,
+  publishedFontRegistry,
+} from "@composition/shared";
 import { loadFontRegistry, saveRegistryAndNotify } from "../fonts/customFonts";
 import { useDataStore } from "../stores/data";
 import { useToastStore } from "../stores/toast";
@@ -151,7 +155,26 @@ export function useCatalogProjectFiles(options: {
       const designSystem = open
         ? await publishedDesignSystemFor(open.runtime.graph)
         : undefined;
-      const shipped = designSystem ? { ...content, designSystem } : content;
+      const drawn = designSystem ? { ...content, designSystem } : content;
+      // ADR-356 결정 4 — only the fonts this site uses go with it; one whose file is at another address
+      //   does not (a published page asks no other host for a font), and the author is told.
+      const fonts = publishedFontRegistry(
+        content.fontRegistry as FontRegistryV2,
+        { document: content.document, designSystem },
+      );
+      if (fonts.outside.length > 0)
+        toast(
+          "warning",
+          t("header.publishFontsOutside", { names: fonts.outside.join(", ") }),
+          TOAST_REASON_MS,
+        );
+      if (fonts.removed > 0)
+        toast(
+          "warning",
+          t("header.publishFontsRemoved", { count: fonts.removed }),
+          TOAST_REASON_MS,
+        );
+      const shipped = { ...drawn, fontRegistry: fonts.registry };
       // The Publish app carries no full icon set (gzip 98 kB): the path data of the icons this
       //   site names ships with it — any string of the content that is an icon's name. A name
       //   that only shows up while the site runs (an API's value) is fetched there, then drawn.

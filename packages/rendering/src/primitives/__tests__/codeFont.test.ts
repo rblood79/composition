@@ -62,7 +62,7 @@ describe("code font", () => {
   });
 
   it("the DOM face reads that file under the app's base — no other host", () => {
-    const css = codeFontFaceCss("/composition/");
+    const css = codeFontFaceCss((file) => `/composition/${file}`);
     expect(css).toContain('font-family: "Monoplex KR"');
     expect(css).toContain(
       'url("/composition/fonts/MonoplexKR-Regular.woff2") format("woff2")',
@@ -75,7 +75,9 @@ describe("code font", () => {
     //  Canvas's own synthesis is +59%: the two would differ.)
     expect(CODE_FONT_FACE.weight).toBe("100 900");
     expect(CODE_FONT_FACE.keyWeight).toBe("400");
-    expect(codeFontFaceCss("/")).toContain("font-weight: 100 900;");
+    expect(codeFontFaceCss((file) => `/${file}`)).toContain(
+      "font-weight: 100 900;",
+    );
   });
 
   it("the Canvas asks the code font's glyphs for its own weight — SkParagraph emboldens a lighter face", () => {

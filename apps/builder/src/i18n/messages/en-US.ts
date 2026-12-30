@@ -2819,6 +2819,10 @@ const catalog: TranslationKeys = {
     storageQuotaExceeded:
       "Out of storage space — changes were not saved. Export the project to a file.",
     projectFileUnavailable: "The project is not ready yet.",
+    publishFontsOutside:
+      "Fonts at an outside address are not published and show in the default font: {names}. Upload the font file to include it.",
+    publishFontsRemoved:
+      "Places using a font that is no longer offered: {count}. They show in the default font.",
     deleteProject: "Delete project",
     resetPanelLayout: "Reset panel layout",
     settings: "Settings",
@@ -5559,6 +5563,10 @@ const formattedMessages: Record<
     `Could not load the project: ${String(args?.message ?? "")}`,
   "header.exportProjectFailed": (args) =>
     `Could not save the project: ${String(args?.message ?? "")}`,
+  "header.publishFontsOutside": (args) =>
+    `Fonts at an outside address are not published and show in the default font: ${String(args?.names ?? "")}. Upload the font file to include it.`,
+  "header.publishFontsRemoved": (args) =>
+    `Places using a font that is no longer offered: ${String(args?.count ?? 0)}. They show in the default font.`,
   "auth.errorLocked": (args) =>
     `Too many attempts. Try again in ${String(args?.seconds ?? 0)}s`,
   "chart.rowCapHint": (args) =>

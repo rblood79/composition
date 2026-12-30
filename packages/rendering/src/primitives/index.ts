@@ -64,6 +64,7 @@ export {
   builtinFontFaceCss,
   cssFontVariations,
 } from "./builtinFonts";
+export type { FontFileUrl } from "./builtinFonts";
 export {
   CODE_FONT_FACE,
   CODE_FONT_FAMILY,

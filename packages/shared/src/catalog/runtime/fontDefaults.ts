@@ -6,6 +6,7 @@ import {
   DEFAULT_SANS_STACK,
   withCodeFontFamily,
 } from "@composition/rendering";
+import type { FontFileUrl } from "@composition/rendering/primitives/builtinFonts";
 
 export const DEFAULT_FONT_FAMILY = DEFAULT_SANS_FAMILY;
 
@@ -45,12 +46,13 @@ export function catalogCssFontFamily(written: string): string {
 /**
  * Every font a document of the DOM can draw without an uploaded one: the default family's variable and
  * the `@font-face` of the files beside the app. The Builder · the Preview · Publish inject this one sheet, so a
- * family has one declaration and one file in each (ADR-356 결정 6). `baseUrl` is the app's base (it ends in `/`).
+ * family has one declaration and one file in each (ADR-356 결정 6). `urlOf` — where the app has the file: the
+ * Builder · the Preview under their base, Publish beside its own chunks (`apps/publish/src/fontFiles.ts`).
  */
-export function catalogFontCss(baseUrl: string): string {
+export function catalogFontCss(urlOf: FontFileUrl): string {
   return `:root { --catalog-default-font-family: ${DEFAULT_SANS_STACK}; }
-${builtinFontFaceCss(baseUrl)}
-${codeFontFaceCss(baseUrl)}`;
+${builtinFontFaceCss(urlOf)}
+${codeFontFaceCss(urlOf)}`;
 }
 
 /**

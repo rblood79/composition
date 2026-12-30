@@ -5,7 +5,7 @@
 //           Preview · Publish 에서 같은지, 한 family 의 @font-face 가 하나인지, localhost 밖 요청이 0 인지 본다.
 //           프로젝트 파일을 <out>/project.json 에 남긴다.
 //             node apps/builder/scripts/builtin-fonts-live.mjs --out <dir>
-//   --dist  빌드한 Publish (assets · publish · fonts 가 든 폴더) 를 Chromium 과 WebKit 에서 연다. 여럿이면
+//   --dist  빌드한 Publish (assets · publish 가 든 폴더 — 서체도 그 안에 있다) 를 Chromium 과 WebKit 에서 연다. 여럿이면
 //           첫 화면과 서체 도착 시각을 견준다 (빠른 연결 · Fast 4G, 번갈아 5회 중앙값).
 //             node apps/builder/scripts/builtin-fonts-live.mjs --out <dir> --dist before=<dir> --dist after=<dir>
 //           --project <file> 로 다른 프로젝트 파일을 연다 (표본 글자가 있어야 한다).
@@ -13,6 +13,7 @@ import {
   createReadStream,
   existsSync,
   mkdirSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
@@ -236,6 +237,9 @@ async function live() {
   const pub = await opened;
   await pub.waitForURL(/\/publish\//, { waitUntil: "commit" });
   const publish = await domState(pub, texts);
+  // (같은 안내는 5 분에 한 번만 뜬다 — 없어진 서체의 안내는 이 첫 게시에서 본다)
+  const toasts = () => page.locator("[class*=toast]").allTextContents();
+  const firstNotices = await toasts();
   await pub.screenshot({ path: join(OUT, "publish.png") });
   writeFileSync(
     join(OUT, "project.json"),
@@ -307,6 +311,70 @@ async function live() {
   ]);
   await page.screenshot({ path: join(OUT, "locale-compare.png") });
 
+  const outsideBefore = [...blocked];
+  // 올린 서체 (바이트가 있다) 와 외부 주소의 서체 — 게시 화면에는 앞의 것만 실린다 (ADR-356 결정 4)
+  const inter = `data:font/woff2;base64,${readFileSync(resolve("apps/builder/public/fonts/InterVariable.woff2")).toString("base64")}`;
+  await page.evaluate(
+    ({ inter, ids }) => {
+      const face = (family, url, type) => ({
+        id: family,
+        family,
+        format: "woff2",
+        source: { type, url },
+        createdAt: "",
+        updatedAt: "",
+      });
+      localStorage.setItem(
+        "composition.font-registry",
+        JSON.stringify({
+          version: 2,
+          faces: [
+            face("Brand Sans", inter, "data-url-temp"),
+            face(
+              "Old CDN",
+              "https://fonts.example.com/a.woff2",
+              "project-asset",
+            ),
+            face(
+              "Other Project",
+              "https://fonts.example.com/b.woff2",
+              "remote-url",
+            ),
+          ],
+        }),
+      );
+      const { workspace, commands } = window.__COMPOSITION_CATALOG__;
+      for (const [id, family] of [
+        [ids[0], "Brand Sans"],
+        [ids[1], "Old CDN"],
+      ])
+        workspace.execute(
+          commands.setFields({
+            targets: [{ kind: "node", id }],
+            visual: { fontFamily: { kind: "set", value: family } },
+          }),
+        );
+    },
+    { inter, ids: [placed[8].id, placed[9].id] },
+  );
+  await page.waitForTimeout(1000);
+  const reopened = context.waitForEvent("page");
+  await page
+    .getByRole("button", { name: /^Preview$/ })
+    .first()
+    .click();
+  const second = await reopened;
+  const secondOutside = [];
+  second.on("request", (request) => {
+    if (/^https?:/.test(request.url()) && !/localhost/.test(request.url()))
+      secondOutside.push(request.url());
+  });
+  await second.waitForURL(/\/publish\//, { waitUntil: "commit" });
+  const registered = await domState(second, texts);
+  await page.bringToFront();
+  const notices = [...new Set([...firstNotices, ...(await toasts())])];
+  await page.screenshot({ path: join(OUT, "publish-notices.png") });
+
   const rows = placed.map((row, i) => {
     const at = Math.floor(i / 2);
     return {
@@ -320,7 +388,7 @@ async function live() {
   });
   const last = (state, k) => state.samples[texts.length - k][0];
   const checks = {
-    "localhost 밖 요청 0": blocked.size === 0,
+    "localhost 밖 요청 0": outsideBefore.length === 0,
     "경계 폭의 줄 수: Canvas = Preview = Publish": rows.every(
       (r) => r.canvas === r.preview && r.preview === r.publish,
     ),
@@ -342,6 +410,15 @@ async function live() {
     ),
     "글꼴 목록에 Adobe Clean 이 없다":
       !!options && options.length > 0 && !options.join().includes("Adobe"),
+    "올린 서체는 게시 화면에 실리고 외부 주소의 서체는 선언도 요청도 없다":
+      secondOutside.length === 0 &&
+      registered.faces.some(
+        (f) => f.family === "Brand Sans" && f.status === "loaded",
+      ) &&
+      !registered.faces.some((f) => /Old CDN|Other Project/.test(f.family)),
+    "작성자에게 알린다: 외부 주소의 서체 · 없어진 서체":
+      notices.some((n) => n.includes("Old CDN") && !n.includes("Other P")) &&
+      notices.some((n) => n.includes("no longer offered")),
     // (한 줄이던 1204 글자가 고정폭으로 넓어져 두 줄이 된다)
     "Design 패널에서 고른 Monospace 가 그 글자의 글꼴이 된다":
       picked?.family === "monospace" && picked.height > canvas[5].height,
@@ -356,6 +433,8 @@ async function live() {
     rows,
     options,
     picked,
+    notices,
+    secondOutside,
     localized: localized.samples,
     faces: publish.faces,
     blocked: [...blocked],

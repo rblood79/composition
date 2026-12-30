@@ -123,13 +123,14 @@ export function sanitizeFontRegistry(value: unknown): FontRegistryV2 {
 }
 
 /**
- * The registry's faces by whether a delivered bundle can carry them (ADR-356 결정 4 · R20). The address
+ * The registry's faces by whether a published site can carry them (ADR-356 결정 4 · R20). The address
  * decides, not `source.type`: a face typed as an asset can name an outside address, and that one would
  * be asked for when the page opens.
  *
- * - `bundled` — an `asset:` reference whose bytes the bundle has (`hasAsset`)
+ * - `bundled` — its bytes go with the site: an `asset:` reference that has them (`hasAsset`), or a `data:`
+ *   address, which holds them itself (a font uploaded while the asset store was not there)
  * - `missing` — an `asset:` reference without bytes
- * - `outside` — any other address (`http(s):` · `//` · `data:` · `blob:` · a path)
+ * - `outside` — any other address (`http(s):` · `//` · `blob:` · a path)
  */
 export function sortFontFacesForBundle(
   registry: FontRegistryV2,
@@ -146,11 +147,77 @@ export function sortFontFacesForBundle(
   };
   for (const face of sanitizeFontRegistry(registry).faces) {
     const url = face.source.url.trim();
-    if (!url.startsWith("asset:")) sorted.outside.push(face);
+    if (/^data:/i.test(url)) sorted.bundled.push(face);
+    else if (!url.startsWith("asset:")) sorted.outside.push(face);
     else if (hasAsset(url)) sorted.bundled.push(face);
     else sorted.missing.push(face);
   }
   return sorted;
+}
+
+/** Families the font list once offered that only Adobe's server has (ADR-356 사용자 결정 2). */
+const REMOVED_FAMILIES = new Set([
+  "adobe-clean-spectrum-vf",
+  "adobe-clean-spectrum-srf-vf",
+]);
+
+/**
+ * The fonts a site is published with, and what to tell its author. The registry is the browser's, shared
+ * by every project: only the faces `content` names go with the site. A family counts as named when any
+ * string of the content is a font-family list that has it — wherever it is written (a node, a breakpoint,
+ * a theme, a component), so a used font is not left out. What the author is told is read only from places
+ * that hold a font (a key with `font` · `typography` above the string): a text that happens to be a font's
+ * name is no use of it.
+ *
+ * - `registry` — the faces to send (one whose bytes are missing stays in: publishing reports it)
+ * - `outside` — families left out: their file is at an outside address
+ * - `removed` — how many places name a family the product no longer has (drawn with the default font)
+ */
+export function publishedFontRegistry(
+  registry: FontRegistryV2,
+  content: unknown,
+): { registry: FontRegistryV2; outside: string[]; removed: number } {
+  const faces = sanitizeFontRegistry(registry).faces;
+  const nameOf = (family: string) =>
+    family
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .toLowerCase();
+  const known = new Set(faces.map((face) => nameOf(face.family)));
+  const used = new Set<string>();
+  const drawn = new Set<string>();
+  let removed = 0;
+  const visit = (value: unknown, font: boolean): void => {
+    if (typeof value === "string") {
+      const names = value.split(",").map(nameOf);
+      for (const name of names)
+        if (known.has(name)) {
+          used.add(name);
+          if (font) drawn.add(name);
+        }
+      if (font && names.some((name) => REMOVED_FAMILIES.has(name)))
+        removed += 1;
+    } else if (value && typeof value === "object")
+      for (const [key, item] of Object.entries(value))
+        visit(item, font || /font|typography/i.test(key));
+  };
+  visit(content, false);
+  const kept = faces.filter((face) => used.has(nameOf(face.family)));
+  const sorted = sortFontFacesForBundle(
+    { version: 2, faces: kept },
+    () => true,
+  );
+  return {
+    registry: { version: 2, faces: sorted.bundled },
+    outside: [
+      ...new Set(
+        sorted.outside
+          .map((face) => face.family.trim())
+          .filter((family) => drawn.has(nameOf(family))),
+      ),
+    ],
+    removed,
+  };
 }
 
 /** What a face covers in CSS matching: its family, style and weight range (an omitted one is 400). */

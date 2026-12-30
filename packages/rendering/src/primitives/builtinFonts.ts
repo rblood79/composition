@@ -30,12 +30,15 @@ export const BUILTIN_FONT_FACES = [
   { family: "Inter Variable", weight: "100 900", browserFile: INTER_FILE },
 ] as const;
 
-/** Their `@font-face`, one per family — `baseUrl` is the app's base (it ends in `/`). */
-export function builtinFontFaceCss(baseUrl: string): string {
+/** Where an app has a font file: the address of a `fonts/…` path of this module (`browserFile`). */
+export type FontFileUrl = (file: string) => string;
+
+/** Their `@font-face`, one per family. */
+export function builtinFontFaceCss(urlOf: FontFileUrl): string {
   return BUILTIN_FONT_FACES.map(
     (face) => `@font-face {
   font-family: "${face.family}";
-  src: url("${baseUrl}${face.browserFile}") format("woff2");
+  src: url("${urlOf(face.browserFile)}") format("woff2");
   font-style: normal;
   font-weight: ${face.weight};
   font-display: swap;
