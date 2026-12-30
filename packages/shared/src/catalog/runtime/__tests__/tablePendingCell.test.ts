@@ -11,9 +11,9 @@ const cells = (row: string) =>
     .join("");
 const mount = () => {
   document.body.innerHTML = `<div role="grid">
-    <div role="row" tabindex="-1" id="a">${cells("a")}</div>
-    <div role="row" tabindex="-1" id="b"></div>
-    <div role="row" tabindex="-1" id="c"></div>
+    <div role="row" tabindex="-1" id="a" data-key="a">${cells("a")}</div>
+    <div role="row" tabindex="-1" id="b" data-key="b"></div>
+    <div role="row" tabindex="-1" id="c" data-key="c"></div>
   </div>`;
   const table = document.querySelector<HTMLElement>("[role=grid]")!;
   const release = watchCatalogTablePendingCell(table);
@@ -134,6 +134,64 @@ describe("a key to a row that has no cells yet", () => {
     h.go(h.row("c"));
     await h.fill("c");
     expect(h.at()).toBe("c2");
+    h.release();
+  });
+
+  it("keeps the column of a cell the window left, for the next key only", async () => {
+    // (Scrolled away: the row lost its cells and RAC moved the focus to the row.)
+    const h = mount();
+    from("a", 1);
+    h.row("a").innerHTML = "";
+    h.go(h.row("a"));
+    // (Drawn anew it takes the focus again.)
+    h.row("a").blur();
+    h.go(h.row("a"));
+    // (Scrolled back: the focus — a scroll to it — is not taken.)
+    await h.fill("a");
+    expect(h.at()).toBe("a");
+    h.press("ArrowDown", h.row("b"));
+    await h.fill("b");
+    expect(h.at()).toBe("b2");
+    h.release();
+  });
+
+  it("stays on rows after a key took the focus from a cell to its row", async () => {
+    const h = mount();
+    from("a", 0);
+    h.press("ArrowLeft", h.row("a"));
+    h.press("ArrowDown", h.row("b"));
+    await h.fill("b");
+    expect(h.at()).toBe("b");
+    h.release();
+  });
+
+  it("goes on after a cell the window left, in the same element", async () => {
+    // (The next row is drawn in the element that has the focus: no focus event.)
+    const h = mount();
+    from("a", 1);
+    h.row("a").innerHTML = "";
+    h.go(h.row("a"));
+    h.press("ArrowDown");
+    await h.fill("a");
+    expect(h.at()).toBe("a2");
+    h.release();
+  });
+
+  it("leaves the row's focus event to end before it goes on", async () => {
+    // (RAC takes the focused key from the event, further up: a focus moved inside it was undone —
+    //  the state stayed on the row, and the focus was lost when the window left the cell.)
+    const h = mount();
+    await h.fill("b");
+    let state = "";
+    const take = (event: Event) =>
+      (state = (event.target as HTMLElement).textContent!.slice(0, 2));
+    document.addEventListener("focusin", take);
+    from("a", 1);
+    h.press("ArrowDown", h.row("b"));
+    await Promise.resolve();
+    expect(h.at()).toBe("b2");
+    expect(state).toBe("b2");
+    document.removeEventListener("focusin", take);
     h.release();
   });
 

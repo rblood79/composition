@@ -62,7 +62,8 @@ patchedDependencies:
   # ③ focus 를 옮긴 Home · End · PageUp · PageDown 은 브라우저가 또 스크롤하지 않는다 (글자 입력 칸은 그대로) ·
   # 칸이 없는 행 (가상 표의 창 밖) 으로 가는 Ctrl + Home · End 는 그 행에 focus 를 두고 스크롤한다 ·
   # 다음 행에 칸이 없으면 화살표 · PageUp · PageDown 도 그 행으로 간다 (머리글로 가거나 멈추지 않는다) ·
-  # 표의 한 화면은 표를 감싼 스크롤 상자에서 보이는 만큼이다 (폭 조절 표) · 상자보다 넓은 행은 가로로 스크롤하지 않는다
+  # 표의 한 화면은 표를 감싼 스크롤 상자에서 보이는 만큼이다 (폭 조절 표) · 상자보다 넓은 행은 가로로 스크롤하지 않는다 ·
+  # 창을 벗어난 칸의 focus 를 행이 받을 때는 그 행으로 스크롤하지 않는다
   react-aria@3.53.1: patches/react-aria@3.53.1.patch
   # React DEV render logger 가 props 의 getter 를 호출해 throw (react-aria CollectionNode.childNodes) →
   # flushPassiveEffects 중단. React DevTools 가 있는 브라우저에서만 재현 (ProfileMode). React #35126 / #36430
