@@ -687,7 +687,7 @@ export class CatalogPreviewSession {
   /** The rows last reported in view and not yet read (`showRows`), by owner. */
   private readonly rowsAsked = new Map<
     string,
-    { first: number; last: number; total: number }
+    { first: number; last: number; total: number; ahead: number }
   >();
   /** The rows last reported in view (`showRows`), by owner — what a staged window holds. */
   private readonly rowsSeen = new Map<
@@ -7951,12 +7951,20 @@ export class CatalogPreviewSession {
    * in that many rows, whatever the scroll speed (2026-11-19: a window three times the rows in view
    * moved a quarter of its spare rows at once, 40 ~ 60 rows — live at 4x a 167 ms frame every few
    * moves). It holds the rows in view and a step on each side, and only grows (a window
-   * shrinking and growing with the rows in view would move for each). The last report of a render
+   * shrinking and growing with the rows in view would move for each). `ahead` more rows on each side
+   * hold their cells wherever the window is — a cell has the focus, and PageUp · PageDown go to the
+   * cell a page away (a row without cells has none to go to). The last report of a render
    * pass decides (a microtask — before the frame paints).
    */
-  showRows(owner: string, first: number, last: number, total: number): void {
+  showRows(
+    owner: string,
+    first: number,
+    last: number,
+    total: number,
+    ahead = 0,
+  ): void {
     const asked = this.rowsAsked.has(owner);
-    this.rowsAsked.set(owner, { first, last, total });
+    this.rowsAsked.set(owner, { first, last, total, ahead });
     this.rowsSeen.set(owner, { first, last });
     if (asked) return;
     queueMicrotask(() => {
@@ -7981,7 +7989,10 @@ export class CatalogPreviewSession {
       const inView = rows.last - rows.first + 1;
       const limit = Math.min(
         rows.total,
-        Math.max(current.limit, inView + 2 * CATALOG_ROW_WINDOW_STEP),
+        Math.max(
+          current.limit,
+          inView + 2 * (CATALOG_ROW_WINDOW_STEP + rows.ahead),
+        ),
       );
       const start = Math.max(
         0,

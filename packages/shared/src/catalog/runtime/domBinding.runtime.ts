@@ -682,9 +682,15 @@ export interface CatalogDomRuntime {
   showMore?(collectionId: string, ownerId: string, moreLoaded: boolean): void;
   /**
    * A windowed Table's rows `[first, last]` of `total` are drawn without records — its window moves
-   * to hold them (`CatalogPreviewSession.showRows`).
+   * to hold them, and `ahead` more on each side (`CatalogPreviewSession.showRows`).
    */
-  showRows?(owner: string, first: number, last: number, total: number): void;
+  showRows?(
+    owner: string,
+    first: number,
+    last: number,
+    total: number,
+    ahead?: number,
+  ): void;
   /** ADR-310 「더 보기」 — loaded rows past the list's display window (`CatalogPreviewSession.moreLoaded`). */
   moreLoaded?(collectionId: string, ownerId: string): boolean;
   /** ADR-310 Decision 11 — a collection's load (a run's own load-more spinner). */
@@ -7556,8 +7562,13 @@ export const CatalogDomNode = memo(function CatalogDomNode({
           runtime,
         ),
         runtime?.showRows
-          ? (owner: string, first: number, last: number, total: number) =>
-              runtime.showRows!(owner, first, last, total)
+          ? (
+              owner: string,
+              first: number,
+              last: number,
+              total: number,
+              ahead?: number,
+            ) => runtime.showRows!(owner, first, last, total, ahead)
           : undefined,
       ),
     );

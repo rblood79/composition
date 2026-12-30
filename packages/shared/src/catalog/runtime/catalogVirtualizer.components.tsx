@@ -106,7 +106,13 @@ type RowsInView = {
   owner: string;
   /** ADR-315 Phase 5 증분 5f — the pinned rows first · last of `keys` (always in view). */
   pinned?: { readonly top: number; readonly bottom: number };
-  show: (owner: string, first: number, last: number, total: number) => void;
+  show: (
+    owner: string,
+    first: number,
+    last: number,
+    total: number,
+    ahead?: number,
+  ) => void;
 };
 const KEY_INDEX = new WeakMap<readonly string[], Map<string, number>>();
 function keyIndexOf(keys: readonly string[]): Map<string, number> {
@@ -215,9 +221,18 @@ class CatalogTableLayout extends TableLayout<unknown> {
         if (at < first) first = at;
         if (at > last) last = at;
       }
-      if (last >= 0) rows.show(rows.owner, first, last, rows.keys.length);
+      // (A focused cell — RAC keeps it drawn: PageUp · PageDown go to the cell a page away.)
+      const ahead = this.cellFocused() ? last - first + 1 : 0;
+      if (last >= 0)
+        rows.show(rows.owner, first, last, rows.keys.length, ahead);
     }
     return this.pinnedRows.size ? this.withPinnedRows(infos, rect) : infos;
+  }
+  private cellFocused(): boolean {
+    const { persistedKeys, collection } = this.virtualizer!;
+    for (const key of persistedKeys)
+      if (collection.getItem(key)?.type === "cell") return true;
+    return false;
   }
   /**
    * ADR-315 Phase 5 증분 5f (Phase 0 S3) — the pinned rows are drawn wherever the view is: each

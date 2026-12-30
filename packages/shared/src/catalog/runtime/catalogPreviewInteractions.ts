@@ -630,6 +630,7 @@ export interface CatalogPreviewInteractionsOptions {
     first: number,
     last: number,
     total: number,
+    ahead?: number,
   ) => void;
   /** ADR-310 「더 보기」 — a bound list's end grows its window (`CatalogPreviewSession.showMore`). */
   showMore?: (
@@ -1634,8 +1635,14 @@ export class CatalogPreviewInteractions implements CatalogDomRuntime {
       this.options.showToast(message, FAILURE_TOAST);
     });
   }
-  showRows(owner: string, first: number, last: number, total: number): void {
-    this.options.showRows?.(owner, first, last, total);
+  showRows(
+    owner: string,
+    first: number,
+    last: number,
+    total: number,
+    ahead?: number,
+  ): void {
+    this.options.showRows?.(owner, first, last, total, ahead);
   }
   showMore(collectionId: string, ownerId: string, moreLoaded: boolean): void {
     const show = this.options.showMore;
