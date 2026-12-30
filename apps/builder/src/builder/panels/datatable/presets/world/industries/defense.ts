@@ -3,7 +3,358 @@
  * part number, life limit and base is invented; operations are training, checks and ferry only.
  */
 import { option } from "../fields";
-import type { SampleContent } from "./content";
+import { node, type SampleContent, type SampleItemNode } from "./content";
+
+const engineOf = (type: "f" | "h"): readonly SampleItemNode[] => {
+  const small = type === "h";
+  const at = (price: number) => (small ? price / 2 : price);
+  const life = (hours: number) => (small ? hours * 0.75 : hours);
+  return [
+    ...(small
+      ? []
+      : [
+          node(
+            "fan",
+            ["Fan module", "팬 모듈"],
+            "module",
+            ["engine", "engine.module", 310_000],
+            { serial: "module", lifeHours: 4000 },
+            [
+              node("fanDisk", ["Fan disk", "팬 디스크"], "part", [
+                "engine",
+                "engine.rotating",
+                42_000,
+              ]),
+              node(
+                "fanBlade",
+                ["Fan blade", "팬 블레이드"],
+                "part",
+                ["engine", "engine.rotating", 2_400],
+                { quantity: 24 },
+              ),
+            ],
+          ),
+        ]),
+    node(
+      "compressor",
+      ["Compressor module", "압축기 모듈"],
+      "module",
+      ["engine", "engine.module", at(420_000)],
+      { serial: "module", lifeHours: life(3600) },
+      [
+        node(
+          "compressorRotor",
+          ["Compressor rotor assembly", "압축기 로터 조립품"],
+          "assembly",
+          ["engine", "engine.module", at(180_000)],
+          small ? {} : { serial: "assembly", lifeHours: 3200 },
+          [
+            node(
+              "compressorDisk",
+              ["Compressor disk", "압축기 디스크"],
+              "part",
+              ["engine", "engine.rotating", at(38_000)],
+              small
+                ? {}
+                : { serial: "part", lifeHours: 2800, lifeCycles: 5600 },
+            ),
+            node(
+              "compressorBlade",
+              ["Compressor blade", "압축기 블레이드"],
+              "part",
+              ["engine", "engine.rotating", at(900)],
+              { quantity: 60 },
+            ),
+          ],
+        ),
+      ],
+    ),
+    node(
+      "combustor",
+      ["Combustor module", "연소기 모듈"],
+      "module",
+      ["engine", "engine.module", at(150_000)],
+      {},
+      [
+        node("liner", ["Combustor liner", "연소기 라이너"], "part", [
+          "engine",
+          "engine.module",
+          at(32_000),
+        ]),
+        node(
+          "nozzle",
+          ["Fuel nozzle", "연료 노즐"],
+          "part",
+          ["engine", "engine.module", at(3_100)],
+          { quantity: 12 },
+        ),
+      ],
+    ),
+    node(
+      "turbine",
+      ["High-pressure turbine module", "고압 터빈 모듈"],
+      "module",
+      ["engine", "engine.module", at(510_000)],
+      { serial: "module", lifeHours: life(2800) },
+      [
+        node(
+          "turbineRotor",
+          ["High-pressure turbine rotor assembly", "고압 터빈 로터 조립품"],
+          "assembly",
+          ["engine", "engine.module", at(220_000)],
+          { serial: "assembly", lifeHours: life(2400) },
+          [
+            node(
+              "turbineDisk",
+              ["High-pressure turbine disk", "고압 터빈 디스크"],
+              "part",
+              ["engine", "engine.rotating", at(46_000)],
+              {
+                serial: "part",
+                lifeHours: life(2000),
+                lifeCycles: small ? 4500 : 4000,
+              },
+            ),
+            node(
+              "turbineBlade",
+              ["High-pressure turbine blade", "고압 터빈 블레이드"],
+              "part",
+              ["engine", "engine.rotating", at(1_800)],
+              { quantity: 58 },
+            ),
+          ],
+        ),
+      ],
+    ),
+    node(
+      "powerTurbine",
+      ["Low-pressure turbine module", "저압 터빈 모듈"],
+      "module",
+      ["engine", "engine.module", at(280_000)],
+      {},
+      [
+        node("mainBearing", ["Main bearing", "주 베어링"], "part", [
+          "engine",
+          "engine.rotating",
+          at(7_600),
+        ]),
+        node("shaft", ["Turbine shaft", "터빈 축"], "part", [
+          "engine",
+          "engine.rotating",
+          at(24_000),
+        ]),
+      ],
+    ),
+    node("accessoryGearbox", ["Accessory gearbox", "보기 기어박스"], "module", [
+      "engine",
+      "engine.module",
+      at(88_000),
+    ]),
+  ];
+};
+
+const FIGHTER = node(
+  "fighter",
+  ["SF-7 airframe", "SF-7 기체"],
+  "product",
+  ["airframe", "airframe", 48_000_000],
+  { serial: "asset", lifeHours: 8000 },
+  [
+    node("forwardFuselage", ["Forward fuselage", "앞 동체"], "assembly", [
+      "airframe",
+      "airframe.structure",
+      1_900_000,
+    ]),
+    node("centerFuselage", ["Center fuselage", "가운데 동체"], "assembly", [
+      "airframe",
+      "airframe.structure",
+      2_600_000,
+    ]),
+    node("aftFuselage", ["Aft fuselage", "뒤 동체"], "assembly", [
+      "airframe",
+      "airframe.structure",
+      1_700_000,
+    ]),
+    node("leftWing", ["Left wing", "왼쪽 날개"], "assembly", [
+      "airframe",
+      "airframe.structure",
+      1_500_000,
+    ]),
+    node("rightWing", ["Right wing", "오른쪽 날개"], "assembly", [
+      "airframe",
+      "airframe.structure",
+      1_500_000,
+    ]),
+    node("tail", ["Tail assembly", "꼬리날개"], "assembly", [
+      "airframe",
+      "airframe.structure",
+      900_000,
+    ]),
+    node(
+      "fighterGear",
+      ["Main landing gear", "주 착륙 장치"],
+      "assembly",
+      ["landingGear", "landingGear", 240_000],
+      { quantity: 2, serial: "major", lifeHours: 6000, lifeCycles: 9000 },
+      [
+        node("strut", ["Shock strut", "완충 지주"], "part", [
+          "landingGear",
+          "landingGear",
+          38_000,
+        ]),
+        node(
+          "brake",
+          ["Brake disc", "제동 디스크"],
+          "part",
+          ["landingGear", "landingGear", 4_200],
+          { quantity: 4 },
+        ),
+      ],
+    ),
+    node(
+      "fighterPump",
+      ["Hydraulic pump", "유압 펌프"],
+      "assembly",
+      ["hydraulics", "hydraulics", 36_000],
+      { serial: "major", lifeHours: 2400 },
+    ),
+    node(
+      "radar",
+      ["Radar unit", "레이더 장치"],
+      "assembly",
+      ["avionics", "avionics", 1_300_000],
+      { serial: "major" },
+      [
+        node("radarProcessor", ["Signal processor", "신호 처리기"], "part", [
+          "avionics",
+          "avionics",
+          180_000,
+        ]),
+      ],
+    ),
+    node("missionComputer", ["Mission computer", "임무 컴퓨터"], "assembly", [
+      "avionics",
+      "avionics",
+      420_000,
+    ]),
+    node(
+      "fighterEngine",
+      ["TF-20 engine", "TF-20 엔진"],
+      "assembly",
+      ["engine", "engine", 5_800_000],
+      { serial: "major", lifeHours: 5000 },
+      engineOf("f"),
+    ),
+  ],
+);
+
+const HELICOPTER = node(
+  "helicopter",
+  ["RH-3 airframe", "RH-3 기체"],
+  "product",
+  ["airframe", "airframe", 17_000_000],
+  { serial: "asset", lifeHours: 10_000 },
+  [
+    node("cabin", ["Fuselage", "동체"], "assembly", [
+      "airframe",
+      "airframe.structure",
+      2_100_000,
+    ]),
+    node("skid", ["Landing gear", "착륙 장치"], "assembly", [
+      "landingGear",
+      "landingGear",
+      96_000,
+    ]),
+    node(
+      "mainRotor",
+      ["Main rotor hub", "주 로터 허브"],
+      "assembly",
+      ["rotor", "rotor", 640_000],
+      { serial: "major", lifeHours: 5000 },
+      [
+        node(
+          "mainBlade",
+          ["Main rotor blade", "주 로터 블레이드"],
+          "part",
+          ["rotor", "rotor", 120_000],
+          { quantity: 4, serial: "part", lifeHours: 3000 },
+        ),
+        node(
+          "pitchLink",
+          ["Pitch link", "피치 링크"],
+          "part",
+          ["rotor", "rotor", 5_400],
+          { quantity: 4 },
+        ),
+      ],
+    ),
+    node(
+      "tailRotor",
+      ["Tail rotor", "꼬리 로터"],
+      "assembly",
+      ["rotor", "rotor", 150_000],
+      { serial: "major", lifeHours: 2600 },
+    ),
+    node(
+      "mainGearbox",
+      ["Main gearbox", "주 기어박스"],
+      "assembly",
+      ["rotor", "rotor", 820_000],
+      { serial: "major", lifeHours: 3500 },
+      [
+        node("ringGear", ["Ring gear", "링 기어"], "part", [
+          "rotor",
+          "rotor",
+          44_000,
+        ]),
+      ],
+    ),
+    node("driveShaft", ["Tail drive shaft", "꼬리 구동축"], "part", [
+      "rotor",
+      "rotor",
+      38_000,
+    ]),
+    node(
+      "helicopterEngine",
+      ["TS-9 engine", "TS-9 엔진"],
+      "assembly",
+      ["engine", "engine", 2_200_000],
+      { quantity: 2, serial: "major", lifeHours: 4500 },
+      engineOf("h"),
+    ),
+  ],
+);
+
+const METRIC = [
+  "M4×12",
+  "M5×16",
+  "M6×20",
+  "M6×30",
+  "M8×25",
+  "M8×40",
+  "M10×35",
+  "M12×50",
+];
+const SIZES = [
+  "10 mm",
+  "16 mm",
+  "20 mm",
+  "25 mm",
+  "32 mm",
+  "40 mm",
+  "50 mm",
+  "65 mm",
+];
+const PACKS = [
+  "No. 1",
+  "No. 2",
+  "No. 3",
+  "No. 4",
+  "No. 5",
+  "No. 6",
+  "No. 7",
+  "No. 8",
+];
 
 export const DEFENSE: SampleContent = {
   names: {
@@ -89,4 +440,497 @@ export const DEFENSE: SampleContent = {
       option("transport", ["Transport", "운송"]),
     ],
   },
+  root: {
+    name: ["11th Composite Wing", "제11혼성비행단"],
+    kind: "headquarters",
+    families: ["admin", "purchasing", "quality"],
+  },
+  groups: [
+    {
+      name: ["111th Fighter Squadron", "제111전투비행대대"],
+      team: ["Flight {n}", "{n}편대"],
+      kind: "flying",
+      families: ["operations", "operations", "operations", "admin"],
+      assets: ["fighter"],
+    },
+    {
+      name: ["121st Helicopter Squadron", "제121헬기비행대대"],
+      team: ["Flight {n}", "{n}편대"],
+      kind: "flying",
+      families: ["operations", "operations", "operations", "admin"],
+      assets: ["helicopter"],
+    },
+    {
+      name: ["131st Maintenance Squadron", "제131정비대대"],
+      team: ["Section {n}", "{n}중대"],
+      kind: "maintenance",
+      families: ["maintenance", "maintenance", "quality"],
+    },
+    {
+      name: ["141st Supply Squadron", "제141보급대대"],
+      team: ["Section {n}", "{n}중대"],
+      kind: "support",
+      families: ["logistics", "logistics", "purchasing"],
+    },
+    {
+      name: ["112th Fighter Squadron", "제112전투비행대대"],
+      team: ["Flight {n}", "{n}편대"],
+      kind: "flying",
+      families: ["operations", "operations", "operations", "admin"],
+      assets: ["fighter"],
+    },
+    {
+      name: ["132nd Maintenance Squadron", "제132정비대대"],
+      team: ["Section {n}", "{n}중대"],
+      kind: "maintenance",
+      families: ["maintenance", "maintenance", "quality"],
+    },
+    {
+      name: ["122nd Helicopter Squadron", "제122헬기비행대대"],
+      team: ["Flight {n}", "{n}편대"],
+      kind: "flying",
+      families: ["operations", "operations", "operations", "admin"],
+      assets: ["helicopter"],
+    },
+    {
+      name: ["151st Support Squadron", "제151지원대대"],
+      team: ["Section {n}", "{n}중대"],
+      kind: "support",
+      families: ["admin", "logistics", "purchasing"],
+    },
+    {
+      name: ["113th Fighter Squadron", "제113전투비행대대"],
+      team: ["Flight {n}", "{n}편대"],
+      kind: "flying",
+      families: ["operations", "operations", "operations", "admin"],
+      assets: ["fighter"],
+    },
+    {
+      name: ["133rd Maintenance Squadron", "제133정비대대"],
+      team: ["Section {n}", "{n}중대"],
+      kind: "maintenance",
+      families: ["maintenance", "maintenance", "quality"],
+    },
+  ],
+  sites: [
+    {
+      name: ["Haneulmaru Base", "하늘마루 기지"],
+      address: ["1 Haneulmaru-ro, Haneulmaru", "하늘마루로 1"],
+      latitude: 36.61,
+      longitude: 127.92,
+    },
+    {
+      name: ["Haesol Base", "해솔 기지"],
+      address: ["20 Haesol-ro, Haesol", "해솔로 20"],
+      latitude: 35.52,
+      longitude: 127.41,
+    },
+    {
+      name: ["Saebyeokbyeol Base", "새벽별 기지"],
+      address: ["7 Saebyeokbyeol-ro, Saebyeokbyeol", "새벽별로 7"],
+      latitude: 37.72,
+      longitude: 128.17,
+    },
+    {
+      name: ["Eunmaru Base", "은마루 기지"],
+      address: ["33 Eunmaru-ro, Eunmaru", "은마루로 33"],
+      latitude: 36.12,
+      longitude: 128.83,
+    },
+  ],
+  buildings: [
+    {
+      role: "standby",
+      name: ["Hangar", "격납고"],
+      zone: ["Shelter area {n}", "격납 구역 {n}"],
+      spot: ["Shelter {n}", "주기 자리 {n}"],
+    },
+    {
+      role: "maintenance",
+      name: ["Maintenance hangar", "정비고"],
+      zone: ["Maintenance bay {n}", "정비 구역 {n}"],
+      spot: ["Dock {n}", "정비 자리 {n}"],
+    },
+    {
+      role: "storage",
+      name: ["Supply warehouse", "보급 창고"],
+      zone: ["Storage area {n}", "보관 구역 {n}"],
+      spot: ["Rack {n}", "선반 {n}"],
+    },
+    {
+      role: "office",
+      name: ["Headquarters building", "본부 건물"],
+      zone: ["Floor {n}", "{n}층"],
+      spot: ["Office {n}", "사무실 {n}"],
+    },
+  ],
+  categories: [
+    { code: "airframe", name: ["Airframe", "기체"] },
+    { code: "engine", name: ["Engine", "엔진"] },
+    { code: "rotor", name: ["Rotor and drive", "로터 · 동력 전달"] },
+    { code: "landingGear", name: ["Landing gear", "착륙 장치"] },
+    { code: "hydraulics", name: ["Hydraulics", "유압"] },
+    { code: "avionics", name: ["Avionics", "전자 장비"] },
+    { code: "supplies", name: ["General supplies", "일반 보급품"] },
+    {
+      code: "engine.module",
+      name: ["Engine modules", "엔진 모듈"],
+      parent: "engine",
+    },
+    {
+      code: "engine.rotating",
+      name: ["Rotating parts", "회전 부품"],
+      parent: "engine",
+    },
+    {
+      code: "supplies.fastener",
+      name: ["Fasteners", "체결류"],
+      parent: "supplies",
+    },
+    {
+      code: "airframe.structure",
+      name: ["Structures", "구조물"],
+      parent: "airframe",
+    },
+    {
+      code: "supplies.fluid",
+      name: ["Oils and fluids", "유류"],
+      parent: "supplies",
+    },
+    { code: "supplies.seal", name: ["Seals", "밀봉류"], parent: "supplies" },
+    {
+      code: "supplies.filter",
+      name: ["Filters", "여과기"],
+      parent: "supplies",
+    },
+    {
+      code: "supplies.electric",
+      name: ["Electrical supplies", "전기 자재"],
+      parent: "supplies",
+    },
+    { code: "supplies.tool", name: ["Tools", "공구"], parent: "supplies" },
+    {
+      code: "supplies.safety",
+      name: ["Safety gear", "안전 용품"],
+      parent: "supplies",
+    },
+    {
+      code: "supplies.material",
+      name: ["Sheet and bar", "판재 · 봉재"],
+      parent: "supplies",
+    },
+    {
+      code: "engine.fitting",
+      name: ["Engine fittings", "엔진 부속"],
+      parent: "engine",
+    },
+    {
+      code: "airframe.fitting",
+      name: ["Airframe fittings", "기체 부속"],
+      parent: "airframe",
+    },
+    {
+      code: "rotor.fitting",
+      name: ["Rotor fittings", "로터 부속"],
+      parent: "rotor",
+    },
+    {
+      code: "landingGear.fitting",
+      name: ["Landing gear fittings", "착륙 장치 부속"],
+      parent: "landingGear",
+    },
+    {
+      code: "hydraulics.fitting",
+      name: ["Hydraulic fittings", "유압 부속"],
+      parent: "hydraulics",
+    },
+    {
+      code: "avionics.fitting",
+      name: ["Avionics fittings", "전자 장비 부속"],
+      parent: "avionics",
+    },
+    {
+      code: "supplies.fastener.bolt",
+      name: ["Bolts", "볼트"],
+      parent: "supplies.fastener",
+    },
+    {
+      code: "supplies.fastener.nut",
+      name: ["Nuts and washers", "너트 · 와셔"],
+      parent: "supplies.fastener",
+    },
+    {
+      code: "supplies.fastener.rivet",
+      name: ["Rivets", "리벳"],
+      parent: "supplies.fastener",
+    },
+    {
+      code: "supplies.fluid.oil",
+      name: ["Lubricants", "윤활유"],
+      parent: "supplies.fluid",
+    },
+    {
+      code: "supplies.fluid.hydraulic",
+      name: ["Hydraulic fluids", "작동유"],
+      parent: "supplies.fluid",
+    },
+    {
+      code: "supplies.seal.ring",
+      name: ["O-rings", "오링"],
+      parent: "supplies.seal",
+    },
+    {
+      code: "supplies.seal.gasket",
+      name: ["Gaskets", "개스킷"],
+      parent: "supplies.seal",
+    },
+    {
+      code: "supplies.filter.oil",
+      name: ["Oil filters", "오일 여과기"],
+      parent: "supplies.filter",
+    },
+    {
+      code: "supplies.filter.air",
+      name: ["Air filters", "공기 여과기"],
+      parent: "supplies.filter",
+    },
+    {
+      code: "supplies.electric.cable",
+      name: ["Cables", "전선"],
+      parent: "supplies.electric",
+    },
+    {
+      code: "supplies.electric.connector",
+      name: ["Connectors", "접속 단자"],
+      parent: "supplies.electric",
+    },
+    {
+      code: "supplies.tool.hand",
+      name: ["Hand tools", "수공구"],
+      parent: "supplies.tool",
+    },
+    {
+      code: "supplies.tool.gauge",
+      name: ["Gauges", "측정구"],
+      parent: "supplies.tool",
+    },
+    {
+      code: "supplies.safety.glove",
+      name: ["Gloves", "장갑"],
+      parent: "supplies.safety",
+    },
+    {
+      code: "supplies.material.sheet",
+      name: ["Sheets", "판재"],
+      parent: "supplies.material",
+    },
+    {
+      code: "supplies.material.bar",
+      name: ["Bars", "봉재"],
+      parent: "supplies.material",
+    },
+  ],
+  assetTypes: [
+    {
+      kind: "fighter",
+      model: "fighter",
+      prefix: "SF",
+      name: ["SF-7 No. {n}", "SF-7 {n}호기"],
+      structure: FIGHTER,
+      share: 4,
+      hours: [1, 2.8],
+      uses: [1, 2],
+      cyclesPerUse: 2,
+      inspectionInterval: 25,
+      yearlyHours: 220,
+      majorKey: "fighterEngine",
+      wearKey: "turbineDisk",
+    },
+    {
+      kind: "helicopter",
+      model: "helicopter",
+      prefix: "RH",
+      name: ["RH-3 No. {n}", "RH-3 {n}호기"],
+      structure: HELICOPTER,
+      share: 2,
+      hours: [0.8, 3.2],
+      uses: [1, 3],
+      cyclesPerUse: 3,
+      inspectionInterval: 30,
+      yearlyHours: 320,
+      majorKey: "helicopterEngine",
+      wearKey: "turbineDisk",
+    },
+  ],
+  products: [],
+  fittings: [
+    { name: ["seal set", "실링 세트"], price: 240 },
+    { name: ["fastener kit", "체결 키트"], price: 90 },
+    { name: ["bracket", "브래킷"], price: 320 },
+    { name: ["sensor", "감지기"], price: 1_400 },
+    { name: ["harness", "배선 묶음"], price: 860 },
+    { name: ["bushing", "부싱"], price: 130 },
+  ],
+  supplies: [
+    {
+      name: ["Turbine oil", "터빈유"],
+      category: "supplies.fluid.oil",
+      kind: "consumable",
+      unit: "L",
+      price: 28,
+      specs: PACKS,
+    },
+    {
+      name: ["Titanium sheet", "티타늄 판재"],
+      category: "supplies.material.sheet",
+      kind: "raw",
+      unit: "kg",
+      price: 96,
+      specs: [
+        "0.8 mm",
+        "1.0 mm",
+        "1.2 mm",
+        "1.6 mm",
+        "2.0 mm",
+        "2.5 mm",
+        "3.0 mm",
+        "4.0 mm",
+      ],
+    },
+    {
+      name: ["Hex bolt", "육각 볼트"],
+      category: "supplies.fastener.bolt",
+      kind: "consumable",
+      unit: "EA",
+      price: 2,
+      specs: METRIC,
+    },
+    {
+      name: ["Self-locking nut", "풀림 방지 너트"],
+      category: "supplies.fastener.nut",
+      kind: "consumable",
+      unit: "EA",
+      price: 1,
+      specs: METRIC,
+    },
+    {
+      name: ["O-ring", "오링"],
+      category: "supplies.seal.ring",
+      kind: "consumable",
+      unit: "EA",
+      price: 3,
+      specs: SIZES,
+    },
+    {
+      name: ["Oil filter", "오일 여과기"],
+      category: "supplies.filter.oil",
+      kind: "consumable",
+      unit: "EA",
+      price: 64,
+      specs: PACKS,
+    },
+    {
+      name: ["Hydraulic fluid", "작동유"],
+      category: "supplies.fluid.hydraulic",
+      kind: "consumable",
+      unit: "L",
+      price: 22,
+      specs: PACKS,
+    },
+    {
+      name: ["Solid rivet", "리벳"],
+      category: "supplies.fastener.rivet",
+      kind: "consumable",
+      unit: "EA",
+      price: 1,
+      specs: METRIC,
+    },
+    {
+      name: ["Gasket", "개스킷"],
+      category: "supplies.seal.gasket",
+      kind: "consumable",
+      unit: "EA",
+      price: 12,
+      specs: SIZES,
+    },
+    {
+      name: ["Air filter", "공기 여과기"],
+      category: "supplies.filter.air",
+      kind: "consumable",
+      unit: "EA",
+      price: 48,
+      specs: PACKS,
+    },
+    {
+      name: ["Shielded cable", "차폐 전선"],
+      category: "supplies.electric.cable",
+      kind: "consumable",
+      unit: "EA",
+      price: 18,
+      specs: SIZES,
+    },
+    {
+      name: ["Circular connector", "원형 접속 단자"],
+      category: "supplies.electric.connector",
+      kind: "part",
+      unit: "EA",
+      price: 75,
+      specs: PACKS,
+    },
+    {
+      name: ["Torque wrench", "토크 렌치"],
+      category: "supplies.tool.hand",
+      kind: "part",
+      unit: "EA",
+      price: 340,
+      specs: PACKS,
+    },
+    {
+      name: ["Pressure gauge", "압력계"],
+      category: "supplies.tool.gauge",
+      kind: "part",
+      unit: "EA",
+      price: 120,
+      specs: PACKS,
+    },
+    {
+      name: ["Work gloves", "작업 장갑"],
+      category: "supplies.safety.glove",
+      kind: "consumable",
+      unit: "EA",
+      price: 4,
+      specs: PACKS,
+    },
+    {
+      name: ["Aluminum bar", "알루미늄 봉재"],
+      category: "supplies.material.bar",
+      kind: "raw",
+      unit: "kg",
+      price: 14,
+      specs: SIZES,
+    },
+  ],
+  partners: {
+    share: 0.5,
+    kinds: [
+      {
+        kind: "supplier",
+        weight: 9,
+        lines: [
+          ["aero", ["Aerospace", "항공"]],
+          ["aero", ["Precision", "정공"]],
+          ["electronics", ["Avionics", "전자"]],
+          ["materials", ["Materials", "소재"]],
+          ["supplies", ["Supply", "상사"]],
+        ],
+      },
+      {
+        kind: "carrier",
+        weight: 1,
+        lines: [["transport", ["Transport", "운송"]]],
+      },
+    ],
+    countries: ["410", "840", "276"],
+  },
+  domain: "wing.example",
 };

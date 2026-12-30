@@ -3,7 +3,404 @@
  * machine and number is invented.
  */
 import { option } from "../fields";
-import type { SampleContent } from "./content";
+import { node, type SampleContent } from "./content";
+
+const MACHINING = node(
+  "machining",
+  ["MC-500 machine body", "MC-500 본체"],
+  "product",
+  ["body", "machine", 182_000],
+  { serial: "asset", lifeHours: 60_000 },
+  [
+    node("column", ["Column and bed", "칼럼 · 베드"], "assembly", [
+      "body",
+      "machine",
+      24_000,
+    ]),
+    node(
+      "spindle",
+      ["Spindle unit", "주축 유닛"],
+      "assembly",
+      ["spindle", "machine.spindle", 21_000],
+      { serial: "major", lifeHours: 20_000 },
+      [
+        node(
+          "spindleMotor",
+          ["Spindle motor", "주축 모터"],
+          "module",
+          ["spindle", "machine.spindle", 6_800],
+          { serial: "module", lifeHours: 18_000 },
+          [
+            node("rotorCore", ["Motor rotor", "모터 회전자"], "part", [
+              "spindle",
+              "machine.spindle",
+              1_900,
+            ]),
+          ],
+        ),
+        node(
+          "spindleCartridge",
+          ["Spindle cartridge", "주축 카트리지"],
+          "module",
+          ["spindle", "machine.spindle", 7_400],
+          { serial: "module", lifeHours: 15_000 },
+          [
+            node(
+              "spindleBearing",
+              ["Spindle bearing", "주축 베어링"],
+              "part",
+              ["spindle", "machine.spindle", 980],
+              {
+                quantity: 2,
+                serial: "part",
+                lifeHours: 9_000,
+                lifeCycles: 24_000,
+              },
+            ),
+          ],
+        ),
+      ],
+    ),
+    node(
+      "feedAxis",
+      ["Feed axis unit", "이송축 유닛"],
+      "assembly",
+      ["drive", "machine.drive", 8_600],
+      { quantity: 3, serial: "major", lifeHours: 25_000 },
+      [
+        node(
+          "ballScrew",
+          ["Ball screw", "볼 스크루"],
+          "part",
+          ["drive", "machine.drive", 1_700],
+          { serial: "part", lifeHours: 16_000 },
+        ),
+        node("axisMotor", ["Servo motor", "서보 모터"], "part", [
+          "drive",
+          "machine.drive",
+          1_250,
+        ]),
+      ],
+    ),
+    node(
+      "toolChanger",
+      ["Tool changer", "공구 교환 장치"],
+      "assembly",
+      ["body", "machine", 9_200],
+      { serial: "major", lifeCycles: 40_000 },
+    ),
+    node(
+      "coolantUnit",
+      ["Coolant unit", "절삭유 장치"],
+      "assembly",
+      ["hydraulics", "machine.hydraulics", 3_400],
+      { serial: "major", lifeHours: 22_000 },
+    ),
+    node(
+      "machiningControl",
+      ["Numerical control", "수치 제어 장치"],
+      "assembly",
+      ["control", "machine.control", 14_000],
+    ),
+  ],
+);
+
+const PRESS = node(
+  "press",
+  ["PR-200 machine body", "PR-200 본체"],
+  "product",
+  ["body", "machine", 126_000],
+  { serial: "asset", lifeHours: 80_000 },
+  [
+    node("frame", ["Press frame", "프레스 프레임"], "assembly", [
+      "body",
+      "machine",
+      31_000,
+    ]),
+    node(
+      "slide",
+      ["Slide unit", "슬라이드 유닛"],
+      "assembly",
+      ["drive", "machine.drive", 12_400],
+      { serial: "major", lifeHours: 30_000 },
+      [
+        node(
+          "guide",
+          ["Slide guide", "슬라이드 안내면"],
+          "part",
+          ["drive", "machine.drive", 860],
+          { quantity: 4, serial: "part", lifeHours: 14_000 },
+        ),
+      ],
+    ),
+    node(
+      "clutch",
+      ["Clutch and brake unit", "클러치 · 브레이크 유닛"],
+      "assembly",
+      ["drive", "machine.drive", 9_800],
+      { serial: "major", lifeHours: 18_000 },
+      [
+        node(
+          "clutchDisc",
+          ["Friction disc", "마찰판"],
+          "part",
+          ["drive", "machine.drive", 420],
+          { quantity: 2, serial: "part", lifeHours: 6_000, lifeCycles: 30_000 },
+        ),
+      ],
+    ),
+    node(
+      "powerPack",
+      ["Hydraulic power unit", "유압 동력 장치"],
+      "assembly",
+      ["hydraulics", "machine.hydraulics", 11_200],
+      { serial: "major", lifeHours: 24_000 },
+      [
+        node(
+          "pressPump",
+          ["Main pump", "주 펌프"],
+          "part",
+          ["hydraulics", "machine.hydraulics", 2_300],
+          { serial: "part", lifeHours: 12_000 },
+        ),
+        node(
+          "valve",
+          ["Control valve", "제어 밸브"],
+          "part",
+          ["hydraulics", "machine.hydraulics", 740],
+          { quantity: 3 },
+        ),
+      ],
+    ),
+    node("pressControl", ["Press controller", "프레스 제어기"], "assembly", [
+      "control",
+      "machine.control",
+      7_900,
+    ]),
+  ],
+);
+
+const ROBOT = node(
+  "robot",
+  ["AR-60 robot body", "AR-60 본체"],
+  "product",
+  ["body", "machine", 64_000],
+  { serial: "asset", lifeHours: 50_000 },
+  [
+    node(
+      "joint",
+      ["Joint unit", "관절 유닛"],
+      "assembly",
+      ["drive", "machine.drive", 4_900],
+      { quantity: 6, serial: "major", lifeHours: 20_000 },
+      [
+        node(
+          "jointReducer",
+          ["Joint reducer", "관절 감속기"],
+          "part",
+          ["drive", "machine.drive", 1_600],
+          { serial: "part", lifeHours: 10_000, lifeCycles: 36_000 },
+        ),
+        node("jointMotor", ["Joint motor", "관절 모터"], "part", [
+          "drive",
+          "machine.drive",
+          1_100,
+        ]),
+      ],
+    ),
+    node(
+      "gripper",
+      ["Gripper", "그리퍼"],
+      "assembly",
+      ["body", "machine", 2_100],
+      { serial: "major", lifeCycles: 32_000 },
+    ),
+    node("robotControl", ["Robot controller", "로봇 제어기"], "assembly", [
+      "control",
+      "machine.control",
+      11_500,
+    ]),
+  ],
+);
+
+const REDUCER = node(
+  "reducer",
+  ["RD-40 reducer", "RD-40 감속기"],
+  "product",
+  ["product", "product", 1_480],
+  {},
+  [
+    node(
+      "gearSet",
+      ["Planetary gear set", "유성 기어 조립품"],
+      "assembly",
+      ["product", "product.assembly", 520],
+      {},
+      [
+        node("sunGear", ["Sun gear", "선 기어"], "part", [
+          "product",
+          "product.part",
+          64,
+        ]),
+        node(
+          "planetGear",
+          ["Planet gear", "유성 기어"],
+          "part",
+          ["product", "product.part", 48],
+          { quantity: 3 },
+        ),
+        node("carrier", ["Carrier", "캐리어"], "part", [
+          "product",
+          "product.part",
+          72,
+        ]),
+      ],
+    ),
+    node(
+      "outputShaft",
+      ["Output shaft assembly", "출력축 조립품"],
+      "assembly",
+      ["product", "product.assembly", 260],
+      {},
+      [
+        node("outputAxle", ["Output shaft", "출력축"], "part", [
+          "product",
+          "product.part",
+          88,
+        ]),
+        node(
+          "outputBearing",
+          ["Output bearing", "출력 베어링"],
+          "part",
+          ["product", "product.part", 36],
+          { quantity: 2 },
+        ),
+      ],
+    ),
+    node("reducerHousing", ["Reducer housing", "감속기 하우징"], "part", [
+      "product",
+      "product.part",
+      210,
+    ]),
+  ],
+);
+
+const PUMP = node(
+  "pump",
+  ["GP-12 gear pump", "GP-12 기어 펌프"],
+  "product",
+  ["product", "product", 960],
+  {},
+  [
+    node(
+      "pumpRotor",
+      ["Rotor assembly", "로터 조립품"],
+      "assembly",
+      ["product", "product.assembly", 340],
+      {},
+      [
+        node("driveGear", ["Drive gear", "구동 기어"], "part", [
+          "product",
+          "product.part",
+          58,
+        ]),
+        node("drivenGear", ["Driven gear", "종동 기어"], "part", [
+          "product",
+          "product.part",
+          54,
+        ]),
+        node(
+          "bush",
+          ["Bearing bush", "베어링 부시"],
+          "part",
+          ["product", "product.part", 19],
+          { quantity: 4 },
+        ),
+      ],
+    ),
+    node("pumpHousing", ["Pump housing", "펌프 하우징"], "part", [
+      "product",
+      "product.part",
+      180,
+    ]),
+    node("reliefValve", ["Relief valve", "안전 밸브"], "part", [
+      "product",
+      "product.part",
+      92,
+    ]),
+  ],
+);
+
+const ACTUATOR = node(
+  "actuator",
+  ["LA-25 linear actuator", "LA-25 직선 구동기"],
+  "product",
+  ["product", "product", 1_120],
+  {},
+  [
+    node(
+      "screwUnit",
+      ["Screw assembly", "스크루 조립품"],
+      "assembly",
+      ["product", "product.assembly", 380],
+      {},
+      [
+        node("leadScrew", ["Lead screw", "리드 스크루"], "part", [
+          "product",
+          "product.part",
+          110,
+        ]),
+        node("screwNut", ["Screw nut", "스크루 너트"], "part", [
+          "product",
+          "product.part",
+          42,
+        ]),
+      ],
+    ),
+    node("actuatorTube", ["Outer tube", "외통"], "part", [
+      "product",
+      "product.part",
+      76,
+    ]),
+    node("rodEnd", ["Rod end", "로드 엔드"], "part", [
+      "product",
+      "product.part",
+      31,
+    ]),
+  ],
+);
+
+const DIAMETERS = ["Ø10", "Ø16", "Ø20", "Ø25", "Ø32", "Ø40", "Ø50", "Ø65"];
+const THICKNESSES = [
+  "1.0T",
+  "1.2T",
+  "1.6T",
+  "2.0T",
+  "3.2T",
+  "4.5T",
+  "6.0T",
+  "9.0T",
+];
+const METRIC = [
+  "M4×12",
+  "M5×16",
+  "M6×20",
+  "M6×30",
+  "M8×25",
+  "M8×40",
+  "M10×35",
+  "M12×50",
+];
+const GRADES = [
+  "No. 1",
+  "No. 2",
+  "No. 3",
+  "No. 4",
+  "No. 5",
+  "No. 6",
+  "No. 7",
+  "No. 8",
+];
 
 export const MANUFACTURING: SampleContent = {
   names: {
@@ -82,4 +479,542 @@ export const MANUFACTURING: SampleContent = {
       option("transport", ["Transport", "운송"]),
     ],
   },
+  root: {
+    name: ["Head Office", "본사"],
+    kind: "headquarters",
+    families: ["admin", "sales", "purchasing"],
+  },
+  groups: [
+    {
+      name: ["Machining Plant", "가공 공장"],
+      team: ["Team {n}", "{n}반"],
+      kind: "plant",
+      families: ["operations", "production", "operations"],
+      assets: ["machining"],
+    },
+    {
+      name: ["Forming and Assembly Plant", "성형 · 조립 공장"],
+      team: ["Team {n}", "{n}반"],
+      kind: "plant",
+      families: ["operations", "production", "operations"],
+      assets: ["press", "robot"],
+    },
+    {
+      name: ["Plant Maintenance", "설비보전부"],
+      team: ["Section {n}", "{n}과"],
+      kind: "maintenance",
+      families: ["maintenance", "maintenance", "quality"],
+    },
+    {
+      name: ["Quality Assurance", "품질보증부"],
+      team: ["Section {n}", "{n}과"],
+      kind: "support",
+      families: ["quality"],
+    },
+    {
+      name: ["Purchasing and Logistics", "구매물류부"],
+      team: ["Section {n}", "{n}과"],
+      kind: "support",
+      families: ["purchasing", "logistics"],
+    },
+    {
+      name: ["Sales Division", "영업부"],
+      team: ["Section {n}", "{n}과"],
+      kind: "support",
+      families: ["sales", "sales", "admin"],
+    },
+    {
+      name: ["Second Machining Plant", "제2가공 공장"],
+      team: ["Team {n}", "{n}반"],
+      kind: "plant",
+      families: ["operations", "production", "operations"],
+      assets: ["machining"],
+    },
+    {
+      name: ["Second Assembly Plant", "제2조립 공장"],
+      team: ["Team {n}", "{n}반"],
+      kind: "plant",
+      families: ["operations", "production", "operations"],
+      assets: ["robot", "press"],
+    },
+    {
+      name: ["Production Planning", "생산관리부"],
+      team: ["Section {n}", "{n}과"],
+      kind: "support",
+      families: ["production", "admin"],
+    },
+    {
+      name: ["Corporate Services", "경영지원부"],
+      team: ["Section {n}", "{n}과"],
+      kind: "support",
+      families: ["admin"],
+    },
+  ],
+  sites: [
+    {
+      name: ["Areumdeul Plant", "아름들 공장"],
+      address: ["12 Areumdeul-ro, Areumdeul", "아름들로 12"],
+      latitude: 36.94,
+      longitude: 127.21,
+    },
+    {
+      name: ["Daondeul Plant", "다온들 공장"],
+      address: ["45 Daondeul-ro, Daondeul", "다온들로 45"],
+      latitude: 35.43,
+      longitude: 128.52,
+    },
+    {
+      name: ["Naraedeul Plant", "나래들 공장"],
+      address: ["8 Naraedeul-ro, Naraedeul", "나래들로 8"],
+      latitude: 36.41,
+      longitude: 126.94,
+    },
+    {
+      name: ["Marudeul Plant", "마루들 공장"],
+      address: ["71 Marudeul-ro, Marudeul", "마루들로 71"],
+      latitude: 37.18,
+      longitude: 127.68,
+    },
+  ],
+  buildings: [
+    {
+      role: "standby",
+      name: ["Production hall", "생산동"],
+      zone: ["Line {n}", "{n}라인"],
+      spot: ["Station {n}", "공정 자리 {n}"],
+    },
+    {
+      role: "maintenance",
+      name: ["Maintenance shop", "보전 작업장"],
+      zone: ["Repair bay {n}", "보전 구역 {n}"],
+      spot: ["Repair stand {n}", "보전 자리 {n}"],
+    },
+    {
+      role: "storage",
+      name: ["Material warehouse", "자재 창고"],
+      zone: ["Storage area {n}", "보관 구역 {n}"],
+      spot: ["Rack {n}", "선반 {n}"],
+    },
+    {
+      role: "office",
+      name: ["Office building", "사무동"],
+      zone: ["Floor {n}", "{n}층"],
+      spot: ["Office {n}", "사무실 {n}"],
+    },
+  ],
+  categories: [
+    { code: "machine", name: ["Production equipment", "생산 설비"] },
+    { code: "product", name: ["Products", "제품"] },
+    { code: "material", name: ["Raw materials", "원자재"] },
+    { code: "supplies", name: ["Supplies", "소모품"] },
+    {
+      code: "machine.drive",
+      name: ["Drive units", "구동부"],
+      parent: "machine",
+    },
+    {
+      code: "machine.spindle",
+      name: ["Spindle units", "주축부"],
+      parent: "machine",
+    },
+    {
+      code: "product.assembly",
+      name: ["Subassemblies", "중간 조립품"],
+      parent: "product",
+    },
+    {
+      code: "product.part",
+      name: ["Machined parts", "가공 부품"],
+      parent: "product",
+    },
+    {
+      code: "material.metal",
+      name: ["Metals", "금속 소재"],
+      parent: "material",
+    },
+    {
+      code: "supplies.fastener",
+      name: ["Fasteners", "체결류"],
+      parent: "supplies",
+    },
+    {
+      code: "machine.hydraulics",
+      name: ["Hydraulic units", "유압부"],
+      parent: "machine",
+    },
+    {
+      code: "machine.control",
+      name: ["Controls", "제어부"],
+      parent: "machine",
+    },
+    {
+      code: "supplies.fluid",
+      name: ["Oils and fluids", "유류"],
+      parent: "supplies",
+    },
+    {
+      code: "supplies.tool",
+      name: ["Cutting tools", "절삭 공구"],
+      parent: "supplies",
+    },
+    { code: "supplies.seal", name: ["Seals", "밀봉류"], parent: "supplies" },
+    {
+      code: "supplies.filter",
+      name: ["Filters", "여과기"],
+      parent: "supplies",
+    },
+    {
+      code: "supplies.electric",
+      name: ["Electrical supplies", "전기 자재"],
+      parent: "supplies",
+    },
+    {
+      code: "supplies.safety",
+      name: ["Safety gear", "안전 용품"],
+      parent: "supplies",
+    },
+    {
+      code: "supplies.packing",
+      name: ["Packing materials", "포장 자재"],
+      parent: "supplies",
+    },
+    {
+      code: "material.resin",
+      name: ["Resins", "수지 소재"],
+      parent: "material",
+    },
+    {
+      code: "machine.fitting",
+      name: ["Equipment fittings", "설비 부속"],
+      parent: "machine",
+    },
+    {
+      code: "product.fitting",
+      name: ["Product fittings", "제품 부속"],
+      parent: "product",
+    },
+    {
+      code: "material.metal.bar",
+      name: ["Bars", "봉재"],
+      parent: "material.metal",
+    },
+    {
+      code: "material.metal.sheet",
+      name: ["Sheets", "판재"],
+      parent: "material.metal",
+    },
+    {
+      code: "machine.spindle.fitting",
+      name: ["Spindle fittings", "주축 부속"],
+      parent: "machine.spindle",
+    },
+    {
+      code: "machine.drive.fitting",
+      name: ["Drive fittings", "구동 부속"],
+      parent: "machine.drive",
+    },
+    {
+      code: "machine.hydraulics.fitting",
+      name: ["Hydraulic fittings", "유압 부속"],
+      parent: "machine.hydraulics",
+    },
+    {
+      code: "machine.control.fitting",
+      name: ["Control fittings", "제어 부속"],
+      parent: "machine.control",
+    },
+    {
+      code: "product.assembly.fitting",
+      name: ["Subassembly fittings", "조립품 부속"],
+      parent: "product.assembly",
+    },
+    {
+      code: "supplies.fastener.bolt",
+      name: ["Bolts", "볼트"],
+      parent: "supplies.fastener",
+    },
+    {
+      code: "supplies.fastener.nut",
+      name: ["Nuts and washers", "너트 · 와셔"],
+      parent: "supplies.fastener",
+    },
+    {
+      code: "supplies.fluid.oil",
+      name: ["Lubricants", "윤활유"],
+      parent: "supplies.fluid",
+    },
+    {
+      code: "supplies.fluid.coolant",
+      name: ["Coolants", "절삭유"],
+      parent: "supplies.fluid",
+    },
+    {
+      code: "supplies.tool.mill",
+      name: ["End mills", "엔드밀"],
+      parent: "supplies.tool",
+    },
+    {
+      code: "supplies.tool.drill",
+      name: ["Drills", "드릴"],
+      parent: "supplies.tool",
+    },
+    {
+      code: "supplies.seal.ring",
+      name: ["O-rings", "오링"],
+      parent: "supplies.seal",
+    },
+    {
+      code: "supplies.seal.gasket",
+      name: ["Gaskets", "개스킷"],
+      parent: "supplies.seal",
+    },
+    {
+      code: "supplies.electric.cable",
+      name: ["Cables", "전선"],
+      parent: "supplies.electric",
+    },
+    {
+      code: "supplies.safety.glove",
+      name: ["Gloves", "장갑"],
+      parent: "supplies.safety",
+    },
+    {
+      code: "supplies.packing.box",
+      name: ["Boxes", "상자"],
+      parent: "supplies.packing",
+    },
+  ],
+  assetTypes: [
+    {
+      kind: "machining",
+      model: "machining",
+      prefix: "MC",
+      name: ["MC-500 No. {n}", "MC-500 {n}호기"],
+      structure: MACHINING,
+      share: 3,
+      hours: [5, 11],
+      uses: [1, 4],
+      cyclesPerUse: 12,
+      inspectionInterval: 60,
+      yearlyHours: 4200,
+      majorKey: "spindle",
+      wearKey: "spindleBearing",
+    },
+    {
+      kind: "press",
+      model: "press",
+      prefix: "PR",
+      name: ["PR-200 No. {n}", "PR-200 {n}호기"],
+      structure: PRESS,
+      share: 2,
+      hours: [4, 10],
+      uses: [1, 3],
+      cyclesPerUse: 20,
+      inspectionInterval: 80,
+      yearlyHours: 3600,
+      majorKey: "clutch",
+      wearKey: "clutchDisc",
+    },
+    {
+      kind: "robot",
+      model: "robot",
+      prefix: "AR",
+      name: ["AR-60 No. {n}", "AR-60 {n}호기"],
+      structure: ROBOT,
+      share: 1,
+      hours: [6, 12],
+      uses: [1, 3],
+      cyclesPerUse: 16,
+      inspectionInterval: 100,
+      yearlyHours: 4500,
+      majorKey: "joint",
+      wearKey: "jointReducer",
+    },
+  ],
+  products: [
+    { model: "reducer", structure: REDUCER },
+    { model: "pump", structure: PUMP },
+    { model: "actuator", structure: ACTUATOR },
+  ],
+  fittings: [
+    { name: ["seal set", "실링 세트"], price: 26 },
+    { name: ["fastener kit", "체결 키트"], price: 14 },
+    { name: ["bracket", "브래킷"], price: 32 },
+    { name: ["sensor", "감지기"], price: 140 },
+    { name: ["harness", "배선 묶음"], price: 85 },
+    { name: ["bushing", "부싱"], price: 18 },
+  ],
+  supplies: [
+    {
+      name: ["Alloy steel bar", "합금강 봉재"],
+      category: "material.metal.bar",
+      kind: "raw",
+      unit: "kg",
+      price: 4,
+      specs: DIAMETERS,
+    },
+    {
+      name: ["Cold-rolled sheet", "냉연 강판"],
+      category: "material.metal.sheet",
+      kind: "raw",
+      unit: "kg",
+      price: 2,
+      specs: THICKNESSES,
+    },
+    {
+      name: ["Gear oil", "기어유"],
+      category: "supplies.fluid.oil",
+      kind: "consumable",
+      unit: "L",
+      price: 9,
+      specs: GRADES,
+    },
+    {
+      name: ["Hex bolt", "육각 볼트"],
+      category: "supplies.fastener.bolt",
+      kind: "consumable",
+      unit: "EA",
+      price: 1,
+      specs: METRIC,
+    },
+    {
+      name: ["End mill", "엔드밀"],
+      category: "supplies.tool.mill",
+      kind: "consumable",
+      unit: "EA",
+      price: 46,
+      specs: DIAMETERS,
+    },
+    {
+      name: ["O-ring", "오링"],
+      category: "supplies.seal.ring",
+      kind: "consumable",
+      unit: "EA",
+      price: 1,
+      specs: DIAMETERS,
+    },
+    {
+      name: ["Cutting fluid", "절삭유"],
+      category: "supplies.fluid.coolant",
+      kind: "consumable",
+      unit: "L",
+      price: 7,
+      specs: GRADES,
+    },
+    {
+      name: ["Aluminum bar", "알루미늄 봉재"],
+      category: "material.metal.bar",
+      kind: "raw",
+      unit: "kg",
+      price: 8,
+      specs: DIAMETERS,
+    },
+    {
+      name: ["Hex nut", "육각 너트"],
+      category: "supplies.fastener.nut",
+      kind: "consumable",
+      unit: "EA",
+      price: 1,
+      specs: METRIC,
+    },
+    {
+      name: ["Carbide drill", "초경 드릴"],
+      category: "supplies.tool.drill",
+      kind: "consumable",
+      unit: "EA",
+      price: 38,
+      specs: DIAMETERS,
+    },
+    {
+      name: ["Stainless sheet", "스테인리스 판재"],
+      category: "material.metal.sheet",
+      kind: "raw",
+      unit: "kg",
+      price: 6,
+      specs: THICKNESSES,
+    },
+    {
+      name: ["Gasket", "개스킷"],
+      category: "supplies.seal.gasket",
+      kind: "consumable",
+      unit: "EA",
+      price: 5,
+      specs: DIAMETERS,
+    },
+    {
+      name: ["Nylon resin", "나일론 수지"],
+      category: "material.resin",
+      kind: "raw",
+      unit: "kg",
+      price: 5,
+      specs: GRADES,
+    },
+    {
+      name: ["Oil filter", "오일 여과기"],
+      category: "supplies.filter",
+      kind: "consumable",
+      unit: "EA",
+      price: 22,
+      specs: GRADES,
+    },
+    {
+      name: ["Control cable", "제어 전선"],
+      category: "supplies.electric.cable",
+      kind: "consumable",
+      unit: "EA",
+      price: 12,
+      specs: GRADES,
+    },
+    {
+      name: ["Work gloves", "작업 장갑"],
+      category: "supplies.safety.glove",
+      kind: "consumable",
+      unit: "EA",
+      price: 2,
+      specs: GRADES,
+    },
+    {
+      name: ["Shipping box", "포장 상자"],
+      category: "supplies.packing.box",
+      kind: "consumable",
+      unit: "EA",
+      price: 3,
+      specs: GRADES,
+    },
+  ],
+  partners: {
+    share: 1,
+    kinds: [
+      {
+        kind: "supplier",
+        weight: 5,
+        lines: [
+          ["metal", ["Precision", "정밀"]],
+          ["metal", ["Metal", "금속"]],
+          ["electronics", ["Electric", "전기"]],
+          ["chemicals", ["Chemicals", "화학"]],
+        ],
+      },
+      {
+        kind: "customer",
+        weight: 4,
+        lines: [
+          ["machinery", ["Machinery", "기계"]],
+          ["machinery", ["Systems", "시스템"]],
+          ["automation", ["Automation", "자동화"]],
+          ["automation", ["Robotics", "로보틱스"]],
+        ],
+      },
+      {
+        kind: "carrier",
+        weight: 1,
+        lines: [
+          ["transport", ["Logistics", "물류"]],
+          ["transport", ["Transport", "운송"]],
+        ],
+      },
+    ],
+    countries: ["410", "392", "704", "276", "840"],
+  },
+  domain: "maker.example",
 };

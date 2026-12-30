@@ -1,0 +1,103 @@
+/** ADR-355 breakdown §6 — the target rows of the shared tables and of the events behind them. */
+import type { SampleSizeId } from "./types";
+
+export interface SampleCounts {
+  readonly orgs: number;
+  readonly groups: number;
+  readonly people: number;
+  readonly users: number;
+  readonly roles: number;
+  readonly permissions: number;
+  readonly userRoles: number;
+  readonly rolePermissions: number;
+  readonly sites: number;
+  readonly locations: number;
+  readonly itemCategories: number;
+  readonly items: number;
+  readonly fittings: number;
+  readonly assets: number;
+  readonly partners: number;
+  readonly partnerContacts: number;
+  /** Operation records over the year. */
+  readonly operations: number;
+  /** Visits to maintenance: past ones, then those going on (by the asset's status). */
+  readonly visits: number;
+  readonly now: {
+    readonly maintenance: number;
+    readonly waitingParts: number;
+    readonly inspection: number;
+  };
+  /** Visits in which a major component is changed. */
+  readonly swaps: number;
+}
+
+export const SAMPLE_COUNTS: Readonly<
+  Record<Exclude<SampleSizeId, "structure">, SampleCounts>
+> = {
+  small: {
+    orgs: 8,
+    groups: 3,
+    people: 40,
+    users: 24,
+    roles: 5,
+    permissions: 20,
+    userRoles: 30,
+    rolePermissions: 40,
+    sites: 2,
+    locations: 24,
+    itemCategories: 10,
+    items: 90,
+    fittings: 0,
+    assets: 6,
+    partners: 20,
+    partnerContacts: 30,
+    operations: 45,
+    visits: 3,
+    now: { maintenance: 1, waitingParts: 1, inspection: 1 },
+    swaps: 2,
+  },
+  medium: {
+    orgs: 30,
+    groups: 6,
+    people: 240,
+    users: 160,
+    roles: 8,
+    permissions: 40,
+    userRoles: 220,
+    rolePermissions: 120,
+    sites: 3,
+    locations: 90,
+    itemCategories: 24,
+    items: 220,
+    fittings: 2,
+    assets: 30,
+    partners: 90,
+    partnerContacts: 160,
+    operations: 360,
+    visits: 27,
+    now: { maintenance: 2, waitingParts: 1, inspection: 2 },
+    swaps: 8,
+  },
+  large: {
+    orgs: 60,
+    groups: 10,
+    people: 800,
+    users: 600,
+    roles: 12,
+    permissions: 40,
+    userRoles: 800,
+    rolePermissions: 200,
+    sites: 4,
+    locations: 240,
+    itemCategories: 40,
+    items: 600,
+    fittings: 6,
+    assets: 60,
+    partners: 400,
+    partnerContacts: 700,
+    operations: 880,
+    visits: 80,
+    now: { maintenance: 4, waitingParts: 3, inspection: 3 },
+    swaps: 20,
+  },
+};
