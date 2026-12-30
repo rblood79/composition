@@ -25,7 +25,7 @@
 
 #### [355](355-sample-data-business-models.md) — 샘플 데이터를 하나의 업무 세계로
 
-- **상태** Proposed. 2026-12-30 에 공유 개념 7개와 업무 모델 9개로 다시 썼다. 설계 리뷰 Round 1 (codex — HIGH 6 · MEDIUM 5) 의 지적을 2026-12-31 에 반영했고, 수리 확인과 구현 전이다.
+- **상태** Proposed. 2026-12-30 에 공유 개념 7개와 업무 모델 9개로 다시 썼다. 설계 리뷰 Round 1 (codex — HIGH 6 · MEDIUM 5) 과 Round 2 (수리 검증 — 남은 HIGH 1 · MEDIUM 3) 의 지적을 2026-12-31 에 반영했고, 수리 확인과 구현 전이다.
 - **범위** 조직·사람·품목·자산 같은 공유 개념을 한 번만 만들고 업무 모델과 산업별 내용을 얹는다. 기존 프리셋 28개를 모두 다시 만든다. [상세 설계](design/355-sample-data-business-models-breakdown.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 웹·Chrome 확장·Electron의 공통 실행 경계
