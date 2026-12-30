@@ -1,0 +1,1 @@
+import{_o as t,uo as n}from"./publish--oQMadz2.js";import{Tt as e}from"./publish-rac-shared-CW3f2DBQ.js";var r=n(),i={en:{completed:`Completed`,current:`In progress`,upcoming:`Upcoming`},ko:{completed:`완료`,current:`진행 중`,upcoming:`예정`}};function a(n){let a=t(i)[n.status];return a?(0,r.jsx)(e,{children:a}):null}export{a as CatalogTimelineStatus};
