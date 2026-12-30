@@ -1,1 +1,0 @@
-import{Um as e}from"./publish-BAxua5Po.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
