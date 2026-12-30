@@ -296,6 +296,7 @@ export {
 export type { FontFaceAsset, FontRegistryV2 };
 
 import {
+  CODE_FONT_FACE,
   SPECTRUM_FONT_FACES,
   SPECTRUM_SANS_FAMILY,
 } from "@composition/rendering";
@@ -336,7 +337,7 @@ export const DEFAULT_FONT_OPTIONS = [
     label: "System Sans",
   },
   {
-    // (The S2 code font in both consumers — `withSpectrumCodeFamily`; an OS font by name is the DOM's alone.)
+    // (The code font in both consumers — `withCodeFontFamily`; an OS font by name is the DOM's alone.)
     value: "monospace",
     label: "Monospace",
   },
@@ -377,6 +378,9 @@ const BUILTIN_FONT_FACES: readonly { family: string; weight: string }[] = [
   { family: "Pretendard", weight: "100 900" },
   { family: "Inter", weight: "100 900" },
   ...SPECTRUM_FONT_FACES,
+  // (The code font's one Regular face — its `@font-face` answers every weight so neither consumer
+  //  synthesizes a bold; the weight it has is this one.)
+  { family: CODE_FONT_FACE.family, weight: CODE_FONT_FACE.keyWeight },
 ];
 
 /** face 하나가 그리는 굵기 — 가변 서체의 범위 (`100 900`) 는 이름이 있는 단계 전부. */

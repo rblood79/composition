@@ -24,8 +24,9 @@ describe("getFontWeightOptions", () => {
     for (const face of ranged) expect(weights(face.family)).toEqual(ALL);
   });
 
-  it("고정 굵기 face 는 그 굵기만", () => {
-    expect(weights("source-code-pro")).toEqual(["400", "700"]);
+  it("코드 서체는 Regular 하나 — 굵게를 고를 수 없다", () => {
+    expect(weights("Monoplex KR")).toEqual(["400"]);
+    expect(weights('"Monoplex KR", monospace')).toEqual(["400"]);
   });
 
   it("font-family 목록이면 첫 서체의 굵기", () => {

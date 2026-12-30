@@ -21,42 +21,10 @@ export const SPECTRUM_SANS_FONT = {
 } as const;
 
 export const SPECTRUM_SERIF_FAMILY = "adobe-clean-spectrum-srf-vf";
-export const SPECTRUM_CODE_FAMILY = "source-code-pro";
 export const SPECTRUM_SERIF_STACK =
   'adobe-clean-spectrum-srf-vf, adobe-clean-serif, "Source Serif", Georgia, serif';
-export const SPECTRUM_CODE_STACK =
-  'source-code-pro, "Source Code Pro", monospace';
-
-const CODE_GENERICS: ReadonlySet<string> = new Set([
-  "monospace",
-  "ui-monospace",
-]);
 const familyName = (family: string) =>
   family.trim().replace(/^["']|["']$/g, "");
-
-/**
- * A CSS font-family list with the S2 code font ahead of its `monospace`: the browser draws that generic
- * with an OS font (Courier · Menlo), which the Canvas cannot read and drew as the default sans. Every reader
- * of a family list goes through this one — the DOM's CSS, the Canvas's families and the faces to load. A list
- * that names the default sans first draws that one, and stays as written.
- */
-export function withSpectrumCodeFamily(familyList: string): string {
-  const parts = familyList.split(",").map((part) => part.trim());
-  const generic = parts.findIndex((part) =>
-    CODE_GENERICS.has(familyName(part).toLowerCase()),
-  );
-  if (
-    generic < 0 ||
-    parts
-      .slice(0, generic)
-      .some((part) =>
-        [SPECTRUM_CODE_FAMILY, DEFAULT_SANS_FAMILY].includes(familyName(part)),
-      )
-  )
-    return familyList;
-  parts.splice(generic, 0, SPECTRUM_CODE_FAMILY);
-  return parts.join(", ");
-}
 
 export interface SpectrumFontFace {
   family: string;
@@ -101,24 +69,6 @@ export const SPECTRUM_FONT_FACES: readonly SpectrumFontFace[] = [
       "https://use.typekit.net/af/45f67c/0000000000000000775c55a3/31/l?primer=f592e0a4b9356877842506ce344308576437e4f677d7c9b78ca2162e6cad991a&fvd=i1&v=3",
     url: "https://use.typekit.net/af/45f67c/0000000000000000775c55a3/31/a?primer=f592e0a4b9356877842506ce344308576437e4f677d7c9b78ca2162e6cad991a&fvd=i1&v=3",
   },
-  {
-    family: "source-code-pro",
-    style: "normal",
-    weight: "700",
-    keyWeight: "700",
-    browserUrl:
-      "https://use.typekit.net/af/88da4d/00000000000000007758ce1a/31/l?primer=f592e0a4b9356877842506ce344308576437e4f677d7c9b78ca2162e6cad991a&fvd=n7&v=3",
-    url: "https://use.typekit.net/af/88da4d/00000000000000007758ce1a/31/a?primer=f592e0a4b9356877842506ce344308576437e4f677d7c9b78ca2162e6cad991a&fvd=n7&v=3",
-  },
-  {
-    family: "source-code-pro",
-    style: "normal",
-    weight: "400",
-    keyWeight: "400",
-    browserUrl:
-      "https://use.typekit.net/af/80f457/00000000000000007758ce1d/31/l?primer=f592e0a4b9356877842506ce344308576437e4f677d7c9b78ca2162e6cad991a&fvd=n4&v=3",
-    url: "https://use.typekit.net/af/80f457/00000000000000007758ce1d/31/a?primer=f592e0a4b9356877842506ce344308576437e4f677d7c9b78ca2162e6cad991a&fvd=n4&v=3",
-  },
 ];
 
 export const SPECTRUM_SANS_FONT_CSS = `
@@ -134,21 +84,20 @@ ${SPECTRUM_FONT_FACES.map(
 }`,
 ).join("\n")}`;
 
-/** S2가 제공하는 face 중 현재 글꼴 요청에 필요한 것만 고른다. */
+/**
+ * S2가 제공하는 face 중 현재 글꼴 요청에 필요한 것만 고른다. (코드 서체는 여기 없다 — 저장소의 파일
+ * 하나다, `codeFont.ts`.)
+ */
 export function spectrumFontFacesFor(
   familyList: string,
-  weight = 400,
+  _weight = 400,
   style = "normal",
 ): readonly SpectrumFontFace[] {
-  const families = withSpectrumCodeFamily(familyList)
-    .split(",")
-    .map(familyName);
+  const families = familyList.split(",").map(familyName);
   return SPECTRUM_FONT_FACES.filter(
     (face) =>
       families.includes(face.family) &&
-      face.style === (style === "oblique" ? "italic" : style) &&
-      (face.family !== SPECTRUM_CODE_FAMILY ||
-        face.keyWeight === (weight > 500 ? "700" : "400")),
+      face.style === (style === "oblique" ? "italic" : style),
   );
 }
 

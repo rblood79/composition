@@ -6,7 +6,12 @@ import type {
   Paint,
   EmbindEnumEntity,
 } from "canvaskit-wasm";
-import { cssFontVariations } from "@composition/rendering";
+import {
+  CODE_FONT_FAMILY,
+  CODE_FONT_WEIGHT,
+  codeFontParts,
+  cssFontVariations,
+} from "@composition/rendering";
 import {
   resolveFontVariantFeatures,
   DEFAULT_FONT_FEATURES,
@@ -346,6 +351,14 @@ export function renderText(
       },
     );
   };
+  // The code font has one face: at a bold request SkParagraph emboldens it, the DOM draws it as it is. The
+  //   parts of a text that font draws are asked at its own weight; the rest keep the style's (`codeFontParts`
+  //   — `undefined` when there is nothing to split).
+  const codeParts = (text: string, weight: number) =>
+    codeFontParts(text, node.text!.fontFamilies, weight, {
+      loaded: (family) => skiaFontManager.hasFont(family),
+      draws: (char) => skiaFontManager.hasGlyph(CODE_FONT_FAMILY, char),
+    });
   // A chip run's text on its own (its width is the placeholder's · drawn at it — `addChipPlaceholder`):
   //   the main paragraph's text style with the run's weight · size · color. Laid out; the caller deletes.
   const chipTextParagraph = (run: SkiaTextRun, text: string): Paragraph => {
@@ -356,7 +369,7 @@ export function renderText(
     ];
     const fontSize = run.fontSize ?? node.text!.fontSize;
     const weight = run.fontWeight ?? node.text!.fontWeight ?? 400;
-    const style = {
+    const styleAt = (weight: number) => ({
       fontFamilies: families,
       locale: node.text!.locale,
       fontSize,
@@ -373,21 +386,29 @@ export function renderText(
       ...(heightMultiplier > 0 ? { heightMultiplier, halfLeading: true } : {}),
       ...(features.length > 0 ? { fontFeatures: features } : {}),
       fontVariations: cssFontVariations(weight, 100, fontSize),
-    };
+    });
+    const style = styleAt(weight);
     const builder = ck.ParagraphBuilder.MakeFromFontCollection(
       new ck.ParagraphStyle({ textStyle: style }),
       skiaFontManager.getFontCollection(),
     );
     // (The ink every paragraph takes — `withTextInk`: a token's label is the weight of the
     //  Preview's whatever its color.)
-    const textStyle = new ck.TextStyle(style);
-    if (
-      !withTextInk(ck, style.color, (fg, bg) =>
-        builder.pushPaintStyle(textStyle, fg, bg),
+    const push = (weight: number): void => {
+      const textStyle = new ck.TextStyle(styleAt(weight));
+      if (
+        !withTextInk(ck, style.color, (fg, bg) =>
+          builder.pushPaintStyle(textStyle, fg, bg),
+        )
       )
-    )
-      builder.pushStyle(textStyle);
-    builder.addText(text);
+        builder.pushStyle(textStyle);
+    };
+    push(weight);
+    for (const part of codeParts(text, weight) ?? [{ text, own: false }]) {
+      if (part.own) push(CODE_FONT_WEIGHT);
+      builder.addText(part.text);
+      if (part.own) builder.pop();
+    }
     const paragraph = builder.build();
     builder.delete();
     paragraph.layout(100000);
@@ -1043,7 +1064,12 @@ export function renderText(
     //
     // Decorations are not SkParagraph's: it places them from the font's underline metrics, the
     // Preview by Chrome's rules — `drawCssDecorations` draws them after the text (2026-11-02).
-    const runTextStyle = (fontSize: number, run?: SkiaTextRun) =>
+    // (`weight`: the code font's own, for the parts it draws at a bold request — `addText`.)
+    const runTextStyle = (
+      fontSize: number,
+      run?: SkiaTextRun,
+      weight: number | undefined = run?.fontWeight,
+    ) =>
       new ck.TextStyle({
         fontFamilies: run
           ? paintFamilies(processedText, run)
@@ -1052,8 +1078,8 @@ export function renderText(
         fontSize,
         fontStyle: {
           weight:
-            run?.fontWeight !== undefined
-              ? (fontWeightMap[run.fontWeight] ?? fontWeight)
+            weight !== undefined
+              ? (fontWeightMap[weight] ?? fontWeight)
               : fontWeight,
           slant:
             run?.fontStyle !== undefined
@@ -1071,7 +1097,7 @@ export function renderText(
           ? { fontFeatures: fontFeatureTags }
           : {}),
         fontVariations: cssFontVariations(
-          run?.fontWeight ?? node.text!.fontWeight ?? 400,
+          weight ?? node.text!.fontWeight ?? 400,
           100,
           fontSize,
         ),
@@ -1081,14 +1107,40 @@ export function renderText(
       target: typeof builder,
       fontSize: number,
       run?: SkiaTextRun,
+      weight?: number,
     ): void => {
-      const style = runTextStyle(fontSize, run);
+      const style =
+        weight === undefined
+          ? runTextStyle(fontSize, run)
+          : runTextStyle(fontSize, run, weight);
       if (
         !withTextInk(ck, run?.color ?? node.text!.color, (fg, bg) =>
           target.pushPaintStyle(style, fg, bg),
         )
       )
         target.pushStyle(style);
+    };
+    // Text in the style pushed for it (`fontSize` · `run` are that style's). Where the code font draws
+    //   at a bold request, its parts go in at the face's own weight (`codeParts`).
+    const addText = (
+      target: typeof builder,
+      text: string,
+      fontSize: number,
+      run?: SkiaTextRun,
+    ): void => {
+      const parts = codeParts(
+        text,
+        run?.fontWeight ?? node.text!.fontWeight ?? 400,
+      );
+      if (!parts) {
+        target.addText(text);
+        return;
+      }
+      for (const part of parts) {
+        if (part.own) pushRun(target, fontSize, run, CODE_FONT_WEIGHT);
+        target.addText(part.text);
+        if (part.own) target.pop();
+      }
     };
     // ADR-299 — each run in its own style over the node's (the small-caps synthesis inside it).
     const addRuns = (
@@ -1099,16 +1151,16 @@ export function renderText(
       const addPart = (part: string, run?: SkiaTextRun) => {
         const size = run?.fontSize ?? node.text!.fontSize;
         if (!synthSmallCaps) {
-          target.addText(part);
+          addText(target, part, size, run);
           return;
         }
         for (const piece of splitSmallCapsRuns(part, fontVariantStr)) {
           if (!piece.small) {
-            target.addText(piece.text);
+            addText(target, piece.text, size, run);
             continue;
           }
           pushRun(target, size * SMALL_CAPS_SCALE, run);
-          target.addText(piece.text);
+          addText(target, piece.text, size * SMALL_CAPS_SCALE, run);
           target.pop();
         }
       };
@@ -1146,13 +1198,13 @@ export function renderText(
         for (const run of splitSmallCapsRuns(text, fontVariantStr)) {
           if (run.small) {
             pushRun(target, node.text!.fontSize * SMALL_CAPS_SCALE);
-            target.addText(run.text);
+            addText(target, run.text, node.text!.fontSize * SMALL_CAPS_SCALE);
             target.pop();
           } else {
-            target.addText(run.text);
+            addText(target, run.text, node.text!.fontSize);
           }
         }
-      } else target.addText(text);
+      } else addText(target, text, node.text!.fontSize);
     };
     const contentParagraph = (
       style: typeof paraStyle,
@@ -1221,7 +1273,12 @@ export function renderText(
         ),
       );
       pushRun(narrow, run?.fontSize ?? node.text!.fontSize, run);
-      narrow.addText(`${first}\u2026`);
+      addText(
+        narrow,
+        `${first}\u2026`,
+        run?.fontSize ?? node.text!.fontSize,
+        run,
+      );
       const own = narrow.build();
       own.layout(100000);
       own.layout(Math.ceil(own.getMaxIntrinsicWidth()) + 1);

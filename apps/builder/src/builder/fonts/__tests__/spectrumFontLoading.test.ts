@@ -64,7 +64,7 @@ it("normal이 로드되어도 italic을 별도로 받고 이미 받은 face는 �
   expect(state.load).toHaveBeenCalledTimes(1);
 });
 
-it("같은 face의 동시 요청은 한 번 받고 필요한 code 굵기를 구분한다", async () => {
+it("같은 face의 동시 요청은 한 번 받는다", async () => {
   let release!: () => void;
   state.load.mockImplementationOnce(
     () =>
@@ -72,15 +72,47 @@ it("같은 face의 동시 요청은 한 번 받고 필요한 code 굵기를 구�
         release = resolve;
       }),
   );
-  const request = [{ family: "source-code-pro", weight: 700 }];
+  const request = [{ family: "adobe-clean-spectrum-srf-vf", weight: 700 }];
   const first = loadSpectrumFontsToSkia(request);
   const second = loadSpectrumFontsToSkia(request);
   expect(state.load).toHaveBeenCalledTimes(1);
   release();
   expect(await first).toBe(1);
   expect(await second).toBe(0);
-  await loadSpectrumFontsToSkia([{ family: "source-code-pro", weight: 400 }]);
-  expect(state.load.mock.calls[1][2]).toBe("400");
+});
+
+it("코드 서체는 저장소의 파일 하나다 — 굵기 · 기울임이 달라도 같은 face 를 한 번 받는다", async () => {
+  const check = vi.fn(() => false);
+  const FontFaceMock = vi.fn(function (
+    _family: string,
+    _source: string,
+    _descriptors: FontFaceDescriptors,
+  ) {
+    return { load: vi.fn(async () => {}) };
+  });
+  vi.stubGlobal("FontFace", FontFaceMock);
+  vi.stubGlobal("document", { fonts: { check, add: vi.fn() } });
+  expect(
+    await loadSpectrumFontsToSkia([
+      { family: "monospace", weight: 700 },
+      { family: '"Monoplex KR", monospace', weight: 400, style: "italic" },
+    ]),
+  ).toBe(1);
+  expect(state.load).toHaveBeenCalledTimes(1);
+  const [family, url, weight, style] = state.load.mock.calls[0];
+  expect([family, weight, style]).toEqual(["Monoplex KR", "400", "normal"]);
+  // (the Canvas reads the uncompressed file — every font change parses each buffer again)
+  expect(url).toBe(`${import.meta.env.BASE_URL}fonts/MonoplexKR-Regular.ttf`);
+  expect(url).not.toMatch(/^https?:/);
+  // the DOM reads the same font's woff2, declared for every weight (no synthetic bold)
+  expect(FontFaceMock.mock.calls[0]?.[1]).toBe(
+    `url(${import.meta.env.BASE_URL}fonts/MonoplexKR-Regular.woff2)`,
+  );
+  expect(FontFaceMock.mock.calls[0]?.[2]).toEqual({
+    weight: "100 900",
+    style: "normal",
+  });
+  expect(await loadSpectrumFontsToSkia([{ family: "ui-monospace" }])).toBe(0);
 });
 
 it("요청하지 않은 S2 face를 받지 않고 실패 후 재시도할 수 있다", async () => {

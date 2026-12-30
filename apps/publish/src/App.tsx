@@ -1,5 +1,8 @@
 import type { AssetRef, FontRegistryV2 } from "@composition/shared";
-import { SPECTRUM_SANS_FONT_CSS } from "../../../packages/shared/src/catalog/runtime/fontDefaults";
+import {
+  codeFontFaceCss,
+  SPECTRUM_SANS_FONT_CSS,
+} from "../../../packages/shared/src/catalog/runtime/fontDefaults";
 // (값은 모듈 경로로 import 한다 — `@composition/shared` barrel 은 재수출하는 모든 모듈을 실행 대상으로 만들어,
 //   모듈 로드 때 실행되는 코드가 있는 것 (데이터 편집 schema 와 zod …) 을 방문자 첫 로드에 붙든다.)
 import { setAssetUrlResolver } from "../../../packages/shared/src/utils/assetRef";
@@ -69,7 +72,8 @@ function injectGoogleFontsCss() {
   if (!document.getElementById("composition-spectrum-fonts")) {
     const style = document.createElement("style");
     style.id = "composition-spectrum-fonts";
-    style.textContent = SPECTRUM_SANS_FONT_CSS;
+    // (The code font is a file beside the app — `fonts/` under the base, the Builder's public folder.)
+    style.textContent = `${SPECTRUM_SANS_FONT_CSS}\n${codeFontFaceCss(import.meta.env.BASE_URL)}`;
     document.head.appendChild(style);
   }
   if (document.getElementById(GOOGLE_FONTS_CSS_ID)) return;

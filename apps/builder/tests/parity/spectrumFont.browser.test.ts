@@ -92,8 +92,7 @@ it.each(cases)(
           span.getBoundingClientRect().width - paragraph.getMaxIntrinsicWidth(),
         ),
       ).toBeLessThan(0.5);
-      const override =
-        face.family === "source-code-pro" ? "serif" : "monospace";
+      const override = "monospace";
       span.style.fontFamily = override;
       expect(getComputedStyle(span).fontFamily).toBe(override);
       expect(

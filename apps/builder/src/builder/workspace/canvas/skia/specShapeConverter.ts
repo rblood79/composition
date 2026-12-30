@@ -5,7 +5,7 @@
  * CanvasKit/Skia 렌더러가 이해하는 SkiaNodeData로 변환한다.
  */
 
-import { withSpectrumCodeFamily } from "@composition/rendering";
+import { withCodeFontFamily } from "@composition/rendering";
 import { cssBlurToSigma } from "./blurSigma";
 import { cssDashPattern } from "./nodeRendererShapes";
 import type { Shape, ColorValue } from "@composition/rendering";
@@ -1102,7 +1102,7 @@ export function specShapesToSkia(
         //  measured the OS face and lifted a Gantt bar label half a pixel, 2026-12-24.)
         const fontFamilies = shape.fontFamily
           ? [
-              ...withSpectrumCodeFamily(shape.fontFamily)
+              ...withCodeFontFamily(shape.fontFamily)
                 .split(",")
                 .map((f: string) => f.trim().replace(/['"]/g, ""))
                 .filter(

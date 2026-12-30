@@ -49,6 +49,30 @@ describe("catalog font use (CANVAS_PERF_SCALING_2026-11 B4)", () => {
     expect(hidden.reads()).toBe(0);
   });
 
+  it("asks for the font of an OTP input's digits — the rule shape's, which no record carries", () => {
+    const read = createCatalogFontUseReader();
+    const filled = record("otp", {}, {
+      derivedProps: { _otpCode: "407" },
+    } as Partial<CatalogConsumerNode>);
+    expect(read([filled.node], undefined, () => undefined).requests).toEqual([
+      {
+        family: "Pretendard, ui-sans-serif, system-ui, sans-serif",
+        weight: 400,
+        style: "normal",
+      },
+      { family: "monospace", weight: 400, style: "normal" },
+    ]);
+    // empty cells draw no digit: no face to fetch
+    const empty = record("otp", {}, {
+      derivedProps: { _otpCode: "" },
+    } as Partial<CatalogConsumerNode>);
+    expect(
+      read([empty.node], undefined, () => undefined).requests.map(
+        (request) => request.family,
+      ),
+    ).not.toContain("monospace");
+  });
+
   it("requests a face from the authored and inherited font fields without reading text layout", () => {
     const keys = new Set<string>();
     const visual = new Proxy(
