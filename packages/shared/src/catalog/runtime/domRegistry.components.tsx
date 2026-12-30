@@ -11,6 +11,7 @@ import {
   Fragment,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -50,6 +51,7 @@ import {
   CatalogRowPinMenu,
   CatalogTableRowPinMeasure,
 } from "./tableOperationsDom.components";
+import { watchCatalogTableCover } from "./tableScrollCover";
 
 /** A Table's default name by language (S2 intl style — English otherwise). */
 const TABLE_NAME = { en: "Table", ko: "표" } as const;
@@ -266,6 +268,16 @@ export function CatalogTable({
       ? { borderRadius: 0 }
       : undefined;
   const boxStyle = quiet ? { ...style, ...quiet } : style;
+  const given = (props as { ref?: Ref<HTMLElement> }).ref;
+  // (One callback while the given ref is the same: a new one each render detaches the element. A
+  //  focused row · cell scrolls clear of the sticky header and the pinned ones — the watch.)
+  const ref = useMemo(
+    () =>
+      mergeRefs(tableElement, given, (element: HTMLElement | null) =>
+        element ? watchCatalogTableCover(element) : undefined,
+      ),
+    [given],
+  );
   const table = createElement(RacTable as ElementType, {
     // (Its default name in the site's language — ADR-335 Phase 3, the Gantt's completeness table:
     //  a ko site said 「Table」.)
@@ -293,14 +305,7 @@ export function CatalogTable({
     // (Its height is the record's box height — the Styles height, as on the Canvas.)
     style: tableResizable ? RESIZABLE_TABLE_STYLE : boxStyle,
     "data-node-table": "",
-    ...(cellSelection || syncs
-      ? {
-          ref: mergeRefs(
-            tableElement,
-            (props as { ref?: Ref<HTMLElement> }).ref,
-          ),
-        }
-      : {}),
+    ref,
   });
   const provided = cellSelection
     ? createElement(

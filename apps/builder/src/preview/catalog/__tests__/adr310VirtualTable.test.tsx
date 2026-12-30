@@ -213,6 +213,15 @@ describe("ADR-310 Phase 8 — a virtual Table's rows", () => {
     await settle();
     expect(rowIndexes()[0]).toBe(120 - grown / 2 + CATALOG_ROW_WINDOW_STEP);
     expect(rows()).toBe(grown);
+    // (A focused cell asks for a page more on each side — `CatalogTableLayout`: a short move leaves
+    //  the window where it is, and PageUp · PageDown still find the cell a page away.)
+    const ahead = 40;
+    act(() => showRows(owner, 100, 139, 250, ahead));
+    await settle();
+    expect(rows()).toBe(grown + 2 * ahead);
+    act(() => showRows(owner, 86, 125, 250, ahead));
+    await settle();
+    expect(rowIndexes()[0]).toBeLessThanOrEqual(86 - ahead);
     // (Drawn without the `Virtualizer` every row is in view: every row is a record.)
     act(() => showRows(owner, 0, 249, 250));
     await settle();

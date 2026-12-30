@@ -253,3 +253,511 @@ index 4c5f0410ff15361b3c856f1a9e485f2ca92ad541..dbd62d7c7a27878425928d89ec20d2d1
                  let shouldSkipFocusRestore = (modality === 'virtual' || modality === null) && (0, $2add3ce32c6007eb$export$a11b0059900ceec8)() && (0, $2add3ce32c6007eb$export$6446a186d09e379e)();
                  // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
                  let activeElement = (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)(ownerDocument);
+diff --git a/dist/private/grid/GridKeyboardDelegate.cjs b/dist/private/grid/GridKeyboardDelegate.cjs
+index 7c3d9595c18967c80f2b847780c2c4df02eb007b..ec9b1a45f61195ac1bede007d787f54266ae7a9e 100644
+--- a/dist/private/grid/GridKeyboardDelegate.cjs
++++ b/dist/private/grid/GridKeyboardDelegate.cjs
+@@ -177,7 +177,8 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+         if (key != null && (item && this.isCell(item) && global || this.focusMode === 'cell')) {
+             let item = this.collection.getItem(key);
+             if (!item) return null;
+-            key = (0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getFirstItem)((0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getChildNodes)(item, this.collection))?.key ?? null;
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            key = (0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getFirstItem)((0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getChildNodes)(item, this.collection))?.key ?? key;
+         }
+         // Otherwise, focus the row itself.
+         return key;
+@@ -204,7 +205,8 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+             let item = this.collection.getItem(key);
+             if (!item) return null;
+             let children = (0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getChildNodes)(item, this.collection);
+-            key = (0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getLastItem)(children)?.key ?? null;
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            key = (0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getLastItem)(children)?.key ?? key;
+         }
+         // Otherwise, focus the row itself.
+         return key;
+@@ -215,8 +217,11 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+         if (!itemRect) return null;
+         let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
+         while(itemRect && itemRect.y > pageY && key != null){
+-            key = this.getKeyAbove(key) ?? null;
+-            if (key == null) break;
++            // composition patch: the last one that has a key, as getKeyPageBelow (a windowed table's rows
++            // further up have no cells yet).
++            let nextKey = this.getKeyAbove(key);
++            if (nextKey == null) break;
++            key = nextKey;
+             itemRect = this.layoutDelegate.getItemRect(key);
+         }
+         return key;
+diff --git a/dist/private/grid/GridKeyboardDelegate.js b/dist/private/grid/GridKeyboardDelegate.js
+index 0bdc69732945d5af641bed45b0b718b3c0f51635..4d4232e844d8df43c1ad2f109f9639bf988ba24e 100644
+--- a/dist/private/grid/GridKeyboardDelegate.js
++++ b/dist/private/grid/GridKeyboardDelegate.js
+@@ -182,7 +182,8 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+             let item = this.collection.getItem(key);
+             if (!item) return null;
+             var _getFirstItem_key1;
+-            key = (_getFirstItem_key1 = (_getFirstItem1 = (0, $gGlnM$getFirstItem)((0, $gGlnM$getChildNodes)(item, this.collection))) === null || _getFirstItem1 === void 0 ? void 0 : _getFirstItem1.key) !== null && _getFirstItem_key1 !== void 0 ? _getFirstItem_key1 : null;
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            key = (_getFirstItem_key1 = (_getFirstItem1 = (0, $gGlnM$getFirstItem)((0, $gGlnM$getChildNodes)(item, this.collection))) === null || _getFirstItem1 === void 0 ? void 0 : _getFirstItem1.key) !== null && _getFirstItem_key1 !== void 0 ? _getFirstItem_key1 : key;
+         }
+         // Otherwise, focus the row itself.
+         return key;
+@@ -213,7 +214,8 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+             if (!item) return null;
+             let children = (0, $gGlnM$getChildNodes)(item, this.collection);
+             var _getLastItem_key1;
+-            key = (_getLastItem_key1 = (_getLastItem1 = (0, $gGlnM$getLastItem)(children)) === null || _getLastItem1 === void 0 ? void 0 : _getLastItem1.key) !== null && _getLastItem_key1 !== void 0 ? _getLastItem_key1 : null;
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            key = (_getLastItem_key1 = (_getLastItem1 = (0, $gGlnM$getLastItem)(children)) === null || _getLastItem1 === void 0 ? void 0 : _getLastItem1.key) !== null && _getLastItem_key1 !== void 0 ? _getLastItem_key1 : key;
+         }
+         // Otherwise, focus the row itself.
+         return key;
+@@ -224,9 +226,11 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+         if (!itemRect) return null;
+         let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
+         while(itemRect && itemRect.y > pageY && key != null){
+-            var _this_getKeyAbove;
+-            key = (_this_getKeyAbove = this.getKeyAbove(key)) !== null && _this_getKeyAbove !== void 0 ? _this_getKeyAbove : null;
+-            if (key == null) break;
++            // composition patch: the last one that has a key, as getKeyPageBelow (a windowed table's rows
++            // further up have no cells yet).
++            let nextKey = this.getKeyAbove(key);
++            if (nextKey == null) break;
++            key = nextKey;
+             itemRect = this.layoutDelegate.getItemRect(key);
+         }
+         return key;
+diff --git a/dist/private/grid/GridKeyboardDelegate.mjs b/dist/private/grid/GridKeyboardDelegate.mjs
+index 864d78d065d516c4a0ad3b42a52be90398ae5491..64d0078bf5fba94b3b3f95f01c2bd7b6df6f6a44 100644
+--- a/dist/private/grid/GridKeyboardDelegate.mjs
++++ b/dist/private/grid/GridKeyboardDelegate.mjs
+@@ -171,7 +171,8 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+         if (key != null && (item && this.isCell(item) && global || this.focusMode === 'cell')) {
+             let item = this.collection.getItem(key);
+             if (!item) return null;
+-            key = (0, $94u1a$getFirstItem)((0, $94u1a$getChildNodes)(item, this.collection))?.key ?? null;
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            key = (0, $94u1a$getFirstItem)((0, $94u1a$getChildNodes)(item, this.collection))?.key ?? key;
+         }
+         // Otherwise, focus the row itself.
+         return key;
+@@ -198,7 +199,8 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+             let item = this.collection.getItem(key);
+             if (!item) return null;
+             let children = (0, $94u1a$getChildNodes)(item, this.collection);
+-            key = (0, $94u1a$getLastItem)(children)?.key ?? null;
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            key = (0, $94u1a$getLastItem)(children)?.key ?? key;
+         }
+         // Otherwise, focus the row itself.
+         return key;
+@@ -209,8 +211,11 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+         if (!itemRect) return null;
+         let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
+         while(itemRect && itemRect.y > pageY && key != null){
+-            key = this.getKeyAbove(key) ?? null;
+-            if (key == null) break;
++            // composition patch: the last one that has a key, as getKeyPageBelow (a windowed table's rows
++            // further up have no cells yet).
++            let nextKey = this.getKeyAbove(key);
++            if (nextKey == null) break;
++            key = nextKey;
+             itemRect = this.layoutDelegate.getItemRect(key);
+         }
+         return key;
+diff --git a/dist/private/selection/useSelectableCollection.cjs b/dist/private/selection/useSelectableCollection.cjs
+index e25f3ef50810d95c27122cbe29efc3c149e9eeb1..86ba9a3c66ce73f0cc2eb4e6e7704e475e241bba 100644
+--- a/dist/private/selection/useSelectableCollection.cjs
++++ b/dist/private/selection/useSelectableCollection.cjs
+@@ -62,6 +62,22 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+     scrollRef = ref, linkBehavior: linkBehavior = 'action', UNSTABLE_focusOnEntry: UNSTABLE_focusOnEntry } = options;
+     let { direction: direction } = (0, $2522e612fa919664$exports.useLocale)();
+     let router = (0, $75bd88aab025820b$exports.useRouter)();
++    // composition patch: Home, End, PageUp and PageDown that moved the focus are handled — returning false
++    // let the browser scroll as well, and a windowed table scrolled its focused row away. What that scroll
++    // also covered: Ctrl + Home and End are no keyboard modality, so nothing scrolled to the focused item
++    // after a click, and an item focused already (scrolled away since) is brought back into view. A text
++    // input keeps its own keys.
++    const movedByKey = (e, key)=>{
++        let target = e.target;
++        let isTextInput = target?.localName === 'input' && !/^(checkbox|radio|button|submit|reset|image|file|color)$/.test(target.type) || target?.localName === 'textarea' || target?.isContentEditable;
++        if (isTextInput) return false;
++        if ((0, $d0df89f3abe2c2ca$exports.getInteractionModality)() !== 'keyboard') (0, $d0df89f3abe2c2ca$exports.setInteractionModality)('keyboard');
++        let element = ref.current ? (0, $b07dd3d1fedd87d6$exports.getItemElement)(ref, key) : null;
++        if (element && (0, $da02ee888921bc9e$exports.isFocusWithin)(element)) (0, $9a1324d6ffd8bbb0$exports.scrollIntoViewport)(element, {
++            containingElement: ref.current
++        });
++        return undefined;
++    };
+     const navigateToKey = (e, key, childFocus)=>{
+         if (key != null) {
+             if (manager.isLink(key) && linkBehavior === 'selection' && selectOnFocus && !(0, $b07dd3d1fedd87d6$exports.isNonContiguousSelectionModifier)(e)) {
+@@ -118,6 +134,7 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+             let firstKey = delegate.getFirstKey(manager.focusedKey, (0, $d74c59468d7890a7$exports.isCtrlKeyPressed)(e));
+             manager.setFocusedKey(firstKey);
+             if (firstKey != null) {
++                let handled = movedByKey(e, firstKey);
+                 if ((0, $d74c59468d7890a7$exports.isCtrlKeyPressed)(e) && e.shiftKey && manager.selectionMode === 'multiple') {
+                     manager.extendSelection(firstKey);
+                     return;
+@@ -125,6 +142,7 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+                     manager.replaceSelection(firstKey);
+                     return;
+                 }
++                return handled;
+             }
+         }
+         return false;
+@@ -157,6 +175,7 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+             let lastKey = delegate.getLastKey(manager.focusedKey, (0, $d74c59468d7890a7$exports.isCtrlKeyPressed)(e));
+             manager.setFocusedKey(lastKey);
+             if (lastKey != null) {
++                let handled = movedByKey(e, lastKey);
+                 if ((0, $d74c59468d7890a7$exports.isCtrlKeyPressed)(e) && e.shiftKey && manager.selectionMode === 'multiple') {
+                     manager.extendSelection(lastKey);
+                     return;
+@@ -164,6 +183,7 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+                     manager.replaceSelection(lastKey);
+                     return;
+                 }
++                return handled;
+             }
+         }
+         return false;
+@@ -171,14 +191,20 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+     let pageDown = (e)=>{
+         if (delegate.getKeyPageBelow && manager.focusedKey != null) {
+             let nextKey = delegate.getKeyPageBelow(manager.focusedKey);
+-            if (nextKey != null) return navigateToKey(e, nextKey);
++            if (nextKey != null) {
++                navigateToKey(e, nextKey);
++                return movedByKey(e, nextKey);
++            }
+         }
+         return false;
+     };
+     let pageUp = (e)=>{
+         if (delegate.getKeyPageAbove && manager.focusedKey != null) {
+             let nextKey = delegate.getKeyPageAbove(manager.focusedKey);
+-            if (nextKey != null) return navigateToKey(e, nextKey);
++            if (nextKey != null) {
++                navigateToKey(e, nextKey);
++                return movedByKey(e, nextKey);
++            }
+         }
+         return false;
+     };
+@@ -247,15 +273,15 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+             ...withShiftSel('ArrowLeft', arrowLeft),
+             ...withShiftSel('ArrowRight', arrowRight),
+             ...withShiftSel('PageDown', pageDown),
+-            ...withShiftSel('PageUp', pageUp)
++            ...withShiftSel('PageUp', pageUp),
++            ...withShiftSel('Home', home),
++            ...withShiftSel('End', end)
+         },
+         allowRepeats: true
+     });
+     // oxlint-disable react/react-compiler
+     let { keyboardProps: keyboardProps } = (0, $6d2f10bb8b359da5$exports.useKeyboard)({
+         shortcuts: {
+-            ...withShiftSel('Home', home),
+-            ...withShiftSel('End', end),
+             'Mod+A': aHandler,
+             Escape: escape,
+             Tab: tab,
+diff --git a/dist/private/selection/useSelectableCollection.js b/dist/private/selection/useSelectableCollection.js
+index 455e4a4cb5d1c88479e2d4ac64c296c8eb954bf5..7b8f107b8875a9e236e5e2573a87787a2e6d2802 100644
+--- a/dist/private/selection/useSelectableCollection.js
++++ b/dist/private/selection/useSelectableCollection.js
+@@ -4,7 +4,7 @@ import {focusSafely as $56c81cdebdc6a696$export$80f3e147d781571c} from "../inter
+ import {focusWithoutScrolling as $d559d872031c749f$export$de79e2c695e052f3} from "../utils/focusWithoutScrolling.js";
+ import {getActiveElement as $d8ac7ed472840322$export$cd4e5573fbe2b576, getEventTarget as $d8ac7ed472840322$export$e58f029f0fbfdb29, isFocusWithin as $d8ac7ed472840322$export$b4f377a2b6254582, nodeContains as $d8ac7ed472840322$export$4282f70798064fe0} from "../utils/shadowdom/DOMFunctions.js";
+ import {getFocusableTreeWalker as $903814aeb7d53b38$export$2d6ec8fc375ceafa} from "../focus/FocusScope.js";
+-import {getInteractionModality as $b50b1cc8a843ace7$export$630ff653c5ada6a9} from "../interactions/useFocusVisible.js";
++import {getInteractionModality as $b50b1cc8a843ace7$export$630ff653c5ada6a9, setInteractionModality as $b50b1cc8a843ace7$export$8397ddfc504fdb9a} from "../interactions/useFocusVisible.js";
+ import {getItemElement as $8f207f199487227b$export$c3d8340acf92597f, isNonContiguousSelectionModifier as $8f207f199487227b$export$d3e3bd3e26688c04, useCollectionId as $8f207f199487227b$export$881eb0d9f3605d9d} from "./utils.js";
+ import {isCtrlKeyPressed as $2224c9ee07fd529d$export$16792effe837dba3} from "../utils/keyboard.js";
+ import {isMac as $d5a2be505488529f$export$9ac100e40613ea10} from "../utils/platform.js";
+@@ -57,6 +57,22 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+     scrollRef = ref, linkBehavior: linkBehavior = 'action', UNSTABLE_focusOnEntry: UNSTABLE_focusOnEntry } = options;
+     let { direction: direction } = (0, $4defb058003b3e05$export$43bb16f9c6d9e3f7)();
+     let router = (0, $044d3c97ce5d6621$export$9a302a45f65d0572)();
++    // composition patch: Home, End, PageUp and PageDown that moved the focus are handled — returning false
++    // let the browser scroll as well, and a windowed table scrolled its focused row away. What that scroll
++    // also covered: Ctrl + Home and End are no keyboard modality, so nothing scrolled to the focused item
++    // after a click, and an item focused already (scrolled away since) is brought back into view. A text
++    // input keeps its own keys.
++    const movedByKey = (e, key)=>{
++        let target = e.target;
++        let isTextInput = target?.localName === 'input' && !/^(checkbox|radio|button|submit|reset|image|file|color)$/.test(target.type) || target?.localName === 'textarea' || target?.isContentEditable;
++        if (isTextInput) return false;
++        if ((0, $b50b1cc8a843ace7$export$630ff653c5ada6a9)() !== 'keyboard') (0, $b50b1cc8a843ace7$export$8397ddfc504fdb9a)('keyboard');
++        let element = ref.current ? (0, $8f207f199487227b$export$c3d8340acf92597f)(ref, key) : null;
++        if (element && (0, $d8ac7ed472840322$export$b4f377a2b6254582)(element)) (0, $6507765bd7f5ad94$export$c826860796309d1b)(element, {
++            containingElement: ref.current
++        });
++        return undefined;
++    };
+     const navigateToKey = (e, key, childFocus)=>{
+         if (key != null) {
+             if (manager.isLink(key) && linkBehavior === 'selection' && selectOnFocus && !(0, $8f207f199487227b$export$d3e3bd3e26688c04)(e)) {
+@@ -115,6 +131,7 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+             let firstKey = delegate.getFirstKey(manager.focusedKey, (0, $2224c9ee07fd529d$export$16792effe837dba3)(e));
+             manager.setFocusedKey(firstKey);
+             if (firstKey != null) {
++                let handled = movedByKey(e, firstKey);
+                 if ((0, $2224c9ee07fd529d$export$16792effe837dba3)(e) && e.shiftKey && manager.selectionMode === 'multiple') {
+                     manager.extendSelection(firstKey);
+                     return;
+@@ -122,6 +139,7 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+                     manager.replaceSelection(firstKey);
+                     return;
+                 }
++                return handled;
+             }
+         }
+         return false;
+@@ -156,6 +174,7 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+             let lastKey = delegate.getLastKey(manager.focusedKey, (0, $2224c9ee07fd529d$export$16792effe837dba3)(e));
+             manager.setFocusedKey(lastKey);
+             if (lastKey != null) {
++                let handled = movedByKey(e, lastKey);
+                 if ((0, $2224c9ee07fd529d$export$16792effe837dba3)(e) && e.shiftKey && manager.selectionMode === 'multiple') {
+                     manager.extendSelection(lastKey);
+                     return;
+@@ -163,6 +182,7 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+                     manager.replaceSelection(lastKey);
+                     return;
+                 }
++                return handled;
+             }
+         }
+         return false;
+@@ -170,14 +190,20 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+     let pageDown = (e)=>{
+         if (delegate.getKeyPageBelow && manager.focusedKey != null) {
+             let nextKey = delegate.getKeyPageBelow(manager.focusedKey);
+-            if (nextKey != null) return navigateToKey(e, nextKey);
++            if (nextKey != null) {
++                navigateToKey(e, nextKey);
++                return movedByKey(e, nextKey);
++            }
+         }
+         return false;
+     };
+     let pageUp = (e)=>{
+         if (delegate.getKeyPageAbove && manager.focusedKey != null) {
+             let nextKey = delegate.getKeyPageAbove(manager.focusedKey);
+-            if (nextKey != null) return navigateToKey(e, nextKey);
++            if (nextKey != null) {
++                navigateToKey(e, nextKey);
++                return movedByKey(e, nextKey);
++            }
+         }
+         return false;
+     };
+@@ -246,15 +272,15 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+             ...withShiftSel('ArrowLeft', arrowLeft),
+             ...withShiftSel('ArrowRight', arrowRight),
+             ...withShiftSel('PageDown', pageDown),
+-            ...withShiftSel('PageUp', pageUp)
++            ...withShiftSel('PageUp', pageUp),
++            ...withShiftSel('Home', home),
++            ...withShiftSel('End', end)
+         },
+         allowRepeats: true
+     });
+     // oxlint-disable react/react-compiler
+     let { keyboardProps: keyboardProps } = (0, $bf74df7506f65576$export$8f71654801c2f7cd)({
+         shortcuts: {
+-            ...withShiftSel('Home', home),
+-            ...withShiftSel('End', end),
+             'Mod+A': aHandler,
+             Escape: escape,
+             Tab: tab,
+diff --git a/dist/private/selection/useSelectableCollection.mjs b/dist/private/selection/useSelectableCollection.mjs
+index c9cb2650e73ec5f5d7085bdebc036bae202cabb5..4a5085adb712870cc37b3d6eb8a2bd3ab29ce4cf 100644
+--- a/dist/private/selection/useSelectableCollection.mjs
++++ b/dist/private/selection/useSelectableCollection.mjs
+@@ -4,7 +4,7 @@ import {focusSafely as $f192c2f16961cbe0$export$80f3e147d781571c} from "../inter
+ import {focusWithoutScrolling as $1969ac565cfec8d0$export$de79e2c695e052f3} from "../utils/focusWithoutScrolling.mjs";
+ import {getActiveElement as $23f2114a1b82827e$export$cd4e5573fbe2b576, getEventTarget as $23f2114a1b82827e$export$e58f029f0fbfdb29, isFocusWithin as $23f2114a1b82827e$export$b4f377a2b6254582, nodeContains as $23f2114a1b82827e$export$4282f70798064fe0} from "../utils/shadowdom/DOMFunctions.mjs";
+ import {getFocusableTreeWalker as $535772f9d2c1f38d$export$2d6ec8fc375ceafa} from "../focus/FocusScope.mjs";
+-import {getInteractionModality as $8f5a2122b0992be3$export$630ff653c5ada6a9} from "../interactions/useFocusVisible.mjs";
++import {getInteractionModality as $8f5a2122b0992be3$export$630ff653c5ada6a9, setInteractionModality as $8f5a2122b0992be3$export$8397ddfc504fdb9a} from "../interactions/useFocusVisible.mjs";
+ import {getItemElement as $22bbea12c2567021$export$c3d8340acf92597f, isNonContiguousSelectionModifier as $22bbea12c2567021$export$d3e3bd3e26688c04, useCollectionId as $22bbea12c2567021$export$881eb0d9f3605d9d} from "./utils.mjs";
+ import {isCtrlKeyPressed as $bb39c0fc1c19b34c$export$16792effe837dba3} from "../utils/keyboard.mjs";
+ import {isMac as $2add3ce32c6007eb$export$9ac100e40613ea10} from "../utils/platform.mjs";
+@@ -56,6 +56,22 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+     scrollRef = ref, linkBehavior: linkBehavior = 'action', UNSTABLE_focusOnEntry: UNSTABLE_focusOnEntry } = options;
+     let { direction: direction } = (0, $2eb8e6d23f3d0cb0$export$43bb16f9c6d9e3f7)();
+     let router = (0, $caaf0dd3060ed57c$export$9a302a45f65d0572)();
++    // composition patch: Home, End, PageUp and PageDown that moved the focus are handled — returning false
++    // let the browser scroll as well, and a windowed table scrolled its focused row away. What that scroll
++    // also covered: Ctrl + Home and End are no keyboard modality, so nothing scrolled to the focused item
++    // after a click, and an item focused already (scrolled away since) is brought back into view. A text
++    // input keeps its own keys.
++    const movedByKey = (e, key)=>{
++        let target = e.target;
++        let isTextInput = target?.localName === 'input' && !/^(checkbox|radio|button|submit|reset|image|file|color)$/.test(target.type) || target?.localName === 'textarea' || target?.isContentEditable;
++        if (isTextInput) return false;
++        if ((0, $8f5a2122b0992be3$export$630ff653c5ada6a9)() !== 'keyboard') (0, $8f5a2122b0992be3$export$8397ddfc504fdb9a)('keyboard');
++        let element = ref.current ? (0, $22bbea12c2567021$export$c3d8340acf92597f)(ref, key) : null;
++        if (element && (0, $23f2114a1b82827e$export$b4f377a2b6254582)(element)) (0, $51a3e22a5186a962$export$c826860796309d1b)(element, {
++            containingElement: ref.current
++        });
++        return undefined;
++    };
+     const navigateToKey = (e, key, childFocus)=>{
+         if (key != null) {
+             if (manager.isLink(key) && linkBehavior === 'selection' && selectOnFocus && !(0, $22bbea12c2567021$export$d3e3bd3e26688c04)(e)) {
+@@ -112,6 +128,7 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+             let firstKey = delegate.getFirstKey(manager.focusedKey, (0, $bb39c0fc1c19b34c$export$16792effe837dba3)(e));
+             manager.setFocusedKey(firstKey);
+             if (firstKey != null) {
++                let handled = movedByKey(e, firstKey);
+                 if ((0, $bb39c0fc1c19b34c$export$16792effe837dba3)(e) && e.shiftKey && manager.selectionMode === 'multiple') {
+                     manager.extendSelection(firstKey);
+                     return;
+@@ -119,6 +136,7 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+                     manager.replaceSelection(firstKey);
+                     return;
+                 }
++                return handled;
+             }
+         }
+         return false;
+@@ -151,6 +169,7 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+             let lastKey = delegate.getLastKey(manager.focusedKey, (0, $bb39c0fc1c19b34c$export$16792effe837dba3)(e));
+             manager.setFocusedKey(lastKey);
+             if (lastKey != null) {
++                let handled = movedByKey(e, lastKey);
+                 if ((0, $bb39c0fc1c19b34c$export$16792effe837dba3)(e) && e.shiftKey && manager.selectionMode === 'multiple') {
+                     manager.extendSelection(lastKey);
+                     return;
+@@ -158,6 +177,7 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+                     manager.replaceSelection(lastKey);
+                     return;
+                 }
++                return handled;
+             }
+         }
+         return false;
+@@ -165,14 +185,20 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+     let pageDown = (e)=>{
+         if (delegate.getKeyPageBelow && manager.focusedKey != null) {
+             let nextKey = delegate.getKeyPageBelow(manager.focusedKey);
+-            if (nextKey != null) return navigateToKey(e, nextKey);
++            if (nextKey != null) {
++                navigateToKey(e, nextKey);
++                return movedByKey(e, nextKey);
++            }
+         }
+         return false;
+     };
+     let pageUp = (e)=>{
+         if (delegate.getKeyPageAbove && manager.focusedKey != null) {
+             let nextKey = delegate.getKeyPageAbove(manager.focusedKey);
+-            if (nextKey != null) return navigateToKey(e, nextKey);
++            if (nextKey != null) {
++                navigateToKey(e, nextKey);
++                return movedByKey(e, nextKey);
++            }
+         }
+         return false;
+     };
+@@ -241,15 +267,15 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+             ...withShiftSel('ArrowLeft', arrowLeft),
+             ...withShiftSel('ArrowRight', arrowRight),
+             ...withShiftSel('PageDown', pageDown),
+-            ...withShiftSel('PageUp', pageUp)
++            ...withShiftSel('PageUp', pageUp),
++            ...withShiftSel('Home', home),
++            ...withShiftSel('End', end)
+         },
+         allowRepeats: true
+     });
+     // oxlint-disable react/react-compiler
+     let { keyboardProps: keyboardProps } = (0, $8296dad1a4c5e0dc$export$8f71654801c2f7cd)({
+         shortcuts: {
+-            ...withShiftSel('Home', home),
+-            ...withShiftSel('End', end),
+             'Mod+A': aHandler,
+             Escape: escape,
+             Tab: tab,
+diff --git a/dist/private/table/TableKeyboardDelegate.cjs b/dist/private/table/TableKeyboardDelegate.cjs
+index 37fe15ecfc36c80cd60b8a5d31313635a3166baf..c1cef7151010eac195cec91669081f9610472fce 100644
+--- a/dist/private/table/TableKeyboardDelegate.cjs
++++ b/dist/private/table/TableKeyboardDelegate.cjs
+@@ -35,7 +35,9 @@ class $48a48f66ad648db1$export$da43f8f5cb04028d extends (0, $d1b3c33fb98eea6a$ex
+             if (firstKey == null) return null;
+             let firstItem = this.collection.getItem(firstKey);
+             if (!firstItem) return null;
+-            return super.getKeyForItemInRowByIndex(firstKey, startItem.index);
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            let cellKey = super.getKeyForItemInRowByIndex(firstKey, startItem.index);
++            return cellKey != null ? cellKey : firstKey;
+         }
+         return super.getKeyBelow(key, options);
+     }
+@@ -52,6 +54,8 @@ class $48a48f66ad648db1$export$da43f8f5cb04028d extends (0, $d1b3c33fb98eea6a$ex
+         let superKey = super.getKeyAbove(key, options);
+         let superItem = superKey != null ? this.collection.getItem(superKey) : null;
+         if (superItem && superItem.type !== 'headerrow') return superKey;
++        // composition patch: a row above without cells (outside a windowed table's window) is not the header.
++        if (superKey == null && this.isCell(startItem) && startItem.parentKey != null && this.findPreviousKey(startItem.parentKey, (item)=>item.type === 'item', options && options.includeDisabled) != null) return null;
+         // If no item was found, and focus was on a cell, then focus the
+         // corresponding column header.
+         if (this.isCell(startItem)) return this.collection.columns[startItem.index].key;
+diff --git a/dist/private/table/TableKeyboardDelegate.js b/dist/private/table/TableKeyboardDelegate.js
+index 6627a3b477ebd27a43b2dd0f341015cc6ac886d1..02ae8894f61904c83ea1c737c990a3bd0baa7871 100644
+--- a/dist/private/table/TableKeyboardDelegate.js
++++ b/dist/private/table/TableKeyboardDelegate.js
+@@ -29,7 +29,9 @@ class $a2b612fa9883d53c$export$da43f8f5cb04028d extends (0, $bd737065d28db63c$ex
+             if (firstKey == null) return null;
+             let firstItem = this.collection.getItem(firstKey);
+             if (!firstItem) return null;
+-            return super.getKeyForItemInRowByIndex(firstKey, startItem.index);
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            let cellKey = super.getKeyForItemInRowByIndex(firstKey, startItem.index);
++            return cellKey != null ? cellKey : firstKey;
+         }
+         return super.getKeyBelow(key, options);
+     }
+@@ -46,6 +48,8 @@ class $a2b612fa9883d53c$export$da43f8f5cb04028d extends (0, $bd737065d28db63c$ex
+         let superKey = super.getKeyAbove(key, options);
+         let superItem = superKey != null ? this.collection.getItem(superKey) : null;
+         if (superItem && superItem.type !== 'headerrow') return superKey;
++        // composition patch: a row above without cells (outside a windowed table's window) is not the header.
++        if (superKey == null && this.isCell(startItem) && startItem.parentKey != null && this.findPreviousKey(startItem.parentKey, (item)=>item.type === 'item', options && options.includeDisabled) != null) return null;
+         // If no item was found, and focus was on a cell, then focus the
+         // corresponding column header.
+         if (this.isCell(startItem)) return this.collection.columns[startItem.index].key;
+diff --git a/dist/private/table/TableKeyboardDelegate.mjs b/dist/private/table/TableKeyboardDelegate.mjs
+index d3e1ca7309600b328e06af13812ad23658525fbe..3cf11c4d8ed3cf00df4698c6633a38e560a90a99 100644
+--- a/dist/private/table/TableKeyboardDelegate.mjs
++++ b/dist/private/table/TableKeyboardDelegate.mjs
+@@ -29,7 +29,9 @@ class $0048eb146240e3fa$export$da43f8f5cb04028d extends (0, $c7bb87e55e1ab755$ex
+             if (firstKey == null) return null;
+             let firstItem = this.collection.getItem(firstKey);
+             if (!firstItem) return null;
+-            return super.getKeyForItemInRowByIndex(firstKey, startItem.index);
++            // composition patch: a row outside a windowed table's window has no cells — the row itself.
++            let cellKey = super.getKeyForItemInRowByIndex(firstKey, startItem.index);
++            return cellKey != null ? cellKey : firstKey;
+         }
+         return super.getKeyBelow(key, options);
+     }
+@@ -46,6 +48,8 @@ class $0048eb146240e3fa$export$da43f8f5cb04028d extends (0, $c7bb87e55e1ab755$ex
+         let superKey = super.getKeyAbove(key, options);
+         let superItem = superKey != null ? this.collection.getItem(superKey) : null;
+         if (superItem && superItem.type !== 'headerrow') return superKey;
++        // composition patch: a row above without cells (outside a windowed table's window) is not the header.
++        if (superKey == null && this.isCell(startItem) && startItem.parentKey != null && this.findPreviousKey(startItem.parentKey, (item)=>item.type === 'item', options && options.includeDisabled) != null) return null;
+         // If no item was found, and focus was on a cell, then focus the
+         // corresponding column header.
+         if (this.isCell(startItem)) return this.collection.columns[startItem.index].key;

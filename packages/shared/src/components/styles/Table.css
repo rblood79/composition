@@ -937,6 +937,30 @@
       background-color: inherit;
     }
 
+    /* A focused row · cell scrolls clear of what stands over the rows — the sticky header, the
+       pinned rows and columns (`tableScrollCover.ts` measures them). The header's and the pinned
+       ones' own places are over the rows: they take none. */
+    .react-aria-Row:not([data-pinned-row]),
+    .react-aria-Row:not([data-pinned-row]) > .react-aria-Cell,
+    .react-aria-Row:not([data-pinned-row])
+      > [role="presentation"]
+      > .react-aria-Cell {
+      scroll-margin-block: var(--table-cover-top, 0px)
+        var(--table-cover-bottom, 0px);
+    }
+    .react-aria-Cell:not([data-pinned]) {
+      scroll-margin-inline: var(--table-cover-start, 0px)
+        var(--table-cover-end, 0px);
+    }
+
+    /* A windowed row without its cells yet (`catalogWindowRowPending`) is as tall as the place the
+       `Virtualizer` gives it: RAC scrolls to the row's own box, and one of no height left the last
+       row under the edge (End). */
+    .react-aria-Row[data-row-pending] {
+      box-sizing: border-box;
+      block-size: 100%;
+    }
+
     /* In the `Virtualizer` RAC's `TableLayout` makes a pinned row's wrapper sticky at its own
        place (`CatalogTableLayout` — Phase 0 S3): the body is a column whose blank (`::before`)
        stands between the top rows and the bottom ones, so a bottom row stands at the body's end —
