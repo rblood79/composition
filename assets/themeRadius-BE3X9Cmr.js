@@ -1,0 +1,1 @@
+import{Hm as e}from"./publish-DppONF2_.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

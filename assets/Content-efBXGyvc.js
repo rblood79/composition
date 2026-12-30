@@ -1,0 +1,1 @@
+import{So as e,uo as t}from"./publish-DppONF2_.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,className:`react-aria-Text`})}export{r as t};
