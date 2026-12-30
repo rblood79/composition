@@ -1,6 +1,6 @@
 # ADR-356 breakdown — 정적 납품 묶음
 
-> 본문: [ADR-356](../356-static-delivery-bundle-export.md). 코드 위치는 `1d460d1bd2` (2026-12-30) 기준이다. 제품 코드는 바꾸지 않았다. 새로 제안하는 이름 (`runtime.json` · `config.json` · `bundle.json` · `ApiServerEntry`) 은 모양만 보인 것이고 Phase 0 에서 확정한다. 사용자 결정 다섯은 2026-12-30 에 확정됐고 아래는 그 결정을 반영한 설계다 — 결정 3 은 같은 날 사용자가 「싣지 않는다」 로 바꿨다 (첫 출시의 언어는 한국어와 영어다).
+> 본문: [ADR-356](../356-static-delivery-bundle-export.md). 코드 위치는 `1d460d1bd2` (2026-12-30) 기준이고, 설계 리뷰 Round 1 을 반영하며 더한 사실 (V17 ~ V20 · F15 ~ F17 · A14 ~ A18) 은 `c26753d03c` 기준이다. 제품 코드는 바꾸지 않았다. 새로 제안하는 이름 (`runtime.json` · `config.json` · `bundle.json` · `ApiServerEntry`) 은 모양만 보인 것이고 Phase 0 에서 확정한다. 사용자 결정 여섯은 2026-12-30 에 확정됐고 아래는 그 결정을 반영한 설계다 — 결정 3 은 같은 날 사용자가 「싣지 않는다」 로 바꿨고 (첫 출시의 언어는 한국어와 영어다), 결정 6 (「HTTP도 지원」) 은 설계 리뷰 Round 1 (codex) 의 지적으로 생긴 질문의 답이다. 리뷰의 지적별 반영은 본문 Status 의 인용 블록에 있다.
 
 ## 1. 분리 기록과 범위
 
@@ -11,77 +11,90 @@
 3. **선행 ADR 의 전제**: ADR-286 은 접근 보호의 비밀을 「publish 서버 측」 에 둔다고 정했다 (사용자 결정 2). 2026-12-30 범위 결정으로 composition 쪽 서버는 없다 — 그 전제를 승계하지 않는다. 이 ADR 은 접근 보호를 다루지 않고 (다음 ADR), 묶음이 그것을 집행하지 않는다는 사실만 적는다. ADR-346 의 「Preview · Publish 안의 문서 요청은 브라우저 fetch 를 유지한다」 (결정 2) 는 그대로 승계한다 — 코드로 확인했다 (§2 V14).
 4. 전제 검증을 판독에 미루지 않는다. 위 1 ~ 3 과 §2 의 사실이 그 검증이다.
 
-| 범위 안                                                | 범위 밖 (이유)                                                                    |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| 묶음의 구조와 내보내기 동작                            | 현재 사용자와 역할 · 401 처리 · 요청과 승인의 완성 (다음 ADR 「보는 사람」)       |
-| 게시 런타임의 폴더 · 상대 경로 · 파일 목록             | 사이트 접근 설정 · sitemap · robots · redirect (ADR-286 의 열린 phase 그대로)     |
-| 제품이 내는 외부 요청 0 (서체) 과 그 게이트            | Builder 의 배포 형태 (ADR-346)                                                    |
-| 언어별 서체 경로 (ja · zh) 의 삭제                     | 일본어 · 중국어를 위한 서체 싣기 (첫 출시의 언어는 한국어 · 영어 — 사용자 결정 3) |
-| API 서버 · 환경 설정 파일 · 쿠키 동반 · 비밀 값의 제외 | Builder 안에서 환경을 바꿔 가며 미리 보는 기능                                    |
-| 내보내기 전 점검 · 묶음 기록 · 갱신 납품 · 설치 안내   | 명령줄 내보내기 도구 · service worker · 서체 subset · 게시본의 서버 쪽 버전 기록  |
-| `<head>` 의 정적 반영 (제목 · 언어 · 설명 · favicon)   | Builder 사용 설명서                                                               |
+| 범위 안                                                                        | 범위 밖 (이유)                                                                                            |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 묶음의 구조와 내보내기 동작                                                    | 현재 사용자와 역할 · 401 처리 · 요청과 승인의 완성 (다음 ADR 「보는 사람」)                               |
+| 게시 런타임의 폴더 · 상대 경로 · 파일 목록                                     | 사이트 접근 설정 · sitemap · robots · redirect (ADR-286 의 열린 phase 그대로)                             |
+| 제품이 내는 외부 요청 0 (서체) 과 그 게이트                                    | Builder 의 배포 형태 (ADR-346)                                                                            |
+| 언어별 서체 경로 (ja · zh) 의 삭제                                             | 일본어 · 중국어를 위한 서체 싣기 (첫 출시의 언어는 한국어 · 영어 — 사용자 결정 3)                         |
+| API 서버 · 환경 설정 파일 · 쿠키 동반 · 비밀 값의 제외                         | Builder 안에서 환경을 바꿔 가며 미리 보는 기능                                                            |
+| 내보내기 전 점검 · 묶음 기록 · 갱신 납품 · 설치 안내                           | 명령줄 내보내기 도구 · service worker · 서체 subset · 게시본의 서버 쪽 버전 기록                          |
+| `<head>` 의 정적 반영 (제목 · 언어 · 설명 · favicon)                           | Builder 사용 설명서                                                                                       |
+| 묶음의 경계 — 프로젝트 고정 · 요청 범위 · 공개 문서의 인증 값 · 일반 HTTP 주소 | redirect 를 따라가는 API · 갱신 때 강제로 덮어쓰기 · 프로젝트 파일 (zip · JSON) 에 남은 옛 인증 값의 정리 |
 
 ## 2. 확인한 사실
 
-출처 표시: **[읽음]** 은 이 ADR 을 쓰며 코드를 직접 읽어 확인한 것, **[조사]** 는 위임한 조사의 보고이고 다시 읽지 않은 것, **[실측]** 은 파일을 도구로 읽어 센 것이다 (F14 하나). 나머지는 모두 코드 판독이다 — 빌드 · 실행 · 브라우저 확인은 하지 않았다.
+출처 표시: **[읽음]** 은 이 ADR 을 쓰며 코드를 직접 읽어 확인한 것, **[조사]** 는 위임한 조사의 보고이고 다시 읽지 않은 것, **[실측]** 은 파일이나 식을 도구로 돌려 본 것 (F14 · A16), **[리뷰]** 는 설계 리뷰 Round 1 (codex) 이 실행해 얻은 값이고 여기서 다시 재지 않은 것이다. 나머지는 모두 코드 판독이다 — 빌드 · 실행 · 브라우저 확인은 하지 않았다.
 
 ### 2.1 게시 런타임과 프로젝트 파일
 
-| #   | 사실                                                                                                                                                                                                                                    | 자리                                                                                                 | 출처                         |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------------------------- |
-| V1  | 배포 빌드는 `tsc -b && vite build && vite build --config vite.publish.config.ts` 다. Publish 빌드가 Builder 빌드의 `dist` 에 더한다 (`emptyOutDir: false` · `publicDir: false`)                                                         | `apps/builder/package.json:8` · `apps/builder/vite.publish.config.ts:217-225`                        | [읽음]                       |
-| V2  | base 는 `deployBase` — build 면 `/composition/`, 아니면 `/`. 환경 변수로 바꿀 수 없다                                                                                                                                                   | `apps/builder/vite.shared.ts:12-13`                                                                  | [읽음]                       |
-| V3  | 정의 자료의 주소는 `define` 으로 박힌다 — `base + "assets/definitions-<hash10>/"`                                                                                                                                                       | `apps/builder/vite.publishDefinitions.ts:230-239`                                                    | [읽음]                       |
-| V4  | 진입은 `apps/builder/publish/index.html` 과 `apps/publish/src/boot.ts` 둘이다. `apps/publish/index.html` 과 `apps/publish/vite.config.ts` 는 배포 대상이 아니다                                                                         | `vite.publish.config.ts:233-236` · `.github/workflows/deploy.yml`                                    | [읽음] · 뒤 문장 [조사]      |
-| V5  | 빌드 manifest 가 없다. `version.json` 은 Builder 빌드가 내고 `{buildId}` 뿐이다. service worker 가 없다 (ADR-244 가 보류)                                                                                                               | `vite.publish.config.ts` · `apps/builder/vite.config.ts:224-228`                                     | [조사]                       |
-| V6  | 프로젝트의 기본 주소는 `/manifest.json` 이고 `new URL(source, location.href)` 로 푼다 — origin 의 맨 위다. `/` 로 끝나는 주소에는 `manifest.json` 을 붙인다. 진입 문서의 inline script 가 같은 식으로 요청을 먼저 시작한다              | `apps/publish/src/App.tsx:413-418` · `catalogProject.ts:103-107` · `apps/builder/publish/index.html` | [읽음]                       |
-| V7  | 받는 형태는 셋이다 — zip, v2 manifest (`formatVersion === "2.0.0"` — part 와 자산을 manifest 기준 상대 경로로 받는다), 옛 JSON                                                                                                          | `apps/publish/src/catalogProject.ts:160-187`                                                         | [읽음]                       |
-| V8  | 응답이 `text/html` 이면 `PROJECT_NOT_FOUND` 다. 기본 주소의 404 는 오류 없이 파일 놓기 화면이 된다                                                                                                                                      | `catalogProject.ts:166-168` · `App.tsx:343-349`                                                      | [읽음] · 뒤 문장 [조사]      |
-| V9  | `ProjectContentV2` 는 `designSystem` · `icons` 를 선택 필드로 갖고 (「publish only」), v2 쓰기는 값이 있으면 part 로 싣는다                                                                                                             | `packages/shared/src/assets/formatV2.ts:48,63-73,166-167`                                            | [읽음]                       |
-| V10 | 게시 버튼은 Components 탭의 페이지와 API 표본 행을 빼고 `designSystem` (활성 테마의 한 벌 — 기본 한 벌이면 없음) 과 `icons` 를 더한다. 프로젝트 내보내기 (zip · JSON · 폴더) 는 `collectContent` 그대로라 둘 다 없다                    | `apps/builder/src/builder/main/useCatalogProjectFiles.tsx:97-164`                                    | [읽음]                       |
-| V11 | 서체 등록부는 Builder 의 localStorage (`composition.font-registry`) 에서 온다 — 프로젝트 단위가 아니다. v2 의 자산은 document 와 fontRegistry 의 참조를 따라 실린다                                                                     | `useCatalogProjectFiles.tsx:106` · `formatV2.ts:141`                                                 | [읽음] · 앞 문장의 키 [조사] |
-| V12 | 어느 모드에서든 자산의 바이트를 먼저 전부 받아 blob 주소로 바꾼다. 상대 경로를 직접 가리키는 해석기 (`v2AssetPathMap`) 는 있으나 호출처가 없다                                                                                          | `catalogProject.ts:52-80` · `formatV2.ts:294`                                                        | [조사]                       |
-| V13 | 페이지 이동은 hash 다. 게시 런타임에 BroadcastChannel · `window.opener` · postMessage · 라이선스 검사가 없다                                                                                                                            | `App.tsx:115-147`                                                                                    | [조사]                       |
-| V14 | 브라우저 저장소 키는 origin 단위다 — `composition:table-state:v1:` · `composition:resizable:v1:` (localStorage) · `composition:definitions:whole` (sessionStorage)                                                                      | `tableState.ts:612` · `resizableStorage.ts:14` · `apps/publish/src/definitionData.ts:42`             | [읽음]                       |
-| V15 | 런타임이 문서에서 읽어 적용하는 것: 제목 · `<html lang · dir>` · 설명 · theme-color · favicon · apple-touch-icon · Web App Manifest. 계산만 하고 쓰지 않는 것: socialImage · robots. 읽는 런타임이 없는 것: sitemap · redirect · access | `packages/shared/src/catalog/runtime/documentHead.ts` · `siteMeta.ts`                                | [조사]                       |
-| V16 | zip 쓰기는 `packV2Zip` (jszip — v2 세대 전용), 폴더 쓰기는 `fsaDirectoryTarget`, 폴더 고르기는 `showDirectoryPicker` (지원 브라우저에서만 메뉴에 나온다)                                                                                | `formatV2.ts:317-328` · `apps/builder/src/lib/assets/projectDirectoryLink.ts:135`                    | [읽음] · 메뉴 [조사]         |
+| #   | 사실                                                                                                                                                                                                                                                                                                                   | 자리                                                                                                                                                                                       | 출처                         |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| V1  | 배포 빌드는 `tsc -b && vite build && vite build --config vite.publish.config.ts` 다. Publish 빌드가 Builder 빌드의 `dist` 에 더한다 (`emptyOutDir: false` · `publicDir: false`)                                                                                                                                        | `apps/builder/package.json:8` · `apps/builder/vite.publish.config.ts:217-225`                                                                                                              | [읽음]                       |
+| V2  | base 는 `deployBase` — build 면 `/composition/`, 아니면 `/`. 환경 변수로 바꿀 수 없다                                                                                                                                                                                                                                  | `apps/builder/vite.shared.ts:12-13`                                                                                                                                                        | [읽음]                       |
+| V3  | 정의 자료의 주소는 `define` 으로 박힌다 — `base + "assets/definitions-<hash10>/"`                                                                                                                                                                                                                                      | `apps/builder/vite.publishDefinitions.ts:230-239`                                                                                                                                          | [읽음]                       |
+| V4  | 진입은 `apps/builder/publish/index.html` 과 `apps/publish/src/boot.ts` 둘이다. `apps/publish/index.html` 과 `apps/publish/vite.config.ts` 는 배포 대상이 아니다                                                                                                                                                        | `vite.publish.config.ts:233-236` · `.github/workflows/deploy.yml`                                                                                                                          | [읽음] · 뒤 문장 [조사]      |
+| V5  | 빌드 manifest 가 없다. `version.json` 은 Builder 빌드가 내고 `{buildId}` 뿐이다. service worker 가 없다 (ADR-244 가 보류)                                                                                                                                                                                              | `vite.publish.config.ts` · `apps/builder/vite.config.ts:224-228`                                                                                                                           | [조사]                       |
+| V6  | 프로젝트의 기본 주소는 `/manifest.json` 이고 `new URL(source, location.href)` 로 푼다 — origin 의 맨 위다. `/` 로 끝나는 주소에는 `manifest.json` 을 붙인다. 진입 문서의 inline script 가 같은 식으로 요청을 먼저 시작한다                                                                                             | `apps/publish/src/App.tsx:413-418` · `catalogProject.ts:103-107` · `apps/builder/publish/index.html`                                                                                       | [읽음]                       |
+| V7  | 받는 형태는 셋이다 — zip, v2 manifest (`formatVersion === "2.0.0"` — part 와 자산을 manifest 기준 상대 경로로 받는다), 옛 JSON                                                                                                                                                                                         | `apps/publish/src/catalogProject.ts:160-187`                                                                                                                                               | [읽음]                       |
+| V8  | 응답이 `text/html` 이면 `PROJECT_NOT_FOUND` 다. 기본 주소의 404 는 오류 없이 파일 놓기 화면이 된다                                                                                                                                                                                                                     | `catalogProject.ts:166-168` · `App.tsx:343-349`                                                                                                                                            | [읽음] · 뒤 문장 [조사]      |
+| V9  | `ProjectContentV2` 는 `designSystem` · `icons` 를 선택 필드로 갖고 (「publish only」), v2 쓰기는 값이 있으면 part 로 싣는다                                                                                                                                                                                            | `packages/shared/src/assets/formatV2.ts:48,63-73,166-167`                                                                                                                                  | [읽음]                       |
+| V10 | 게시 버튼은 Components 탭의 페이지와 API 표본 행을 빼고 `designSystem` (활성 테마의 한 벌 — 기본 한 벌이면 없음) 과 `icons` 를 더한다. 프로젝트 내보내기 (zip · JSON · 폴더) 는 `collectContent` 그대로라 둘 다 없다                                                                                                   | `apps/builder/src/builder/main/useCatalogProjectFiles.tsx:97-164`                                                                                                                          | [읽음]                       |
+| V11 | 서체 등록부는 Builder 의 localStorage (`composition.font-registry`) 에서 온다 — 프로젝트 단위가 아니다. v2 의 자산은 document 와 fontRegistry 의 참조를 따라 실린다                                                                                                                                                    | `useCatalogProjectFiles.tsx:106` · `formatV2.ts:141`                                                                                                                                       | [읽음] · 앞 문장의 키 [조사] |
+| V12 | 어느 모드에서든 자산의 바이트를 먼저 전부 받아 blob 주소로 바꾼다. 상대 경로를 직접 가리키는 해석기 (`v2AssetPathMap`) 는 있으나 호출처가 없다                                                                                                                                                                         | `catalogProject.ts:52-80` · `formatV2.ts:294`                                                                                                                                              | [조사]                       |
+| V13 | 페이지 이동은 hash 다. 게시 런타임에 BroadcastChannel · `window.opener` · postMessage · 라이선스 검사가 없다                                                                                                                                                                                                           | `App.tsx:115-147`                                                                                                                                                                          | [조사]                       |
+| V14 | 브라우저 저장소 키는 origin 단위다 — `composition:table-state:v1:` · `composition:resizable:v1:` (localStorage) · `composition:definitions:whole` (sessionStorage)                                                                                                                                                     | `tableState.ts:612` · `resizableStorage.ts:14` · `apps/publish/src/definitionData.ts:42`                                                                                                   | [읽음]                       |
+| V15 | 런타임이 문서에서 읽어 적용하는 것: 제목 · `<html lang · dir>` · 설명 · theme-color · favicon · apple-touch-icon · Web App Manifest. 계산만 하고 쓰지 않는 것: socialImage · robots. 읽는 런타임이 없는 것: sitemap · redirect · access                                                                                | `packages/shared/src/catalog/runtime/documentHead.ts` · `siteMeta.ts`                                                                                                                      | [조사]                       |
+| V16 | zip 쓰기는 `packV2Zip` (jszip — v2 세대 전용), 폴더 쓰기는 `fsaDirectoryTarget`, 폴더 고르기는 `showDirectoryPicker` (지원 브라우저에서만 메뉴에 나온다)                                                                                                                                                               | `formatV2.ts:317-328` · `apps/builder/src/lib/assets/projectDirectoryLink.ts:135`                                                                                                          | [읽음] · 메뉴 [조사]         |
+| V17 | 배포 workflow 는 `apps/builder/dist/` 에 `index.html` · `preview.html` · `publish/index.html` 이 있는지와 `dist/assets/definitions-*/scope.json` 이 하나인지 본다                                                                                                                                                      | `.github/workflows/deploy.yml:94-109`                                                                                                                                                      | [읽음]                       |
+| V18 | pre-push 는 catalog · Publish 경로가 바뀐 push 에서 `pnpm test:publish-scope` 를 돌린다. 그 안의 빌드 계약 시험은 Publish 의 출력 폴더가 Builder 와 같고 지우지 않는다고 기대한다. 산출물 수집기는 `publish/index.html` 에서 `assets/….js` 를 따라간다                                                                 | `.githooks/pre-push:112-128` · `package.json:28` · `apps/builder/src/publish/__tests__/publishBuild.static.test.ts:53-61` · `apps/builder/scripts/publish-first-load-modules.mjs:38-46`    | [읽음]                       |
+| V19 | 진입 문서의 inline script 는 `?project=` 의 값을 (없으면 `/manifest.json`) 바로 요청한다. 앱도 같은 값을 읽고, 프로젝트가 없으면 파일 놓기 · 고르기 화면을 띄운다. Builder 의 게시 버튼은 blob 주소를 `?project=` 로 넘긴다                                                                                            | `apps/builder/publish/index.html:16-29` · `apps/publish/src/App.tsx:413-418,463-475` · `apps/builder/src/builder/main/openCatalogPublish.ts:26-31`                                         | [읽음]                       |
+| V20 | 해시는 `crypto.subtle.digest` 로 낸다 — v2 part 를 읽을 때의 검증과 library 의 revision 이다. `crypto.randomUUID` 는 런타임 쪽 비테스트 파일 여섯이 쓴다 (일정 · 공정 · 표 편집의 새 key, entry id, 상태 복제, 요소 id). 둘 다 대체 경로가 없다. 브라우저는 두 기능을 HTTPS 와 `localhost` 에서만 준다 (본문 「조사」) | `packages/shared/src/assets/assetBytes.ts:113-124` · `formatV2.ts:226-233` · `packages/shared/src/catalog/document/codeCatalogLibrary.ts:1325` · `grep -rn randomUUID packages/shared/src` | [읽음]                       |
 
 ### 2.2 외부 요청과 서체
 
-| #   | 사실                                                                                                                                                                                                                                                                          | 자리                                                                                                                                                                                                        | 출처                     |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| F1  | 열 때마다 `fonts.googleapis.com/css2` 를 한 번 부른다. family 는 Inter · Roboto · Open Sans · Lora · Roboto Mono 다. 뒤 넷은 선택 목록에 없다                                                                                                                                 | `apps/publish/src/App.tsx:66-92,412` · `apps/builder/src/builder/fonts/customFonts.ts:328-347`                                                                                                              | [읽음]                   |
-| F2  | Adobe 서버 (`use.typekit.net`) 의 face 여섯을 `@font-face` 로 항상 주입한다 — Adobe Clean Spectrum (sans · serif, 정자 · 기울임) 과 `source-code-pro` (400 · 700). 파일은 그 family 가 그려질 때 요청된다 (브라우저 동작 — 실행 미확인)                                       | `packages/rendering/src/primitives/spectrumFonts.ts:16-135` · `App.tsx:68-74`                                                                                                                               | [읽음]                   |
-| F3  | Code · Kbd · OtpInput 의 기본 rule 이 `source-code-pro` 다. 서체를 고르지 않은 문서도 이 컴포넌트를 쓰면 Adobe 서버를 부른다                                                                                                                                                  | `packages/shared/src/components/styles/generated/Code.css:93` · `Kbd.css:99` · `OtpInput.css:56`                                                                                                            | [읽음]                   |
-| F4  | 문서나 요소의 `lang` 이 ja · zh 이고 글자가 언어 기본 서체를 쓰면 `use.typekit.net/<kit>.js` 를 부른다. ko · en 은 해당 없다 (언어별 서체가 없다)                                                                                                                             | `packages/shared/src/catalog/runtime/spectrumLocaleFonts.ts:37,155-188` · `documentHead.ts:312` · `packages/rendering/src/primitives/spectrumLocaleFonts.ts`                                                | [읽음]                   |
-| F5  | Publish 에는 Inter 의 로컬 `@font-face` 가 없다 — Google 로만 온다. Preview 는 로컬 woff2 를 쓴다                                                                                                                                                                             | `apps/builder/src/fonts/builtinFonts.ts:11-41` · `apps/builder/src/preview/index.tsx`                                                                                                                       | [조사]                   |
-| F6  | 저장소의 서체 파일은 넷이다 (`apps/builder/public/fonts/`) — Inter 가변 woff2 352 KB · ttf 880 KB, Pretendard 가변 woff2 2.06 MB · ttf 6.74 MB. 옆에 라이선스 파일이 없다                                                                                                     | `ls apps/builder/public/fonts`                                                                                                                                                                              | [읽음]                   |
-| F7  | Publish 의 Pretendard 는 npm `pretendard` 의 정적 CSS 다 (`pretendard/dist/web/static/pretendard.css`). 패키지는 `OFL-1.1` 로 적는다                                                                                                                                          | `apps/publish/src/App.tsx:58` · `node_modules/.pnpm/pretendard@1.3.9`                                                                                                                                       | [읽음] · 라이선스 [조사] |
-| F8  | Canvas 는 서체를 `fetch` 로 받아 IndexedDB 에 둔다. Pretendard · Inter 는 로컬 ttf, S2 face 는 Adobe 서버의 주소, ja · zh 는 kit 의 버퍼, 올린 서체는 자산의 바이트다                                                                                                         | `apps/builder/src/builder/workspace/canvas/skia/fontManager.ts` · `loadCustomFontsToSkia.ts:118-250`                                                                                                        | [조사]                   |
-| F9  | 올린 서체는 자산으로 저장되고 등록부는 참조만 갖는다. 옛 형식에서 온 `remote-url` face 는 그대로 통과한다                                                                                                                                                                     | `packages/shared/src/types/font.types.ts` · `packages/shared/src/utils/fontRegistry.ts`                                                                                                                     | [조사]                   |
-| F10 | 빌드 테스트의 host 기준선이 `fonts.googleapis.com` · `use.typekit.net` · `dummyjson.com` · `jsonplaceholder.typicode.com` 을 허용한다. 실행 중의 외부 요청을 보는 검사와 CSP 가 없다                                                                                          | `apps/builder/src/publish/__tests__/publishFirstLoad.build.test.ts:196-214`                                                                                                                                 | [읽음]                   |
-| F11 | 옛 바인딩 키워드 `JSONPLACEHOLDER` · `DUMMYJSON` 이 외부 주소로 풀린다. 게시 런타임에서 닿는지는 확인하지 못했다                                                                                                                                                              | `packages/shared/src/hooks/useCollectionData.tsx:114-134`                                                                                                                                                   | [읽음]                   |
-| F12 | 작성자가 적은 주소는 그대로 나간다 — Image 의 `src` · favicon · Chart 의 파일. `asset:` 이 아닌 값은 바꾸지 않는다                                                                                                                                                            | `packages/shared/src/utils/assetRef.ts` · `domBinding.runtime.ts` · `documentHead.ts`                                                                                                                       | [조사]                   |
-| F13 | 아이콘은 모두 같은 origin 이다 — 기본 묶음, 프로젝트 파일의 `icons`, 없는 이름을 처음 그릴 때 받는 전체 청크                                                                                                                                                                  | `packages/shared/src/catalog/runtime/coreIconData.ts` · `apps/publish/src/catalogSession.ts:14,30`                                                                                                          | [조사]                   |
-| F14 | 기본 서체 Pretendard 에는 한글 11,172 자와 가나 174 / 176 자가 있고 한자 (CJK 통합 한자 20,992 자) 는 하나도 없다. Inter 에는 셋 다 없다. 기본 서체의 CSS 목록은 generic 으로 끝나 DOM 은 없는 글자를 기기의 서체로 그리고, Canvas 는 기기의 서체를 읽지 못한다 (실행 미확인) | `apps/builder/public/fonts/PretendardVariable.ttf` · `InterVariable.ttf` 의 cmap (fontTools, 2026-12-30) · `packages/rendering/src/primitives/spectrumFonts.ts:9` · `defaultFontFallback.test.ts` 의 머리말 | [실측] · 뒤 문장 [읽음]  |
+| #   | 사실                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 자리                                                                                                                                                                                                                                                                                                    | 출처                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| F1  | 열 때마다 `fonts.googleapis.com/css2` 를 한 번 부른다. family 는 Inter · Roboto · Open Sans · Lora · Roboto Mono 다. 뒤 넷은 선택 목록에 없다                                                                                                                                                                                                                                                                                                                          | `apps/publish/src/App.tsx:66-92,412` · `apps/builder/src/builder/fonts/customFonts.ts:328-347`                                                                                                                                                                                                          | [읽음]                                 |
+| F2  | Adobe 서버 (`use.typekit.net`) 의 face 여섯을 `@font-face` 로 항상 주입한다 — Adobe Clean Spectrum (sans · serif, 정자 · 기울임) 과 `source-code-pro` (400 · 700). 파일은 그 family 가 그려질 때 요청된다 (브라우저 동작 — 실행 미확인)                                                                                                                                                                                                                                | `packages/rendering/src/primitives/spectrumFonts.ts:16-135` · `App.tsx:68-74`                                                                                                                                                                                                                           | [읽음]                                 |
+| F3  | Code · Kbd · OtpInput 의 기본 rule 이 `source-code-pro` 다. 서체를 고르지 않은 문서도 이 컴포넌트를 쓰면 Adobe 서버를 부른다                                                                                                                                                                                                                                                                                                                                           | `packages/shared/src/components/styles/generated/Code.css:93` · `Kbd.css:99` · `OtpInput.css:56`                                                                                                                                                                                                        | [읽음]                                 |
+| F4  | 문서나 요소의 `lang` 이 ja · zh 이고 글자가 언어 기본 서체를 쓰면 `use.typekit.net/<kit>.js` 를 부른다. ko · en 은 해당 없다 (언어별 서체가 없다)                                                                                                                                                                                                                                                                                                                      | `packages/shared/src/catalog/runtime/spectrumLocaleFonts.ts:37,155-188` · `documentHead.ts:312` · `packages/rendering/src/primitives/spectrumLocaleFonts.ts`                                                                                                                                            | [읽음]                                 |
+| F5  | Publish 에는 Inter 의 로컬 `@font-face` 가 없다 — Google 로만 온다. Preview 는 로컬 woff2 를 쓴다                                                                                                                                                                                                                                                                                                                                                                      | `apps/builder/src/fonts/builtinFonts.ts:11-41` · `apps/builder/src/preview/index.tsx`                                                                                                                                                                                                                   | [조사]                                 |
+| F6  | 저장소의 서체 파일은 넷이다 (`apps/builder/public/fonts/`) — Inter 가변 woff2 352 KB · ttf 880 KB, Pretendard 가변 woff2 2.06 MB · ttf 6.74 MB. 옆에 라이선스 파일이 없다                                                                                                                                                                                                                                                                                              | `ls apps/builder/public/fonts`                                                                                                                                                                                                                                                                          | [읽음]                                 |
+| F7  | Publish 의 Pretendard 는 npm `pretendard` 의 정적 CSS 다 (`pretendard/dist/web/static/pretendard.css`). 패키지는 `OFL-1.1` 로 적는다                                                                                                                                                                                                                                                                                                                                   | `apps/publish/src/App.tsx:58` · `node_modules/.pnpm/pretendard@1.3.9`                                                                                                                                                                                                                                   | [읽음] · 라이선스 [조사]               |
+| F8  | Canvas 는 서체를 `fetch` 로 받아 IndexedDB 에 둔다. Pretendard · Inter 는 로컬 ttf, S2 face 는 Adobe 서버의 주소, ja · zh 는 kit 의 버퍼, 올린 서체는 자산의 바이트다                                                                                                                                                                                                                                                                                                  | `apps/builder/src/builder/workspace/canvas/skia/fontManager.ts` · `loadCustomFontsToSkia.ts:118-250`                                                                                                                                                                                                    | [조사]                                 |
+| F9  | 올린 서체는 자산으로 저장되고 등록부는 참조만 갖는다. 옛 형식에서 온 `remote-url` face 는 그대로 통과한다                                                                                                                                                                                                                                                                                                                                                              | `packages/shared/src/types/font.types.ts` · `packages/shared/src/utils/fontRegistry.ts`                                                                                                                                                                                                                 | [조사]                                 |
+| F10 | 빌드 테스트의 host 기준선은 열둘이다 — 요청 host 넷 (`fonts.googleapis.com` · `use.typekit.net` · `dummyjson.com` · `jsonplaceholder.typicode.com`) 과 그 밖의 여덟 (`bit.ly` · `localhost` · `react.dev` · `redux-toolkit.js.org` · `redux.js.org` · `rolldown.rs` · `stuk.github.io` · `www.w3.org`). 수집기는 JS 청크의 글자만 센다 — CSS 와 HTML 은 보지 않는다. 실행 중의 외부 요청을 보는 검사와 CSP 가 없다                                                     | `apps/builder/src/publish/__tests__/publishFirstLoad.build.test.ts:181-213` · `apps/builder/scripts/publish-first-load-modules.mjs:68-88`                                                                                                                                                               | [읽음]                                 |
+| F11 | 옛 바인딩 키워드 `JSONPLACEHOLDER` · `DUMMYJSON` 이 외부 주소로 풀린다. 게시 런타임에서 닿는지는 확인하지 못했다                                                                                                                                                                                                                                                                                                                                                       | `packages/shared/src/hooks/useCollectionData.tsx:114-134`                                                                                                                                                                                                                                               | [읽음]                                 |
+| F12 | 작성자가 적은 주소는 그대로 나간다 — Image 의 `src` · favicon · Chart 의 파일. `asset:` 이 아닌 값은 바꾸지 않는다                                                                                                                                                                                                                                                                                                                                                     | `packages/shared/src/utils/assetRef.ts` · `domBinding.runtime.ts` · `documentHead.ts`                                                                                                                                                                                                                   | [조사]                                 |
+| F13 | 아이콘은 모두 같은 origin 이다 — 기본 묶음, 프로젝트 파일의 `icons`, 없는 이름을 처음 그릴 때 받는 전체 청크                                                                                                                                                                                                                                                                                                                                                           | `packages/shared/src/catalog/runtime/coreIconData.ts` · `apps/publish/src/catalogSession.ts:14,30`                                                                                                                                                                                                      | [조사]                                 |
+| F14 | 기본 서체 Pretendard 에는 한글 11,172 자와 가나 174 / 176 자가 있고 한자 (CJK 통합 한자 20,992 자) 는 하나도 없다. Inter 에는 셋 다 없다. 기본 서체의 CSS 목록은 generic 으로 끝나 DOM 은 없는 글자를 기기의 서체로 그린다. Canvas 는 2026-12-30 (`19f45ec797`) 부터 서체 파일에 없는 글자를 브라우저의 2D canvas 에서 읽어 (폭 · 윤곽 · 색 글자의 그림) 작은 서체로 만들어 그린다 — 줄바꿈과 폭이 Preview 와 같다는 것은 그 변경의 기록이고 여기서 실행해 보지 않았다 | `apps/builder/public/fonts/PretendardVariable.ttf` · `InterVariable.ttf` 의 cmap (fontTools, 2026-12-30) · `packages/rendering/src/primitives/spectrumFonts.ts:9` · `apps/builder/src/builder/workspace/canvas/skia/systemGlyphFonts.ts:1-13` · `docs/changelog/2026-12-30-missing-glyphs-own-layer.md` | [실측] · 뒤 두 문장 [읽음]             |
+| F15 | Pretendard 를 읽는 형태가 셋이다. Publish 는 npm 의 정적 CSS 만 import 한다. Preview 는 같은 정적 CSS 를 import 하고 가변 woff2 의 `@font-face` (굵기 100 ~ 900) 도 주입한다 — 한 family 에 선언이 겹친다. Canvas 는 가변 ttf 를 읽는다. 리뷰의 실측: 같은 굵은 글자의 폭이 정적 229 px · 가변 229.046875 px 이고, Chromium 은 정적을 WebKit 은 가변을 골랐다                                                                                                          | `apps/publish/src/App.tsx:58` · `apps/builder/src/preview/index.tsx:18-24,38` · `apps/builder/src/fonts/builtinFonts.ts:11-22` · `apps/builder/src/canvasWarmup/canvasAssetUrls.ts:36-40`                                                                                                               | [읽음] · 수치와 브라우저별 선택 [리뷰] |
+| F16 | Canvas 용 ttf 는 woff2 의 압축만 푼 것이다 (`PretendardVariable` · `InterVariable` — 글리프 · variation · 이름 테이블을 유지한다)                                                                                                                                                                                                                                                                                                                                      | `scripts/prepare-skia-fonts.py`                                                                                                                                                                                                                                                                         | [읽음]                                 |
+| F17 | 서체 등록부의 face 검증은 `family` 와 `source.url` 이 문자열인지만 본다. CSS 생성은 `asset:` 주소만 풀고 나머지는 그대로 쓴다. v2 쓰기는 `asset:` 참조의 바이트만 싣는다. 그래서 `source.type` 이 자산인데 주소가 외부인 face 는 묶음에서 외부 요청이 된다                                                                                                                                                                                                             | `packages/shared/src/utils/fontRegistry.ts:108-112,262-287` · `packages/shared/src/assets/formatV2.ts:141-146` · `apps/publish/src/catalogProject.ts:35-55` · `apps/publish/src/App.tsx:298-305`                                                                                                        | [읽음]                                 |
 
 ### 2.3 API 요청
 
-| #   | 사실                                                                                                                                                                                                                  | 자리                                                                                               | 출처                   |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------------- |
-| A1  | `EndpointEntry` 는 `baseUrl` 과 `path` 를 문자열로 갖는다. 검증은 문자열인지만 본다 — 형식 · https · 절대 주소 검사가 없다                                                                                            | `packages/shared/src/catalog/document/types.ts:2271-2299` · `validation.ts`                        | [읽음] · 검증 [조사]   |
-| A2  | 주소는 `new URL(baseUrl + path, window.location.href)` 로 만든다. 상대 주소는 페이지 기준으로 풀린다                                                                                                                  | `packages/shared/src/collections/executeCollectionEndpoint.ts:255`                                 | [읽음]                 |
-| A3  | 템플릿은 `path` 와 query 값에서만 풀린다. `baseUrl` · header · body 는 그대로 나간다                                                                                                                                  | `executeCollectionEndpoint.ts:111-158,258-266`                                                     | [읽음]                 |
-| A4  | `env` 는 예약 루트이고 해석기가 없다. ADR-212 와 ADR-214 가 서로에게 넘겼다                                                                                                                                           | `packages/shared/src/state/template.ts:24-25,80`                                                   | [읽음] · ADR [조사]    |
-| A5  | `fetch` 에 주는 것은 method · headers · signal · body 뿐이다. `credentials` 를 정하지 않는다                                                                                                                          | `executeCollectionEndpoint.ts:326-333` (파일 안 `credentials` 0건)                                 | [읽음]                 |
-| A6  | `executionMode === "server"` 는 오류로 끝난다. `serverConfig` 와 `retryCount` 는 소비처가 없다                                                                                                                        | `executeCollectionEndpoint.ts:252-253`                                                             | [읽음] · 소비처 [조사] |
-| A7  | 실행용 투영 (`toRuntimeApiEndpoint`) 은 header 를 그대로 싣는다. shared 실행기에 비밀 값을 다루는 코드가 없다. 그래서 `{{secret.NAME}}` 이 글자 그대로 나갈 수 있다 (실행 미확인). 업로드 경로만 보내지 않고 거절한다 | `packages/shared/src/collections/collectionSnapshot.ts:72-108` · `upload/resolveUploadEndpoint.ts` | [읽음] · 업로드 [조사] |
-| A8  | 비밀 값은 Builder 의 IndexedDB 에만 있고 저장 당시의 origin 에 묶인다 (`assertSecretOrigins`). 프록시는 개발 서버 전용이다                                                                                            | `apps/builder/src/builder/panels/datatable/utils/secretVault.ts` · `apps/builder/vite.config.ts`   | [조사]                 |
-| A9  | Builder 화면은 주소를 풀지 못하면 `baseUrl: "https://api.example.com"` 을 넣는다                                                                                                                                      | `apps/builder/src/utils/data/apiUrl.ts:15-31`                                                      | [읽음]                 |
-| A10 | 스키마 가져오기는 OpenAPI 의 `servers[0].url` 하나를 `baseUrl` 로 읽는다                                                                                                                                              | `apps/builder/src/builder/panels/datatable/schemaImport/schemaImport.ts:132-140`                   | [조사]                 |
-| A11 | 실패 처리: 조회는 `HTTP <status>` 오류와 빈 목록의 알림, 제출은 toast 다. 상태 코드를 가르는 것은 「모아서 저장」 뿐이다 (401 · 403 = 거절). 로그인으로 보내는 코드는 없다                                            | `executeCollectionEndpoint.ts:334` · `collections/save/judgeSave.ts`                               | [읽음] · 뒤 [조사]     |
-| A12 | Builder 의 Preview 는 평범한 endpoint 행을 Builder 가 실행해 보내고, 템플릿 · cursor · 보기가 있는 endpoint 와 reload · 제출은 iframe 이 직접 요청한다. Publish 는 전부 직접 요청한다                                 | `CatalogPreviewFrame.tsx:123-133` · `apps/publish/src/catalogSession.ts:46`                        | [조사]                 |
-| A13 | `baseUrl` 을 적은 비테스트 파일은 42 개다. AI 제공자 설정 6 개는 endpoint 와 무관하다                                                                                                                                 | `grep -rl baseUrl apps packages`                                                                   | [읽음]                 |
+| #   | 사실                                                                                                                                                                                                                  | 자리                                                                                                                                                                                                                                                                                                            | 출처                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| A1  | `EndpointEntry` 는 `baseUrl` 과 `path` 를 문자열로 갖는다. 검증은 문자열인지만 본다 — 형식 · https · 절대 주소 검사가 없다                                                                                            | `packages/shared/src/catalog/document/types.ts:2271-2299` · `validation.ts`                                                                                                                                                                                                                                     | [읽음] · 검증 [조사]                     |
+| A2  | 주소는 `new URL(baseUrl + path, window.location.href)` 로 만든다. 상대 주소는 페이지 기준으로 풀린다                                                                                                                  | `packages/shared/src/collections/executeCollectionEndpoint.ts:255`                                                                                                                                                                                                                                              | [읽음]                                   |
+| A3  | 템플릿은 `path` 와 query 값에서만 풀린다. `baseUrl` · header · body 는 그대로 나간다                                                                                                                                  | `executeCollectionEndpoint.ts:111-158,258-266`                                                                                                                                                                                                                                                                  | [읽음]                                   |
+| A4  | `env` 는 예약 루트이고 해석기가 없다. ADR-212 와 ADR-214 가 서로에게 넘겼다                                                                                                                                           | `packages/shared/src/state/template.ts:24-25,80`                                                                                                                                                                                                                                                                | [읽음] · ADR [조사]                      |
+| A5  | `fetch` 에 주는 것은 method · headers · signal · body 뿐이다. `credentials` 를 정하지 않는다                                                                                                                          | `executeCollectionEndpoint.ts:326-333` (파일 안 `credentials` 0건)                                                                                                                                                                                                                                              | [읽음]                                   |
+| A6  | `executionMode === "server"` 는 오류로 끝난다. `serverConfig` 와 `retryCount` 는 소비처가 없다                                                                                                                        | `executeCollectionEndpoint.ts:252-253`                                                                                                                                                                                                                                                                          | [읽음] · 소비처 [조사]                   |
+| A7  | 실행용 투영 (`toRuntimeApiEndpoint`) 은 header 를 그대로 싣는다. shared 실행기에 비밀 값을 다루는 코드가 없다. 그래서 `{{secret.NAME}}` 이 글자 그대로 나갈 수 있다 (실행 미확인). 업로드 경로만 보내지 않고 거절한다 | `packages/shared/src/collections/collectionSnapshot.ts:72-108` · `upload/resolveUploadEndpoint.ts`                                                                                                                                                                                                              | [읽음] · 업로드 [조사]                   |
+| A8  | 비밀 값은 Builder 의 IndexedDB 에만 있고 저장 당시의 origin 에 묶인다 (`assertSecretOrigins`). 프록시는 개발 서버 전용이다                                                                                            | `apps/builder/src/builder/panels/datatable/utils/secretVault.ts` · `apps/builder/vite.config.ts`                                                                                                                                                                                                                | [조사]                                   |
+| A9  | Builder 화면은 주소를 풀지 못하면 `baseUrl: "https://api.example.com"` 을 넣는다                                                                                                                                      | `apps/builder/src/utils/data/apiUrl.ts:15-31`                                                                                                                                                                                                                                                                   | [읽음]                                   |
+| A10 | 스키마 가져오기는 OpenAPI 의 `servers[0].url` 하나를 `baseUrl` 로 읽는다                                                                                                                                              | `apps/builder/src/builder/panels/datatable/schemaImport/schemaImport.ts:132-140`                                                                                                                                                                                                                                | [조사]                                   |
+| A11 | 실패 처리: 조회는 `HTTP <status>` 오류와 빈 목록의 알림, 제출은 toast 다. 상태 코드를 가르는 것은 「모아서 저장」 뿐이다 (401 · 403 = 거절). 로그인으로 보내는 코드는 없다                                            | `executeCollectionEndpoint.ts:334` · `collections/save/judgeSave.ts`                                                                                                                                                                                                                                            | [읽음] · 뒤 [조사]                       |
+| A12 | Builder 의 Preview 는 평범한 endpoint 행을 Builder 가 실행해 보내고, 템플릿 · cursor · 보기가 있는 endpoint 와 reload · 제출은 iframe 이 직접 요청한다. Publish 는 전부 직접 요청한다                                 | `CatalogPreviewFrame.tsx:123-133` · `apps/publish/src/catalogSession.ts:46`                                                                                                                                                                                                                                     | [조사]                                   |
+| A13 | `baseUrl` 을 적은 비테스트 파일은 42 개다. AI 제공자 설정 6 개는 endpoint 와 무관하다                                                                                                                                 | `grep -rl baseUrl apps packages`                                                                                                                                                                                                                                                                                | [읽음]                                   |
+| A14 | cURL 을 붙여 넣으면 header 와 query 가 글자 그대로 endpoint 에 저장된다 (`auth` 는 비운다). 문서 검증은 header · query 가 객체의 배열인지만 본다. 게시 가공은 Components 페이지와 API 표본 행만 뺀다                  | `apps/builder/src/builder/panels/datatable/editors/ApiEndpointEditor.tsx:193-212` · `apps/builder/src/utils/data/curlCommand.ts:200-236` · `packages/shared/src/catalog/document/validation.ts:3274-3282` · `useCatalogProjectFiles.tsx:125-134`                                                                | [읽음]                                   |
+| A15 | 인증 탭이 정한 방식 (`EndpointEntry.auth`) 은 비밀 값의 이름만 갖고, 실제 항목은 `headers` · `queryParams` 에 참조로 들어간다 — API key 는 query 에도 놓인다. 문서의 사이트 접근 설정에는 비밀 값이 없다              | `packages/shared/src/catalog/document/types.ts:2255-2266,1222-1227`                                                                                                                                                                                                                                             | [읽음]                                   |
+| A16 | 주소는 글자로 잇는다 (`baseUrl + path`). `/` 와 `/records` 는 `//records` 가 돼 `https://records/` 로 풀린다. 요청을 가르는 키 (`endpointRequestKey`) 는 같은 식을 따로 잇고, 업로드는 `joinUrl` 로 따로 잇는다       | `packages/shared/src/collections/executeCollectionEndpoint.ts:203,255` · `packages/shared/src/upload/resolveUploadEndpoint.ts:86-92`                                                                                                                                                                            | [읽음] · 풀린 주소는 `new URL` 로 [실측] |
+| A17 | 응답이 준 cursor 가 `/` 나 `http(s):` 로 시작하면 주소로 보고 그대로 따라간다 — 다른 host 여도 같다                                                                                                                   | `executeCollectionEndpoint.ts:204-210,317-322` · `packages/shared/src/collections/wholeRead.ts:62-68`                                                                                                                                                                                                           | [읽음]                                   |
+| A18 | 파일 업로드는 `withCredentials: true` 로 고정이다. endpoint 투영의 캐시는 `EndpointEntry` 만 키로 삼고, 응답 지문 (`computeSourceRev`) 과 읽기 기준 (`runtimeReadBasis` · `basisHolds`) 에는 쿠키 동반이 없다         | `packages/shared/src/components/FileUploadActive.runtime.ts:92-109` · `packages/upload-engine/src/core/drivers/xhr.ts:18` · `fetch.ts:24-25` · `packages/shared/src/catalog/runtime/catalogData.ts:116-140` · `apps/builder/src/builder/panels/datatable/utils/sourceRev.ts:127-140` · `dataActions.ts:159-184` | [읽음]                                   |
 
 ### 2.4 Phase 0 이 더 확인할 것
 
@@ -95,6 +108,14 @@
 - 지금 배포물에 오픈소스 고지 (라이선스 주석) 가 남아 있는지.
 - 모든 컴포넌트 type 을 담은 시험 문서가 이미 있는지 (ADR-353 의 시험 자료).
 - endpoint 의 주소를 읽고 쓰는 자리의 전수 목록 (R3).
+- 공개 문서 part 에서 인증 값이 들어갈 수 있는 필드의 전수 — endpoint 의 주소 · header · query · 본문 · 인증 설정, API 서버의 주소, 변수의 기본값 (R16). 본문의 비밀 값 참조가 지금 지원되는지도 본다.
+- HTTPS 에서만 있는 브라우저 기능을 쓰는 자리의 전수 (V20) 와, `localhost` 가 아닌 HTTP 주소에서의 실측 (R23).
+- host 기준선에 남는 여덟 글자의 사유 (F10) — 요청을 만드는 것이 섞여 있는지.
+- F15 의 재현 — 경계 폭에서 Canvas · Preview · Publish 의 줄 수와 브라우저가 고른 face.
+- 가변 Pretendard 하나 (2.06 MB) 를 받아도 첫 화면 3 초가 지켜지는지 (HC10).
+- G5 의 첫 화면 시간을 재는 조건 — 문서, 끝 조건, 캐시, 기기, 네트워크, 반복 횟수, 집계 (리뷰 l12).
+- 업로드가 실제로 쓰는 전송 (XHR · `fetch`) 과 redirect 뒤의 최종 주소를 읽을 수 있는지. `redirect: "manual"` 의 응답이 Chromium 과 WebKit 에서 같은지 (R18 · R24).
+- 배포 workflow 의 진입 파일 검사를 로컬에서 같은 식으로 돌리는 방법 (V17 · R22).
 
 ## 3. 묶음의 구조
 
@@ -104,7 +125,6 @@
 <묶음>/
   index.html              진입 문서 — 제목 · 언어 · 설명 · favicon 을 써 넣는다
   assets/                 게시 런타임 (JS · CSS · 서체 · 정의 자료 — 내용 해시 이름)
-  runtime.json            런타임의 파일 목록
   project/
     manifest.json         v2 manifest
     parts/<sha>.json      document · fonts · designSystem · icons
@@ -116,44 +136,51 @@
   README.txt              설치 안내
 ```
 
-- 프로젝트의 기본 주소는 진입 문서 기준 `project/manifest.json` 이 된다. `?project=` 는 그대로 받는다.
-- Builder 배포물의 `publish/` 폴더는 프로젝트가 없는 같은 구조다. 프로젝트가 없으면 지금처럼 파일 놓기 화면이 뜬다 (V8).
-- 진입 문서에 「묶음」 표시를 넣는다. 표시가 있으면 런타임이 환경 설정 파일을 요구한다. Builder 의 게시 버튼으로 연 화면에는 표시가 없다.
+- 묶음의 프로젝트 주소는 진입 문서 기준 `project/manifest.json` 하나다. 「묶음」 표시가 있으면 `?project=` 를 읽지 않는다 (결정 17).
+- Builder 배포물의 `publish/` 폴더는 프로젝트가 없는 같은 구조이고 `runtime.json` 이 더 있다. 「묶음」 표시가 없어 지금처럼 `?project=` 를 받고 (게시 버튼이 blob 주소를 넘긴다 — V19), 프로젝트가 없으면 파일 놓기 화면이 뜬다 (V8).
+- 진입 문서에 「묶음」 표시를 넣는다. 표시는 `<head>` 에서 inline script 보다 앞에 둔다 — script 가 첫 요청을 내기 전에 읽어야 한다 (리뷰 h2). inline script 는 한 벌이고 표시를 읽어 갈린다. 글자 대조 시험 (`projectRequestScript.static.test.ts`) 은 그대로 선다. Builder 의 게시 버튼으로 연 화면에는 표시가 없다.
+- 표시가 있으면 셋이 달라진다. 프로젝트 주소가 고정이다 — inline script, 앱의 `load`, 복구 재시도가 주소를 한 함수에서 받는다. 환경 설정 파일을 요구한다. 파일 놓기 · 고르기 화면과 그리로 넘어가는 분기 (프로젝트 없음 · 복구 실패 · 설정 오류) 를 쓰지 않고 그 자리에 사유 화면을 보인다.
+- `runtime.json` 은 묶음에 싣지 않는다. 내보내기가 읽는 입력이고, 진입 문서를 고쳐 쓰면 그 안의 해시와 어긋난다 (리뷰 h8). 묶음의 파일 목록은 `bundle.json` 하나다 (§9).
 
 ## 4. 게시 런타임 — 폴더 · 상대 경로 · 파일 목록
 
-| 항목      | 지금                                            | 바꾼 뒤                                                                                       |
-| --------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 출력 폴더 | `dist/publish/index.html` + `dist/assets/` 공용 | `dist/publish/` 하나에 진입 문서와 `assets/` 가 모두 있다                                     |
-| base      | `/composition/` (`deployBase`)                  | 상대 경로 (`./`). 개발 서버는 지금과 같다                                                     |
-| 정의 자료 | `define` 에 절대 주소                           | 진입 문서 기준 상대 주소로 푼다                                                               |
-| 프로젝트  | `/manifest.json` (origin 의 맨 위)              | `project/manifest.json` (진입 문서 기준). inline script 와 `catalogProjectRequestUrl` 을 함께 |
-| 파일 목록 | 없음                                            | 빌드가 `runtime.json` 을 낸다 — 경로 · 크기 · sha256 · build id                               |
-| Inter     | Google Fonts                                    | 런타임이 import 하는 로컬 파일 (`publicDir: false` 라 `public/fonts` 는 따라오지 않는다)      |
+| 항목             | 지금                                                                                                                                                                                       | 바꾼 뒤                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 출력 폴더        | `dist/publish/index.html` + `dist/assets/` 공용                                                                                                                                            | `dist/publish/` 하나에 진입 문서와 `assets/` 가 모두 있다                                                            |
+| base             | `/composition/` (`deployBase`)                                                                                                                                                             | 상대 경로 (`./`). 개발 서버는 지금과 같다                                                                            |
+| 정의 자료        | `define` 에 절대 주소                                                                                                                                                                      | 진입 문서 기준 상대 주소로 푼다                                                                                      |
+| 프로젝트         | `/manifest.json` (origin 의 맨 위)                                                                                                                                                         | `project/manifest.json` (진입 문서 기준). inline script 와 `catalogProjectRequestUrl` 을 함께                        |
+| 파일 목록        | 없음                                                                                                                                                                                       | 빌드가 `runtime.json` 을 낸다 — 경로 · 크기 · sha256 · build id                                                      |
+| Inter            | Google Fonts                                                                                                                                                                               | 런타임이 import 하는 로컬 파일 (`publicDir: false` 라 `public/fonts` 는 따라오지 않는다)                             |
+| 경로를 보는 검사 | pre-push 의 `test:publish-scope` · `publishBuild.static.test.ts` · `publish-first-load-modules.mjs` · `deploy.yml` 의 진입 파일 검사가 공용 출력 폴더와 `dist/assets/` 를 본다 (V17 · V18) | 폴더를 옮기는 변경에서 함께 고친다. 진입 파일 검사는 스크립트 하나로 두고 배포 workflow 와 로컬 게이트가 같이 부른다 |
+| 해시 · id        | `crypto.subtle` · `crypto.randomUUID` 를 직접 부른다 (V20)                                                                                                                                 | 함수 하나씩을 거친다. HTTPS 가 아니면 대체 경로를 쓴다 (아래)                                                        |
 
 - `runtime.json` 은 Publish 빌드의 `generateBundle` 단계에서 산출물 전체로 만든다. 사람이 적지 않는다.
 - Builder 의 게시 버튼이 여는 주소 (`<base>publish/`) 는 그대로다.
 - 진입 문서의 inline script 는 테스트가 글자로 대조한다 (`projectRequestScript.static.test.ts`). 두 자리를 같이 고친다.
 - Builder 의 배포물은 게시 런타임이 Builder 와 나누던 자산을 따로 갖게 돼 커진다. Builder 의 번들 크기는 판정 대상이 아니다.
+- **경로를 보는 검사** (리뷰 h9): `publishBuild.static.test.ts` 의 기대 (「Builder 의 dist 에 더한다 — 지우지 않음」) 를 새 계약 (자기 폴더 · 상대 base) 으로 고쳐 쓴다. 산출물 수집기는 새 폴더의 진입 문서에서 청크를 따라가고, pre-push 의 경로 식 (`PUBLISH_SCOPE_PATHS`) 에 새로 생기는 파일을 더한다. 배포 workflow 의 진입 파일 검사 (정의 자료 `scope.json` 이 하나인지 포함) 는 새 경로를 본다. 넷을 폴더 이동과 한 변경에 넣는다 — 나누면 그 사이의 push 가 막히거나 배포가 멈춘다.
+- **일반 HTTP 주소** (사용자 결정 6 · 리뷰 m11): 해시는 `sha256Hex` 하나를 거치고, `crypto.subtle` 이 없으면 JS 구현으로 같은 값을 낸다. 알려진 벡터와 `crypto.subtle` 의 값으로 대조하는 unit 을 둔다. id 는 함수 하나를 거치고, `crypto.randomUUID` 가 없으면 `crypto.getRandomValues` 로 v4 UUID 를 만든다. 런타임 패키지에서 두 기능을 직접 부르는 코드는 정적 검사로 막는다. 대상은 Phase 0 의 전수 목록이다 (§2.4). JS 해시의 비용은 읽는 바이트에 비례한다 — 묶음은 자산의 바이트를 미리 받지 않으므로 (결정 5) 대상은 문서 part 이고, Phase 0 이 HTTP 주소에서 잰다.
 
 ## 5. 서체 — 제품이 내는 외부 요청 0
 
-| 서체                                                  | 지금 Publish               | 지금 Canvas       | 바꾼 뒤                                                                              |
-| ----------------------------------------------------- | -------------------------- | ----------------- | ------------------------------------------------------------------------------------ |
-| Pretendard (기본)                                     | npm 정적 CSS (같은 origin) | 로컬 ttf          | 같은 origin 그대로. 싣는 형태는 Phase 0 이 정한다 (아래)                             |
-| Inter                                                 | Google Fonts               | 로컬 ttf          | 로컬 woff2 — Preview 와 같은 `@font-face`                                            |
-| Roboto · Open Sans · Lora · Roboto Mono               | Google CSS 에만 있다       | 없음              | 지운다 (선택 목록에 없다)                                                            |
-| `source-code-pro` (Code · Kbd · OtpInput · Monospace) | Adobe 서버                 | Adobe 서버의 주소 | OFL 배포본 파일을 저장소에 싣고 Canvas · Preview · Publish 가 읽는다                 |
-| Adobe Clean Spectrum (sans · serif)                   | Adobe 서버                 | Adobe 서버의 주소 | 제품에서 뺀다 — 선택 목록과 face 목록에서 지운다                                     |
-| Adobe Clean Han (ja · zh 넷)                          | Adobe 서버의 script        | kit 의 버퍼       | 제품에서 뺀다 — 언어별 서체 경로를 지운다. 대신할 서체는 싣지 않는다 (사용자 결정 3) |
-| 올린 서체                                             | 자산 → blob 주소           | 자산의 바이트     | 묶음 안 자산의 주소 (결정 5)                                                         |
-| `remote-url` face (옛 형식)                           | 그대로 통과                | —                 | 묶음에 싣지 않고 점검이 알린다                                                       |
+| 서체                                                                     | 지금 Publish               | 지금 Canvas       | 바꾼 뒤                                                                                                                        |
+| ------------------------------------------------------------------------ | -------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Pretendard (기본)                                                        | npm 정적 CSS (같은 origin) | 로컬 ttf (가변)   | 가변 woff2 하나 — Preview 와 Publish 가 같은 `@font-face` 를 쓰고 Canvas 는 그것을 푼 ttf 를 읽는다. 정적 CSS 를 지운다 (아래) |
+| Inter                                                                    | Google Fonts               | 로컬 ttf          | 로컬 woff2 — Preview 와 같은 `@font-face`                                                                                      |
+| Roboto · Open Sans · Lora · Roboto Mono                                  | Google CSS 에만 있다       | 없음              | 지운다 (선택 목록에 없다)                                                                                                      |
+| `source-code-pro` (Code · Kbd · OtpInput · Monospace)                    | Adobe 서버                 | Adobe 서버의 주소 | OFL 배포본 파일을 저장소에 싣고 Canvas · Preview · Publish 가 읽는다                                                           |
+| Adobe Clean Spectrum (sans · serif)                                      | Adobe 서버                 | Adobe 서버의 주소 | 제품에서 뺀다 — 선택 목록과 face 목록에서 지운다                                                                               |
+| Adobe Clean Han (ja · zh 넷)                                             | Adobe 서버의 script        | kit 의 버퍼       | 제품에서 뺀다 — 언어별 서체 경로를 지운다. 대신할 서체는 싣지 않는다 (사용자 결정 3)                                           |
+| 올린 서체 (`asset:` 참조 · 바이트가 묶음에 있다)                         | 자산 → blob 주소           | 자산의 바이트     | 묶음 안 자산의 주소 (결정 5)                                                                                                   |
+| `asset:` 이 아닌 주소의 face (`source.type` 무관 — 옛 `remote-url` 포함) | 그대로 통과                | —                 | 묶음에 싣지 않고 점검이 알린다 (결정 4)                                                                                        |
 
 - **이름은 그대로 둔다.** rule 의 `font-family` 값 (`source-code-pro`) 은 바꾸지 않고 face 의 출처만 바꾼다. D3 의 값이 움직이지 않는다.
-- **같은 파일**: DOM 은 woff2, Canvas 는 ttf 를 읽는다. ttf 는 지금처럼 woff2 에서 만든다 (`scripts/prepare-skia-fonts.py`).
-- **Pretendard 의 형태**: 지금 Publish 는 정적 9 굵기 (woff2 · woff 18 파일), Preview 는 가변 woff2 하나다. 묶음에는 한 형태만 싣는다. Phase 0 이 첫 화면에 받는 양을 재서 정한다 — 정적은 쓰는 굵기만 받고, 가변은 한 번에 2.06 MB 다.
+- **한 원본**: 서체마다 원본은 woff2 하나다. DOM 은 그 woff2 를, Canvas 는 그것의 압축만 푼 ttf 를 읽는다 (F16 — `scripts/prepare-skia-fonts.py`). 새로 들이는 Source Code Pro 도 같은 스크립트에 더한다. 게이트는 둘이다 — ttf 가 woff2 를 푼 것과 같은지 (글리프와 폭 테이블 대조), 한 family 에 `@font-face` 선언이 겹치지 않는지.
+- **Pretendard 의 형태** (리뷰 h5): 세 소비자의 원본을 가변 woff2 로 정한다. Canvas 가 이미 가변을 읽고, 정적 아홉 굵기로는 그 사이의 굵기를 Canvas 와 같게 그릴 수 없기 때문이다. Publish 와 Preview 의 정적 CSS import (`pretendard/dist/web/static/pretendard.css`) 를 지우고 둘이 같은 `@font-face` 모듈을 쓴다 (F15 의 겹친 선언이 없어진다). npm `pretendard` 는 쓰는 곳이 남지 않으면 뺀다. 받는 양은 이 조건 안에서만 견준다 — 가변은 한 번에 2.06 MB 이고, Phase 0 이 첫 화면 시간을 재서 (HC10) 넘으면 사용자에게 묻는다. 그때도 형태는 셋이 함께 바꾼다 (정적으로 가면 Canvas 도 굵기별 파일을 읽는다).
+- **싣는 서체는 주소로 가린다** (리뷰 h6): 묶음의 서체 목록은 face 의 `source.url` 을 직접 보고 만든다. `asset:` 참조이고 그 바이트가 묶음의 manifest 에 있으면 싣는다. `asset:` 인데 바이트가 없으면 「막음」 (없는 자산) 이다. 그 밖의 주소 (`http` · `https` · `//` · `data:` · `blob:`) 는 `source.type` 이 무엇이든 목록에서 빼고 알린다. 런타임도 「묶음」 표시가 있으면 `asset:` 이 아닌 face 를 등록하지 않는다 — 내보내기가 놓쳐도 요청이 나가지 않는다.
 - **Adobe Clean Spectrum** (사용자 결정 2): 선택 목록의 「Adobe Clean Spectrum」 을 지우고, `SPECTRUM_SANS_FONT_CSS` 에서 그 face 를 뺀다. 그 서체를 고른 옛 문서는 기본 서체로 그려진다 — 점검이 알린다.
-- **일본어 · 중국어** (사용자 결정 2 · 3): 언어별 서체를 없애고 대신할 서체를 싣지 않는다. 지우는 것은 언어별 조회와 CSS (`spectrumLocaleFont` · `SPECTRUM_LOCALE_FONT_CSS`), Adobe 서버의 script 를 부르는 경로 (`loadSpectrumLocaleFont` · `observeSpectrumLocaleFonts` 와 `documentHead.ts` 의 호출), 기본 서체를 언어별로 바꾸는 자리 (`catalogLocaleFontFamily` 와 `compositionRoot.ts` 의 호출), Canvas 가 kit 의 버퍼를 읽는 경로 (`loadSpectrumLocaleFontsToSkia` 와 `CatalogBuilderCore.tsx` 의 호출) 다. 그 언어의 문서도 기본 서체로 그린다 — 가나는 Pretendard 가 그리고, 한자는 Preview 와 묶음에서 기기의 서체가 그린다 (F14). Canvas 는 한자를 같게 그리지 못한다 — 첫 출시의 언어 밖이라 받아들인다 (R15). `lang` 속성과 언어 설정은 그대로 둔다 — 없어지는 것은 서체뿐이다. 그 언어를 쓰게 되면 사용자 결정 3 을 다시 열고, 그때 서체와 라이선스를 정한다.
+- **일본어 · 중국어** (사용자 결정 2 · 3): 언어별 서체를 없애고 대신할 서체를 싣지 않는다. 지우는 것은 언어별 조회와 CSS (`spectrumLocaleFont` · `SPECTRUM_LOCALE_FONT_CSS`), Adobe 서버의 script 를 부르는 경로 (`loadSpectrumLocaleFont` · `observeSpectrumLocaleFonts` 와 `documentHead.ts` 의 호출), 기본 서체를 언어별로 바꾸는 자리 (`catalogLocaleFontFamily` 와 `compositionRoot.ts` 의 호출), Canvas 가 kit 의 버퍼를 읽는 경로 (`loadSpectrumLocaleFontsToSkia` 와 `CatalogBuilderCore.tsx` 의 호출) 다. 그 언어의 문서도 기본 서체로 그린다 — 가나는 Pretendard 가 그리고, 한자는 보는 기기의 서체가 그린다 (F14). Canvas 도 브라우저가 그 글자에 쓰는 글꼴을 읽어 그린다. 기기가 다르면 글자 모양이 다를 수 있고, 첫 출시의 언어 밖이라 받아들인다 (R15). `lang` 속성과 언어 설정은 그대로 둔다 — 없어지는 것은 서체뿐이다. 그 언어를 쓰게 되면 사용자 결정 3 을 다시 열고, 그때 서체와 라이선스를 정한다.
 - **Adobe 서버에서 서체를 받던 시험**: parity 의 `spectrumFont.browser.test.ts` 는 저장소의 파일을 읽도록 고친다. 언어별 서체만 보는 시험 둘 (`spectrumLocaleFont.browser.test.ts` · `adr344LocaleLookup.test.ts`) 은 지우는 경로의 시험이라 함께 없어진다 — 파일 삭제는 그때 사용자에게 따로 확인한다. 언어별 서체를 기대하는 시험 넷 (`defaultFontFallback.test.ts` · `ruleTextDocumentFont.test.ts` · `phase4eTheme.test.tsx` · `s2FrameLocaleTextFont.test.tsx`) 은 기대값을 「언어가 달라도 기본 서체」 로 고치고, 그것만 보는 시험이면 지운다 — Phase 1 이 시험마다 정한다. 규칙 문서 `.claude/rules/text-font.md` §1 의 상속 줄 (기본 서체를 가장 가까운 언어로 푼다) 도 같이 고친다. 시험이 외부 서버에 기대지 않게 된다.
 
 ### 라이선스 표 (Phase 0 이 채운다 — G0)
@@ -168,7 +195,7 @@
 | Lucide 아이콘        | 확인 전                              | 확인 전    | 묶음에 아이콘 path 가 실린다 — 고지 문구를 싣는다 |
 | 런타임의 npm 의존    | 확인 전 (배포물에 고지가 남는지)     | —          | 빌드가 고지 문서를 모아 `licenses/` 에 싣는다     |
 
-올린 서체는 사용자가 가져온 것이다. 묶음에 실린다는 사실과 라이선스의 책임을 점검이 알린다 (ADR-014 의 위험 그대로).
+HC8 은 제품이 싣는 서체 (위 표) 의 조건이다. 올린 서체는 작성자가 가져온 것이라 `licenses/` 에 원문이 없다 — 묶음에 실린다는 사실과 라이선스의 책임을 점검이 알리고 설치 안내에 적는다 (ADR-014 의 위험 그대로).
 
 ## 6. 환경 설정과 API 서버
 
@@ -183,7 +210,7 @@ interface ApiServerEntry {
   name: string;
   /** 환경 설정 파일의 key — 영문 소문자 · 숫자 · 하이픈, 프로젝트 안에서 하나 */
   key: string;
-  /** 만드는 동안 Builder 와 Preview 가 쓰는 주소 */
+  /** 만드는 동안 Builder 와 Preview 가 쓰는 주소 — 형식은 §6.2 */
   baseUrl: string;
   /** 쿠키 동반 — 기본 "same-origin" */
   credentials: "same-origin" | "include";
@@ -192,9 +219,9 @@ interface ApiServerEntry {
 ```
 
 - **정본은 하나다.** endpoint 에 주소를 남기지 않는다. 남기면 두 값이 어긋난다.
-- **푸는 자리는 하나다.** 실행기가 읽는 모양 (`ApiEndpointDefinition`) 은 주소가 풀린 채로 둔다. 문서의 API 서버와 환경 설정을 합쳐 주소와 쿠키 동반을 정하는 일은 투영 (`toRuntimeApiEndpoint` 의 자리) 이 맡는다. 실행기는 `credentials` 하나만 더 읽는다.
+- **푸는 자리는 하나다.** 실행기가 읽는 모양 (`ApiEndpointDefinition`) 은 주소가 풀린 채로 둔다. 문서의 API 서버와 환경 설정을 합쳐 주소와 쿠키 동반을 정하는 일은 투영 (`toRuntimeApiEndpoint` 의 자리) 이 맡는다. 실행기와 업로드는 풀린 주소와 `credentials` 를 같은 투영에서 받는다.
 - **명령과 변경 형식**: API 서버의 추가 · 수정 · 삭제 명령을 `commands/data.ts` 에 둔다. endpoint 가 가리키는 API 서버는 지울 수 없다. `DataChange` 에는 API 서버를 정하는 op 를 더하고, endpoint 를 정하는 op 의 `baseUrl` 을 API 서버의 key 로 바꾼다 — AI 와 agent 의 진입점이 함께 바뀐다.
-- **Builder 화면**: Data 패널에 API 서버 목록 (이름 · 주소 · 쿠키 동반) 을 둔다. endpoint 편집기의 주소 칸은 「API 서버 고르기 + 경로」 가 된다. 주소 한 줄을 붙여 넣으면 origin 이 같은 API 서버를 고르고, 없으면 새로 만들지 묻는다. 풀지 못한 주소에 `https://api.example.com` 을 넣던 동작 (A9) 은 없앤다.
+- **Builder 화면**: Data 패널에 API 서버 목록 (이름 · 주소 · 쿠키 동반) 을 둔다. endpoint 편집기의 주소 칸은 「API 서버 고르기 + 경로」 가 된다. 주소 한 줄을 붙여 넣으면 origin 이 같은 API 서버를 고르고, 없으면 새로 만들지 묻는다. 풀지 못한 주소에 `https://api.example.com` 을 넣던 동작 (A9) 은 없앤다. 붙여 넣은 주소와 cURL 의 인증 값은 §6.4 대로 다룬다.
 - **스키마 가져오기**: `servers[0].url` 로 API 서버를 하나 만들거나 같은 주소의 것을 다시 쓴다.
 - **비밀 값**: 저장 당시의 origin 에 묶는 규칙은 그대로다. origin 은 API 서버의 주소에서 나온다.
 
@@ -212,58 +239,102 @@ interface ApiServerEntry {
 }
 ```
 
-| 규칙                        | 내용                                                                                             |
-| --------------------------- | ------------------------------------------------------------------------------------------------ |
-| 읽는 때                     | 진입 문서의 「묶음」 표시가 있을 때, 프로젝트 요청과 나란히, 캐시 없이                           |
-| 주소                        | 절대 주소 (`http` · `https`) 또는 같은 origin 의 경로 (`""` · `/api`). 다른 scheme 은 거절한다   |
-| 쿠키 동반                   | 생략하면 문서의 값. `include` 는 고객 서버가 교차 출처와 자격 증명을 허용해야 한다               |
-| 문서에 있고 파일에 없는 key | 화면을 열지 않고 사유와 고치는 법을 보인다 (사용자 결정 5). 파일이 없거나 JSON 이 아닐 때도 같다 |
-| 파일에 있고 문서에 없는 key | 알리고 무시한다 (다음 ADR 이 항목을 더해도 옛 런타임이 열린다 — R13)                             |
-| HTML 응답 · JSON 아님       | 「환경 설정 파일을 찾지 못했다」 로 다룬다 (R5)                                                  |
-| 비밀 값                     | 적지 않는다. 설치 안내에 이유를 적는다 (HC5)                                                     |
+| 규칙                        | 내용                                                                                                                                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 읽는 때                     | 진입 문서의 「묶음」 표시가 있을 때, 프로젝트 요청과 나란히, 캐시 없이                                                                                                                                                   |
+| 주소                        | `http` · `https` 의 절대 주소 또는 `/` 로 시작하는 같은 origin 의 경로 (`""` 는 `/` 와 같다). 끝의 `/` 는 있든 없든 같다. 거절하는 것: 다른 scheme, `//` 로 시작하는 주소, 사용자 이름 · 비밀번호, query · fragment, `\` |
+| 형식 검사                   | 문서의 API 서버 주소 (만들 때와 내보내기 전 점검) 와 설정 파일의 주소를 같은 함수로 검사한다                                                                                                                             |
+| 쿠키 동반                   | 생략하면 문서의 값. `include` 는 고객 서버가 교차 출처와 자격 증명을 허용해야 한다                                                                                                                                       |
+| 문서에 있고 파일에 없는 key | 화면을 열지 않고 사유와 고치는 법을 보인다 (사용자 결정 5). 파일이 없거나 JSON 이 아닐 때, 주소의 형식이 틀릴 때도 같다                                                                                                  |
+| 설정 오류일 때              | 사유 화면에서 멈춘다. 파일 놓기 화면으로 넘어가지 않고 API 요청을 내지 않는다 (결정 10 · 17)                                                                                                                             |
+| 파일에 있고 문서에 없는 key | 알리고 무시한다 (다음 ADR 이 항목을 더해도 옛 런타임이 열린다 — R13)                                                                                                                                                     |
+| HTML 응답 · JSON 아님       | 「환경 설정 파일을 찾지 못했다」 로 다룬다 (R5)                                                                                                                                                                          |
+| 비밀 값                     | 적지 않는다. 설치 안내에 이유를 적는다 (HC5)                                                                                                                                                                             |
 
 ### 6.3 요청
 
-- 주소는 풀린 API 서버 주소와 `path` 로 만든다 (A2 의 식 그대로).
-- `credentials` 를 `fetch` 에 넘긴다. 지금 값 (정하지 않음 = `same-origin`) 이 기본이라 기존 문서의 동작은 바뀌지 않는다.
-- 값에 비밀 값 참조가 든 header 는 요청에서 뺀다. 게시 화면과 Preview 의 직접 요청 모두에 해당한다. Builder 가 대신 실행하는 경로 (`dataActions.ts`) 는 지금처럼 비밀 값을 풀어 보낸다.
+- **주소를 잇는 함수는 하나다** (리뷰 h3). 입력은 API 서버의 주소와 템플릿을 푼 `path` · query 이고, 출력은 최종 주소와 그 서버의 범위 (origin 과 경로 앞부분) 다. API 서버 주소를 페이지 기준으로 풀어 origin 과 앞부분 (끝의 `/` 를 뗀 pathname) 을 얻는다. `path` 는 앞의 `/` 를 하나로 맞춰 앞부분 뒤에 붙이고 URL 로 다시 푼다. 글자를 이어 붙인 결과를 그대로 요청하지 않으므로 A16 의 `//records` 가 생기지 않는다.
+- **범위 검사**: 다시 푼 주소의 origin 이 API 서버의 origin 과 같고, pathname 이 앞부분과 같거나 `앞부분/` 으로 시작할 때만 요청한다. URL 이 점 구간 (`..` · `%2e%2e` · `\`) 을 정리한 뒤에 검사하므로 앞부분을 벗어나는 경로가 걸린다. 벗어나면 요청하지 않고 오류다.
+- **같은 결과를 쓰는 자리**: 요청 (`buildEndpointRequest`), 요청을 가르는 키 (`endpointRequestKey`), 업로드 (`resolveUploadEndpoint` 의 `joinUrl` 을 없앤다), Builder 가 대신 실행하는 경로다.
+- **다음 페이지**: 응답이 준 cursor 가 주소면 (A17) 지금 요청 주소 기준으로 풀어 같은 범위 검사를 거친다. 범위 밖이면 따라가지 않고 그 조회를 오류로 끝낸다 (「다음 페이지 주소가 API 서버 밖이다」). 환경 설정으로 주소가 바뀐 묶음에서는 바뀐 주소가 범위다.
+- **redirect**: `fetch` 에 `redirect: "manual"` 을 준다. `opaqueredirect` 응답은 오류다 (「API 서버가 다른 주소로 넘겼다 — 주소를 최종 주소로 고친다」). 목적지를 읽을 수 없어 범위 안으로 가는 redirect 도 따라가지 않는다 (R24). 업로드가 XHR 이면 redirect 를 막을 수 없다 — 응답의 최종 주소를 보고 범위 밖이면 실패로 다루며, 이때 요청은 이미 나간 뒤다. Phase 0 이 전송과 최종 주소 읽기를 확인하고 (§2.4), 막을 수 없으면 R18 에 남는 부분으로 적는다.
+- **쿠키 동반** (리뷰 h4): 풀린 `credentials` 를 조회 · 저장 · 제출의 `fetch` 와 업로드에 넘긴다. 업로드는 `same-origin` 이면 `withCredentials: false`, `include` 면 `true` 다 — XHR 은 `false` 여도 같은 origin 에는 쿠키를 싣는다. 조회 · 저장은 지금 값 (정하지 않음 = `same-origin`) 이 기본이라 동작이 바뀌지 않는다. 업로드는 바뀐다 — 다른 origin 으로 올리며 쿠키가 필요한 문서는 「항상」 을 골라야 하고, 점검이 알린다 (§7).
+- **캐시와 지문**: endpoint 투영의 캐시 (`endpointCache`) 는 endpoint, 그것이 가리키는 API 서버, 환경 설정을 함께 키로 삼는다. 응답 지문 (`computeSourceRev`) 과 읽기 기준 (`runtimeReadBasis`) 에는 풀린 주소와 쿠키 동반을 넣는다 — 쿠키 동반만 바뀌어도 이전 응답을 다시 쓰지 않는다 (A18).
+- **비밀 값 참조**: 값에 비밀 값 참조가 든 header 와 query 는 요청을 만들기 전에 뺀다 — 인증 탭의 API key 는 query 에도 놓인다 (A15). 게시 화면과 Preview 의 직접 요청 모두에 해당한다. 본문에 참조가 든 요청은 묶음에서 만들 수 없어 점검이 막는다. Builder 가 대신 실행하는 경로 (`dataActions.ts`) 는 지금처럼 비밀 값 저장소에서 풀어 보낸다. 두 경로는 투영에서 갈리고 실행기는 비밀 값을 모른다.
 - `executionMode: "server"` 는 지금처럼 오류다. 내보내기 전 점검이 먼저 막는다.
+
+### 6.4 인증 값 — 공개 문서에 남기지 않는다
+
+리뷰 c1 의 자리다. 묶음의 `project/parts/` 는 누구나 받는 파일이라 (HC5), endpoint 에 글자로 적힌 인증 값이 그대로 공개된다 (A14).
+
+| 분류             | 알아보는 것                                                                                                                                                                                                               | 붙여 넣을 때                             | 점검             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---------------- |
+| 인증 값          | header `Authorization` · `Proxy-Authorization` · `Cookie` · `X-Api-Key`, query `api_key` · `apikey` · `access_token`, `Bearer ` · `Basic ` 으로 시작하는 값과 JWT 모양의 값, 주소의 사용자 이름 · 비밀번호와 cURL 의 `-u` | 문서에 적지 않고 비밀 값 저장소로 옮긴다 | 막음             |
+| 인증 값으로 보임 | 이름에 `token` · `secret` · `key` · `password` · `auth` · `session` · `signature` 가 든 header · query                                                                                                                    | 옮길지 묻는다                            | 알림             |
+| 그 밖의 글자 값  | 위에 걸리지 않는 header · query                                                                                                                                                                                           | 그대로 적는다                            | 알림 (이름 목록) |
+
+- **목록은 하나다.** 위 표의 목록은 모듈 하나에 두고 붙여 넣기와 점검이 같이 쓴다. 대소문자를 가리지 않는다. 대상은 글자로 적힌 값이다 — 값이 비밀 값 참조면 인증 값으로 보지 않는다. 목록은 Phase 0 이 확정한다. 「막음」 은 틀리게 걸리면 내보내기가 멈추므로 정해진 이름과 값의 모양으로 좁히고, 넓은 이름 맞춤은 「알림」 에 둔다.
+- **들어올 때** (원인 쪽): cURL 이나 주소를 붙여 넣을 때 (`curlToEndpointDraft` · `commitUrl`) 인증 값은 문서에 적지 않는다. 값은 비밀 값 저장소에 넣고 문서에는 참조 (`{{secret.NAME}}`) 와 인증 설정을 남긴다 — 인증 탭이 지금 만드는 모양과 같다 (A15). 작성자에게 옮겼다고 알린다. 편집기에 손으로 적은 값이 걸리면 그 자리에서 옮기기를 권한다.
+- **나갈 때** (점검): 공개 문서를 만든 뒤 그 문서에서 인증 값을 찾는다. 대상은 endpoint 의 header · query · 본문 · 경로와 API 서버의 주소이고, Phase 0 의 전수 목록으로 넓힌다 (§2.4). 하나라도 있으면 「막음」 이다. 항목은 endpoint 와 필드 이름만 보이고 값은 보이지 않는다. 항목에서 비밀 값으로 옮길 수 있다.
+- **참조는 남아도 된다.** `{{secret.NAME}}` 과 인증 설정의 이름은 값이 아니다. 묶음에는 비밀 값 저장소가 없으므로 그 항목은 요청에서 빠진다 (§6.3).
+- **Builder 의 저장소 경로와 가른다.** 비밀 값을 풀어 보내는 것은 Builder 가 대신 실행하는 경로뿐이다. 게시 런타임에는 비밀 값을 읽는 코드가 없고 투영이 그 항목을 뺀다.
+- **프로젝트 파일**: 프로젝트 내보내기 (zip · JSON · 폴더) 는 작성자의 파일이라 이 점검의 대상이 아니다. 들어올 때 옮기므로 새로 붙여 넣은 값은 거기에도 남지 않는다. 이미 저장된 옛 값의 정리는 범위 밖이다 (§13).
 
 ## 7. 내보내기 전 점검
 
-| 항목                                                   | 등급 | 보이는 것                                                    |
-| ------------------------------------------------------ | ---- | ------------------------------------------------------------ |
-| `executionMode: "server"` 인 endpoint                  | 막음 | endpoint 이름. 묶음에서 실행되지 않는다                      |
-| 참조는 있는데 바이트가 없는 자산                       | 막음 | 자산을 쓰는 요소                                             |
-| 문서 검증 실패                                         | 막음 | 지금 게시 버튼과 같은 사유                                   |
-| 없어진 서체 (Adobe Clean Spectrum) 를 고른 요소        | 알림 | 요소. 기본 서체로 그려진다                                   |
-| 작성자가 적은 외부 주소 (이미지 · 차트 파일 · favicon) | 알림 | 주소와 쓰는 요소. 막지 않는다 (사용자 결정 4)                |
-| 비밀 값을 쓰는 header · 인증 설정                      | 알림 | endpoint 이름. 묶음의 요청에서 빠진다                        |
-| API 서버 목록                                          | 알림 | key · 만드는 동안의 주소 · 쿠키 동반. 고객이 고칠 값이다     |
-| 올린 서체                                              | 알림 | face 수. 라이선스의 책임                                     |
-| `remote-url` face                                      | 알림 | 묶음에 실리지 않는다                                         |
-| 대상이 없는 규칙                                       | 알림 | 지금 게시 버튼의 경고 그대로 (`catalogUnsetTargetRuleCount`) |
-| 옛 표본 주소를 쓰는 바인딩                             | 알림 | F11 이 게시 런타임에서 닿는 경우에만                         |
+| 항목                                                         | 등급 | 보이는 것                                                            |
+| ------------------------------------------------------------ | ---- | -------------------------------------------------------------------- |
+| `executionMode: "server"` 인 endpoint                        | 막음 | endpoint 이름. 묶음에서 실행되지 않는다                              |
+| 참조는 있는데 바이트가 없는 자산 (서체의 `asset:` 참조 포함) | 막음 | 자산을 쓰는 요소                                                     |
+| 문서 검증 실패                                               | 막음 | 지금 게시 버튼과 같은 사유                                           |
+| 글자로 적힌 인증 값 (§6.4 의 첫 줄)                          | 막음 | endpoint 와 필드 이름. 값은 보이지 않는다. 비밀 값으로 옮기면 풀린다 |
+| 본문에 비밀 값 참조가 든 endpoint                            | 막음 | endpoint 이름. 묶음에서 요청을 만들 수 없다                          |
+| 형식이 틀린 API 서버 주소 (§6.2)                             | 막음 | API 서버 이름과 사유                                                 |
+| 인증 값으로 보이는 header · query (§6.4 의 둘째 줄)          | 알림 | endpoint 와 필드 이름. 묶음에 글자 그대로 실린다                     |
+| 그 밖에 글자 그대로 실리는 header · query                    | 알림 | 이름 목록                                                            |
+| 비밀 값을 쓰는 header · query · 인증 설정                    | 알림 | endpoint 이름. 묶음의 요청에서 빠진다                                |
+| API 서버 목록                                                | 알림 | key · 만드는 동안의 주소 · 쿠키 동반. 고객이 고칠 값이다             |
+| 다른 origin 으로 올리는 파일 업로드                          | 알림 | 쿠키 동반이 「같은 origin 만」 이면 쿠키가 가지 않는다               |
+| 없어진 서체 (Adobe Clean Spectrum) 를 고른 요소              | 알림 | 요소. 기본 서체로 그려진다                                           |
+| 작성자가 적은 외부 주소 (이미지 · 차트 파일 · favicon)       | 알림 | 주소와 쓰는 요소. 막지 않는다 (사용자 결정 4)                        |
+| 올린 서체                                                    | 알림 | face 수. 라이선스의 책임                                             |
+| `asset:` 이 아닌 주소의 서체 (`source.type` 무관)            | 알림 | face 와 주소. 묶음에 실리지 않는다                                   |
+| 대상이 없는 규칙                                             | 알림 | 지금 게시 버튼의 경고 그대로 (`catalogUnsetTargetRuleCount`)         |
+| 옛 표본 주소를 쓰는 바인딩                                   | 알림 | F11 이 게시 런타임에서 닿는 경우에만                                 |
 
-- 점검은 읽기만 한다. 문서를 고치지 않는다.
+- 점검은 읽기만 한다. 문서를 고치지 않는다. 읽는 것은 내보내려고 만든 공개 문서다 — 편집 중인 문서가 아니다.
 - 「막음」 이 하나라도 있으면 내보내기 버튼이 눌리지 않는다. 항목을 누르면 그 요소나 endpoint 로 간다.
-- 점검의 결과는 내보낸 묶음의 `bundle.json` 에 요약으로 남긴다.
+- 점검의 결과는 내보낸 묶음의 `bundle.json` 에 수로만 남긴다. 이름과 값은 적지 않는다.
 
 ## 8. 내보내기 동작
 
-1. 내용을 모은다 — 게시 버튼과 같은 가공 (V10) 에 서체 목록 줄이기 (결정 4) 를 더한다.
-2. 점검한다 (§7).
-3. `runtime.json` 을 읽고 런타임 파일을 받는다. 받은 바이트의 sha256 을 목록과 대조한다.
+1. 내용을 모은다 — 게시 버튼과 같은 가공 (V10) 에 서체 목록 가리기 (결정 4 — 쓰는 face 만 · 묶음에 실린 자산만) 를 더한다.
+2. 점검한다 (§7). 점검은 1 에서 만든 공개 문서를 읽는다.
+3. `runtime.json` 을 읽고 런타임 파일을 받는다. 받은 바이트의 sha256 을 목록과 대조한다. 이 대조는 여기서 끝난다 — 뒤 단계가 진입 문서를 고치기 전이다 (리뷰 h8).
 4. 프로젝트를 v2 세대로 만든다 (`designSystem` · `icons` part 포함).
 5. 진입 문서에 제목 · 언어 · 설명 · favicon 과 「묶음」 표시를 써 넣는다.
-6. `config.json` · `config.example.json` · `bundle.json` · `licenses/` · `README.txt` 를 만든다.
-7. zip 으로 내려받거나 고른 폴더에 쓴다.
+6. `config.json` · `config.example.json` · `licenses/` · `README.txt` 를 만든다.
+7. 가공을 마친 파일로 `bundle.json` 을 만든다 (§9).
+8. zip 으로 내려받거나 고른 폴더에 쓴다.
 
 - **메뉴**: 파일 메뉴의 「프로젝트 내보내기」 옆에 「납품 묶음 내보내기」 를 둔다. 명령으로 등록해 단축키 표와 agent 가 같은 명령을 부른다. 파일을 쓰는 동작이라 agent 호출은 확인을 거친다.
 - **형태**: zip 이 기본이다. 폴더에 쓰기는 지원하는 브라우저에서만 보인다 (HC9).
-- **같은 폴더에 다시 쓰기**: `config.json` 은 건드리지 않는다. 이전 `bundle.json` 에 있고 새 목록에 없는 파일만 지운다 — 묶음이 쓴 파일만 지우고, 고객이 둔 다른 파일은 그대로 둔다.
 - **결과**: 파일 수, 전체 크기, 서체별 크기, API 서버 목록을 보인다.
-- **같은 입력이면 같은 바이트**: 내보낸 시각을 뺀 나머지가 같다. 갱신 납품에서 바뀐 파일만 옮길 수 있다.
+- **같은 입력이면 같은 바이트**: `bundle.json` 의 내보낸 시각을 뺀 나머지가 같다. 갱신 납품에서 바뀐 파일만 옮길 수 있다.
+
+### 같은 폴더에 다시 쓰기
+
+리뷰 h7 의 자리다. 경로만 보고 주인을 가리면 고객이 바꾼 파일을 덮어쓰거나 지운다. 주인은 내용으로 가린다.
+
+- **쓰기 전에 판정한다.** 폴더를 먼저 읽고, 아래에서 하나라도 걸리면 아무것도 쓰지 않고 목록을 보인다.
+- **이전 기록**: 폴더에 `bundle.json` 이 있으면 형식과 프로젝트 id 를 본다. 다른 프로젝트의 묶음이면 충돌이다.
+- **주인**: 폴더의 파일이 (가) 이전 기록의 해시와 같거나 (나) 이번에 쓸 내용과 같으면 묶음의 것이다. 둘 다 아니면 고객이 바꾸거나 둔 파일이다.
+- **충돌**: 이번에 쓸 경로에 묶음의 것이 아닌 파일이 있으면 충돌이다. 이전 기록에 있고 이번 목록에 없는 경로는 묶음의 것일 때만 지우고, 고객이 바꿨으면 충돌이다. 이전 기록에도 이번 목록에도 없는 파일은 건드리지 않는다.
+- **환경 설정**: `config.json` 은 있으면 쓰지 않고 없을 때만 새로 쓴다. 문서의 API 서버 key 가운데 그 파일에 없는 것은 결과에서 알린다 — 그대로면 화면이 열리지 않는다 (사용자 결정 5).
+- **순서**: 내용 해시 이름의 파일, 이름이 고정된 파일, `bundle.json`, 마지막에 지우기다. 중간에 실패하면 내보내기는 실패로 끝나고 어디까지 했는지 보인다. 다시 하면 이미 쓴 파일이 (나) 에 해당해 이어진다.
+- **지우기 실패는 실패다.** 묶음을 쓰는 대상은 지우기 오류를 삼키지 않는다. `fsaDirectoryTarget` 의 `remove` 는 오류를 삼키므로 (프로젝트 폴더 연결용 — V16) 그대로 쓰지 않는다.
+- **묶음 쓰기는 따로 둔다.** 프로젝트 폴더에 쓰는 `writeV2Directory` 는 이미 있는 경로를 내용을 보지 않고 건너뛰고, 이름 모양이 맞는 파일을 정리한다 (`packages/shared/src/assets/formatV2.ts:430-482`). 연결한 프로젝트 폴더에 맞춘 동작이다. 묶음의 `project/` 도 위의 판정을 거쳐 쓴다.
+- **강제로 덮어쓰는 길은 두지 않는다.** 충돌이면 zip 으로 받아 손으로 옮긴다.
 
 ## 9. 묶음 기록과 캐시
 
@@ -278,23 +349,31 @@ interface ApiServerEntry {
 }
 ```
 
-| 파일                                                                                    | 이름      | 캐시                                                        |
-| --------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------- |
-| `index.html` · `config.json` · `bundle.json` · `project/manifest.json` · `runtime.json` | 고정      | 런타임이 캐시 없이 읽는다. 설치 안내에 서버의 헤더를 적는다 |
-| `assets/**` · `project/parts/**` · `project/assets/**`                                  | 내용 해시 | 길게 캐시해도 된다                                          |
+| 파일                                                                   | 이름      | 캐시                                                        |
+| ---------------------------------------------------------------------- | --------- | ----------------------------------------------------------- |
+| `index.html` · `config.json` · `bundle.json` · `project/manifest.json` | 고정      | 런타임이 캐시 없이 읽는다. 설치 안내에 서버의 헤더를 적는다 |
+| `assets/**` · `project/parts/**` · `project/assets/**`                 | 내용 해시 | 길게 캐시해도 된다                                          |
 
 런타임은 `bundle.json` 을 읽지 않는다. 사람과 도구가 확인하는 기록이다.
+
+- **`files` 는 가공을 마친 뒤의 파일이다** (리뷰 h8). 고쳐 쓴 `index.html` 은 고친 뒤의 해시로 들어간다. `config.example.json` 도 들어간다 — 내보낼 때의 값을 담은 바뀌지 않는 파일이다.
+- **넣지 않는 것**: `bundle.json` 자신, `config.json` (고객이 고치는 파일), 묶음이 쓰지 않은 파일이다.
+- **온전함은 둘로 확인한다.** `files` 의 파일은 해시로 본다. `config.json` 은 형식으로 본다 — 런타임이 열 때 검사하고 (§6.2), 사람은 `config.example.json` 의 key 와 견준다.
+- **`runtime.json`** 은 Builder 배포물의 `publish/` 에만 있다. Builder 가 내보낼 때 캐시 없이 읽는다.
 
 ## 10. 설치 안내 (`README.txt`)
 
 고객의 서버 담당자가 읽는다. 한국어와 영어로 싣는다.
 
-- 폴더를 웹서버의 어느 경로에든 올린다. 파일을 직접 여는 방식은 되지 않는다.
-- `config.json` 에서 API 서버의 주소를 고친다. 비밀 값은 적지 않는다.
+- 폴더를 웹서버의 어느 경로에든 올린다. 파일을 직접 여는 방식은 되지 않는다. HTTPS 가 아니어도 열린다 (사용자 결정 6).
+- `config.json` 에서 API 서버의 주소를 고친다. 주소는 `http(s)://…` 이거나 `/` 로 시작하는 경로다. 비밀 값은 적지 않는다.
+- 요청은 적은 주소 아래로만 나간다. API 가 redirect 하면 오류가 되므로 최종 주소를 적는다. API 가 다음 페이지를 절대 주소로 주면 그 주소가 여기 적은 주소 아래여야 한다 — 역방향 프록시 뒤라면 API 가 바깥 주소를 쓰게 한다.
 - 화면과 API 의 주소가 다르면 API 서버가 교차 출처와 자격 증명을 허용해야 한다. 같은 주소로 두는 편이 단순하다 (역방향 프록시).
+- HTTP 주소에서는 브라우저가 다른 사이트로 가는 쿠키를 싣지 않는다 (`SameSite=None` 은 HTTPS 가 필요하다). 이때는 화면과 API 를 같은 주소로 둔다. 화면이 HTTPS 면 API 도 HTTPS 여야 한다.
 - 캐시: §9 의 표.
-- 갱신: 새 묶음을 덮어쓰되 `config.json` 은 남긴다. `config.example.json` 에 새 key 가 있으면 옮긴다.
-- 확인: `bundle.json` 의 해시로 파일이 온전한지 본다.
+- 갱신: 새 묶음을 덮어쓰되 `config.json` 은 남긴다. `config.example.json` 에 새 key 가 있으면 옮긴다. 묶음의 파일을 고쳐 뒀으면 같은 폴더에 다시 내보내기가 멈춘다.
+- 확인: `bundle.json` 의 해시로 파일이 온전한지 본다. `bundle.json` 자신과 `config.json` 은 목록에 없다.
+- 서체: `licenses/` 에는 제품이 실은 서체와 오픈소스의 문서가 있다. 만든 쪽이 올린 서체가 있으면 그 라이선스는 만든 쪽의 책임이다.
 - 권장 보안 헤더의 예 (Content-Security-Policy — 자기 origin 과 API 주소만 허용). 강제하지 않는다.
 - 지원 브라우저: Chrome · Safari.
 
@@ -302,39 +381,46 @@ interface ApiServerEntry {
 
 실행 순서는 0 → 5 다. 1 과 3 은 서로 독립이라 순서를 바꿀 수 있다. 2 는 4 의 선행이다.
 
-| Phase | 내용                                                                                                                                                                                              | Gate |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 0     | §2.4 의 확인과 실측. 요청 목록 기준선. 상대 경로 시험 빌드. 라이선스 표. endpoint 주소의 읽기 · 쓰기 전수. 제품 코드 변경 0 (상주 시험은 추가한다)                                                | G0   |
-| 1     | 서체 — Google 주입 삭제, Inter 로컬, Source Code Pro 파일, Adobe 서버 전용 서체의 제거, 언어별 서체 경로 (ja · zh) 의 삭제, 옛 표본 주소 분기 정리. host 기준선 비우기. Canvas 와 Preview 의 대조 | G1   |
-| 2     | 게시 런타임 — 출력 폴더, 상대 경로, 정의 자료와 프로젝트의 주소, `runtime.json`. Builder 의 게시 버튼 확인                                                                                        | G2   |
-| 3     | API 서버와 환경 설정 — 문서 스키마 · 명령 · `DataChange` · 패널 · 스키마 가져오기 · 투영 · `credentials` · 비밀 값 header 제외 · 설정 파일 읽기                                                   | G3   |
-| 4     | 내보내기 — 점검, 내용 모으기, v2 쓰기, 진입 문서, 묶음 기록, 라이선스 · 안내 문서, zip · 폴더, 메뉴와 명령, 자산을 주소로 가리키기 (결정 5)                                                       | G4   |
-| 5     | 끝에서 끝 — 인터넷을 끊은 두 브라우저, 하위 경로, 환경 전환, 갱신 납품, Preview 와의 대조, 첫 화면 시간. 변경 기록과 문서                                                                         | G5   |
+| Phase | 내용                                                                                                                                                                                                                                                                                                                             | Gate |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
+| 0     | §2.4 의 확인과 실측. 요청 목록 기준선. 상대 경로 시험 빌드. 라이선스 표. endpoint 주소의 읽기 · 쓰기 전수. 인증 값이 들어갈 수 있는 필드 · HTTPS 에서만 있는 기능 · host 글자의 전수. G5 의 측정 조건. 제품 코드 변경 0 (상주 시험은 추가한다)                                                                                   | G0   |
+| 1     | 서체 — Google 주입 삭제, Inter 로컬, Source Code Pro 파일, Pretendard 를 한 원본으로 (정적 CSS 삭제), Adobe 서버 전용 서체의 제거, 언어별 서체 경로 (ja · zh) 의 삭제, 옛 표본 주소 분기 정리, 서체 목록을 주소로 가리는 함수. host 기준선에서 요청 host 빼기와 HTML · CSS 의 외부 자원 검사. Canvas · Preview · Publish 의 대조 | G1   |
+| 2     | 게시 런타임 — 출력 폴더, 상대 경로, 정의 자료와 프로젝트의 주소, `runtime.json`, 「묶음」 표시와 프로젝트 고정, 해시 · id 의 대체 경로. 폴더를 보는 검사 (pre-push · 빌드 계약 시험 · 산출물 수집기 · 배포의 진입 파일 검사) 를 같은 변경에서 옮긴다. Builder 의 게시 버튼 확인                                                  | G2   |
+| 3     | API 서버와 환경 설정 — 문서 스키마 · 명령 · `DataChange` · 패널 · 스키마 가져오기 · 투영 · 주소를 잇는 함수와 범위 검사 · 다음 페이지와 redirect · `credentials` (조회 · 저장 · 업로드) · 캐시의 키와 응답 지문 · 비밀 값 참조의 제외 · 붙여 넣은 인증 값 옮기기 · 설정 파일 읽기                                                | G3   |
+| 4     | 내보내기 — 점검 (인증 값 포함), 내용 모으기, v2 쓰기, 진입 문서, 묶음 기록, 라이선스 · 안내 문서, zip · 폴더, 폴더 갱신의 충돌 판정, 메뉴와 명령, 자산을 주소로 가리키기 (결정 5)                                                                                                                                                | G4   |
+| 5     | 끝에서 끝 — 인터넷을 끊은 두 브라우저, 하위 경로, 일반 HTTP 주소, 환경 전환, 갱신 납품, Preview 와의 대조, 첫 화면 시간. 변경 기록과 문서                                                                                                                                                                                        | G5   |
 
-추정: 신규 소스 약 22 · 변경 소스 약 40 · 시험 약 28 파일. Phase 0 이 다시 센다. 1.5 배를 넘으면 Phase 0 의 목록을 보강한다 (새 ADR 로 나누는 사유가 아니다).
+추정: 신규 소스 약 28 · 변경 소스 약 52 · 시험 약 40 파일이다. 리뷰 Round 1 을 반영하며 늘려 잡았다 (주소 함수 · 인증 값 목록 · 폴더 갱신 판정 · 대체 경로와 그 시험) — 세지 않은 어림이다. Phase 0 이 다시 센다. 1.5 배를 넘으면 Phase 0 의 목록을 보강한다 (새 ADR 로 나누는 사유가 아니다).
 
 ## 12. 검증
 
 ### 측정 조건
 
-| 질문        | 이 ADR 의 답                                                                                                                                                                                                              |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 대상의 출처 | 시험 문서는 만든 것이다 (모든 type · 올린 서체 · 큰 이미지 · 문서 언어 ko · en 과 불리한 경우의 ja · zh). 요청의 **유무** 만 판정한다. 크기와 시간은 G5 의 첫 화면 하나만 재고, 그 값은 이 문서에 한한다고 적는다         |
-| 불리한 경우 | 깊이가 다른 하위 경로, WebKit, ja · zh 문서 (서체를 싣지 않는 언어 — 요청이 나가지 않는지만 본다), Code 가 있는 문서, 설정 파일이 없는 묶음, 캐시에 옛 설정이 남은 상태, 교차 출처 API 와 쿠키, 같은 폴더에 다시 내보내기 |
-| 대조군      | Phase 0 의 요청 목록 (변경 전). 같은 문서 · 같은 브라우저 · 같은 서버로 변경 뒤를 잰다                                                                                                                                    |
-| 소비 경로   | 묶음을 실제 정적 서버에 올려 연다. 내보내기 함수의 반환값만 보지 않는다. API 는 시험 서버가 받은 요청 (주소 · 쿠키 · header) 으로 확인한다                                                                                |
-| oracle      | 브라우저의 네트워크 기록과 시험 서버의 수신 기록이다. 제품 코드가 만든 목록 (`runtime.json` · `bundle.json`) 을 판정 기준으로 쓰지 않는다 — 그것들은 실제 파일과 대조되는 쪽이다                                          |
+| 질문        | 이 ADR 의 답                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 대상의 출처 | 시험 문서는 만든 것이다 (모든 type · 올린 서체 · 큰 이미지 · 문서 언어 ko · en 과 불리한 경우의 ja · zh). 요청의 **유무** 만 판정한다. 크기와 시간은 G5 의 첫 화면 하나만 재고, 그 값은 이 문서와 G0 이 정한 조건에 한한다고 적는다                                                                                                                                                                                                                                           |
+| 불리한 경우 | 깊이가 다른 하위 경로, WebKit, ja · zh 문서 (서체를 싣지 않는 언어 — 요청이 나가지 않는지만 본다), Code 가 있는 문서, 설정 파일이 없는 묶음, 캐시에 옛 설정이 남은 상태, 교차 출처 API 와 쿠키, 같은 폴더에 다시 내보내기. 리뷰 Round 1 로 더한 것: 외부 주소를 준 `?project=`, 범위 밖의 다음 페이지와 redirect 를 주는 시험 서버, type 과 주소가 어긋난 서체, 가짜 인증 값을 붙여 넣은 문서, 고객이 파일을 바꿔 둔 폴더, `localhost` 가 아닌 HTTP 주소, 경계 폭의 굵은 글자 |
+| 대조군      | Phase 0 의 요청 목록 (변경 전). 같은 문서 · 같은 브라우저 · 같은 서버로 변경 뒤를 잰다                                                                                                                                                                                                                                                                                                                                                                                        |
+| 소비 경로   | 묶음을 실제 정적 서버에 올려 연다. 내보내기 함수의 반환값만 보지 않는다. API 는 시험 서버가 받은 요청 (주소 · 쿠키 · header) 으로 확인한다. 서체는 Canvas · Preview 에 더해 실제 Publish 로 본다                                                                                                                                                                                                                                                                              |
+| oracle      | 브라우저의 네트워크 기록과 시험 서버의 수신 기록이다. 파일의 해시는 제품 밖의 도구 (`shasum`) 로 낸다. 가짜 인증 값은 묶음의 파일과 시험 서버 기록을 글자로 검색한다. 제품 코드가 만든 목록 (`runtime.json` · `bundle.json`) 을 판정 기준으로 쓰지 않는다 — 그것들은 실제 파일과 대조되는 쪽이다                                                                                                                                                                              |
 
 ### 반례 목록 (Gate 가 요구하는 것)
 
 - **외부 요청**: 인터넷을 막은 상태에서 묶음 origin 과 시험 API 밖의 요청 0. 막힌 요청이 하나라도 기록되면 실패다.
+- **정적 검사**: 빌드가 낸 HTML 과 CSS 가 가리키는 외부 자원 0. JS 의 host 글자는 검토한 목록 안이고, 목록의 글자마다 요청을 만들지 않는 사유가 적혀 있다.
 - **경로**: `/` 와 `/a/b/` 두 자리에서 모든 type 의 문서가 열리고 404 가 0 이다.
-- **환경 전환**: `config.json` 의 주소만 바꿔 두 번째 시험 서버가 요청을 받는다. 첫 번째 서버는 받지 않는다.
-- **쿠키**: `same-origin` 이면 다른 origin 의 서버에 쿠키가 없고, `include` 면 있다.
-- **비밀 값**: 시험 서버가 받은 header 에 `{{secret.` 이 없다.
-- **갱신**: 고친 `config.json` 이 다시 내보낸 뒤에도 같다. 없어진 파일은 지워지고 고객이 둔 파일은 남는다.
-- **온전함**: 묶음의 모든 파일이 `bundle.json` 의 해시와 같다. zip 과 폴더의 내용이 같다.
-- **서체 대칭**: 같은 문서의 Canvas 와 Preview 가 같은 서체 파일을 읽고 글자 폭이 기준 안이다 (`cross-check`). 대상은 한국어 · 영어 글자다 (R15).
+- **프로젝트 고정**: `?project=https://<시험 밖의 host>/manifest.json` 을 붙여 묶음을 연다. 브라우저의 요청 기록을 첫 요청부터 본다 — 그 host 로 간 요청 0 이고 화면은 묶음의 프로젝트다. `config.json` 을 지운 묶음에 같은 query 를 붙이면 사유 화면이고 파일 놓기 화면이 아니다.
+- **주소**: API 서버 주소가 `/` · `/api` · `/api/` · `https://<시험 서버>/v1` 일 때 `path` `/records` 의 요청 주소가 각각 `/records` · `/api/records` · `/api/records` · `…/v1/records` 다. `path` 가 `..` 으로 앞부분을 벗어나면 요청이 나가지 않는다.
+- **다음 페이지 · redirect**: 시험 서버가 두 번째 서버의 절대 주소를 다음 페이지로 준다 — 두 번째 서버는 요청을 받지 않고 화면은 오류를 보인다. 시험 서버가 302 를 준다 — 목적지는 요청을 받지 않는다.
+- **환경 전환**: `config.json` 의 주소만 바꿔 두 번째 시험 서버가 요청을 받는다. 첫 번째 서버는 받지 않는다. 두 번째 페이지도 두 번째 서버로 간다.
+- **쿠키**: 조회 · 저장 · 업로드 각각 — `same-origin` 이면 다른 origin 의 서버에 쿠키가 없고 `include` 면 있다. 쿠키 동반만 바꾼 설정으로 다시 열면 이전 응답을 쓰지 않고 새로 요청한다.
+- **인증 값**: `Authorization: Bearer MOCK-…` · `?api_key=MOCK-…` · `-u user:MOCK-…` 가 든 cURL 을 붙여 넣는다 — 문서 JSON 에 `MOCK-` 이 없다. 같은 값을 손으로 적어 넣은 문서는 내보내기가 막힌다. 옮긴 뒤 내보낸 묶음의 모든 파일과 시험 서버가 받은 요청 (주소 · header · 본문) 에 `MOCK-` 과 `{{secret.` 이 없다.
+- **갱신**: 고친 `config.json` 이 다시 내보낸 뒤에도 같다. 없어진 파일은 지워지고 고객이 둔 파일은 남는다. 묶음 파일을 바꿔 둔 폴더, 새 경로에 다른 파일이 있는 폴더, 다른 프로젝트의 묶음 폴더는 쓰기 전에 멈추고 폴더가 그대로다. 지우기가 실패하는 대상은 실패로 끝난다.
+- **온전함**: 새 묶음의 `bundle.json` 에 적힌 파일이 모두 해시와 같다. 한 번의 내보내기가 낸 zip 과 빈 폴더의 내용이 같다. 갱신한 폴더는 `config.json` 을 빼고 새 기록과 같다.
+- **서체 대칭**: Canvas · Preview · Publish 가 서체마다 한 원본을 읽는다. 한국어 · 영어의 굵은 글자를 경계 폭 상자 (리뷰의 229 px 경우 포함) 에 넣어 셋의 줄 수가 같다. Chromium 과 WebKit 이 쓴 face 를 적는다. 글자 폭은 `cross-check` 기준 안이다. 대상은 한국어 · 영어 글자다 (R15).
+- **서체의 주소**: type 은 자산이고 주소는 외부인 face — 묶음의 서체 목록에 없고 알림에 있으며 그 주소로 가는 요청이 없다.
+- **HTTP 주소**: `localhost` · `127.0.0.1` 이 아닌 HTTP 주소에서 묶음이 열리고, 새 행을 만드는 편집 (id 생성) 이 된다.
+- **기존 게이트**: 깨끗한 빌드에서 `pnpm test:publish-scope` 와 배포의 진입 파일 검사가 통과한다.
 - **Preview 와 묶음**: 같은 문서와 같은 시험 API 로 두 화면의 표 · 차트 · 폼이 같은 값을 보인다 (R14).
 
 ### 완료 전
@@ -350,5 +436,7 @@ interface ApiServerEntry {
 - Builder 안에서 환경을 바꿔 가며 미리 보기. Builder 는 API 서버마다 주소 하나를 쓴다.
 - 명령줄 내보내기와 자동 배포. 묶음의 구조가 정해지면 뒤에 더할 수 있다.
 - 서체 subset, service worker, 오프라인 캐시.
+- redirect 를 따라가는 API 와, 갱신 때 강제로 덮어쓰기.
+- 프로젝트 파일 (zip · JSON · 폴더) 과 저장된 문서에 이미 남은 옛 인증 값의 정리. 이 ADR 은 새로 들어오는 값과 묶음으로 나가는 값을 막는다.
 - 일본어 · 중국어를 위한 서체. 첫 출시의 언어는 한국어와 영어다 (사용자 결정 3).
 - Builder 의 사내망 설치 (ADR-346) 와 Builder 사용 설명서.
