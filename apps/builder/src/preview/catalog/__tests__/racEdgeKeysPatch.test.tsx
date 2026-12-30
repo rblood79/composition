@@ -158,12 +158,19 @@ describe("RAC's Home and End in a collection", () => {
       );
       table("1");
       act(() => screen.getByText("b3").focus());
+      // (The row itself — `tablePendingCell` goes on to its cell.)
       press("PageUp");
-      expect(document.activeElement?.textContent).toBe("b2");
-      press("PageUp");
-      expect(document.activeElement?.textContent).toBe("b2");
+      expect(document.activeElement).toBe(screen.getAllByRole("row")[1]);
+      act(() => screen.getByText("b2").focus());
       press("ArrowUp");
-      expect(document.activeElement?.textContent).toBe("b2");
+      expect(document.activeElement).toBe(screen.getAllByRole("row")[1]);
+    });
+
+    it("goes down to the row itself", () => {
+      table("3");
+      act(() => screen.getByText("b2").focus());
+      press("ArrowDown");
+      expect(document.activeElement).toBe(screen.getAllByRole("row")[3]);
     });
 
     it("goes down from the header to the row itself", () => {
@@ -172,5 +179,36 @@ describe("RAC's Home and End in a collection", () => {
       press("ArrowDown");
       expect(document.activeElement).toBe(screen.getAllByRole("row")[1]);
     });
+  });
+
+  it("pages by what shows of a table that scrolls in a box around it", () => {
+    // (A resizable table's container: the table itself is as tall as its rows — PageDown went to the
+    //  last one and PageUp nowhere.)
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        const row = this.closest("[role=row]");
+        const at = row ? screen.getAllByRole("row").indexOf(row as never) : 0;
+        return new DOMRect(0, at * 40, 100, 40);
+      },
+    );
+    const height = (box: number, whole: number) =>
+      function (this: Element) {
+        return this.classList.contains("box") ? box : whole;
+      };
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(
+      height(80, 160),
+    );
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(160);
+    render(<div className="box" style={{ overflow: "auto" }} />);
+    const { container } = table();
+    document.querySelector(".box")!.append(container);
+    const rows = screen.getAllByRole("row");
+    act(() => rows[1]!.focus());
+    press("PageDown");
+    expect(document.activeElement).toBe(rows[2]);
+    act(() => rows[3]!.focus());
+    press("PageUp");
+    expect(document.activeElement).toBe(rows[2]);
+    vi.restoreAllMocks();
   });
 });

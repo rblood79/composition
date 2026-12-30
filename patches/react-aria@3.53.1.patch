@@ -254,10 +254,67 @@ index 4c5f0410ff15361b3c856f1a9e485f2ca92ad541..dbd62d7c7a27878425928d89ec20d2d1
                  // Use document.activeElement instead of e.relatedTarget so we can tell if user clicked into iframe
                  let activeElement = (0, $23f2114a1b82827e$export$cd4e5573fbe2b576)(ownerDocument);
 diff --git a/dist/private/grid/GridKeyboardDelegate.cjs b/dist/private/grid/GridKeyboardDelegate.cjs
-index 7c3d9595c18967c80f2b847780c2c4df02eb007b..ec9b1a45f61195ac1bede007d787f54266ae7a9e 100644
+index 7c3d9595c18967c80f2b847780c2c4df02eb007b..d96b4c84dfd44918f97e27d0ea0437f008e854dd 100644
 --- a/dist/private/grid/GridKeyboardDelegate.cjs
 +++ b/dist/private/grid/GridKeyboardDelegate.cjs
-@@ -177,7 +177,8 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+@@ -1,3 +1,4 @@
++var $compositionScrollParent$exports = require("../utils/getScrollParent.cjs");
+ var $0e21c65e8f2fcfc9$exports = require("../selection/DOMLayoutDelegate.cjs");
+ var $drBRN$reactstatelyprivatecollectionsgetChildNodes = require("react-stately/private/collections/getChildNodes");
+ 
+@@ -28,6 +29,7 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+         this.collator = options.collator;
+         if (!options.layout && !options.ref) throw new Error('Either a layout or a ref must be specified.');
+         this.layoutDelegate = options.layoutDelegate || (options.layout ? new $d1b3c33fb98eea6a$var$DeprecatedLayoutDelegate(options.layout) : new (0, $0e21c65e8f2fcfc9$exports.DOMLayoutDelegate)(options.ref));
++        this.domRef = options.layoutDelegate || options.layout ? null : options.ref;
+         this.focusMode = options.focusMode ?? 'row';
+     }
+     isCell(node) {
+@@ -73,6 +75,25 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+         }
+         return null;
+     }
++    // composition patch: a page is what shows of the grid. One that scrolls in a box around it (a
++    // resizable table's container) or with the page is as tall as its rows itself.
++    getPageHeight() {
++        let height = this.layoutDelegate.getVisibleRect().height;
++        let grid = this.domRef && this.domRef.current;
++        let box = grid && (0, $compositionScrollParent$exports.getScrollParent)(grid, true);
++        return box && box.clientHeight > 0 ? Math.min(height, box.clientHeight) : height;
++    }
++    // composition patch: a windowed table's rows outside its window have no cells — the row itself then.
++    getCellOrRowKey(rowKey, index) {
++        let cellKey = this.getKeyForItemInRowByIndex(rowKey, index);
++        if (cellKey != null) return cellKey;
++        return this.hasCells(rowKey) ? null : rowKey;
++    }
++    hasCells(rowKey) {
++        let row = this.collection.getItem(rowKey);
++        for (let child of (0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getChildNodes)(row, this.collection))if (this.isCell(child)) return true;
++        return false;
++    }
+     getKeyBelow(fromKey, options) {
+         let key = fromKey;
+         let startItem = this.collection.getItem(key);
+@@ -86,7 +107,7 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+             // If focus was on a cell, focus the cell with the same index in the next row.
+             if (this.isCell(startItem)) {
+                 let startIndex = startItem.colIndex ? startItem.colIndex : startItem.index;
+-                return this.getKeyForItemInRowByIndex(key, startIndex);
++                return this.getCellOrRowKey(key, startIndex);
+             }
+             // Otherwise, focus the next row
+             if (this.focusMode === 'row') return key;
+@@ -106,7 +127,7 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+             // If focus was on a cell, focus the cell with the same index in the previous row.
+             if (this.isCell(startItem)) {
+                 let startIndex = startItem.colIndex ? startItem.colIndex : startItem.index;
+-                return this.getKeyForItemInRowByIndex(key, startIndex);
++                return this.getCellOrRowKey(key, startIndex);
+             }
+             // Otherwise, focus the previous row
+             if (this.focusMode === 'row') return key;
+@@ -177,7 +198,8 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
          if (key != null && (item && this.isCell(item) && global || this.focusMode === 'cell')) {
              let item = this.collection.getItem(key);
              if (!item) return null;
@@ -267,7 +324,7 @@ index 7c3d9595c18967c80f2b847780c2c4df02eb007b..ec9b1a45f61195ac1bede007d787f542
          }
          // Otherwise, focus the row itself.
          return key;
-@@ -204,7 +205,8 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+@@ -204,7 +226,8 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
              let item = this.collection.getItem(key);
              if (!item) return null;
              let children = (0, $drBRN$reactstatelyprivatecollectionsgetChildNodes.getChildNodes)(item, this.collection);
@@ -277,25 +334,85 @@ index 7c3d9595c18967c80f2b847780c2c4df02eb007b..ec9b1a45f61195ac1bede007d787f542
          }
          // Otherwise, focus the row itself.
          return key;
-@@ -215,8 +217,11 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+@@ -213,10 +236,12 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+         let key = fromKey;
+         let itemRect = this.layoutDelegate.getItemRect(key);
          if (!itemRect) return null;
-         let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
+-        let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
++        let pageY = Math.max(0, itemRect.y + itemRect.height - this.getPageHeight());
          while(itemRect && itemRect.y > pageY && key != null){
 -            key = this.getKeyAbove(key) ?? null;
 -            if (key == null) break;
-+            // composition patch: the last one that has a key, as getKeyPageBelow (a windowed table's rows
-+            // further up have no cells yet).
++            // composition patch: the last one that has a key, as getKeyPageBelow.
 +            let nextKey = this.getKeyAbove(key);
 +            if (nextKey == null) break;
 +            key = nextKey;
              itemRect = this.layoutDelegate.getItemRect(key);
          }
          return key;
+@@ -225,7 +250,7 @@ class $d1b3c33fb98eea6a$export$de9feff04fda126e {
+         let key = fromKey;
+         let itemRect = this.layoutDelegate.getItemRect(key);
+         if (!itemRect) return null;
+-        let pageHeight = this.layoutDelegate.getVisibleRect().height;
++        let pageHeight = this.getPageHeight();
+         let pageY = Math.min(this.layoutDelegate.getContentSize().height, itemRect.y + pageHeight);
+         while(itemRect && itemRect.y + itemRect.height < pageY){
+             let nextKey = this.getKeyBelow(key);
 diff --git a/dist/private/grid/GridKeyboardDelegate.js b/dist/private/grid/GridKeyboardDelegate.js
-index 0bdc69732945d5af641bed45b0b718b3c0f51635..4d4232e844d8df43c1ad2f109f9639bf988ba24e 100644
+index 0bdc69732945d5af641bed45b0b718b3c0f51635..b7b7d86b48cff65410563164f8079b875d6d3942 100644
 --- a/dist/private/grid/GridKeyboardDelegate.js
 +++ b/dist/private/grid/GridKeyboardDelegate.js
-@@ -182,7 +182,8 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+@@ -1,3 +1,4 @@
++import {getScrollParent as $compositionScrollParent} from "../utils/getScrollParent.js";
+ import {DOMLayoutDelegate as $b97f9e0227e72afb$export$8f5ed9ff9f511381} from "../selection/DOMLayoutDelegate.js";
+ import {getChildNodes as $gGlnM$getChildNodes, getLastItem as $gGlnM$getLastItem, getFirstItem as $gGlnM$getFirstItem, getNthItem as $gGlnM$getNthItem} from "react-stately/private/collections/getChildNodes";
+ 
+@@ -60,6 +61,25 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+         }
+         return null;
+     }
++    // composition patch: a page is what shows of the grid. One that scrolls in a box around it (a
++    // resizable table's container) or with the page is as tall as its rows itself.
++    getPageHeight() {
++        let height = this.layoutDelegate.getVisibleRect().height;
++        let grid = this.domRef && this.domRef.current;
++        let box = grid && (0, $compositionScrollParent)(grid, true);
++        return box && box.clientHeight > 0 ? Math.min(height, box.clientHeight) : height;
++    }
++    // composition patch: a windowed table's rows outside its window have no cells — the row itself then.
++    getCellOrRowKey(rowKey, index) {
++        let cellKey = this.getKeyForItemInRowByIndex(rowKey, index);
++        if (cellKey != null) return cellKey;
++        return this.hasCells(rowKey) ? null : rowKey;
++    }
++    hasCells(rowKey) {
++        let row = this.collection.getItem(rowKey);
++        for (let child of (0, $gGlnM$getChildNodes)(row, this.collection))if (this.isCell(child)) return true;
++        return false;
++    }
+     getKeyBelow(fromKey, options) {
+         let key = fromKey;
+         let startItem = this.collection.getItem(key);
+@@ -74,7 +94,7 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+             // If focus was on a cell, focus the cell with the same index in the next row.
+             if (this.isCell(startItem)) {
+                 let startIndex = startItem.colIndex ? startItem.colIndex : startItem.index;
+-                return this.getKeyForItemInRowByIndex(key, startIndex);
++                return this.getCellOrRowKey(key, startIndex);
+             }
+             // Otherwise, focus the next row
+             if (this.focusMode === 'row') return key;
+@@ -95,7 +115,7 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+             // If focus was on a cell, focus the cell with the same index in the previous row.
+             if (this.isCell(startItem)) {
+                 let startIndex = startItem.colIndex ? startItem.colIndex : startItem.index;
+-                return this.getKeyForItemInRowByIndex(key, startIndex);
++                return this.getCellOrRowKey(key, startIndex);
+             }
+             // Otherwise, focus the previous row
+             if (this.focusMode === 'row') return key;
+@@ -182,7 +202,8 @@ class $bd737065d28db63c$export$de9feff04fda126e {
              let item = this.collection.getItem(key);
              if (!item) return null;
              var _getFirstItem_key1;
@@ -305,7 +422,7 @@ index 0bdc69732945d5af641bed45b0b718b3c0f51635..4d4232e844d8df43c1ad2f109f9639bf
          }
          // Otherwise, focus the row itself.
          return key;
-@@ -213,7 +214,8 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+@@ -213,7 +234,8 @@ class $bd737065d28db63c$export$de9feff04fda126e {
              if (!item) return null;
              let children = (0, $gGlnM$getChildNodes)(item, this.collection);
              var _getLastItem_key1;
@@ -315,26 +432,102 @@ index 0bdc69732945d5af641bed45b0b718b3c0f51635..4d4232e844d8df43c1ad2f109f9639bf
          }
          // Otherwise, focus the row itself.
          return key;
-@@ -224,9 +226,11 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+@@ -222,11 +244,12 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+         let key = fromKey;
+         let itemRect = this.layoutDelegate.getItemRect(key);
          if (!itemRect) return null;
-         let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
+-        let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
++        let pageY = Math.max(0, itemRect.y + itemRect.height - this.getPageHeight());
          while(itemRect && itemRect.y > pageY && key != null){
 -            var _this_getKeyAbove;
 -            key = (_this_getKeyAbove = this.getKeyAbove(key)) !== null && _this_getKeyAbove !== void 0 ? _this_getKeyAbove : null;
 -            if (key == null) break;
-+            // composition patch: the last one that has a key, as getKeyPageBelow (a windowed table's rows
-+            // further up have no cells yet).
++            // composition patch: the last one that has a key, as getKeyPageBelow.
 +            let nextKey = this.getKeyAbove(key);
 +            if (nextKey == null) break;
 +            key = nextKey;
              itemRect = this.layoutDelegate.getItemRect(key);
          }
          return key;
+@@ -235,7 +258,7 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+         let key = fromKey;
+         let itemRect = this.layoutDelegate.getItemRect(key);
+         if (!itemRect) return null;
+-        let pageHeight = this.layoutDelegate.getVisibleRect().height;
++        let pageHeight = this.getPageHeight();
+         let pageY = Math.min(this.layoutDelegate.getContentSize().height, itemRect.y + pageHeight);
+         while(itemRect && itemRect.y + itemRect.height < pageY){
+             let nextKey = this.getKeyBelow(key);
+@@ -288,6 +311,7 @@ class $bd737065d28db63c$export$de9feff04fda126e {
+         this.collator = options.collator;
+         if (!options.layout && !options.ref) throw new Error('Either a layout or a ref must be specified.');
+         this.layoutDelegate = options.layoutDelegate || (options.layout ? new $bd737065d28db63c$var$DeprecatedLayoutDelegate(options.layout) : new (0, $b97f9e0227e72afb$export$8f5ed9ff9f511381)(options.ref));
++        this.domRef = options.layoutDelegate || options.layout ? null : options.ref;
+         var _options_focusMode;
+         this.focusMode = (_options_focusMode = options.focusMode) !== null && _options_focusMode !== void 0 ? _options_focusMode : 'row';
+     }
 diff --git a/dist/private/grid/GridKeyboardDelegate.mjs b/dist/private/grid/GridKeyboardDelegate.mjs
-index 864d78d065d516c4a0ad3b42a52be90398ae5491..64d0078bf5fba94b3b3f95f01c2bd7b6df6f6a44 100644
+index 864d78d065d516c4a0ad3b42a52be90398ae5491..037f7f3c51e84f106da5980f57bc8aa939cabca2 100644
 --- a/dist/private/grid/GridKeyboardDelegate.mjs
 +++ b/dist/private/grid/GridKeyboardDelegate.mjs
-@@ -171,7 +171,8 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+@@ -1,3 +1,4 @@
++import {getScrollParent as $compositionScrollParent} from "../utils/getScrollParent.mjs";
+ import {DOMLayoutDelegate as $a83747cc3f035330$export$8f5ed9ff9f511381} from "../selection/DOMLayoutDelegate.mjs";
+ import {getChildNodes as $94u1a$getChildNodes, getLastItem as $94u1a$getLastItem, getFirstItem as $94u1a$getFirstItem, getNthItem as $94u1a$getNthItem} from "react-stately/private/collections/getChildNodes";
+ 
+@@ -22,6 +23,7 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+         this.collator = options.collator;
+         if (!options.layout && !options.ref) throw new Error('Either a layout or a ref must be specified.');
+         this.layoutDelegate = options.layoutDelegate || (options.layout ? new $c7bb87e55e1ab755$var$DeprecatedLayoutDelegate(options.layout) : new (0, $a83747cc3f035330$export$8f5ed9ff9f511381)(options.ref));
++        this.domRef = options.layoutDelegate || options.layout ? null : options.ref;
+         this.focusMode = options.focusMode ?? 'row';
+     }
+     isCell(node) {
+@@ -67,6 +69,25 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+         }
+         return null;
+     }
++    // composition patch: a page is what shows of the grid. One that scrolls in a box around it (a
++    // resizable table's container) or with the page is as tall as its rows itself.
++    getPageHeight() {
++        let height = this.layoutDelegate.getVisibleRect().height;
++        let grid = this.domRef && this.domRef.current;
++        let box = grid && (0, $compositionScrollParent)(grid, true);
++        return box && box.clientHeight > 0 ? Math.min(height, box.clientHeight) : height;
++    }
++    // composition patch: a windowed table's rows outside its window have no cells — the row itself then.
++    getCellOrRowKey(rowKey, index) {
++        let cellKey = this.getKeyForItemInRowByIndex(rowKey, index);
++        if (cellKey != null) return cellKey;
++        return this.hasCells(rowKey) ? null : rowKey;
++    }
++    hasCells(rowKey) {
++        let row = this.collection.getItem(rowKey);
++        for (let child of (0, $94u1a$getChildNodes)(row, this.collection))if (this.isCell(child)) return true;
++        return false;
++    }
+     getKeyBelow(fromKey, options) {
+         let key = fromKey;
+         let startItem = this.collection.getItem(key);
+@@ -80,7 +101,7 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+             // If focus was on a cell, focus the cell with the same index in the next row.
+             if (this.isCell(startItem)) {
+                 let startIndex = startItem.colIndex ? startItem.colIndex : startItem.index;
+-                return this.getKeyForItemInRowByIndex(key, startIndex);
++                return this.getCellOrRowKey(key, startIndex);
+             }
+             // Otherwise, focus the next row
+             if (this.focusMode === 'row') return key;
+@@ -100,7 +121,7 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+             // If focus was on a cell, focus the cell with the same index in the previous row.
+             if (this.isCell(startItem)) {
+                 let startIndex = startItem.colIndex ? startItem.colIndex : startItem.index;
+-                return this.getKeyForItemInRowByIndex(key, startIndex);
++                return this.getCellOrRowKey(key, startIndex);
+             }
+             // Otherwise, focus the previous row
+             if (this.focusMode === 'row') return key;
+@@ -171,7 +192,8 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
          if (key != null && (item && this.isCell(item) && global || this.focusMode === 'cell')) {
              let item = this.collection.getItem(key);
              if (!item) return null;
@@ -344,7 +537,7 @@ index 864d78d065d516c4a0ad3b42a52be90398ae5491..64d0078bf5fba94b3b3f95f01c2bd7b6
          }
          // Otherwise, focus the row itself.
          return key;
-@@ -198,7 +199,8 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+@@ -198,7 +220,8 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
              let item = this.collection.getItem(key);
              if (!item) return null;
              let children = (0, $94u1a$getChildNodes)(item, this.collection);
@@ -354,20 +547,31 @@ index 864d78d065d516c4a0ad3b42a52be90398ae5491..64d0078bf5fba94b3b3f95f01c2bd7b6
          }
          // Otherwise, focus the row itself.
          return key;
-@@ -209,8 +211,11 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+@@ -207,10 +230,12 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+         let key = fromKey;
+         let itemRect = this.layoutDelegate.getItemRect(key);
          if (!itemRect) return null;
-         let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
+-        let pageY = Math.max(0, itemRect.y + itemRect.height - this.layoutDelegate.getVisibleRect().height);
++        let pageY = Math.max(0, itemRect.y + itemRect.height - this.getPageHeight());
          while(itemRect && itemRect.y > pageY && key != null){
 -            key = this.getKeyAbove(key) ?? null;
 -            if (key == null) break;
-+            // composition patch: the last one that has a key, as getKeyPageBelow (a windowed table's rows
-+            // further up have no cells yet).
++            // composition patch: the last one that has a key, as getKeyPageBelow.
 +            let nextKey = this.getKeyAbove(key);
 +            if (nextKey == null) break;
 +            key = nextKey;
              itemRect = this.layoutDelegate.getItemRect(key);
          }
          return key;
+@@ -219,7 +244,7 @@ class $c7bb87e55e1ab755$export$de9feff04fda126e {
+         let key = fromKey;
+         let itemRect = this.layoutDelegate.getItemRect(key);
+         if (!itemRect) return null;
+-        let pageHeight = this.layoutDelegate.getVisibleRect().height;
++        let pageHeight = this.getPageHeight();
+         let pageY = Math.min(this.layoutDelegate.getContentSize().height, itemRect.y + pageHeight);
+         while(itemRect && itemRect.y + itemRect.height < pageY){
+             let nextKey = this.getKeyBelow(key);
 diff --git a/dist/private/selection/useSelectableCollection.cjs b/dist/private/selection/useSelectableCollection.cjs
 index e25f3ef50810d95c27122cbe29efc3c149e9eeb1..86ba9a3c66ce73f0cc2eb4e6e7704e475e241bba 100644
 --- a/dist/private/selection/useSelectableCollection.cjs
@@ -690,74 +894,83 @@ index c9cb2650e73ec5f5d7085bdebc036bae202cabb5..4a5085adb712870cc37b3d6eb8a2bd3a
              Escape: escape,
              Tab: tab,
 diff --git a/dist/private/table/TableKeyboardDelegate.cjs b/dist/private/table/TableKeyboardDelegate.cjs
-index 37fe15ecfc36c80cd60b8a5d31313635a3166baf..c1cef7151010eac195cec91669081f9610472fce 100644
+index 37fe15ecfc36c80cd60b8a5d31313635a3166baf..c7d874210cbd01fbc5ab6b9c803c2e254fdec12b 100644
 --- a/dist/private/table/TableKeyboardDelegate.cjs
 +++ b/dist/private/table/TableKeyboardDelegate.cjs
-@@ -35,7 +35,9 @@ class $48a48f66ad648db1$export$da43f8f5cb04028d extends (0, $d1b3c33fb98eea6a$ex
+@@ -35,7 +35,7 @@ class $48a48f66ad648db1$export$da43f8f5cb04028d extends (0, $d1b3c33fb98eea6a$ex
              if (firstKey == null) return null;
              let firstItem = this.collection.getItem(firstKey);
              if (!firstItem) return null;
 -            return super.getKeyForItemInRowByIndex(firstKey, startItem.index);
-+            // composition patch: a row outside a windowed table's window has no cells — the row itself.
-+            let cellKey = super.getKeyForItemInRowByIndex(firstKey, startItem.index);
-+            return cellKey != null ? cellKey : firstKey;
++            return super.getCellOrRowKey(firstKey, startItem.index);
          }
          return super.getKeyBelow(key, options);
      }
-@@ -52,6 +54,8 @@ class $48a48f66ad648db1$export$da43f8f5cb04028d extends (0, $d1b3c33fb98eea6a$ex
-         let superKey = super.getKeyAbove(key, options);
-         let superItem = superKey != null ? this.collection.getItem(superKey) : null;
-         if (superItem && superItem.type !== 'headerrow') return superKey;
-+        // composition patch: a row above without cells (outside a windowed table's window) is not the header.
-+        if (superKey == null && this.isCell(startItem) && startItem.parentKey != null && this.findPreviousKey(startItem.parentKey, (item)=>item.type === 'item', options && options.includeDisabled) != null) return null;
-         // If no item was found, and focus was on a cell, then focus the
-         // corresponding column header.
-         if (this.isCell(startItem)) return this.collection.columns[startItem.index].key;
 diff --git a/dist/private/table/TableKeyboardDelegate.js b/dist/private/table/TableKeyboardDelegate.js
-index 6627a3b477ebd27a43b2dd0f341015cc6ac886d1..02ae8894f61904c83ea1c737c990a3bd0baa7871 100644
+index 6627a3b477ebd27a43b2dd0f341015cc6ac886d1..b17e4e72f0f716ac585c0547c77f4cdf76a19684 100644
 --- a/dist/private/table/TableKeyboardDelegate.js
 +++ b/dist/private/table/TableKeyboardDelegate.js
-@@ -29,7 +29,9 @@ class $a2b612fa9883d53c$export$da43f8f5cb04028d extends (0, $bd737065d28db63c$ex
+@@ -29,7 +29,7 @@ class $a2b612fa9883d53c$export$da43f8f5cb04028d extends (0, $bd737065d28db63c$ex
              if (firstKey == null) return null;
              let firstItem = this.collection.getItem(firstKey);
              if (!firstItem) return null;
 -            return super.getKeyForItemInRowByIndex(firstKey, startItem.index);
-+            // composition patch: a row outside a windowed table's window has no cells — the row itself.
-+            let cellKey = super.getKeyForItemInRowByIndex(firstKey, startItem.index);
-+            return cellKey != null ? cellKey : firstKey;
++            return super.getCellOrRowKey(firstKey, startItem.index);
          }
          return super.getKeyBelow(key, options);
      }
-@@ -46,6 +48,8 @@ class $a2b612fa9883d53c$export$da43f8f5cb04028d extends (0, $bd737065d28db63c$ex
-         let superKey = super.getKeyAbove(key, options);
-         let superItem = superKey != null ? this.collection.getItem(superKey) : null;
-         if (superItem && superItem.type !== 'headerrow') return superKey;
-+        // composition patch: a row above without cells (outside a windowed table's window) is not the header.
-+        if (superKey == null && this.isCell(startItem) && startItem.parentKey != null && this.findPreviousKey(startItem.parentKey, (item)=>item.type === 'item', options && options.includeDisabled) != null) return null;
-         // If no item was found, and focus was on a cell, then focus the
-         // corresponding column header.
-         if (this.isCell(startItem)) return this.collection.columns[startItem.index].key;
 diff --git a/dist/private/table/TableKeyboardDelegate.mjs b/dist/private/table/TableKeyboardDelegate.mjs
-index d3e1ca7309600b328e06af13812ad23658525fbe..3cf11c4d8ed3cf00df4698c6633a38e560a90a99 100644
+index d3e1ca7309600b328e06af13812ad23658525fbe..c5d1de4badb5e6731b1f00e2d8c0bac2353df79b 100644
 --- a/dist/private/table/TableKeyboardDelegate.mjs
 +++ b/dist/private/table/TableKeyboardDelegate.mjs
-@@ -29,7 +29,9 @@ class $0048eb146240e3fa$export$da43f8f5cb04028d extends (0, $c7bb87e55e1ab755$ex
+@@ -29,7 +29,7 @@ class $0048eb146240e3fa$export$da43f8f5cb04028d extends (0, $c7bb87e55e1ab755$ex
              if (firstKey == null) return null;
              let firstItem = this.collection.getItem(firstKey);
              if (!firstItem) return null;
 -            return super.getKeyForItemInRowByIndex(firstKey, startItem.index);
-+            // composition patch: a row outside a windowed table's window has no cells — the row itself.
-+            let cellKey = super.getKeyForItemInRowByIndex(firstKey, startItem.index);
-+            return cellKey != null ? cellKey : firstKey;
++            return super.getCellOrRowKey(firstKey, startItem.index);
          }
          return super.getKeyBelow(key, options);
      }
-@@ -46,6 +48,8 @@ class $0048eb146240e3fa$export$da43f8f5cb04028d extends (0, $c7bb87e55e1ab755$ex
-         let superKey = super.getKeyAbove(key, options);
-         let superItem = superKey != null ? this.collection.getItem(superKey) : null;
-         if (superItem && superItem.type !== 'headerrow') return superKey;
-+        // composition patch: a row above without cells (outside a windowed table's window) is not the header.
-+        if (superKey == null && this.isCell(startItem) && startItem.parentKey != null && this.findPreviousKey(startItem.parentKey, (item)=>item.type === 'item', options && options.includeDisabled) != null) return null;
-         // If no item was found, and focus was on a cell, then focus the
-         // corresponding column header.
-         if (this.isCell(startItem)) return this.collection.columns[startItem.index].key;
+diff --git a/dist/private/utils/scrollIntoView.cjs b/dist/private/utils/scrollIntoView.cjs
+index 2d12bf2ce3344d04d0bee2d9e6a1e064e89a4d2f..cadd85059c4af0fa6f1b76838b139138480467b6 100644
+--- a/dist/private/utils/scrollIntoView.cjs
++++ b/dist/private/utils/scrollIntoView.cjs
+@@ -82,7 +82,8 @@ function $9a1324d6ffd8bbb0$export$f064fd83a2c6e9ca(scrollView, element, target,
+     else if (shouldScrollInline && inline === 'nearest') {
+         let start = scrollAreaLeft - scrollPortLeft;
+         let end = scrollAreaRight - scrollPortRight;
+-        x += Math.abs(start) <= Math.abs(end) ? start : end;
++        // composition patch: as CSS 'nearest' — one that covers the port (a table's wide row) stays where it is.
++        if (start > 0 || end < 0) x += Math.abs(start) <= Math.abs(end) ? start : end;
+     }
+     if (process.env.NODE_ENV === 'test') {
+         scrollView.scrollLeft = x;
+diff --git a/dist/private/utils/scrollIntoView.js b/dist/private/utils/scrollIntoView.js
+index 8e4ef078dca666490bf7cfac63b9944f74453fec..b06fe389b61ccacc4cd99e05c357802f389d3f20 100644
+--- a/dist/private/utils/scrollIntoView.js
++++ b/dist/private/utils/scrollIntoView.js
+@@ -74,7 +74,8 @@ function $6507765bd7f5ad94$export$f064fd83a2c6e9ca(scrollView, element, target,
+     else if (shouldScrollInline && inline === 'nearest') {
+         let start = scrollAreaLeft - scrollPortLeft;
+         let end = scrollAreaRight - scrollPortRight;
+-        x += Math.abs(start) <= Math.abs(end) ? start : end;
++        // composition patch: as CSS 'nearest' — one that covers the port (a table's wide row) stays where it is.
++        if (start > 0 || end < 0) x += Math.abs(start) <= Math.abs(end) ? start : end;
+     }
+     if (process.env.NODE_ENV === 'test') {
+         scrollView.scrollLeft = x;
+diff --git a/dist/private/utils/scrollIntoView.mjs b/dist/private/utils/scrollIntoView.mjs
+index e0042df004dabe75c5d0a06ee8a50a60db9b020e..d19e6e8eb5fc7e7a39a318b56a3aaaf596543016 100644
+--- a/dist/private/utils/scrollIntoView.mjs
++++ b/dist/private/utils/scrollIntoView.mjs
+@@ -74,7 +74,8 @@ function $51a3e22a5186a962$export$f064fd83a2c6e9ca(scrollView, element, target,
+     else if (shouldScrollInline && inline === 'nearest') {
+         let start = scrollAreaLeft - scrollPortLeft;
+         let end = scrollAreaRight - scrollPortRight;
+-        x += Math.abs(start) <= Math.abs(end) ? start : end;
++        // composition patch: as CSS 'nearest' — one that covers the port (a table's wide row) stays where it is.
++        if (start > 0 || end < 0) x += Math.abs(start) <= Math.abs(end) ? start : end;
+     }
+     if (process.env.NODE_ENV === 'test') {
+         scrollView.scrollLeft = x;

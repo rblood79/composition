@@ -305,7 +305,7 @@ catalogs:
       version: 5.0.16
 
 patchedDependencies:
-  react-aria@3.53.1: 17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99
+  react-aria@3.53.1: dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd
   react-dom@19.3.0: 57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f
 
 importers:
@@ -407,7 +407,7 @@ importers:
         version: 19.3.0
       react-aria:
         specifier: 'catalog:'
-        version: 3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
+        version: 3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-aria-components:
         specifier: 'catalog:'
         version: 1.22.1(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
@@ -720,7 +720,7 @@ importers:
         version: 19.3.0
       react-aria:
         specifier: 'catalog:'
-        version: 3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
+        version: 3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-aria-components:
         specifier: 'catalog:'
         version: 1.22.1(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
@@ -4319,7 +4319,7 @@ snapshots:
     dependencies:
       '@swc/helpers': 0.5.23
       react: 19.3.0
-      react-aria: 3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
+      react-aria: 3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-dom: 19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0)
 
   '@react-aria/i18n@3.13.1(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)':
@@ -4329,7 +4329,7 @@ snapshots:
       '@internationalized/string': 3.2.10
       '@swc/helpers': 0.5.23
       react: 19.3.0
-      react-aria: 3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
+      react-aria: 3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-dom: 19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0)
 
   '@react-aria/optimize-locales-plugin@2.1.0':
@@ -4348,7 +4348,7 @@ snapshots:
     dependencies:
       '@swc/helpers': 0.5.23
       react: 19.3.0
-      react-aria: 3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
+      react-aria: 3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-dom: 19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0)
       react-stately: 3.51.0(react@19.3.0)
 
@@ -4359,7 +4359,7 @@ snapshots:
       '@parcel/macros': 2.16.4
       '@react-types/shared': 3.37.0(react@19.3.0)
       react: 19.3.0
-      react-aria: 3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
+      react-aria: 3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-aria-components: 1.22.1(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-dom: 19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0)
       react-stately: 3.51.0(react@19.3.0)
@@ -6013,12 +6013,12 @@ snapshots:
       '@swc/helpers': 0.5.23
       client-only: 0.0.1
       react: 19.3.0
-      react-aria: 3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
+      react-aria: 3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0)
       react-dom: 19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0)
       react-stately: 3.51.0(react@19.3.0)
       use-sync-external-store: 1.6.0(react@19.3.0)
 
-  react-aria@3.53.1(patch_hash=17ff6770f099ea3b58952a895ed6d5a8b22d72ab50d9981899ade96b869ecd99)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0):
+  react-aria@3.53.1(patch_hash=dc3f98973a620301dd6c0dc2af255cb8dcb9a67be4f8e61d738034a2e6806fbd)(react-dom@19.3.0(patch_hash=57eb26d122c46c8e56dbed622fb76f4613705ecb1b05adb3e7b2885bf41ee10f)(react@19.3.0))(react@19.3.0):
     dependencies:
       '@internationalized/date': 3.12.4
       '@internationalized/number': 3.6.9
