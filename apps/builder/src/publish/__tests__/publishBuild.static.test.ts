@@ -3,8 +3,9 @@
  *
  * 한 빌드의 진입 셋 중 하나였을 때 tree-shaking 이 빌드 전체 기준이라, Builder 만 쓰는 코드 (Skia 그리기 ·
  * CSS 생성기 · RAC drag · virtualizer) 가 Publish 첫 로드에 같이 실렸다 — 실측 1,289 → 1,195 kB gzip,
- * 청크 발견 단계 8 → 3. 진입 HTML (`publish/index.html`) 과 출력 위치 (`dist/publish/index.html` ·
- * `dist/assets`) 는 ADR-305 Decision 6 그대로다.
+ * 청크 발견 단계 8 → 3. 진입 HTML (`publish/index.html`) 과 게시 화면의 주소
+ * (`<base>publish/`) 는 ADR-305 Decision 6 그대로다. 출력은 `dist/publish` 폴더 하나이고 주소는 상대 경로다
+ * (ADR-356 결정 2 — 이 폴더만 옮겨도 열린다).
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -50,14 +51,17 @@ describe("Publish 단독 빌드", () => {
     });
   });
 
-  it("Publish 빌드는 Builder 빌드의 dist 에 더한다 — 같은 base · 지우지 않음 · public 다시 복사 안 함", async () => {
+  it("Publish 빌드는 자기 폴더에 닫힌다 — Builder 의 dist 안 폴더 하나 · 상대 base · 앞 빌드의 파일을 비움 · public 다시 복사 안 함", async () => {
     const builder = await resolved(builderConfig);
     const publish = await resolved(publishConfig);
-    expect(publish.base).toBe(builder.base);
-    expect(publish.build?.outDir ?? "dist").toBe(
-      builder.build?.outDir ?? "dist",
+    expect(publish.base).toBe("./");
+    expect(publish.build?.outDir).toBe(
+      join(BUILDER, builder.build?.outDir ?? "dist", "publish"),
     );
-    expect(publish.build?.emptyOutDir).toBe(false);
+    expect(publish.build?.emptyOutDir).toBe(true);
+    // (Vite 는 진입 HTML 의 경로를 root 기준으로 지킨다 — root 가 그 폴더여야 출력 폴더의 맨 위에 놓인다)
+    expect(publish.root).toBe(join(BUILDER, "publish"));
+    expect(publish.envDir).toBe(BUILDER);
     expect(publish.publicDir).toBe(false);
   });
 
@@ -204,6 +208,26 @@ describe("Publish 단독 빌드", () => {
         whole,
       ).toEqual([]);
     }
+  });
+
+  it("파일 목록을 만드는 plugin 이 마지막이다 — 앞의 것들이 고쳐 쓴 결과를 적는다 (ADR-356 결정 3)", async () => {
+    const plugins = ((await resolved(publishConfig)).plugins ?? [])
+      .flat()
+      .map((plugin) => (plugin as { name?: string } | null)?.name);
+    expect(plugins.at(-1)).toBe("composition:publish-runtime-files");
+  });
+
+  // ADR-356 R22 — the workflow's own check of the deployed files and the local one are one script: the
+  // folder cannot move under one of them only.
+  it("main 배포의 진입 파일 검사는 저장소의 스크립트를 부른다", () => {
+    const workflow = readFileSync(
+      join(BUILDER, "../../.github/workflows/deploy.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain(
+      "node apps/builder/scripts/verify-deploy-entries.mjs apps/builder/dist",
+    );
+    expect(workflow).not.toMatch(/dist\/assets\/definitions/);
   });
 
   it("build 스크립트가 Builder 다음에 Publish 를 빌드한다", () => {

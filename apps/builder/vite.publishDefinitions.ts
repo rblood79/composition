@@ -205,6 +205,7 @@ async function generate(): Promise<GeneratedData> {
   }
 }
 
+/** `base` — `./`: the app asks for the files from its entry HTML's folder (`fetch` resolves it there). */
 export function publishDefinitionData(base: string): Plugin {
   const files = new Map<string, string>();
   let directory = "";

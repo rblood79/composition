@@ -79,7 +79,7 @@ jobs:
             ${{ runner.os }}-turbo-
 
       # builder 의 build 스크립트가 두 빌드를 차례로 돈다: Builder · Preview (vite.config.ts) → Publish
-      # (vite.publish.config.ts — 같은 dist 에 더한다).
+      # (vite.publish.config.ts — dist/publish 폴더 하나).
       - name: Build project
         run: pnpm turbo run build --filter=@composition/builder
         env:
@@ -91,22 +91,9 @@ jobs:
 
       # 배포할 진입 파일이 빌드에 있는지 — 없으면 깨진 빌드라 배포하지 않는다. 옛 번들 상한 단계가
       # 측정하면서 같이 잡던 것 (`adr209-bundle-closure.mjs` 의 `entry not found`) 을 크기와 떼어 둔다.
+      # 게시 런타임의 정의 자료와 파일 목록도 본다. 로컬에서도 같은 스크립트를 돌린다 (ADR-356 R22).
       - name: Verify deploy entries
-        run: |
-          for entry in index.html preview.html publish/index.html; do
-            if [ ! -s "apps/builder/dist/$entry" ]; then
-              echo "::error::배포 진입 파일이 없다: apps/builder/dist/$entry"
-              exit 1
-            fi
-          done
-          # ADR-353 Phase 3 — Publish 가 문서 단위로 받는 정의 자료 (표 · 검증 목록 · 공용 바탕 한 파일과
-          # 정의별 JSON). 없으면 모든 문서가 자료 요청에 실패한 뒤 전체 자료로 다시 연다 — 열리긴 하지만
-          # 깨진 빌드다.
-          scope=$(ls apps/builder/dist/assets/definitions-*/scope.json 2>/dev/null | wc -l | tr -d ' ')
-          if [ "$scope" != "1" ]; then
-            echo "::error::Publish 정의 자료가 하나가 아니다 (assets/definitions-*/scope.json: $scope)"
-            exit 1
-          fi
+        run: node apps/builder/scripts/verify-deploy-entries.mjs apps/builder/dist
 
       # initial 번들 크기 기록 — 절대 상한 없음 (사용자 결정 2026-12-04 「Builder에 절대 상한 조건 제거해 …
       # 배포가 멈추는 일 없도록. Preview 도 절대 상한 제거 해」). 2026-11-03 ~ 12-03 의 ADR-201 절대

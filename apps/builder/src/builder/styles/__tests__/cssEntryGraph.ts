@@ -110,7 +110,10 @@ export function cssOfHtmlEntry(htmlPath: string): Set<string> {
   const html = readFileSync(htmlPath, "utf8");
   const scripts = [
     ...html.matchAll(/<script[^>]*type="module"[^>]*src="([^"]+)"/g),
-  ].map((m) => join(BUILDER, m[1]));
+  ].map((m) =>
+    // (`/src/…` — from the app's root; `../src/…` — from the HTML: Publish's root is its own folder)
+    m[1].startsWith("/") ? join(BUILDER, m[1]) : join(dirname(htmlPath), m[1]),
+  );
   const seen = new Set<string>();
   const css = new Set<string>();
   const stack = [...scripts];

@@ -8,8 +8,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  BUNDLE_MARK,
   CATALOG_PROJECT_REQUEST_KEY,
   catalogProjectRequestUrl,
+  publishedProjectSource,
 } from "../catalogProject";
 
 const ENTRIES = {
@@ -26,8 +28,13 @@ interface HeldRequest {
   response: Promise<Response>;
 }
 
-/** script 본문을 가짜 `window` · `location` · `fetch` 로 실행한다. */
-function run(body: string, href: string, response?: Promise<Response>) {
+/** script 본문을 가짜 `window` · `document` · `location` · `fetch` 로 실행한다 (`delivered` — 납품 묶음의 표시). */
+function run(
+  body: string,
+  href: string,
+  response?: Promise<Response>,
+  delivered = false,
+) {
   /** fetch 호출마다의 인자 전체 — 주소 하나만 넘겨야 앱의 `fetch(target)` 과 같은 요청이다. */
   const requested: unknown[][] = [];
   const answer = response ?? new Promise<Response>(() => {});
@@ -37,7 +44,16 @@ function run(body: string, href: string, response?: Promise<Response>) {
     requested.push(args);
     return answer;
   };
-  new Function("window", "location", "fetch", body)(window, location, fetch);
+  const document = {
+    querySelector: (selector: string) =>
+      delivered && selector === `meta[name="${BUNDLE_MARK}"]` ? {} : null,
+  };
+  new Function("window", "document", "location", "fetch", body)(
+    window,
+    document,
+    location,
+    fetch,
+  );
   return {
     requested,
     answer,
@@ -46,20 +62,16 @@ function run(body: string, href: string, response?: Promise<Response>) {
   };
 }
 
-const sourceOf = (href: string) =>
-  new URLSearchParams(new URL(href).search).get("project") ?? "/manifest.json";
+const sourceOf = (href: string, delivered = false) =>
+  publishedProjectSource(new URL(href).search, delivered);
 
 const page = "https://site.test/composition/publish/";
 const withProject = (project: string, hash = "") =>
   `${page}?project=${encodeURIComponent(project)}${hash}`;
 
 const CASES: [name: string, href: string, expected: string][] = [
-  ["?project= 없음", page, "https://site.test/manifest.json"],
-  [
-    "?project= 없음 · hash",
-    `${page}#/about`,
-    "https://site.test/manifest.json",
-  ],
+  ["?project= 없음", page, `${page}project/manifest.json`],
+  ["?project= 없음 · hash", `${page}#/about`, `${page}project/manifest.json`],
   [
     "상대 경로",
     withProject("sites/a/project.json"),
@@ -128,6 +140,20 @@ describe.each(Object.entries(ENTRIES))("진입 HTML (%s)", (_name, path) => {
       // 읽는 쪽이 받는 것은 그 요청의 응답이다 (answer 는 끝나지 않는 promise — 아직 대기 중).
       expect(held?.response).toBeInstanceOf(Promise);
       void answer;
+    },
+  );
+
+  // ADR-356 결정 17 · R17
+  it.each(CASES)(
+    "납품 묶음 · %s — 주소의 query 와 무관하게 묶음의 프로젝트를 요청한다",
+    (_case, href) => {
+      const expected = new URL("project/manifest.json", href).href;
+      const { requested, held } = run(body, href, undefined, true);
+      expect(catalogProjectRequestUrl(sourceOf(href, true), href)).toBe(
+        expected,
+      );
+      expect(requested).toEqual([[expected]]);
+      expect(held?.url).toBe(expected);
     },
   );
 

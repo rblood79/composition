@@ -96,6 +96,35 @@ export interface RawCatalogProject {
 }
 
 /**
+ * ADR-356 결정 17 — the mark in the entry HTML of a delivered folder (before the inline script, which reads
+ * it too): `<meta name="composition-bundle" content="1">`. The folder opens its own project only.
+ */
+export const BUNDLE_MARK = "composition-bundle";
+
+/** Whether this page is a delivered folder's (`false`: opened by the Builder's publish button · a dev server). */
+export function isDeliveredBundle(page: ParentNode = document): boolean {
+  return page.querySelector(`meta[name="${BUNDLE_MARK}"]`) !== null;
+}
+
+/** The project beside the entry HTML — a delivered folder's one project, the default of any other page. */
+export const DEFAULT_PROJECT_SOURCE = "project/manifest.json";
+
+/**
+ * What the page opens: the address's `?project=`, else the project beside the entry HTML. A delivered folder
+ * never reads the address — another document opened there would call the customer's API with the visitor's
+ * session.
+ */
+export function publishedProjectSource(
+  search: string,
+  delivered: boolean,
+): string {
+  return (
+    (delivered ? null : new URLSearchParams(search).get("project")) ??
+    DEFAULT_PROJECT_SOURCE
+  );
+}
+
+/**
  * The address a project source is asked at: resolved against the page, and a directory address
  * (ending `/`) is its `manifest.json`. The entry HTML's inline script holds this same expression
  * (`projectRequestScript.static.test.ts` compares the two) — it starts the first request beside the JS.

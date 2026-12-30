@@ -1,9 +1,10 @@
 /**
  * Publish 빌드 — `publish/index.html` (ADR-305 Decision 6 의 별도 진입) 하나만 묶는다.
  *
- * Builder 빌드 (`vite.config.ts`) 다음에 돌아 같은 `dist` 에 더한다: `dist/publish/index.html` 과
- * `dist/assets` 의 Publish 청크. 진입 HTML · 주소 (`<base>publish/`) · 출력 위치는 한 빌드의 세 번째
- * 진입이던 때와 같다 — 달라진 것은 묶는 범위뿐이다.
+ * Builder 빌드 (`vite.config.ts`) 다음에 돌아 그 `dist` 안에 자기 폴더 하나 (`dist/publish/`) 를 낸다: 진입 HTML ·
+ * `assets/` (청크 · CSS · 서체 · 정의 자료) · `licenses/` · 파일 목록 `runtime.json`. 주소는 모두 진입 문서
+ * 기준의 상대 경로라, 이 폴더만 어느 경로에 올려도 열린다 (ADR-356 결정 2 — Builder 의 게시 버튼과 납품 묶음이
+ * 같은 파일을 쓴다). 게시 화면의 주소 (`<base>publish/`) 는 그대로다.
  *
  * 따로 묶는 이유: tree-shaking 은 빌드 하나가 기준이다. Builder 와 한 빌드에 있으면 Builder 가 쓰는
  * export 가 살아남고, Publish 가 barrel (`packages/rendering/src/index.ts` 등) 로 닿는 모듈은 Publish
@@ -33,14 +34,20 @@ const featureManifest =
   process.env.PUBLISH_FEATURES === "off"
     ? undefined
     : readPublishFeatureManifest();
+import { publishRuntimeFiles } from "./vite.publishRuntimeFiles.ts";
 import {
-  deployBase,
   lazyJsWithoutModulePreload,
   racLocalesPlugin,
   sharedAlias,
 } from "./vite.shared.ts";
 
 const BOOT_ENTRY = "publish-boot";
+
+/**
+ * Every address the build writes is from the entry HTML (ADR-356 결정 2): the chunks and the CSS by Vite's
+ * relative base, the boot script and the definition data by the plugins that are given it here.
+ */
+const RELATIVE_BASE = "./";
 
 /**
  * ADR-353 Phase 2 — the boot module (`apps/publish/src/boot.ts`) as a second module script of the entry
@@ -91,7 +98,7 @@ function publishFontLicenses(): Plugin {
         if (name.endsWith("-LICENSE.txt"))
           this.emitFile({
             type: "asset",
-            fileName: `publish/licenses/${name}`,
+            fileName: `licenses/${name}`,
             source: readFileSync(resolve(folder, name)),
           });
     },
@@ -218,17 +225,21 @@ const chartModules = (names: readonly string[]) =>
     `packages[\\\\/]rendering[\\\\/]src[\\\\/]chart[\\\\/](?:${names.join("|").replaceAll("/", "[\\\\/]")})\\.ts$`,
   );
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
+  // The entry HTML's folder: Vite keeps an HTML entry's path from the root, so the output folder holds
+  // `index.html` itself and not `publish/index.html`. (The env files stay the app's.)
+  root: resolve(import.meta.dirname, "publish"),
+  envDir: import.meta.dirname,
   logLevel: "warn",
   clearScreen: false,
   plugins: [
     racLocalesPlugin(),
     react(),
-    publishBootScript(deployBase(command)),
+    publishBootScript(RELATIVE_BASE),
     // ADR-353 Phase 3 — the rule table and the origin library arrive as the data a document needs.
     publishDefinitionSeams(),
     publishBindingContracts(),
-    publishDefinitionData(deployBase(command)),
+    publishDefinitionData(RELATIVE_BASE),
     // The families' new-chart samples are read by the Builder only.
     publishFamilySampleSeams(),
     // ADR-353 Phase 4 — the data engine · rule execution · edits arrive as the units a document uses.
@@ -236,16 +247,20 @@ export default defineConfig(({ command }) => ({
     ...(featureManifest ? [publishFeatureSeams(featureManifest)] : []),
     entryImportedFirst(),
     publishFontLicenses(),
+    // (last: it lists what the others wrote)
+    publishRuntimeFiles(),
   ],
-  base: deployBase(command),
+  base: RELATIVE_BASE,
   // (`public/` 은 Builder 빌드가 이미 dist 에 복사했다. 서체는 거기서 읽지 않고 import 해 이 빌드가 낸다.)
   publicDir: false,
   build: {
     target: "baseline-widely-available",
     // Vite 8 기본 Lightning CSS는 Tailwind v4 @utility 등을 미지원 → esbuild 유지
     cssMinify: "esbuild",
-    // Builder 빌드의 산출물을 지우지 않는다.
-    emptyOutDir: false,
+    // 자기 폴더다 — 앞 빌드의 파일을 남기지 않는다 (목록에 없는 파일이 남으면 납품 묶음과 갈린다). `--outDir` 를
+    // 줄 때도 이 폴더를 준다: Builder 의 출력 폴더를 주면 그것을 지운다.
+    outDir: resolve(import.meta.dirname, "dist/publish"),
+    emptyOutDir: true,
     // JS is not preloaded with `<link rel=modulepreload>` — the entry HTML's static chunks too. With the
     // links the first screen was 0.1 ~ 0.17 s earlier (one discovery step less), but WebKit keeps a
     // failed `modulepreload`: a core chunk whose request failed once is never asked for again, reload
@@ -327,4 +342,4 @@ export default defineConfig(({ command }) => ({
     },
   },
   resolve: { alias: sharedAlias },
-}));
+});

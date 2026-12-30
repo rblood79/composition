@@ -68,7 +68,6 @@ const { build } = await import(require.resolve("vite"));
 const edges = new Map();
 const dynamicEdges = new Map();
 const built = await build({
-  root: BUILDER,
   configFile: resolve(BUILDER, "vite.publish.config.ts"),
   logLevel: "silent",
   build: { write: false },
@@ -89,8 +88,7 @@ const chunks = new Map(
   output.filter((item) => item.type === "chunk").map((c) => [c.fileName, c]),
 );
 const html = output.find(
-  (item) =>
-    item.type === "asset" && item.fileName.endsWith("publish/index.html"),
+  (item) => item.type === "asset" && item.fileName === "index.html",
 );
 const files = new Set();
 const walk = (file) => {

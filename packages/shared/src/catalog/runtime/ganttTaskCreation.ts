@@ -13,6 +13,7 @@ import {
   ganttSceneNow,
   type GanttScene,
 } from "./tableTimelineEditing";
+import { newUuid } from "../../utils/uuid";
 
 type Binding = ReturnType<typeof ganttBinding>;
 type Row = Record<string, unknown>;
@@ -130,7 +131,7 @@ export function addGanttTask(
     tables.setTableState(owner, {
       ganttTasks: [
         ...tasks,
-        { key: crypto.randomUUID(), title, parent: parentKey, color },
+        { key: newUuid(), title, parent: parentKey, color },
       ],
       ...expandParent,
     });
@@ -157,7 +158,7 @@ export function addGanttTask(
     identity.key !== "id" &&
     identity.key !== titleField
   )
-    fields[identity.key] = crypto.randomUUID();
+    fields[identity.key] = newUuid();
   // (ADR-351 Decision 6 — a parent value is the parent row's declared key, not its item's key.)
   const relationKey = hierarchy?.relationKey;
   if (parent && hierarchy?.parentId) {
@@ -189,7 +190,7 @@ export function addGanttTask(
   const saved =
     parent && !hierarchy?.parentId && hierarchy?.children
       ? addNestedTask(session, binding, parent, hierarchy.children, {
-          id: crypto.randomUUID(),
+          id: newUuid(),
           ...fields,
         })
       : session.append(binding.collectionId, fields, undefined, {

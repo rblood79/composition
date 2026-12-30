@@ -8,6 +8,7 @@
 
 import type { Element } from "../types/element.types";
 import { resolveTextSourceText } from "@composition/rendering";
+import { newUuid } from "./uuid";
 
 // ============================================
 // ID Generation
@@ -17,7 +18,7 @@ import { resolveTextSourceText } from "@composition/rendering";
  * 고유 ID 생성
  */
 export function generateId(): string {
-  return crypto.randomUUID();
+  return newUuid();
 }
 
 // ============================================

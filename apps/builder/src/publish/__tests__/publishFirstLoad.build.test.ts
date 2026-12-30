@@ -57,6 +57,10 @@ let artifact: {
   /** 런타임이 스스로 싣는 서체와 그 라이선스 원문 (ADR-356 결정 2 · HC8). */
   fonts: string[];
   licenses: string[];
+  /** `runtime.json` 과 빌드가 쓴 파일의 차이 (ADR-356 결정 3). */
+  runtimeFiles: { listed: number; missing: string[]; extra: string[] };
+  /** 사이트 맨 위 기준의 주소 — 런타임 폴더를 옮기면 깨진다 (ADR-356 결정 2). */
+  rootAddresses: string[];
   cssFiles: string[];
   cssPreloadChunks: string[];
   /** preload 목록 (`__vite__mapDeps`) 에 든 CSS 파일. */
@@ -209,6 +213,16 @@ describe("Publish 산출물 — ADR-353 G6", () => {
       "MonoplexKR-LICENSE.txt",
       "Pretendard-LICENSE.txt",
     ]);
+  });
+
+  it("파일 목록 (runtime.json) 이 빌드가 쓴 파일과 같다 — 누락 0 · 남는 것 0 (ADR-356 결정 3)", () => {
+    expect(artifact.runtimeFiles.listed).toBeGreaterThan(400);
+    expect(artifact.runtimeFiles.missing).toEqual([]);
+    expect(artifact.runtimeFiles.extra).toEqual([]);
+  });
+
+  it("런타임 안의 주소는 모두 진입 문서나 청크 기준이다 — 폴더를 어느 경로에 올려도 열린다 (ADR-356 결정 2)", () => {
+    expect(artifact.rootAddresses).toEqual([]);
   });
 
   it("HTML · CSS 가 가리키는 외부 자원이 없다 (ADR-356 G1)", () => {

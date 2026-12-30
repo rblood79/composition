@@ -80,6 +80,7 @@ import type {
   ValueType,
   VisualValues,
 } from "./types";
+import { sha256Hex } from "../../utils/sha256";
 
 /** Native types whose typed definitions the test entry composes until their catalog port. */
 const NATIVE_TEST_ENTRY_TYPES: ReadonlySet<string> = new Set(["frame", "Slot"]);
@@ -1322,8 +1323,7 @@ export async function catalogLibraryFromInputs(
     execution,
     rules,
   } = inputs;
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
+  const revision = await sha256Hex(
     new TextEncoder().encode(
       JSON.stringify({
         contractVersion: LIBRARY_CONTRACT_VERSION,
@@ -1337,9 +1337,6 @@ export async function catalogLibraryFromInputs(
       }),
     ),
   );
-  const revision = [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
   return buildCatalogLibrary({
     contractVersion: LIBRARY_CONTRACT_VERSION,
     revision,

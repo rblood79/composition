@@ -155,9 +155,13 @@ export function createFrameResolver(distDir) {
   const files = new Map();
   const load = (file) => {
     if (!files.has(file)) {
-      const js = join(distDir, "assets", file);
+      // (Publish 의 청크는 자기 폴더에 있다)
+      const js = [
+        join(distDir, "assets", file),
+        join(distDir, "publish/assets", file),
+      ].find((path) => existsSync(path));
       const mapPath = `${js}.map`;
-      if (!existsSync(js) || !existsSync(mapPath)) files.set(file, null);
+      if (!js || !existsSync(mapPath)) files.set(file, null);
       else {
         const map = JSON.parse(readFileSync(mapPath, "utf8"));
         files.set(file, {

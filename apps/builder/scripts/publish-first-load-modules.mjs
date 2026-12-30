@@ -10,7 +10,7 @@
  * 게이트 `src/publish/__tests__/publishFirstLoad.build.test.ts` 가 이 출력을 읽는다 (테스트 실행기 안에서는
  * 빌드를 돌릴 수 없어 따로 띄운다). 크기는 참고용이다 — 배포 크기의 정본은 `adr209-bundle-closure.mjs`.
  */
-import { resolve } from "node:path";
+import { posix, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { build } from "vite";
 
@@ -22,7 +22,6 @@ const BUILDER = resolve(import.meta.dirname, "..");
 const REPO = resolve(BUILDER, "../..");
 
 const result = await build({
-  root: BUILDER,
   configFile: resolve(BUILDER, "vite.publish.config.ts"),
   logLevel: "silent",
   build: { write: false },
@@ -36,10 +35,9 @@ const chunks = new Map(
     .map((chunk) => [chunk.fileName, chunk]),
 );
 const html = output.find(
-  (item) =>
-    item.type === "asset" && item.fileName.endsWith("publish/index.html"),
+  (item) => item.type === "asset" && item.fileName === "index.html",
 );
-if (!html) throw new Error("publish/index.html 이 빌드 결과에 없다");
+if (!html) throw new Error("진입 문서 (index.html) 가 빌드 결과에 없다");
 const seeds = [
   ...String(html.source).matchAll(/src="[^"]*\/(assets\/[^"]+\.js)"/g),
 ].map((match) => match[1]);
@@ -91,7 +89,12 @@ for (const [file, chunk] of chunks) {
   if (/\.css["']/.test(preload))
     cssPreloadChunks.push(file.replace(/-[\w-]{8}\.js$/, ""));
   for (const match of preload.matchAll(/["']([^"']+\.css)["']/g))
-    cssPreloadFiles.add(match[1].replace(/-[\w-]{8}\.css$/, ".css"));
+    // (a relative base writes the address from the chunk)
+    cssPreloadFiles.add(
+      posix
+        .join(posix.dirname(file), match[1])
+        .replace(/-[\w-]{8}\.css$/, ".css"),
+    );
 }
 const htmlText = String(html.source);
 // (ADR-353 Phase 2 — the boot entry runs before the app: it must import no chunk statically)
@@ -131,9 +134,46 @@ const artifact = {
     .map((item) => item.fileName.replace(/-[\w-]{8}\.(\w+)$/, ".$1"))
     .sort(),
   licenses: output
-    .filter((item) => item.fileName.startsWith("publish/licenses/"))
+    .filter((item) => item.fileName.startsWith("licenses/"))
     .map((item) => item.fileName.split("/").pop())
     .sort(),
+  // (ADR-356 결정 3 — the runtime's file list against what the build wrote)
+  runtimeFiles: (() => {
+    const list = output.find((item) => item.fileName === "runtime.json");
+    if (!list) return { listed: 0, missing: ["runtime.json"], extra: [] };
+    const listed = JSON.parse(String(list.source)).files.map(
+      (file) => file.path,
+    );
+    const written = output
+      .map((item) => item.fileName)
+      .filter((path) => path !== "runtime.json");
+    return {
+      listed: listed.length,
+      missing: written.filter((path) => !listed.includes(path)),
+      extra: listed.filter((path) => !written.includes(path)),
+    };
+  })(),
+  // (ADR-356 결정 2 — an address from the site's root would leave the folder)
+  rootAddresses: [
+    ...new Set([
+      ...[
+        ...htmlText
+          .replace(/<!--[\s\S]*?-->/g, "")
+          .matchAll(/\b(?:src|href)="(\/[^"]*)"/g),
+      ].map((match) => `html ${match[1]}`),
+      ...output.flatMap((item) => {
+        const text =
+          item.type === "chunk"
+            ? item.code
+            : item.fileName.endsWith(".css")
+              ? String(item.source)
+              : "";
+        return [
+          ...text.matchAll(/["'`(](\/(?:composition|assets|fonts)\/[^"'`)]*)/g),
+        ].map((match) => `${item.fileName} ${match[1]}`);
+      }),
+    ]),
+  ],
   cssFiles: output
     .filter((item) => item.type === "asset" && item.fileName.endsWith(".css"))
     .map((item) => item.fileName.replace(/-[\w-]{8}\.css$/, ".css"))

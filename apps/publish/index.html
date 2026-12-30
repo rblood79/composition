@@ -11,9 +11,14 @@
     <script>
       (function () {
         try {
+          var bundle = document.querySelector(
+            'meta[name="composition-bundle"]',
+          );
           var base = new URL(
-            new URLSearchParams(location.search).get("project") ??
-              "/manifest.json",
+            (bundle
+              ? null
+              : new URLSearchParams(location.search).get("project")) ??
+              "project/manifest.json",
             location.href,
           );
           var target = base.pathname.endsWith("/")

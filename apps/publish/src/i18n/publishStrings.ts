@@ -21,6 +21,7 @@ interface PublishStringTable {
   dropInstructions: string;
   chooseFile: string;
   noPages: string;
+  bundleProjectMissing: string;
 }
 
 export type PublishStringKey = keyof PublishStringTable;
@@ -36,6 +37,8 @@ export const PUBLISH_STRINGS: Record<"en-US" | "ko-KR", PublishStringTable> = {
     dropInstructions: "Drop a catalog JSON or ZIP file here, or choose a file",
     chooseFile: "Choose a file",
     noPages: "This project has no pages",
+    bundleProjectMissing:
+      "The site's files are incomplete: project/manifest.json is missing. Upload the whole delivered folder again.",
   },
   "ko-KR": {
     loadTitle: "프로젝트를 불러올 수 없습니다",
@@ -46,6 +49,8 @@ export const PUBLISH_STRINGS: Record<"en-US" | "ko-KR", PublishStringTable> = {
       "catalog JSON 또는 ZIP 파일을 드래그하거나 파일을 선택하세요",
     chooseFile: "파일 선택",
     noPages: "페이지가 없습니다",
+    bundleProjectMissing:
+      "사이트의 파일이 모두 있지 않습니다. project/manifest.json 을 찾을 수 없습니다. 납품받은 폴더 전체를 다시 올려 주세요.",
   },
 };
 

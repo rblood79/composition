@@ -77,7 +77,7 @@ const drawn = () =>
 
 it("프로젝트 요청이 library 준비보다 먼저 나가고, library 는 파일이 온 뒤에 준비한다", async () => {
   const text = await projectText();
-  const target = new URL("/manifest.json", location.href).href;
+  const target = new URL("/project/manifest.json", location.href).href;
   let answer!: (response: Response) => void;
   vi.stubGlobal("fetch", (url: unknown) => {
     order.push(`project:${String(url)}`);
@@ -119,14 +119,14 @@ it.each([
   ["걸어 둔 요청", true],
   ["앱의 요청", false],
 ])(
-  "?project= 가 없고 /manifest.json 이 404 면 (%s) 오류 없이 파일을 고르는 화면이다",
+  "?project= 가 없고 /project/manifest.json 이 404 면 (%s) 오류 없이 파일을 고르는 화면이다",
   async (_name, early) => {
     const missing = () => new Response("", { status: 404 });
     const fetcher = vi.fn(async () => missing());
     vi.stubGlobal("fetch", fetcher);
     if (early)
       scope[CATALOG_PROJECT_REQUEST_KEY] = {
-        url: new URL("/manifest.json", location.href).href,
+        url: new URL("/project/manifest.json", location.href).href,
         response: Promise.resolve(missing()),
       };
     await act(async () => root.render(<App />));

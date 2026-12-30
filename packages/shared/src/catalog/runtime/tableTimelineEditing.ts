@@ -20,6 +20,7 @@ import {
   wallText,
 } from "./scheduleEditing";
 import { tableTimelineScene, type GanttEdits } from "./tableTimelineScene";
+import { newUuid } from "../../utils/uuid";
 
 export type GanttScene = NonNullable<ReturnType<typeof tableTimelineScene>>;
 export type GanttBar = NonNullable<ReturnType<GanttScene["bars"]["get"]>>;
@@ -674,7 +675,7 @@ export function createGanttSchedule(
   } else {
     if (!track || !runtime.setRuntimeProps) return false;
     if (track.events || readScheduleInstant(track.start, zone)) {
-      key = crypto.randomUUID();
+      key = newUuid();
       const event = {
         key,
         start,

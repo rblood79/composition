@@ -8,6 +8,8 @@
 //
 //   경로     `/` 와 `/a/b/` 에서 표본 문서 다섯 (단순 · 폼 · 규칙 · 전체 팔레트 · 팔레트 밖의 type — 뒤의 둘이 모든 type 을 담는다) 이 열리고 404 · 외부 요청이 0 이다
 //   HTTP     `localhost` 가 아닌 HTTP 주소 (이 기기의 LAN 주소) 에서도 열린다
+//            `--rows <파일>` 을 주면 (게시한 프로젝트 — `adr356-publish-button-live.mjs` 의 published.json) 거기서 Gantt 의
+//            「Add task」 로 새 행을 만든다 (id 생성)
 //   목록     `runtime.json` 의 파일을 전부 받아 크기 · sha256 (shasum) 을 대조하고, 폴더의 실제 파일과 견준다
 //   묶음     진입 문서에 「묶음」 표시를 넣고 v2 프로젝트를 옆에 둔 폴더 — 외부 주소를 준 `?project=` 를 첫 요청부터
 //            따르지 않는다 · 프로젝트가 없으면 사유 화면이고 파일 놓기 화면이 아니다
@@ -142,6 +144,20 @@ async function open(browser, url, { waitFor = "[data-catalog-id]", act } = {}) {
   return { opened, ...state, errors, outside, requests, acted };
 }
 
+/** Gantt 의 「Add task」 — 새 행의 key 는 id 생성 함수가 만든다. */
+async function addTask(page) {
+  await page.getByRole("button", { name: "Add task" }).first().click();
+  const dialog = page.getByRole("dialog").last();
+  await dialog.getByRole("textbox", { name: /Task/ }).fill("Added over HTTP");
+  await dialog.getByRole("textbox", { name: /Task/ }).press("Enter");
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByText("Added over HTTP", { exact: true }).first().waitFor();
+  return {
+    added: await page.getByText("Added over HTTP", { exact: true }).count(),
+    native: await page.evaluate(() => typeof crypto.randomUUID),
+  };
+}
+
 const checks = [];
 const check = (name, pass, detail) => {
   checks.push({ name, pass, detail });
@@ -155,9 +171,6 @@ rmSync(projects, { recursive: true, force: true });
 mkdirSync(projects, { recursive: true });
 for (const name of SAMPLES)
   cpSync(sampleFile(name), join(projects, `${name}.json`));
-const gridSample = option("--row-project");
-if (gridSample) cpSync(resolve(gridSample), join(projects, "rows.json"));
-
 const browsers = {
   chromium: await chromium.launch({ channel: "chrome" }),
   webkit: await webkit.launch(),
@@ -208,6 +221,20 @@ await Promise.all(
               1,
             ),
           );
+      }
+      const rows = option("--rows");
+      if (insecure && rows) {
+        cpSync(resolve(rows), join(projects, "rows.json"));
+        const result = await open(
+          browser,
+          `http://${host}:${site.port}${path}?project=/__projects/rows.json`,
+          { act: addTask },
+        );
+        check(
+          `${engine} ${place}: 새 행이 생긴다 (randomUUID ${result.acted?.native})`,
+          result.acted?.added === 1 && result.acted.native === "undefined",
+          { ...result, requests: undefined },
+        );
       }
       await site.close();
     }),

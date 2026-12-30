@@ -1,7 +1,7 @@
 /**
  * 자산 바이트 유틸 (ADR-235) — writer · 내보내기 · 형식 v2 전용 (lazy 경로).
  *
- * `@composition/shared/assets` 서브경로로만 노출하고 이 파일은 값 import 가 없다 (타입만).
+ * `@composition/shared/assets` 서브경로로만 노출하고, 이 파일의 값 import 는 import 가 없는 `utils/sha256` 하나다.
  * lazy chunk 가 shared barrel 이나 initial 모듈 (`utils/assetRef`) 을 값으로 import 하면
  * rolldown 이 initial 공용 chunk 를 쪼개 initial 이 커진다 (HC2 — 2026-09-26 실측).
  */
@@ -110,22 +110,8 @@ export function extensionForMime(mime: string, fallbackName?: string): string {
   return fromName && /^[a-z0-9]{1,5}$/.test(fromName) ? fromName : "bin";
 }
 
-/** 내용 SHA-256 (hex). `crypto.subtle` — 신규 의존 0 (R8). */
-export async function sha256Hex(
-  bytes: ArrayBuffer | Uint8Array,
-): Promise<string> {
-  const buffer =
-    bytes instanceof Uint8Array
-      ? bytes.buffer.slice(
-          bytes.byteOffset,
-          bytes.byteOffset + bytes.byteLength,
-        )
-      : bytes;
-  const digest = await crypto.subtle.digest("SHA-256", buffer as ArrayBuffer);
-  return Array.from(new Uint8Array(digest), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
-}
+/** 내용 SHA-256 (hex) — HTTPS 가 아닌 주소에서도 같은 값을 낸다 (ADR-356 결정 19). */
+export { sha256Hex } from "../utils/sha256";
 
 /** dataURL → 바이트 + mime (이관 · 가져오기 · 자립 내보내기 공용). */
 export function decodeDataUrl(

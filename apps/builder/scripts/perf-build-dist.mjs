@@ -20,9 +20,9 @@ const head = git("rev-parse", "HEAD");
 const dirtyFiles = git("status", "--porcelain").split("\n").filter(Boolean);
 
 // builder 의 `build` 스크립트와 같은 두 빌드: Builder · Preview (`vite.config.ts`) 다음에 Publish
-// (`vite.publish.config.ts`) 를 같은 폴더에 더한다. 둘째 호출에 `--emptyOutDir` 를 넘기면 CLI 값이
-// config 의 `false` 를 덮어 앞 빌드를 지운다.
-const vite = (...args) =>
+// (`vite.publish.config.ts`) 를 그 안의 자기 폴더에 낸다. Publish 는 자기 출력 폴더를 비우므로 앞 빌드의
+// 폴더를 그대로 넘기지 않는다.
+const vite = (folder, ...args) =>
   execFileSync(
     "pnpm",
     [
@@ -34,15 +34,15 @@ const vite = (...args) =>
       ...args,
       "--sourcemap",
       "--outDir",
-      out,
+      folder,
     ],
     {
       stdio: "inherit",
       env: { ...process.env, VITE_COMPOSITION_HARNESS: "1" },
     },
   );
-vite("--emptyOutDir");
-vite("--config", "vite.publish.config.ts");
+vite(out, "--emptyOutDir");
+vite(join(out, "publish"), "--config", "vite.publish.config.ts");
 writeFileSync(
   join(out, "perf-build.json"),
   JSON.stringify(

@@ -12,6 +12,7 @@ import {
 import type { CatalogPreviewSession } from "./catalogPreviewSession";
 import type { DelegatedDomInput } from "./delegatedDom.runtime";
 import type { CalendarEventRow } from "./eventCalendarSource";
+import { newUuid } from "../../utils/uuid";
 
 export type ScheduleSession = Pick<
   CatalogPreviewSession,
@@ -310,7 +311,7 @@ export function writeSchedule(
   )
     return false;
   if (!current) {
-    const key = target.row?.key ?? crypto.randomUUID();
+    const key = target.row?.key ?? newUuid();
     local({
       ...target.row,
       ...draft,

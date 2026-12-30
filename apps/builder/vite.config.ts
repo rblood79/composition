@@ -358,7 +358,7 @@ export default defineConfig(({ command }) => {
           main: resolve(import.meta.dirname, "index.html"),
           preview: resolve(import.meta.dirname, "preview.html"),
           // Publish (`publish/index.html` — ADR-305 Decision 6) 는 이 빌드의 진입이 아니다:
-          // `vite.publish.config.ts` 가 같은 dist 에 따로 빌드한다. 한 빌드에 두면 tree-shaking 이
+          // `vite.publish.config.ts` 가 `dist/publish` 에 따로 빌드한다. 한 빌드에 두면 tree-shaking 이
           // 빌드 전체 기준이라 Builder 만 쓰는 코드가 Publish 첫 로드에 실린다.
         },
       },

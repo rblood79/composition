@@ -13,6 +13,7 @@
  * 열릴 때 같은 지점을 지나도록 rule 배열을 입력으로 받는다).
  */
 import { isVariableDef, type VariableDef } from "./variable.types";
+import { newUuid } from "../utils/uuid";
 
 export interface StateBearing {
   state?: VariableDef[];
@@ -21,7 +22,7 @@ export interface StateBearing {
 export type VariableIdMap = ReadonlyMap<string, string>;
 
 function defaultGenerateId(): string {
-  return crypto.randomUUID();
+  return newUuid();
 }
 
 /**

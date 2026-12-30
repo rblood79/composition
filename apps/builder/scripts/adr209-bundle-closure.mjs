@@ -113,8 +113,9 @@ const revision = {
 };
 
 const html = readFileSync(join(dist, entry), "utf8");
+// (Publish 의 진입 문서는 자기 폴더 기준의 상대 주소를 쓴다 — ADR-356 결정 2)
 const stripBase = (p) =>
-  p
+  (p.startsWith(".") ? join(dirname(entry), p) : p)
     .replace(/^https?:\/\/[^/]+/, "")
     .replace(/^\/composition\//, "/")
     .replace(/^\//, "");
@@ -194,8 +195,8 @@ const dynamicTargets = [
 ].sort();
 
 // 이름 표식은 이 진입이 닿는 chunk (정적 · 동적 import 를 끝까지 따라간 집합) 안에서만 찾는다. dist 에는
-// 다른 빌드의 chunk 가 같이 있다 — Publish 는 자기 빌드 (`vite.publish.config.ts`) 라 `dist/assets` 에
-// 같은 이름 표식의 chunk 가 빌드마다 하나씩 있고, 폴더 전체에서 찾으면 남의 빌드 것까지 합산한다.
+// 다른 빌드의 chunk 가 같이 있다 — Publish 는 자기 빌드 (`vite.publish.config.ts`) 라 `dist/publish/assets` 에
+// 같은 이름 표식의 chunk 가 따로 있고, 폴더 전체에서 찾으면 남의 빌드 것까지 합산한다.
 function reachable(seeds) {
   const seen = new Set();
   const stack = [...seeds];

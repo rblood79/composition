@@ -32,6 +32,8 @@ import {
 } from "../../../packages/shared/src/catalog/runtime/domView";
 import { CatalogPreviewToastBridge } from "../../../packages/shared/src/catalog/runtime/toastBridge";
 import {
+  isDeliveredBundle,
+  publishedProjectSource,
   readCatalogProjectFile,
   readCatalogProjectUrl,
   type LoadedCatalogProject,
@@ -75,6 +77,9 @@ function injectFontCss() {
   style.textContent = catalogFontCss(publishFontUrl);
   document.head.appendChild(style);
 }
+
+/** The load's errors that say there is no project at the address (`readCatalogProjectUrl`). */
+const PROJECT_ABSENT = ["PROJECT_HTTP_404", "PROJECT_NOT_FOUND"];
 
 interface PublishedProject {
   session: CatalogPreviewSession;
@@ -204,6 +209,8 @@ export function App() {
   const t = usePublishStrings();
   const [view, setView] = useState<PublishedProject>();
   const session = view?.session;
+  // ADR-356 결정 17 — a delivered folder opens the project it holds: no `?project=`, no file to pick or drop.
+  const [delivered] = useState(() => isDeliveredBundle());
   // ADR-286 — the site's title · description · favicon · language (else the visitor's locale) ·
   // app icon, and a manifest when this address can be installed.
   useCatalogDocumentHead(session, {
@@ -337,7 +344,7 @@ export function App() {
           !(
             optional &&
             cause instanceof Error &&
-            ["PROJECT_HTTP_404", "PROJECT_NOT_FOUND"].includes(cause.message)
+            PROJECT_ABSENT.includes(cause.message)
           )
         )
           setError(cause instanceof Error ? cause.message : String(cause));
@@ -402,12 +409,16 @@ export function App() {
   }, [load, lifecycle]);
   useEffect(() => {
     injectFontCss();
-    const source = new URLSearchParams(location.search).get("project");
+    const source = publishedProjectSource(location.search, delivered);
+    // (Nothing beside the entry HTML and no `?project=`: the page asks for a file. A delivered folder
+    //  without its project is broken, and says so.)
+    const optional =
+      !delivered && !new URLSearchParams(location.search).get("project");
     const resources = lifecycle.current;
     let active = true;
     // StrictMode cleanup으로 취소된 초기 로드는 시작하지 않는다.
     queueMicrotask(() => {
-      if (active) void load(source ?? "/manifest.json", !source);
+      if (active) void load(source, optional);
     });
     return () => {
       active = false;
@@ -416,13 +427,17 @@ export function App() {
       resources.accepted = undefined;
       setAssetUrlResolver(null);
     };
-  }, [load, lifecycle]);
+  }, [load, lifecycle, delivered]);
   const openFile = (file: File) => void load(file);
   const failure = (message: string) => (
     <div role="alert" className="publish-error">
       <h1>{t("loadTitle")}</h1>
-      <p>{message}</p>
-      <ProjectFileButton label={t("retry")} onFile={openFile} />
+      <p>
+        {delivered && PROJECT_ABSENT.includes(message)
+          ? t("bundleProjectMissing")
+          : message}
+      </p>
+      {!delivered && <ProjectFileButton label={t("retry")} onFile={openFile} />}
     </div>
   );
   return (
@@ -452,7 +467,8 @@ export function App() {
           />
         </PublishErrorBoundary>
       ) : (
-        !loading && (
+        !loading &&
+        !delivered && (
           <div
             className="publish-upload"
             onDragOver={(event) => event.preventDefault()}

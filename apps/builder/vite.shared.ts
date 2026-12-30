@@ -1,6 +1,7 @@
 /**
  * Builder 빌드 (`vite.config.ts`) 와 Publish 빌드 (`vite.publish.config.ts`) 가 같이 쓰는 설정.
- * 두 빌드는 같은 `dist` 에 쓰고 같은 base 아래에서 열리므로, base · alias · RAC 문자열 범위가 갈리면 안 된다.
+ * 두 빌드가 같은 소스를 묶으므로 alias · RAC 문자열 범위가 갈리면 안 된다. base 는 Builder 만 쓴다 — Publish 는
+ * 자기 폴더 안의 상대 경로다 (ADR-356 결정 2).
  */
 import type { AliasOptions, BuildEnvironmentOptions, ConfigEnv } from "vite";
 import optimizeLocales from "@react-aria/optimize-locales-plugin";
