@@ -4,6 +4,13 @@
 
 표의 날짜와 수치는 조사 당시 기준입니다. 현재 동작은 [개발 문서의 코드 경로](../../README.md)에서 확인하고, 당시 비교가 어떤 결정으로 이어졌는지 살필 때 아래 자료를 사용합니다.
 
+## 제품 범위와 준비 상태
+
+| 시점    | 자료                                                          | 내용과 관련 결정                                                                                               |
+| ------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 2026-12 | [제품 목적 대비 빠진 부분 점검](PRODUCT_GAP_AUDIT_2026-12.md) | 핵심 화면별 제작 가능 여부, 납품과 운영, AI 가 다룰 수 있는 범위 · [제품 정의](../../PRODUCT.md) 「지금 단계」 |
+| 2026-12 | [산업별 업무 흐름 조사](INDUSTRY_PROCESS_FLOWS_2026-12.md)    | 기업 · 제조업 · 물류 · 인프라 · 방위산업의 표준 업무 흐름과 출처 · [제품 정의](../../PRODUCT.md)               |
+
 ## 문서 저장과 파일 형식
 
 [JSON과 Protobuf 비교](CATALOG_STORAGE_FORMAT_PROTOBUF_2026-12.md)는 2026년 12월 22일의 열기·저장 실험과 23일의 압축 결과를 함께 다룹니다. 실제 구현에서 [항목별 저장](../../../packages/shared/src/catalog/runtime/storage.ts)과 [프로젝트 파일 교환](../../../packages/shared/src/catalog/runtime/exchange.ts)은 별도 경로입니다.
@@ -27,7 +34,6 @@
 
 | 시점            | 자료                                                               | 내용과 관련 결정                                                                                                                                                                                                                                                                                                                                                                          |
 | --------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-12         | [산업별 업무 흐름 조사](INDUSTRY_PROCESS_FLOWS_2026-12.md)         | 기업 · 제조업 · 물류 · 인프라 · 방위산업의 표준 업무 흐름과 출처 · [제품 정의](../../PRODUCT.md)                                                                                                                                                                                                                                                                                          |
 | 2026-12         | [데이터 관계·단위·집계 점검](DATA_ONTOLOGY_2026-12.md)             | [최초 출력](data-ontology-2026-12/output.json) · [재현 스크립트](data-ontology-2026-12/probe.mjs)와 후속 검증 · [ADR-347](../../adr/completed/347-reference-key-uniqueness-limit-unit-compatibility.md) · [ADR-350](../../adr/completed/350-data-check-view-project-wide-violations-unverified.md) · [ADR-351](../../adr/completed/351-hierarchy-relation-kind-declared-on-collection.md) |
 | 2026-11         | [Collection 변경분 수동 저장](COLLECTION_REMOTE_SAVE_2026-11.md)   | 서버 저장과 실행 상태 분리 · [ADR-324](../../adr/completed/324-collection-manual-batch-save.md) · [ADR-325](../../adr/completed/325-collection-runtime-store-three-layers.md)                                                                                                                                                                                                             |
 | 2026-10         | [JSON 수식과 계산 필드](JSON_FORMULA_COMPUTED_FIELDS_2026-10.md)   | 계산식의 적용 범위와 제약 · [ADR-291](../../adr/completed/291-data-query-vocabulary-computed-fields.md)                                                                                                                                                                                                                                                                                   |
