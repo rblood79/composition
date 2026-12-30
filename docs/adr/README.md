@@ -25,7 +25,7 @@
 
 #### [355](355-sample-data-business-models.md) — 샘플 데이터를 하나의 업무 세계로
 
-- **상태** Proposed. 2026-12-30 에 공유 개념 7개와 업무 모델 9개로 다시 썼다. 설계 리뷰 Round 1 (codex — HIGH 6 · MEDIUM 5) 과 Round 2 (수리 검증 — 남은 HIGH 1 · MEDIUM 3) 의 지적을 2026-12-31 에 반영했고, 수리 확인에서 모두 닫혔다 (fixed 14 · pending 0). 설계 리뷰는 끝났고 구현 전이다. 사용자 결정 다섯이 남아 있다.
+- **상태** Proposed. 2026-12-30 에 공유 개념 7개와 업무 모델 9개로 다시 썼다. 설계 리뷰 Round 1 (codex — HIGH 6 · MEDIUM 5) 과 Round 2 (수리 검증 — 남은 HIGH 1 · MEDIUM 3) 의 지적을 2026-12-31 에 반영했고, 수리 확인에서 모두 닫혔다 (fixed 14 · pending 0). 설계 리뷰는 끝났고 구현 전이다. 사용자 결정 7 (크기 넷) 과 10 (방위산업과 제조업 먼저) 을 2026-12-31 에 확정했고 셋이 남아 있다.
 - **범위** 조직·사람·품목·자산 같은 공유 개념을 한 번만 만들고 업무 모델과 산업별 내용을 얹는다. 기존 프리셋 28개를 모두 다시 만든다. [상세 설계](design/355-sample-data-business-models-breakdown.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 웹·Chrome 확장·Electron의 공통 실행 경계
@@ -57,14 +57,14 @@
 
 아직 시작하지 않은 안의 순서는 기존 우선순위를 유지한다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 355와 356이다.
 
-| 순위 | ADR                                                     | 착수 전에 확인할 사항                                          |
-| ---- | ------------------------------------------------------- | -------------------------------------------------------------- |
-| 1    | [311](311-catalog-anatomy-svg-asset-previews.md)        | 설계 리뷰, 자산 목록과 기준선                                  |
-| 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정                   |
-| 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포         |
-| 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                        |
-| 5    | [355](355-sample-data-business-models.md)               | 사용자의 착수 요청, 남은 사용자 결정 다섯 (크기, 산업 순서 등) |
-| 6    | [356](356-static-delivery-bundle-export.md)             | Phase 1 은 끝났다. 남은 Phase 0 의 실측부터 한다               |
+| 순위 | ADR                                                     | 착수 전에 확인할 사항                                             |
+| ---- | ------------------------------------------------------- | ----------------------------------------------------------------- |
+| 1    | [311](311-catalog-anatomy-svg-asset-previews.md)        | 설계 리뷰, 자산 목록과 기준선                                     |
+| 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정                      |
+| 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포            |
+| 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                           |
+| 5    | [355](355-sample-data-business-models.md)               | 사용자의 착수 요청. 남은 사용자 결정 셋은 Phase 4 · 5 전에 정한다 |
+| 6    | [356](356-static-delivery-bundle-export.md)             | Phase 1 은 끝났다. 남은 Phase 0 의 실측부터 한다                  |
 
 ### 부분 완료와 보류
 
