@@ -11,14 +11,21 @@
       같아야 한다 (projectRequestScript.static.test.ts 가 대조한다 — apps/publish/index.html 과도 같은 본문).
       head 안에 둔다: 빌드가 CSS link 를 head 끝에 넣는데, 그 뒤의 inline script 는 시트를 다 받을 때까지
       실행이 미뤄진다. classic script 다 — module script 는 빌드가 진입 하나로 합친다.
+      ADR-356 결정 17 — 납품 묶음의 진입 문서에는 이 script 앞에 표시 (meta name="composition-bundle") 가 있고, 그때는
+      주소의 ?project= 를 읽지 않는다. 표시를 읽는 앱 쪽 함수는 publishedProjectSource 다.
       (이 주석에 head · script 태그를 글자로 적지 않는다 — 빌드와 테스트가 태그 글자로 자리를 찾는다.)
     -->
     <script>
       (function () {
         try {
+          var bundle = document.querySelector(
+            'meta[name="composition-bundle"]',
+          );
           var base = new URL(
-            new URLSearchParams(location.search).get("project") ??
-              "/manifest.json",
+            (bundle
+              ? null
+              : new URLSearchParams(location.search).get("project")) ??
+              "project/manifest.json",
             location.href,
           );
           var target = base.pathname.endsWith("/")
@@ -45,9 +52,9 @@
         }
       })();
     </script>
-    <script type="module" crossorigin src="/composition/assets/publish-CETXuCRC.js"></script>
-    <link rel="stylesheet" crossorigin href="/composition/assets/publish-Dy4r1Wg9.css">
-    <script type="module" async crossorigin src="/composition/assets/publish-boot-D96pvYA_.js"></script>
+    <script type="module" crossorigin src="./assets/publish-Bmb4FoHw.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/publish-Dy4r1Wg9.css">
+    <script type="module" async crossorigin src="./assets/publish-boot-ywZ3TEq2.js"></script>
   </head>
   <body>
     <div id="root"></div>
