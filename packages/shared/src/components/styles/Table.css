@@ -228,6 +228,15 @@
       grid-column: -5 / -4;
     }
 
+    /* In the `Virtualizer` RAC sizes a wrapper around each cell and around the header: the cell fills
+       its row (as the plain Table's grid stretches it — a short cell beside a wrapped one kept its own
+       height, its background and borders with it), and the header has its row's height (its row is
+       absolute — at height 0 its background was not drawn). RAC measures the wrapper at height auto,
+       where 100% is auto: a row still shrinks with its text. */
+    [role="presentation"] > :is(.react-aria-Cell, .react-aria-TableHeader) {
+      height: 100%;
+    }
+
     /* (In the `Virtualizer` the boxes between the Table and a cell are RAC's wrappers — each
        passes the Table's background on, above: a pinned cell with none of its own let the cells
        scrolling under it show through, live 2026-11-20.) */
