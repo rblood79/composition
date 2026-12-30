@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./tabs-BCA2ix-B.js";
