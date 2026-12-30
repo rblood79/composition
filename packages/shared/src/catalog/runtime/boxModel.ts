@@ -6,7 +6,7 @@ import {
   BUTTON_ICON_ONLY_STYLES,
   resolveToken,
   type TokenRef,
-  withSpectrumCodeFamily,
+  withCodeFontFamily,
 } from "@composition/rendering";
 import { pickerInvalidGlyph } from "../document/pickerTrigger";
 import { CATALOG_AUTHORED_PAINT_KEYS } from "./authoredStyle";
@@ -478,7 +478,7 @@ export function catalogTextTypeface({
  * catalog default (the Canvas cannot resolve a generic family; the DOM default is the same).
  */
 export function catalogFontFamilies(fontFamily: string | undefined): string[] {
-  const named = withSpectrumCodeFamily(fontFamily ?? "")
+  const named = withCodeFontFamily(fontFamily ?? "")
     .split(",")
     .map((family) => family.trim().replace(/^["']|["']$/g, ""))
     .filter(

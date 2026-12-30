@@ -28,26 +28,26 @@ const press = (key: string, init: KeyboardEventInit = {}) => {
 };
 
 /** `empty`: a row without its cells — one outside a windowed Table's window. */
-const table = (empty?: string) =>
-  render(
-    <Table aria-label="T" selectionMode="multiple">
-      <TableHeader>
-        <Column isRowHeader>A</Column>
-        <Column>B</Column>
-        <Column>C</Column>
-      </TableHeader>
-      <TableBody>
-        {["1", "2", "3"].map((row) => (
-          <Row key={row} id={row}>
-            {row !== empty &&
-              ["a", "b", "c"].map((cell) => (
-                <Cell key={cell}>{`${cell}${row}`}</Cell>
-              ))}
-          </Row>
-        ))}
-      </TableBody>
-    </Table>,
-  );
+const tableOf = (empty?: string) => (
+  <Table aria-label="T" selectionMode="multiple">
+    <TableHeader>
+      <Column isRowHeader>A</Column>
+      <Column>B</Column>
+      <Column>C</Column>
+    </TableHeader>
+    <TableBody>
+      {["1", "2", "3"].map((row) => (
+        <Row key={row} id={row}>
+          {row !== empty &&
+            ["a", "b", "c"].map((cell) => (
+              <Cell key={cell}>{`${cell}${row}`}</Cell>
+            ))}
+        </Row>
+      ))}
+    </TableBody>
+  </Table>
+);
+const table = (empty?: string) => render(tableOf(empty));
 
 describe("RAC's Home and End in a collection", () => {
   it("moves in the cell's row and leaves the browser nothing to scroll", () => {
@@ -141,6 +141,32 @@ describe("RAC's Home and End in a collection", () => {
       end();
       expect(seen).toContain(screen.getAllByRole("row")[3]);
     });
+  });
+
+  it("stays where it is scrolled when the focused cell's row lost its cells", async () => {
+    // (A windowed table scrolled away from the focus: RAC moves it to the row — and scrolled to it.)
+    const frames = () =>
+      act(() => new Promise<void>((r) => setTimeout(() => r(), 60)));
+    const { rerender } = table();
+    act(() => screen.getByText("b1").focus());
+    press("ArrowDown");
+    await frames();
+    expect(document.activeElement?.textContent).toBe("b2");
+    const seen: Element[] = [];
+    const own = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this);
+    };
+    rerender(tableOf("2"));
+    await frames();
+    const away = [...seen];
+    expect(document.activeElement).toBe(screen.getAllByRole("row")[2]);
+    // (The next key goes on from there, and is scrolled to.)
+    press("ArrowDown");
+    await frames();
+    Element.prototype.scrollIntoView = own;
+    expect(away).toEqual([]);
+    expect(seen).toContain(screen.getAllByRole("row")[3]);
   });
 
   describe("beside a row that has no cells yet", () => {

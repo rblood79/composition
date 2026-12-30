@@ -1,4 +1,4 @@
-import { SPECTRUM_CODE_STACK } from "@composition/rendering/primitives/spectrumFonts";
+import { CODE_FONT_STACK } from "@composition/rendering/primitives/codeFont";
 import { LISTBOX_JOINED_SELECTION_LINE_CSS } from "@composition/rendering/primitives/listBoxSelection";
 import {
   TABLE_HIGHLIGHT_LINE_CSS,
@@ -4982,9 +4982,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
         },
 
-        // The S2 code font (`font: 'code'` — `source-code-pro`, a face both consumers load) at weight 400; the
+        // The code font (Monoplex KR — a file of this repository, the face both consumers load) at weight 400; the
         //   Canvas draws this family (`buildCatalogShapes` reads `visual.fontFamily`), the DOM the root selector's.
-        fontFamily: SPECTRUM_CODE_STACK,
+        fontFamily: CODE_FONT_STACK,
 
         textWeight: 400,
       },
@@ -5027,14 +5027,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         alignItems: "center",
       },
       // The element is `<code>`: the DOM draws the variant's code font (not the browser's monospace) at the
-      //   variant's weight — what the Canvas draws; a glyph the code font lacks (Hangul · kana) takes the default
+      //   variant's weight — what the Canvas draws; a glyph the code font lacks (kana · Han) takes the default
       //   family in both (`catalogCssFontFamily` — the Canvas's fallback chain), not an OS font.
       composition: {
         delegation: [],
         rootSelectors: {
           "&": {
             styles: {
-              "font-family": catalogCssFontFamily(SPECTRUM_CODE_STACK),
+              "font-family": catalogCssFontFamily(CODE_FONT_STACK),
               "font-weight": "400",
             },
           },
@@ -8925,9 +8925,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
         },
 
-        // The S2 code font (as Code) at weight 500 (a key label a little bolder); the Canvas draws this family,
+        // The code font (as Code) at weight 500 (the font ships one Regular face — both consumers draw it); the Canvas draws this family,
         //   the DOM the root selector's.
-        fontFamily: SPECTRUM_CODE_STACK,
+        fontFamily: CODE_FONT_STACK,
 
         textWeight: 500,
       },
@@ -8974,14 +8974,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         alignItems: "center",
       },
       // The element is `<kbd>`: the DOM draws the variant's code font (not the browser's monospace) at the
-      //   variant's weight — what the Canvas draws; a glyph the code font lacks (Hangul · kana) takes the default
+      //   variant's weight — what the Canvas draws; a glyph the code font lacks (kana · Han) takes the default
       //   family in both (`catalogCssFontFamily` — the Canvas's fallback chain), not an OS font.
       composition: {
         delegation: [],
         rootSelectors: {
           "&": {
             styles: {
-              "font-family": catalogCssFontFamily(SPECTRUM_CODE_STACK),
+              "font-family": catalogCssFontFamily(CODE_FONT_STACK),
               "font-weight": "500",
             },
           },

@@ -573,7 +573,7 @@ index 864d78d065d516c4a0ad3b42a52be90398ae5491..037f7f3c51e84f106da5980f57bc8aa9
          while(itemRect && itemRect.y + itemRect.height < pageY){
              let nextKey = this.getKeyBelow(key);
 diff --git a/dist/private/selection/useSelectableCollection.cjs b/dist/private/selection/useSelectableCollection.cjs
-index e25f3ef50810d95c27122cbe29efc3c149e9eeb1..86ba9a3c66ce73f0cc2eb4e6e7704e475e241bba 100644
+index e25f3ef50810d95c27122cbe29efc3c149e9eeb1..d316f1c3bd22f83cc2e6cdc981578aa3b6967fdf 100644
 --- a/dist/private/selection/useSelectableCollection.cjs
 +++ b/dist/private/selection/useSelectableCollection.cjs
 @@ -62,6 +62,22 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
@@ -673,8 +673,36 @@ index e25f3ef50810d95c27122cbe29efc3c149e9eeb1..86ba9a3c66ce73f0cc2eb4e6e7704e47
              'Mod+A': aHandler,
              Escape: escape,
              Tab: tab,
+@@ -407,6 +433,7 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+     });
+     // Scroll the focused element into view when the focusedKey changes.
+     let lastFocusedKey = (0, $aQuvg$react.useRef)(manager.focusedKey);
++    let lastFocusedParent = (0, $aQuvg$react.useRef)(null);
+     let raf = (0, $aQuvg$react.useRef)(null);
+     (0, $aQuvg$react.useEffect)(()=>{
+         if (manager.isFocused && manager.focusedKey != null && (manager.focusedKey !== lastFocusedKey.current || didAutoFocusRef.current) && scrollRef.current && ref.current) {
+@@ -415,7 +442,10 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+             if (!(element instanceof HTMLElement)) // If item element wasn't found, return early (don't update autoFocusRef and lastFocusedKey).
+             // The collection may initially be empty (e.g. virtualizer), so wait until the element exists.
+             return;
+-            if (modality === 'keyboard' || didAutoFocusRef.current) {
++            // composition patch: a windowed table scrolled away from the focused cell drops it, and the focus
++            // goes to its row — nobody moved it: scrolling to the row took the table back.
++            let isLeftCell = manager.focusedKey === lastFocusedParent.current && lastFocusedKey.current != null && manager.collection.getItem(lastFocusedKey.current) == null;
++            if (!isLeftCell && modality === 'keyboard' || didAutoFocusRef.current) {
+                 if (raf.current) cancelAnimationFrame(raf.current);
+                 raf.current = requestAnimationFrame(()=>{
+                     if (scrollRef.current) {
+@@ -431,6 +461,7 @@ function $df9ba3e9a7210056$export$d6daf82dcd84e87c(options) {
+         // If the focused key becomes null (e.g. the last item is deleted), focus the whole collection.
+         if (!shouldUseVirtualFocus && manager.isFocused && manager.focusedKey == null && lastFocusedKey.current != null && ref.current) (0, $4a053a4bf25e52fb$exports.focusSafely)(ref.current);
+         lastFocusedKey.current = manager.focusedKey;
++        lastFocusedParent.current = manager.focusedKey != null ? manager.collection.getItem(manager.focusedKey)?.parentKey ?? null : null;
+         didAutoFocusRef.current = false;
+     });
+     (0, $aQuvg$react.useEffect)(()=>{
 diff --git a/dist/private/selection/useSelectableCollection.js b/dist/private/selection/useSelectableCollection.js
-index 455e4a4cb5d1c88479e2d4ac64c296c8eb954bf5..7b8f107b8875a9e236e5e2573a87787a2e6d2802 100644
+index 455e4a4cb5d1c88479e2d4ac64c296c8eb954bf5..1af88bb7306bf557452f717c2f793ab8d051e5ec 100644
 --- a/dist/private/selection/useSelectableCollection.js
 +++ b/dist/private/selection/useSelectableCollection.js
 @@ -4,7 +4,7 @@ import {focusSafely as $56c81cdebdc6a696$export$80f3e147d781571c} from "../inter
@@ -783,8 +811,36 @@ index 455e4a4cb5d1c88479e2d4ac64c296c8eb954bf5..7b8f107b8875a9e236e5e2573a87787a
              'Mod+A': aHandler,
              Escape: escape,
              Tab: tab,
+@@ -416,6 +442,7 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+     });
+     // Scroll the focused element into view when the focusedKey changes.
+     let lastFocusedKey = (0, $ld26Q$useRef)(manager.focusedKey);
++    let lastFocusedParent = (0, $ld26Q$useRef)(null);
+     let raf = (0, $ld26Q$useRef)(null);
+     (0, $ld26Q$useEffect)(()=>{
+         if (manager.isFocused && manager.focusedKey != null && (manager.focusedKey !== lastFocusedKey.current || didAutoFocusRef.current) && scrollRef.current && ref.current) {
+@@ -424,7 +451,10 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+             if (!(element instanceof HTMLElement)) // If item element wasn't found, return early (don't update autoFocusRef and lastFocusedKey).
+             // The collection may initially be empty (e.g. virtualizer), so wait until the element exists.
+             return;
+-            if (modality === 'keyboard' || didAutoFocusRef.current) {
++            // composition patch: a windowed table scrolled away from the focused cell drops it, and the focus
++            // goes to its row — nobody moved it: scrolling to the row took the table back.
++            let isLeftCell = manager.focusedKey === lastFocusedParent.current && lastFocusedKey.current != null && manager.collection.getItem(lastFocusedKey.current) == null;
++            if (!isLeftCell && modality === 'keyboard' || didAutoFocusRef.current) {
+                 if (raf.current) cancelAnimationFrame(raf.current);
+                 raf.current = requestAnimationFrame(()=>{
+                     if (scrollRef.current) {
+@@ -440,6 +470,7 @@ function $80c8b4b5cf8e1f86$export$d6daf82dcd84e87c(options) {
+         // If the focused key becomes null (e.g. the last item is deleted), focus the whole collection.
+         if (!shouldUseVirtualFocus && manager.isFocused && manager.focusedKey == null && lastFocusedKey.current != null && ref.current) (0, $56c81cdebdc6a696$export$80f3e147d781571c)(ref.current);
+         lastFocusedKey.current = manager.focusedKey;
++        lastFocusedParent.current = manager.focusedKey != null ? manager.collection.getItem(manager.focusedKey)?.parentKey ?? null : null;
+         didAutoFocusRef.current = false;
+     });
+     (0, $ld26Q$useEffect)(()=>{
 diff --git a/dist/private/selection/useSelectableCollection.mjs b/dist/private/selection/useSelectableCollection.mjs
-index c9cb2650e73ec5f5d7085bdebc036bae202cabb5..4a5085adb712870cc37b3d6eb8a2bd3ab29ce4cf 100644
+index c9cb2650e73ec5f5d7085bdebc036bae202cabb5..2e89d7aea162e95e6568b056805d3fec97a72dbe 100644
 --- a/dist/private/selection/useSelectableCollection.mjs
 +++ b/dist/private/selection/useSelectableCollection.mjs
 @@ -4,7 +4,7 @@ import {focusSafely as $f192c2f16961cbe0$export$80f3e147d781571c} from "../inter
@@ -893,6 +949,34 @@ index c9cb2650e73ec5f5d7085bdebc036bae202cabb5..4a5085adb712870cc37b3d6eb8a2bd3a
              'Mod+A': aHandler,
              Escape: escape,
              Tab: tab,
+@@ -401,6 +427,7 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+     });
+     // Scroll the focused element into view when the focusedKey changes.
+     let lastFocusedKey = (0, $V3AJM$useRef)(manager.focusedKey);
++    let lastFocusedParent = (0, $V3AJM$useRef)(null);
+     let raf = (0, $V3AJM$useRef)(null);
+     (0, $V3AJM$useEffect)(()=>{
+         if (manager.isFocused && manager.focusedKey != null && (manager.focusedKey !== lastFocusedKey.current || didAutoFocusRef.current) && scrollRef.current && ref.current) {
+@@ -409,7 +436,10 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+             if (!(element instanceof HTMLElement)) // If item element wasn't found, return early (don't update autoFocusRef and lastFocusedKey).
+             // The collection may initially be empty (e.g. virtualizer), so wait until the element exists.
+             return;
+-            if (modality === 'keyboard' || didAutoFocusRef.current) {
++            // composition patch: a windowed table scrolled away from the focused cell drops it, and the focus
++            // goes to its row — nobody moved it: scrolling to the row took the table back.
++            let isLeftCell = manager.focusedKey === lastFocusedParent.current && lastFocusedKey.current != null && manager.collection.getItem(lastFocusedKey.current) == null;
++            if (!isLeftCell && modality === 'keyboard' || didAutoFocusRef.current) {
+                 if (raf.current) cancelAnimationFrame(raf.current);
+                 raf.current = requestAnimationFrame(()=>{
+                     if (scrollRef.current) {
+@@ -425,6 +455,7 @@ function $d667c2af82d35a98$export$d6daf82dcd84e87c(options) {
+         // If the focused key becomes null (e.g. the last item is deleted), focus the whole collection.
+         if (!shouldUseVirtualFocus && manager.isFocused && manager.focusedKey == null && lastFocusedKey.current != null && ref.current) (0, $f192c2f16961cbe0$export$80f3e147d781571c)(ref.current);
+         lastFocusedKey.current = manager.focusedKey;
++        lastFocusedParent.current = manager.focusedKey != null ? manager.collection.getItem(manager.focusedKey)?.parentKey ?? null : null;
+         didAutoFocusRef.current = false;
+     });
+     (0, $V3AJM$useEffect)(()=>{
 diff --git a/dist/private/table/TableKeyboardDelegate.cjs b/dist/private/table/TableKeyboardDelegate.cjs
 index 37fe15ecfc36c80cd60b8a5d31313635a3166baf..c7d874210cbd01fbc5ab6b9c803c2e254fdec12b 100644
 --- a/dist/private/table/TableKeyboardDelegate.cjs

@@ -39,6 +39,15 @@ describe("공용 폰트 선택창의 Theme·Design 경계", () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith("Pretendard");
   });
 
+  it("글꼴 이름은 문서가 그 글꼴로 그리는 서체로 그린다 — Monospace 는 OS 서체가 아니라 코드 서체", async () => {
+    const { user } = renderPicker("element");
+    await user.click(screen.getByRole("button", { name: "Font family" }));
+    const name = within(
+      screen.getByRole("option", { name: "Monospace" }),
+    ).getByText("Monospace");
+    expect(name.style.fontFamily).toBe('"Monoplex KR", Pretendard, monospace');
+  });
+
   it("Theme에서만 추가 모달을 열고 등록 진입만으로 서체는 변경하지 않는다", async () => {
     const { user, onChange } = renderPicker("theme");
     expect(screen.getByText("Font").tagName).toBe("LEGEND");

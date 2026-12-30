@@ -17,9 +17,12 @@ import { skiaFontManager } from "../workspace/canvas/skia/fontManager";
 import { builtinSkiaFonts } from "../../canvasWarmup/canvasAssetUrls";
 import { DEFAULT_FONT_FAMILY } from "./customFonts";
 import {
+  CODE_FONT_FACE,
+  CODE_FONT_FAMILY,
   SPECTRUM_FONT_FACES,
   spectrumFontFacesFor,
   spectrumLocaleFont,
+  usesCodeFont,
 } from "@composition/rendering";
 import { loadSpectrumLocaleFont } from "../../../../../packages/shared/src/catalog/runtime/spectrumLocaleFonts";
 
@@ -28,6 +31,7 @@ const PROTECTED_FAMILIES = new Set([
   DEFAULT_FONT_FAMILY,
   "Pretendard",
   "Inter",
+  CODE_FONT_FAMILY,
   ...SPECTRUM_FONT_FACES.map((face) => face.family),
   ...["ja", "zh", "zh-HK", "zh-CN"].map(
     (locale) => spectrumLocaleFont(locale)!.family,
@@ -112,6 +116,17 @@ export async function loadBuiltinFontsToSkia(): Promise<void> {
 }
 
 const pendingSpectrumFaces = new Map<string, Promise<void>>();
+
+/**
+ * The code font's face with its files under the app's base (Vite's `BASE_URL` ends in `/` — the value
+ * `resolveFontUrl` gives the DOM's `@font-face`). The Canvas reads the uncompressed file: every font
+ * change parses each buffer again, and a woff2 is decoded each time.
+ */
+const builtinCodeFont = () => ({
+  ...CODE_FONT_FACE,
+  url: `${import.meta.env.BASE_URL}${CODE_FONT_FACE.canvasFile}`,
+  browserUrl: `${import.meta.env.BASE_URL}${CODE_FONT_FACE.browserFile}`,
+});
 const localeFaceVersions = new Map<string, string>();
 
 /** 갱신된 CJK subset은 기존 variant를 교체하며 영속 캐시에는 쓰지 않는다. */
@@ -148,7 +163,10 @@ export async function loadSpectrumLocaleFontsToSkia(
   return count;
 }
 
-/** 문서에서 실제로 쓰는 S2 face만 로드한다. normal이 있어도 italic은 별도 face다. */
+/**
+ * 문서에서 실제로 쓰는 S2 face만 로드한다. normal이 있어도 italic은 별도 face다. 코드 서체 (저장소의
+ * 파일 하나) 는 굵기 · 기울임과 무관하게 그 face 하나다.
+ */
 export async function loadSpectrumFontsToSkia(
   requests: readonly {
     family: string;
@@ -158,9 +176,10 @@ export async function loadSpectrumFontsToSkia(
 ): Promise<number> {
   const faces = new Map(
     requests.flatMap((request) =>
-      spectrumFontFacesFor(request.family, request.weight, request.style).map(
-        (face) => [face.url, face] as const,
-      ),
+      [
+        ...spectrumFontFacesFor(request.family, request.weight, request.style),
+        ...(usesCodeFont(request.family) ? [builtinCodeFont()] : []),
+      ].map((face) => [face.url, face] as const),
     ),
   );
   const loaded = await Promise.all(

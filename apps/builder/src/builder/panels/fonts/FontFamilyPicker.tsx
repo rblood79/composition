@@ -28,6 +28,7 @@ import {
   DEFAULT_FONT_OPTIONS,
   extractFirstFontFamily,
 } from "../../fonts/customFonts";
+import { catalogCssFontFamily } from "../../../../../../packages/shared/src/catalog/runtime/fontDefaults";
 import { useFontRegistry } from "./useFontRegistry";
 import type { FontManagerDialogProps } from "./FontManagerDialog";
 import "./FontFamilyPicker.css";
@@ -62,7 +63,10 @@ interface FontFamilyPickerProps {
   inheritedFamily?: string;
 }
 
-/** 글꼴 한 줄 — 이름을 그 글꼴로 그린다 */
+/**
+ * 글꼴 한 줄 — 이름을 그 글꼴로 그린다. 문서가 그 값으로 그리는 목록이다 (`catalogCssFontFamily`):
+ * 「Monospace」 는 OS 의 고정폭 서체가 아니라 코드 서체로, 없는 글자는 기본 서체로.
+ */
 function fontItem(option: { value: string; label: string }) {
   return (
     <ListBoxItem
@@ -71,7 +75,9 @@ function fontItem(option: { value: string; label: string }) {
       className="react-aria-ListBoxItem font-picker-item"
       textValue={option.label}
     >
-      <span style={{ fontFamily: option.value }}>{option.label}</span>
+      <span style={{ fontFamily: catalogCssFontFamily(option.value) }}>
+        {option.label}
+      </span>
     </ListBoxItem>
   );
 }

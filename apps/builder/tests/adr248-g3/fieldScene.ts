@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Surface } from "canvaskit-wasm";
 import bundleCss from "@composition/shared/components/styles/index.css?inline";
-import { spectrumFontFacesFor } from "@composition/rendering";
+import { CODE_FONT_FACE } from "@composition/rendering";
 import { createThemesCollection, getActiveTheme } from "@composition/shared";
 import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
 import { injectPreviewBaseStyles } from "@/preview/baseStyles";
@@ -42,43 +42,32 @@ export const set = <T>(value: T) => ({ kind: "set" as const, value });
 export let library: CatalogLibrary;
 
 /**
- * The S2 code font (`monospace` · Code · Kbd) on both surfaces, as the product loads it
- * (`injectBuiltinFontStyle` · `loadSpectrumFontsToSkia`) — or on neither: it comes from the network, and a
- * face on one side alone is a difference of the test's own. Without it both draw the default family.
+ * The code font (`monospace` · Code · Kbd · OTP cells) on both surfaces, as the product loads it
+ * (`injectBuiltinFontStyle` · `loadSpectrumFontsToSkia`) — a file of this repository: the DOM takes the
+ * woff2, the Canvas the same font uncompressed.
  */
 async function loadCodeFont(): Promise<void> {
-  const bytes = async (url: string) => {
-    const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
-    if (!response.ok) throw new Error(`${response.status} ${url}`);
+  const bytes = async (path: string) => {
+    const response = await fetch(`/${path}`);
+    if (!response.ok) throw new Error(`${response.status} ${path}`);
     return response.arrayBuffer();
   };
-  try {
-    const faces = await Promise.all(
-      [400, 700]
-        .flatMap((weight) => spectrumFontFacesFor("monospace", weight))
-        .map(async (face) => ({
-          face,
-          canvas: await bytes(face.url),
-          dom: await new FontFace(face.family, await bytes(face.browserUrl), {
-            weight: face.weight,
-            style: face.style,
-          }).load(),
-        })),
-    );
-    for (const { face, canvas, dom } of faces) {
-      document.fonts.add(dom);
-      skiaFontManager.loadFontFromBuffer(
-        face.family,
-        canvas,
-        face.keyWeight,
-        face.style,
-        { persist: false },
-      );
-    }
-    skiaFontManager.warmFontMgr();
-  } catch (error) {
-    console.warn("field scene: no code font, both surfaces go without", error);
-  }
+  const { family, style, weight, keyWeight, browserFile, canvasFile } =
+    CODE_FONT_FACE;
+  document.fonts.add(
+    await new FontFace(family, await bytes(browserFile), {
+      weight,
+      style,
+    }).load(),
+  );
+  skiaFontManager.loadFontFromBuffer(
+    family,
+    await bytes(canvasFile),
+    keyWeight,
+    style,
+    { persist: false },
+  );
+  skiaFontManager.warmFontMgr();
 }
 
 /** The fonts, sheets, theme, engine and library the field tests lay out and paint with (`beforeAll`). */

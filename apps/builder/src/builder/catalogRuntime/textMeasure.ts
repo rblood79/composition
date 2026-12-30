@@ -1,7 +1,7 @@
 import {
   cssFontVariations,
   fontFamily,
-  withSpectrumCodeFamily,
+  withCodeFontFamily,
 } from "@composition/rendering";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import { inlineTextContent } from "../../../../../packages/shared/src/catalog/runtime/inlineText";
@@ -62,7 +62,7 @@ type Font = Parameters<CatalogTextMeasure>[1];
 // Canvas2D accepts CSS generic families; Skia's registered-family list must not replace them.
 const cssTextFamily = (font: Font) =>
   cssFontFamilyList(
-    withSpectrumCodeFamily(font.fontFamily ?? fontFamily.sans).split(","),
+    withCodeFontFamily(font.fontFamily ?? fontFamily.sans).split(","),
   );
 type Cluster = ReturnType<
   NonNullable<CatalogTextMeasure["inline"]>

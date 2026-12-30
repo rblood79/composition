@@ -67,12 +67,19 @@ export {
   cssFontVariations,
   SPECTRUM_SERIF_FAMILY,
   SPECTRUM_SERIF_STACK,
-  SPECTRUM_CODE_FAMILY,
-  SPECTRUM_CODE_STACK,
   SPECTRUM_FONT_FACES,
   spectrumFontFacesFor,
-  withSpectrumCodeFamily,
 } from "./spectrumFonts";
+export {
+  CODE_FONT_FACE,
+  CODE_FONT_FAMILY,
+  CODE_FONT_STACK,
+  codeFontFaceCss,
+  codeFontParts,
+  CODE_FONT_WEIGHT,
+  usesCodeFont,
+  withCodeFontFamily,
+} from "./codeFont";
 export type { SpectrumFontFace } from "./spectrumFonts";
 export { spectrumLocaleFont } from "./spectrumLocaleFonts";
 export {

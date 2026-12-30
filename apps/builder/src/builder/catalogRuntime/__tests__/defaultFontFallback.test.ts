@@ -3,6 +3,7 @@ import {
   type Shape,
   spectrumFontFacesFor,
   spectrumLocaleFont,
+  usesCodeFont,
 } from "@composition/rendering";
 import { specShapesToSkia } from "../../workspace/canvas/skia/specShapeConverter";
 import { catalogFontFamilies } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
@@ -43,22 +44,22 @@ describe("default font fallback", () => {
       "Georgia, Pretendard, serif",
     );
     expect(catalogCssFontFamily("'SF Mono', Menlo, monospace")).toBe(
-      "'SF Mono', Menlo, source-code-pro, Pretendard, monospace",
+      "'SF Mono', Menlo, \"Monoplex KR\", Pretendard, monospace",
     );
   });
 
-  it("`monospace` is the S2 code font for every reader: CSS, Canvas families, faces to load", () => {
+  it("`monospace` is the code font for every reader: CSS, Canvas families, the face to load", () => {
     for (const generic of ["monospace", "ui-monospace"]) {
       expect(catalogCssFontFamily(generic)).toBe(
-        `source-code-pro, Pretendard, ${generic}`,
+        `"Monoplex KR", Pretendard, ${generic}`,
       );
       expect(catalogFontFamilies(generic)).toEqual([
-        "source-code-pro",
+        "Monoplex KR",
         "Pretendard",
       ]);
-      expect(spectrumFontFacesFor(generic, 700)).toMatchObject([
-        { family: "source-code-pro", keyWeight: "700" },
-      ]);
+      // (its one face is a file of this repository — not a face of Adobe's server)
+      expect(usesCodeFont(generic)).toBe(true);
+      expect(spectrumFontFacesFor(generic, 700)).toEqual([]);
       expect(
         specShapesToSkia(
           [
@@ -75,7 +76,7 @@ describe("default font fallback", () => {
           100,
           20,
         ).children![0]!.text!.fontFamilies.slice(0, 2),
-      ).toEqual(["source-code-pro", "Pretendard"]);
+      ).toEqual(["Monoplex KR", "Pretendard"]);
     }
     // (The default first: it draws every glyph, in both.)
     expect(catalogCssFontFamily("Pretendard, monospace")).toBe(

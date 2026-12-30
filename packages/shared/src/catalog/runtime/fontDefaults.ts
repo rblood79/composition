@@ -3,7 +3,7 @@ import {
   DEFAULT_SANS_FAMILY,
   DEFAULT_SANS_STACK,
   spectrumLocaleFont,
-  withSpectrumCodeFamily,
+  withCodeFontFamily,
 } from "@composition/rendering";
 
 export const DEFAULT_FONT_FAMILY = DEFAULT_SANS_FAMILY;
@@ -27,10 +27,10 @@ const fontFamilyName = (family: string) =>
 /**
  * A chosen CSS font-family list with the default family ahead of its generics. A glyph the chosen
  * font lacks then takes the same face in the DOM as in the Canvas (`catalogFontFamilies`), rather
- * than an OS font the Canvas cannot read. (`monospace` is the S2 code font — `withSpectrumCodeFamily`.)
+ * than an OS font the Canvas cannot read. (`monospace` is the code font — `withCodeFontFamily`.)
  */
 export function catalogCssFontFamily(written: string): string {
-  const family = withSpectrumCodeFamily(written);
+  const family = withCodeFontFamily(written);
   const parts = family.split(",").map((part) => part.trim());
   if (parts.some((part) => fontFamilyName(part) === DEFAULT_FONT_FAMILY))
     return family;
@@ -50,7 +50,10 @@ export function catalogLocaleFontFamily(
     ? (spectrumLocaleFont(locale)?.stack ?? family)
     : family;
 }
-export { SPECTRUM_SANS_FONT_CSS } from "@composition/rendering";
+export {
+  codeFontFaceCss,
+  SPECTRUM_SANS_FONT_CSS,
+} from "@composition/rendering";
 
 /**
  * CanvasKit fontFamilies 말미 공통 fallback 체인.

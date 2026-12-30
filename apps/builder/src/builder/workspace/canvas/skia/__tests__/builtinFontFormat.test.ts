@@ -86,7 +86,7 @@ function metrics(family: string, extension: string) {
 }
 
 describe("CanvasKit builtin font container parity", () => {
-  it.each(["PretendardVariable", "InterVariable"])(
+  it.each(["PretendardVariable", "InterVariable", "MonoplexKR-Regular"])(
     "%s TTF는 WOFF2의 굵기 선택과 문단 줄바꿈을 보존한다",
     (family) =>
       expect(metrics(family, "ttf")).toEqual(metrics(family, "woff2")),

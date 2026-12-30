@@ -1,4 +1,7 @@
-import { SPECTRUM_SANS_FONT_CSS } from "@composition/rendering";
+import {
+  codeFontFaceCss,
+  SPECTRUM_SANS_FONT_CSS,
+} from "@composition/rendering";
 
 const BUILTIN_FONT_STYLE_ID = "composition-builtin-fonts";
 
@@ -14,6 +17,7 @@ function buildBuiltinFontCss(): string {
 
   return `
     ${SPECTRUM_SANS_FONT_CSS}
+    ${codeFontFaceCss(resolveFontUrl(""))}
     @font-face {
       font-family: "Pretendard";
       src: url("${pretendardUrl}") format("woff2");

@@ -4,6 +4,7 @@ import {
   type CatalogGraph,
 } from "../../../../../packages/shared/src/catalog/document/graph";
 import { isRichText } from "../../../../../packages/shared/src/catalog/document/textRuns";
+import { OTP_CELL } from "../../../../../packages/shared/src/catalog/rule/otpInput";
 import { installedBaseFontFamily } from "../../../../../packages/shared/src/catalog/runtime/themeMaps";
 import { catalogTextString } from "../catalogRuntime/boxModel";
 import { DEFAULT_BASE_TYPOGRAPHY } from "./customFonts";
@@ -87,6 +88,14 @@ function readRecordFontUse(
       family,
       weight: Number(run.marks?.fontWeight ?? weight),
       style: String(run.marks?.fontStyle ?? style),
+    });
+  // A rule shape's own font, which no record carries: the digits of an OTP input's cells
+  //   (`catalogOtpInputShapes` — the DOM's cells take the same family from the rule's sheet).
+  if (node.derivedProps?._otpCode)
+    requests.push({
+      family: OTP_CELL.fontFamily,
+      weight: 400,
+      style: "normal",
     });
   const localeTexts: (readonly [number, string])[] = [];
   if (localeFamily && fontFamily?.includes(localeFamily)) {

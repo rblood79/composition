@@ -7,11 +7,8 @@
  */
 
 import type { TypographyTokens } from "../types/token.types";
-import {
-  DEFAULT_SANS_STACK,
-  SPECTRUM_SERIF_STACK,
-  SPECTRUM_CODE_STACK,
-} from "./spectrumFonts";
+import { CODE_FONT_STACK } from "./codeFont";
+import { DEFAULT_SANS_STACK, SPECTRUM_SERIF_STACK } from "./spectrumFonts";
 
 /**
  * ADR-295 — 글자 크기 · 행간은 S2 1.8.1 style macro 의 식이다 (`@react-spectrum/s2/style/spectrum-theme.ts`):
@@ -90,7 +87,7 @@ export const typography: TypographyTokens = s2TypographyTokens();
 export const fontFamily = {
   sans: DEFAULT_SANS_STACK,
   serif: SPECTRUM_SERIF_STACK,
-  mono: SPECTRUM_CODE_STACK,
+  mono: CODE_FONT_STACK,
 };
 
 /**

@@ -107,7 +107,7 @@ describe("rule text follows the document font", () => {
 
   it("a variant's own family stays over the document font", async () => {
     const { textOf } = await place("Kbd");
-    expect(textOf("Kbd")!.fontFamily).toMatch(/^source-code-pro\b/);
+    expect(textOf("Kbd")!.fontFamily).toMatch(/^"Monoplex KR"/);
   });
 
   for (const type of ["Code", "Kbd"] as const)
@@ -116,11 +116,11 @@ describe("rule text follows the document font", () => {
       const record = [...root.canvasInputs.values()].find(
         (node) => root.typeOf(node) === type,
       )!;
-      expect(String(record.visual.fontFamily)).toMatch(/^source-code-pro\b/);
+      expect(String(record.visual.fontFamily)).toMatch(/^"Monoplex KR"/);
       const measured = fonts.filter(({ text }) => text === "K");
       if (type === "Kbd") expect(measured.length).toBeGreaterThan(0);
       for (const { font } of measured)
-        expect(font.fontFamily).toMatch(/^source-code-pro\b/);
+        expect(font.fontFamily).toMatch(/^"Monoplex KR"/);
       // the Canvas scene binds the node (the rule painter reads the family it carries)
       const scene = new CatalogCanvasScene(root);
       expect(scene.stream.boundsMap.has(record.id)).toBe(true);
