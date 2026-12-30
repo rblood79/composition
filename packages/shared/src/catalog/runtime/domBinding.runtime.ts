@@ -5072,16 +5072,23 @@ export function catalogWindowRowPending(
       id: rowKey,
       "data-row-pending": "",
     },
-    nested,
+    // (Its rows stand where a record row's do — after its cells, here none.)
+    ...(nested ? [null, nested] : []),
   );
 }
 
+/** No record: a windowed row outside its Table's record window (`CatalogDomNodeProps.id`). */
+const CATALOG_ROW_PENDING_ID = "catalog:row-pending";
 /**
  * A windowed Table's row: its record's node, or — no record (`id` undefined) — the empty Row itself.
  * An empty row is every row of the data but the window's: a `CatalogDomNode` for each kept a dozen
  * store subscriptions a row, and a search that changed the result took thousands of them down and
  * up (10,000 rows, 2026-12-30). A row coming into the window is another element in RAC's collection
  * for that: only the row itself is built again (`patches/react-aria` — an unchanged index).
+ *
+ * A row holding rows (`open` — a group's, a tree's) is a `CatalogDomNode` outside the window too:
+ * another element there built every row in it again as the window crossed that one row — the focused
+ * cell among them came back under a new key, and RAC scrolled the Table back to it (2026-12-31).
  */
 function windowRowElement(
   root: CatalogCompositionRoot,
@@ -5090,13 +5097,14 @@ function windowRowElement(
   id: string | undefined,
   shape: CatalogRowShape,
   nested?: readonly ReactElement[],
+  open = false,
 ): ReactElement {
-  return id === undefined
+  return id === undefined && !open
     ? catalogWindowRowPending(rowKey, shape, nested)
     : createElement(CatalogDomNode, {
         key: rowKey,
         root,
-        id,
+        id: id ?? CATALOG_ROW_PENDING_ID,
         context,
         windowRow: rowKey,
         rowShape: shape,
@@ -5375,7 +5383,8 @@ const CatalogWindowRowNest = memo(
     for (const index of siblings) {
       const key = keys[index]!;
       const nested: ReactElement[] = [];
-      if (ends[index]! > index + 1)
+      const open = ends[index]! > index + 1;
+      if (open)
         nested.push(
           createElement(CatalogWindowRowNest, {
             ...props,
@@ -5400,6 +5409,7 @@ const CatalogWindowRowNest = memo(
           index >= start && index < end ? ids[index - start] : undefined,
           shape,
           nested,
+          open,
         ),
       );
     }

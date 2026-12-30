@@ -191,6 +191,36 @@ describe("a virtual Table's group rows on its row window (ADR-315 Phase 5)", () 
     expect(t.errors).not.toHaveBeenCalled();
   });
 
+  it("a group's row the window leaves or comes back to keeps the group's rows: RAC holds their cells under the same keys", async () => {
+    const t = await openGroupedTable();
+    await t.set({ grouping: ["type"], expandedKeys: [T("T0"), T("T1")] });
+    const row = (key: string) =>
+      t.h.view.container.querySelector<HTMLElement>(
+        `[role="row"][data-key='${key}']`,
+      )!;
+    const cells = (key: string) =>
+      [...row(key).querySelectorAll("[aria-colindex]")]
+        .filter((cell) => cell.closest('[role="row"]') === row(key))
+        .map((cell) => cell.getAttribute("data-key"));
+    const owner = t.body().rowWindow!.owner;
+    const pending = (key: string) => row(key).hasAttribute("data-row-pending");
+    // (p201 is the 41st row of T0 — in the window before and after.)
+    const held = cells("p201");
+    expect(held.length).toBeGreaterThan(1);
+    expect(held.every(Boolean)).toBe(true);
+    act(() => t.showRows(owner, 36, 56, 105));
+    await settle();
+    expect(t.body().rowWindow!.start).toBe(17);
+    expect(pending(T("T0"))).toBe(true);
+    expect(cells("p201")).toEqual(held);
+    act(() => t.showRows(owner, 0, 45, 105));
+    await settle();
+    expect(pending(T("T0"))).toBe(false);
+    expect(cells(T("T0")).length).toBeGreaterThan(0);
+    expect(cells("p201")).toEqual(held);
+    expect(t.errors).not.toHaveBeenCalled();
+  });
+
   it("the DOM nests the window's rows in their groups, an empty Row for each row outside it", async () => {
     const t = await openGroupedTable();
     await t.set({ grouping: ["type"], expandedKeys: [T("T0"), T("T1")] });
