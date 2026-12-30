@@ -16,7 +16,7 @@ import type {
 import { getAiToolReadModel } from "../tools/aiToolReadModel";
 import { resolveCollectionUsage } from "./collectionReadModel";
 import { redactUrl } from "../security/redactEndpointAuth";
-import { joinEndpointUrl } from "../tools/listApiEndpoints";
+import { endpointUrl } from "../../../utils/data/apiServer";
 
 export interface DataToolReadModel {
   collections: DataTable[];
@@ -149,7 +149,9 @@ export function readOpenDataEditor(): OpenDataEditor | null {
     const tableId = mode.tableId;
     const table = collections.get(tableId);
     if (!table) return null;
-    const usage = resolveCollectionUsage(getAiToolReadModel().elements, [table]);
+    const usage = resolveCollectionUsage(getAiToolReadModel().elements, [
+      table,
+    ]);
     const fields = table.schema.slice(0, OPEN_EDITOR_FIELDS_MAX).map((f) => ({
       id: f.id ?? null,
       key: f.key,
@@ -173,7 +175,7 @@ export function readOpenDataEditor(): OpenDataEditor | null {
       id: endpoint.id,
       name: endpoint.name,
       method: endpoint.method,
-      url: redactUrl(joinEndpointUrl(endpoint.baseUrl, endpoint.path)),
+      url: redactUrl(endpointUrl(endpoint)),
       headerKeys: endpoint.headers.map((h) => h.key),
     };
   }

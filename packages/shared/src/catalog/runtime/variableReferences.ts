@@ -274,7 +274,8 @@ function patchSites(
   });
 }
 
-const ENDPOINT_TEXT_FIELDS = ["baseUrl", "path", "bodyTemplate"] as const;
+// (ADR-356 — a server's address holds no template.)
+const ENDPOINT_TEXT_FIELDS = ["path", "bodyTemplate"] as const;
 
 function endpointSites(
   endpoint: EndpointEntry,

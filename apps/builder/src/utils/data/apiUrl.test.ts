@@ -1,25 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { splitApiUrl, suggestApiName } from "./apiUrl";
+import { testApiServer } from "../../builder/stores/utils/__tests__/support/testApiServer";
+import { apiServerAt, pickApiServer, requestEndpoint } from "./apiServer";
+import { suggestApiName } from "./apiUrl";
 
-describe("splitApiUrl / suggestApiName (리서치 U2)", () => {
-  it("절대 URL 은 origin 과 path(+query) 로 가른다", () => {
-    expect(
-      splitApiUrl("https://jsonplaceholder.typicode.com/users?limit=5"),
-    ).toEqual({
-      baseUrl: "https://jsonplaceholder.typicode.com",
-      path: "/users?limit=5",
-      fallback: false,
-    });
-  });
-
-  it("URL 이 아니면 전체를 path 로 두고 fallback 을 표시한다", () => {
-    expect(splitApiUrl("users")).toEqual({
-      baseUrl: "https://api.example.com",
-      path: "/users",
-      fallback: true,
-    });
-  });
-
+describe("suggestApiName (리서치 U2)", () => {
   it("이름은 host 2단계 라벨 · 마지막 세그먼트", () => {
     expect(suggestApiName("https://jsonplaceholder.typicode.com/users")).toBe(
       "typicode · users",
@@ -30,4 +14,75 @@ describe("splitApiUrl / suggestApiName (리서치 U2)", () => {
     expect(suggestApiName("https://localhost:3000")).toBe("localhost");
     expect(suggestApiName("not a url")).toBe("not a url");
   });
+});
+
+describe("pickApiServer (ADR-356)", () => {
+  const root = testApiServer("https://erp.test", { key: "erp" });
+  const v1 = testApiServer("https://erp.test/v1", { key: "erp-v1" });
+  const page = testApiServer("/api", { key: "page" });
+  const all = [root, v1, page];
+
+  it.each([
+    ["https://erp.test/v1/orders?limit=5", "erp-v1", "/orders?limit=5"],
+    ["https://erp.test/v1", "erp-v1", "/"],
+    ["https://erp.test/v10/orders", "erp", "/v10/orders"],
+    ["HTTPS://ERP.test/x/{{ id }}", "erp", "/x/{{ id }}"],
+    ["https://erp.test", "erp", "/"],
+    ["/api/orders", "page", "/orders"],
+  ])("%s is under a server of the project", (input, key, path) =>
+    expect(pickApiServer(input, all)).toEqual({ key, path }),
+  );
+
+  it("an address of no server names the one to add — never a made-up host", () => {
+    expect(pickApiServer("https://api.shop.example:8443/v1/o", all)).toEqual({
+      key: "shop",
+      path: "/v1/o",
+      create: {
+        key: "shop",
+        name: "api.shop.example:8443",
+        baseUrl: "https://api.shop.example:8443",
+        credentials: "same-origin",
+      },
+    });
+    expect(pickApiServer("/orders", all)).toMatchObject({
+      path: "/orders",
+      create: { baseUrl: "/" },
+    });
+    // The user's name · password stay out of the server's address.
+    expect(pickApiServer("https://u:p@new.test/x", [])!.create!.baseUrl).toBe(
+      "https://new.test",
+    );
+  });
+
+  it.each(["users", "", "//evil.test/x", "ftp://erp.test/x", "https://"])(
+    "%j is not an address",
+    (input) => expect(pickApiServer(input, all)).toBeUndefined(),
+  );
+
+  it("a taken key gets a number", () =>
+    expect(pickApiServer("https://api.erp.net/x", all)!.key).toBe("erp-2"));
+
+  it("apiServerAt: the same address is the same server; an unusable one is the page's origin", () => {
+    expect(apiServerAt("https://erp.test/v1/", all)).toEqual({ key: "erp-v1" });
+    expect(apiServerAt("https://erp.test/v2", all).create?.baseUrl).toBe(
+      "https://erp.test/v2",
+    );
+    expect(apiServerAt("https://{env}.erp.test", []).create?.baseUrl).toBe("/");
+    expect(apiServerAt("", []).create?.baseUrl).toBe("/");
+  });
+
+  it("requestEndpoint resolves the server and keeps nothing else of it", () =>
+    expect(
+      requestEndpoint({
+        id: "e",
+        path: "/x",
+        serverId: v1.id,
+        server: { ...v1, credentials: "include" },
+      } as never),
+    ).toEqual({
+      id: "e",
+      path: "/x",
+      baseUrl: "https://erp.test/v1",
+      credentials: "include",
+    }));
 });

@@ -45,7 +45,9 @@ const server = createServer((req, res) => {
       "content-type": "application/json",
       "access-control-allow-origin": "*",
     });
-    res.end(JSON.stringify({ items, next: page < 2 ? String(page + 1) : null }));
+    res.end(
+      JSON.stringify({ items, next: page < 2 ? String(page + 1) : null }),
+    );
   });
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -55,7 +57,9 @@ const release = () => held.splice(0).forEach((answer) => answer());
 const results = [];
 const record = (id, pass, detail) => {
   results.push({ id, pass, detail });
-  process.stdout.write(`${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 900)}\n`);
+  process.stdout.write(
+    `${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 900)}\n`,
+  );
 };
 
 const state = JSON.parse(
@@ -73,14 +77,21 @@ page.on("pageerror", (e) => errors.push(`builder: ${e.message}`));
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type("ADR-314 G4 SkeletonCollection");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
 
   const setup = await page.evaluate(async (REMOTE) => {
@@ -109,15 +120,28 @@ try {
             useMockData: false,
           },
           {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: REMOTE,
+            credentials: "same-origin",
+          },
+          {
             kind: "endpoint",
             id: "data:endpoint:people",
             name: "listPeople",
             method: "GET",
-            baseUrl: REMOTE,
+            serverId: "data:apiServer:api",
             path: "/people",
             headers: [],
             queryParams: [
-              { key: "page", value: "{{ cursor }}", type: "string", required: false },
+              {
+                key: "page",
+                value: "{{ cursor }}",
+                type: "string",
+                required: false,
+              },
             ],
             bodyType: "none",
             responseMapping: { dataPath: "items", cursorPath: "next" },
@@ -134,7 +158,10 @@ try {
       .filter((r) => ws.root.typeOf(r) === "CardView")
       .at(-1);
     ws.selectRecords([cv.id]);
-    const plan = h.palette.catalogPaletteInsertPlan(ctx(), "SkeletonCollection");
+    const plan = h.palette.catalogPaletteInsertPlan(
+      ctx(),
+      "SkeletonCollection",
+    );
     ws.execute(plan.command);
     ws.execute(
       h.binding.catalogBindingCommand(
@@ -155,13 +182,17 @@ try {
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
   pub.on("pageerror", (e) => errors.push(`publish: ${e.message}`));
   await pub.bringToFront();
-  await pub.waitForURL((url) => String(url) !== "about:blank", { timeout: 30000 });
+  await pub.waitForURL((url) => String(url) !== "about:blank", {
+    timeout: 30000,
+  });
   await pub.waitForSelector(".react-aria-CardView", { timeout: 60000 });
 
   const probe = () =>
@@ -172,7 +203,8 @@ try {
       const template = measure?.nextElementSibling;
       const templateId = template?.getAttribute("data-catalog-id");
       const skeletons = templateId
-        ? grid.querySelectorAll(`[data-catalog-id="${CSS.escape(templateId)}"]`).length
+        ? grid.querySelectorAll(`[data-catalog-id="${CSS.escape(templateId)}"]`)
+            .length
         : 0;
       const cs = getComputedStyle(grid);
       const tracks = cs.gridTemplateColumns
@@ -187,13 +219,17 @@ try {
         tracks,
         display: cs.display,
         template: template
-          ? (({ width, height }) => ({ width: Math.round(width), height: Math.round(height) }))(
-              template.getBoundingClientRect(),
-            )
+          ? (({ width, height }) => ({
+              width: Math.round(width),
+              height: Math.round(height),
+            }))(template.getBoundingClientRect())
           : null,
         order:
           lastRow && firstSkeleton
-            ? !!(lastRow.compareDocumentPosition(firstSkeleton) & Node.DOCUMENT_POSITION_FOLLOWING)
+            ? !!(
+                lastRow.compareDocumentPosition(firstSkeleton) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+              )
             : null,
         progress: grid.querySelectorAll('[role="progressbar"]').length,
         looks: grid.querySelectorAll("[data-skeleton-look]").length,
@@ -210,7 +246,12 @@ try {
     const firstRow = cols - (n % cols);
     return firstRow + cols;
   };
-  record("① loading — skeleton items only, count = row end + one row", loading.rows === 0 && loading.skeletons === expectGrid(Math.max(1, loading.tracks), existing), { ...loading, expected: expectGrid(Math.max(1, loading.tracks), existing) });
+  record(
+    "① loading — skeleton items only, count = row end + one row",
+    loading.rows === 0 &&
+      loading.skeletons === expectGrid(Math.max(1, loading.tracks), existing),
+    { ...loading, expected: expectGrid(Math.max(1, loading.tracks), existing) },
+  );
   await pub.screenshot({ path: `${OUT}/1-loading.png` });
 
   // ② the first page answered.
@@ -222,7 +263,8 @@ try {
   const prefetched = requests.some((r) => r.includes("page=2"));
   record(
     "② first page — the cards (skeleton items only if the next page is already loading)",
-    loaded.rows === PAGE_SIZE && (loaded.skeletons === 0 || (prefetched && loaded.order === true)),
+    loaded.rows === PAGE_SIZE &&
+      (loaded.skeletons === 0 || (prefetched && loaded.order === true)),
     { ...loaded, prefetched, requests: [...requests] },
   );
   await pub.screenshot({ path: `${OUT}/2-loaded.png` });
@@ -233,8 +275,15 @@ try {
   const more = await probe();
   record(
     "③ loadingMore — cards kept, skeleton items after them, no spinner",
-    more.rows === PAGE_SIZE && more.skeletons === expectGrid(Math.max(1, more.tracks), PAGE_SIZE) && more.order === true && more.progress === 0,
-    { ...more, expected: expectGrid(Math.max(1, more.tracks), PAGE_SIZE), requests: [...requests] },
+    more.rows === PAGE_SIZE &&
+      more.skeletons === expectGrid(Math.max(1, more.tracks), PAGE_SIZE) &&
+      more.order === true &&
+      more.progress === 0,
+    {
+      ...more,
+      expected: expectGrid(Math.max(1, more.tracks), PAGE_SIZE),
+      requests: [...requests],
+    },
   );
   await pub.screenshot({ path: `${OUT}/3-loading-more.png` });
 
@@ -242,10 +291,19 @@ try {
   release();
   await pub.waitForTimeout(800);
   const done = await probe();
-  record("④ done — no skeleton, all cards", done.skeletons === 0 && done.rows === PAGE_SIZE * 2, done);
+  record(
+    "④ done — no skeleton, all cards",
+    done.skeletons === 0 && done.rows === PAGE_SIZE * 2,
+    done,
+  );
 } finally {
-  writeFileSync(`${OUT}/result.json`, JSON.stringify({ results, errors, requests }, null, 2));
-  process.stdout.write(`errors ${errors.length}: ${errors.slice(0, 5).join(" | ")}\n`);
+  writeFileSync(
+    `${OUT}/result.json`,
+    JSON.stringify({ results, errors, requests }, null, 2),
+  );
+  process.stdout.write(
+    `errors ${errors.length}: ${errors.slice(0, 5).join(" | ")}\n`,
+  );
   release();
   await browser.close();
   server.close();

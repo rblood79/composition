@@ -1423,6 +1423,7 @@ const catalog: TranslationKeys = {
     entryDataCollectionDelete: "Delete collection — {name}",
     entryDataCollectionUpdate: "Change collection — {name}",
     entryDataSource: "Change data source",
+    entryDataServer: "API server — {name}",
     entryDataEndpoint: "API definition — {name}",
     entryDataBinding: "Data binding — {name}",
     entryDefault: "Change",
@@ -2523,7 +2524,7 @@ const catalog: TranslationKeys = {
     runIdRef:
       "Run id (lastRun.runId from list_api_endpoints). Omit for that endpoint's last run.",
     proposeDataChange:
-      "Proposes a data change — collection create/fields/rows/source, API endpoint definition (define_endpoint; auth values as {{secret.KEY}} placeholders), element↔collection binding (bind_element). Nothing is applied until the user approves the diff; the change can be reverted with undo. Delete-type ops cannot be proposed. Check ids first with list_collections / get_collection / list_api_endpoints.",
+      "Proposes a data change — collection create/fields/rows/source, API server (define_api_server; key and address), API endpoint definition (define_endpoint; `server` is a server's key, auth values as {{secret.KEY}} placeholders), element↔collection binding (bind_element). Nothing is applied until the user approves the diff; the change can be reverted with undo. Delete-type ops cannot be proposed. Check ids first with list_collections / get_collection / list_api_endpoints.",
     createTableFromDescription:
       "Proposes a new data table from the user's description. You provide only the schema and the sample-row **generation rules** (fields[].generate — enum values, number/date ranges, a reference to another collection, …). For realistic values such as phone, city, address, company, product, finance or image use the generate rule { kind: 'generate', type: '<kind of value>' } — the value kind (phone, city, address, …) goes in type, never in kind (e.g. { kind: 'generate', type: 'phone' }). Code generates and validates the sample rows from those rules, so do not write rows yourself. Include only the fields the user asked for (one default id field is fine). Use the sentence rule for text fields such as titles and the name rule only for people's names; omit sampleCount unless the user gave a number (default 5). If the description is ambiguous (field count, status values, reference target), first ask 1–2 multiple-choice questions. The result goes through the approval dialog (schema table + sample-row preview), is applied on approval and can be reverted with undo. If rejected, adjust the rules from the user's feedback and call again. If a table with the same name exists nothing is created — edit that table with propose_data_change.",
     understandPaste:
@@ -3578,6 +3579,18 @@ const catalog: TranslationKeys = {
     fieldAdded: 'Added field "{key}".',
     apiSend: "Send",
     apiSending: "Sending…",
+    apiServer: "API server",
+    apiServers: "API servers",
+    apiServerAdd: "Add API server",
+    apiServerName: "Name",
+    apiServerKey: "Environment name",
+    apiServerAddress: "Address",
+    apiServerCookies: "Send cookies to other origins",
+    apiServerAskAdd: "Add",
+    apiPath: "Path",
+    apiPathPlaceholder: "/users — or paste an address or cURL",
+    apiUrlNotAddress: "An address starts with http://, https:// or /.",
+    apiMoveToSecrets: "Move to secrets",
     apiUrlPlaceholder: "https://api.example.com/users",
     apiTabParams: "Params",
     apiTabAuth: "Auth",
@@ -6497,6 +6510,39 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.projectMissing": "The project ID is missing.",
   "dataError.endpointDuplicate": (args) =>
     `The endpoint name ${String(args?.name ?? "")} is already in use.`,
+  "datatable.apiServerUses": (args) =>
+    Number(args?.count) === 1 ? "1 API" : `${String(args?.count ?? 0)} APIs`,
+  "datatable.apiServerDelete": (args) =>
+    `Delete API server ${String(args?.name ?? "")}`,
+  "datatable.apiServerAsk": (args) =>
+    `${String(args?.address ?? "")} is not an API server of this project yet. Add it?`,
+  "datatable.apiServerWillAdd": (args) =>
+    `Also adds the API server "${String(args?.key ?? "")}" (${String(args?.address ?? "")}).`,
+  "datatable.apiServerWillUse": (args) =>
+    `Uses the API server "${String(args?.key ?? "")}".`,
+  "datatable.apiSecretsMoved": (args) =>
+    `Moved ${String(args?.count ?? 0)} credential(s) to secrets.`,
+  "datatable.apiWrittenCredentials": (args) =>
+    `Credentials are written as text: ${String(args?.names ?? "")}. Anyone can read them once published.`,
+  "dataDiff.defineServerNew": (args) =>
+    `Add API server ${String(args?.key ?? "")} (${String(args?.address ?? "")})`,
+  "dataDiff.defineServerUpdate": (args) =>
+    `Change API server ${String(args?.key ?? "")} (${String(args?.address ?? "")})`,
+  "dataDiff.deleteServer": (args) =>
+    `Delete API server ${String(args?.key ?? "")}`,
+  "dataDiff.serverCookies": "Sends cookies to other origins",
+  "history.entryDataServer": (args) =>
+    `API server — ${String(args?.name ?? "")}`,
+  "dataError.serverKey": (args) =>
+    `An environment name takes lowercase letters, digits and hyphens only: ${String(args?.key ?? "")}`,
+  "dataError.serverKeyTaken": (args) =>
+    `That environment name is already used: ${String(args?.key ?? "")}`,
+  "dataError.serverAddress":
+    "An API server's address is an http(s) address or a path starting with /. It cannot hold a user name, password, ?, # or {{ }}.",
+  "dataError.serverMissing": (args) =>
+    `No such API server: ${String(args?.key ?? "")}`,
+  "dataError.serverInUse": (args) =>
+    `The API "${String(args?.name ?? "")}" uses this server, so it cannot be deleted: ${String(args?.key ?? "")}`,
   "dataError.endpointName": "Enter an endpoint name.",
   "dataError.endpointMissing": (args) =>
     `API endpoint not found: ${String(args?.id ?? "")}`,

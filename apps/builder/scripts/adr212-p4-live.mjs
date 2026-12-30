@@ -129,10 +129,14 @@ try {
 
   // 1) 생성 = define_endpoint → api_endpoints 에 1건, URL 반영
   let endpoints = await dataEntries(page, "endpoint");
+  const servers = await dataEntries(page, "apiServer");
   record(
-    "생성 = define_endpoint (문서의 endpoint 1건, baseUrl 반영)",
-    endpoints.length === 1 && endpoints[0].baseUrl.includes(`${port}`),
-    JSON.stringify({ n: endpoints.length, baseUrl: endpoints[0]?.baseUrl }),
+    "생성 = define_endpoint (문서의 endpoint 1건, API 서버 1건의 주소)",
+    endpoints.length === 1 &&
+      servers.length === 1 &&
+      endpoints[0].serverId === servers[0].id &&
+      servers[0].baseUrl.includes(`${port}`),
+    JSON.stringify({ n: endpoints.length, baseUrl: servers[0]?.baseUrl }),
   );
 
   // 2) 응답 status/time/size (role=status) 200

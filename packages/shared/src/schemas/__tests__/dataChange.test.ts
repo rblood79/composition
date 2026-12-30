@@ -19,7 +19,7 @@ import {
 const field = { id: "f1", key: "name", type: "string" as const };
 
 describe("DataOpSchema", () => {
-  it("16 op 전부 파싱된다", () => {
+  it("18 op 전부 파싱된다", () => {
     const ops = [
       { op: "create_collection", name: "Users", schema: [field] },
       { op: "delete_collection", collectionId: "c1" },
@@ -54,12 +54,14 @@ describe("DataOpSchema", () => {
         policy: { mode: "interval", intervalSec: 30 },
       },
       { op: "delete_endpoint", endpointId: "ep1" },
+      { op: "define_api_server", server: { key: "erp", baseUrl: "/api" } },
+      { op: "delete_api_server", serverId: "s1" },
       {
         op: "define_endpoint",
         endpoint: {
           name: "users",
           method: "GET",
-          baseUrl: "https://x",
+          server: "x",
           path: "/u",
         },
       },
@@ -152,6 +154,8 @@ describe("dataChangeJsonSchema — 같은 소스에서 생성", () => {
     expect(kinds).not.toContain("define_variable"); // ADR-214 — 변수 AI 쓰기는 범위 밖
     expect(kinds).not.toContain("delete_collection"); // ADR-213 — delete 계열 전부
     expect(kinds).not.toContain("delete_endpoint");
+    expect(kinds).not.toContain("delete_api_server");
+    expect(kinds).toContain("define_api_server");
     expect(kinds).toContain("set_cell");
     expect(kinds).toContain("define_endpoint");
   });

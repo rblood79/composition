@@ -13,7 +13,9 @@ import { PropertyFieldset } from "../../../components/property/PropertyFieldset"
 import { PropertySelect } from "../../../components/property/PropertySelect";
 import { Section } from "../../../components/panel/Section";
 import type { HttpMethod } from "../../../../types/builder/data.types";
-import { splitApiUrl, suggestApiName } from "../../../../utils/data/apiUrl";
+import { suggestApiName } from "../../../../utils/data/apiUrl";
+import { pickApiServer } from "../../../../utils/data/apiServer";
+import { readPastedRequest, storeTakenSecrets } from "../utils/pastedRequest";
 import { globalToast } from "../../../stores/toast";
 import { useDataTableI18n } from "../useDataTableI18n";
 import { Input } from "react-aria-components/Input";
@@ -37,7 +39,7 @@ export function ApiEndpointCreator({
   projectId,
   onClose,
 }: ApiEndpointCreatorProps) {
-  const { localize, i18n } = useDataTableI18n();
+  const { localize, i18n, t } = useDataTableI18n();
   const applyDataChange = useDataStore((state) => state.applyDataChange);
   const openApiEditor = useDataTableEditorStore((state) => state.openApiEditor);
 
@@ -48,24 +50,37 @@ export function ApiEndpointCreator({
   const [isCreating, setIsCreating] = useState(false);
 
   const effectiveName = nameTouched ? name : suggestApiName(url);
-  const canCreate = url.trim().length > 0 && !isCreating;
+  const servers = useDataStore((state) => state.apiServers);
+  const picked = pickApiServer(url, [...servers.values()]);
+  const canCreate = picked !== undefined && !isCreating;
 
   const handleCreate = useCallback(async () => {
-    if (!canCreate) return;
-    const { baseUrl, path } = splitApiUrl(url);
+    if (!canCreate || !picked) return;
     setIsCreating(true);
     try {
       // HC1 — 생성도 applyDataChange (define_endpoint). 적용기가 id 를 발급해 endpointIds 에 싣는다.
+      const endpointName = effectiveName || picked.path;
+      // (ADR-356 §6.4 — a credential in the address goes to the vault, not the document.)
+      const { request, secrets } = await readPastedRequest(
+        projectId,
+        url,
+        { path: picked.path },
+        endpointName,
+      );
+      await storeTakenSecrets(projectId, url, secrets);
       const result = await applyDataChange(
         {
           ops: [
+            ...(picked.create
+              ? [{ op: "define_api_server" as const, server: picked.create }]
+              : []),
             {
               op: "define_endpoint",
               endpoint: {
-                name: effectiveName || url.trim(),
+                ...request,
+                name: endpointName,
                 method,
-                baseUrl,
-                path,
+                server: picked.key,
               },
             },
           ],
@@ -85,6 +100,7 @@ export function ApiEndpointCreator({
     }
   }, [
     canCreate,
+    picked,
     url,
     applyDataChange,
     effectiveName,
@@ -145,6 +161,19 @@ export function ApiEndpointCreator({
               />
             </PropertyFieldset>
           </div>
+          {picked && (
+            <p className="creator-form-hint" data-api-server={picked.key}>
+              {picked.create
+                ? t("apiServerWillAdd", {
+                    key: picked.key,
+                    address: picked.create.baseUrl,
+                  })
+                : t("apiServerWillUse", { key: picked.key })}
+            </p>
+          )}
+          {!picked && url.trim() !== "" && (
+            <p className="creator-form-hint">{t("apiUrlNotAddress")}</p>
+          )}
           <p className="creator-form-hint">
             {localize(
               "apiCreateHint",

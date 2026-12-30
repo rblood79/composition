@@ -23,7 +23,7 @@ describe("the API editor's request bar in a narrow editor", () => {
     expect(editor).toMatch(/container-name:\s*datatable-api-editor/);
   });
 
-  it("narrow: the method takes a row of its own, the URL the column beside Send", () => {
+  it("narrow: the method and the server take a row each, the URL the column beside Send", () => {
     const start = css.indexOf(
       "@container datatable-api-editor (max-width: 359px)",
     );
@@ -33,7 +33,7 @@ describe("the API editor's request bar in a narrow editor", () => {
       /\.datatable-api-bar \{ display: grid; grid-template-columns: minmax\(0, 1fr\) auto; \}/,
     );
     expect(narrow).toMatch(
-      /\.datatable-api-method \{ grid-column: 1 \/ -1; width: auto; \}/,
+      /\.datatable-api-method, \.datatable-api-server \{ grid-column: 1 \/ -1; width: auto; \}/,
     );
     // (The tab row: icon tabs as wide as they are high, so the selected one's label is whole —
     //  「Response」 was cut at 228.)

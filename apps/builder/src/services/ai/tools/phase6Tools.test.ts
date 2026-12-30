@@ -8,6 +8,7 @@
  *   (적용 0) · cURL 결과는 header **키만** + URL redactor
  * - AI-4: `readOpenDataEditor` → `buildTurnContext` 자동 첨부 (값 없음 · endpoint URL redacted)
  */
+import { onServer } from "../../../builder/stores/utils/__tests__/support/testApiServer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDataStore } from "../../../builder/stores/data";
 import { useDataTableEditorStore } from "../../../builder/panels/datatable/stores/dataTableEditorStore";
@@ -78,10 +79,12 @@ function endpoint(): ApiEndpoint {
     name: "getUsers",
     project_id: "p1",
     method: "GET",
-    baseUrl: "https://api.example.com",
+    ...onServer("https://api.example.com"),
     path: "/users",
     headers: [{ key: "X-API-Key", value: CANARY, enabled: true }],
-    queryParams: [{ key: "token", value: CANARY, type: "string", required: false }],
+    queryParams: [
+      { key: "token", value: CANARY, type: "string", required: false },
+    ],
     bodyType: "none",
     responseMapping: { dataPath: "" },
     executionMode: "client",
@@ -134,7 +137,11 @@ describe("create_table_from_description (AI-1)", () => {
   });
 
   it("행은 코드가 만든다 — create_collection 1 · origin ai · 스키마 키만 · enum 정합 · FK 는 Users 행", async () => {
-    dispatch.mockResolvedValueOnce({ status: "applied", historyId: 9, opsCount: 1 });
+    dispatch.mockResolvedValueOnce({
+      status: "applied",
+      historyId: 9,
+      opsCount: 1,
+    });
     const r = await createTableFromDescriptionTool.execute(
       {
         name: "Blog Posts",
@@ -142,16 +149,34 @@ describe("create_table_from_description (AI-1)", () => {
           { key: "id", type: "string", required: true },
           { key: "title", type: "string", required: true },
           { key: "body", type: "string" },
-          { key: "author", type: "string", generate: { kind: "reference", collection: "Users", field: "name" } },
+          {
+            key: "author",
+            type: "string",
+            generate: { kind: "reference", collection: "Users", field: "name" },
+          },
           { key: "publishedAt", type: "date" },
-          { key: "status", type: "string", generate: { kind: "enum", values: ["draft", "published"] } },
+          {
+            key: "status",
+            type: "string",
+            generate: { kind: "enum", values: ["draft", "published"] },
+          },
         ],
       },
       t,
     );
     expect(dispatch).toHaveBeenCalledTimes(1);
     const [proposal] = dispatch.mock.calls[0] as [
-      { ops: { op: string; name: string; schema: unknown[]; rows: Record<string, unknown>[] }[]; origin: string; host: string; label: string },
+      {
+        ops: {
+          op: string;
+          name: string;
+          schema: unknown[];
+          rows: Record<string, unknown>[];
+        }[];
+        origin: string;
+        host: string;
+        label: string;
+      },
     ];
     expect(proposal).toMatchObject({ origin: "ai", host: "ai-panel" });
     expect(proposal.label).toContain("Blog Posts");
@@ -169,7 +194,13 @@ describe("create_table_from_description (AI-1)", () => {
     }
     expect(r).toMatchObject({
       success: true,
-      data: { status: "applied", name: "Blog Posts", fieldCount: 6, rowCount: 5, historyId: 9 },
+      data: {
+        status: "applied",
+        name: "Blog Posts",
+        fieldCount: 6,
+        rowCount: 5,
+        historyId: 9,
+      },
     });
   });
 
@@ -188,12 +219,18 @@ describe("create_table_from_description (AI-1)", () => {
 
 describe("understand_paste (AI-2)", () => {
   it("표 텍스트 → create_collection (스키마 추론) · 미리보기 3행", async () => {
-    dispatch.mockResolvedValueOnce({ status: "applied", historyId: 3, opsCount: 1 });
+    dispatch.mockResolvedValueOnce({
+      status: "applied",
+      historyId: 3,
+      opsCount: 1,
+    });
     const r = await understandPasteTool.execute(
       { text: "name\tage\nAna\t30\nBo\t41\nCy\t5\nDi\t7", name: "People" },
       t,
     );
-    const [proposal] = dispatch.mock.calls[0] as [{ ops: unknown[]; origin: string }];
+    const [proposal] = dispatch.mock.calls[0] as [
+      { ops: unknown[]; origin: string },
+    ];
     expect(proposal).toMatchObject({ origin: "ai" });
     expect(proposal.ops).toEqual([
       expect.objectContaining({
@@ -207,7 +244,13 @@ describe("understand_paste (AI-2)", () => {
     ]);
     expect(r).toMatchObject({
       success: true,
-      data: { parsed: true, kind: "rows", format: "table", rowCount: 4, target: null },
+      data: {
+        parsed: true,
+        kind: "rows",
+        format: "table",
+        rowCount: 4,
+        target: null,
+      },
     });
     expect((r.data as { preview: unknown[] }).preview).toHaveLength(3);
   });
@@ -219,22 +262,33 @@ describe("understand_paste (AI-2)", () => {
       t,
     );
     expect((dispatch.mock.calls[0][0] as { ops: unknown[] }).ops).toEqual([
-      { op: "insert_rows", collectionId: "users", rows: [{ id: "u3", name: "Cy" }] },
+      {
+        op: "insert_rows",
+        collectionId: "users",
+        rows: [{ id: "u3", name: "Cy" }],
+      },
     ]);
   });
 
   it("cURL → define_endpoint · 결과는 header 키만 + URL redacted (canary 원문 0)", async () => {
-    dispatch.mockResolvedValueOnce({ status: "applied", historyId: 4, opsCount: 1 });
+    dispatch.mockResolvedValueOnce({
+      status: "applied",
+      historyId: 4,
+      opsCount: 1,
+    });
     const r = await understandPasteTool.execute(
       {
         text: `curl 'https://api.example.com/v2/items?api_key=${CANARY}' -H 'Authorization: Bearer ${CANARY}'`,
       },
       t,
     );
-    const [proposal] = dispatch.mock.calls[0] as [{ ops: { op: string; endpoint: { headers: { value: string }[] } }[] }];
-    expect(proposal.ops[0].op).toBe("define_endpoint");
-    // 승인 다이얼로그 (로컬) 로 가는 op 에는 원문이 있어야 실제 요청이 된다
-    expect(proposal.ops[0].endpoint.headers[0].value).toBe(`Bearer ${CANARY}`);
+    const [proposal] = dispatch.mock.calls[0] as [
+      { ops: { op: string; endpoint: { headers: { value: string }[] } }[] },
+    ];
+    // (ADR-356 §6.4 — 문서로 가는 op 에는 참조만, 원문은 승인 뒤 비밀 값 저장소로.)
+    const define = proposal.ops.find((op) => op.op === "define_endpoint")!;
+    expect(define.endpoint.headers[0].value).toMatch(/^Bearer \{\{secret\./);
+    expect(JSON.stringify(proposal)).not.toContain(CANARY);
     // provider 로 가는 tool 결과에는 원문 0
     expect(JSON.stringify(r)).not.toContain(CANARY);
     expect(r).toMatchObject({
@@ -259,10 +313,17 @@ describe("understand_paste (AI-2)", () => {
     );
     expect(r).toMatchObject({
       success: true,
-      data: { parsed: false, reason: "paste-no-rows", guidance: t("aiPrompt.pasteFallbackGuidance") },
+      data: {
+        parsed: false,
+        reason: "paste-no-rows",
+        guidance: t("aiPrompt.pasteFallbackGuidance"),
+      },
     });
     const noName = await understandPasteTool.execute({ text: '[{"a":1}]' }, t);
-    expect(noName).toEqual({ success: false, error: t("aiToolError.pasteNameRequired") });
+    expect(noName).toEqual({
+      success: false,
+      error: t("aiToolError.pasteNameRequired"),
+    });
     expect(dispatch).not.toHaveBeenCalled();
   });
 });
@@ -270,7 +331,9 @@ describe("understand_paste (AI-2)", () => {
 describe("열린 편집기 자동 첨부 (AI-4)", () => {
   it("닫힘 → null · 테이블 → 필드 (id/key/type) · 사용처 · 행 수", () => {
     expect(readOpenDataEditor()).toBeNull();
-    useDataTableEditorStore.setState({ mode: { type: "table-edit", tableId: "users" } } as never);
+    useDataTableEditorStore.setState({
+      mode: { type: "table-edit", tableId: "users" },
+    } as never);
     expect(readOpenDataEditor()).toEqual({
       kind: "table",
       id: "users",
@@ -286,9 +349,17 @@ describe("열린 편집기 자동 첨부 (AI-4)", () => {
   });
 
   it("endpoint → URL 은 redactor · 헤더 키만 · 턴 컨텍스트에 실린다 (canary 0)", () => {
-    useDataTableEditorStore.setState({ mode: { type: "api-edit", endpointId: "ep1" } } as never);
+    useDataTableEditorStore.setState({
+      mode: { type: "api-edit", endpointId: "ep1" },
+    } as never);
     const open = readOpenDataEditor();
-    expect(open).toMatchObject({ kind: "endpoint", id: "ep1", name: "getUsers", method: "GET", headerKeys: ["X-API-Key"] });
+    expect(open).toMatchObject({
+      kind: "endpoint",
+      id: "ep1",
+      name: "getUsers",
+      method: "GET",
+      headerKeys: ["X-API-Key"],
+    });
     expect(JSON.stringify(open)).not.toContain(CANARY);
     const context = buildBuilderContext({
       elements: [],
@@ -302,15 +373,28 @@ describe("열린 편집기 자동 첨부 (AI-4)", () => {
     expect(turn).toContain("getUsers (id ep1)");
     expect(turn).not.toContain(CANARY);
     // 테이블일 때는 필드 · 안내
-    useDataTableEditorStore.setState({ mode: { type: "table-edit", tableId: "users" } } as never);
+    useDataTableEditorStore.setState({
+      mode: { type: "table-edit", tableId: "users" },
+    } as never);
     const turn2 = buildTurnContext(
-      buildBuilderContext({ elements: [], elementsById: new Map(), state: {}, collections: [] }),
+      buildBuilderContext({
+        elements: [],
+        elementsById: new Map(),
+        state: {},
+        collections: [],
+      }),
       t,
     );
     expect(turn2).toContain("id:string (#f_id), name:string (#f_name)");
     expect(turn2).toContain(t("aiPrompt.openEditorTableGuide"));
     // 명시 null 이면 첨부 0
-    const none = buildBuilderContext({ elements: [], elementsById: new Map(), state: {}, collections: [], openDataEditor: null });
+    const none = buildBuilderContext({
+      elements: [],
+      elementsById: new Map(),
+      state: {},
+      collections: [],
+      openDataEditor: null,
+    });
     expect(none.openDataEditor).toBeUndefined();
   });
 });

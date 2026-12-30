@@ -27,6 +27,9 @@ const REASONS: Readonly<Record<string, Messages>> = {
     E_CHECKSUM: "The upload could not resume.",
     E_CANCELLED: "The upload was cancelled.",
     E_NO_ENDPOINT: "No upload address is set.",
+    E_OUTSIDE_SERVER: "The server gave an address outside the API server.",
+    E_REDIRECTED:
+      "The server redirected the upload. Set the API server to its final address.",
     E_ENGINE_UNAVAILABLE: "The uploader could not load.",
     default: "Something went wrong.",
   },
@@ -43,6 +46,9 @@ const REASONS: Readonly<Record<string, Messages>> = {
     E_CHECKSUM: "업로드를 이어 갈 수 없습니다.",
     E_CANCELLED: "업로드를 취소했습니다.",
     E_NO_ENDPOINT: "업로드 주소가 없습니다.",
+    E_OUTSIDE_SERVER: "업로드 서버가 준 주소가 API 서버 밖입니다.",
+    E_REDIRECTED:
+      "서버가 업로드를 다른 주소로 넘겼습니다. API 서버의 주소를 최종 주소로 고치세요.",
     E_ENGINE_UNAVAILABLE: "업로드 기능을 불러오지 못했습니다.",
     default: "문제가 생겼습니다.",
   },

@@ -157,11 +157,19 @@ try {
             schema: [{ id: "imp-id", key: "id", type: "string" }],
           },
           {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: "https://api.test",
+            credentials: "same-origin",
+          },
+          {
             kind: "endpoint",
             id: "data:endpoint:api",
             name: "api",
             method: "GET",
-            baseUrl: "https://api.test",
+            serverId: "data:apiServer:api",
             path: "/one",
             headers: [
               { key: "X-Trace", value: "plain", enabled: true },
@@ -255,12 +263,16 @@ try {
       origin: "ai",
       ops: [
         {
+          op: "define_api_server",
+          server: { key: "api", baseUrl: "https://api.test" },
+        },
+        {
           op: "define_endpoint",
           endpoint: {
             id: window.__F__.endpointId(),
             name: "api",
             method: "GET",
-            baseUrl: "https://api.test",
+            server: "api",
             path: "/one",
             headers: [
               {

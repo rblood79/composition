@@ -1,3 +1,4 @@
+import type { ApiCredentials } from "../../collections/apiServerAddress";
 import type { TintPreset } from "../runtime/tintToSkiaColors";
 import type { AppliedThemePalette } from "../../theme/appliedThemePalette";
 import type {
@@ -328,9 +329,11 @@ export const CATALOG_SCHEMA_VERSION = 1 as const;
  * 120 — Calendar · RangeCalendar 의 오류 글자가 원본의 부품이다 (`component-calendar__error` · `component-rangecalendar__error`
  *      — S2 `errorMessage`). AvatarGroup 의 `{label}` 글자는 원본이 갖고 (`originKeptChildren.ts`) 놓은 인스턴스는 Avatar 만
  *      소유한다 — 라벨까지 복사해 둔 옛 119 문서는 라벨이 둘이 된다. 옛 119 문서는 변환 없이 거절한다.
+ * 121 — ADR-356 Phase 3: API 서버가 문서의 항목이다 (`ProjectEntry.apiServerIds` · `ApiServerEntry` — 이름 · 환경 설정 파일의
+ *      key · 주소 · 쿠키 동반). endpoint 는 주소 (`baseUrl`) 대신 서버 (`serverId`) 를 가리킨다. 옛 120 문서는 변환 없이 거절한다.
  * An earlier contract's document is refused, never re-mapped.
  */
-export const LIBRARY_CONTRACT_VERSION = 120 as const;
+export const LIBRARY_CONTRACT_VERSION = 121 as const;
 
 export type EntryKind =
   | "project"
@@ -347,9 +350,11 @@ export type EntryKind =
   | "view"
   | "collection"
   | "endpoint"
+  | "apiServer"
   | "projectVariable";
 /** ADR-286 — the data entries keep their data reference ids (`data:collection:` …). */
-export type DataEntryKind = "collection" | "endpoint" | "projectVariable";
+export type DataEntryKind =
+  "collection" | "endpoint" | "apiServer" | "projectVariable";
 export type EntryId<K extends EntryKind = EntryKind> = `project:${Exclude<
   K,
   DataEntryKind
@@ -364,6 +369,7 @@ export type NodeId = EntryId<"node">;
 export type DataCollectionId = `data:collection:${string}`;
 export type DataFieldId = `data:field:${string}`;
 export type DataEndpointId = `data:endpoint:${string}`;
+export type DataApiServerId = `data:apiServer:${string}`;
 export type ProjectVariableId = `data:variable:${string}`;
 
 export type Scalar = string | number | boolean;
@@ -1198,6 +1204,8 @@ export interface ProjectEntry {
   /** ADR-286 — the data definitions (absent = none). */
   collectionIds?: readonly DataCollectionId[];
   endpointIds?: readonly DataEndpointId[];
+  /** ADR-356 — the API servers the endpoints name (absent = none). */
+  apiServerIds?: readonly DataApiServerId[];
   projectVariableIds?: readonly ProjectVariableId[];
   /** ADR-286 Decision 5 — the site settings (absent = defaults). */
   site?: CatalogSiteSettings;
@@ -2265,6 +2273,21 @@ export type EndpointAuth =
       secretName: string;
     };
 /**
+ * ADR-356 — an API server the endpoints send to: its address while authoring, and the `key` a
+ * delivered bundle's environment file gives another address by. The one place an address is.
+ */
+export interface ApiServerEntry {
+  kind: "apiServer";
+  id: DataApiServerId;
+  name: string;
+  /** The environment file's key — lowercase letters · digits · hyphens, one per project. */
+  key: string;
+  /** `http(s)://…` or a path of the page's origin (`apiServerAddressProblem`). */
+  baseUrl: string;
+  /** `include` = cookies go to another origin too. */
+  credentials: ApiCredentials;
+}
+/**
  * ADR-286 Decision 1 — an API endpoint's definition (request · response · server run). A server
  * run names its secrets (`serverConfig.secretMappings[].vaultKey`); their values stay server side.
  */
@@ -2274,7 +2297,8 @@ export interface EndpointEntry {
   name: string;
   description?: string;
   method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
-  baseUrl: string;
+  serverId: DataApiServerId;
+  /** Under the server's address. */
   path: string;
   headers: readonly { key: string; value: string; enabled: boolean }[];
   queryParams: readonly {
@@ -2315,7 +2339,8 @@ export interface ProjectVariableEntry {
   persist: boolean;
   validation?: Readonly<Record<string, unknown>>;
 }
-export type DataEntry = CollectionEntry | EndpointEntry | ProjectVariableEntry;
+export type DataEntry =
+  CollectionEntry | EndpointEntry | ApiServerEntry | ProjectVariableEntry;
 
 export type CatalogEntry =
   | ProjectEntry
@@ -2332,6 +2357,7 @@ export type CatalogEntry =
   | ViewEntry
   | CollectionEntry
   | EndpointEntry
+  | ApiServerEntry
   | ProjectVariableEntry;
 
 /** What an edit addresses: an owned node, or a template position inside an instance. */

@@ -29,6 +29,7 @@ import type {
   CollectionEntry,
   DefinitionEntry,
   DefinitionId,
+  EndpointEntry,
   EntryId,
   LibraryDefinition,
   LibraryDefinitionId,
@@ -162,6 +163,35 @@ export function catalogViewRootCollection(
   }
   return undefined;
 }
+function validateEndpointReferences(
+  endpoint: EndpointEntry,
+  get: (id: string) => CatalogEntry | undefined,
+): void {
+  if (
+    endpoint.targetCollectionId &&
+    get(endpoint.targetCollectionId)?.kind !== "collection"
+  )
+    throw new CatalogValidationError(
+      "DANGLING_COLLECTION",
+      endpoint.targetCollectionId,
+    );
+  if (get(endpoint.serverId)?.kind !== "apiServer")
+    throw new CatalogValidationError("DANGLING_API_SERVER", endpoint.serverId);
+}
+/** ADR-356 — one server per environment file key (checked when a server or the list changes). */
+function validateApiServerKeys(
+  root: ProjectEntry,
+  get: (id: string) => CatalogEntry | undefined,
+): void {
+  const keys = new Set<string>();
+  for (const id of root.apiServerIds ?? []) {
+    const server = get(id);
+    if (server?.kind !== "apiServer") continue;
+    if (keys.has(server.key))
+      throw new CatalogValidationError("DUPLICATE_API_SERVER_KEY", server.id);
+    keys.add(server.key);
+  }
+}
 /** By-ID references not carried by the owner, definition, token or collection edges. */
 /**
  * ADR-286 — the project's data and site references resolve: an endpoint's target collection, a
@@ -174,15 +204,8 @@ function validateDataReferences(
 ): void {
   for (const id of root.endpointIds ?? []) {
     const endpoint = get(id);
-    if (
-      endpoint?.kind === "endpoint" &&
-      endpoint.targetCollectionId &&
-      get(endpoint.targetCollectionId)?.kind !== "collection"
-    )
-      throw new CatalogValidationError(
-        "DANGLING_COLLECTION",
-        endpoint.targetCollectionId,
-      );
+    if (endpoint?.kind === "endpoint")
+      validateEndpointReferences(endpoint, get);
   }
   const access = root.site?.access;
   if (access?.kind === "sso" && access.protectedPageIds !== "all")
@@ -1362,6 +1385,7 @@ export class CatalogGraph {
         root.viewIds ?? [],
         root.collectionIds ?? [],
         root.endpointIds ?? [],
+        root.apiServerIds ?? [],
         root.projectVariableIds ?? [],
       ])
         for (const id of ids) {
@@ -1402,6 +1426,7 @@ export class CatalogGraph {
           before.viewIds ?? [],
           before.collectionIds ?? [],
           before.endpointIds ?? [],
+          before.apiServerIds ?? [],
           before.projectVariableIds ?? [],
         ])
           for (const id of ids)
@@ -1431,15 +1456,8 @@ export class CatalogGraph {
         throw new CatalogValidationError("MULTIPLE_PROJECT_ROOTS", entry.id);
       if (entry.kind !== "node" && entry.kind !== "project" && !isListed(id))
         throw new CatalogValidationError("UNOWNED_ENTRY", id);
-      if (
-        entry.kind === "endpoint" &&
-        entry.targetCollectionId &&
-        get(entry.targetCollectionId)?.kind !== "collection"
-      )
-        throw new CatalogValidationError(
-          "DANGLING_COLLECTION",
-          entry.targetCollectionId,
-        );
+      if (entry.kind === "endpoint") validateEndpointReferences(entry, get);
+      if (entry.kind === "apiServer") validateApiServerKeys(root, get);
       if (entry.kind === "definitionOverride") {
         const other = overrideTargets.get(entry.targetId);
         const committed = this.overrideIndex.get(entry.targetId);
@@ -1737,6 +1755,7 @@ export class CatalogGraph {
       root.viewIds ?? [],
       root.collectionIds ?? [],
       root.endpointIds ?? [],
+      root.apiServerIds ?? [],
       root.projectVariableIds ?? [],
     ])
       for (const id of ids) {

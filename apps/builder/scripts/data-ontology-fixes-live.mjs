@@ -312,7 +312,7 @@ try {
         id: `data:endpoint:${id}`,
         name: id,
         method: "GET",
-        baseUrl: remote,
+        serverId: "data:apiServer:api",
         path,
         headers: [],
         queryParams: [],
@@ -329,6 +329,15 @@ try {
       ws.execute(
         C.setDataEntries({
           puts: [
+            {
+              kind: "apiServer",
+              id: "data:apiServer:api",
+              name: "api",
+              key: "api",
+              baseUrl: remote,
+              credentials: "same-origin",
+            },
+
             {
               kind: "collection",
               id: "data:collection:policies",

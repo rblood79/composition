@@ -5,7 +5,9 @@
  * vocabulary: the Builder reduces them and writes the result with `setDataEntries`.
  */
 import type {
+  ApiServerEntry,
   CollectionEntry,
+  DataApiServerId,
   DataCollectionId,
   DataEndpointId,
   DataEntry,
@@ -25,6 +27,7 @@ type DataEntryId = DataEntry["id"];
 const LIST_KEY = {
   collection: "collectionIds",
   endpoint: "endpointIds",
+  apiServer: "apiServerIds",
   projectVariable: "projectVariableIds",
 } as const;
 const kindOf = (id: string): DataEntry["kind"] | undefined =>
@@ -32,9 +35,11 @@ const kindOf = (id: string): DataEntry["kind"] | undefined =>
     ? "collection"
     : id.startsWith("data:endpoint:")
       ? "endpoint"
-      : id.startsWith("data:variable:")
-        ? "projectVariable"
-        : undefined;
+      : id.startsWith("data:apiServer:")
+        ? "apiServer"
+        : id.startsWith("data:variable:")
+          ? "projectVariable"
+          : undefined;
 
 /** The nodes bound to a collection (the graph's or a stage's binding index). */
 function boundNodes(
@@ -113,10 +118,12 @@ export const setDataEntries =
     const lists: {
       collectionIds: DataCollectionId[];
       endpointIds: DataEndpointId[];
+      apiServerIds: DataApiServerId[];
       projectVariableIds: ProjectVariableId[];
     } = {
       collectionIds: [...(draft.project().collectionIds ?? [])],
       endpointIds: [...(draft.project().endpointIds ?? [])],
+      apiServerIds: [...(draft.project().apiServerIds ?? [])],
       projectVariableIds: [...(draft.project().projectVariableIds ?? [])],
     };
     for (const id of input.removeIds ?? []) {
@@ -139,6 +146,16 @@ export const setDataEntries =
       const list = lists[LIST_KEY[entry.kind]] as string[];
       if (!list.includes(entry.id)) list.push(entry.id);
     }
+    // ADR-356 — an endpoint's server stays while the endpoint does.
+    if (input.removeIds?.some((id) => kindOf(id) === "apiServer"))
+      for (const id of lists.endpointIds) {
+        const endpoint = draft.read(id);
+        if (
+          endpoint?.kind === "endpoint" &&
+          !lists.apiServerIds.includes(endpoint.serverId)
+        )
+          return fail("API_SERVER_IN_USE", endpoint.serverId);
+      }
     // The project changes only when a list does (an edit of an entry leaves it — its step then
     // redraws only what reads that entry, ADR-286 R8).
     const project = draft.project();
@@ -147,6 +164,7 @@ export const setDataEntries =
     for (const key of [
       "collectionIds",
       "endpointIds",
+      "apiServerIds",
       "projectVariableIds",
     ] as const) {
       const before = (project[key] ?? []) as readonly string[];
@@ -210,6 +228,23 @@ export const removeEndpoint = (input: {
   setDataEntries({
     removeIds: [input.id],
     label: input.label ?? "Delete API",
+  });
+export const setApiServer = (input: {
+  entry: ApiServerEntry;
+  label?: string;
+}): CatalogCommand =>
+  setDataEntries({
+    puts: [input.entry],
+    label: input.label ?? "Edit API server",
+  });
+/** Refused (`API_SERVER_IN_USE`) while an endpoint names it. */
+export const removeApiServer = (input: {
+  id: DataApiServerId;
+  label?: string;
+}): CatalogCommand =>
+  setDataEntries({
+    removeIds: [input.id],
+    label: input.label ?? "Delete API server",
   });
 export const setProjectVariable = (input: {
   entry: ProjectVariableEntry;

@@ -1,3 +1,4 @@
+import { endpointUrl } from "../../../../utils/data/apiServer";
 import type {
   EndpointFetch,
   EndpointTemplateResolver,
@@ -44,7 +45,7 @@ export function builderEndpointResolver(
 
 /**
  * The Builder's transport: stored secrets into the headers · body, a secret only to the origin it
- * was saved for (and no redirect, which would carry it on), the dev proxy for another origin.
+ * was saved for, the dev proxy for another origin. (No request follows a redirect — `init`.)
  */
 export function builderEndpointFetch(
   endpoint: ApiEndpoint,
@@ -52,7 +53,7 @@ export function builderEndpointFetch(
 ): EndpointFetch {
   // (The authored parts that may name a secret — the check reads the names, never the values.)
   const authored = [
-    `${endpoint.baseUrl}${endpoint.path}`,
+    endpointUrl(endpoint),
     ...endpoint.queryParams.map((param) => param.value),
     ...endpoint.headers.map((header) => header.value),
     endpoint.bodyTemplate ?? "",
@@ -69,22 +70,16 @@ export function builderEndpointFetch(
       typeof init.body === "string"
         ? substituteSecrets(init.body, secrets)
         : init.body;
-    const carriesSecret = await assertSecretOrigins(
-      endpoint.project_id,
-      destination,
-      authored,
-    );
+    await assertSecretOrigins(endpoint.project_id, destination, authored);
     let target = destination;
     // (`executeApiEndpoint`'s rule: an address of another origin goes through the dev proxy.)
     if (import.meta.env.DEV && input.origin !== window.location.origin) {
       target = `/api/proxy?url=${encodeURIComponent(destination)}`;
-      if (carriesSecret) target += "&redirect=error";
     }
     return fetch(target, {
       ...init,
       headers,
       body,
-      ...(carriesSecret ? { redirect: "error" as const } : {}),
     });
   };
 }

@@ -2,6 +2,7 @@
  * ADR-218 (R2/HC5) — 요청 경쟁 single-flight. 같은 collection 을 향한 두 실행이 역순으로
  * 완료돼도(늦은 A · 빠른 B) 최신 실행(B)의 응답만 store 에 남는다.
  */
+import { onServer } from "./__tests__/support/testApiServer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createExecuteApiEndpointAction } from "./dataActions";
 import type { ApiEndpoint, DataTable } from "../../../types/builder/data.types";
@@ -21,7 +22,7 @@ const endpoint = (): ApiEndpoint => ({
   name: "getUsers",
   project_id: "p",
   method: "GET",
-  baseUrl: "https://api.x",
+  ...onServer("https://api.x"),
   path: "/users",
   headers: [],
   queryParams: [],

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** The Auth tab's secret: never in a `value` attribute, saved for the endpoint's origin. */
+import { onServer } from "../../../stores/utils/__tests__/support/testApiServer";
 import "fake-indexeddb/auto";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ vi.mock("../../../stores/data", () => ({
       loadingApis: new Set(),
       apiRuns: new Map(),
       collections: new Map(),
+      apiServers: new Map(),
     }),
 }));
 
@@ -31,7 +33,7 @@ it("saves the typed secret for the endpoint origin without a value attribute", a
     project_id: "p",
     name: "orders",
     method: "GET",
-    baseUrl: "https://api.test",
+    ...onServer("https://api.test"),
     path: "/orders",
     headers: [
       { key: "Authorization", value: "Bearer {{secret.K}}", enabled: true },

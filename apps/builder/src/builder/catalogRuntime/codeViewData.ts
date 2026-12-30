@@ -12,7 +12,9 @@ import {
 } from "../../../../../packages/shared/src/catalog/commands";
 import {
   addCollection,
+  removeApiServer,
   removeProjectVariable,
+  setApiServer,
   setEndpoint,
   setProjectVariable,
   updateCollection,
@@ -21,6 +23,8 @@ import type {
   CatalogDataField,
   CollectionEntry,
   DataCollectionId,
+  ApiServerEntry,
+  DataApiServerId,
   DataEndpointId,
   EndpointEntry,
   ProjectEntry,
@@ -35,6 +39,7 @@ import {
 } from "../../../../../packages/shared/src/collections/formula/names";
 import {
   codeName,
+  generateApiServersFile,
   generateCollectionFile,
   generateEndpointFile,
   generateProjectStateFile,
@@ -266,14 +271,87 @@ export function planCodeViewEndpoint(input: {
   const before = input.id
     ? (reader.getEntry(input.id) as EndpointEntry | undefined)
     : undefined;
+  const { server: key, ...fields } = read.value;
+  const server = apiServersOf(reader).find((item) => item.key === key);
+  if (!server) {
+    reject(call.from, "outsideVocabulary", `server: ${JSON.stringify(key)}`);
+    return [];
+  }
   const entry = {
     kind: "endpoint",
     id: (before?.id ?? `data:endpoint:${input.name}`) as DataEndpointId,
     name: before?.name ?? input.name,
-    ...read.value,
+    serverId: server.id,
+    ...fields,
   } as EndpointEntry;
   if (before && JSON.stringify(before) === JSON.stringify(entry)) return [];
   return [setEndpoint({ entry })];
+}
+
+const apiServersOf = (reader: CatalogReader): ApiServerEntry[] =>
+  (
+    (reader.getEntry(reader.projectId) as ProjectEntry).apiServerIds ?? []
+  ).flatMap((id) => {
+    const entry = reader.getEntry(id);
+    return entry?.kind === "apiServer" ? [entry] : [];
+  });
+
+/** `src/state/apiServers.ts` → the API servers by key (add · edit · remove an unused one). */
+export function planCodeViewApiServers(input: {
+  reader: CatalogReader;
+  edited: string;
+  reject: Reject;
+}): CatalogCommand[] {
+  const { reader, reject } = input;
+  const parsed = parseDefinitionFile(input.edited);
+  for (const problem of parsed.problems) reject(problem.from, problem.reason);
+  const part = parsed.exports.get("apiServers");
+  const read = part ? structuredLiteralOf(part.value) : undefined;
+  if (parsed.problems.length || !part || !read || !object(read.value)) {
+    if (!parsed.problems.length)
+      reject(part?.from ?? 0, "outsideVocabulary", "apiServers");
+    return [];
+  }
+  const written = read.value as Record<string, unknown>;
+  const now = apiServersOf(reader);
+  const steps: CatalogCommand[] = [];
+  for (const [key, value] of Object.entries(written)) {
+    if (!object(value)) {
+      reject(part.from, "outsideVocabulary", key);
+      return [];
+    }
+    const before = now.find((server) => server.key === key);
+    const entry = {
+      kind: "apiServer",
+      id: before?.id ?? (`data:apiServer:${key}` as DataApiServerId),
+      name: value.name,
+      key,
+      baseUrl: value.baseUrl,
+      credentials: value.credentials,
+    } as ApiServerEntry;
+    const same = (item: ApiServerEntry) =>
+      item.name === entry.name &&
+      item.baseUrl === entry.baseUrl &&
+      item.credentials === entry.credentials;
+    if (!before || !same(before)) steps.push(setApiServer({ entry }));
+  }
+  const used = new Set(
+    (
+      (reader.getEntry(reader.projectId) as ProjectEntry).endpointIds ?? []
+    ).flatMap((id) => {
+      const entry = reader.getEntry(id);
+      return entry?.kind === "endpoint" ? [entry.serverId] : [];
+    }),
+  );
+  for (const server of now) {
+    if (server.key in written) continue;
+    if (used.has(server.id)) {
+      reject(part.from, "outsideVocabulary", server.key);
+      return [];
+    }
+    steps.push(removeApiServer({ id: server.id }));
+  }
+  return steps;
 }
 
 /** `src/state/project.ts` → the project variables (add · rename · start · notes · remove). */
@@ -431,7 +509,10 @@ export function planCodeViewProjectState(input: {
 /** The check: the definition file the staged document gives is what was written. */
 export function compareDefinitionFile(
   reader: CatalogReader,
-  file: { kind: "collection" | "endpoint" | "state"; id?: string },
+  file: {
+    kind: "collection" | "endpoint" | "apiServers" | "state";
+    id?: string;
+  },
   edited: string,
   reject: Reject,
 ): void {
@@ -440,7 +521,9 @@ export function compareDefinitionFile(
       ? generateCollectionFile({ reader, id: file.id! }).code
       : file.kind === "endpoint"
         ? generateEndpointFile({ reader, id: file.id! }).code
-        : generateProjectStateFile({ reader }).code;
+        : file.kind === "apiServers"
+          ? generateApiServersFile({ reader }).code
+          : generateProjectStateFile({ reader }).code;
   if (codeViewNormalized(regenerated) === codeViewNormalized(edited)) return;
   // (A data · API file is its literals: the same values written another way are the same file.)
   if (file.kind !== "state") {

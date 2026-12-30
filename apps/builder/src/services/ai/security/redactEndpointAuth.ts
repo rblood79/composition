@@ -21,7 +21,7 @@ import type { ApiEndpoint } from "../../../types/builder/data.types";
 
 export const PLACEHOLDER_PREFIX = "{{secret.";
 
-const AUTH_HEADER_KEYS: readonly string[] = [
+export const AUTH_HEADER_KEYS: readonly string[] = [
   "authorization",
   "proxy-authorization",
   "cookie",
@@ -36,7 +36,7 @@ const AUTH_HEADER_KEYS: readonly string[] = [
   "x-amz-security-token",
 ];
 
-const AUTH_QUERY_KEYS: readonly string[] = [
+export const AUTH_QUERY_KEYS: readonly string[] = [
   "api_key",
   "apikey",
   "api-key",
@@ -146,8 +146,15 @@ export function redactHeaderRecord(
  * 치환이라 JSON 이 깨져 있어도 (실패 응답 본문) 동작한다. 잘린 본문 끝에서 닫는 따옴표 없이
  * 끝나는 값도 끝까지 가린다.
  */
+export const AUTH_BODY_KEYS: readonly string[] = [
+  ...AUTH_QUERY_KEYS,
+  "accessToken",
+  "authToken",
+  "clientSecret",
+  "authorization",
+];
 const JSON_AUTH_KEY = new RegExp(
-  `("(?:${[...AUTH_QUERY_KEYS, "apikey", "apiKey", "accessToken", "authToken", "clientSecret", "authorization"].join("|")})"\\s*:\\s*")([^"]*)("|$)`,
+  `("(?:${AUTH_BODY_KEYS.join("|")})"\\s*:\\s*")([^"]*)("|$)`,
   "gi",
 );
 
@@ -165,7 +172,6 @@ export function redactBodyText(body: string): string {
 export function redactEndpointSecrets<T extends ApiEndpoint>(endpoint: T): T {
   return {
     ...endpoint,
-    baseUrl: redactUrl(endpoint.baseUrl),
     path: redactUrl(endpoint.path),
     headers: endpoint.headers.map((header) => ({
       ...header,

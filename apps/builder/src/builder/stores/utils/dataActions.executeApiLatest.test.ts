@@ -2,6 +2,7 @@
  * 2026-10-05 감사 L9 — API 실행 결과 (runtimeData) 는 지금의 collections 에 붙인다. 실행 중
  * await 사이에 끝난 사용자 편집 (다른 collection 추가 · 행 편집) 을 옛 Map 으로 되돌리지 않는다.
  */
+import { onServer } from "./__tests__/support/testApiServer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
   ApiEndpoint,
@@ -52,7 +53,7 @@ describe("executeApiEndpoint — 최신 collections 에 반영", () => {
       name: "users",
       project_id: "p",
       method: "GET",
-      baseUrl: "https://example.test",
+      ...onServer("https://example.test"),
       path: "/users",
       headers: [],
       queryParams: [],
@@ -79,9 +80,10 @@ describe("executeApiEndpoint — 최신 collections 에 반영", () => {
         state.collections = new Map(state.collections).set("c2", table("c2"));
       },
     );
-    await createExecuteApiEndpointAction(set as never, (() => state) as never)(
-      "api_1",
-    );
+    await createExecuteApiEndpointAction(
+      set as never,
+      (() => state) as never,
+    )("api_1");
     expect([...state.collections.keys()].sort()).toEqual(["c1", "c2"]);
     expect(state.collections.get("c1")!.runtimeData).toEqual([{ name: "x" }]);
   });

@@ -109,10 +109,23 @@ try {
       const { toEndpointDraft } = await import(
         loaded("/src/builder/stores/utils/dataChange.ts")
       );
+      await useDataStore.getState().applyDataChange({
+        ops: [
+          {
+            op: "define_api_server",
+            server: {
+              id: "api",
+              key: "api",
+              baseUrl: "https://api.example.test",
+            },
+          },
+        ],
+        origin: "user",
+      });
       const created = await useDataStore.getState().createApiEndpoint({
         name: "signup",
         method: "POST",
-        baseUrl: "https://api.example.test",
+        serverId: "api",
         path: "/signup",
         headers: [],
         queryParams: [],

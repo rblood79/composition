@@ -132,21 +132,53 @@ try {
             executionPolicy: { mode: "interval", intervalSec: 4 },
           },
           {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: API,
+            credentials: "same-origin",
+          },
+          {
             kind: "endpoint",
             id: "data:endpoint:users",
             name: "listUsers",
             method: "GET",
-            baseUrl: API,
+            serverId: "data:apiServer:api",
             path: "/users",
             headers: [],
             queryParams: [
-              { key: "page", value: "{{ cursor }}", type: "string", required: false },
-              { key: "q", value: "{{ filterText }}", type: "string", required: false },
-              { key: "sort", value: "{{ sortDescriptor.column }}", type: "string", required: false },
-              { key: "dir", value: "{{ sortDescriptor.direction }}", type: "string", required: false },
+              {
+                key: "page",
+                value: "{{ cursor }}",
+                type: "string",
+                required: false,
+              },
+              {
+                key: "q",
+                value: "{{ filterText }}",
+                type: "string",
+                required: false,
+              },
+              {
+                key: "sort",
+                value: "{{ sortDescriptor.column }}",
+                type: "string",
+                required: false,
+              },
+              {
+                key: "dir",
+                value: "{{ sortDescriptor.direction }}",
+                type: "string",
+                required: false,
+              },
             ],
             bodyType: "none",
-            responseMapping: { dataPath: "items", cursorPath: "next", totalPath: "total" },
+            responseMapping: {
+              dataPath: "items",
+              cursorPath: "next",
+              totalPath: "total",
+            },
             querySerialization: { kind: "suffix" },
             targetCollectionId: "data:collection:users",
             executionMode: "client",
@@ -187,7 +219,10 @@ try {
       C.insertNodes({
         parent: { kind: "node", id: body },
         entries: [
-          { ...node(ids.table, "Table"), sizing: { width: set(700), height: set(420) } },
+          {
+            ...node(ids.table, "Table"),
+            sizing: { width: set(700), height: set(420) },
+          },
           node(ids.list, "ListBox"),
           ...buttons.map(([id, label]) => node(id, "Button", { label })),
         ],
@@ -262,7 +297,11 @@ try {
       value: "Edited",
     });
     rule(ids.more, { opcode: "loadMore", collectionId: USERS_ID });
-    rule(ids.search, { opcode: "setFilterText", collectionId: USERS_ID, value: "a" });
+    rule(ids.search, {
+      opcode: "setFilterText",
+      collectionId: USERS_ID,
+      value: "a",
+    });
     rule(ids.reload, { opcode: "reload", collectionId: USERS_ID });
     await new Promise((r) => setTimeout(r, 500));
     const project = g.getEntry(g.projectId);
@@ -342,7 +381,9 @@ try {
   //  apart.)
   const own = urls.filter((u) => !u.includes("gender="));
   const pageOf = (u) => Number(/[?&]page=(\d+)/.exec(u)?.[1] ?? 1);
-  const ownBefore = urls.slice(0, n0).filter((u) => !u.includes("gender=")).length;
+  const ownBefore = urls
+    .slice(0, n0)
+    .filter((u) => !u.includes("gender=")).length;
   const followed = own.findIndex(
     (u, index) =>
       index >= ownBefore &&
@@ -352,9 +393,7 @@ try {
   );
   record(
     "4a 다음 페이지 (지금 페이지의 다음) 뒤 값 · 표시 남음",
-    followed >= 0 &&
-      more.table === true &&
-      more.mark === "dirty",
+    followed >= 0 && more.table === true && more.mark === "dirty",
     { requests: urls.slice(n0), ...more },
   );
 
@@ -409,8 +448,13 @@ try {
   record("run", false, { error: String(error?.stack ?? error).slice(0, 1500) });
   await page.screenshot({ path: `${OUT}/failure.png` }).catch(() => {});
   await pub?.screenshot({ path: `${OUT}/failure-publish.png` }).catch(() => {});
-  const text = await pub?.evaluate(() => document.body.innerText.slice(0, 800)).catch(() => "");
-  if (text) process.stdout.write(`publish text: ${JSON.stringify(text)}\nrequests: ${JSON.stringify(urls)}\nerrors: ${JSON.stringify(errors)}\n`);
+  const text = await pub
+    ?.evaluate(() => document.body.innerText.slice(0, 800))
+    .catch(() => "");
+  if (text)
+    process.stdout.write(
+      `publish text: ${JSON.stringify(text)}\nrequests: ${JSON.stringify(urls)}\nerrors: ${JSON.stringify(errors)}\n`,
+    );
 } finally {
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
   await browser.close();

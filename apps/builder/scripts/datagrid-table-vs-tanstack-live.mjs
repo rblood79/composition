@@ -360,6 +360,15 @@ try {
           C.setDataEntries({
             puts: [
               {
+                kind: "apiServer",
+                id: "data:apiServer:api",
+                name: "api",
+                key: "api",
+                baseUrl: REMOTE_BASE,
+                credentials: "same-origin",
+              },
+
+              {
                 kind: "collection",
                 id: "data:collection:grid",
                 name: "Grid",
@@ -401,7 +410,7 @@ try {
                     id: "data:endpoint:grid",
                     name: "queryGrid",
                     method: "POST",
-                    baseUrl: REMOTE_BASE,
+                    serverId: "data:apiServer:api",
                     path: "/grid",
                     headers: [],
                     queryParams: [],
@@ -425,7 +434,7 @@ try {
                     id: "data:endpoint:grid",
                     name: "listGrid",
                     method: "GET",
-                    baseUrl: REMOTE_BASE,
+                    serverId: "data:apiServer:api",
                     path: "/grid",
                     headers: [],
                     // (Preview 세션은 cursor 를 읽는 endpoint 만 스스로 불러온다 — 한 쪽에 전부, `next: null`.)

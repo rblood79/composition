@@ -45,6 +45,7 @@ import { EmptyState } from "../../components/feedback/EmptyState";
 import { LoadingSpinner } from "../../components/feedback/LoadingSpinner";
 import { DataTableList } from "./components/DataTableList";
 import { ApiEndpointList } from "./components/ApiEndpointList";
+import { ApiServerSection } from "./components/ApiServerSection";
 import { VariableGroupList } from "./components/VariableGroupList";
 import { DataPanelStatusRegion } from "./components/DataPanelStatusRegion";
 import { DataSurfaceBody, dataSurfaceModeKey } from "./DataSurfaceBody";
@@ -377,7 +378,10 @@ function DataTablePanelContent() {
         <TabPanel id="endpoints" className={panelContents("datatable-surface")}>
           {renderSurface(
             "endpoints",
-            <ApiEndpointList projectId={projectId} />,
+            <>
+              <ApiEndpointList projectId={projectId} />
+              <ApiServerSection projectId={projectId} />
+            </>,
           )}
         </TabPanel>
         <TabPanel id="variables" className={panelContents("datatable-surface")}>

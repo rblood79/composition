@@ -42,7 +42,9 @@ const server = createServer((req, res) => {
       "content-type": "application/json",
       "access-control-allow-origin": "*",
     });
-    res.end(JSON.stringify({ items, next: page < 2 ? String(page + 1) : null }));
+    res.end(
+      JSON.stringify({ items, next: page < 2 ? String(page + 1) : null }),
+    );
   });
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -52,7 +54,9 @@ const release = () => held.splice(0).forEach((answer) => answer());
 const results = [];
 const record = (id, pass, detail) => {
   results.push({ id, pass, detail });
-  process.stdout.write(`${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 900)}\n`);
+  process.stdout.write(
+    `${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 900)}\n`,
+  );
 };
 
 const state = JSON.parse(
@@ -70,14 +74,21 @@ page.on("pageerror", (e) => errors.push(`builder: ${e.message}`));
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type("ADR-314 derived loading");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
 
   const setup = await page.evaluate(async (REMOTE) => {
@@ -106,15 +117,28 @@ try {
             useMockData: false,
           },
           {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: REMOTE,
+            credentials: "same-origin",
+          },
+          {
             kind: "endpoint",
             id: "data:endpoint:people",
             name: "listPeople",
             method: "GET",
-            baseUrl: REMOTE,
+            serverId: "data:apiServer:api",
             path: "/people",
             headers: [],
             queryParams: [
-              { key: "page", value: "{{ cursor }}", type: "string", required: false },
+              {
+                key: "page",
+                value: "{{ cursor }}",
+                type: "string",
+                required: false,
+              },
             ],
             bodyType: "none",
             responseMapping: { dataPath: "items", cursorPath: "next" },
@@ -127,7 +151,9 @@ try {
     );
     ws.selectRecords([]);
     ws.execute(h.palette.catalogPaletteInsertPlan(ctx(), "Skeleton").command);
-    const sk = [...ws.root.domInputs.values()].find((r) => ws.root.typeOf(r) === "Skeleton");
+    const sk = [...ws.root.domInputs.values()].find(
+      (r) => ws.root.typeOf(r) === "Skeleton",
+    );
     const placedChildren = sk.children.length;
     // (A Text beside the Table: the Table's own header · cell words are plain spans in S2 — only this
     //  Text takes the loading look.)
@@ -136,38 +162,58 @@ try {
     ws.selectRecords([sk.id]);
     const plan = h.palette.catalogPaletteInsertPlan(ctx(), "Table");
     ws.execute(plan.command);
-    const table = [...ws.root.domInputs.values()].find((r) => ws.root.typeOf(r) === "Table");
+    const table = [...ws.root.domInputs.values()].find(
+      (r) => ws.root.typeOf(r) === "Table",
+    );
     ws.execute(
       h.binding.catalogBindingCommand(
         [{ kind: "node", id: table.sourceId }],
-        h.binding.catalogBindingRef({ source: "dataTable", collectionId: "people", name: "People" }),
+        h.binding.catalogBindingRef({
+          source: "dataTable",
+          collectionId: "people",
+          name: "People",
+        }),
       ),
     );
     const skAfter = ws.root.domInputs.get(sk.id);
     return {
       placedChildren,
       relocated: plan.relocated ?? false,
-      inside: skAfter.children.map((c) => ws.root.typeOf(ws.root.domInputs.get(c))),
+      inside: skAfter.children.map((c) =>
+        ws.root.typeOf(ws.root.domInputs.get(c)),
+      ),
       skeletonBinding: !!ws.runtime.graph.getEntry(sk.sourceId).binding,
     };
   }, REMOTE);
-  record("setup — empty Skeleton, Text + Table inside, only the Table bound", setup.placedChildren === 0 && !setup.relocated && setup.inside.join() === "Text,Table" && !setup.skeletonBinding, setup);
+  record(
+    "setup — empty Skeleton, Text + Table inside, only the Table bound",
+    setup.placedChildren === 0 &&
+      !setup.relocated &&
+      setup.inside.join() === "Text,Table" &&
+      !setup.skeletonBinding,
+    setup,
+  );
   await page.waitForTimeout(1000);
   release();
 
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
   pub.on("pageerror", (e) => errors.push(`publish: ${e.message}`));
   pub.on("console", (m) => {
-    if (m.type() === "error" && /Fragment|Invalid prop/.test(m.text())) errors.push(`publish console: ${m.text()}`);
+    if (m.type() === "error" && /Fragment|Invalid prop/.test(m.text()))
+      errors.push(`publish console: ${m.text()}`);
   });
   await pub.bringToFront();
-  await pub.waitForURL((url) => String(url) !== "about:blank", { timeout: 30000 });
+  await pub.waitForURL((url) => String(url) !== "about:blank", {
+    timeout: 30000,
+  });
   await pub.waitForSelector('[role="grid"]', { timeout: 60000 });
 
   const probe = () =>
@@ -177,7 +223,9 @@ try {
         skeletonMarks: document.querySelectorAll("[data-skeleton]").length,
         // (S2: a TableView's header · cell words are not `Text` — no loading look inside the grid.)
         gridMarks: grid.querySelectorAll("[data-skeleton-look='text']").length,
-        headers: [...grid.querySelectorAll('[role="columnheader"]')].map((c) => c.textContent?.trim()).filter(Boolean),
+        headers: [...grid.querySelectorAll('[role="columnheader"]')]
+          .map((c) => c.textContent?.trim())
+          .filter(Boolean),
         looks: document.querySelectorAll("[data-skeleton-look]").length,
         rows: [...grid.querySelectorAll('[role="row"]')]
           .map((r) => /Person\d+/.exec(r.textContent ?? "")?.[0])
@@ -188,7 +236,13 @@ try {
 
   await pub.waitForTimeout(800);
   const loading = await probe();
-  record("① request held — the Skeleton's content takes the loading look", loading.skeletonMarks === 1 && loading.gridMarks === 0 && loading.rows.length === 0, { ...loading, requests: [...requests] });
+  record(
+    "① request held — the Skeleton's content takes the loading look",
+    loading.skeletonMarks === 1 &&
+      loading.gridMarks === 0 &&
+      loading.rows.length === 0,
+    { ...loading, requests: [...requests] },
+  );
   await pub.screenshot({ path: `${OUT}/1-loading.png` });
 
   // (The Table's end sentinel may ask for page 2 at once — `loadingMore` is not `loading`, S2's
@@ -196,12 +250,25 @@ try {
   release();
   await pub.waitForTimeout(1000);
   const done = await probe();
-  record("② answered — no loading look, the rows shown", done.skeletonMarks === 0 && done.rows.length >= PAGE_SIZE, { ...done, requests: [...requests] });
+  record(
+    "② answered — no loading look, the rows shown",
+    done.skeletonMarks === 0 && done.rows.length >= PAGE_SIZE,
+    { ...done, requests: [...requests] },
+  );
   await pub.screenshot({ path: `${OUT}/2-loaded.png` });
-  record("no React Fragment warning · page errors", errors.length === 0, errors);
+  record(
+    "no React Fragment warning · page errors",
+    errors.length === 0,
+    errors,
+  );
 } finally {
-  writeFileSync(`${OUT}/result.json`, JSON.stringify({ results, errors, requests }, null, 2));
-  process.stdout.write(`errors ${errors.length}: ${errors.slice(0, 5).join(" | ")}\n`);
+  writeFileSync(
+    `${OUT}/result.json`,
+    JSON.stringify({ results, errors, requests }, null, 2),
+  );
+  process.stdout.write(
+    `errors ${errors.length}: ${errors.slice(0, 5).join(" | ")}\n`,
+  );
   release();
   await browser.close();
   server.close();

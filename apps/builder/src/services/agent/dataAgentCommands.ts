@@ -17,6 +17,7 @@
  *   지난다 (승인 diff · `origin:"agent"` stamp · History 1 · provenance 1). 여기서
  *   `applyDataChange` 를 직접 부르지 않는다 (`dataProposalDispatcher.static.test.ts`).
  */
+import { pasteServerContext, storePasteSecrets } from "../ai/data/pasteSecrets";
 import { useDataStore } from "../../builder/stores/data";
 import { useDataTableEditorStore } from "../../builder/panels/datatable/stores/dataTableEditorStore";
 import { API_EDITOR_TABS } from "../../builder/panels/datatable/types/editorTypes";
@@ -55,7 +56,6 @@ const error = (reason: string): DataAgentCommandOutcome => ({
   reason,
 });
 
-
 function collectionOf(args: DataCommandArgs, read: DataAgentReadModel) {
   return resolveDataRef(read.collections, args, "collectionId");
 }
@@ -93,6 +93,7 @@ export const DATA_AGENT_COMMANDS: Readonly<
   "data.importPaste": async (args, { read, host, t }) => {
     const text = typeof args.text === "string" ? args.text : "";
     const built = buildPasteProposal(text, {
+      ...(await pasteServerContext()),
       name: typeof args.name === "string" ? args.name : undefined,
       collectionId:
         typeof args.collectionId === "string" && args.collectionId
@@ -115,6 +116,8 @@ export const DATA_AGENT_COMMANDS: Readonly<
     );
     switch (result.status) {
       case "applied":
+        if (built.kind === "endpoint")
+          await storePasteSecrets(built.draft.origin, built.secrets);
         return result.historyId === undefined
           ? OK
           : { ok: true, historyIndex: result.historyId };

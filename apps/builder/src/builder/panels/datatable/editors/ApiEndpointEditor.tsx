@@ -65,7 +65,13 @@ import type { ApiRunRecord } from "../../../../types/builder/data.types";
 import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { globalToast } from "../../../stores/toast";
 import { useSavedDraft } from "../hooks/useSavedDraft";
-import { splitApiUrl } from "../../../../utils/data/apiUrl";
+import {
+  endpointUrl,
+  pickApiServer,
+  type PickedApiServer,
+} from "../../../../utils/data/apiServer";
+import { writtenCredentials } from "../../../../utils/data/vaultCredentials";
+import { readPastedRequest, storeTakenSecrets } from "../utils/pastedRequest";
 import {
   looksLikeCurl,
   parseCurlCommand,
@@ -138,10 +144,22 @@ export function ApiEndpointEditor({
   const [tab, setTab] = useState<ApiTab>(
     (initialTab as ApiTab | undefined) ?? "params",
   );
-  const savedUrl = `${endpoint.baseUrl}${endpoint.path}`;
+  // (The address is the server's: the bar edits the path under it. A whole address pasted there
+  //  picks its server, or asks to add one — ADR-356.)
+  const savedUrl = endpoint.path;
+  const servers = useDataStore((state) => state.apiServers);
+  const [asked, setAsked] = useState<{
+    address: string;
+    add: () => void;
+  } | null>(null);
   const [urlDraft, setUrlDraft] = useState(savedUrl);
   // (A blur already saved the URL: the Send right after does not save it again — `latest`.)
   const urlSaves = useSavedDraft(savedUrl, () => setUrlDraft(savedUrl));
+  const urlDraftRef = useRef(urlDraft);
+  useEffect(() => {
+    urlDraftRef.current = urlDraft;
+  }, [urlDraft]);
+  const vaulting = useRef<{ text: string; done: Promise<void> } | null>(null);
   const autoRan = useRef(false);
   /**
    * The last save: the store applies a change only after its IndexedDB write, so a Send must
@@ -151,11 +169,11 @@ export function ApiEndpointEditor({
   void onClose;
 
   const save = useCallback(
-    (patch: Partial<ApiEndpoint>) => {
+    (patch: Partial<ApiEndpoint>, before: DataOp[] = []) => {
       const run = (async () => {
         try {
           await applyDataChange({
-            ops: [draftWith(endpoint, patch)],
+            ops: [...before, draftWith(endpoint, patch)],
             origin: "user",
           });
         } catch (error) {
@@ -190,19 +208,78 @@ export function ApiEndpointEditor({
     }
   }, [initialTab, send]);
 
+  /** Saves a request under the picked server; one the project lacks is added when the author says. */
+  const saveUnder = useCallback(
+    (picked: PickedApiServer, written: string, request: PastedRequest) => {
+      const typed = urlDraftRef.current;
+      const write = (kept: PastedRequest) => {
+        // (Letters typed since stay: only the committed text turns into its path.)
+        setUrlDraft((now) => (now === typed ? kept.path : now));
+        urlSaves.sent(kept.path);
+        const server = servers.get(picked.key) ?? {
+          id: "",
+          name: picked.key,
+          key: picked.key,
+          baseUrl: picked.create?.baseUrl ?? "/",
+          credentials: "same-origin" as const,
+        };
+        return save(
+          { ...kept, server },
+          picked.create
+            ? [{ op: "define_api_server", server: picked.create }]
+            : [],
+        );
+      };
+      const run = () => {
+        setAsked(null);
+        const found = writtenCredentials(request).credentials.length > 0;
+        if (!found && !/^https?:\/\/[^/?#]*@/i.test(written))
+          return write(request);
+        // (Its credentials go to the vault first — the document never has them.)
+        const taking = (async () => {
+          const { request: kept, secrets } = await readPastedRequest(
+            endpoint.project_id,
+            written,
+            request,
+            endpoint.name,
+          );
+          await storeTakenSecrets(
+            endpoint.project_id,
+            servers.get(picked.key)?.baseUrl ?? picked.create?.baseUrl ?? "",
+            secrets,
+          );
+          await write(kept as PastedRequest);
+          announceDataPanelStatus(
+            dt("apiSecretsMoved", { count: secrets.length }),
+          );
+        })().finally(() => {
+          vaulting.current = null;
+        });
+        vaulting.current = { text: typed, done: taking };
+        return taking;
+      };
+      if (!picked.create) return run();
+      setAsked({ address: picked.create.baseUrl, add: () => void run() });
+      return undefined;
+    },
+    [servers, endpoint.project_id, endpoint.name, save, dt, urlSaves],
+  );
+
   const commitUrl = useCallback(
-    (raw: string) => {
+    (raw: string): Promise<void> | undefined => {
+      // (A blur's commit still moving a credential to the vault: the Send after it is the same one.)
+      if (vaulting.current?.text === raw) return vaulting.current.done;
+      const all = [...servers.values()];
       if (looksLikeCurl(raw)) {
         const parsed = parseCurlCommand(raw);
-        if (parsed) {
-          const draft = curlToEndpointDraft(parsed);
-          const url = `${draft.baseUrl}${draft.path}`;
-          setUrlDraft(url);
-          if (url !== urlSaves.latest()) urlSaves.sent(url);
-          void save({
+        const draft = parsed && curlToEndpointDraft(parsed);
+        const picked =
+          draft && pickApiServer(`${draft.origin}${draft.path}`, all);
+        if (draft && picked) {
+          announceDataPanelStatus(dt("apiCurlPasted"));
+          return saveUnder(picked, draft.origin, {
             method: draft.method,
-            baseUrl: draft.baseUrl,
-            path: draft.path,
+            path: picked.path,
             headers: draft.headers,
             queryParams: draft.queryParams,
             bodyType: draft.bodyType,
@@ -210,25 +287,53 @@ export function ApiEndpointEditor({
             // (Another request altogether: the Auth tab reads the pasted rows.)
             auth: undefined,
           });
-          announceDataPanelStatus(dt("apiCurlPasted"));
-          return;
         }
       }
-      const { baseUrl, path } = splitApiUrl(raw);
-      if (`${baseUrl}${path}` !== urlSaves.latest()) {
-        urlSaves.sent(`${baseUrl}${path}`);
-        void save({ baseUrl, path });
+      if (raw === urlSaves.latest()) return undefined;
+      const text = raw.trim();
+      const absolute = /^https?:/i.test(text) ? pickApiServer(text, all) : null;
+      if (absolute === undefined) {
+        announceDataPanelStatus(dt("apiUrlNotAddress"));
+        return undefined;
       }
+      const picked = absolute ?? { key: endpoint.server.key, path: text };
+      return saveUnder(picked, text, {
+        path: picked.path,
+        headers: endpoint.headers,
+        queryParams: endpoint.queryParams,
+      });
     },
-    [save, dt, urlSaves],
+    [servers, saveUnder, dt, urlSaves, endpoint],
   );
+
+  /** Credentials written as text in the request (typed by hand, or from before). */
+  const written = writtenCredentials(endpoint);
+  const writtenNames = [...written.credentials, ...written.suspects];
+  const moveWritten = async () => {
+    const address = endpoint.server.baseUrl;
+    const { request, secrets } = await readPastedRequest(
+      endpoint.project_id,
+      address,
+      endpoint,
+      endpoint.name,
+      true,
+    );
+    await storeTakenSecrets(endpoint.project_id, address, secrets);
+    await save(request);
+    announceDataPanelStatus(dt("apiSecretsMoved", { count: secrets.length }));
+  };
 
   const handleUrlPaste = (e: ClipboardEvent<HTMLInputElement>) => {
     const text = e.clipboardData.getData("text/plain");
     if (looksLikeCurl(text)) {
       e.preventDefault();
-      commitUrl(text);
+      void commitUrl(text);
     }
+  };
+
+  const sendDraft = async () => {
+    await commitUrl(urlDraft);
+    await send();
   };
 
   const isProd = !import.meta.env.DEV;
@@ -255,37 +360,72 @@ export function ApiEndpointEditor({
           aria-label={dt("apiMethod")}
           className="datatable-api-method"
         />
+        <CompactSelect
+          value={endpoint.server.key}
+          onChange={(key) => {
+            const server = servers.get(key);
+            if (server) void save({ server });
+          }}
+          options={[...servers.values()].map((server) => ({
+            value: server.key,
+            label: server.baseUrl || "/",
+          }))}
+          aria-label={dt("apiServer")}
+          className="datatable-api-server"
+        />
         <Input
           type="text"
           className="datatable-api-url"
           value={urlDraft}
           spellCheck={false}
-          placeholder={dt("apiUrlPlaceholder")}
-          aria-label={dt("apiUrl")}
+          placeholder={dt("apiPathPlaceholder")}
+          aria-label={dt("apiPath")}
           onChange={(e) => setUrlDraft(e.target.value)}
           onPaste={handleUrlPaste}
-          onBlur={() => commitUrl(urlDraft)}
+          onBlur={() => void commitUrl(urlDraft)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !isImeComposing(e)) {
               e.preventDefault();
-              commitUrl(urlDraft);
-              void send();
+              void sendDraft();
             }
           }}
         />
         <Button
           className="control-button"
           data-variant="primary"
-          onPress={() => {
-            commitUrl(urlDraft);
-            void send();
-          }}
+          onPress={() => void sendDraft()}
           isDisabled={isLoading}
         >
           <Play size={iconSmall.size} />
           {isLoading ? dt("apiSending") : dt("apiSend")}
         </Button>
       </div>
+
+      {asked && (
+        <div className="datatable-api-cors" role="note">
+          {dt("apiServerAsk", { address: asked.address })}
+          <Button className="control-button" onPress={asked.add}>
+            {dt("apiServerAskAdd")}
+          </Button>
+          <Button
+            className="control-button"
+            onPress={() => {
+              setAsked(null);
+              setUrlDraft(endpoint.path);
+            }}
+          >
+            {t("common.cancel")}
+          </Button>
+        </div>
+      )}
+      {writtenNames.length > 0 && (
+        <div className="datatable-api-cors" role="note">
+          {dt("apiWrittenCredentials", { names: writtenNames.join(", ") })}
+          <Button className="control-button" onPress={() => void moveWritten()}>
+            {dt("apiMoveToSecrets")}
+          </Button>
+        </div>
+      )}
 
       {isProd && (
         <div className="datatable-api-cors" role="note">
@@ -394,6 +534,8 @@ export function ApiEndpointEditor({
 }
 
 type SaveFn = (patch: Partial<ApiEndpoint>) => Promise<void>;
+/** A request as pasted — what `readPastedRequest` takes the credentials out of. */
+type PastedRequest = Partial<ApiEndpoint> & { path: string };
 
 /**
  * ADR-201 Phase 4 — preview FileUpload 전송 토글 (Data 패널 `useMockData` 동형). 기본 dry-run (바이트
@@ -849,7 +991,7 @@ function AuthTab({
   // The value stays out of React state and the `value` attribute — only "typed or not" is kept.
   const secretInput = useRef<HTMLInputElement>(null);
   const [hasSecretValue, setHasSecretValue] = useState(false);
-  const secretUrl = `${endpoint.baseUrl}${endpoint.path}`;
+  const secretUrl = endpointUrl(endpoint);
   const [savedNames, setSavedNames] = useState<string[]>([]);
 
   useEffect(() => {

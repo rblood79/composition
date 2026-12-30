@@ -1,3 +1,4 @@
+import { withApiServers } from "../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
@@ -85,7 +86,7 @@ async function open(start: string, flagged: boolean) {
   );
   workspace.execute(
     setDataEntries({
-      puts: [
+      puts: withApiServers([
         {
           kind: "collection",
           id: COLLECTION,
@@ -135,8 +136,8 @@ async function open(start: string, flagged: boolean) {
           responseMapping: { dataPath: "", keysUnique: true },
           targetCollectionId: COLLECTION,
           executionMode: "client",
-        } as EndpointEntry,
-      ],
+        },
+      ]),
     }),
   );
   workspace.execute(

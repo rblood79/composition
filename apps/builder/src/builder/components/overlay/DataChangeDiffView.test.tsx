@@ -24,6 +24,7 @@ const context: DataChangeSummaryContext = {
   ],
   usage: new Map([["users", 2]]),
   endpointIds: new Set(["ep1"]),
+  serverAddresses: new Map([["https-httpbin-org", "https://httpbin.org"]]),
   elementTypes: new Map([["e1", "ListBox"]]),
 };
 
@@ -41,7 +42,7 @@ describe("DataChangeDiffView", () => {
               id: "ep1",
               name: "bearerCheck",
               method: "GET",
-              baseUrl: "https://httpbin.org",
+              server: "https-httpbin-org",
               path: "/bearer",
               headers: [
                 {

@@ -84,6 +84,10 @@ export function dataChangeEventLabel(
       return t("history.entryDataEndpoint", { name: op.endpoint.name });
     case "delete_endpoint":
       return t("history.entryDataEndpoint", { name: op.endpointId });
+    case "define_api_server":
+      return t("history.entryDataServer", { name: op.server.key });
+    case "delete_api_server":
+      return t("history.entryDataServer", { name: op.serverId });
     case "bind_element":
       return t("history.entryDataBinding", {
         name: op.collectionId ?? op.elementId,

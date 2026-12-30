@@ -70,7 +70,10 @@ describe("앱", () => {
     document.head.append(mark);
     expect(isDeliveredBundle()).toBe(true);
     await show();
-    expect(requested).toEqual([`${location.origin}/a/b/project/manifest.json`]);
+    expect([...requested].sort()).toEqual([
+      `${location.origin}/a/b/config.json`,
+      `${location.origin}/a/b/project/manifest.json`,
+    ]);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       "project/manifest.json",
     );

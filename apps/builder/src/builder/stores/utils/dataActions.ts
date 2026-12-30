@@ -9,6 +9,15 @@
  * @see .claude/rules/data-interaction.md — 데이터 정의 변경과 실행 상태
  */
 
+import {
+  endpointUrl,
+  joinEndpointUrl,
+  requestEndpoint,
+} from "../../../utils/data/apiServer";
+import {
+  assertNoApiRedirect,
+  joinApiAddress,
+} from "../../../../../../packages/shared/src/collections/apiServerAddress";
 import { withOwnTable } from "../../panels/datatable/utils/ownTableReference";
 import { translateStored } from "../../../i18n/loadMessages";
 import { apiSchemaResponse } from "./apiSchemaResponse";
@@ -400,12 +409,20 @@ export const createCreateApiEndpointAction =
             translateStored("dataError.endpointTaken", { name: data.name }),
           );
       const targetCollectionId = targetIdOf(get, data);
+      const server = [...get().apiServers.values()].find(
+        (item) => item.id === data.serverId,
+      );
+      if (!server)
+        throw new Error(
+          translateStored("dataError.serverMissing", { key: data.serverId }),
+        );
       const newApiEndpoint: ApiEndpoint = {
         id: crypto.randomUUID(),
         name: data.name,
         project_id: data.project_id,
         method: data.method,
-        baseUrl: data.baseUrl,
+        serverId: server.id,
+        server,
         path: data.path,
         headers: data.headers || [],
         queryParams: data.queryParams || [],
@@ -566,7 +583,7 @@ export const createExecuteApiEndpointAction =
     const runId = `run_${startedAt.getTime().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     let requestSnapshot: ApiRunRecord["request"] = {
       method: endpoint.method,
-      url: `${endpoint.baseUrl}${endpoint.path}`,
+      url: endpointUrl(endpoint),
       headers: {},
       bodyType: endpoint.bodyType,
     };
@@ -591,12 +608,12 @@ export const createExecuteApiEndpointAction =
 
     try {
       // URL 구성
-      let url = `${endpoint.baseUrl}${endpoint.path}`;
+      let path = endpoint.path;
 
       // Path 변수 치환 (예: /users/{{userId}})
       if (params) {
         Object.entries(params).forEach(([key, value]) => {
-          url = url.replace(`{{${key}}}`, String(value));
+          path = path.replace(`{{${key}}}`, String(value));
         });
       }
 
@@ -607,29 +624,31 @@ export const createExecuteApiEndpointAction =
         /\{\{\s*(?:cursor|filterText|sortDescriptor)\b[^}]*\}\}/g;
       const withoutLoadArguments = (text: string) =>
         text.replace(LOAD_ARGUMENT, "");
-      url = withoutLoadArguments(url);
+      path = withoutLoadArguments(path);
 
       // Query Parameters 추가
-      if (endpoint.queryParams.length > 0) {
-        const searchParams = new URLSearchParams();
-        endpoint.queryParams.forEach((qp) => {
-          if (qp.key) {
-            let value = withoutLoadArguments(qp.value);
-            if (value === "" && qp.value !== "") return;
-            // 변수 치환
-            if (params) {
-              Object.entries(params).forEach(([key, val]) => {
-                value = value.replace(`{{${key}}}`, String(val));
-              });
-            }
-            searchParams.append(qp.key, value);
+      const query: [string, string][] = [];
+      endpoint.queryParams.forEach((qp) => {
+        if (qp.key) {
+          let value = withoutLoadArguments(qp.value);
+          if (value === "" && qp.value !== "") return;
+          // 변수 치환
+          if (params) {
+            Object.entries(params).forEach(([key, val]) => {
+              value = value.replace(`{{${key}}}`, String(val));
+            });
           }
-        });
-        const queryString = searchParams.toString();
-        if (queryString) {
-          url += `?${queryString}`;
+          query.push([qp.key, value]);
         }
-      }
+      });
+      // (A value goes in before the encoding: `{{secret.X}}` encoded is no reference any more.)
+      const withQuery = (read: (text: string) => string): string => {
+        const text = new URLSearchParams(
+          query.map(([key, value]) => [key, read(value)]),
+        ).toString();
+        const at = read(path);
+        return text ? `${at}${at.includes("?") ? "&" : "?"}${text}` : at;
+      };
 
       // Headers 구성
       const headers: Record<string, string> = {};
@@ -658,6 +677,10 @@ export const createExecuteApiEndpointAction =
         }
       }
 
+      const url = joinEndpointUrl(
+        endpoint.server.baseUrl,
+        withQuery((text) => text),
+      );
       // requestSnapshot 은 secret 치환 **전** (placeholder 유지) — ADR-212 HC6: apiRuns 는
       // AI/설명 경로가 읽으므로 원문 secret 을 담지 않는다 (redactor 이전에 애초에 안 넣는다).
       requestSnapshot = {
@@ -697,32 +720,44 @@ export const createExecuteApiEndpointAction =
       }
       const fetchBody =
         body !== undefined ? substituteSecrets(body, secrets) : undefined;
-      const secretUrl = substituteSecrets(url, secrets);
+      const filled = (text: string) => substituteSecrets(text, secrets);
       // A template left after the test params and secrets (`/users/{{ params.id }}` — the route is
       // the Preview's): refused, not sent literally.
-      const unresolved = /\{\{[^}]*\}\}/.exec(secretUrl)?.[0];
+      const unresolved = [path, ...query.map(([, value]) => value)]
+        .map((text) => /\{\{[^}]*\}\}/.exec(filled(text))?.[0])
+        .find(Boolean);
       if (unresolved)
         throw new Error(
           translateStored("dataError.unresolved", { value: unresolved }),
         );
 
-      // A stored secret goes only to the origin it was saved for — and follows no redirect, which
-      // would carry it (a custom header, the body) to another one.
+      // (ADR-356 §6.3 — the shared join: inside the server's origin and prefix, or refused.)
+      const target = joinApiAddress(
+        endpoint.server.baseUrl,
+        withQuery(filled),
+      ).url;
+      const secretUrl = target.href;
+
+      // A stored secret goes only to the origin it was saved for. No request follows a redirect,
+      // which would carry it (a custom header, the body) to another one.
       const carriesSecret = await assertSecretOrigins(
         endpoint.project_id,
         secretUrl,
-        [url, ...Object.values(headers), body ?? ""],
+        [
+          path,
+          ...query.map(([, value]) => value),
+          ...Object.values(headers),
+          body ?? "",
+        ],
       );
 
       // 개발 환경에서 외부 API 호출 시 프록시 사용 (CORS 우회)
       let fetchUrl = secretUrl;
-      const isExternalUrl =
-        secretUrl.startsWith("http://") || secretUrl.startsWith("https://");
+      const isExternalUrl = target.origin !== window.location.origin;
       const isDevelopment = import.meta.env.DEV;
 
       if (isExternalUrl && isDevelopment) {
         fetchUrl = `/api/proxy?url=${encodeURIComponent(secretUrl)}`;
-        if (carriesSecret) fetchUrl += "&redirect=error";
       }
 
       // Timeout 설정 (AbortController 사용)
@@ -738,7 +773,8 @@ export const createExecuteApiEndpointAction =
         headers: fetchHeaders,
         body: fetchBody,
         signal: controller.signal,
-        ...(carriesSecret ? { redirect: "error" as const } : {}),
+        credentials: endpoint.server.credentials,
+        redirect: "manual",
       }).catch((error: unknown) => {
         if (!carriesSecret || (error as Error).name === "AbortError")
           throw error;
@@ -746,6 +782,7 @@ export const createExecuteApiEndpointAction =
         throw new Error(translateStored("dataError.secretRequest"));
       });
       clearTimeout(timeoutId);
+      assertNoApiRedirect(response);
 
       const responseText = await response.text();
       responseSnapshot = {
@@ -1007,12 +1044,7 @@ export const createReadAllEndpointAction =
       ]);
       const secrets = await getProjectSecrets(endpoint.project_id);
       const result = await readEndpointWhole({
-        // (A secret in the base address: substituted before the shared request builds the URL —
-        //  `executeApiEndpoint` substitutes it across the whole address too.)
-        endpoint: {
-          ...endpoint,
-          baseUrl: substituteSecrets(endpoint.baseUrl, secrets),
-        } as unknown as Parameters<typeof readEndpointWhole>[0]["endpoint"],
+        endpoint: requestEndpoint(endpoint),
         signal: new AbortController().signal,
         resolve: (cursor, parentKey) =>
           builderEndpointResolver(secrets, cursor, parentKey),
@@ -1280,6 +1312,7 @@ export const createResetAction = (set: SetState) => (): void => {
   set({
     collections: new Map(),
     apiEndpoints: new Map(),
+    apiServers: new Map(),
     variables: new Map(),
     runtimeRows: new Map(),
     runtimeReads: new Map(),

@@ -128,11 +128,19 @@ try {
             useMockData: false,
           },
           {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: remote,
+            credentials: "same-origin",
+          },
+          {
             kind: "endpoint",
             id: "data:endpoint:staff",
             name: "staff",
             method: "GET",
-            baseUrl: remote,
+            serverId: "data:apiServer:api",
             path: "/staff",
             headers: [
               {

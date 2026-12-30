@@ -1,11 +1,12 @@
+import { onServer } from "../../../stores/utils/__tests__/support/testApiServer";
 import { describe, it, expect } from "vitest";
-import type { ApiEndpointDefinition, SchemaField } from "@composition/shared";
-import { computeSourceRev } from "./sourceRev";
+import type { SchemaField } from "@composition/shared";
+import { computeSourceRev, type SourceRevInput } from "./sourceRev";
 
-const baseEndpoint: ApiEndpointDefinition = {
-  id: "ep1",
-  name: "getUsers",
-  baseUrl: "https://api.example.com",
+type Endpoint = SourceRevInput["endpoint"];
+
+const baseEndpoint: Endpoint = {
+  ...onServer("https://api.example.com"),
   path: "/users",
   method: "GET",
   headers: [
@@ -38,13 +39,27 @@ describe("computeSourceRev", () => {
     expect(a).toBe(b);
   });
 
+  it("다른 서버 주소 · 쿠키 동반 → 지문 갈림 (ADR-356 R19)", () => {
+    const revOf = (server: object) =>
+      computeSourceRev({
+        endpoint: { ...baseEndpoint, ...server },
+        schema,
+        secretRevisions: rev0,
+      });
+    const here = revOf({});
+    expect(revOf(onServer("https://other.example.com"))).not.toBe(here);
+    expect(
+      revOf(onServer("https://api.example.com", { credentials: "include" })),
+    ).not.toBe(here);
+  });
+
   it("비민감 헤더 값 변경(Accept-Language ko→en) → 지문 갈림", () => {
     const a = computeSourceRev({
       endpoint: baseEndpoint,
       schema,
       secretRevisions: rev0,
     });
-    const changed: ApiEndpointDefinition = {
+    const changed: Endpoint = {
       ...baseEndpoint,
       headers: [
         { key: "Accept-Language", value: "en", enabled: true },
@@ -78,7 +93,7 @@ describe("computeSourceRev", () => {
   });
 
   it("secret 원문은 지문에 절대 실리지 않는다 (HC6)", () => {
-    const withRealSecret: ApiEndpointDefinition = {
+    const withRealSecret: Endpoint = {
       ...baseEndpoint,
       headers: [
         {
@@ -161,7 +176,7 @@ describe("computeSourceRev", () => {
   });
 
   it("header 순서만 다름 → 지문 동일 (정규화 정렬)", () => {
-    const reordered: ApiEndpointDefinition = {
+    const reordered: Endpoint = {
       ...baseEndpoint,
       headers: [
         {
@@ -186,7 +201,7 @@ describe("computeSourceRev", () => {
   });
 
   it("disabled 헤더는 지문에서 제외", () => {
-    const disabled: ApiEndpointDefinition = {
+    const disabled: Endpoint = {
       ...baseEndpoint,
       headers: [
         { key: "Accept-Language", value: "ko", enabled: true },

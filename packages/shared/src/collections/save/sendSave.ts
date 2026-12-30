@@ -11,6 +11,8 @@ import { catalogSaveMethodAllowed } from "../../catalog/document/collectionSave"
 import type { ApiEndpointDefinition } from "../../types/collection.types";
 import {
   buildEndpointRequest,
+  sendEndpointRequest,
+  type EndpointFetch,
   type EndpointTemplateResolver,
 } from "../executeCollectionEndpoint";
 import type { SaveLost, SaveResponse } from "./judgeSave";
@@ -46,7 +48,9 @@ export interface SaveSendResult {
 }
 
 async function gzipBody(text: string): Promise<Uint8Array> {
-  const stream = new Response(text).body!.pipeThrough(new CompressionStream("gzip"));
+  const stream = new Response(text).body!.pipeThrough(
+    new CompressionStream("gzip"),
+  );
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
@@ -83,7 +87,6 @@ export async function sendSaveRequest(
   request: SaveRequest,
   options: SaveSendOptions,
 ): Promise<SaveSendResult> {
-  const doFetch = options.fetch ?? fetch;
   const key = "key" in request ? request.key : undefined;
   const resolve: EndpointTemplateResolver = (text) => {
     // (`{{ key }}` is the row's server key — the other names are the session's.)
@@ -106,7 +109,11 @@ export async function sendSaveRequest(
     );
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    return { answer: { lost: true, reason }, compressed: false, notSent: reason };
+    return {
+      answer: { lost: true, reason },
+      compressed: false,
+      notSent: reason,
+    };
   }
   const headers: Record<string, string> = { ...parts.headers };
   const method = saveMethod(request, options.endpoint);
@@ -140,12 +147,11 @@ export async function sendSaveRequest(
       sent["Content-Encoding"] = "gzip";
     }
     try {
-      const response = await doFetch(parts.url, {
-        method,
-        headers: sent,
+      const response = await sendEndpointRequest(
+        { ...parts, method, headers: sent },
         body,
-        signal: parts.signal,
-      });
+        options.fetch as EndpointFetch | undefined,
+      );
       return await readAnswer(response, options.parse);
     } catch (error) {
       return {
@@ -182,7 +188,9 @@ export async function readSavedRow(
     keyFieldKey?: string;
   },
 ): Promise<
-  { state: "found"; row: unknown } | { state: "absent" } | { state: "unknown"; reason: string }
+  | { state: "found"; row: unknown }
+  | { state: "absent" }
+  | { state: "unknown"; reason: string }
 > {
   const resolve: EndpointTemplateResolver = (text) => {
     const withKey = text.replace(/\{\{\s*key\s*\}\}/g, encodeURIComponent(key));
@@ -194,13 +202,15 @@ export async function readSavedRow(
       options.signal ?? new AbortController().signal,
       resolve,
     );
-    const response = await (options.fetch ?? fetch)(parts.url, {
-      method: "GET",
-      headers: parts.headers,
-      signal: parts.signal,
-    });
-    if (response.status === 404 || response.status === 410) return { state: "absent" };
-    if (!response.ok) return { state: "unknown", reason: `HTTP ${response.status}` };
+    const response = await sendEndpointRequest(
+      { ...parts, method: "GET" },
+      undefined,
+      options.fetch as EndpointFetch | undefined,
+    );
+    if (response.status === 404 || response.status === 410)
+      return { state: "absent" };
+    if (!response.ok)
+      return { state: "unknown", reason: `HTTP ${response.status}` };
     const answer = await readAnswer(response, options.parse);
     const path = options.endpoint.responseMapping?.dataPath;
     const row = path?.trim()
@@ -237,6 +247,9 @@ export async function readSavedRow(
       reason: "recheckAmbiguous",
     };
   } catch (error) {
-    return { state: "unknown", reason: error instanceof Error ? error.message : String(error) };
+    return {
+      state: "unknown",
+      reason: error instanceof Error ? error.message : String(error),
+    };
   }
 }

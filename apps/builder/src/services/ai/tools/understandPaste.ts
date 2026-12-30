@@ -14,6 +14,7 @@
  * 돌려주고 URL 은 공유 redactor (`redactUrl`) 를 지난다 (HC5). 붙여넣은 원문은 사용자가
  * 이미 대화에 넣은 것이라 새로 노출하는 secret 은 없지만 경계는 같다.
  */
+import { pasteServerContext, storePasteSecrets } from "../data/pasteSecrets";
 import type {
   ToolExecutionResult,
   ToolExecutor,
@@ -40,6 +41,7 @@ export const understandPasteTool: ToolExecutor = {
     try {
       const { collections } = getDataToolReadModel();
       const built = buildPasteProposal(text, {
+        ...(await pasteServerContext()),
         name: typeof args.name === "string" ? args.name : undefined,
         collectionId:
           typeof args.collectionId === "string" && args.collectionId
@@ -97,6 +99,7 @@ export const understandPasteTool: ToolExecutor = {
       if (built.kind === "endpoint") {
         // 값은 돌려주지 않는다 (키만) — URL 은 공유 redactor 를 지난다
         const { draft } = built;
+        await storePasteSecrets(draft.origin, built.secrets);
         return {
           success: true,
           data: {
@@ -106,7 +109,7 @@ export const understandPasteTool: ToolExecutor = {
             endpoint: {
               name: draft.name,
               method: draft.method,
-              baseUrl: redactUrl(draft.baseUrl),
+              origin: draft.origin,
               path: redactUrl(draft.path),
               headerKeys: draft.headers.map((h) => h.key),
               queryKeys: draft.queryParams.map((q) => q.key),

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { withApiServers } from "../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CatalogGraph } from "../../../../packages/shared/src/catalog/document/graph";
 import type {
@@ -50,7 +51,8 @@ const endpoint = (name: string) => ({
   executionMode: "client",
 });
 
-async function publication(entries: readonly Record<string, unknown>[]) {
+async function publication(written: readonly Record<string, unknown>[]) {
+  const entries = withApiServers(written);
   const { library, graph } = await publicationFixture();
   const base = graph.exportDocument();
   const project = base.entries[base.projectId] as Record<string, unknown>;
@@ -65,6 +67,9 @@ async function publication(entries: readonly Record<string, unknown>[]) {
           .map((entry) => entry.id),
         endpointIds: entries
           .filter((entry) => entry.kind === "endpoint")
+          .map((entry) => entry.id),
+        apiServerIds: entries
+          .filter((entry) => entry.kind === "apiServer")
           .map((entry) => entry.id),
       },
       ...Object.fromEntries(entries.map((entry) => [entry.id, entry])),

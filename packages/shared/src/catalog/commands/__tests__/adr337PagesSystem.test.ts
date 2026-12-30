@@ -1,3 +1,4 @@
+import { withApiServers } from "./apiServerFixture";
 import { describe, expect, it } from "vitest";
 import type {
   CollectionEntry,
@@ -235,8 +236,10 @@ describe("ADR-337 Pages system collection", () => {
 
   it("Decision 1: 하나뿐 · 지울 수 없음 · 행을 다른 원본으로 바꾸는 설정 (useMockData · keyField · save · endpoint) 은 PAGES_SYSTEM_COLLECTION", () => {
     const graph = site();
-    const put = (entry: CollectionEntry | EndpointEntry) =>
-      refusal(() => run(graph, setDataEntries({ puts: [entry] })));
+    const put = (entry: unknown) =>
+      refusal(() =>
+        run(graph, setDataEntries({ puts: withApiServers([entry]) })),
+      );
     expect(
       refusal(() =>
         run(graph, setDataEntries({ removeIds: [PAGES_SYSTEM_COLLECTION_ID] })),

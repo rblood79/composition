@@ -131,7 +131,8 @@ export function parseCurlCommand(text: string): ParsedCurl | null {
       tok === "--json"
     ) {
       data.push(next(i) ?? "");
-      if (tok === "--json") headers.push({ key: "Content-Type", value: "application/json" });
+      if (tok === "--json")
+        headers.push({ key: "Content-Type", value: "application/json" });
       i++;
     } else if (tok === "--data-urlencode") {
       data.push(urlencodeData(next(i) ?? ""));
@@ -145,10 +146,19 @@ export function parseCurlCommand(text: string): ParsedCurl | null {
       url = next(i) ?? null;
       i++;
     } else if (
-      tok === "-A" || tok === "--user-agent" || tok === "-b" || tok === "--cookie" ||
-      tok === "-e" || tok === "--referer" || tok === "-o" || tok === "--output" ||
-      tok === "-m" || tok === "--max-time" || tok === "--connect-timeout" ||
-      tok === "-x" || tok === "--proxy"
+      tok === "-A" ||
+      tok === "--user-agent" ||
+      tok === "-b" ||
+      tok === "--cookie" ||
+      tok === "-e" ||
+      tok === "--referer" ||
+      tok === "-o" ||
+      tok === "--output" ||
+      tok === "-m" ||
+      tok === "--max-time" ||
+      tok === "--connect-timeout" ||
+      tok === "-x" ||
+      tok === "--proxy"
     ) {
       if (tok === "-b" || tok === "--cookie")
         headers.push({ key: "Cookie", value: next(i) ?? "" });
@@ -161,6 +171,16 @@ export function parseCurlCommand(text: string): ParsedCurl | null {
   }
   if (!url) return null;
   if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
+  // (curl sends an address's `user:password@` as Basic too.)
+  if (!user) {
+    try {
+      const { username, password } = new URL(url);
+      if (username)
+        user = `${decodeURIComponent(username)}:${decodeURIComponent(password)}`;
+    } catch {
+      // (Not an address — `curlToEndpointDraft` says so.)
+    }
+  }
   if (user) {
     headers.push({ key: "Authorization", value: `Basic ${base64Utf8(user)}` });
   }
@@ -184,7 +204,8 @@ export function parseCurlCommand(text: string): ParsedCurl | null {
 export interface CurlEndpointDraft {
   name: string;
   method: ParsedCurl["method"];
-  baseUrl: string;
+  /** The address's origin — the caller finds or adds its API server (`pickApiServer`). */
+  origin: string;
   path: string;
   headers: { key: string; value: string; enabled: boolean }[];
   queryParams: {
@@ -197,7 +218,7 @@ export interface CurlEndpointDraft {
   bodyTemplate?: string;
 }
 
-/** 파싱 결과 → `define_endpoint` 초안 (이름은 host + 경로에서). */
+/** 파싱 결과 → `define_endpoint` 초안의 재료 (이름은 host + 경로에서). */
 export function curlToEndpointDraft(
   parsed: ParsedCurl,
   name?: string,
@@ -227,9 +248,11 @@ export function curlToEndpointDraft(
     .filter(Boolean)
     .join("_");
   return {
-    name: name ?? `${u.hostname.replace(/^www\./, "")}${pathSlug ? `_${pathSlug}` : ""}`,
+    name:
+      name ??
+      `${u.hostname.replace(/^www\./, "")}${pathSlug ? `_${pathSlug}` : ""}`,
     method: parsed.method,
-    baseUrl: u.origin,
+    origin: u.origin,
     path: u.pathname,
     headers: parsed.headers.map((h) => ({ ...h, enabled: true })),
     queryParams,

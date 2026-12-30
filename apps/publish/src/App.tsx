@@ -1,3 +1,8 @@
+import {
+  BundleConfigError,
+  checkBundleConfig,
+  readBundleConfig,
+} from "./bundleConfig";
 import type { AssetRef, FontRegistryV2 } from "@composition/shared";
 import { catalogFontCss } from "../../../packages/shared/src/catalog/runtime/fontDefaults";
 // (값은 모듈 경로로 import 한다 — `@composition/shared` barrel 은 재수출하는 모든 모듈을 실행 대상으로 만들어,
@@ -79,6 +84,12 @@ function injectFontCss() {
 }
 
 /** The load's errors that say there is no project at the address (`readCatalogProjectUrl`). */
+const CONFIG_TEXT = {
+  missing: "bundleConfigMissing",
+  format: "bundleConfigFormat",
+  server: "bundleConfigServer",
+  absent: "bundleConfigAbsent",
+} as const;
 const PROJECT_ABSENT = ["PROJECT_HTTP_404", "PROJECT_NOT_FOUND"];
 
 interface PublishedProject {
@@ -219,7 +230,7 @@ export function App() {
       : undefined,
   });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<string | BundleConfigError>();
   const lifecycle = useRef({
     generation: 0,
     accepted: undefined as PublishedProject | undefined,
@@ -246,6 +257,9 @@ export function App() {
       try {
         // ADR-353 결정 1 — file → library → validation → session → first screen. The first file's
         //   request left with the entry HTML, beside the JS (`readCatalogProjectUrl` takes it).
+        // ADR-356 §6.2 — a delivered folder's environment file, asked for beside the project.
+        const config = delivered ? readBundleConfig() : undefined;
+        config?.catch(() => {}); // (told where it is awaited, after the project's own failure)
         const raw =
           typeof source === "string"
             ? await readCatalogProjectUrl(source)
@@ -259,7 +273,13 @@ export function App() {
         );
         project = opened.loaded;
         const library = opened.library;
-        const next = createPublishedSession(project, library);
+        const environment = await config;
+        if (own !== lifecycle.current.generation) {
+          project.dispose();
+          return;
+        }
+        if (environment) checkBundleConfig(environment, project.document);
+        const next = createPublishedSession(project, library, environment);
         // ADR-345 Phase 4 — the set the site draws with ships with it (`designSystem`: the stored
         //   form + its generated CSS — this app has no generator). The session hydrates and
         //   prepares it, then draws the theme again with it. Without one a theme naming a set is
@@ -347,12 +367,18 @@ export function App() {
             PROJECT_ABSENT.includes(cause.message)
           )
         )
-          setError(cause instanceof Error ? cause.message : String(cause));
+          setError(
+            cause instanceof BundleConfigError
+              ? cause
+              : cause instanceof Error
+                ? cause.message
+                : String(cause),
+          );
       } finally {
         if (own === lifecycle.current.generation) setLoading(false);
       }
     },
-    [lifecycle],
+    [lifecycle, delivered],
   );
   // ADR-353 Phase 3 — a rule row the document's scope did not install was read. The tab's next load
   //   installs every definition (결정 4), and this one gets the whole data now:
@@ -429,13 +455,15 @@ export function App() {
     };
   }, [load, lifecycle, delivered]);
   const openFile = (file: File) => void load(file);
-  const failure = (message: string) => (
+  const failure = (message: string | BundleConfigError) => (
     <div role="alert" className="publish-error">
       <h1>{t("loadTitle")}</h1>
       <p>
-        {delivered && PROJECT_ABSENT.includes(message)
-          ? t("bundleProjectMissing")
-          : message}
+        {message instanceof BundleConfigError
+          ? `${t(CONFIG_TEXT[message.problem])}${message.detail && ` (${message.detail})`}`
+          : delivered && PROJECT_ABSENT.includes(message)
+            ? t("bundleProjectMissing")
+            : message}
       </p>
       {!delivered && <ProjectFileButton label={t("retry")} onFile={openFile} />}
     </div>

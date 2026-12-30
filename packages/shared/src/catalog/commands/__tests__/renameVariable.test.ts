@@ -1,3 +1,4 @@
+import { withApiServers } from "./apiServerFixture";
 import { describe, expect, it } from "vitest";
 import type {
   CollectionEntry,
@@ -62,7 +63,7 @@ const collection: CollectionEntry = {
   mockData: [],
   useMockData: true,
 };
-const endpoint = (path: string, query = "{{ a }}"): EndpointEntry => ({
+const endpoint = (path: string, query = "{{ a }}") => ({
   kind: "endpoint",
   id: "data:endpoint:e1" as EndpointEntry["id"],
   name: "users",
@@ -96,11 +97,11 @@ describe("ADR-288 renameVariable", () => {
     run(
       graph,
       setDataEntries({
-        puts: [
+        puts: withApiServers([
           projectVariable("a", "a"),
           collection,
           endpoint("/users/{{ a }}"),
-        ],
+        ]),
       }),
     );
     run(

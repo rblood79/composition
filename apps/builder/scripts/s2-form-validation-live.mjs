@@ -45,14 +45,21 @@ const RULE_MESSAGE = "admin 은 쓸 수 없습니다";
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type("form validation live");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
 
   // Place a Form; its first field is named `username` (the palette's Email field is `email`).
@@ -107,8 +114,12 @@ try {
   if (process.env.PROBE) {
     await page.screenshot({ path: `${OUT}/probe.png` });
     const legends = await panel.evaluate((el) => ({
-      legends: [...el.querySelectorAll("legend, .section-title")].map((x) => x.textContent),
-      selection: window.__COMPOSITION_CATALOG__.workspace.session.getSnapshot().selection,
+      legends: [...el.querySelectorAll("legend, .section-title")].map(
+        (x) => x.textContent,
+      ),
+      selection:
+        window.__COMPOSITION_CATALOG__.workspace.session.getSnapshot()
+          .selection,
     }));
     record("probe", false, { placed, legends });
     throw new Error("probe");
@@ -117,9 +128,14 @@ try {
   await rules.scrollIntoViewIfNeeded();
   await rules.getByRole("button", { name: /Add rule|규칙 추가/ }).click();
   await page.waitForTimeout(400);
-  await rules.getByRole("button", { name: /Comparison|비교/ }).first().click();
+  await rules
+    .getByRole("button", { name: /Comparison|비교/ })
+    .first()
+    .click();
   await page.waitForTimeout(300);
-  await page.getByRole("option", { name: /^(Does not equal|같지 않음)$/ }).click();
+  await page
+    .getByRole("option", { name: /^(Does not equal|같지 않음)$/ })
+    .click();
   await page.waitForTimeout(300);
   // (A panel input is named by its fieldset's legend — the group.)
   const valueInput = rules
@@ -140,9 +156,13 @@ try {
   // (The selects show their choice: the own value, a fixed value; the field list offers the Form's
   //  other named field — the palette's `email`.)
   const shownChoice = {
-    field: (await rules.getByRole("group", { name: /^(Field|필드)$/ }).textContent())?.trim(),
+    field: (
+      await rules.getByRole("group", { name: /^(Field|필드)$/ }).textContent()
+    )?.trim(),
     compareWith: (
-      await rules.getByRole("group", { name: /^(Compare with|비교 대상)$/ }).textContent()
+      await rules
+        .getByRole("group", { name: /^(Compare with|비교 대상)$/ })
+        .textContent()
     )?.trim(),
   };
   await rules
@@ -157,7 +177,8 @@ try {
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
   const stored = await page.evaluate((id) => {
-    const node = window.__COMPOSITION_CATALOG__.workspace.runtime.graph.getEntry(id);
+    const node =
+      window.__COMPOSITION_CATALOG__.workspace.runtime.graph.getEntry(id);
     // (A node's prop is its write — `{kind: "set", value}`.)
     return node?.props?.validate?.value;
   }, placed.fields[0].source);
@@ -177,89 +198,108 @@ try {
   );
 
   // 2. The endpoint and the Form's submit rule (callEndpoint, then 「saved」).
-  const endpoint = await page.evaluate(async ({ repo, form }) => {
-    const ws = window.__COMPOSITION_CATALOG__.workspace;
-    // (The app's own module instances — after an edit the dev server serves them with `?t=`.)
-    const loaded = (path) =>
-      performance
-        .getEntriesByType("resource")
-        .map((entry) => entry.name)
-        .filter((name) => new URL(name).pathname === path)
-        .at(-1) ?? path;
-    const { useDataStore } = await import(loaded("/src/builder/stores/data.ts"));
-    const { toEndpointDraft } = await import(
-      loaded("/src/builder/stores/utils/dataChange.ts")
-    );
-    const created = await useDataStore.getState().createApiEndpoint({
-      name: "signup",
-      method: "POST",
-      baseUrl: "https://api.example.test",
-      path: "/signup",
-      headers: [],
-      queryParams: [],
-      bodyType: "json",
-      responseMapping: { dataPath: "" },
-    });
-    // (The endpoint editor's response path row — `save({responseMapping})` → a define_endpoint draft.)
-    // (The store is the document's projection — wait for the created endpoint to come back.)
-    let current;
-    for (let i = 0; i < 40 && !current; i += 1) {
-      current = [...useDataStore.getState().apiEndpoints.values()].find(
-        (item) => item.id === created.id,
+  const endpoint = await page.evaluate(
+    async ({ repo, form }) => {
+      const ws = window.__COMPOSITION_CATALOG__.workspace;
+      // (The app's own module instances — after an edit the dev server serves them with `?t=`.)
+      const loaded = (path) =>
+        performance
+          .getEntriesByType("resource")
+          .map((entry) => entry.name)
+          .filter((name) => new URL(name).pathname === path)
+          .at(-1) ?? path;
+      const { useDataStore } = await import(
+        loaded("/src/builder/stores/data.ts")
       );
-      if (!current) await new Promise((r) => setTimeout(r, 100));
-    }
-    if (!current)
-      throw new Error(
-        `endpoint not projected: ${JSON.stringify([...useDataStore.getState().apiEndpoints.keys()])}`,
+      const { toEndpointDraft } = await import(
+        loaded("/src/builder/stores/utils/dataChange.ts")
       );
-    await useDataStore.getState().applyDataChange({
-      ops: [
-        {
-          op: "define_endpoint",
-          endpoint: toEndpointDraft({
-            ...current,
-            responseMapping: { dataPath: "", errorsPath: "errors" },
-          }),
-        },
-      ],
-      origin: "user",
-    });
-    const { catalogInteractionsCommand, catalogNewInteraction } = await import(
-      "/src/builder/catalogRuntime/interactions.ts"
-    );
-    const owner = { ownerId: form };
-    ws.execute(
-      catalogInteractionsCommand(
-        owner,
-        [
-          catalogNewInteraction(
-            owner,
-            "onSubmit",
-            [
-              {
-                opcode: "callEndpoint",
-                endpointId: `data:endpoint:${created.id}`,
-                body: "!event.formData",
-              },
-              { opcode: "toast", message: "saved" },
-            ],
-            ws.newId,
-          ),
+      await useDataStore.getState().applyDataChange({
+        ops: [
+          {
+            op: "define_api_server",
+            server: {
+              id: "api",
+              key: "api",
+              baseUrl: "https://api.example.test",
+            },
+          },
         ],
-        "Rules",
-      ),
-    );
-    await new Promise((r) => setTimeout(r, 300));
-    const entry = ws.runtime.graph.getEntry(`data:endpoint:${created.id}`);
-    return { id: created.id, mapping: entry?.responseMapping };
-  }, { repo: REPO, form: placed.form });
+        origin: "user",
+      });
+      const created = await useDataStore.getState().createApiEndpoint({
+        name: "signup",
+        method: "POST",
+        serverId: "api",
+        path: "/signup",
+        headers: [],
+        queryParams: [],
+        bodyType: "json",
+        responseMapping: { dataPath: "" },
+      });
+      // (The endpoint editor's response path row — `save({responseMapping})` → a define_endpoint draft.)
+      // (The store is the document's projection — wait for the created endpoint to come back.)
+      let current;
+      for (let i = 0; i < 40 && !current; i += 1) {
+        current = [...useDataStore.getState().apiEndpoints.values()].find(
+          (item) => item.id === created.id,
+        );
+        if (!current) await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!current)
+        throw new Error(
+          `endpoint not projected: ${JSON.stringify([...useDataStore.getState().apiEndpoints.keys()])}`,
+        );
+      await useDataStore.getState().applyDataChange({
+        ops: [
+          {
+            op: "define_endpoint",
+            endpoint: toEndpointDraft({
+              ...current,
+              responseMapping: { dataPath: "", errorsPath: "errors" },
+            }),
+          },
+        ],
+        origin: "user",
+      });
+      const { catalogInteractionsCommand, catalogNewInteraction } =
+        await import("/src/builder/catalogRuntime/interactions.ts");
+      const owner = { ownerId: form };
+      ws.execute(
+        catalogInteractionsCommand(
+          owner,
+          [
+            catalogNewInteraction(
+              owner,
+              "onSubmit",
+              [
+                {
+                  opcode: "callEndpoint",
+                  endpointId: `data:endpoint:${created.id}`,
+                  body: "!event.formData",
+                },
+                { opcode: "toast", message: "saved" },
+              ],
+              ws.newId,
+            ),
+          ],
+          "Rules",
+        ),
+      );
+      await new Promise((r) => setTimeout(r, 300));
+      const entry = ws.runtime.graph.getEntry(`data:endpoint:${created.id}`);
+      return { id: created.id, mapping: entry?.responseMapping };
+    },
+    { repo: REPO, form: placed.form },
+  );
   record(
     "2 endpoint 필드 오류 경로 → 문서 endpoint responseMapping.errorsPath",
     endpoint.mapping?.errorsPath === "errors",
     endpoint,
   );
-  await page.evaluate(() => window.__COMPOSITION_CATALOG__.workspace.selectItems([]));
+  await page.evaluate(() =>
+    window.__COMPOSITION_CATALOG__.workspace.selectItems([]),
+  );
   await page.waitForTimeout(500);
 
   // 3 – 5. Publish, the endpoint answered by a route (422 with field errors, then 200).
@@ -283,7 +323,9 @@ try {
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
@@ -292,9 +334,12 @@ try {
   await pub.waitForURL((u) => String(u) !== "about:blank", { timeout: 30000 });
   await pub.waitForSelector("form", { timeout: 60000 });
   await pub.waitForTimeout(1500);
-  const field = (n) => pub.locator("form .react-aria-TextField, form .react-aria-TextArea").nth(n);
+  const field = (n) =>
+    pub.locator("form .react-aria-TextField, form .react-aria-TextArea").nth(n);
   const inputOf = (n) => field(n).locator("input, textarea").first();
-  const count = await pub.locator("form .react-aria-TextField, form .react-aria-TextArea").count();
+  const count = await pub
+    .locator("form .react-aria-TextField, form .react-aria-TextArea")
+    .count();
   // (The other fields get valid values — only the rule and the server refuse.)
   for (let n = 1; n < count; n += 1) {
     const input = inputOf(n);
@@ -368,12 +413,15 @@ try {
   await page.bringToFront();
   const undone = await page.evaluate(async (source) => {
     const ws = window.__COMPOSITION_CATALOG__.workspace;
-    const read = () => ws.runtime.graph.getEntry(source)?.props?.validate?.value;
+    const read = () =>
+      ws.runtime.graph.getEntry(source)?.props?.validate?.value;
     for (let i = 0; i < 12 && read() !== undefined; i += 1) ws.undo();
     await new Promise((r) => setTimeout(r, 300));
     return read();
   }, placed.fields[0].source);
-  record("6 Undo: 규칙 편집을 되돌리면 validate 없음", undone === undefined, { undone });
+  record("6 Undo: 규칙 편집을 되돌리면 validate 없음", undone === undefined, {
+    undone,
+  });
 
   record("7 page error 0", errors.length === 0, errors);
 } catch (error) {

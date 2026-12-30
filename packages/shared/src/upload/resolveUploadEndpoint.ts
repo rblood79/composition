@@ -9,7 +9,8 @@
  * 에러 코드는 ADR-201 R1 코드 표의 클라이언트 측 분류다 (`E_NO_ENDPOINT` · `E_UNAUTHORIZED`).
  */
 import type { ApiEndpointDefinition } from "../types/collection.types";
-import { isVaultPlaceholder } from "./plaintextTokenGate";
+import { joinApiAddress, type ApiScope } from "../collections/apiServerAddress";
+import { readsVault } from "./plaintextTokenGate";
 
 export type UploadEndpointResolution =
   | {
@@ -17,6 +18,10 @@ export type UploadEndpointResolution =
       id: string;
       url: string;
       headers: Record<string, string>;
+      /** Where the upload's requests may go — the endpoint's API server (ADR-356 §6.3). */
+      scope: ApiScope;
+      /** Cookies to another origin too (the server's `credentials`). */
+      withCredentials: boolean;
       /** endpoint 정의의 preview dry-run 토글 (ADR-201 Phase 4) — 미지정 = true */
       uploadDryRun: boolean;
     }
@@ -27,13 +32,6 @@ export type UploadEndpointResolution =
       /** vault 참조로 남은 헤더 키 (E_UNAUTHORIZED 일 때) */
       unresolvedHeaders?: string[];
     };
-
-function joinUrl(baseUrl: string, path: string): string {
-  const base = baseUrl.replace(/\/+$/, "");
-  const rest = path.replace(/^\/+/, "");
-  if (!rest) return base;
-  return `${base}/${rest}`;
-}
 
 function normalizeHeaders(
   headers: ApiEndpointDefinition["headers"],
@@ -69,9 +67,10 @@ export function resolveUploadEndpoint(
     };
   }
   const resolved: Record<string, string> = {};
-  const unresolved: string[] = [];
+  // (The runtime projection leaves such rows out and names them; a definition from elsewhere has them.)
+  const unresolved: string[] = [...(def.vaultEntries ?? [])];
   for (const [key, value] of normalizeHeaders(def.headers)) {
-    if (isVaultPlaceholder(value)) unresolved.push(key);
+    if (readsVault(value)) unresolved.push(key);
     else resolved[key] = value;
   }
   if (unresolved.length > 0) {
@@ -83,10 +82,22 @@ export function resolveUploadEndpoint(
       unresolvedHeaders: unresolved,
     };
   }
+  let address: ReturnType<typeof joinApiAddress>;
+  try {
+    address = joinApiAddress(def.baseUrl, def.path ?? "");
+  } catch (error) {
+    return {
+      ok: false,
+      code: "E_NO_ENDPOINT",
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
   return {
     ok: true,
     id: def.id,
-    url: joinUrl(def.baseUrl ?? "", def.path ?? ""),
+    url: address.url.href,
+    scope: address.scope,
+    withCredentials: def.credentials === "include",
     headers: resolved,
     uploadDryRun: def.uploadDryRun !== false,
   };

@@ -3,6 +3,7 @@
  *
  * 지문(sourceRev) 유효한 캐시만 복원, 무효/고아는 폐기, rename 은 값 보존 remap.
  */
+import { onServer } from "./__tests__/support/testApiServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiEndpoint, DataTable } from "../../../types/builder/data.types";
 import type { CollectionRuntimeRow } from "@composition/shared";
@@ -61,7 +62,7 @@ const endpoint = (overrides: Partial<ApiEndpoint> = {}): ApiEndpoint => ({
   name: "getUsers",
   project_id: "p",
   method: "GET",
-  baseUrl: "https://api.x",
+  ...onServer("https://api.x"),
   path: "/users",
   headers: [],
   queryParams: [],

@@ -1238,16 +1238,13 @@ function bodyGroupOf(
  * no template is resolved to read them.
  */
 export function endpointUrlKeys(endpoint: {
-  baseUrl?: string;
   path?: string;
   queryParams?: readonly { key: string; value?: string }[];
 }): string[] {
   const keys = (endpoint.queryParams ?? []).flatMap((param) =>
     param.key ? [param.key] : [],
   );
-  const written = `${endpoint.baseUrl ?? ""}${endpoint.path ?? ""}`
-    .split("?")[1]
-    ?.split("#")[0];
+  const written = (endpoint.path ?? "").split("?")[1]?.split("#")[0];
   for (const part of written?.split("&") ?? []) {
     const name = part.split("=")[0] ?? "";
     if (!name) continue;

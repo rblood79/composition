@@ -134,18 +134,28 @@ const errors = [];
 const watch = (p, name) =>
   p.on("pageerror", (e) => errors.push(`${name}: ${e.message.slice(0, 300)}`));
 watch(page, "builder");
-const results = { rows: ROWS, expected: { and: expectedCount("and"), or: expectedCount("or") } };
+const results = {
+  rows: ROWS,
+  expected: { and: expectedCount("and"), or: expectedCount("or") },
+};
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type(`adr320 hc6 ${ROWS}`);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
 
   // ── 데이터 + Table (열 6 · 연결 · 정렬 가능 · 가상 스크롤) ──
@@ -166,21 +176,38 @@ try {
               name: "Grid",
               schema: [
                 { id: "f-id", key: "id", type: "string" },
-                ...COLUMNS.map((c) => ({ id: `f-${c.key}`, key: c.key, type: c.type })),
+                ...COLUMNS.map((c) => ({
+                  id: `f-${c.key}`,
+                  key: c.key,
+                  type: c.type,
+                })),
               ],
               mockData: [],
               useMockData: false,
+            },
+            {
+              kind: "apiServer",
+              id: "data:apiServer:api",
+              name: "api",
+              key: "api",
+              baseUrl: REMOTE_BASE,
+              credentials: "same-origin",
             },
             {
               kind: "endpoint",
               id: "data:endpoint:grid",
               name: "listGrid",
               method: "GET",
-              baseUrl: REMOTE_BASE,
+              serverId: "data:apiServer:api",
               path: "/grid",
               headers: [],
               queryParams: [
-                { key: "page", value: "{{ cursor }}", type: "string", required: false },
+                {
+                  key: "page",
+                  value: "{{ cursor }}",
+                  type: "string",
+                  required: false,
+                },
               ],
               bodyType: "none",
               responseMapping: { dataPath: "items", cursorPath: "next" },
@@ -200,7 +227,10 @@ try {
             {
               kind: "node",
               id,
-              definitionId: h.palette.catalogPaletteDefinitionId(g.library, "Table"),
+              definitionId: h.palette.catalogPaletteDefinitionId(
+                g.library,
+                "Table",
+              ),
               children: [],
               props: {},
               visual: {},
@@ -212,7 +242,8 @@ try {
           newId: ws.newId,
         }),
       );
-      const table = () => [...root.canvasInputs.values()].find((r) => r.sourceId === id);
+      const table = () =>
+        [...root.canvasInputs.values()].find((r) => r.sourceId === id);
       const all = (rec, type) => {
         const out = [];
         const stack = [rec];
@@ -268,7 +299,9 @@ try {
             return { entries: [entry], rootId: entry.id };
           },
           buildCell: () => {
-            const entry = node(h.palette.catalogPaletteDefinitionId(g.library, "Cell"));
+            const entry = node(
+              h.palette.catalogPaletteDefinitionId(g.library, "Cell"),
+            );
             return { entries: [entry], rootId: entry.id };
           },
           newId: ws.newId,
@@ -277,7 +310,11 @@ try {
       ws.execute(
         h.binding.catalogBindingCommand(
           [{ kind: "node", id }],
-          h.binding.catalogBindingRef({ source: "dataTable", collectionId: "grid", name: "Grid" }),
+          h.binding.catalogBindingRef({
+            source: "dataTable",
+            collectionId: "grid",
+            name: "Grid",
+          }),
         ),
       );
       ws.execute(
@@ -312,7 +349,9 @@ try {
   await page.evaluate((TREE) => {
     const { workspace: ws, commands: c } = window.__COMPOSITION_CATALOG__;
     const r = ws.root;
-    const bar = [...r.canvasInputs.values()].find((x) => r.typeOf(x) === "FilterBar");
+    const bar = [...r.canvasInputs.values()].find(
+      (x) => r.typeOf(x) === "FilterBar",
+    );
     ws.execute(
       c.setFields({
         targets: [{ kind: "node", id: bar.sourceId }],
@@ -327,13 +366,17 @@ try {
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
   watch(pub, "publish");
   await pub.bringToFront();
-  await pub.waitForURL((url) => String(url) !== "about:blank", { timeout: 30000 });
+  await pub.waitForURL((url) => String(url) !== "about:blank", {
+    timeout: 30000,
+  });
   const OURS = '[data-catalog-id*="dg-table"]';
   await pub.waitForFunction(
     (OURS) =>
@@ -347,7 +390,9 @@ try {
   const rowCount = () =>
     pub.evaluate((OURS) => {
       const table = document.querySelector(OURS);
-      const grid = table.matches("[role=grid]") ? table : table.querySelector("[role=grid]");
+      const grid = table.matches("[role=grid]")
+        ? table
+        : table.querySelector("[role=grid]");
       return Number(grid?.getAttribute("aria-rowcount") ?? 0) - 1;
     }, OURS);
   results.start = await rowCount();
@@ -358,7 +403,10 @@ try {
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries())
         if (entry.interactionId)
-          window.__events.push({ id: entry.interactionId, duration: entry.duration });
+          window.__events.push({
+            id: entry.interactionId,
+            duration: entry.duration,
+          });
     }).observe({ type: "event", durationThreshold: 16, buffered: false });
   });
   const durations = async () => {
@@ -378,8 +426,12 @@ try {
     await pub.evaluate(() => (window.__events = []));
     const counts = [];
     for (let i = 0; i < CLICKS; i += 1) {
-      const row = pub.locator('[role="treegrid"] [role="row"][aria-level="2"][aria-expanded]');
-      const now = (await row.getAttribute("aria-label")).endsWith("And") ? "And" : "Or";
+      const row = pub.locator(
+        '[role="treegrid"] [role="row"][aria-level="2"][aria-expanded]',
+      );
+      const now = (await row.getAttribute("aria-label")).endsWith("And")
+        ? "And"
+        : "Or";
       await row.getByRole("button", { name: now, exact: true }).click();
       await pub.waitForTimeout(rate === 4 ? 1500 : 700);
       counts.push({ op: now === "And" ? "or" : "and", rows: await rowCount() });
@@ -406,7 +458,9 @@ try {
 
   const pct = (values, p) => {
     const sorted = [...values].sort((a, b) => a - b);
-    return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
+    return sorted[
+      Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)
+    ];
   };
   results.runs = {};
   for (const rate of [1, 4]) {
@@ -414,7 +468,11 @@ try {
     const A = [];
     const B = [];
     const counts = [];
-    for (const order of [["A", "B"], ["B", "A"], ["A", "B"]])
+    for (const order of [
+      ["A", "B"],
+      ["B", "A"],
+      ["A", "B"],
+    ])
       for (const arm of order) {
         if (arm === "A") {
           const run = await armA(rate);
@@ -424,8 +482,18 @@ try {
       }
     const flat = (lists) => lists.flat();
     results.runs[`${rate}x`] = {
-      A: { perRound: A, median: pct(flat(A), 50), p95: pct(flat(A), 95), n: flat(A).length },
-      B: { perRound: B, median: pct(flat(B), 50), p95: pct(flat(B), 95), n: flat(B).length },
+      A: {
+        perRound: A,
+        median: pct(flat(A), 50),
+        p95: pct(flat(A), 95),
+        n: flat(A).length,
+      },
+      B: {
+        perRound: B,
+        median: pct(flat(B), 50),
+        p95: pct(flat(B), 95),
+        n: flat(B).length,
+      },
       correct: counts.every(({ op, rows }) => rows === results.expected[op]),
       counts: counts.slice(0, 4),
     };

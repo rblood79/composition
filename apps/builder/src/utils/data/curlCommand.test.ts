@@ -26,13 +26,15 @@ describe("parseCurlCommand", () => {
     expect(curlToEndpointDraft(parsed)).toEqual({
       name: "api.example.com_v1_users",
       method: "POST",
-      baseUrl: "https://api.example.com",
+      origin: "https://api.example.com",
       path: "/v1/users",
       headers: [
         { key: "Authorization", value: "Bearer sk-live-123", enabled: true },
         { key: "Content-Type", value: "application/json", enabled: true },
       ],
-      queryParams: [{ key: "page", value: "2", type: "string", required: false }],
+      queryParams: [
+        { key: "page", value: "2", type: "string", required: false },
+      ],
       bodyType: "json",
       bodyTemplate: '{"name":"Ana","tags":["a","b"]}',
     });

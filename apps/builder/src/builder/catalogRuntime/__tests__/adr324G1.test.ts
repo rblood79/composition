@@ -1,3 +1,4 @@
+import { withApiServers } from "../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/document/graph";
@@ -42,7 +43,7 @@ const endpoint = (
   id: string,
   method: EndpointEntry["method"],
   path: string,
-): EndpointEntry => ({
+): Record<string, unknown> => ({
   kind: "endpoint",
   id: `data:endpoint:${id}` as EndpointEntry["id"],
   name: id,
@@ -90,7 +91,7 @@ async function open(
   );
   workspace.execute(
     setDataEntries({
-      puts: [
+      puts: withApiServers([
         {
           kind: "collection",
           id: COLLECTION,
@@ -103,7 +104,7 @@ async function open(
         endpoint("post", "POST", "/orders"),
         endpoint("delete", "DELETE", "/orders/{{ key }}"),
         endpoint("one", "GET", "/orders/{{ key }}"),
-      ],
+      ]),
     }),
   );
   workspace.execute(
@@ -228,16 +229,29 @@ describe("ADR-324 G1 — 「모아서 저장」 문서 계약", () => {
       children[children.indexOf(TABLE) + 1]!,
     ) as NodeEntry;
     expect(bar.children).toHaveLength(8);
-    const order = (action: object) => JSON.stringify(Object.entries(action).sort());
-    expect(rules().map((rule) => order(rule.actions[0]!)).sort()).toEqual(
+    const order = (action: object) =>
+      JSON.stringify(Object.entries(action).sort());
+    expect(
+      rules()
+        .map((rule) => order(rule.actions[0]!))
+        .sort(),
+    ).toEqual(
       [
         { opcode: "saveChanges", collectionId: COLLECTION },
         { opcode: "discardChanges", collectionId: COLLECTION },
         { opcode: "saveChanges", collectionId: COLLECTION, scope: "conflicts" },
-        { opcode: "discardChanges", collectionId: COLLECTION, scope: "conflicts" },
+        {
+          opcode: "discardChanges",
+          collectionId: COLLECTION,
+          scope: "conflicts",
+        },
         { opcode: "saveChanges", collectionId: COLLECTION, scope: "link" },
         { opcode: "saveChanges", collectionId: COLLECTION, scope: "pending" },
-        { opcode: "discardChanges", collectionId: COLLECTION, scope: "pending" },
+        {
+          opcode: "discardChanges",
+          collectionId: COLLECTION,
+          scope: "pending",
+        },
       ]
         .map(order)
         .sort(),

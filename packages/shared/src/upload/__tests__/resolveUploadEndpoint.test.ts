@@ -34,6 +34,8 @@ describe("resolveUploadEndpoint", () => {
       ok: true,
       id: "ep-upload",
       url: "https://files.example.com/tus/",
+      scope: { origin: "https://files.example.com", prefix: "" },
+      withCredentials: false,
       headers: { "X-Client": "composition" },
       uploadDryRun: true,
     });
@@ -77,5 +79,39 @@ describe("resolveUploadEndpoint", () => {
       code: "E_UNAUTHORIZED",
       unresolvedHeaders: ["Authorization"],
     });
+  });
+
+  // ADR-356 — a reference behind a scheme, and a row the runtime projection left out, both stop it.
+  it.each([
+    { headers: { Authorization: "Bearer {{secret.UPLOAD_TOKEN}}" } },
+    { headers: [], vaultEntries: ["Authorization"] },
+  ])("vault 값이 필요한 업로드는 인증 없이 보내지 않는다 %#", (patch) => {
+    expect(
+      resolveUploadEndpoint("ep-upload", [{ ...endpoints[0]!, ...patch }]),
+    ).toMatchObject({
+      code: "E_UNAUTHORIZED",
+      unresolvedHeaders: ["Authorization"],
+    });
+  });
+
+  it("쿠키와 범위는 API 서버의 것이다", () => {
+    expect(
+      resolveUploadEndpoint("ep-upload", [
+        {
+          ...endpoints[0]!,
+          baseUrl: "https://erp.test/api/",
+          credentials: "include",
+        },
+      ]),
+    ).toMatchObject({
+      url: "https://erp.test/api/tus/",
+      scope: { origin: "https://erp.test", prefix: "/api" },
+      withCredentials: true,
+    });
+    expect(
+      resolveUploadEndpoint("ep-upload", [
+        { ...endpoints[0]!, baseUrl: "https://erp.test/api", path: "/../x" },
+      ]).ok,
+    ).toBe(false);
   });
 });

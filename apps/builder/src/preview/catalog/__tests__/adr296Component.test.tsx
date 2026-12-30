@@ -1,3 +1,4 @@
+import { setEndpoint } from "../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import { codeViewTreeClasses } from "../../../../../../packages/shared/src/codeView/files/overrides";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { codeViewComponentModule } from "../../../../../../packages/shared/src/codeView/generate";
@@ -5,7 +6,6 @@ import {
   addComponentOutputProperty,
   createComponent,
   insertNodes,
-  setEndpoint,
   setSlotDeclaration,
   unlockOrigin,
   updatePage,

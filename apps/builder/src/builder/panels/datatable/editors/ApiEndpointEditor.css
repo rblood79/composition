@@ -31,6 +31,12 @@
     width: 92px;
   }
 
+  /* The server's address, then the path under it: a third of the row, cut where it is longer. */
+  .datatable-api-server {
+    flex: 0 1 34%;
+    min-width: 0;
+  }
+
   /* The request bar sits above the tab bodies (no `.section`), so the panel field surface
    (form-controls.css `.section .react-aria-Group`) does not reach it — the URL box takes the same
    field tokens here: muted inset surface, no border, focus ring on the box. */
@@ -58,7 +64,8 @@
       grid-template-columns: minmax(0, 1fr) auto;
     }
 
-    .datatable-api-method {
+    .datatable-api-method,
+    .datatable-api-server {
       grid-column: 1 / -1;
       width: auto;
     }
@@ -76,6 +83,10 @@
   }
 
   .datatable-api-cors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-xs);
     padding: var(--spacing-xs) var(--spacing-sm);
     background: var(--notice-subtle);
     color: var(--fg-on-notice);

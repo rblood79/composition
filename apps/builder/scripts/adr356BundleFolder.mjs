@@ -16,6 +16,14 @@ export function markBundleEntry(folder) {
   writeFileSync(file, marked);
 }
 
+/** 환경 설정 파일 — 문서의 API 서버마다 주소 (key → `{ baseUrl, credentials? }`). */
+export function writeBundleConfig(folder, apiServers = {}) {
+  writeFileSync(
+    join(folder, "config.json"),
+    `${JSON.stringify({ formatVersion: 1, apiServers }, null, 2)}\n`,
+  );
+}
+
 /** 프로젝트 파일 (JSON) 하나를 `<folder>/project/` 의 v2 세대로 쓴다. */
 export async function writeBundleProject(folder, projectFile) {
   const file = JSON.parse(readFileSync(projectFile, "utf8"));

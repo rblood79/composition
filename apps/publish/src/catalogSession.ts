@@ -1,3 +1,4 @@
+import type { CatalogApiEnvironment } from "../../../packages/shared/src/catalog/runtime/catalogData";
 import type { CatalogLibrary } from "../../../packages/shared/src/catalog/document/types";
 import { CatalogPreviewSession } from "../../../packages/shared/src/catalog/runtime/catalogPreviewSession";
 import {
@@ -25,6 +26,7 @@ function browserStorage(): Storage | null {
 export function createPublishedSession(
   project: LoadedCatalogProject,
   library: CatalogLibrary,
+  environment?: CatalogApiEnvironment,
 ) {
   // 파일이 싣고 온 아이콘 — 세션이 문서를 처음 읽기 전에 (없는 이름은 자리만 잡고 전체를 부른다).
   installProjectIconData(project.icons);
@@ -44,6 +46,8 @@ export function createPublishedSession(
     // No Builder loads this app's API collections or runs their execution policy: the session does,
     // and shows what it loaded — never the design sample rows.
     standalone: true,
+    // ADR-356 — a delivered folder: where its `config.json` says the API servers are.
+    ...(environment ? { environment } : {}),
   });
   // ADR-286: the data definitions (collections · endpoints · variables) are the document's — the
   // session reads them from the snapshot; a published app has no Builder API rows to receive.

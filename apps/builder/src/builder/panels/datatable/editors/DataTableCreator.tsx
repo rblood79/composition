@@ -16,6 +16,7 @@
  * @see presets/dataTablePresets.ts (카탈로그) · @composition/sample-data (생성기, ADR-220) — DATATABLE_PRESET_SYSTEM.md 는 없다 (stale 참조 정리 2026-09-16)
  */
 
+import { apiServerAt } from "../../../../utils/data/apiServer";
 import type { IntakeSource } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
 import { CATALOG_COLLECTION_ROW_LIMIT } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { intakeRows } from "../utils/intakeRows";
@@ -574,8 +575,16 @@ export function DataTableCreator({
           // (사용자 결정 2 — the table and its API definition in one change; nothing runs.)
           setIsSubmitting(true);
           const id = crypto.randomUUID();
+          // (ADR-356 — the document's server: the project's with that address, else a new one.)
+          const { baseUrl, ...endpoint } = schemaDraft.endpoint;
+          const server = apiServerAt(baseUrl, [
+            ...useDataStore.getState().apiServers.values(),
+          ]);
           await applyDataChange({
             ops: [
+              ...(server.create
+                ? [{ op: "define_api_server" as const, server: server.create }]
+                : []),
               {
                 op: "create_collection",
                 id,
@@ -590,8 +599,9 @@ export function DataTableCreator({
               {
                 op: "define_endpoint",
                 endpoint: {
-                  ...schemaDraft.endpoint,
-                  name: schemaDraft.endpoint.name || name,
+                  ...endpoint,
+                  server: server.key,
+                  name: endpoint.name || name,
                   headers: [],
                   bodyType: "none",
                   targetCollectionId: id,

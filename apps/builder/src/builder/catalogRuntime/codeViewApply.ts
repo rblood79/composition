@@ -40,6 +40,7 @@ import {
 } from "./codeViewApp";
 import {
   compareDefinitionFile,
+  planCodeViewApiServers,
   planCodeViewCollection,
   planCodeViewEndpoint,
   planCodeViewProjectState,
@@ -155,6 +156,7 @@ const DEFINITION_KINDS = new Set<CodeViewFileEntry["kind"]>([
   "toast",
   "collection",
   "endpoint",
+  "apiServers",
   "state",
   "theme",
   "component",
@@ -232,12 +234,15 @@ export function catalogCodeViewProjectPlan(input: {
   const checks: ((final: CatalogReader) => void)[] = [];
   // (A page's style file after its JSX: a class names a node the stage has.)
   const rank = (draft: CatalogCodeViewDraft) =>
-    DEFINITION_KINDS.has(kindOf(draft).kind)
-      ? 0
-      : kindOf(draft).kind === "pageStyle" ||
-          kindOf(draft).kind === "componentStyle"
-        ? 2
-        : 1;
+    // (An endpoint names a server: the servers' file first.)
+    kindOf(draft).kind === "apiServers"
+      ? -1
+      : DEFINITION_KINDS.has(kindOf(draft).kind)
+        ? 0
+        : kindOf(draft).kind === "pageStyle" ||
+            kindOf(draft).kind === "componentStyle"
+          ? 2
+          : 1;
   const ordered = drafts.toSorted((a, b) => rank(a) - rank(b));
   for (const draft of ordered) {
     const file = kindOf(draft);
@@ -268,6 +273,20 @@ export function catalogCodeViewProjectPlan(input: {
         final.getEntry(id)
           ? compareDefinitionFile(final, { kind, id }, draft.edited, reject)
           : reject(0, "notInCode", draft.path),
+      );
+    } else if (file.kind === "apiServers") {
+      planned = planCodeViewApiServers({
+        reader: stage,
+        edited: draft.edited,
+        reject,
+      });
+      checks.push((final) =>
+        compareDefinitionFile(
+          final,
+          { kind: "apiServers" },
+          draft.edited,
+          reject,
+        ),
       );
     } else if (file.kind === "state") {
       planned = planCodeViewProjectState({

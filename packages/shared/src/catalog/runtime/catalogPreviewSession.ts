@@ -1,3 +1,4 @@
+import type { CatalogApiEnvironment } from "./catalogData";
 import { aggregateReadsUnit } from "../../collections/fieldMeaning";
 import {
   eventCalendarOwnerOf,
@@ -494,6 +495,8 @@ export interface CatalogPreviewSessionOptions {
    * showed the sample rows.
    */
   standalone?: boolean;
+  /** ADR-356 — a delivered folder's environment file: the API servers' addresses by key. */
+  environment?: CatalogApiEnvironment;
 }
 /** ADR-315 Phase 5 증분 5g — a pinned rows' answer's key: the Table node and its pins. */
 const pinAnswerKey = (
@@ -562,6 +565,7 @@ export class CatalogPreviewSession {
     return graph
       ? catalogRuntimeData(graph, this.runtimeRows, {
           standalone: this.options.standalone,
+          environment: this.options.environment,
         })
       : { collections: [], apiEndpoints: [], variables: [] };
   }

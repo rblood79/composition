@@ -37,6 +37,7 @@ import {
 import { codeViewProjectNames } from "./names";
 import {
   codeName,
+  generateApiServersFile,
   generateCollectionFile,
   generateEndpointFile,
   generateProjectStateFile,
@@ -49,6 +50,8 @@ export type CodeViewFileKind =
   | "page"
   | "collection"
   | "endpoint"
+  /** ADR-356 — `src/state/apiServers.ts` (a project with an API server). */
+  | "apiServers"
   | "state"
   /** ADR-296 Phase 4 — `src/pages/<Page>.css` (the page's node styles). */
   | "pageStyle"
@@ -147,6 +150,8 @@ export function codeViewFileTree(
         id,
       });
   }
+  if (project.apiServerIds?.length)
+    files.push({ path: "src/state/apiServers.ts", kind: "apiServers" });
   files.push({ path: "src/state/project.ts", kind: "state" });
   for (const origin of origins.filter((item) => item.locked))
     files.push({
@@ -185,6 +190,8 @@ export function generateCodeViewFile(
       return generateCollectionFile({ reader: reader as never, id: file.id! });
     case "endpoint":
       return generateEndpointFile({ reader: reader as never, id: file.id! });
+    case "apiServers":
+      return generateApiServersFile({ reader: reader as never });
     case "state":
       return generateProjectStateFile({ reader: reader as never });
     case "html":

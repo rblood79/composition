@@ -2,6 +2,7 @@
  * ADR-350 Decision 7 — whether a collection's API rows are its whole answer (`runtimeReads`): one
  * run's end read as the Preview reads it, and 「Read all」 (every page by the shared whole read).
  */
+import { onServer } from "./__tests__/support/testApiServer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { wholeRuntimeTables } from "../../panels/datatable/utils/runtimeReadBasis";
 import {
@@ -43,7 +44,7 @@ const endpoint = (patch: Partial<ApiEndpoint> = {}): ApiEndpoint => ({
   name: "people",
   project_id: "p",
   method: "GET",
-  baseUrl: "https://example.test",
+  ...onServer("https://example.test"),
   path: "/people",
   headers: [],
   queryParams: [
@@ -382,29 +383,29 @@ describe("ADR-350 Decision 7 — 「Read all」 sends what a run sends", () => {
     vault.secrets = new Map();
   });
 
-  it("a stored secret in the base address is substituted, as `executeApiEndpoint` does", async () => {
-    vault.secrets = new Map([["TENANT", "t1"]]);
-    const asked: string[] = [];
+  it("asks under the server's prefix, and follows no redirect (ADR-356)", async () => {
+    const asked: { url: string; redirect?: string }[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: string | URL) => {
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
         const raw = new URL(String(input), "http://localhost");
-        asked.push(
-          raw.pathname === "/api/proxy"
-            ? raw.searchParams.get("url")!
-            : raw.href,
-        );
+        asked.push({
+          url:
+            raw.pathname === "/api/proxy"
+              ? raw.searchParams.get("url")!
+              : raw.href,
+          redirect: init?.redirect,
+        });
         return new Response(JSON.stringify({ items: ROWS, total: 3 }), {
           headers: { "content-type": "application/json" },
         });
       }),
     );
-    const h = store(
-      endpoint({ baseUrl: "https://example.test/{{secret.TENANT}}" }),
-    );
+    const h = store(endpoint(onServer("https://example.test/t1/")));
     await h.readAll();
     expect(asked).toHaveLength(1);
-    expect(new URL(asked[0]!).pathname).toBe("/t1/people");
+    expect(new URL(asked[0]!.url).pathname).toBe("/t1/people");
+    expect(asked[0]!.redirect).toBe("manual");
     expect(h.state.runtimeReads.get("c1")).toMatchObject({ complete: true });
   });
 });

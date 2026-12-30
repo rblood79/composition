@@ -208,11 +208,19 @@ try {
               useMockData: false,
             },
             {
+              kind: "apiServer",
+              id: "data:apiServer:api",
+              name: "api",
+              key: "api",
+              baseUrl: REMOTE,
+              credentials: "same-origin",
+            },
+            {
               kind: "endpoint",
               id: "data:endpoint:orders",
               name: "listOrders",
               method: "GET",
-              baseUrl: REMOTE,
+              serverId: "data:apiServer:api",
               path: "/orders",
               headers: [],
               queryParams: [
@@ -237,7 +245,7 @@ try {
               id: "data:endpoint:bare",
               name: "listBare",
               method: "GET",
-              baseUrl: REMOTE,
+              serverId: "data:apiServer:api",
               path: "/bare",
               headers: [],
               queryParams: [
@@ -258,7 +266,7 @@ try {
               id: "data:endpoint:numbered",
               name: "numbered",
               method: "GET",
-              baseUrl: REMOTE,
+              serverId: "data:apiServer:api",
               path: "/numbered",
               headers: [],
               queryParams: [
@@ -280,7 +288,7 @@ try {
               id: "data:endpoint:broken",
               name: "broken",
               method: "GET",
-              baseUrl: REMOTE,
+              serverId: "data:apiServer:api",
               path: "/broken",
               headers: [],
               queryParams: [

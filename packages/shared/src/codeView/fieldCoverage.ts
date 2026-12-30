@@ -6,6 +6,7 @@
  * 285 · 294 vocabulary). The static test (`fieldCoverage.static.test.ts`) checks the table's
  * shape; the read gates of each phase check the forms.
  */
+import type { ApiServerEntry } from "../catalog/document/types";
 import type {
   AssetEntry,
   CatalogDataField,
@@ -41,6 +42,7 @@ export type CodeViewFile =
   | "src/Toast.tsx"
   | "src/theme.css"
   | "src/state/project.ts"
+  | "src/state/apiServers.ts"
   | "src/data/<collection>.ts"
   | "src/api/<endpoint>.ts"
   | "src/components/<Name>.tsx"
@@ -159,6 +161,12 @@ export const PROJECT_COVERAGE: CodeViewCoverage<ProjectEntry> = {
     "src/api/<endpoint>.ts",
     "one file per endpoint",
     "setEndpoint · removeEndpoint",
+    3,
+  ),
+  apiServerIds: at(
+    "src/state/apiServers.ts",
+    "export const apiServers = {<key>: {…}}",
+    "setApiServer · removeApiServer",
     3,
   ),
   projectVariableIds: at(
@@ -1289,6 +1297,16 @@ export const DATA_FIELD_COVERAGE: CodeViewCoverage<CatalogDataField> = {
   ),
 };
 
+const SERVER_FILE = "src/state/apiServers.ts";
+export const API_SERVER_COVERAGE: CodeViewCoverage<ApiServerEntry> = {
+  kind: KIND,
+  id: IDENTITY,
+  name: at(SERVER_FILE, "<key>: {name}", "setApiServer", 3),
+  key: at(SERVER_FILE, "<key>: {…}", "setApiServer", 3),
+  baseUrl: at(SERVER_FILE, "<key>: {baseUrl}", "setApiServer", 3),
+  credentials: at(SERVER_FILE, "<key>: {credentials}", "setApiServer", 3),
+};
+
 export const ENDPOINT_COVERAGE: CodeViewCoverage<EndpointEntry> = {
   kind: KIND,
   id: IDENTITY,
@@ -1305,7 +1323,12 @@ export const ENDPOINT_COVERAGE: CodeViewCoverage<EndpointEntry> = {
     3,
   ),
   method: at("src/api/<endpoint>.ts", "endpoint({method})", "setEndpoint", 3),
-  baseUrl: at("src/api/<endpoint>.ts", "endpoint({url})", "setEndpoint", 3),
+  serverId: at(
+    "src/api/<endpoint>.ts",
+    "endpoint({server: <key>})",
+    "setEndpoint",
+    3,
+  ),
   path: at("src/api/<endpoint>.ts", "endpoint({url})", "setEndpoint", 3),
   headers: at(
     "src/api/<endpoint>.ts",
@@ -1433,5 +1456,6 @@ export const CODE_VIEW_COVERAGE = {
   CollectionEntry: COLLECTION_COVERAGE,
   CatalogDataField: DATA_FIELD_COVERAGE,
   EndpointEntry: ENDPOINT_COVERAGE,
+  ApiServerEntry: API_SERVER_COVERAGE,
   ProjectVariableEntry: PROJECT_VARIABLE_COVERAGE,
 } as const;

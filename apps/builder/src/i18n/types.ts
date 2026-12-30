@@ -587,6 +587,7 @@ export interface TranslationKeys {
     entryDataCollectionDelete: string;
     entryDataCollectionUpdate: string;
     entryDataSource: string;
+    entryDataServer: string;
     entryDataEndpoint: string;
     entryDataBinding: string;
     entryDefault: string;

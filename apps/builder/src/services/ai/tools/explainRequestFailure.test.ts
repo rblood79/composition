@@ -7,6 +7,7 @@
  * - 참조 없음 → 가장 최근 실패 실행 · 실행 기록 없음 → 안내 오류 · 성공 실행도 설명 가능
  * - 쓰기 0
  */
+import { onServer } from "../../../builder/stores/utils/__tests__/support/testApiServer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDataStore } from "../../../builder/stores/data";
 import type {
@@ -59,7 +60,7 @@ function endpoint(overrides: Partial<ApiEndpoint> = {}): ApiEndpoint {
     name: "getUsers",
     project_id: "p1",
     method: "POST",
-    baseUrl: "https://api.example.com",
+    ...onServer("https://api.example.com"),
     path: "/users",
     headers: [{ key: "X-API-Key", value: HDR_CANARY, enabled: true }],
     queryParams: [

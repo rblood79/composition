@@ -5,6 +5,7 @@
  * sort · When), the whole application one step (one Undo). A change outside the positions applies
  * nothing; the panel names its lines.
  */
+import { endpointUrl } from "../../utils/data/apiServer";
 import {
   stageOver,
   type CatalogCommand,
@@ -61,8 +62,7 @@ export function codeViewDataOf(
   tables: readonly DataTable[],
   endpoints: readonly ApiEndpoint[],
 ): { collections: CodeViewCollection[]; endpoints: CodeViewEndpoint[] } {
-  const url = (endpoint: ApiEndpoint) =>
-    `${endpoint.baseUrl ?? ""}${endpoint.path ?? ""}`;
+  const url = endpointUrl;
   return {
     collections: tables.map((table) => {
       const endpoint = table.useMockData

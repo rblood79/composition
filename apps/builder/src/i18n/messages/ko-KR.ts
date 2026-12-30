@@ -1419,6 +1419,7 @@ const catalog: TranslationKeys = {
     entryDataCollectionDelete: "컬렉션 삭제 — {name}",
     entryDataCollectionUpdate: "컬렉션 변경 — {name}",
     entryDataSource: "데이터 소스 변경",
+    entryDataServer: "API 서버 — {name}",
     entryDataEndpoint: "API 정의 — {name}",
     entryDataBinding: "데이터 연결 — {name}",
     entryDefault: "변경",
@@ -2511,7 +2512,7 @@ const catalog: TranslationKeys = {
     runIdRef:
       "실행 id (list_api_endpoints 의 lastRun.runId). 생략하면 그 endpoint 의 마지막 실행.",
     proposeDataChange:
-      "데이터 변경을 제안합니다 — collection 생성/필드/행/소스 · API endpoint 정의 (define_endpoint, 인증 값은 {{secret.KEY}} placeholder) · 요소↔collection 바인딩 (bind_element). 사용자가 diff 를 보고 승인해야 적용되며 실행 취소 (undo) 로 되돌릴 수 있습니다. 삭제 계열 op 는 제안할 수 없습니다. 먼저 list_collections / get_collection / list_api_endpoints 로 id 를 확인하세요.",
+      "데이터 변경을 제안합니다 — collection 생성/필드/행/소스 · API 서버 (define_api_server — key · 주소) · API endpoint 정의 (define_endpoint — server 는 서버의 key, 인증 값은 {{secret.KEY}} placeholder) · 요소↔collection 바인딩 (bind_element). 사용자가 diff 를 보고 승인해야 적용되며 실행 취소 (undo) 로 되돌릴 수 있습니다. 삭제 계열 op 는 제안할 수 없습니다. 먼저 list_collections / get_collection / list_api_endpoints 로 id 를 확인하세요.",
     createTableFromDescription:
       "사용자의 설명으로 새 데이터 테이블을 제안합니다. 당신은 스키마와 샘플 행 **생성 규칙** 만 냅니다 (fields[].generate — enum 값, 숫자 범위, 날짜 범위, 다른 collection 참조(reference) 등). 전화·도시·주소·회사·상품·금융·이미지 같은 사실적 값은 generate 규칙 { kind: 'generate', type: '<종류>' } 로 — 종류 이름 (phone, city, address …) 은 kind 가 아니라 type 에 넣으세요 (예: { kind: 'generate', type: 'phone' }). 샘플 행은 코드가 규칙대로 만들어 검증하므로 행을 직접 쓰지 마세요. 필드는 사용자가 말한 것만 (기본 id 필드 1개는 추가해도 됨). 제목·이름 같은 텍스트 필드에는 sentence, 사람 이름에만 name 규칙을 쓰고, sampleCount 는 사용자가 수를 말하지 않으면 생략하세요 (기본 5). 설명이 모호하면 (필드 수·상태 값·참조 대상) 객관식 1~2문항으로 먼저 물어보세요. 결과는 승인 다이얼로그 (스키마 표 + 샘플 행 미리보기) 를 지나 적용되고 실행 취소로 되돌릴 수 있습니다. 거부되면 사용자의 지적을 반영해 규칙을 고쳐 다시 부르세요. 같은 이름의 테이블이 이미 있으면 만들지 않습니다 — 그 테이블 수정은 propose_data_change.",
     understandPaste:
@@ -3561,6 +3562,18 @@ const catalog: TranslationKeys = {
     fieldAdded: '필드 "{key}" 를 추가했습니다.',
     apiSend: "보내기",
     apiSending: "보내는 중…",
+    apiServer: "API 서버",
+    apiServers: "API 서버",
+    apiServerAdd: "API 서버 추가",
+    apiServerName: "이름",
+    apiServerKey: "환경 설정 이름",
+    apiServerAddress: "주소",
+    apiServerCookies: "다른 주소에도 쿠키 보내기",
+    apiServerAskAdd: "추가",
+    apiPath: "경로",
+    apiPathPlaceholder: "/users — 주소나 cURL 을 붙여 넣어도 됩니다",
+    apiUrlNotAddress: "주소는 http:// · https:// 또는 / 로 시작해야 합니다.",
+    apiMoveToSecrets: "비밀 값으로 옮기기",
     apiUrlPlaceholder: "https://api.example.com/users",
     apiTabParams: "Params",
     apiTabAuth: "인증",
@@ -6454,6 +6467,36 @@ const dataErrorMessages: LocaleMessages["strings"] = {
   "dataError.projectMissing": "프로젝트 ID가 없습니다.",
   "dataError.endpointDuplicate": (args) =>
     `엔드포인트 이름이 이미 사용 중입니다: ${String(args?.name ?? "")}`,
+  "datatable.apiServerUses": (args) => `API ${String(args?.count ?? 0)}개`,
+  "datatable.apiServerDelete": (args) =>
+    `API 서버 삭제: ${String(args?.name ?? "")}`,
+  "datatable.apiServerAsk": (args) =>
+    `${String(args?.address ?? "")} 은 아직 없는 API 서버입니다. 추가할까요?`,
+  "datatable.apiServerWillAdd": (args) =>
+    `API 서버 「${String(args?.key ?? "")}」 (${String(args?.address ?? "")}) 를 함께 추가합니다.`,
+  "datatable.apiServerWillUse": (args) =>
+    `API 서버 「${String(args?.key ?? "")}」 를 씁니다.`,
+  "datatable.apiSecretsMoved": (args) =>
+    `인증 값 ${String(args?.count ?? 0)}개를 비밀 값으로 옮겼습니다.`,
+  "datatable.apiWrittenCredentials": (args) =>
+    `인증 값이 글자로 적혀 있습니다: ${String(args?.names ?? "")}. 게시하면 누구나 볼 수 있습니다.`,
+  "dataDiff.defineServerNew": (args) =>
+    `API 서버 추가 ${String(args?.key ?? "")} (${String(args?.address ?? "")})`,
+  "dataDiff.defineServerUpdate": (args) =>
+    `API 서버 변경 ${String(args?.key ?? "")} (${String(args?.address ?? "")})`,
+  "dataDiff.deleteServer": (args) => `API 서버 삭제 ${String(args?.key ?? "")}`,
+  "dataDiff.serverCookies": "다른 주소에도 쿠키를 보냄",
+  "history.entryDataServer": (args) => `API 서버 — ${String(args?.name ?? "")}`,
+  "dataError.serverKey": (args) =>
+    `환경 설정 이름은 영문 소문자 · 숫자 · 하이픈만 쓸 수 있습니다: ${String(args?.key ?? "")}`,
+  "dataError.serverKeyTaken": (args) =>
+    `환경 설정 이름이 이미 사용 중입니다: ${String(args?.key ?? "")}`,
+  "dataError.serverAddress":
+    "API 서버의 주소는 http(s) 주소이거나 / 로 시작하는 경로여야 합니다. 사용자 이름 · 비밀번호 · ? · # · {{ }} 는 쓸 수 없습니다.",
+  "dataError.serverMissing": (args) =>
+    `API 서버를 찾을 수 없습니다: ${String(args?.key ?? "")}`,
+  "dataError.serverInUse": (args) =>
+    `API 「${String(args?.name ?? "")}」 가 쓰는 서버라 지울 수 없습니다: ${String(args?.key ?? "")}`,
   "dataError.endpointName": "엔드포인트 이름을 입력하세요.",
   "dataError.endpointMissing": (args) =>
     `API 엔드포인트를 찾을 수 없습니다: ${String(args?.id ?? "")}`,

@@ -1,4 +1,11 @@
 import type { ApiEndpointDefinition } from "../types/collection.types";
+import { readsVault } from "../upload/plaintextTokenGate";
+import {
+  assertNoApiRedirect,
+  joinApiAddress,
+  nextApiAddress,
+  type ApiScope,
+} from "./apiServerAddress";
 import { outgoingRecord } from "./intake/outgoing";
 import type { IntakeCollection } from "./intake/queryItems";
 
@@ -176,6 +183,28 @@ export interface EndpointRequestExtra {
   body?: unknown;
 }
 
+/** Whether the next page's `cursor` is an address to follow (the endpoint has no place for one). */
+const followsCursor = (
+  endpoint: ApiEndpointDefinition,
+  cursor: string | undefined,
+): boolean =>
+  !!cursor &&
+  !endpointReadsTemplate(endpoint, "cursor") &&
+  /^(https?:)?\//.test(cursor);
+
+/** An endpoint's final address under its API server (its path · query resolved, a view's added). */
+function endpointAddress(
+  endpoint: ApiEndpointDefinition,
+  resolve: EndpointTemplateResolver | undefined,
+  extra: EndpointRequestExtra | undefined,
+): { url: URL; scope: ApiScope } {
+  const { path, query } = resolvedEndpointParts(endpoint, resolve);
+  const joined = joinApiAddress(endpoint.baseUrl, path);
+  for (const [key, value] of [...query, ...(extra?.query ?? [])])
+    joined.url.searchParams.append(key, value);
+  return joined;
+}
+
 /**
  * ADR-325 Decision 2 — a query request's identity, from the parts it is fetched with: the method,
  * the address (a URL cursor followed as is — `loadCollectionEndpoint`'s target — or the page a
@@ -188,26 +217,16 @@ export function endpointRequestKey(
   cursor?: string,
   extra?: EndpointRequestExtra,
 ): string | undefined {
-  let parts: ReturnType<typeof resolvedEndpointParts>;
+  let address: string;
+  let target: string;
+  const followed = followsCursor(endpoint, cursor);
   try {
-    parts = resolvedEndpointParts(endpoint, resolve);
+    const { url, scope } = endpointAddress(endpoint, resolve, extra);
+    address = url.href;
+    target = followed ? nextApiAddress(cursor!, url, scope).href : address;
   } catch {
     return undefined;
   }
-  const params = new URLSearchParams(
-    [...parts.query, ...(extra?.query ?? [])].map(([key, value]) => [
-      key,
-      value,
-    ]),
-  ).toString();
-  const address = `${endpoint.baseUrl}${parts.path}${params ? `?${params}` : ""}`;
-  const followed =
-    cursor &&
-    !endpointReadsTemplate(endpoint, "cursor") &&
-    /^(https?:)?\//.test(cursor);
-  const target = followed
-    ? new URL(cursor, new URL(address, "http://localhost/")).href
-    : address;
   // (A cursor the request carries nowhere visible — a template's · a view's page is in the address.)
   const page =
     cursor !== undefined &&
@@ -215,7 +234,9 @@ export function endpointRequestKey(
     !address.includes(encodeURIComponent(cursor))
       ? `#${cursor}`
       : "";
-  return `${(endpoint.method ?? "GET").toUpperCase()} ${target}${page}${extra?.body === undefined ? "" : ` ${JSON.stringify(extra.body)}`}`;
+  // (ADR-356 — with cookies another answer may come: another request.)
+  const cookies = endpoint.credentials === "include" ? " +cookies" : "";
+  return `${(endpoint.method ?? "GET").toUpperCase()} ${target}${page}${cookies}${extra?.body === undefined ? "" : ` ${JSON.stringify(extra.body)}`}`;
 }
 
 /** The request body: a view's JSON over the endpoint's body template object, else the template. */
@@ -242,7 +263,11 @@ function requestBody(
   );
 }
 
-/** An endpoint's request parts (URL · headers · method · timeout signal) — the query and the submit share them. */
+/**
+ * An endpoint's request parts (URL · its server's scope · headers · method · cookies · timeout
+ * signal) — every request of the runtime is made of them. A redirect is not followed: its target is
+ * not the server the author named (`sendEndpointRequest` refuses the answer).
+ */
 export function buildEndpointRequest(
   endpoint: ApiEndpointDefinition,
   signal: AbortSignal,
@@ -251,10 +276,7 @@ export function buildEndpointRequest(
 ) {
   if (endpoint.executionMode === "server")
     throw new Error("서버 API 실행 서비스가 연결되지 않았습니다");
-  const { path, query } = resolvedEndpointParts(endpoint, resolve);
-  const url = new URL(`${endpoint.baseUrl}${path}`, window.location.href);
-  for (const [key, value] of [...query, ...(extra?.query ?? [])])
-    url.searchParams.append(key, value);
+  const { url, scope } = endpointAddress(endpoint, resolve, extra);
   const headers: Record<string, string> = {
     ...(Array.isArray(endpoint.headers)
       ? Object.fromEntries(
@@ -270,7 +292,39 @@ export function buildEndpointRequest(
     timeout > 0 && Number.isFinite(timeout)
       ? AbortSignal.any([signal, AbortSignal.timeout(timeout)])
       : signal;
-  return { url, headers, method, signal: requestSignal };
+  return {
+    url,
+    scope,
+    headers,
+    method,
+    signal: requestSignal,
+    credentials: endpoint.credentials ?? ("same-origin" as const),
+    redirect: "manual" as const,
+  };
+}
+
+/** Sends a request made of `buildEndpointRequest`'s parts; a redirect answer is an error. */
+export async function sendEndpointRequest(
+  { url, scope: _scope, ...init }: ReturnType<typeof buildEndpointRequest>,
+  body: BodyInit | undefined,
+  fetcher: EndpointFetch = fetch,
+): Promise<Response> {
+  const response = await fetcher(url, { ...init, body });
+  assertNoApiRedirect(response);
+  return response;
+}
+
+/** The request's body as it goes: none on a GET · HEAD, and never a stored secret's name. */
+function sentBody(
+  method: string,
+  body: string | undefined,
+  fetcher: EndpointFetch | undefined,
+): string | undefined {
+  if (method === "GET" || method === "HEAD") return undefined;
+  // (The Builder's own sender puts the stored values in; a screen without the vault cannot.)
+  if (!fetcher && body !== undefined && readsVault(body))
+    throw new Error("본문이 비밀 값을 참조해 이 화면에서 보낼 수 없습니다");
+  return body;
 }
 
 /** A query response's items (`responseMapping.dataPath`) — none = `[]`. */
@@ -306,31 +360,22 @@ export async function loadCollectionEndpoint(
   resolve?: EndpointTemplateResolver,
   cursor?: string,
   extra?: EndpointRequestExtra,
-  fetcher: EndpointFetch = fetch,
+  fetcher?: EndpointFetch,
 ): Promise<EndpointAnswerShape> {
-  const {
-    url,
-    headers,
-    method,
-    signal: requestSignal,
-  } = buildEndpointRequest(endpoint, signal, resolve, extra);
-  const target =
-    cursor &&
-    !endpointReadsTemplate(endpoint, "cursor") &&
-    /^(https?:)?\//.test(cursor)
-      ? new URL(cursor, url)
-      : url;
+  const parts = buildEndpointRequest(endpoint, signal, resolve, extra);
+  const url = followsCursor(endpoint, cursor)
+    ? nextApiAddress(cursor!, parts.url, parts.scope)
+    : parts.url;
   const body = requestBody(
     endpoint,
     extra,
     (await intake()).stringifyJsonLossless,
   );
-  const response = await fetcher(target, {
-    method,
-    headers,
-    signal: requestSignal,
-    body: method !== "GET" && method !== "HEAD" ? body : undefined,
-  });
+  const response = await sendEndpointRequest(
+    { ...parts, url },
+    sentBody(parts.method, body, fetcher),
+    fetcher,
+  );
   if (!response.ok)
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
   return readEndpointAnswer(
@@ -462,23 +507,16 @@ export async function loadCollectionFacet(
   resolve?: EndpointTemplateResolver,
   extra?: EndpointRequestExtra,
 ): Promise<{ items: { value: unknown; count: number }[]; cursor?: string }> {
-  const {
-    url,
-    headers,
-    method,
-    signal: requestSignal,
-  } = buildEndpointRequest(endpoint, signal, resolve, extra);
+  const parts = buildEndpointRequest(endpoint, signal, resolve, extra);
   const body = requestBody(
     endpoint,
     extra,
     (await intake()).stringifyJsonLossless,
   );
-  const response = await fetch(url, {
-    method,
-    headers,
-    signal: requestSignal,
-    body: method !== "GET" && method !== "HEAD" ? body : undefined,
-  });
+  const response = await sendEndpointRequest(
+    parts,
+    sentBody(parts.method, body, undefined),
+  );
   if (!response.ok)
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
   const result = (await responseJson(response)) as {
@@ -513,21 +551,15 @@ export async function executeCollectionEndpoint(
   signal: AbortSignal,
   resolve?: EndpointTemplateResolver,
 ): Promise<unknown> {
-  const {
-    url,
-    headers,
-    method,
-    signal: requestSignal,
-  } = buildEndpointRequest(endpoint, signal, resolve);
-  const response = await fetch(url, {
-    method,
-    headers,
-    signal: requestSignal,
-    body:
-      method !== "GET" && method !== "HEAD" && endpoint.bodyType !== "none"
-        ? endpoint.bodyTemplate
-        : undefined,
-  });
+  const parts = buildEndpointRequest(endpoint, signal, resolve);
+  const response = await sendEndpointRequest(
+    parts,
+    sentBody(
+      parts.method,
+      endpoint.bodyType !== "none" ? endpoint.bodyTemplate : undefined,
+      undefined,
+    ),
+  );
   if (!response.ok)
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
   return mappedItems(endpoint, await responseJson(response));
@@ -610,23 +642,17 @@ export async function submitCollectionEndpoint(
   body: unknown,
   signal: AbortSignal,
 ): Promise<unknown> {
-  const {
-    url,
-    headers,
-    method,
-    signal: requestSignal,
-  } = buildEndpointRequest(endpoint, signal);
+  const parts = buildEndpointRequest(endpoint, signal);
+  const { headers, method } = parts;
   if (method === "GET" || method === "HEAD")
     throw new Error(`${method} endpoint 는 body 를 보낼 수 없습니다`);
   if (!Object.keys(headers).some((key) => key.toLowerCase() === "content-type"))
     headers["Content-Type"] = "application/json";
   const { stringifyJsonLossless } = await intake();
-  const response = await fetch(url, {
-    method,
-    headers,
-    signal: requestSignal,
-    body: body === undefined ? undefined : stringifyJsonLossless(body),
-  });
+  const response = await sendEndpointRequest(
+    parts,
+    body === undefined ? undefined : stringifyJsonLossless(body),
+  );
   const errorsPath = endpoint.responseMapping?.errorsPath;
   if (!response.ok) {
     const errors = errorsPath

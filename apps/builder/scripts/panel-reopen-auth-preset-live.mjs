@@ -172,11 +172,19 @@ try {
         label: "data",
         puts: [
           {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: "https://api.test",
+            credentials: "same-origin",
+          },
+          {
             kind: "endpoint",
             id: "data:endpoint:api",
             name: "api",
             method: "GET",
-            baseUrl: "https://api.test",
+            serverId: "data:apiServer:api",
             path: "/one",
             headers: [
               { key: "X-API-Key", value: "raw", enabled: true },

@@ -14,7 +14,9 @@ import {
 } from "../document/pagesSystem";
 import type { VariableDef } from "../../state/variable.types";
 import type { ApiEndpointDefinition } from "../../types/collection.types";
+import type { ApiCredentials } from "../../collections/apiServerAddress";
 import type {
+  ApiServerEntry,
   CollectionEntry,
   DataEntry,
   EndpointEntry,
@@ -42,7 +44,16 @@ export interface CatalogRuntimeDataOptions {
    * **Why (2026-11-26 live)**: Publish showed `MOCK-*` rows for an API collection it had not loaded.
    */
   readonly standalone?: boolean;
+  /** ADR-356 §6.2 — a delivered bundle's environment: each server's address by its key. */
+  readonly environment?: CatalogApiEnvironment;
 }
+/** What the environment file gives a server (by key): its address, and its cookies rule if any. */
+export type CatalogApiEnvironment = Readonly<
+  Record<
+    string,
+    { readonly baseUrl: string; readonly credentials?: ApiCredentials }
+  >
+>;
 const NO_ROWS: Row[] = [];
 const COLLECTION = "data:collection:";
 const raw = (id: string, prefix: string) =>
@@ -58,7 +69,9 @@ function entriesOf<K extends DataEntry["kind"]>(
       ? project?.collectionIds
       : kind === "endpoint"
         ? project?.endpointIds
-        : project?.projectVariableIds;
+        : kind === "apiServer"
+          ? project?.apiServerIds
+          : project?.projectVariableIds;
   const out: Extract<DataEntry, { kind: K }>[] = [];
   for (const id of ids ?? []) {
     const entry = reader.getEntry(id) as DataEntry | undefined;
@@ -115,20 +128,48 @@ function collectionOf(
 
 const endpointCache = new WeakMap<
   EndpointEntry,
-  { target: string | undefined; endpoint: ApiEndpointDefinition }
+  {
+    target: string | undefined;
+    server: ApiServerEntry | undefined;
+    environment: CatalogApiEnvironment | undefined;
+    endpoint: ApiEndpointDefinition;
+  }
 >();
-/** The runtime projection (no server secret mapping) + the collection it fills (id · name). */
+/**
+ * The runtime projection (no server secret mapping), the API server resolved — the environment's
+ * address over the document's — and the collection it fills (id · name).
+ */
 function endpointOf(
   entry: EndpointEntry,
   target: CollectionEntry | undefined,
+  server: ApiServerEntry | undefined,
+  environment: CatalogApiEnvironment | undefined,
 ): ApiEndpointDefinition {
   const cached = endpointCache.get(entry);
-  if (cached && cached.target === target?.name) return cached.endpoint;
-  const { kind: _kind, id, targetCollectionId: _target, ...definition } = entry;
+  if (
+    cached &&
+    cached.target === target?.name &&
+    cached.server === server &&
+    cached.environment === environment
+  )
+    return cached.endpoint;
+  const {
+    kind: _kind,
+    id,
+    targetCollectionId: _target,
+    serverId: _server,
+    ...definition
+  } = entry;
+  const given =
+    server && environment && Object.hasOwn(environment, server.key)
+      ? environment[server.key]
+      : undefined;
   const endpoint = {
     ...toRuntimeApiEndpoint({
       ...(definition as unknown as Omit<ApiEndpointDefinition, "id">),
       id: raw(id, "data:endpoint:"),
+      baseUrl: given?.baseUrl ?? server?.baseUrl ?? "",
+      credentials: given?.credentials ?? server?.credentials ?? "same-origin",
     }),
     ...(target
       ? {
@@ -137,7 +178,12 @@ function endpointOf(
         }
       : {}),
   } as ApiEndpointDefinition;
-  endpointCache.set(entry, { target: target?.name, endpoint });
+  endpointCache.set(entry, {
+    target: target?.name,
+    server,
+    environment,
+    endpoint,
+  });
   return endpoint;
 }
 
@@ -159,6 +205,7 @@ const resultCache = new WeakMap<
     entries: readonly unknown[];
     rows: ReadonlyMap<string, Row[]> | undefined;
     standalone: boolean;
+    environment: CatalogApiEnvironment | undefined;
     data: CatalogRuntimeData;
   }
 >();
@@ -175,12 +222,15 @@ export function catalogRuntimeData(
   const project = reader.getEntry(reader.projectId) as object | undefined;
   const collections = entriesOf(reader, "collection");
   const endpoints = entriesOf(reader, "endpoint");
+  const servers = entriesOf(reader, "apiServer");
+  const { environment } = options;
   const variables = entriesOf(reader, "projectVariable");
   // (ADR-337 — the Pages system collection reads the pages: its rows are part of the key.)
   const pages = collections.find(isPagesSystemCollection);
   const entries = [
     ...collections,
     ...endpoints,
+    ...servers,
     ...variables,
     ...(pages ? [pagesSystemRows(reader, pages)] : []),
   ];
@@ -189,6 +239,7 @@ export function catalogRuntimeData(
     cached &&
     cached.rows === runtimeRows &&
     cached.standalone === standalone &&
+    cached.environment === environment &&
     cached.entries.length === entries.length &&
     cached.entries.every((entry, index) => entry === entries[index])
   )
@@ -214,11 +265,19 @@ export function catalogRuntimeData(
           ? (reader.getEntry(entry.targetCollectionId) as
               CollectionEntry | undefined)
           : undefined,
+        servers.find((server) => server.id === entry.serverId),
+        environment,
       ),
     ),
     variables: variables.map(variableOf),
   };
   if (project)
-    resultCache.set(project, { entries, rows: runtimeRows, standalone, data });
+    resultCache.set(project, {
+      entries,
+      rows: runtimeRows,
+      standalone,
+      environment,
+      data,
+    });
   return data;
 }

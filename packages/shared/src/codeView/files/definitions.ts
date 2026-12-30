@@ -13,6 +13,7 @@
  *
  * Ids are identity, never text: a field keeps its id by its key (else by its place).
  */
+import type { ApiServerEntry } from "../../catalog/document/types";
 import { fieldReferenceOf } from "../../collections/fieldReference";
 import {
   isPagesSystemCollection,
@@ -210,10 +211,47 @@ export function generateCollectionFile(input: {
   return { ...out.done(), symbols: { variables: {}, fields: {} } };
 }
 
-/** The endpoint's fields as `endpoint({...})` writes them (kind · id · name are the file's). */
-export function endpointFields(entry: EndpointEntry): Record<string, unknown> {
-  const { kind: _kind, id: _id, name: _name, ...rest } = entry;
-  return rest;
+/**
+ * The endpoint's fields as `endpoint({...})` writes them (kind · id · name are the file's). Its API
+ * server is written by its key — the name `src/state/apiServers.ts` and the environment file use.
+ */
+export function endpointFields(
+  entry: EndpointEntry,
+  reader: Pick<Reader, "getEntry">,
+): Record<string, unknown> {
+  const { kind: _kind, id: _id, name: _name, serverId, ...rest } = entry;
+  const server = reader.getEntry(serverId) as ApiServerEntry | undefined;
+  return { server: server?.key ?? "", ...rest };
+}
+
+/** ADR-356 — the API servers: `key: {name, baseUrl, credentials}` each. */
+export function generateApiServersFile(input: {
+  reader: Reader;
+}): CodeViewResult {
+  const project = input.reader.getEntry(input.reader.projectId) as ProjectEntry;
+  const servers = Object.fromEntries(
+    (project.apiServerIds ?? []).flatMap((id) => {
+      const entry = input.reader.getEntry(id) as ApiServerEntry | undefined;
+      return entry?.kind === "apiServer"
+        ? [
+            [
+              entry.key,
+              {
+                name: entry.name,
+                baseUrl: entry.baseUrl,
+                credentials: entry.credentials,
+              },
+            ],
+          ]
+        : [];
+    }),
+  );
+  const out = new CodeWriter();
+  out.start();
+  const from = out.length;
+  out.write(`export const apiServers = ${codeLiteral(servers)};`);
+  out.anchor(from, { kind: "derived", key: "apiServers" }).end();
+  return { ...out.done(), symbols: { variables: {}, fields: {} } };
 }
 
 export function generateEndpointFile(input: {
@@ -229,7 +267,9 @@ export function generateEndpointFile(input: {
   out.line();
   out.start();
   const from = out.length;
-  out.write(`export default endpoint(${codeLiteral(endpointFields(entry))});`);
+  out.write(
+    `export default endpoint(${codeLiteral(endpointFields(entry, input.reader))});`,
+  );
   out.anchor(from, { kind: "derived", key: "endpoint" }).end();
   return { ...out.done(), symbols: { variables: {}, fields: {} } };
 }

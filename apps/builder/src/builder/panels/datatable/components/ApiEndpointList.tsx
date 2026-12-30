@@ -7,6 +7,7 @@
  * 삭제. 행 선택이 곧 열기, 「Add API」 는 섹션 헤더의 +. 편집 UI 는 Data 본문.
  */
 
+import { endpointUrl } from "../../../../utils/data/apiServer";
 import { useMemo, useState } from "react";
 import { Globe, Play } from "lucide-react";
 import { Button } from "react-aria-components/Button";
@@ -141,7 +142,7 @@ export function ApiEndpointList({ projectId }: ApiEndpointListProps) {
             // One line after the name — it truncates as a whole.
             const meta = [
               endpoint.method,
-              `${endpoint.baseUrl}${endpoint.path}`,
+              endpointUrl(endpoint),
               run ? lastRunLabel(endpoint.id) : null,
               linked?.name,
             ]

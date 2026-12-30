@@ -22,6 +22,10 @@ interface PublishStringTable {
   chooseFile: string;
   noPages: string;
   bundleProjectMissing: string;
+  bundleConfigMissing: string;
+  bundleConfigFormat: string;
+  bundleConfigServer: string;
+  bundleConfigAbsent: string;
 }
 
 export type PublishStringKey = keyof PublishStringTable;
@@ -39,6 +43,14 @@ export const PUBLISH_STRINGS: Record<"en-US" | "ko-KR", PublishStringTable> = {
     noPages: "This project has no pages",
     bundleProjectMissing:
       "The site's files are incomplete: project/manifest.json is missing. Upload the whole delivered folder again.",
+    bundleConfigMissing:
+      "The site's settings file config.json could not be read. Put it beside index.html and check that the web server serves it.",
+    bundleConfigFormat:
+      'config.json is not a valid settings file. It is JSON with "formatVersion": 1 and "apiServers".',
+    bundleConfigServer:
+      "config.json has an API server whose address or cookie setting is not valid. An address starts with http://, https:// or /, without a user name, ? or #; credentials is same-origin or include.",
+    bundleConfigAbsent:
+      "config.json does not have an API server this site needs. Add its baseUrl under apiServers.",
   },
   "ko-KR": {
     loadTitle: "프로젝트를 불러올 수 없습니다",
@@ -51,6 +63,14 @@ export const PUBLISH_STRINGS: Record<"en-US" | "ko-KR", PublishStringTable> = {
     noPages: "페이지가 없습니다",
     bundleProjectMissing:
       "사이트의 파일이 모두 있지 않습니다. project/manifest.json 을 찾을 수 없습니다. 납품받은 폴더 전체를 다시 올려 주세요.",
+    bundleConfigMissing:
+      "사이트의 설정 파일 config.json 을 읽을 수 없습니다. index.html 옆에 두고 웹서버가 이 파일을 내주는지 확인해 주세요.",
+    bundleConfigFormat:
+      'config.json 의 형식이 올바르지 않습니다. "formatVersion": 1 과 "apiServers" 가 있는 JSON 이어야 합니다.',
+    bundleConfigServer:
+      "config.json 에 주소나 쿠키 설정이 올바르지 않은 API 서버가 있습니다. 주소는 http:// · https:// · / 로 시작하고 사용자 이름 · ? · # 를 쓸 수 없으며, credentials 는 same-origin 또는 include 입니다.",
+    bundleConfigAbsent:
+      "이 사이트가 쓰는 API 서버가 config.json 에 없습니다. apiServers 아래에 baseUrl 을 적어 주세요.",
   },
 };
 

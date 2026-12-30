@@ -23,6 +23,7 @@ const ENTRY_TABLES = {
   view: "ViewEntry",
   collection: "CollectionEntry",
   endpoint: "EndpointEntry",
+  apiServer: "ApiServerEntry",
   projectVariable: "ProjectVariableEntry",
 } as const satisfies Record<
   CatalogEntry["kind"],
@@ -36,8 +37,8 @@ const places = Object.entries(CODE_VIEW_COVERAGE).flatMap(([type, table]) =>
 );
 
 describe("ADR-296 — every document field has a place in the code (G0)", () => {
-  it("every entry kind has its table (15 — the document's 12 + the data 3)", () => {
-    expect(Object.keys(ENTRY_TABLES)).toHaveLength(15);
+  it("every entry kind has its table (16 — the document's 12 + the data 4)", () => {
+    expect(Object.keys(ENTRY_TABLES)).toHaveLength(16);
     for (const table of Object.values(ENTRY_TABLES))
       expect(CODE_VIEW_COVERAGE[table]).toBeDefined();
   });

@@ -232,6 +232,7 @@ export const createDataSlice: StateCreator<DataStore> = (set, get) => {
     // ============================================
     collections: new Map<string, DataTable>(),
     apiEndpoints: new Map<string, ApiEndpoint>(),
+    apiServers: new Map(),
     variables: new Map<string, Variable>(),
     runtimeRows: new Map<string, Record<string, unknown>[]>(),
     runtimeReads: new Map(),

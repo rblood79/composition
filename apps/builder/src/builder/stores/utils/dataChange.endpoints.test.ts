@@ -6,6 +6,7 @@
  * - apply: IndexedDB `api_endpoints` insert/update/delete · 메모리 Map (name 키) · History 1 ·
  *   collections/variables 무변경 · 바인딩 실패 시 endpoint 까지 rollback (cross-store)
  */
+import { onServer, testApiServer } from "./__tests__/support/testApiServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DataOp } from "@composition/shared";
 import type { ApiEndpoint, DataTable } from "../../../types/builder/data.types";
@@ -31,7 +32,7 @@ const endpoint = (patch: Partial<ApiEndpoint>): ApiEndpoint => ({
   name: "getUsers",
   project_id: "p",
   method: "GET",
-  baseUrl: "https://api.example.com",
+  ...onServer("https://api.example.com"),
   path: "/users",
   headers: [{ key: "X-API-Key", value: "{{secret.X_API_KEY}}", enabled: true }],
   queryParams: [],
@@ -47,7 +48,21 @@ const endpoint = (patch: Partial<ApiEndpoint>): ApiEndpoint => ({
 const seedEndpoints = () =>
   new Map<string, ApiEndpoint>([["getUsers", endpoint({})]]);
 
-const ctx = () => ({ projectId: "p", apiEndpoints: seedEndpoints() });
+const seedServers = () =>
+  new Map(
+    ["https://api.example.com", "https://httpbin.org", "https://x"].map(
+      (baseUrl) => {
+        const server = testApiServer(baseUrl);
+        return [server.key, server];
+      },
+    ),
+  );
+
+const ctx = () => ({
+  projectId: "p",
+  apiEndpoints: seedEndpoints(),
+  apiServers: seedServers(),
+});
 
 describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
   it("create: id 발급 · 기본값 (headers [] · bodyType none · client · dataPath) · applied 에 id · inverse 는 delete_endpoint", () => {
@@ -57,7 +72,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
         endpoint: {
           name: "bearerCheck",
           method: "GET",
-          baseUrl: "https://httpbin.org",
+          server: "https-httpbin-org",
           path: "/bearer",
           dataPath: "",
         },
@@ -71,7 +86,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
       name: "bearerCheck",
       project_id: "p",
       method: "GET",
-      baseUrl: "https://httpbin.org",
+      server: { baseUrl: "https://httpbin.org" },
       path: "/bearer",
       headers: [],
       queryParams: [],
@@ -98,7 +113,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
           id: "ep_users",
           name: "listUsers",
           method: "GET",
-          baseUrl: "https://api.example.com",
+          server: "https-api-example-com",
           path: "/users",
           headers: [
             { key: "X-API-Key", value: "{{secret.X_API_KEY}}", enabled: true },
@@ -135,6 +150,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
     // 왕복
     const back = reduceDataOps(new Map(), out.inverse, {
       projectId: "p",
+      apiServers: seedServers(),
       apiEndpoints: out.apiEndpoints,
     });
     const { updated_at: _ignored, ...restored } =
@@ -154,7 +170,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
       id: "ep_users",
       name: "getUsers",
       method: "GET",
-      baseUrl: "https://api.example.com",
+      server: "https-api-example-com",
       path: "/users",
     } as const;
     const define = (
@@ -164,7 +180,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
       reduceDataOps(
         new Map(),
         [{ op: "define_endpoint", endpoint: { ...base, ...patch } } as DataOp],
-        { projectId: "p", apiEndpoints: endpoints },
+        { projectId: "p", apiEndpoints: endpoints, apiServers: seedServers() },
       );
     const stored = define(seedEndpoints(), { auth: apiKey });
     expect(stored.apiEndpoints.get("getUsers")!.auth).toEqual(apiKey);
@@ -172,6 +188,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
     expect(stored.inverse[0]).toMatchObject({ endpoint: { auth: null } });
     const undone = reduceDataOps(new Map(), stored.inverse, {
       projectId: "p",
+      apiServers: seedServers(),
       apiEndpoints: stored.apiEndpoints,
     });
     expect("auth" in undone.apiEndpoints.get("getUsers")!).toBe(false);
@@ -192,7 +209,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
           endpoint: {
             name: "bearerCheck",
             method: "GET",
-            baseUrl: "https://httpbin.org",
+            server: "https-httpbin-org",
             path: "/bearer",
             auth: { type: "bearer", secretName: "TOKEN" },
           },
@@ -235,7 +252,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
             id: "ep_users",
             name: "getUsers",
             method: "GET",
-            baseUrl: "https://api.example.com",
+            server: "https-api-example-com",
             path: "/users",
             headers: [
               {
@@ -261,7 +278,12 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
           },
         },
       ],
-      { projectId: "p", apiEndpoints: seeded, readsRedacted: true },
+      {
+        projectId: "p",
+        apiEndpoints: seeded,
+        apiServers: seedServers(),
+        readsRedacted: true,
+      },
     );
     const next = out.apiEndpoints.get("getUsers")!;
     expect(next.headers).toEqual([
@@ -299,7 +321,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
               id: "ep_users",
               name: "getUsers",
               method: "GET",
-              baseUrl: "https://api.example.com",
+              server: "https-api-example-com",
               path: "/users",
               headers: [{ key: "Authorization", value: after, enabled: true }],
               queryParams: [{ ...param, value: after }],
@@ -308,6 +330,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
         ],
         {
           projectId: "p",
+          apiServers: seedServers(),
           apiEndpoints: new Map([
             [
               "getUsers",
@@ -341,6 +364,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
     });
     const back = reduceDataOps(new Map(), out.inverse, {
       projectId: "p",
+      apiServers: seedServers(),
       apiEndpoints: out.apiEndpoints,
     });
     expect(back.apiEndpoints.get("getUsers")?.id).toBe("ep_users");
@@ -364,7 +388,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
             endpoint: {
               name: "getUsers",
               method: "POST",
-              baseUrl: "https://x",
+              server: "https-x",
               path: "/y",
             },
           },
@@ -381,7 +405,7 @@ describe("reduceDataOps — define_endpoint / delete_endpoint", () => {
             endpoint: {
               name: "  ",
               method: "GET",
-              baseUrl: "https://x",
+              server: "https-x",
               path: "/",
             },
           },
@@ -409,6 +433,7 @@ describe("applyDataChange — define_endpoint (cross-store)", () => {
         ],
       ]),
       variables: new Map(),
+      apiServers: seedServers(),
       apiEndpoints: seedEndpoints(),
       errors: new Map(),
     };
@@ -442,7 +467,7 @@ describe("applyDataChange — define_endpoint (cross-store)", () => {
               id: "ep_users",
               name: "getUsers",
               method: "GET",
-              baseUrl: "https://api.example.com",
+              server: "https-api-example-com",
               path: "/users",
               headers: [
                 {
@@ -498,7 +523,7 @@ describe("applyDataChange — define_endpoint (cross-store)", () => {
                 id: "ep_users",
                 name: "getUsers",
                 method: "GET",
-                baseUrl: "https://api.example.com",
+                server: "https-api-example-com",
                 path: "/users",
                 headers: [
                   { key: "X-API-Key", value: "{{secret.API}}", enabled: true },
@@ -524,7 +549,7 @@ describe("applyDataChange — define_endpoint (cross-store)", () => {
             endpoint: {
               name: "bearerCheck",
               method: "GET",
-              baseUrl: "https://httpbin.org",
+              server: "https-httpbin-org",
               path: "/bearer",
             },
           },
@@ -551,7 +576,7 @@ describe("applyDataChange — define_endpoint (cross-store)", () => {
               endpoint: {
                 name: "bearerCheck",
                 method: "GET",
-                baseUrl: "https://httpbin.org",
+                server: "https-httpbin-org",
                 path: "/bearer",
               },
             },
@@ -595,7 +620,11 @@ describe("reduceDataOps — set_source{endpointId} 연결 (ADR-218 m3)", () => {
           endpointId: "ep_b",
         },
       ],
-      { projectId: "p", apiEndpoints: twoEndpoints() },
+      {
+        projectId: "p",
+        apiEndpoints: twoEndpoints(),
+        apiServers: seedServers(),
+      },
     );
     expect(out.collections.get("c1")!.useMockData).toBe(false);
     expect(out.apiEndpoints.get("A")!.targetCollectionId).toBeUndefined();
@@ -616,10 +645,11 @@ describe("reduceDataOps — set_source{endpointId} 연결 (ADR-218 m3)", () => {
           endpointId: "ep_b",
         },
       ],
-      { projectId: "p", apiEndpoints: eps },
+      { projectId: "p", apiEndpoints: eps, apiServers: seedServers() },
     );
     const back = reduceDataOps(forward.collections, forward.inverse, {
       projectId: "p",
+      apiServers: seedServers(),
       apiEndpoints: forward.apiEndpoints,
     });
     expect(back.apiEndpoints.get("A")!.targetCollectionId).toBe("c1");
@@ -638,7 +668,11 @@ describe("reduceDataOps — set_source{endpointId} 연결 (ADR-218 m3)", () => {
           endpointId: "",
         },
       ],
-      { projectId: "p", apiEndpoints: twoEndpoints() },
+      {
+        projectId: "p",
+        apiEndpoints: twoEndpoints(),
+        apiServers: seedServers(),
+      },
     );
     expect(out.apiEndpoints.get("A")!.targetCollectionId).toBeUndefined();
     expect(out.collections.get("c1")!.useMockData).toBe(true);
@@ -657,7 +691,11 @@ describe("reduceDataOps — set_source{endpointId} 연결 (ADR-218 m3)", () => {
             endpointId: "nope",
           },
         ],
-        { projectId: "p", apiEndpoints: twoEndpoints() },
+        {
+          projectId: "p",
+          apiEndpoints: twoEndpoints(),
+          apiServers: seedServers(),
+        },
       ),
     ).toThrow(DataChangeError);
   });
@@ -701,7 +739,11 @@ describe("define_endpoint — the response paths the Preview session's load read
           }),
         },
       ],
-      { projectId: "p", apiEndpoints: set.apiEndpoints },
+      {
+        projectId: "p",
+        apiEndpoints: set.apiEndpoints,
+        apiServers: seedServers(),
+      },
     );
     expect(other.apiEndpoints.get("getUsers")!.responseMapping).toEqual({
       dataPath: "data",
@@ -720,7 +762,11 @@ describe("define_endpoint — the response paths the Preview session's load read
           },
         },
       ],
-      { projectId: "p", apiEndpoints: other.apiEndpoints },
+      {
+        projectId: "p",
+        apiEndpoints: other.apiEndpoints,
+        apiServers: seedServers(),
+      },
     );
     expect(cleared.apiEndpoints.get("getUsers")!.responseMapping).toEqual({
       dataPath: "data",
@@ -730,6 +776,7 @@ describe("define_endpoint — the response paths the Preview session's load read
     const undone = reduceDataOps(new Map(), set.inverse, {
       projectId: "p",
       apiEndpoints: set.apiEndpoints,
+      apiServers: seedServers(),
     });
     expect(undone.apiEndpoints.get("getUsers")!.responseMapping).toEqual({
       dataPath: "data",
@@ -767,7 +814,11 @@ describe("define_endpoint — the response paths the Preview session's load read
           }),
         },
       ],
-      { projectId: "p", apiEndpoints: set.apiEndpoints },
+      {
+        projectId: "p",
+        apiEndpoints: set.apiEndpoints,
+        apiServers: seedServers(),
+      },
     );
     expect(other.apiEndpoints.get("getUsers")!.responseMapping.errorsPath).toBe(
       "errors",
@@ -783,7 +834,11 @@ describe("define_endpoint — the response paths the Preview session's load read
           },
         },
       ],
-      { projectId: "p", apiEndpoints: other.apiEndpoints },
+      {
+        projectId: "p",
+        apiEndpoints: other.apiEndpoints,
+        apiServers: seedServers(),
+      },
     );
     expect(cleared.apiEndpoints.get("getUsers")!.responseMapping).toEqual({
       dataPath: "",
@@ -827,7 +882,11 @@ describe("define_endpoint — the response paths the Preview session's load read
           endpoint: toEndpointDraft({ ...saved, path: "/people" }),
         },
       ],
-      { projectId: "p", apiEndpoints: set.apiEndpoints },
+      {
+        projectId: "p",
+        apiEndpoints: set.apiEndpoints,
+        apiServers: seedServers(),
+      },
     );
     expect(other.apiEndpoints.get("getUsers")!.querySerialization).toEqual(
       saved.querySerialization,
@@ -841,7 +900,11 @@ describe("define_endpoint — the response paths the Preview session's load read
           endpoint: toEndpointDraft(plain as ApiEndpoint),
         },
       ],
-      { projectId: "p", apiEndpoints: other.apiEndpoints },
+      {
+        projectId: "p",
+        apiEndpoints: other.apiEndpoints,
+        apiServers: seedServers(),
+      },
     );
     expect(cleared.apiEndpoints.get("getUsers")!).not.toHaveProperty(
       "querySerialization",
@@ -849,6 +912,7 @@ describe("define_endpoint — the response paths the Preview session's load read
     const undone = reduceDataOps(new Map(), set.inverse, {
       projectId: "p",
       apiEndpoints: set.apiEndpoints,
+      apiServers: seedServers(),
     });
     expect(undone.apiEndpoints.get("getUsers")!).not.toHaveProperty(
       "querySerialization",
@@ -911,7 +975,11 @@ describe("define_endpoint — the response paths the Preview session's load read
           endpoint: toEndpointDraft({ ...saved, path: "/people" }),
         },
       ],
-      { projectId: "p", apiEndpoints: set.apiEndpoints },
+      {
+        projectId: "p",
+        apiEndpoints: set.apiEndpoints,
+        apiServers: seedServers(),
+      },
     );
     const reopened = again.apiEndpoints.get("getUsers")!;
     expect(reopened.querySerialization).toEqual(spring);

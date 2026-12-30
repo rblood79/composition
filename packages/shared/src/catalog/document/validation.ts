@@ -1,3 +1,9 @@
+import {
+  API_CREDENTIALS,
+  apiServerAddressProblem,
+  isApiServerKey,
+  type ApiCredentials,
+} from "../../collections/apiServerAddress";
 import { ADAPTIVE_ACCENT_V1 } from "@composition/rendering/primitives/accentPresets";
 import { readBusinessAction } from "../../collections/businessAction";
 import { isAppliedThemePalette } from "../../theme/appliedThemePalette";
@@ -101,12 +107,14 @@ const entryKinds = new Set<EntryKind>([
   "view",
   "collection",
   "endpoint",
+  "apiServer",
   "projectVariable",
 ]);
 /** ADR-286 — a data entry keeps its data reference id. */
 const DATA_ENTRY_PREFIX: Partial<Record<EntryKind, string>> = {
   collection: "data:collection:",
   endpoint: "data:endpoint:",
+  apiServer: "data:apiServer:",
   projectVariable: "data:variable:",
 };
 const visualFields = new Set<VisualField>([
@@ -381,7 +389,7 @@ const placementFields = new Set([
   "gridRowEnd",
 ]);
 const idPattern =
-  /^(project:(project|page|definition|definitionOverride|node|theme|designSystem|token|stateVariable|interaction|asset|view):[A-Za-z0-9][A-Za-z0-9_-]*|lib:(definition|template|token):[A-Za-z0-9][A-Za-z0-9_-]*|data:(collection|field|endpoint|variable):[A-Za-z0-9][A-Za-z0-9_-]*)$/;
+  /^(project:(project|page|definition|definitionOverride|node|theme|designSystem|token|stateVariable|interaction|asset|view):[A-Za-z0-9][A-Za-z0-9_-]*|lib:(definition|template|token):[A-Za-z0-9][A-Za-z0-9_-]*|data:(collection|field|endpoint|apiServer|variable):[A-Za-z0-9][A-Za-z0-9_-]*)$/;
 
 /** A list's row display (ADR-310 Phase 7 — a node's, or a template position's: ADR-334). */
 function rowDisplay(value: unknown, at: string): void {
@@ -2286,6 +2294,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "viewIds",
           "collectionIds",
           "endpointIds",
+          "apiServerIds",
           "projectVariableIds",
           "site",
           "activeThemeId",
@@ -2320,6 +2329,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
       for (const [key, prefix] of [
         ["collectionIds", "data:collection:"],
         ["endpointIds", "data:endpoint:"],
+        ["apiServerIds", "data:apiServer:"],
         ["projectVariableIds", "data:variable:"],
       ] as const)
         if (item[key] !== undefined) list(item[key], prefix, `entry.${key}`);
@@ -3234,6 +3244,23 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         );
       break;
     }
+    case "apiServer": {
+      // ADR-356 — where the endpoints send; the environment file reads the same address rules.
+      exact(
+        item,
+        ["kind", "id", "name", "key", "baseUrl", "credentials"],
+        "entry",
+      );
+      string(item.name, "entry.name");
+      if (!isApiServerKey(item.key))
+        invalid("INVALID_API_SERVER_KEY", "entry.key");
+      text(item.baseUrl, "entry.baseUrl");
+      if (apiServerAddressProblem(item.baseUrl as string))
+        invalid("INVALID_API_SERVER_ADDRESS", "entry.baseUrl");
+      if (!API_CREDENTIALS.includes(item.credentials as ApiCredentials))
+        invalid("INVALID_API_CREDENTIALS", "entry.credentials");
+      break;
+    }
     case "endpoint": {
       // ADR-286 Decision 1 — the request · response · server run (secret names only).
       exact(
@@ -3244,7 +3271,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
           "name",
           "description",
           "method",
-          "baseUrl",
+          "serverId",
           "path",
           "headers",
           "queryParams",
@@ -3271,7 +3298,7 @@ export function validateCatalogEntry(value: unknown): CatalogEntry {
         )
       )
         invalid("INVALID_METHOD", "entry.method");
-      text(item.baseUrl, "entry.baseUrl");
+      id(item.serverId, "data:apiServer:", "entry.serverId");
       text(item.path, "entry.path");
       for (const key of ["headers", "queryParams"] as const) {
         if (!Array.isArray(item[key]))

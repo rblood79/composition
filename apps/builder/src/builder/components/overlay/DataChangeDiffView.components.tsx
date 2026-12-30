@@ -115,6 +115,20 @@ export function DataChangeDiffView({ ops, context }: DataChangeDiffViewProps) {
         }
         break;
       }
+      case "server": {
+        const params = {
+          key: item.server.key,
+          address: item.server.address ?? "",
+        };
+        if (item.op === "delete_api_server")
+          return t("dataDiff.deleteServer", params);
+        return t(
+          item.server.isNew
+            ? "dataDiff.defineServerNew"
+            : "dataDiff.defineServerUpdate",
+          params,
+        );
+      }
       case "endpoint": {
         const params = {
           name: item.endpoint.name,
@@ -171,6 +185,19 @@ export function DataChangeDiffView({ ops, context }: DataChangeDiffViewProps) {
           .join(" · "),
       });
     }
+    if (item.kind === "server") {
+      const { previousAddress, address, cookies } = item.server;
+      const parts = [
+        previousAddress !== undefined
+          ? t("dataDiff.urlChange", {
+              from: previousAddress,
+              to: address ?? "",
+            })
+          : "",
+        cookies ? t("dataDiff.serverCookies") : "",
+      ].filter(Boolean);
+      return parts.length ? parts.join(" · ") : null;
+    }
     if (item.kind === "endpoint") {
       const { previousUrl, url, headerKeys } = item.endpoint;
       const parts = [
@@ -210,6 +237,7 @@ export function DataChangeDiffView({ ops, context }: DataChangeDiffViewProps) {
               : null;
           const isNew =
             (item.kind === "collection" && item.collection.isNew) ||
+            (item.kind === "server" && item.server.isNew) ||
             (item.kind === "endpoint" && item.endpoint.isNew);
           return (
             <li key={i} className="data-diff-item" data-op={item.op}>

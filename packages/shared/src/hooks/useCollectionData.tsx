@@ -208,7 +208,6 @@ export function normalizeApiResponse(
  * Collection 데이터 바인딩 Hook
  *
  * ADR-132 Phase 1 — `useAsyncList.load` 단일 진입점.
- * Phase 3 에서 Canvas iframe 의 `isCanvasContext` 분기 통합 예정.
  */
 export function useCollectionData({
   dataBinding,
@@ -217,12 +216,7 @@ export function useCollectionData({
 }: UseCollectionDataOptions): UseCollectionDataResult {
   // DI 서비스 접근
   const services = useCollectionDataServices();
-  const {
-    dataTableService,
-    apiEndpointService,
-    mockApiService,
-    isCanvasContext,
-  } = services;
+  const { dataTableService, apiEndpointService, mockApiService } = services;
 
   // DataTable 목록 조회
   const collections = useMemo(
@@ -330,34 +324,7 @@ export function useCollectionData({
 
           let result: unknown;
 
-          if (isCanvasContext) {
-            // Canvas: proxy 직접 호출 (Phase 3 에서 통합 예정 — Canvas DI 미보장)
-            const url = `${endpoint.baseUrl}${endpoint.path}`;
-            const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`;
-
-            const headers: Record<string, string> = {};
-            if (endpoint.headers) {
-              if (Array.isArray(endpoint.headers)) {
-                endpoint.headers.forEach((h) => {
-                  if (h.enabled) headers[h.key] = h.value;
-                });
-              } else {
-                Object.assign(headers, endpoint.headers);
-              }
-            }
-
-            const response = await fetch(proxyUrl, {
-              method: endpoint.method || "GET",
-              headers,
-              signal,
-            });
-
-            if (!response.ok) {
-              throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            result = await response.json();
-          } else if (apiEndpointService?.executeApiEndpoint) {
+          if (apiEndpointService?.executeApiEndpoint) {
             result = await apiEndpointService.executeApiEndpoint(
               endpoint.id,
               signal,

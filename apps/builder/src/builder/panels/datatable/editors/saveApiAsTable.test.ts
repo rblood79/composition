@@ -3,6 +3,7 @@
  * source=api + endpoint 정의 (targetCollectionId 연결) 를 한 DataChange (ops) 로. 적용은
  * applyDataChange 가 preflight+commit+inverse+rollback (ADR-213 coordinator).
  */
+import { onServer } from "../../../stores/utils/__tests__/support/testApiServer";
 import { describe, expect, it } from "vitest";
 import { buildSaveApiAsTableOps } from "./saveApiAsTable";
 import type { ApiEndpoint } from "../../../../types/builder/data.types";
@@ -12,7 +13,7 @@ const endpoint = {
   name: "orders-api",
   project_id: "p",
   method: "GET",
-  baseUrl: "https://x.test",
+  ...onServer("https://x.test"),
   path: "/orders",
   headers: [{ key: "Accept", value: "application/json", enabled: true }],
   queryParams: [],

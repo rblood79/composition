@@ -155,7 +155,7 @@ try {
         id: `data:endpoint:${id}`,
         name,
         method: "GET",
-        baseUrl: remote,
+        serverId: "data:apiServer:api",
         path: "/parts",
         headers: [],
         queryParams: [],
@@ -181,6 +181,15 @@ try {
       ws.execute(
         h.commands.setDataEntries({
           puts: [
+            {
+              kind: "apiServer",
+              id: "data:apiServer:api",
+              name: "api",
+              key: "api",
+              baseUrl: remote,
+              credentials: "same-origin",
+            },
+
             collection("tree", "TreeParts"),
             collection("table", "TableParts"),
             endpoint("tree", "treeParts", "tree"),

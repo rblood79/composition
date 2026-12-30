@@ -163,7 +163,7 @@ const endpointOf = (name, headers, auth) => ({
   id: `data:endpoint:${name}`,
   name,
   method: "GET",
-  baseUrl: "https://api.test",
+  serverId: "data:apiServer:api",
   path: `/${name}`,
   headers,
   queryParams: [],
@@ -185,6 +185,14 @@ try {
       );
     },
     [
+      {
+        kind: "apiServer",
+        id: "data:apiServer:api",
+        name: "api",
+        key: "api",
+        baseUrl: "https://api.test",
+        credentials: "same-origin",
+      },
       // (A vault reference the user wrote under a name of their own — the Auth tab never set here.)
       endpointOf("api", [
         { key: "X-Signature", value: "{{secret.SIG}}", enabled: true },

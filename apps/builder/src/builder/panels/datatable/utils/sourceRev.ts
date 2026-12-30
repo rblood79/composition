@@ -6,7 +6,7 @@
  * (오프라인이라 재실행 못 해도 옛 인증/옛 소스의 응답을 유효한 것처럼 복원하지 않는다).
  *
  * 담는 것 (h1/HC4):
- * - `baseUrl` · `path` · `method`
+ * - `baseUrl` · `credentials` · `path` · `method`
  * - query · header 의 enabled·정규화 key·**비민감 값** (Accept-Language·X-Tenant 등 —
  *   요청 결과를 바꾸므로. 실제 소비 `dataActions.ts:625-635`)
  * - body(bodyType·bodyTemplate) · `responseMapping.dataPath`
@@ -106,7 +106,6 @@ export function receivedFields(
 export interface SourceRevInput {
   endpoint: Pick<
     ApiEndpointDefinition,
-    | "baseUrl"
     | "path"
     | "method"
     | "headers"
@@ -114,7 +113,10 @@ export interface SourceRevInput {
     | "bodyType"
     | "bodyTemplate"
     | "responseMapping"
-  >;
+  > & {
+    /** ADR-356 — its server: another address, or cookies sent, is another answer. */
+    server?: { baseUrl: string; credentials?: string };
+  };
   schema?: readonly SchemaField[];
   /** name → vault revision. 값은 담지 않는다 (HC6). */
   secretRevisions: ReadonlyMap<string, number>;
@@ -127,7 +129,8 @@ export interface SourceRevInput {
 export function computeSourceRev(input: SourceRevInput): string {
   const { endpoint, schema, secretRevisions } = input;
   const fingerprint = {
-    baseUrl: maskSecretRefs(endpoint.baseUrl ?? "", secretRevisions),
+    baseUrl: endpoint.server?.baseUrl ?? "",
+    credentials: endpoint.server?.credentials ?? "same-origin",
     path: maskSecretRefs(endpoint.path ?? "", secretRevisions),
     method: (endpoint.method ?? "GET").toUpperCase(),
     query: normalizeQuery(endpoint.queryParams, secretRevisions),

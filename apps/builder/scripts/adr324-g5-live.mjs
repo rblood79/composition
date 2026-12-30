@@ -77,14 +77,21 @@ page.on("pageerror", (e) => errors.push(`builder: ${e.message}`));
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type(`adr324 g5 ${BROWSER}`);
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
   // (SITE_LANG — the site's language: the save bar · toast · row reasons follow it, not the Builder's.)
   if (process.env.SITE_LANG)
@@ -104,7 +111,7 @@ try {
       id: `data:endpoint:${id}`,
       name: id,
       method,
-      baseUrl: API,
+      serverId: "data:apiServer:api",
       path,
       headers: [],
       queryParams: [],
@@ -116,6 +123,15 @@ try {
     ws.execute(
       C.setDataEntries({
         puts: [
+          {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: API,
+            credentials: "same-origin",
+          },
+
           {
             kind: "collection",
             id: "data:collection:orders",
@@ -148,7 +164,9 @@ try {
       id,
       definitionId: h.palette.catalogPaletteDefinitionId(g.library, type),
       children: [],
-      props: Object.fromEntries(Object.entries(props).map(([k, v]) => [k, set(v)])),
+      props: Object.fromEntries(
+        Object.entries(props).map(([k, v]) => [k, set(v)]),
+      ),
       visual: {},
       sizing: {},
       descendantOverrides: [],
@@ -172,7 +190,10 @@ try {
       C.insertNodes({
         parent: { kind: "node", id: body },
         entries: [
-          { ...node(ids.table, "Table"), sizing: { width: set(700), height: set(260) } },
+          {
+            ...node(ids.table, "Table"),
+            sizing: { width: set(700), height: set(260) },
+          },
           ...buttons.map(([id, label]) => node(id, "Button", { label })),
         ],
         rootIds: [ids.table, ...buttons.map(([id]) => id)],
@@ -182,7 +203,11 @@ try {
     ws.execute(
       h.binding.catalogBindingCommand(
         [{ kind: "node", id: ids.table }],
-        h.binding.catalogBindingRef({ source: "dataTable", collectionId: "orders", name: "Orders" }),
+        h.binding.catalogBindingRef({
+          source: "dataTable",
+          collectionId: "orders",
+          name: "Orders",
+        }),
       ),
     );
     ws.execute(
@@ -210,16 +235,48 @@ try {
         ),
       );
     // (Each press writes a new value — a count, so a second press is another edit.)
-    rule(ids.r1, { opcode: "update", collectionId: "data:collection:orders", key: "o1", field: "data:field:f-name", value: "Edited o1" });
-    rule(ids.r2, { opcode: "update", collectionId: "data:collection:orders", key: "o2", field: "data:field:f-qty", value: 99 });
-    rule(ids.r3, { opcode: "update", collectionId: "data:collection:orders", key: "o3", field: "data:field:f-qty", value: 7 });
-    rule(ids.r4, { opcode: "update", collectionId: "data:collection:orders", key: "o1", field: "data:field:f-name", value: "Again" });
-    rule(ids.r5, { opcode: "update", collectionId: "data:collection:orders", key: "o3", field: "data:field:f-qty", value: 1 });
+    rule(ids.r1, {
+      opcode: "update",
+      collectionId: "data:collection:orders",
+      key: "o1",
+      field: "data:field:f-name",
+      value: "Edited o1",
+    });
+    rule(ids.r2, {
+      opcode: "update",
+      collectionId: "data:collection:orders",
+      key: "o2",
+      field: "data:field:f-qty",
+      value: 99,
+    });
+    rule(ids.r3, {
+      opcode: "update",
+      collectionId: "data:collection:orders",
+      key: "o3",
+      field: "data:field:f-qty",
+      value: 7,
+    });
+    rule(ids.r4, {
+      opcode: "update",
+      collectionId: "data:collection:orders",
+      key: "o1",
+      field: "data:field:f-name",
+      value: "Again",
+    });
+    rule(ids.r5, {
+      opcode: "update",
+      collectionId: "data:collection:orders",
+      key: "o3",
+      field: "data:field:f-qty",
+      value: 1,
+    });
     return { ids };
   }, API);
 
   // ── the Data panel's switch (the panel itself) ──
-  const settings = page.getByRole("button", { name: /Table settings Orders|표 설정 Orders/ });
+  const settings = page.getByRole("button", {
+    name: /Table settings Orders|표 설정 Orders/,
+  });
   if (!(await settings.count())) {
     for (const name of [/^Data$/, /^데이터$/, /Data panel/i]) {
       const rail = page.getByRole("button", { name }).first();
@@ -244,7 +301,8 @@ try {
     const g = h.workspace.runtime.graph;
     const c = g.getEntry("data:collection:orders");
     const table = g.getEntry(ids.table);
-    const body = g.getEntry(h.workspace.session.getSnapshot().pageId).children[0];
+    const body = g.getEntry(h.workspace.session.getSnapshot().pageId)
+      .children[0];
     const kids = g.getEntry(body).children;
     const bar = g.getEntry(kids[kids.indexOf(ids.table) + 1]);
     return {
@@ -264,16 +322,24 @@ try {
     turnedOn,
   );
   // (Version detection on the panel's Conflict select → 「Version field」 — the field it picks.)
-  await page.getByRole("button", { name: /Conflict detection|충돌 감지/ }).first().click();
+  await page
+    .getByRole("button", { name: /Conflict detection|충돌 감지/ })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.getByRole("option", { name: /Version field|버전 필드/ }).click();
   await page.waitForTimeout(500);
   const versioned = await page.evaluate(
-    () => window.__COMPOSITION_CATALOG__.workspace.runtime.graph.getEntry("data:collection:orders").save.conflict,
+    () =>
+      window.__COMPOSITION_CATALOG__.workspace.runtime.graph.getEntry(
+        "data:collection:orders",
+      ).save.conflict,
   );
   record(
     "1b 패널 충돌 감지 = 버전 필드 (version · If-Match)",
-    versioned?.by === "version" && versioned.fieldId === "f-ver" && versioned.send === "ifMatch",
+    versioned?.by === "version" &&
+      versioned.fieldId === "f-ver" &&
+      versioned.send === "ifMatch",
     versioned,
   );
   await page.keyboard.press("Escape");
@@ -283,7 +349,9 @@ try {
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   pub = await popup;
@@ -299,13 +367,22 @@ try {
   const bar = () =>
     pub.evaluate(() => {
       const text = [...document.querySelectorAll("*")]
-        .map((element) => element.childNodes.length === 1 && element.textContent)
-        .find((value) => value && /Unsaved changes|저장 안 된 변경/.test(value));
+        .map(
+          (element) => element.childNodes.length === 1 && element.textContent,
+        )
+        .find(
+          (value) => value && /Unsaved changes|저장 안 된 변경/.test(value),
+        );
       const button = (name) =>
-        [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
+        [...document.querySelectorAll("button")].find(
+          (b) => b.textContent?.trim() === name,
+        );
       return {
         text: text || null,
-        saveDisabled: button("Save")?.hasAttribute("disabled") ?? button("저장")?.hasAttribute("disabled") ?? null,
+        saveDisabled:
+          button("Save")?.hasAttribute("disabled") ??
+          button("저장")?.hasAttribute("disabled") ??
+          null,
       };
     });
   const row = (key) =>
@@ -317,25 +394,52 @@ try {
         note: element?.querySelector("[data-edit-note]")?.textContent ?? null,
       };
     }, key);
-  const saveName = (await pub.getByRole("button", { name: "저장", exact: true }).count()) ? "저장" : "Save";
+  const saveName = (await pub
+    .getByRole("button", { name: "저장", exact: true })
+    .count())
+    ? "저장"
+    : "Save";
   const discardName = saveName === "저장" ? "취소" : "Cancel";
   const mineName = saveName === "저장" ? "내 값으로 다시 저장" : "Keep mine";
 
   const w0 = (await writes()).length;
   await press("Rename o1");
-  const edited = { bar: await bar(), row: await row("o1"), writes: (await writes()).length - w0 };
+  const edited = {
+    bar: await bar(),
+    row: await row("o1"),
+    writes: (await writes()).length - w0,
+  };
   record(
     "2a 편집 → 원격 쓰기 0 (HC1) · 막대 1건 · 저장 켜짐 · 행 dirty",
-    edited.writes === 0 && /1/.test(edited.bar.text ?? "") && edited.bar.saveDisabled === false && edited.row.mark === "dirty",
+    edited.writes === 0 &&
+      /1/.test(edited.bar.text ?? "") &&
+      edited.bar.saveDisabled === false &&
+      edited.row.mark === "dirty",
     edited,
   );
   await press(saveName);
   const saved = (await writes()).slice(w0);
-  const afterSave = { bar: await bar(), row: await row("o1"), server: (await stub("state")).rows.find((r) => r.id === "o1") };
+  const afterSave = {
+    bar: await bar(),
+    row: await row("o1"),
+    server: (await stub("state")).rows.find((r) => r.id === "o1"),
+  };
   // (The save's toast — the site's language.)
-  const toast = await pub.evaluate(() => document.body.innerText.match(/저장 1건|1 saved|保存 1件|已保存 1 条/)?.[0] ?? null);
-  const toastWanted = { ko: "저장 1건", ja: "保存 1件", zh: "已保存 1 条" }[process.env.SITE_LANG] ?? "1 saved";
-  record("2c 저장 결과 toast = 사이트 언어", toast === toastWanted, { toast, toastWanted, saveName });
+  const toast = await pub.evaluate(
+    () =>
+      document.body.innerText.match(
+        /저장 1건|1 saved|保存 1件|已保存 1 条/,
+      )?.[0] ?? null,
+  );
+  const toastWanted =
+    { ko: "저장 1건", ja: "保存 1件", zh: "已保存 1 条" }[
+      process.env.SITE_LANG
+    ] ?? "1 saved";
+  record("2c 저장 결과 toast = 사이트 언어", toast === toastWanted, {
+    toast,
+    toastWanted,
+    saveName,
+  });
   record(
     "2b 저장 → PATCH 1 (key · 바뀐 필드 · If-Match v1) · 서버 반영 · 막대 0 · 표시 사라짐",
     saved.length === 1 &&
@@ -358,7 +462,10 @@ try {
   const w1 = (await writes()).length;
   await press("Rename o2");
   await press(saveName);
-  const conflicted = { row: await row("o2"), log: (await writes()).slice(w1).map((e) => [e.method, e.path, e.status]) };
+  const conflicted = {
+    row: await row("o2"),
+    log: (await writes()).slice(w1).map((e) => [e.method, e.path, e.status]),
+  };
   record(
     "3a 다른 사람이 먼저 바꿈 → 412 → 행 「충돌」 · 서버 값 문구 · 서버 행은 그 사람 값",
     conflicted.row.mark === "conflict" &&
@@ -367,7 +474,11 @@ try {
     conflicted,
   );
   await press(mineName);
-  const kept = { row: await row("o2"), server: (await stub("state")).rows.find((r) => r.id === "o2"), last: (await writes()).at(-1) };
+  const kept = {
+    row: await row("o2"),
+    server: (await stub("state")).rows.find((r) => r.id === "o2"),
+    last: (await writes()).at(-1),
+  };
   record(
     "3b 「내 값으로 다시 저장」 → 다시 읽은 서버 행의 버전 (If-Match v2) 으로 PATCH → 서버 99 · v3 · 표시 사라짐",
     kept.server?.quantity === 99 &&
@@ -386,7 +497,9 @@ try {
   const lost = {
     row: await row("o3"),
     writes: ((await stub("state")).writes.o3 ?? []).length - before3,
-    log: (await stub("state")).log.slice(-4).map((e) => [e.method, e.path, e.status]),
+    log: (await stub("state")).log
+      .slice(-4)
+      .map((e) => [e.method, e.path, e.status]),
   };
   record(
     "4 응답 유실 (반영 후 연결 끊김) → 다시 읽어 판정 → 저장됨 · 서버 쓰기 1 회 (브라우저가 다시 보낸 PATCH 는 버전 조건이 막는다)",
@@ -399,8 +512,20 @@ try {
   await press("Change o3");
   const pending = await bar();
   await press(discardName);
-  const dropped = { pending, bar: await bar(), row: await row("o3"), writes: (await writes()).length - w2 };
-  record("5 취소 → 막대 1 → 0 · 표시 없음 · 값 서버 것 (7) · 요청 0", dropped.writes === 0 && /1/.test(dropped.pending.text ?? "") && dropped.row.mark === null && /0/.test(dropped.bar.text ?? ""), dropped);
+  const dropped = {
+    pending,
+    bar: await bar(),
+    row: await row("o3"),
+    writes: (await writes()).length - w2,
+  };
+  record(
+    "5 취소 → 막대 1 → 0 · 표시 없음 · 값 서버 것 (7) · 요청 0",
+    dropped.writes === 0 &&
+      /1/.test(dropped.pending.text ?? "") &&
+      dropped.row.mark === null &&
+      /0/.test(dropped.bar.text ?? ""),
+    dropped,
+  );
 
   // ── keyboard + leave warning ──
   await press("Rename o1 again");
@@ -410,7 +535,9 @@ try {
     all[all.indexOf(save) - 1]?.focus();
   }, saveName);
   await pub.keyboard.press("Tab");
-  const focused = await pub.evaluate(() => document.activeElement?.textContent?.trim());
+  const focused = await pub.evaluate(() =>
+    document.activeElement?.textContent?.trim(),
+  );
   record("6 Tab 으로 저장 버튼에 focus", focused === saveName, { focused });
 
   // (Playwright reports `beforeunload` for a close that runs it — dismissed, the page stays.)
@@ -421,17 +548,27 @@ try {
   });
   await pub.close({ runBeforeUnload: true });
   await pub.waitForTimeout(1500);
-  record("7a 미저장 변경이 있는 채 떠나면 경고 (beforeunload) · 머무름", asked && !pub.isClosed(), { asked, closed: pub.isClosed() });
+  record(
+    "7a 미저장 변경이 있는 채 떠나면 경고 (beforeunload) · 머무름",
+    asked && !pub.isClosed(),
+    { asked, closed: pub.isClosed() },
+  );
   // (Save it with the keyboard — the focus on Save, Enter — then leaving asks nothing.)
   await pub.evaluate((name) => {
-    const save = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
+    const save = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent?.trim() === name,
+    );
     save?.focus();
   }, saveName);
   await pub.keyboard.press("Enter");
   await pub.waitForTimeout(1500);
   const keyed = await bar();
   const serverAgain = (await stub("state")).rows.find((r) => r.id === "o1");
-  record("7b Enter 로 저장 → 서버 「Again」 · 막대 0", /0/.test(keyed.text ?? "") && serverAgain?.name === "Again", { ...keyed, serverAgain });
+  record(
+    "7b Enter 로 저장 → 서버 「Again」 · 막대 0",
+    /0/.test(keyed.text ?? "") && serverAgain?.name === "Again",
+    { ...keyed, serverAgain },
+  );
   await pub.screenshot({ path: `${OUT}/publish.png` }).catch(() => {});
   let askedAgain = false;
   pub.once("dialog", async (dialog) => {
@@ -440,13 +577,18 @@ try {
   });
   await pub.close({ runBeforeUnload: true });
   await new Promise((resolve) => setTimeout(resolve, 1000));
-  record("7c 변경이 없으면 경고 없이 닫힘", !askedAgain && pub.isClosed(), { askedAgain, closed: pub.isClosed() });
+  record("7c 변경이 없으면 경고 없이 닫힘", !askedAgain && pub.isClosed(), {
+    askedAgain,
+    closed: pub.isClosed(),
+  });
 
   // ── round 3 (판독 h9 · m14) — back in the Builder: the panel's choices and the same switch off ──
   await page.bringToFront();
   await page.waitForTimeout(500);
   // (The settings view closed with the Escape above — open it again.)
-  if (!(await page.locator('[data-section-id="datatable-table-save"]').count())) {
+  if (
+    !(await page.locator('[data-section-id="datatable-table-save"]').count())
+  ) {
     await settings.first().click();
     await page.waitForTimeout(600);
   }
@@ -457,7 +599,9 @@ try {
     .click();
   await page.waitForTimeout(400);
   const updateOptions = await page.evaluate(() =>
-    [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent?.trim()),
+    [...document.querySelectorAll('[role="option"]')].map((o) =>
+      o.textContent?.trim(),
+    ),
   );
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
@@ -475,7 +619,8 @@ try {
   const turnedOff = await page.evaluate((ids) => {
     const h = window.__COMPOSITION_CATALOG__;
     const g = h.workspace.runtime.graph;
-    const body = g.getEntry(h.workspace.session.getSnapshot().pageId).children[0];
+    const body = g.getEntry(h.workspace.session.getSnapshot().pageId)
+      .children[0];
     const kids = g.getEntry(body).children;
     const project = g.getEntry(g.projectId);
     return {
@@ -488,7 +633,9 @@ try {
   }, built.ids);
   record(
     "9b 같은 스위치로 끄기 → 설정 없음 · 저장 막대 없음 · 「변경 저장」 규칙 0",
-    turnedOff.save === null && turnedOff.afterTable !== "Save bar" && turnedOff.saveRules === 0,
+    turnedOff.save === null &&
+      turnedOff.afterTable !== "Save bar" &&
+      turnedOff.saveRules === 0,
     turnedOff,
   );
 
@@ -501,6 +648,8 @@ try {
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 2));
   await browser.close();
   const failed = results.filter((r) => !r.pass).length;
-  process.stdout.write(`\n${results.length - failed}/${results.length} PASS → ${OUT}/results.json\n`);
+  process.stdout.write(
+    `\n${results.length - failed}/${results.length} PASS → ${OUT}/results.json\n`,
+  );
   process.exit(failed ? 1 : 0);
 }

@@ -25,6 +25,11 @@ const ctx: DataChangeSummaryContext = {
   ],
   usage: new Map([["users", 3]]),
   endpointIds: new Set(["ep1"]),
+  serverAddresses: new Map([
+    ["https-api-example-com", "https://api.example.com"],
+    ["https-h", "https://h"],
+    ["https-other-test", "https://other.test"],
+  ]),
   elementTypes: new Map([["e1", "ListBox"]]),
 };
 
@@ -130,7 +135,7 @@ describe("summarizeDataChange", () => {
             id: "ep1",
             name: "getUsers",
             method: "GET",
-            baseUrl: "https://api.example.com",
+            server: "https-api-example-com",
             path: "/users",
             headers: [
               {
@@ -146,7 +151,7 @@ describe("summarizeDataChange", () => {
           endpoint: {
             name: "newOne",
             method: "POST",
-            baseUrl: "https://h",
+            server: "https-h",
             path: "/p",
           },
         },
@@ -242,7 +247,7 @@ describe("summarizeDataChange", () => {
             id: "ep1",
             name: "getUsers",
             method: "GET",
-            baseUrl: "https://other.test",
+            server: "https-other-test",
             path: "/users",
           },
         },

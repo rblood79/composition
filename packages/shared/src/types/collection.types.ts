@@ -1,3 +1,4 @@
+import type { ApiCredentials } from "../collections/apiServerAddress";
 import type { FieldEncoding } from "../collections/intake/encoding";
 import type { EndpointQuerySerialization } from "../collections/view/serialize";
 /**
@@ -117,7 +118,15 @@ export interface ApiEndpointHeader {
 export interface ApiEndpointDefinition {
   id: string;
   name: string;
+  /** The endpoint's API server resolved: the document's address, or the environment file's. */
   baseUrl: string;
+  /** The server's cookies rule (absent = `same-origin`). */
+  credentials?: ApiCredentials;
+  /**
+   * ADR-356 §6.3 — the names of the header · query entries left out: they name a stored secret
+   * and this screen has no vault. Never sent; the upload refuses instead of sending without them.
+   */
+  vaultEntries?: readonly string[];
   path: string;
   method?: string;
   headers?: ApiEndpointHeader[] | Record<string, string>;
@@ -302,8 +311,6 @@ export interface CollectionDataServices {
   apiEndpointService?: ApiEndpointService;
   /** Mock API 서비스 */
   mockApiService?: MockApiService;
-  /** Canvas 컨텍스트 여부 (iframe 내부인지) */
-  isCanvasContext?: boolean;
 }
 
 // ============================================

@@ -4,6 +4,7 @@
  * applyDataChange define_endpoint (HC1), Auth 는 vault 참조 {{secret.NAME}} 만 문서에 (HC6),
  * "테이블로 저장" 은 create_collection+set_source+define_endpoint 한 DataChange.
  */
+import { onServer } from "../../../stores/utils/__tests__/support/testApiServer";
 import {
   cleanup,
   fireEvent,
@@ -25,6 +26,9 @@ const { applyDataChange, execute, apiRuns, collections } = vi.hoisted(() => ({
   collections: new Map<string, unknown>(),
 }));
 
+const { servers } = vi.hoisted(() => ({
+  servers: new Map<string, unknown>(),
+}));
 vi.mock("../../../stores/data", () => ({
   useDataStore: (selector: (s: Record<string, unknown>) => unknown) =>
     selector({
@@ -33,6 +37,7 @@ vi.mock("../../../stores/data", () => ({
       loadingApis: new Set(),
       apiRuns,
       collections,
+      apiServers: servers,
     }),
 }));
 
@@ -49,7 +54,7 @@ const endpoint = {
   project_id: "p",
   name: "orders",
   method: "GET",
-  baseUrl: "https://api.test",
+  ...onServer("https://api.test"),
   path: "/orders",
   headers: [],
   queryParams: [],
@@ -58,6 +63,8 @@ const endpoint = {
   responseMapping: { dataPath: "" },
   timeout: 30000,
 } as unknown as ApiEndpoint;
+
+servers.set(endpoint.server.key, endpoint.server);
 
 const wrap = (node: ReactNode) => (
   <I18nProvider initialLocale="en-US">{node}</I18nProvider>
@@ -140,7 +147,7 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     const { getByLabelText } = render(
       wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),
     );
-    const url = getByLabelText("URL") as HTMLInputElement;
+    const url = getByLabelText("Path") as HTMLInputElement;
     fireEvent.change(url, { target: { value: "https://api.test/users" } });
     fireEvent.keyDown(url, { key: "Enter" });
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -154,7 +161,7 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     const { getByLabelText, getByRole } = render(
       wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),
     );
-    const url = getByLabelText("URL") as HTMLInputElement;
+    const url = getByLabelText("Path") as HTMLInputElement;
     fireEvent.change(url, { target: { value: "https://api.test/users" } });
     fireEvent.blur(url);
     const send = getByRole("button", { name: /Send/ });
@@ -165,17 +172,39 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     expect(applyDataChange).toHaveBeenCalledTimes(1);
   });
 
-  it("URL 편집 → define_endpoint (baseUrl/path 분해)", async () => {
+  it("주소 편집 → define_endpoint (서버 · 그 아래 경로)", async () => {
     const { getByLabelText } = render(
       wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),
     );
-    const url = getByLabelText("URL") as HTMLInputElement;
+    const url = getByLabelText("Path") as HTMLInputElement;
     fireEvent.change(url, { target: { value: "https://api.test/users?q=1" } });
     fireEvent.blur(url);
     await waitFor(() => expect(applyDataChange).toHaveBeenCalled());
     const op = lastOps()?.[0] as { op: string; endpoint: { path: string } };
     expect(op.op).toBe("define_endpoint");
-    expect(op.endpoint.path).toContain("/users");
+    expect(op.endpoint).toMatchObject({
+      server: endpoint.server.key,
+      path: "/users?q=1",
+    });
+  });
+
+  it("없는 서버의 주소는 묻고, 추가하면 서버와 API 를 한 변경으로 쓴다 (ADR-356)", async () => {
+    const { getByLabelText, getByRole } = render(
+      wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),
+    );
+    const url = getByLabelText("Path") as HTMLInputElement;
+    fireEvent.change(url, { target: { value: "https://erp.new.test/o" } });
+    fireEvent.blur(url);
+    expect(applyDataChange).not.toHaveBeenCalled();
+    fireEvent.click(getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(applyDataChange).toHaveBeenCalled());
+    expect(lastOps()).toMatchObject([
+      {
+        op: "define_api_server",
+        server: { key: "new", baseUrl: "https://erp.new.test" },
+      },
+      { op: "define_endpoint", endpoint: { server: "new", path: "/o" } },
+    ]);
   });
 
   // 2026-12-23 — 실행 취소한 주소가 칸에 남아, 눌렀다 나가기만 해도 다시 저장됐다.
@@ -188,7 +217,7 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
         />,
       );
     const { getByLabelText, rerender } = render(at("/orders"));
-    const url = getByLabelText("URL") as HTMLInputElement;
+    const url = getByLabelText("Path") as HTMLInputElement;
     const type = (value: string) =>
       fireEvent.change(url, { target: { value } });
     type("https://api.test/users");
@@ -201,7 +230,7 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     expect(applyDataChange).toHaveBeenCalledTimes(2);
     // undo
     rerender(at("/users"));
-    expect(url.value).toBe("https://api.test/users");
+    expect(url.value).toBe("/users");
     fireEvent.focus(url);
     fireEvent.blur(url);
     expect(applyDataChange).toHaveBeenCalledTimes(2);
@@ -694,7 +723,7 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
         />,
       ),
     );
-    fireEvent.paste(screen.getByRole("textbox", { name: "URL" }), {
+    fireEvent.paste(screen.getByRole("textbox", { name: "Path" }), {
       clipboardData: {
         getData: () =>
           "curl https://api.test/items -H 'Authorization: Bearer {{secret.T}}'",

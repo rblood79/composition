@@ -1,3 +1,4 @@
+import { setEndpoint } from "../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import {
   createComponent,
@@ -6,7 +7,6 @@ import {
 } from "../../../../../../packages/shared/src/catalog/commands";
 import {
   addCollection,
-  setEndpoint,
   setProjectVariable,
 } from "../../../../../../packages/shared/src/catalog/commands/data";
 import type {

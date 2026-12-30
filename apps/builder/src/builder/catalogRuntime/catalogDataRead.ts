@@ -50,6 +50,7 @@ import {
 
 export const COLLECTION = "data:collection:";
 export const ENDPOINT = "data:endpoint:";
+export const API_SERVER = "data:apiServer:";
 export const VARIABLE = "data:variable:";
 type Row = Record<string, unknown>;
 export type Reader = Pick<CatalogReader, "projectId" | "getEntry">;
@@ -149,7 +150,9 @@ export function entriesOf<K extends DataEntry["kind"]>(
       ? project?.collectionIds
       : kind === "endpoint"
         ? project?.endpointIds
-        : project?.projectVariableIds;
+        : kind === "apiServer"
+          ? project?.apiServerIds
+          : project?.projectVariableIds;
   const out: Extract<DataEntry, { kind: K }>[] = [];
   for (const id of ids ?? []) {
     const entry = reader.getEntry(id) as DataEntry | undefined;

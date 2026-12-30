@@ -171,11 +171,19 @@ try {
         executionPolicy: { mode: "auto" },
       },
       {
+        kind: "apiServer",
+        id: "data:apiServer:api",
+        name: "api",
+        key: "api",
+        baseUrl: API,
+        credentials: "same-origin",
+      },
+      {
         kind: "endpoint",
         id: `data:endpoint:${name}`,
         name: `list${name}`,
         method: "GET",
-        baseUrl: API,
+        serverId: "data:apiServer:api",
         path,
         headers: [],
         queryParams: [

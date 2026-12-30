@@ -9,7 +9,7 @@
   "document": {
     "format": "composition-catalog",
     "schemaVersion": 1,
-    "libraryContractVersion": 120,
+    "libraryContractVersion": 121,
     "revision": 0,
     "projectId": "project:project:adr356-other-types",
     "rootId": "project:project:adr356-other-types",

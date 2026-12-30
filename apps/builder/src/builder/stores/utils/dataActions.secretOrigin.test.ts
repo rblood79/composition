@@ -1,4 +1,5 @@
 /** A vault secret goes only to the origin it was saved for. */
+import { onServer } from "./__tests__/support/testApiServer";
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,7 +18,7 @@ const endpoint = (over: Record<string, unknown>) => ({
   name: "CRM",
   project_id: "p",
   method: "POST",
-  baseUrl: "https://api.test",
+  ...onServer("https://api.test"),
   path: "/c",
   headers: [
     { key: "Authorization", value: "Bearer {{secret.CRM_KEY}}", enabled: true },
@@ -79,14 +80,13 @@ describe("endpoint secrets are bound to an origin", () => {
   });
 
   it.each([
-    ["another host", { baseUrl: "https://attacker.test" }],
-    ["another scheme", { baseUrl: "http://api.test" }],
-    ["a host suffix", { baseUrl: "https://api.test.attacker.test" }],
-    ["userinfo", { baseUrl: "https://api.test@attacker.test" }],
+    ["another host", onServer("https://attacker.test")],
+    ["another scheme", onServer("http://api.test")],
+    ["a host suffix", onServer("https://api.test.attacker.test")],
     [
       "a body to another host",
       {
-        baseUrl: "https://attacker.test",
+        ...onServer("https://attacker.test"),
         headers: [],
         bodyType: "json",
         bodyTemplate: '{"k":"{{secret.CRM_KEY}}"}',
@@ -99,29 +99,42 @@ describe("endpoint secrets are bound to an origin", () => {
     expect(result.error).toContain("CRM_KEY");
   });
 
-  it("checks where the request goes after the value is put in", async () => {
-    await setSecret("p", "CRM_KEY", "/private-token", "https://api.test");
-    const result = await run({
-      baseUrl: "https://attacker.test{{secret.CRM_KEY}}@api.test",
-      headers: [],
-    });
+  // (ADR-356 — a server's address holds no template and no `user@`: nothing is put into the host.)
+  it.each([
+    "https://attacker.test{{secret.CRM_KEY}}@api.test",
+    "https://{{secret.CRM_KEY}}.attacker.test",
+    "https://api.test@attacker.test",
+  ])("refuses the address %s before any request", async (baseUrl) => {
+    await setSecret("p", "CRM_KEY", "private-token", "https://api.test");
+    const result = await run({ ...onServer(baseUrl), headers: [] });
     expect(result.calls).toBe(0);
+    expect(result.record).not.toContain("private-token");
   });
 
-  it("follows no redirect with a secret, and redirects without one", async () => {
+  it("a query parameter's secret goes as its value, to its origin only (ADR-356)", async () => {
+    await setSecret("p", "CRM_KEY", "FAKE SECRET", "https://api.test");
+    const query = {
+      headers: [],
+      queryParams: [
+        { key: "api_key", value: "{{secret.CRM_KEY}}", type: "string" },
+      ],
+    };
+    const sent = await run(query);
+    expect(sent.sent).toContain("FAKE%2BSECRET");
+    expect(sent.record).not.toContain("FAKE");
+    const refused = await run({ ...query, ...onServer("https://other.test") });
+    expect(refused.calls).toBe(0);
+    expect(refused.error).toContain("CRM_KEY");
+  });
+
+  it("follows no redirect, with a secret or without one", async () => {
     await setSecret("p", "CRM_KEY", "FAKE-SECRET", "https://api.test");
-    expect((await run()).sent).toContain('"redirect":"error"');
-    expect((await run({ headers: [] })).sent).not.toContain("redirect");
+    expect((await run()).sent).toContain('"redirect":"manual"');
+    expect((await run({ headers: [] })).sent).toContain('"redirect":"manual"');
   });
 
   it("does not put a value in the error or the run record", async () => {
     await setSecret("p", "CRM_KEY", "private-token", "https://api.test");
-    const refused = await run({
-      baseUrl: "https://{{secret.CRM_KEY}}.attacker.test",
-      headers: [],
-    });
-    expect(refused.calls).toBe(0);
-    expect(refused.record).not.toContain("private-token");
     const failed = await run(
       {},
       (_url, init) => new TypeError(JSON.stringify(init.headers)),

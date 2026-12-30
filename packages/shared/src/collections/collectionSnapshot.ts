@@ -1,3 +1,4 @@
+import { readsVault } from "../upload/plaintextTokenGate";
 import {
   createCollectionEndpointExecutor,
   createCollectionEndpointSubmitter,
@@ -78,10 +79,9 @@ export function toRuntimeApiEndpoint(
     id,
     name,
     baseUrl,
+    credentials,
     path,
     method,
-    headers,
-    queryParams,
     bodyType,
     bodyTemplate,
     responseMapping,
@@ -90,10 +90,31 @@ export function toRuntimeApiEndpoint(
     uploadDryRun,
     querySerialization,
   } = endpoint;
+  // ADR-356 §6.3 — a row naming a stored secret is not sent from a screen without the vault: left
+  // out of the request here (the document keeps the reference), not sent as its text.
+  const vaultEntries: string[] = [];
+  const sendable = <T extends { key: string; value: string }>(rows: T[]) =>
+    rows.filter((row) => {
+      if (!readsVault(row.value ?? "")) return true;
+      vaultEntries.push(row.key);
+      return false;
+    });
+  const headers = sendable(
+    Array.isArray(endpoint.headers)
+      ? endpoint.headers
+      : Object.entries(endpoint.headers ?? {}).map(([key, value]) => ({
+          key,
+          value,
+          enabled: true,
+        })),
+  );
+  const queryParams = sendable(endpoint.queryParams ?? []);
   return {
     id,
     name,
     baseUrl,
+    ...(credentials !== undefined ? { credentials } : {}),
+    ...(vaultEntries.length ? { vaultEntries } : {}),
     path,
     method,
     headers,

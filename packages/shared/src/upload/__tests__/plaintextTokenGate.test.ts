@@ -5,7 +5,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { findPlaintextTokens, isVaultPlaceholder } from "../plaintextTokenGate";
+import {
+  credentialGrade,
+  findPlaintextTokens,
+  isVaultPlaceholder,
+} from "../plaintextTokenGate";
 
 const JWT =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4ifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
@@ -86,5 +90,28 @@ describe("findPlaintextTokens — 통과해야 하는 것 (false positive 차단
     const a: Record<string, unknown> = { label: "x" };
     a.self = a;
     expect(findPlaintextTokens(a)).toEqual([]);
+  });
+});
+
+describe("credentialGrade (ADR-356 §6.4)", () => {
+  it.each([
+    ["X-Auth-Token", "MOCK-1", "credential"],
+    ["token", "MOCK-1", "credential"],
+    ["X-Any", "Bearer MOCK-1", "credential"],
+    ["Authorization", "Bearer {{secret.A}}MOCK", "credential"],
+    ["X-Session-Id", "abc", "suspect"],
+    ["X-Any", "0123456789abcdef0123456789abcdef", "suspect"],
+    ["Accept", "application/json", undefined],
+    ["Authorization", "Bearer {{secret.A}}", undefined],
+    ["api_key", "{{secret.A}}", undefined],
+    ["token", "", undefined],
+  ] as const)("%s: %s → %s", (name, value, grade) =>
+    expect(credentialGrade(name, value)).toBe(grade),
+  );
+  it("a value that is one template is not text where templates resolve", () => {
+    expect(credentialGrade("token", "{{ t }}", { template: true })).toBe(
+      undefined,
+    );
+    expect(credentialGrade("token", "{{ t }}")).toBe("credential");
   });
 });

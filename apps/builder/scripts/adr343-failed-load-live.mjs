@@ -56,7 +56,9 @@ const REMOTE = `http://127.0.0.1:${server.address().port}`;
 const results = [];
 const record = (id, pass, detail) => {
   results.push({ id, pass, detail });
-  console.log(`${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 600)}`);
+  console.log(
+    `${pass ? "PASS" : "FAIL"} ${id} — ${JSON.stringify(detail).slice(0, 600)}`,
+  );
 };
 
 const state = loadStorageState(
@@ -101,12 +103,13 @@ async (REMOTE) => {
           mockData: [],
           useMockData: false,
         },
-        {
+        { kind: "apiServer", id: "data:apiServer:api", name: "api", key: "api", baseUrl: REMOTE, credentials: "same-origin" },
+{
           kind: "endpoint",
           id: "data:endpoint:people",
           name: "listPeople",
           method: "GET",
-          baseUrl: REMOTE,
+          serverId: "data:apiServer:api",
           path: "/people",
           headers: [],
           queryParams: [],
@@ -170,14 +173,21 @@ async (REMOTE) => {
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type("adr343 failed load");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
 
   const ids = await page.evaluate(`(${SETUP})(${JSON.stringify(REMOTE)})`);
@@ -188,13 +198,19 @@ try {
     const popup = context.waitForEvent("page", { timeout: 30000 });
     await page.evaluate(() =>
       [...document.querySelectorAll("button")]
-        .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+        .find((b) =>
+          ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+        )
         ?.click(),
     );
     const pub = await popup;
     pub.on("pageerror", (e) => errors.push(`preview: ${e.message}`));
-    await pub.waitForURL((url) => String(url) !== "about:blank", { timeout: 30000 });
-    await pub.waitForSelector(".react-aria-Table, .react-aria-GridList", { timeout: 60000 });
+    await pub.waitForURL((url) => String(url) !== "about:blank", {
+      timeout: 30000,
+    });
+    await pub.waitForSelector(".react-aria-Table, .react-aria-GridList", {
+      timeout: 60000,
+    });
     await pub.waitForTimeout(2500);
     return pub;
   };
@@ -208,19 +224,22 @@ try {
           text: (el?.textContent ?? "").slice(0, 80),
         };
       };
-      return { table: of(".react-aria-Table"), list: of(".react-aria-GridList") };
+      return {
+        table: of(".react-aria-Table"),
+        list: of(".react-aria-GridList"),
+      };
     });
 
   // v1 · v2 — the server is down.
   const pub = await openPreview();
   const failed = await probe(pub);
   record(
-    "v1.table — failed first load shows the failure, not \"No results\"",
+    'v1.table — failed first load shows the failure, not "No results"',
     failed.table.alert === "Couldn't load the data" && !failed.table.noResults,
     failed.table,
   );
   record(
-    "v2.view — a failed view request shows the failure, not \"No results\"",
+    'v2.view — a failed view request shows the failure, not "No results"',
     failed.list.alert === "Couldn't load the data" && !failed.list.noResults,
     failed.list,
   );

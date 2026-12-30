@@ -21,6 +21,7 @@ import type { StateCreator } from "zustand";
 import {
   resolveField,
   type ApiEndpointDraft,
+  type ApiServerDraft,
   type DataChange,
   type DataChangeOrigin,
   type DataOp,
@@ -32,7 +33,11 @@ import {
   loadFormulaEngine,
 } from "../../../../../../packages/shared/src/collections/formula/engine";
 import type { EndpointQuerySerialization } from "../../../../../../packages/shared/src/collections/view/serialize";
-import { secretOrigin } from "../../panels/datatable/utils/secretVault";
+import {
+  apiScopeOf,
+  apiServerAddressProblem,
+  isApiServerKey,
+} from "../../../../../../packages/shared/src/collections/apiServerAddress";
 import { redactEndpointSecrets } from "../../../services/ai/security/redactEndpointAuth";
 import { normalizeCollection } from "../../../utils/data/normalizeCollection";
 import { renameRowsKey } from "../../../utils/data/schemaMigration";
@@ -45,6 +50,7 @@ import {
 import { DEFAULT_API_TIMEOUT_MS } from "./apiTimeout";
 import type {
   ApiEndpoint,
+  ApiServer,
   DataField,
   DataStoreActions,
   DataStoreState,
@@ -91,6 +97,8 @@ export interface ReduceContext {
    * `delete_endpoint` 축의 시작 상태. 생략하면 빈 Map.
    */
   apiEndpoints?: ReadonlyMap<string, ApiEndpoint>;
+  /** ADR-356 — the API servers by key (absent = none). */
+  apiServers?: ReadonlyMap<string, ApiServer>;
   /**
    * The author read the definitions with their credentials redacted (AI · agent): a `{{secret.KEY}}`
    * it gives back means "unchanged". A person's `{{secret.KEY}}` is the value itself.
@@ -115,6 +123,10 @@ export interface ReduceResult {
   apiEndpoints: Map<string, ApiEndpoint>;
   endpointsUpserted: Set<string>;
   endpointsDeleted: Set<string>;
+  /** ADR-356 — the API servers (by key; written by id). */
+  apiServers: Map<string, ApiServer>;
+  serversUpserted: Set<string>;
+  serversDeleted: Set<string>;
 }
 
 // ============================================
@@ -514,7 +526,7 @@ export function toEndpointDraft(endpoint: ApiEndpoint): ApiEndpointDraft {
       ? { description: endpoint.description }
       : {}),
     method: endpoint.method,
-    baseUrl: endpoint.baseUrl,
+    server: endpoint.server.key,
     path: endpoint.path,
     headers: endpoint.headers,
     queryParams: endpoint.queryParams,
@@ -589,14 +601,110 @@ function preserveSecrets<T extends { key: string; value: string }>(
   });
 }
 
-/** Whether both definitions send to one server. One that cannot be told counts as another. */
-function sameDestination(
-  a: Pick<ApiEndpoint, "baseUrl" | "path">,
-  b: Pick<ApiEndpoint, "baseUrl" | "path">,
-): boolean {
-  const origin = secretOrigin(`${a.baseUrl}${a.path}`);
-  if (origin) return origin === secretOrigin(`${b.baseUrl}${b.path}`);
-  return a.baseUrl === b.baseUrl && a.path === b.path;
+/** Whether both addresses are of one origin. */
+const sameDestination = (a: ApiServer, b: ApiServer): boolean =>
+  a.baseUrl === b.baseUrl ||
+  apiScopeOf(a.baseUrl).origin === apiScopeOf(b.baseUrl).origin;
+
+/** The endpoint with its stored credentials out — another address must not get them. */
+const withoutCredentials = (endpoint: ApiEndpoint): ApiEndpoint =>
+  redactEndpointSecrets({
+    ...endpoint,
+    path: endpoint.path ?? "",
+    headers: endpoint.headers ?? [],
+    queryParams: endpoint.queryParams ?? [],
+  });
+
+const toServerDraft = ({ id, ...server }: ApiServer): ApiServerDraft => ({
+  id,
+  ...server,
+});
+
+/**
+ * ADR-356 — adds or edits an API server. An edit by an author who saw the definitions redacted (AI ·
+ * agent) that moves it to another origin takes the written credentials of its endpoints away, as
+ * giving an endpoint another address does: the new server must not receive them.
+ */
+function reduceDefineApiServer(
+  op: Extract<DataOp, { op: "define_api_server" }>,
+  ctx: ReduceContext,
+  out: ReduceResult,
+): void {
+  const { apiServers } = out;
+  const draft = op.server;
+  const key = draft.key.trim();
+  if (!isApiServerKey(key))
+    throw new DataChangeError("dataError.serverKey", op, { key });
+  if (apiServerAddressProblem(draft.baseUrl))
+    throw new DataChangeError("dataError.serverAddress", op);
+  const existing = draft.id
+    ? [...apiServers.values()].find((server) => server.id === draft.id)
+    : apiServers.get(key);
+  const holder = apiServers.get(key);
+  if (holder && holder.id !== existing?.id)
+    throw new DataChangeError("dataError.serverKeyTaken", op, { key });
+  const next: ApiServer = {
+    id: existing?.id ?? draft.id ?? crypto.randomUUID(),
+    key,
+    name: draft.name?.trim() || existing?.name || key,
+    baseUrl: draft.baseUrl,
+    credentials: draft.credentials ?? existing?.credentials ?? "same-origin",
+  };
+  if (existing) apiServers.delete(existing.key);
+  apiServers.set(key, next);
+  out.serversUpserted.add(next.id);
+  out.serversDeleted.delete(next.id);
+  out.applied.push({ ...op, server: toServerDraft(next) });
+  if (!existing) {
+    out.inverse.unshift({ op: "delete_api_server", serverId: next.id });
+    return;
+  }
+  const strips = ctx.readsRedacted && !sameDestination(existing, next);
+  const before: DataOp[] = [];
+  for (const [name, endpoint] of out.apiEndpoints) {
+    if (endpoint.serverId !== next.id) continue;
+    const moved = { ...endpoint, server: next };
+    if (!strips) {
+      out.apiEndpoints.set(name, moved);
+      continue;
+    }
+    before.push({ op: "define_endpoint", endpoint: toEndpointDraft(endpoint) });
+    out.apiEndpoints.set(name, withoutCredentials(moved));
+    out.endpointsUpserted.add(endpoint.id);
+  }
+  out.inverse.unshift(
+    { op: "define_api_server", server: toServerDraft(existing) },
+    ...before,
+  );
+}
+
+function reduceDeleteApiServer(
+  op: Extract<DataOp, { op: "delete_api_server" }>,
+  out: ReduceResult,
+): void {
+  const existing = [...out.apiServers.values()].find(
+    (server) => server.id === op.serverId,
+  );
+  if (!existing)
+    throw new DataChangeError("dataError.serverMissing", op, {
+      key: op.serverId,
+    });
+  const user = [...out.apiEndpoints.values()].find(
+    (endpoint) => endpoint.serverId === existing.id,
+  );
+  if (user)
+    throw new DataChangeError("dataError.serverInUse", op, {
+      key: existing.key,
+      name: user.name,
+    });
+  out.apiServers.delete(existing.key);
+  out.serversDeleted.add(existing.id);
+  out.serversUpserted.delete(existing.id);
+  out.applied.push(op);
+  out.inverse.unshift({
+    op: "define_api_server",
+    server: toServerDraft(existing),
+  });
 }
 
 function reduceDefineEndpoint(
@@ -613,6 +721,12 @@ function reduceDefineEndpoint(
     ? findEndpointById(apiEndpoints, draft.id)
     : undefined;
   assertEndpointNameAvailable(apiEndpoints, name, existing?.id ?? null, op);
+  // (Of the change so far: one change adds a server and the endpoint naming it.)
+  const server = out.apiServers.get(draft.server);
+  if (!server)
+    throw new DataChangeError("dataError.serverMissing", op, {
+      key: draft.server,
+    });
 
   if (existing) {
     // update — draft 가 준 필드만 덮는다 (headers/queryParams 는 배열 교체). 나머지
@@ -620,15 +734,8 @@ function reduceDefineEndpoint(
     //   이름 · created_at) 는 보존.
     //   The stored credentials belong to the address they were written for: another one gets only
     //   what the draft itself gives (a person's save gives every field).
-    const same = sameDestination(existing, draft);
-    const kept = same
-      ? existing
-      : redactEndpointSecrets({
-          ...existing,
-          path: existing.path ?? "",
-          headers: existing.headers ?? [],
-          queryParams: existing.queryParams ?? [],
-        });
+    const same = sameDestination(existing.server, server);
+    const kept = same ? existing : withoutCredentials(existing);
     const values = <T extends { key: string; value: string }>(
       incoming: T[],
       stored: readonly { key: string; value: string }[],
@@ -637,7 +744,8 @@ function reduceDefineEndpoint(
       ...kept,
       name,
       method: draft.method,
-      baseUrl: draft.baseUrl,
+      serverId: server.id,
+      server,
       path: draft.path,
       ...(draft.description !== undefined
         ? { description: draft.description }
@@ -695,7 +803,8 @@ function reduceDefineEndpoint(
       ? { description: draft.description }
       : {}),
     method: draft.method,
-    baseUrl: draft.baseUrl,
+    serverId: server.id,
+    server,
     path: draft.path,
     headers: draft.headers ?? [],
     queryParams: draft.queryParams ?? [],
@@ -1200,6 +1309,12 @@ function reduceOne(
     case "delete_endpoint":
       reduceDeleteEndpoint(op, out);
       return;
+    case "define_api_server":
+      reduceDefineApiServer(op, ctx, out);
+      return;
+    case "delete_api_server":
+      reduceDeleteApiServer(op, out);
+      return;
     case "define_variable":
       // ADR-214 Phase 1 — 프로젝트 변수 축 (collections 무변경)
       reduceDefineVariable(op, ctx, out);
@@ -1228,6 +1343,9 @@ export function reduceDataOps(
     apiEndpoints: new Map(ctx.apiEndpoints ?? []),
     endpointsUpserted: new Set(),
     endpointsDeleted: new Set(),
+    apiServers: new Map(ctx.apiServers ?? []),
+    serversUpserted: new Set(),
+    serversDeleted: new Set(),
   };
   for (const op of ops) reduceOne(out.collections, op, ctx, out);
   return out;
@@ -1352,6 +1470,8 @@ export interface DataDefinitionWrite {
   variablesDeleted?: readonly string[];
   endpoints?: readonly ApiEndpoint[];
   endpointsDeleted?: readonly string[];
+  servers?: readonly ApiServer[];
+  serversDeleted?: readonly string[];
   bindings?: readonly {
     elementId: string;
     binding: DataTableBindingValue | null;
@@ -1417,6 +1537,7 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
       projectId,
       variables: get().variables,
       apiEndpoints: get().apiEndpoints,
+      apiServers: get().apiServers,
       readsRedacted: change.origin === "ai" || change.origin === "agent",
       // ADR-214 HC5 — 문서 안 페이지/요소 state 이름은 프로젝트 변수로 못 쓴다.
       ...(touchesVariables
@@ -1460,6 +1581,10 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
         findEndpointById(result.apiEndpoints, id)!,
       ),
       endpointsDeleted: [...result.endpointsDeleted],
+      servers: [...result.apiServers.values()].filter((server) =>
+        result.serversUpserted.has(server.id),
+      ),
+      serversDeleted: [...result.serversDeleted],
       bindings: bindingOps.map((op) => ({
         elementId: op.elementId,
         binding: toBinding(op, result.collections),
@@ -1502,6 +1627,7 @@ export const createApplyDataChangeAction = (_set: SetState, get: GetState) => {
       projectId: "unwritten",
       variables: get().variables,
       apiEndpoints: get().apiEndpoints,
+      apiServers: get().apiServers,
     });
     return derivedCheckNeedsEngine([...collections.values()]);
   };

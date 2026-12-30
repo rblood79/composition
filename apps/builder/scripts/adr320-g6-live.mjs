@@ -76,7 +76,9 @@ const passes = (row, node) => {
   if (node.op === "equals") return cell === node.value;
   if (node.op === "oneOf") return node.value.includes(cell);
   if (node.op === "contains")
-    return String(cell).toLowerCase().includes(String(node.value).toLowerCase());
+    return String(cell)
+      .toLowerCase()
+      .includes(String(node.value).toLowerCase());
   return true;
 };
 const log = [];
@@ -101,7 +103,9 @@ const server = createServer((req, res) => {
       path: url.pathname,
       query: url.search,
       body,
-      from: String(req.headers.referer ?? "").replace(/^https?:\/\/[^/]+/, "").slice(0, 24),
+      from: String(req.headers.referer ?? "")
+        .replace(/^https?:\/\/[^/]+/, "")
+        .slice(0, 24),
     });
     let answer;
     if (url.pathname === "/orders") {
@@ -123,7 +127,9 @@ const server = createServer((req, res) => {
           const value = row[body.facet.field];
           if (
             body.facet.search &&
-            !String(value).toLowerCase().includes(body.facet.search.toLowerCase())
+            !String(value)
+              .toLowerCase()
+              .includes(body.facet.search.toLowerCase())
           )
             continue;
           counts.set(value, (counts.get(value) ?? 0) + 1);
@@ -174,11 +180,17 @@ await context.addInitScript(() => {
     for (const item of document.querySelectorAll(
       ".react-aria-ListBox [role='option'], .react-aria-GridList [role='row']",
     )) {
-      const name = /Kim|Park|Lee|Choi|Jung|Han|Kang/.exec(item.textContent ?? "")?.[0];
+      const name = /Kim|Park|Lee|Choi|Jung|Han|Kang/.exec(
+        item.textContent ?? "",
+      )?.[0];
       if (name) window.__ordersSeen.add(name);
     }
   };
-  new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(look).observe(document, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
 });
 const errors = [];
 const page = await context.newPage();
@@ -195,20 +207,36 @@ const openRail = async (id) => {
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await settle(300);
   await page.keyboard.type("adr320 g6 live");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await settle(1500);
 
   const ids = await page.evaluate(async (remote) => {
-    const { workspace: ws, commands: c, palette, binding } =
-      window.__COMPOSITION_CATALOG__;
-    const field = (id, key, type, label) => ({ id, key, type, ...(label ? { label } : {}) });
+    const {
+      workspace: ws,
+      commands: c,
+      palette,
+      binding,
+    } = window.__COMPOSITION_CATALOG__;
+    const field = (id, key, type, label) => ({
+      id,
+      key,
+      type,
+      ...(label ? { label } : {}),
+    });
     ws.execute(
       c.setDataEntries({
         puts: [
@@ -253,15 +281,28 @@ try {
             useMockData: false,
           },
           {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: remote,
+            credentials: "same-origin",
+          },
+          {
             kind: "endpoint",
             id: "data:endpoint:orders",
             name: "listOrders",
             method: "GET",
-            baseUrl: remote,
+            serverId: "data:apiServer:api",
             path: "/orders",
             headers: [],
             queryParams: [
-              { key: "page", value: "{{ cursor }}", type: "string", required: false },
+              {
+                key: "page",
+                value: "{{ cursor }}",
+                type: "string",
+                required: false,
+              },
             ],
             bodyType: "none",
             responseMapping: { dataPath: "items", cursorPath: "next" },
@@ -274,13 +315,17 @@ try {
             id: "data:endpoint:tickets",
             name: "listTickets",
             method: "POST",
-            baseUrl: remote,
+            serverId: "data:apiServer:api",
             path: "/tickets",
             headers: [{ key: "Content-Type", value: "application/json" }],
             queryParams: [],
             bodyType: "json",
             bodyTemplate: "{}",
-            responseMapping: { dataPath: "items", cursorPath: "next", totalPath: "total" },
+            responseMapping: {
+              dataPath: "items",
+              cursorPath: "next",
+              totalPath: "total",
+            },
             querySerialization: { kind: "body", pageSize: 3, facets: true },
             targetCollectionId: "data:collection:tickets",
             executionMode: "client",
@@ -301,7 +346,10 @@ try {
             {
               kind: "node",
               id,
-              definitionId: palette.catalogPaletteDefinitionId(graph.library, type),
+              definitionId: palette.catalogPaletteDefinitionId(
+                graph.library,
+                type,
+              ),
               children: [],
               props: {},
               visual: {},
@@ -318,7 +366,11 @@ try {
     const bind = (id, collectionId, name, view) =>
       ws.execute(
         binding.catalogBindingCommand([{ kind: "node", id }], {
-          ...binding.catalogBindingRef({ source: "dataTable", collectionId, name }),
+          ...binding.catalogBindingRef({
+            source: "dataTable",
+            collectionId,
+            name,
+          }),
           ...(view ? { view } : {}),
         }),
       );
@@ -389,53 +441,64 @@ try {
   const ordersBar = await addBar(ids.box);
   const ticketsBar = await addBar(ids.tickets);
   // The Orders bar over both lists (R10) and its start condition.
-  await page.evaluate(
-    async ({ bar, box, grid, repo }) => {
-      const { workspace: ws, commands: c } = window.__COMPOSITION_CATALOG__;
-      const { setFilterBarTargets } = await import(
-        "/@fs/" +
-          repo +
-          "/packages/shared/src/catalog/commands/filterBar.ts"
-      );
-      ws.execute(setFilterBarTargets(bar, [box, grid]));
-      ws.execute(
-        c.setFields({
-          targets: [{ kind: "node", id: bar }],
-          props: {
-            defaultQuery: {
-              kind: "set",
-              value: {
-                id: "filter-scope",
-                op: "and",
-                items: [
-                  {
-                    id: "c-kang",
-                    fields: [["data:field:f-oname"]],
-                    op: "equals",
-                    value: "Kang",
-                  },
-                ],
+  await page
+    .evaluate(
+      async ({ bar, box, grid, repo }) => {
+        const { workspace: ws, commands: c } = window.__COMPOSITION_CATALOG__;
+        const { setFilterBarTargets } = await import(
+          "/@fs/" + repo + "/packages/shared/src/catalog/commands/filterBar.ts"
+        );
+        ws.execute(setFilterBarTargets(bar, [box, grid]));
+        ws.execute(
+          c.setFields({
+            targets: [{ kind: "node", id: bar }],
+            props: {
+              defaultQuery: {
+                kind: "set",
+                value: {
+                  id: "filter-scope",
+                  op: "and",
+                  items: [
+                    {
+                      id: "c-kang",
+                      fields: [["data:field:f-oname"]],
+                      op: "equals",
+                      value: "Kang",
+                    },
+                  ],
+                },
               },
             },
-          },
-        }),
-      );
-      ws.selectItems([]);
-    },
-    { bar: ordersBar, box: ids.box, grid: ids.grid, repo: REPO.replace(/^\//, "") },
-  ).catch(async (error) => {
-    throw new Error(`orders bar: ${error}`);
-  });
+          }),
+        );
+        ws.selectItems([]);
+      },
+      {
+        bar: ordersBar,
+        box: ids.box,
+        grid: ids.grid,
+        repo: REPO.replace(/^\//, ""),
+      },
+    )
+    .catch(async (error) => {
+      throw new Error(`orders bar: ${error}`);
+    });
   await settle(800);
   const bars = { usersBar, ordersBar, ticketsBar };
-  record("setup — three bars by 「Add filter bar」", Object.values(bars).every(Boolean), bars);
+  record(
+    "setup — three bars by 「Add filter bar」",
+    Object.values(bars).every(Boolean),
+    bars,
+  );
 
   // ── Publish ── (requests from here on are the Publish tab's — before, the Builder's own reads)
   const publishFrom = log.length;
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
@@ -457,18 +520,31 @@ try {
         bars: document.querySelectorAll(".react-aria-FilterBar").length,
         users: rowsOf(tables[0], /Ann|Ben|Cal|Dee|Eve|Fox/),
         tickets: [...(tables[1]?.querySelectorAll('[role="row"]') ?? [])]
-          .map((row) => row.querySelector('[role="rowheader"], [role="gridcell"]'))
+          .map((row) =>
+            row.querySelector('[role="rowheader"], [role="gridcell"]'),
+          )
           .filter(Boolean)
           .map((cell) => text(cell))
           .filter((name) => /^T\d+$/.test(name)),
-        box: [...document.querySelectorAll(".react-aria-ListBox [role='option']")]
-          .map((item) => /Kim|Park|Lee|Choi|Jung|Han|Kang/.exec(text(item))?.[0])
+        box: [
+          ...document.querySelectorAll(".react-aria-ListBox [role='option']"),
+        ]
+          .map(
+            (item) => /Kim|Park|Lee|Choi|Jung|Han|Kang/.exec(text(item))?.[0],
+          )
           .filter(Boolean),
-        grid: [...document.querySelectorAll(".react-aria-GridList [role='row']")]
-          .map((item) => /Kim|Park|Lee|Choi|Jung|Han|Kang/.exec(text(item))?.[0])
+        grid: [
+          ...document.querySelectorAll(".react-aria-GridList [role='row']"),
+        ]
+          .map(
+            (item) => /Kim|Park|Lee|Choi|Jung|Han|Kang/.exec(text(item))?.[0],
+          )
           .filter(Boolean),
-        options: [...document.querySelectorAll('[role="dialog"] [role="option"]')].map(
-          (item) => item.querySelector('[slot="label"]')?.textContent ?? text(item),
+        options: [
+          ...document.querySelectorAll('[role="dialog"] [role="option"]'),
+        ].map(
+          (item) =>
+            item.querySelector('[slot="label"]')?.textContent ?? text(item),
         ),
       };
     });
@@ -479,7 +555,9 @@ try {
     await pub.getByRole("menuitem", { name: field }).last().click();
     await pause(700);
     await pub.getByRole("menuitemradio", { name: op }).click();
-    await pub.waitForSelector('[role="dialog"] [role="listbox"]', { timeout: 10000 });
+    await pub.waitForSelector('[role="dialog"] [role="listbox"]', {
+      timeout: 10000,
+    });
     await pause(900);
   };
 
@@ -496,7 +574,10 @@ try {
   // 1. local
   await addFilter(0, "Type", "Is one of");
   const localOptions = (await read()).options;
-  await pub.locator('[role="dialog"] [role="option"]').filter({ hasText: /^A/ }).click();
+  await pub
+    .locator('[role="dialog"] [role="option"]')
+    .filter({ hasText: /^A/ })
+    .click();
   await pause(300);
   await pub.getByRole("button", { name: "Apply" }).click();
   await pause(900);
@@ -543,7 +624,9 @@ try {
   await pause(1500);
   const served = (await read()).options;
   const facetRequests = () =>
-    log.slice(before).filter((item) => item.path === "/tickets" && item.body?.facet);
+    log
+      .slice(before)
+      .filter((item) => item.path === "/tickets" && item.body?.facet);
   const first = facetRequests();
   record(
     "3a body — the candidates come from the server (`facet` request): paused · review that no loaded row has",
@@ -566,7 +649,7 @@ try {
   const searched = log.slice(typedAt).filter((item) => item.body?.facet);
   const afterSearch = (await read()).options;
   record(
-    "3b search — nothing before 250 ms, then one request `search: \"wa\"` → waiting",
+    '3b search — nothing before 250 ms, then one request `search: "wa"` → waiting',
     tooEarly === 0 &&
       searched.length === 1 &&
       searched[0].body.facet.search === "wa" &&
@@ -574,7 +657,10 @@ try {
     { tooEarly, searched: searched.map((item) => item.body), afterSearch },
   );
   const rowsAt = log.length;
-  await pub.locator('[role="dialog"] [role="option"]').filter({ hasText: /^waiting/ }).click();
+  await pub
+    .locator('[role="dialog"] [role="option"]')
+    .filter({ hasText: /^waiting/ })
+    .click();
   await pause(300);
   await pub.getByRole("button", { name: "Apply" }).click();
   await pause(1500);
@@ -597,7 +683,9 @@ try {
 } finally {
   record("4 page errors 0", errors.length === 0, errors);
   const failed = results.filter((r) => !r.pass).length;
-  process.stdout.write(failed ? `FAILED ${failed}\n` : `ALL PASS ${results.length}\n`);
+  process.stdout.write(
+    failed ? `FAILED ${failed}\n` : `ALL PASS ${results.length}\n`,
+  );
   await browser.close();
   server.close();
 }

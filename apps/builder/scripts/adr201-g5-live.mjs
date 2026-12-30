@@ -39,7 +39,10 @@ const arg = (name, fallback) => {
   const a = process.argv.find((x) => x.startsWith(`--${name}=`));
   return a ? a.slice(name.length + 3) : fallback;
 };
-const BASE_URL = arg("base", process.env.BUILDER_URL ?? "http://localhost:5173");
+const BASE_URL = arg(
+  "base",
+  process.env.BUILDER_URL ?? "http://localhost:5173",
+);
 const SERVER = arg("server", "http://localhost:8080/upload");
 const FILE = arg("file", "/tmp/adr201-g5/g5-1g.zip");
 const STORAGE_DIR = arg("storage-dir", "/tmp/adr201-g5/uploads");
@@ -306,14 +309,19 @@ try {
   await page.waitForTimeout(600);
   const endpoints = await idbGetAll(page, "api_endpoints");
   const ep = endpoints[0];
+  const server = await page.evaluate(() => {
+    const { graph } = window.__COMPOSITION_CATALOG__.workspace.runtime;
+    const [id] = graph.getEntry(graph.projectId).apiServerIds ?? [];
+    return id && graph.getEntry(id).baseUrl;
+  });
   check(
     "Data 패널 Add API + 「미리보기에서 실제 업로드」 스위치 → define_endpoint uploadDryRun=false",
     endpoints.length === 1 &&
       ep?.uploadDryRun === false &&
-      ep.baseUrl.includes("8080"),
+      server?.includes("8080"),
     JSON.stringify({
       n: endpoints.length,
-      baseUrl: ep?.baseUrl,
+      baseUrl: server,
       path: ep?.path,
       uploadDryRun: ep?.uploadDryRun,
     }),
@@ -395,7 +403,9 @@ try {
     "lazy 경계 — 파일 선택 전 FileUploadActive · 엔진 모듈 요청 0, 선택 뒤 둘 다 요청 (initial 밖)",
     lazyBeforeSelect === 0 &&
       lazyRequests.some((r) => /FileUploadActive/.test(r.url)) &&
-      lazyRequests.some((r) => /upload-engine|composition[_/]upload/.test(r.url)),
+      lazyRequests.some((r) =>
+        /upload-engine|composition[_/]upload/.test(r.url),
+      ),
     JSON.stringify({ before: lazyBeforeSelect, after: lazyRequests }),
   );
   check(

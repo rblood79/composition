@@ -85,9 +85,9 @@ function createProxyMiddleware(): Connect.NextHandleFunction {
         method: req.method || "GET",
         headers,
         body,
-        // 비밀 값을 실은 요청은 redirect 를 따라가지 않는다 (dataActions)
-        redirect:
-          urlObj.searchParams.get("redirect") === "error" ? "error" : "follow",
+        // redirect 를 따라가지 않는다 — 3xx 를 그대로 넘기면 부른 쪽의 `redirect: "manual"` 이
+        // 오류로 알린다 (ADR-356 §6.3 — 게시 화면의 직접 요청과 같은 규칙)
+        redirect: "manual",
       });
 
       // CORS 헤더 추가

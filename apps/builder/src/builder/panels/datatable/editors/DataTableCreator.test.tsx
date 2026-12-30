@@ -40,8 +40,11 @@ const {
 }));
 
 vi.mock("../../../stores/data", () => ({
-  useDataStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({ collections, createDataTable, applyDataChange }),
+  useDataStore: Object.assign(
+    (selector: (s: Record<string, unknown>) => unknown) =>
+      selector({ collections, createDataTable, applyDataChange }),
+    { getState: () => ({ apiServers: new Map() }) },
+  ),
 }));
 vi.mock("../stores/dataTableEditorStore", () => ({
   useDataTableEditorStore: (
@@ -258,11 +261,12 @@ describe("DataTableCreator (ADR-212 Phase 1)", () => {
       ops: Record<string, unknown>[];
     };
     expect(change.ops.map((op) => op.op)).toEqual([
+      "define_api_server",
       "create_collection",
       "set_source",
       "define_endpoint",
     ]);
-    const created = change.ops[0] as {
+    const created = change.ops[1] as {
       schema: { key: string; id: string; required?: boolean }[];
       keyField?: string;
     };
@@ -283,8 +287,9 @@ describe("DataTableCreator (ADR-212 Phase 1)", () => {
       created.schema.find((f) => f.key === "USER_ID")!.id,
     );
     expect(
-      (change.ops[2] as { endpoint: Record<string, unknown> }).endpoint,
+      (change.ops[3] as { endpoint: Record<string, unknown> }).endpoint,
     ).toMatchObject({
+      server: (change.ops[0] as { server: { key: string } }).server.key,
       method: "GET",
       path: "/api/users",
       dataPath: "content",

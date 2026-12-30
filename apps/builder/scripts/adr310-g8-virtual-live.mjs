@@ -247,11 +247,19 @@ try {
               useMockData: false,
             },
             {
+              kind: "apiServer",
+              id: "data:apiServer:api",
+              name: "api",
+              key: "api",
+              baseUrl: REMOTE_BASE,
+              credentials: "same-origin",
+            },
+            {
               kind: "endpoint",
               id: "data:endpoint:remote",
               name: "listRemote",
               method: "GET",
-              baseUrl: REMOTE_BASE,
+              serverId: "data:apiServer:api",
               path: "/people",
               headers: [],
               queryParams: [
@@ -960,11 +968,14 @@ try {
   const firstCells = () =>
     pub.evaluate(() => {
       const table = document.querySelector('[data-catalog-id*="g8-table"]');
-      const width = (el) => Math.round(el.getBoundingClientRect().width * 100) / 100;
+      const width = (el) =>
+        Math.round(el.getBoundingClientRect().width * 100) / 100;
       const rows = [...table.querySelectorAll("[role=row]")];
       return {
         header: [...rows[0].querySelectorAll("[role=columnheader]")].map(width),
-        row: [...rows[1].querySelectorAll("[role=gridcell],[role=rowheader]")].map(width),
+        row: [
+          ...rows[1].querySelectorAll("[role=gridcell],[role=rowheader]"),
+        ].map(width),
         token: getComputedStyle(document.documentElement).getPropertyValue(
           "--catalog-token-size-table-selection-column",
         ),

@@ -74,14 +74,21 @@ const darkest = (where, clip) =>
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type("fileupload live");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
 
   // two FileUploads: A (disabled first, then an endpoint) · B (no endpoint)
@@ -125,7 +132,11 @@ try {
         const visit = (id) => {
           const n = r.canvasInputs.get(id);
           if (!n) return;
-          if (r.typeOf(n) === type) out.push({ id: n.id, disabled: n.derivedProps?.isDisabled === true });
+          if (r.typeOf(n) === type)
+            out.push({
+              id: n.id,
+              disabled: n.derivedProps?.isDisabled === true,
+            });
           for (const k of n.children ?? []) visit(k);
         };
         visit(fileUpload);
@@ -150,13 +161,20 @@ try {
         document.querySelector('[data-canvas-container="true"]') ??
         document.querySelector('[data-catalog-canvas="true"]');
       const rr = el.getBoundingClientRect();
-      return { x: rr.left + b.x * cam.zoom + cam.x, y: rr.top + b.y * cam.zoom + cam.y, width: b.width * cam.zoom, height: b.height * cam.zoom };
+      return {
+        x: rr.left + b.x * cam.zoom + cam.x,
+        y: rr.top + b.y * cam.zoom + cam.y,
+        width: b.width * cam.zoom,
+        height: b.height * cam.zoom,
+      };
     }, id);
   await page.screenshot({ path: `${OUT}/1-canvas-disabled.png` });
   const canvasButtonText = await darkest(page, await clipOf(buttons[0].id));
   record(
     "1. Canvas 비활성 — DropZone · Button 파생 isDisabled, Button 글자 disabled 색",
-    zones.every((z) => z.disabled) && buttons.every((b) => b.disabled) && canvasButtonText[0] > 150,
+    zones.every((z) => z.disabled) &&
+      buttons.every((b) => b.disabled) &&
+      canvasButtonText[0] > 150,
     { zones, buttons, canvasButtonText },
   );
 
@@ -164,12 +182,16 @@ try {
     const popup = context.waitForEvent("page", { timeout: 30000 });
     await page.evaluate(() =>
       [...document.querySelectorAll("button")]
-        .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+        .find((b) =>
+          ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+        )
         ?.click(),
     );
     const pub = await popup;
     pub.on("pageerror", (e) => errors.push(`publish: ${e.message}`));
-    await pub.waitForURL((u) => String(u) !== "about:blank", { timeout: 30000 });
+    await pub.waitForURL((u) => String(u) !== "about:blank", {
+      timeout: 30000,
+    });
     await pub.waitForSelector(".react-aria-FileUpload", { timeout: 60000 });
     await pub.waitForTimeout(1200);
     return pub;
@@ -177,7 +199,9 @@ try {
 
   let pub = await openPublish();
   const dom = await pub.evaluate((id) => {
-    const root = document.querySelector(`[data-catalog-id="${CSS.escape(id)}"]`);
+    const root = document.querySelector(
+      `[data-catalog-id="${CSS.escape(id)}"]`,
+    );
     // (the FileTrigger's Button — RAC DropZone holds a hidden button of its own)
     const button = [...root.querySelectorAll(".react-aria-Button")].find(
       (b) => !b.closest(".react-aria-DropZone"),
@@ -195,7 +219,9 @@ try {
   const pubButtonText = await darkest(pub, dom.clip);
   record(
     "2. Publish 비활성 — Button · DropZone data-disabled · opacity 1 · Button 글자 = Canvas (±16)",
-    dom.buttonDisabled && dom.zoneDisabled && dom.opacity === "1" &&
+    dom.buttonDisabled &&
+      dom.zoneDisabled &&
+      dom.opacity === "1" &&
       pubButtonText.every((v, i) => Math.abs(v - canvasButtonText[i]) <= 16),
     { dom, pubButtonText, canvasButtonText },
   );
@@ -210,8 +236,17 @@ try {
       {
         ops: [
           {
+            op: "define_api_server",
+            server: { key: "api", baseUrl: "https://upload.example.test" },
+          },
+          {
             op: "define_endpoint",
-            endpoint: { name: "files", method: "POST", baseUrl: "https://upload.example.test", path: "/files" },
+            endpoint: {
+              name: "files",
+              method: "POST",
+              server: "api",
+              path: "/files",
+            },
           },
         ],
         origin: "user",
@@ -243,36 +278,58 @@ try {
   await pub.waitForTimeout(1500);
   await pub.screenshot({ path: `${OUT}/3-publish-rows.png` });
   const rows = await pub.evaluate((id) => {
-    const root = document.querySelector(`[data-catalog-id="${CSS.escape(id)}"]`);
-    return [...root.querySelectorAll(".react-aria-FileUpload-item")].map((item) => {
-      const thumb = item.querySelector(".react-aria-FileUpload-thumb");
-      const bar = item.querySelector(".react-aria-FileUpload-row > .react-aria-ProgressBar");
-      const alert = item.querySelector(".react-aria-FileUpload-error");
-      const tb = thumb?.getBoundingClientRect();
-      const bb = bar?.getBoundingClientRect();
-      const ab = alert?.getBoundingClientRect();
-      return {
-        status: item.getAttribute("data-status"),
-        thumb: tb && { w: Math.round(tb.width), h: Math.round(tb.height), right: tb.right },
-        bar: bb && { left: bb.left, top: bb.top, bottom: bb.bottom, width: Math.round(bb.width) },
-        alert: alert && {
-          code: alert.getAttribute("data-code"),
-          variant: alert.getAttribute("data-variant"),
-          role: alert.getAttribute("role"),
-          text: alert.textContent,
-          border: getComputedStyle(alert).borderTopColor,
-          top: ab.top,
-        },
-      };
-    });
+    const root = document.querySelector(
+      `[data-catalog-id="${CSS.escape(id)}"]`,
+    );
+    return [...root.querySelectorAll(".react-aria-FileUpload-item")].map(
+      (item) => {
+        const thumb = item.querySelector(".react-aria-FileUpload-thumb");
+        const bar = item.querySelector(
+          ".react-aria-FileUpload-row > .react-aria-ProgressBar",
+        );
+        const alert = item.querySelector(".react-aria-FileUpload-error");
+        const tb = thumb?.getBoundingClientRect();
+        const bb = bar?.getBoundingClientRect();
+        const ab = alert?.getBoundingClientRect();
+        return {
+          status: item.getAttribute("data-status"),
+          thumb: tb && {
+            w: Math.round(tb.width),
+            h: Math.round(tb.height),
+            right: tb.right,
+          },
+          bar: bb && {
+            left: bb.left,
+            top: bb.top,
+            bottom: bb.bottom,
+            width: Math.round(bb.width),
+          },
+          alert: alert && {
+            code: alert.getAttribute("data-code"),
+            variant: alert.getAttribute("data-variant"),
+            role: alert.getAttribute("role"),
+            text: alert.textContent,
+            border: getComputedStyle(alert).borderTopColor,
+            top: ab.top,
+          },
+        };
+      },
+    );
   }, placed[0].id);
   const [small, big] = rows;
   record(
     "3. Publish 행 — 썸네일 40×40 · 그 오른쪽 ProgressBar · 큰 파일만 그 아래 InlineAlert (문장 · 코드는 data-code)",
     rows.length === 2 &&
-      small.thumb?.w === 40 && small.thumb?.h === 40 && small.bar.left >= small.thumb.right && !small.alert &&
-      big.alert?.code === "E_TOO_LARGE" && big.alert.variant === "negative" && big.alert.role === "alert" &&
-      /(The file is larger than the allowed size\.|허용된 크기보다 큰 파일입니다\.)/.test(big.alert.text) &&
+      small.thumb?.w === 40 &&
+      small.thumb?.h === 40 &&
+      small.bar.left >= small.thumb.right &&
+      !small.alert &&
+      big.alert?.code === "E_TOO_LARGE" &&
+      big.alert.variant === "negative" &&
+      big.alert.role === "alert" &&
+      /(The file is larger than the allowed size\.|허용된 크기보다 큰 파일입니다\.)/.test(
+        big.alert.text,
+      ) &&
       !big.alert.text.includes("E_TOO_LARGE") &&
       big.alert.top >= big.bar.bottom,
     { rows },
@@ -283,14 +340,22 @@ try {
   ]);
   await pub.waitForTimeout(1500);
   const dry = await pub.evaluate((id) => {
-    const root = document.querySelector(`[data-catalog-id="${CSS.escape(id)}"]`);
+    const root = document.querySelector(
+      `[data-catalog-id="${CSS.escape(id)}"]`,
+    );
     return {
       rows: root.querySelectorAll(".react-aria-FileUpload-item").length,
       alerts: root.querySelectorAll(".react-aria-InlineAlert").length,
-      status: root.querySelector(".react-aria-FileUpload-status")?.getAttribute("data-code") ?? null,
+      status:
+        root
+          .querySelector(".react-aria-FileUpload-status")
+          ?.getAttribute("data-code") ?? null,
     };
   }, placed[1].id);
-  await pub.screenshot({ path: `${OUT}/4-publish-dry-run.png`, fullPage: true });
+  await pub.screenshot({
+    path: `${OUT}/4-publish-dry-run.png`,
+    fullPage: true,
+  });
   record(
     "4. endpoint 없는 FileUpload (Preview dry run) — 행 1 · 경고 0",
     dry.rows === 1 && dry.alerts === 0 && dry.status === null,

@@ -2,6 +2,7 @@
  * 리서치 D1 회귀 — 실행기가 최상위 배열 응답을 그대로 행으로 돌려주는지.
  * 종전: 기본 dataPath "data" 를 축소해 undefined 를 반환 → "Success" + 빈 본문.
  */
+import { onServer } from "./__tests__/support/testApiServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiSchemaResponse } from "./apiSchemaResponse";
 import { isUploadEndpointProbe } from "./uploadEndpointProbe";
@@ -19,7 +20,7 @@ const endpoint = (overrides: Partial<ApiEndpoint>): ApiEndpoint => ({
   name: "typicode · users",
   project_id: "p",
   method: "GET",
-  baseUrl: "https://jsonplaceholder.typicode.com",
+  ...onServer("https://jsonplaceholder.typicode.com"),
   path: "/users",
   headers: [],
   queryParams: [],

@@ -339,12 +339,25 @@ const RowSchema = z.record(z.string(), z.unknown());
 const RowsSchema = z.array(RowSchema);
 const SourceSchema = z.enum(["manual", "api"]);
 
+/** ADR-356 — an API server the endpoints name by `key` (its id is the store's). */
+export const ApiServerDraftSchema = z.object({
+  id: z.string().optional(),
+  /** Lowercase letters · digits · hyphens — a delivered app's environment file names it by this. */
+  key: z.string(),
+  name: z.string().optional(),
+  /** `http(s)://…`, or a path of the app's own origin (`/api`). No user:password, query or `{{ }}`. */
+  baseUrl: z.string(),
+  credentials: z.enum(["same-origin", "include"]).optional(),
+});
+
 export const ApiEndpointDraftSchema = z.object({
   id: z.string().optional(),
   name: z.string(),
   description: z.string().optional(),
   method: z.enum(["GET", "POST", "PUT", "DELETE", "PATCH"]),
-  baseUrl: z.string(),
+  /** Its API server's `key` (`define_api_server` adds one). */
+  server: z.string(),
+  /** Under the server's address. */
   path: z.string(),
   headers: z
     .array(
@@ -607,6 +620,15 @@ export const DataOpSchema = z.discriminatedUnion("op", [
     endpoint: ApiEndpointDraftSchema,
   }),
   z.object({ op: z.literal("delete_endpoint"), endpointId: z.string().min(1) }),
+  /**
+   * ADR-356 — an API server's address · cookies rule. An `id` or a `key` the project has edits that
+   * one, else it is added. Removing one (a person's only) is refused while an endpoint names it.
+   */
+  z.object({
+    op: z.literal("define_api_server"),
+    server: ApiServerDraftSchema,
+  }),
+  z.object({ op: z.literal("delete_api_server"), serverId: z.string().min(1) }),
   z.object({
     op: z.literal("bind_element"),
     elementId: z.string().min(1),
@@ -637,6 +659,7 @@ export const DataOpSchema = z.discriminatedUnion("op", [
 export type DataOp = z.infer<typeof DataOpSchema>;
 export type DataOpKind = DataOp["op"];
 export type DataFieldPatch = z.infer<typeof DataFieldPatchSchema>;
+export type ApiServerDraft = z.infer<typeof ApiServerDraftSchema>;
 export type ApiEndpointDraft = z.infer<typeof ApiEndpointDraftSchema>;
 export type VariableDefinition = z.infer<typeof VariableDefinitionSchema>;
 
@@ -658,6 +681,7 @@ export const HUMAN_ONLY_DATA_OPS: readonly DataOpKind[] = [
   // 행 전체를 갈아 끼운다 — 빈 목록이면 `remove_rows` 와 같다. 쓰는 곳은 사람의 파일 가져오기뿐.
   "replace_rows",
   "delete_endpoint",
+  "delete_api_server",
   "define_variable",
   // ADR-218 — 실행 정책은 사람 UI(Settings 데이터 소스) 전용. AI 자동 폴링 설정 차단.
   "set_execution_policy",

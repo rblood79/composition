@@ -6,6 +6,7 @@
  * 파일명이 `redactEndpointAuth` 인 이유: `protect-files.sh` 가 경로의 "secret" 을
  * 보안 파일로 차단한다 — 함수명은 ADR 대로 `redactEndpointSecrets`.
  */
+import { onServer } from "../../../builder/stores/utils/__tests__/support/testApiServer";
 import { describe, expect, it } from "vitest";
 import type { ApiEndpoint } from "../../../types/builder/data.types";
 import {
@@ -24,7 +25,7 @@ function endpoint(overrides: Partial<ApiEndpoint> = {}): ApiEndpoint {
     name: "getUsers",
     project_id: "p1",
     method: "GET",
-    baseUrl: "https://api.example.com",
+    ...onServer("https://api.example.com"),
     path: "/users",
     headers: [],
     queryParams: [],
@@ -77,14 +78,12 @@ describe("redactEndpointSecrets — endpoint 정의", () => {
     expect(out.queryParams.map((q) => q.value)).toEqual([ph("API_KEY"), "1"]);
   });
 
-  it("baseUrl · path 의 userinfo 와 query 안 auth 값을 가린다", () => {
+  it("path 의 query 안 auth 값을 가린다", () => {
     const out = redactEndpointSecrets(
       endpoint({
-        baseUrl: `https://user:${CANARY}@api.example.com`,
         path: `/users?token=${CANARY}&page=2`,
       }),
     );
-    expect(out.baseUrl).toBe("https://api.example.com");
     expect(out.path).toBe(`/users?token=${ph("TOKEN")}&page=2`);
   });
 

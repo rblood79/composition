@@ -10,6 +10,7 @@
  * (기본 `loadUploadEngine`, 테스트 주입 가능) 으로 따로 가져와 `mod` 로 넘긴다. 그래서 endpoint 가
  * 막힌 경우 (E_UNAUTHORIZED · E_NO_ENDPOINT) 엔진은 로드되지 않는다 (m4).
  */
+import { createApiServerUploadDriver } from "../upload/apiServerUploadDriver";
 import type { UploadItemState, UploadQueueOptions } from "@composition/upload";
 
 import type { UploadReactModule } from "../upload/loadUploadEngine";
@@ -104,7 +105,11 @@ export function buildUploadQueueOptions(
         ? config.maxFileSize
         : undefined,
     autoProceed: config.autoProceed,
-    withCredentials: true,
+    withCredentials: resolution.ok && resolution.withCredentials,
+    // (A dry run sends nothing: the engine's own driver stands in for the server.)
+    ...(resolution.ok && !config.dryRun
+      ? { driver: createApiServerUploadDriver(resolution.scope) }
+      : {}),
     getHeaders: csrfHeadersFromCookie,
     dryRun: config.dryRun,
   };

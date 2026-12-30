@@ -277,6 +277,13 @@ export const CODE_VIEW_VOCABULARY: readonly CodeViewVocabularyItem[] = [
     file: "src/api/<endpoint>.ts",
   },
   {
+    form: "export const apiServers = {key: {name, baseUrl, credentials}}",
+    emit: "generateApiServersFile",
+    read: "planCodeViewApiServers",
+    unit: "API servers",
+    file: "src/state/apiServers.ts",
+  },
+  {
     form: "export const projectState = {name: start, // persist}",
     emit: "generateProjectStateFile",
     read: "planCodeViewProjectState",

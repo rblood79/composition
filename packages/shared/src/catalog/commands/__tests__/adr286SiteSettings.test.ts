@@ -1,3 +1,5 @@
+import { withApiServers } from "./apiServerFixture";
+import type { ApiServerEntry } from "../../document/types";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -60,20 +62,22 @@ const users: CollectionEntry = {
   mockData: [{ name: "Ada" }],
   useMockData: true,
 };
-const endpoint: EndpointEntry = {
-  kind: "endpoint",
-  id: "data:endpoint:get-users",
-  name: "getUsers",
-  method: "GET",
-  baseUrl: "https://api.example.com",
-  path: "/users",
-  headers: [],
-  queryParams: [],
-  bodyType: "none",
-  responseMapping: { dataPath: "data" },
-  targetCollectionId: USERS,
-  executionMode: "client",
-};
+const [server, endpoint] = withApiServers([
+  {
+    kind: "endpoint",
+    id: "data:endpoint:get-users",
+    name: "getUsers",
+    method: "GET",
+    baseUrl: "https://api.example.com",
+    path: "/users",
+    headers: [],
+    queryParams: [],
+    bodyType: "none",
+    responseMapping: { dataPath: "data" },
+    targetCollectionId: USERS,
+    executionMode: "client",
+  },
+]) as [ApiServerEntry, EndpointEntry];
 
 describe("ADR-286 site · page settings in the document", () => {
   it("RED 2: 사이트 제목 설정 → 프로젝트 파일 document 에 site.title · Undo 로 원상", () => {
@@ -151,9 +155,7 @@ describe("ADR-286 site · page settings in the document", () => {
     run(graph, setSiteSettings({ patch: { appName: "Acme App" } }));
     expect(siteHead(graph, page).appName).toBe("Acme App");
     expect(
-      code(() =>
-        run(graph, setSiteSettings({ patch: { themeColor: "red" } })),
-      ),
+      code(() => run(graph, setSiteSettings({ patch: { themeColor: "red" } }))),
     ).toBe("INVALID_THEME_COLOR");
   });
 
@@ -240,7 +242,7 @@ describe("ADR-286 G1 — data entries", () => {
       binding: { collectionId: USERS, fieldMap: {} },
     } as Partial<NodeEntry>);
     const graph = graphOf([list], ["list"]);
-    run(graph, setDataEntries({ puts: [users, endpoint] }));
+    run(graph, setDataEntries({ puts: [users, server, endpoint] }));
     expect(project(graph)).toMatchObject({
       collectionIds: [USERS],
       endpointIds: ["data:endpoint:get-users"],
@@ -271,9 +273,9 @@ describe("ADR-286 G1 — data entries", () => {
 
   it("endpoint 대상이 없는 collection 이면 거부 · mock 행 1,000 초과 거부 (사용자 결정 1)", () => {
     const graph = graphOf([text("a", "A")], ["a"]);
-    expect(code(() => run(graph, setDataEntries({ puts: [endpoint] })))).toBe(
-      "DANGLING_COLLECTION",
-    );
+    expect(
+      code(() => run(graph, setDataEntries({ puts: [server, endpoint] }))),
+    ).toBe("DANGLING_COLLECTION");
     expect(
       code(() =>
         run(

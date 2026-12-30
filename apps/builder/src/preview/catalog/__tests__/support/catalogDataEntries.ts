@@ -1,3 +1,4 @@
+import { withApiServers } from "../../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import { setDataEntries } from "../../../../../../../packages/shared/src/catalog/commands/data";
 import type {
   CatalogDataField,
@@ -53,6 +54,7 @@ export function catalogDataMessageEntries(message: {
           bodyType: "none",
           responseMapping: { dataPath: "" },
           executionMode: "client",
+          baseUrl: "/",
           ...definition,
           headers: Array.isArray(headers)
             ? headers
@@ -80,7 +82,7 @@ export function catalogDataMessageEntries(message: {
       persist: item.persist === true,
     });
   return {
-    entries,
+    entries: withApiServers(entries),
     rows: {
       type: "CATALOG_DATA",
       version: 1,

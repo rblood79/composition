@@ -8,7 +8,9 @@
  */
 import { jsonClone } from "../utils/jsonClone";
 import type {
+  ApiServerEntry,
   CatalogDataField,
+  DataApiServerId,
   CollectionEntry,
   DataCollectionId,
   DataEndpointId,
@@ -39,6 +41,7 @@ import { CatalogValidationError } from "../../../../../packages/shared/src/catal
 import { renameVariable } from "../../../../../packages/shared/src/catalog/commands/variables";
 import type {
   ApiEndpoint,
+  ApiServer,
   DataTable,
   Variable,
 } from "../../types/builder/data.types";
@@ -53,6 +56,7 @@ import { catalogDocumentVariableNames } from "./dataVariables";
 import type { CatalogWorkspace } from "./workspace";
 
 import {
+  API_SERVER,
   catalogCollectionTables,
   catalogDataProjectId,
   COLLECTION,
@@ -196,12 +200,15 @@ export function toEndpointEntry(endpoint: ApiEndpoint): EndpointEntry {
     updated_at: _updated,
     targetCollection: _name,
     targetCollectionId,
+    server: _server,
+    serverId,
     ...definition
   } = endpoint;
   return jsonClone({
     ...definition,
     kind: "endpoint" as const,
     id: `${ENDPOINT}${id}` as DataEndpointId,
+    serverId: `${API_SERVER}${serverId}` as DataApiServerId,
     headers: definition.headers ?? [],
     queryParams: definition.queryParams ?? [],
     bodyType: definition.bodyType ?? "none",
@@ -214,6 +221,25 @@ export function toEndpointEntry(endpoint: ApiEndpoint): EndpointEntry {
         }
       : {}),
   }) as unknown as EndpointEntry;
+}
+
+export const toApiServerEntry = (server: ApiServer): ApiServerEntry => ({
+  kind: "apiServer",
+  id: `${API_SERVER}${server.id}`,
+  name: server.name,
+  key: server.key,
+  baseUrl: server.baseUrl,
+  credentials: server.credentials,
+});
+
+const serverCache = new WeakMap<ApiServerEntry, ApiServer>();
+export function fromApiServerEntry(entry: ApiServerEntry): ApiServer {
+  const cached = serverCache.get(entry);
+  if (cached) return cached;
+  const { kind: _kind, id, ...definition } = entry;
+  const server: ApiServer = { ...definition, id: rawId(id, API_SERVER) };
+  serverCache.set(entry, server);
+  return server;
 }
 
 export function toProjectVariableEntry(
@@ -236,21 +262,43 @@ export function toProjectVariableEntry(
 
 const endpointCache = new WeakMap<
   EndpointEntry,
-  { projectId: string; target: string | undefined; endpoint: ApiEndpoint }
+  {
+    projectId: string;
+    target: string | undefined;
+    server: ApiServer;
+    endpoint: ApiEndpoint;
+  }
 >();
 export function fromEndpointEntry(
   entry: EndpointEntry,
   projectId: string,
+  server: ApiServer,
   targetName?: string,
 ): ApiEndpoint {
   const cached = endpointCache.get(entry);
-  if (cached && cached.projectId === projectId && cached.target === targetName)
+  if (
+    cached &&
+    cached.projectId === projectId &&
+    cached.target === targetName &&
+    cached.server === server
+  )
     return cached.endpoint;
-  const { kind: _kind, id, targetCollectionId, ...definition } = entry;
+  const {
+    kind: _kind,
+    id,
+    targetCollectionId,
+    serverId: _server,
+    ...definition
+  } = entry;
   const endpoint = {
-    ...(definition as unknown as Omit<ApiEndpoint, "id" | "project_id">),
+    ...(definition as unknown as Omit<
+      ApiEndpoint,
+      "id" | "project_id" | "server" | "serverId"
+    >),
     id: rawId(id, ENDPOINT),
     project_id: projectId,
+    serverId: server.id,
+    server,
     ...(targetCollectionId
       ? {
           targetCollectionId: rawId(targetCollectionId, COLLECTION),
@@ -258,7 +306,12 @@ export function fromEndpointEntry(
         }
       : {}),
   } as ApiEndpoint;
-  endpointCache.set(entry, { projectId, target: targetName, endpoint });
+  endpointCache.set(entry, {
+    projectId,
+    target: targetName,
+    server,
+    endpoint,
+  });
   return endpoint;
 }
 
@@ -295,14 +348,28 @@ export function fromProjectVariableEntry(
 
 export function catalogApiEndpoints(reader: Reader): ApiEndpoint[] {
   const projectId = catalogDataProjectId(reader);
-  return entriesOf(reader, "endpoint").map((entry) => {
+  return entriesOf(reader, "endpoint").flatMap((entry) => {
+    // (The document check holds the reference: a server is there.)
+    const server = reader.getEntry(entry.serverId) as
+      ApiServerEntry | undefined;
+    if (!server) return [];
     const target = entry.targetCollectionId
       ? (reader.getEntry(entry.targetCollectionId) as
           CollectionEntry | undefined)
       : undefined;
-    return fromEndpointEntry(entry, projectId, target?.name);
+    return [
+      fromEndpointEntry(
+        entry,
+        projectId,
+        fromApiServerEntry(server),
+        target?.name,
+      ),
+    ];
   });
 }
+
+export const catalogApiServers = (reader: Reader): ApiServer[] =>
+  entriesOf(reader, "apiServer").map(fromApiServerEntry);
 
 export function catalogProjectVariables(reader: Reader): Variable[] {
   const projectId = catalogDataProjectId(reader);
@@ -324,6 +391,9 @@ export function projectCatalogData(reader: Reader): void {
   const apiEndpoints = new Map<string, ApiEndpoint>();
   for (const endpoint of catalogApiEndpoints(reader))
     apiEndpoints.set(endpoint.name, endpoint);
+  const apiServers = new Map<string, ApiServer>();
+  for (const server of catalogApiServers(reader))
+    apiServers.set(server.key, server);
   const variables = new Map<string, Variable>();
   for (const variable of catalogProjectVariables(reader))
     variables.set(variable.name, variable);
@@ -333,6 +403,7 @@ export function projectCatalogData(reader: Reader): void {
   if (!same(collections, state.collections)) patch.collections = collections;
   if (!same(apiEndpoints, state.apiEndpoints))
     patch.apiEndpoints = apiEndpoints;
+  if (!same(apiServers, state.apiServers)) patch.apiServers = apiServers;
   if (!same(variables, state.variables)) patch.variables = variables;
   const projectId = catalogDataProjectId(reader);
   if (state.currentProjectId !== projectId) patch.currentProjectId = projectId;
@@ -429,6 +500,7 @@ export function bindCatalogDataStore(
           !collections.some(isPagesSystemCollection)
             ? [pagesSystemEntry()]
             : []),
+          ...(write.servers ?? []).map(toApiServerEntry),
           ...(write.endpoints ?? []).map(toEndpointEntry),
           ...(write.variables ?? []).map(toProjectVariableEntry),
         ];
@@ -436,6 +508,7 @@ export function bindCatalogDataStore(
       const putCount =
         (write.collections?.length ?? 0) +
         (write.endpoints?.length ?? 0) +
+        (write.servers?.length ?? 0) +
         (write.variables?.length ?? 0);
       const removeIds = [
         ...(write.collectionsDeleted ?? []).map(
@@ -443,6 +516,9 @@ export function bindCatalogDataStore(
         ),
         ...(write.endpointsDeleted ?? []).map(
           (id) => `${ENDPOINT}${id}` as DataEndpointId,
+        ),
+        ...(write.serversDeleted ?? []).map(
+          (id) => `${API_SERVER}${id}` as DataApiServerId,
         ),
         ...(write.variablesDeleted ?? []).map(
           (id) => `${VARIABLE}${id}` as ProjectVariableId,

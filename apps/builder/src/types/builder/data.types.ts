@@ -342,6 +342,16 @@ export interface ServerConfig {
   };
 }
 
+/** ADR-356 — an API server of the document (`ApiServerEntry`) as the store's readers take it. */
+export interface ApiServer {
+  id: string;
+  /** The environment file's name of it — one per project. */
+  key: string;
+  name: string;
+  baseUrl: string;
+  credentials: "same-origin" | "include";
+}
+
 /**
  * API Endpoint 타입 (api_endpoints 테이블)
  */
@@ -355,7 +365,10 @@ export interface ApiEndpoint {
 
   // Request Configuration
   method: HttpMethod;
-  baseUrl: string; // "https://api.example.com"
+  /** Its API server (ADR-356). */
+  serverId: string;
+  /** … as the project has it now — a projection, never written with the endpoint. */
+  server: ApiServer;
   path: string; // "/users" or "/users/{{userId}}"
 
   // Headers
@@ -407,7 +420,7 @@ export interface ApiEndpoint {
  */
 export type ApiEndpointCreate = Pick<
   ApiEndpoint,
-  "name" | "project_id" | "method" | "baseUrl" | "path"
+  "name" | "project_id" | "method" | "serverId" | "path"
 > & {
   headers?: ApiHeader[];
   queryParams?: ApiParam[];
@@ -426,7 +439,10 @@ export type ApiEndpointCreate = Pick<
  * ApiEndpoint 업데이트용 타입
  */
 export type ApiEndpointUpdate = Partial<
-  Omit<ApiEndpoint, "id" | "project_id" | "created_at" | "updated_at">
+  Omit<
+    ApiEndpoint,
+    "id" | "project_id" | "server" | "created_at" | "updated_at"
+  >
 >;
 
 // ============================================
@@ -588,6 +604,9 @@ export interface DataStoreState {
 
   /** 프로젝트의 모든 API Endpoint */
   apiEndpoints: Map<string, ApiEndpoint>;
+
+  /** ADR-356 — the project's API servers, by key. */
+  apiServers: Map<string, ApiServer>;
 
   /** 프로젝트의 모든 Variable */
   variables: Map<string, Variable>;

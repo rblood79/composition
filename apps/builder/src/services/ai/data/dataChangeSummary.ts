@@ -7,7 +7,7 @@
  */
 import type { DataOp } from "@composition/shared";
 import { redactUrl } from "../security/redactEndpointAuth";
-import { joinEndpointUrl } from "../tools/listApiEndpoints";
+import { joinEndpointUrl } from "../../../utils/data/apiServer";
 
 export const DIFF_SAMPLE_ROWS_MAX = 3;
 
@@ -21,6 +21,8 @@ export interface DataChangeSummaryContext {
   usage: ReadonlyMap<string, number>;
   /** 존재하는 endpoint id — define_endpoint 의 신규/변경 판정 */
   endpointIds: ReadonlySet<string>;
+  /** ADR-356 — the API servers' addresses by key. */
+  serverAddresses?: ReadonlyMap<string, string>;
   /** id → 지금 주소 — 주소를 바꾸는 제안은 이전 주소를 같이 보인다 */
   endpointUrls?: ReadonlyMap<string, string>;
   /** elementId → 요소 type (표시용) */
@@ -72,6 +74,18 @@ export type DataChangeSummaryItem =
       rowCount: number;
       sample?: RowSample;
       cell?: { rowIndex: number; key: string; value: unknown };
+    }
+  | {
+      kind: "server";
+      op: "define_api_server" | "delete_api_server";
+      server: {
+        key: string;
+        address: string | null;
+        /** Cookies go to another origin too. */
+        cookies: boolean;
+        isNew: boolean;
+        previousAddress?: string;
+      };
     }
   | {
       kind: "endpoint";
@@ -132,6 +146,8 @@ export function summarizeDataChange(
   // 같은 proposal 안에서 만든 collection 은 뒤따르는 op 가 참조할 수 있다 (id 가 있을 때)
   const created = new Map<string, { name: string; keys: string[] }>();
   const touched = new Map<string, string>();
+  // (… and the same for an API server.)
+  const addedServers = new Map<string, string>();
 
   const refOf = (collectionId: string): CollectionRef => {
     const existing = byId.get(collectionId);
@@ -287,7 +303,11 @@ export function summarizeDataChange(
         break;
       case "define_endpoint": {
         const id = op.endpoint.id ?? null;
-        const url = joinEndpointUrl(op.endpoint.baseUrl, op.endpoint.path);
+        const key = op.endpoint.server;
+        const url = joinEndpointUrl(
+          addedServers.get(key) ?? ctx.serverAddresses?.get(key) ?? `${key}:`,
+          op.endpoint.path,
+        );
         const previous = id ? ctx.endpointUrls?.get(id) : undefined;
         items.push({
           kind: "endpoint",
@@ -306,6 +326,37 @@ export function summarizeDataChange(
         });
         break;
       }
+      case "define_api_server": {
+        const { key, baseUrl, credentials } = op.server;
+        const previous = ctx.serverAddresses?.get(key);
+        addedServers.set(key, baseUrl);
+        items.push({
+          kind: "server",
+          op: op.op,
+          server: {
+            key,
+            address: baseUrl,
+            cookies: credentials === "include",
+            isNew: previous === undefined && !op.server.id,
+            ...(previous !== undefined && previous !== baseUrl
+              ? { previousAddress: previous }
+              : {}),
+          },
+        });
+        break;
+      }
+      case "delete_api_server":
+        items.push({
+          kind: "server",
+          op: op.op,
+          server: {
+            key: op.serverId,
+            address: null,
+            cookies: false,
+            isNew: false,
+          },
+        });
+        break;
       case "delete_endpoint":
         items.push({
           kind: "endpoint",

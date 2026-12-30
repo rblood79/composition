@@ -83,11 +83,15 @@ async function open(
       ...(endpoint
         ? [
             {
+              op: "define_api_server" as const,
+              server: { key: "api", baseUrl: "https://api.example.test" },
+            },
+            {
               op: "define_endpoint" as const,
               endpoint: {
                 name: "parts",
                 method: "GET" as const,
-                baseUrl: "https://api.example.test",
+                server: "api",
                 path: "/parts",
                 queryParams: [
                   {

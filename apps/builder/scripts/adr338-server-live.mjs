@@ -118,7 +118,7 @@ try {
         id: `data:endpoint:${name}`,
         name,
         method: "POST",
-        baseUrl: remote,
+        serverId: "data:apiServer:api",
         path: `/${name}`,
         headers: [{ key: "Content-Type", value: "application/json" }],
         queryParams: [],
@@ -145,6 +145,15 @@ try {
       ws.execute(
         h.commands.setDataEntries({
           puts: [
+            {
+              kind: "apiServer",
+              id: "data:apiServer:api",
+              name: "api",
+              key: "api",
+              baseUrl: remote,
+              credentials: "same-origin",
+            },
+
             local(
               "teams",
               "Teams",

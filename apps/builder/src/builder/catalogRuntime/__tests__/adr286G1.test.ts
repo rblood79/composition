@@ -189,12 +189,18 @@ describe("ADR-286 G1", () => {
       ],
       [
         {
+          op: "define_api_server",
+          server: { id: "crm", key: "crm", baseUrl: "https://api.example.com" },
+        },
+      ],
+      [
+        {
           op: "define_endpoint",
           endpoint: {
             id: "get-users",
             name: "getUsers",
             method: "GET",
-            baseUrl: "https://api.example.com",
+            server: "crm",
             path: "/users",
             targetCollectionId: "users",
           },
@@ -215,7 +221,15 @@ describe("ADR-286 G1", () => {
           definition: { name: "greeting", type: "string", defaultValue: "hi" },
         },
       ],
+      // (ADR-356 — a server's address edited: the endpoint's projection follows.)
+      [
+        {
+          op: "define_api_server",
+          server: { id: "crm", key: "erp", baseUrl: "https://erp.example.com" },
+        },
+      ],
       [{ op: "delete_endpoint", endpointId: "get-users" }],
+      [{ op: "delete_api_server", serverId: "crm" }],
       [{ op: "define_variable", variableId: "greeting", definition: null }],
       [{ op: "delete_collection", collectionId: "users" }],
     ];

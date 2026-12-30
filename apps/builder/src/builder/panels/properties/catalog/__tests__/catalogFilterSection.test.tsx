@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onServer } from "../../../../stores/utils/__tests__/support/testApiServer";
 import {
   act,
   cleanup,
@@ -433,7 +434,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
             id: "list",
             name: "list",
             method: "GET",
-            baseUrl: "https://api.test",
+            ...onServer("https://api.test"),
             path: "/users",
             headers: [],
             queryParams: [],
@@ -489,7 +490,7 @@ describe("ADR-284 G3 — 「Search · filter」 in the Design panel", () => {
             id: "list",
             name: "list",
             method: "GET",
-            baseUrl: "https://api.test",
+            ...onServer("https://api.test"),
             path: "/users",
             headers: [],
             queryParams: [],

@@ -1,7 +1,7 @@
+import { setEndpoint } from "../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addCollection,
-  setEndpoint,
   setProjectVariable,
 } from "../../../../../../packages/shared/src/catalog/commands/data";
 import type {
@@ -93,7 +93,7 @@ async function open() {
         bodyType: "json",
         responseMapping: { dataPath: "" },
         executionMode: "client",
-      } as EndpointEntry,
+      },
     }),
   );
   h.run(

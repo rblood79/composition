@@ -5,6 +5,7 @@
  * - `list_api_endpoints` / `get_api_endpoint`: 공유 redactor 를 지나 canary 원문 0
  * - 쓰기 0 — 호출 전후 store 가 같은 참조다
  */
+import { onServer } from "../../../builder/stores/utils/__tests__/support/testApiServer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useDataStore } from "../../../builder/stores/data";
 import type { ApiEndpoint, DataTable } from "../../../types/builder/data.types";
@@ -59,7 +60,7 @@ function endpoint(): ApiEndpoint {
     name: "getUsers",
     project_id: "p1",
     method: "GET",
-    baseUrl: "https://api.example.com",
+    ...onServer("https://api.example.com"),
     path: "/users",
     headers: [
       { key: "Authorization", value: `Bearer ${CANARY}`, enabled: true },
@@ -153,6 +154,7 @@ describe("list_api_endpoints / get_api_endpoint — redactor 경계", () => {
         name: "getUsers",
         method: "GET",
         url: "https://api.example.com/users",
+        server: "https-api-example-com",
         targetCollectionId: "users",
         lastRun: { ok: false, error: "HTTP 401: Unauthorized" },
       },

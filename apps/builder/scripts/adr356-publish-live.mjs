@@ -275,7 +275,7 @@ if (existsSync(join(RUNTIME, "runtime.json"))) {
 
 // ── 묶음 ──
 if (!flag("--no-bundle")) {
-  const { markBundleEntry, writeBundleProject } =
+  const { markBundleEntry, writeBundleConfig, writeBundleProject } =
     await import("./adr356BundleFolder.mjs");
   const bundle = join(OUT, "bundle");
   const empty = join(OUT, "bundle-empty");
@@ -284,6 +284,7 @@ if (!flag("--no-bundle")) {
     cpSync(RUNTIME, folder, { recursive: true });
     rmSync(join(folder, "runtime.json"));
     markBundleEntry(folder);
+    writeBundleConfig(folder);
   }
   const written = await writeBundleProject(bundle, sampleFile("form"));
   check(

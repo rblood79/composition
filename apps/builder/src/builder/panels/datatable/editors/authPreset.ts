@@ -80,14 +80,14 @@ export function authToEntries(auth: AuthPreset): {
   }
 }
 
-const AUTH_HEADER = "authorization";
-const API_KEY_HEADERS = new Set([
+export const AUTH_HEADER = "authorization";
+export const API_KEY_HEADERS = new Set([
   "x-api-key",
   "api-key",
   "apikey",
   "x-auth-token",
 ]);
-const API_KEY_QUERIES = new Set([
+export const API_KEY_QUERIES = new Set([
   "api_key",
   "apikey",
   "api-key",

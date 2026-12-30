@@ -195,7 +195,7 @@ try {
       id: `data:endpoint:${name}`,
       name: `list-${name}`,
       method: "GET",
-      baseUrl: remote,
+      serverId: "data:apiServer:api",
       path: `/${name}`,
       headers: [],
       queryParams: [],
@@ -229,6 +229,15 @@ try {
     ws.execute(
       h.commands.setDataEntries({
         puts: [
+          {
+            kind: "apiServer",
+            id: "data:apiServer:api",
+            name: "api",
+            key: "api",
+            baseUrl: remote,
+            credentials: "same-origin",
+          },
+
           table("count", [field("count", "kids", "number", count)]),
           endpoint("count", undefined, {
             responseMapping: { dataPath: "items", totalPath: "total" },

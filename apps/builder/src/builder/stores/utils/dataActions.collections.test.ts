@@ -7,6 +7,7 @@
  * - setRuntimeData / getDataTableData: 공개 시그니처 (name) 유지 — id 로도 찾힌다
  * - executeApi sink: targetCollectionId 우선 · targetCollection (이름) fallback
  */
+import { onServer } from "./__tests__/support/testApiServer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiEndpoint, DataTable } from "../../../types/builder/data.types";
 
@@ -98,7 +99,10 @@ describe("create / update / delete — id 키 (HC8)", () => {
     });
     await createUpdateDataTableAction(set, get)("c1", {
       name: "People",
-      schema: [...existing.schema, { key: "email", type: "string", format: "email" }],
+      schema: [
+        ...existing.schema,
+        { key: "email", type: "string", format: "email" },
+      ],
     });
     const updated = collections().get("c1")!;
     expect(updated.name).toBe("People");
@@ -149,7 +153,7 @@ describe("executeApiEndpoint sink — targetCollectionId 우선", () => {
     name: "users",
     project_id: "p",
     method: "GET",
-    baseUrl: "https://example.test",
+    ...onServer("https://example.test"),
     path: "/users",
     headers: [],
     queryParams: [],
