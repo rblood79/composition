@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "fake-indexeddb/auto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   copyNodes,
   duplicateNodes,
@@ -465,6 +465,56 @@ describe("the other reorders read the same place", () => {
     if (back?.kind !== "action") throw new Error("no send-to-back");
     await back.run();
     expect(t.items("ListBoxItem", A!)).toEqual([c, a, b, x, y]);
+  });
+
+  it("the action bar's list looks no sibling up — a pick lists the four steps, a run reads its place", async () => {
+    const { t, items } = mixedListBox();
+    const [a, b, c, x, y] = items;
+    t.workspace.selectRecords([t.recordOf(c!).id]);
+    const host = catalogMenuHost(t.workspace);
+    let looked = 0;
+    const list = catalogCanvasMenuItems(
+      {
+        ...host,
+        nodeOf: (identity) => {
+          looked++;
+          return host.nodeOf!(identity);
+        },
+      },
+      "action-bar",
+      undefined,
+    );
+    const steps = list.filter(
+      (entry) => entry.kind === "action" && /^(bring|send)-/.test(entry.id),
+    );
+    expect(steps).toHaveLength(4);
+    // (The pasted-row place looks the selection's own chain up when rows are copied — not here.)
+    expect(looked).toBe(0);
+    const back = steps.find((entry) => entry.id === "send-backward");
+    if (back?.kind !== "action") throw new Error("no send-backward");
+    await back.run();
+    expect(looked).toBeGreaterThan(0);
+    expect(t.items("ListBoxItem", A!)).toEqual([a, c, b, x, y]);
+  });
+
+  it("the menu of a plain element reads no more records for more siblings", () => {
+    const reads = (siblings: number) => {
+      const ids = Array.from(
+        { length: siblings },
+        (_, index) => `project:node:s${index}` as NodeId,
+      );
+      const t = open();
+      for (const id of ids) t.place("Button", id);
+      t.workspace.selectRecords([t.recordOf(ids[1]!).id]);
+      const host = catalogMenuHost(t.workspace);
+      const { graph } = t.workspace.runtime;
+      const spy = vi.spyOn(graph, "getEntry");
+      catalogCanvasMenuItems(host, "action-bar", undefined);
+      const { length } = spy.mock.calls;
+      spy.mockRestore();
+      return length;
+    };
+    expect(reads(24)).toBe(reads(4));
   });
 
   it("a Canvas drag: beside the box it is dropped at; back where it was, nothing", () => {

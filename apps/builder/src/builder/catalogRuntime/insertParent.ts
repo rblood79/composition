@@ -199,54 +199,65 @@ const holderOf = (parent: NodeParent): string =>
   parent.kind === "descendant" ? parent.ownerId : parent.id;
 
 export type CatalogReorderStep = "front" | "forward" | "backward" | "back";
+type ReorderRecords = ReadonlyMap<
+  string,
+  {
+    readonly parentId: string;
+    readonly sourceId: string;
+    readonly children: readonly string[];
+    readonly hidden?: true;
+  }
+>;
 /**
  * Where a node goes in a reorder among the children its parent shows; `undefined` = it is there
  * already. The rows of one repeated node count as one, a child not shown (a filled list's empty
- * state) as none.
+ * state) as none. The place is read when it is asked for: the action bar lists the four steps at
+ * every selection and each place looks its neighbours up (ADR-246 count).
  */
-export function catalogReorderPlace(
+export function catalogReorderPlaces(
   graph: CatalogReader,
-  records: ReadonlyMap<
-    string,
-    {
-      readonly parentId: string;
-      readonly children: readonly string[];
-      readonly hidden?: true;
-    }
-  >,
-  /** The node's record. */
+  records: ReorderRecords,
+  /** The node, and its record. */
+  id: NodeId,
   self: string,
   nodeOf: (record: string) => NodeId | undefined,
-  step: CatalogReorderStep,
-): CatalogPlace | undefined {
-  const id = nodeOf(self);
-  const parent = id && catalogParentOfNode(graph, id);
-  const shown = (
-    records.get(records.get(self)?.parentId ?? "")?.children ?? []
-  ).filter((child) => child === self || !records.get(child)?.hidden);
-  const from = shown.indexOf(self);
-  if (!id || !parent || from < 0) return undefined;
-  const forward = step === "front" || step === "forward";
-  const by = forward ? 1 : -1;
-  let next = from + by;
-  while (next in shown && nodeOf(shown[next]!) === id) next += by;
-  if (!(next in shown)) return undefined;
-  let at = forward ? next + 1 : next;
-  if (step === "front") at = shown.length;
-  else if (step === "back") at = 0;
-  else if (step === "backward") {
-    const passed = nodeOf(shown[next]!);
-    while (passed && at > 0 && nodeOf(shown[at - 1]!) === passed) at--;
-  }
-  return catalogPlaceAmong(
-    graph,
-    parent,
-    shown,
-    (child) => {
-      const node = nodeOf(child);
-      return node && { kind: "node", id: node };
-    },
-    at,
-    [id],
+): (step: CatalogReorderStep) => (() => CatalogPlace | undefined) | undefined {
+  const record = records.get(self);
+  const shown = (records.get(record?.parentId ?? "")?.children ?? []).filter(
+    (child) => child === self || !records.get(child)?.hidden,
   );
+  const from = shown.indexOf(self);
+  // (One node's rows have one source: only those are looked up.)
+  const isSelf = (child: string) =>
+    records.get(child)?.sourceId === record?.sourceId && nodeOf(child) === id;
+  return (step) => {
+    if (from < 0) return undefined;
+    const forward = step === "front" || step === "forward";
+    const by = forward ? 1 : -1;
+    let next = from + by;
+    while (next in shown && isSelf(shown[next]!)) next += by;
+    if (!(next in shown)) return undefined;
+    return () => {
+      const parent = catalogParentOfNode(graph, id);
+      if (!parent) return undefined;
+      let at = forward ? next + 1 : next;
+      if (step === "front") at = shown.length;
+      else if (step === "back") at = 0;
+      else if (step === "backward") {
+        const passed = nodeOf(shown[next]!);
+        while (passed && at > 0 && nodeOf(shown[at - 1]!) === passed) at--;
+      }
+      return catalogPlaceAmong(
+        graph,
+        parent,
+        shown,
+        (child) => {
+          const node = nodeOf(child);
+          return node && { kind: "node", id: node };
+        },
+        at,
+        [id],
+      );
+    };
+  };
 }

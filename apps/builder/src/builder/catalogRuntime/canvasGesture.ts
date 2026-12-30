@@ -826,8 +826,50 @@ export class CatalogCanvasGestures {
 
   /** A record's drawn box model (the host's, else the record's own). */
   private boxOf(record: CatalogConsumerNode) {
-    return this.host.boxModel?.(record) ?? catalogBoxModel(record);
+    const held = this.heldForMove()?.models;
+    const known = held?.get(record);
+    if (known) return known;
+    const model = this.host.boxModel?.(record) ?? catalogBoxModel(record);
+    held?.set(record, model);
+    return model;
   }
+  /**
+   * The box models of a move drag, read once a record: each pointer move asks for the container's and
+   * every inline child's several times, and one styles its record anew (`catalogDrawnBoxModel` —
+   * ADR-246 count). A drag commits at its end, so they hold until a step or another root. The line
+   * room of a container and the widths of what is dragged onto it are kept with them.
+   */
+  private heldForMove() {
+    if (this.gesture?.kind !== "move") {
+      this.heldBoxes = undefined;
+      return undefined;
+    }
+    const { records } = this.host;
+    const { revision } = this.host.graph;
+    if (
+      this.heldBoxes?.records !== records ||
+      this.heldBoxes.revision !== revision
+    )
+      this.heldBoxes = {
+        records,
+        revision,
+        models: new Map(),
+        lines: new Map(),
+      };
+    return this.heldBoxes;
+  }
+  private heldBoxes?: {
+    readonly records: unknown;
+    readonly revision: number;
+    readonly models: Map<
+      CatalogConsumerNode,
+      ReturnType<typeof catalogBoxModel>
+    >;
+    readonly lines: Map<
+      CatalogConsumerNode,
+      { readonly room: number | undefined; joining?: readonly number[] }
+    >;
+  };
   /**
    * The single selected box whose spacing handles show: a structural container, or any element that
    * lays children out in its box (a Button's glyph · label, a field trigger's value · chevron —
@@ -2703,9 +2745,31 @@ export class CatalogCanvasGestures {
 
   /** The width of the lines a flow container's inline-level children sit on; none in another. */
   private lineRoom(container: CatalogConsumerNode): number | undefined {
-    if (!flowInnerDisplay(this.boxOf(container).display)) return undefined;
-    const frame = this.host.bounds(container.id);
-    return frame && this.contentBox(container, frame).width;
+    const held = this.heldForMove()?.lines;
+    const known = held?.get(container);
+    if (known) return known.room;
+    const frame = flowInnerDisplay(this.boxOf(container).display)
+      ? this.host.bounds(container.id)
+      : undefined;
+    const room = frame && this.contentBox(container, frame).width;
+    held?.set(container, { room });
+    return room;
+  }
+
+  /** The widths of the dragged records that can join a line of the container. */
+  private joiningWidths(
+    container: CatalogConsumerNode,
+    moving: readonly string[],
+    room: number,
+  ): readonly number[] {
+    const line = this.heldForMove()?.lines.get(container);
+    if (line?.joining) return line.joining;
+    const joining = moving.flatMap((id) => {
+      const box = this.host.bounds(id);
+      return box && this.onLine(id, box, room) ? [box.width] : [];
+    });
+    if (line) line.joining = joining;
+    return joining;
   }
 
   /** Whether a record sits on such a line beside others — a block or a full-width Button has its own. */
@@ -2726,10 +2790,7 @@ export class CatalogCanvasGestures {
     const room = this.lineRoom(container);
     if (room === undefined) return false;
     const moving = this.gesture?.kind === "move" ? this.gesture.records : [];
-    const joining = moving.flatMap((id) => {
-      const box = this.host.bounds(id);
-      return box && this.onLine(id, box, room) ? [box.width] : [];
-    });
+    const joining = this.joiningWidths(container, moving, room);
     return entries.some(({ id, box, block }, index) => {
       if (block) return false;
       const before = entries[index - 1];

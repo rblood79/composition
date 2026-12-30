@@ -13,6 +13,8 @@ import {
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
 import { CatalogCanvasGestures } from "../canvasGesture";
+import { catalogDrawnBoxModel } from "../drawnBoxModel";
+import type { CatalogConsumerNode } from "../compositionRoot";
 import { catalogPaletteInsertCommand } from "../paletteInsert";
 import { pickTopmostRecord } from "../canvasPick";
 import { CatalogCanvasScene } from "../canvasScene";
@@ -64,7 +66,13 @@ const allocator = () => {
 
 /** ADR-319 Phase 3 — the paragraph holds a gesture opened and released (`host.holdMeasure`). */
 const measureHolds = { opened: 0, released: 0 };
-async function open(options: { paddingLinked?: () => boolean } = {}) {
+async function open(
+  options: {
+    paddingLinked?: () => boolean;
+    /** Told each time a record's box model is read. */
+    boxRead?: (record: CatalogConsumerNode) => void;
+  } = {},
+) {
   const live: (CatalogSpacingLive | null)[] = [];
   const workspace = new CatalogWorkspace(
     new CatalogGraph(
@@ -125,6 +133,10 @@ async function open(options: { paddingLinked?: () => boolean } = {}) {
       sync();
     },
     newId: workspace.newId,
+    boxModel: (record) => {
+      options.boxRead?.(record);
+      return catalogDrawnBoxModel(workspace.root, record);
+    },
     guideLines: () => guides,
     reflow: (target, patch) => {
       workspace.root.previewRecord(target, patch);
@@ -1935,6 +1947,31 @@ describe("drag presentation — the dragged element and its siblings' reflow", (
     expect(view.siblings.get(record("c"))).toEqual({ dx: 0, dy: -a.height });
     // The opened slot shows the drop: no insertion line over a reflowed flow.
     expect(gestures.preview()?.reflow).toBe(true);
+  });
+
+  it("a move reads each box model once, however long the drag — a step after it reads them anew", async () => {
+    const reads: string[] = [];
+    const { workspace, gestures, record, box, center } = await open({
+      boxRead: ({ id: identity }) => reads.push(identity),
+    });
+    workspace.selectRecords([record("a")]);
+    const [ax, ay] = center("a");
+    const c = box("c");
+    const drag = (name: string) => {
+      reads.length = 0;
+      const [x, y] = center(name);
+      gestures.beginMove(x, y, record(name));
+      for (let step = 1; step <= 20; step++)
+        gestures.update(ax + step, y + ((c.y - ay) * step) / 20, 1);
+    };
+    drag("a");
+    expect(reads.length).toBeGreaterThan(0);
+    // (20 moves: the press may read the container before the drag starts.)
+    expect(reads.length).toBeLessThanOrEqual(new Set(reads).size + 1);
+    gestures.cancel();
+    drag("a");
+    expect(reads.length).toBeGreaterThan(0);
+    expect(reads.length).toBeLessThanOrEqual(new Set(reads).size + 1);
   });
 
   it("into another container (Figma · pen.dev): the source closes up, the target keeps its siblings — the line and its frame show the drop, the dragged is faded", async () => {

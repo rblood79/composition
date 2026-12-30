@@ -43,7 +43,7 @@ import {
   type DistributionType,
 } from "../stores/utils/elementDistribution";
 import { catalogCanvasMenuItems, type CatalogMenuHost } from "./canvasMenu";
-import { catalogListPlace, catalogReorderPlace } from "./insertParent";
+import { catalogListPlace, catalogReorderPlaces } from "./insertParent";
 import { catalogGridCellPasteCommand } from "./gridCellPaste";
 import { useGridTrackSelection } from "../stores/gridTrackSelection";
 import { requestCatalogSwap } from "./swapInstance";
@@ -632,16 +632,16 @@ export function planCatalogShortcut(
       const record = singleElement(workspace);
       const moved = record && workspace.itemOfRecord(record.id)?.target;
       if (!record || moved?.kind !== "node") return undefined;
-      const place = catalogReorderPlace(
+      const place = catalogReorderPlaces(
         workspace.runtime.graph,
         workspace.root.domInputs,
+        moved.id,
         record.id,
         (identity) => {
           const target = workspace.itemOfRecord(identity)?.target;
           return target?.kind === "node" ? target.id : undefined;
         },
-        id === "arrowUp" || id === "arrowLeft" ? "backward" : "forward",
-      );
+      )(id === "arrowUp" || id === "arrowLeft" ? "backward" : "forward")?.();
       if (!place) return undefined;
       const command = moveNodes({
         ids: [moved.id],

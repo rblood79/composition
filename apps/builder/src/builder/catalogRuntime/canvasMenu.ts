@@ -17,7 +17,10 @@ import {
   ungroupNodes,
 } from "../../../../../packages/shared/src/catalog/commands";
 import type { CatalogCommand } from "../../../../../packages/shared/src/catalog/commands/compose";
-import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
+import {
+  definitionTypeName,
+  fail,
+} from "../../../../../packages/shared/src/catalog/commands/context";
 import { tableBodyPosition } from "../../../../../packages/shared/src/catalog/commands/collections";
 import { authoredGanttTableOf } from "../../../../../packages/shared/src/catalog/document/ganttIdentity";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
@@ -62,7 +65,7 @@ import { CATALOG_GROUP_FRAME_NAME } from "./frameName";
 import {
   catalogListPlace,
   catalogParentOfNode,
-  catalogReorderPlace,
+  catalogReorderPlaces,
   type CatalogReorderStep,
 } from "./insertParent";
 import {
@@ -495,7 +498,8 @@ export function catalogCanvasMenuItems(
         if (process.env.NODE_ENV === "development")
           docCounters.menuDryRuns += 1;
         try {
-          command(host.graph);
+          // (No index is read, so none is looked up.)
+          reorder({ parent: into, index: 0 })(host.graph);
           verdict = { allowed: true };
         } catch (error) {
           if (process.env.NODE_ENV === "development")
@@ -506,26 +510,25 @@ export function catalogCanvasMenuItems(
       if (!verdict.allowed) host.noteRefusal?.(itemId, verdict.error);
       return verdict.allowed;
     };
+    const reorder = (place: { parent: NodeParent; index: number }) =>
+      moveNodes({ ids, ...place, newId: host.newId, label: "Reorder" });
+    const placeOf = catalogReorderPlaces(
+      host.graph,
+      host.records,
+      ids[0]!,
+      last.id,
+      (identity) => nodeOfRecord(host, identity),
+    );
     const reorderItem = (
       itemId: string,
       labelKey: string,
       step: CatalogReorderStep,
       shortcutId: ShortcutId,
     ): ContextMenuItem[] => {
-      const place = catalogReorderPlace(
-        host.graph,
-        host.records,
-        last.id,
-        (identity) => nodeOfRecord(host, identity),
-        step,
-      );
+      const place = placeOf(step);
       if (!place) return [];
-      const command = moveNodes({
-        ids,
-        ...place,
-        newId: host.newId,
-        label: "Reorder",
-      });
+      const command: CatalogCommand = (reader) =>
+        reorder(place() ?? fail("REORDER_PLACE_GONE", ids[0]!))(reader);
       return shared(itemId, command)
         ? action(
             itemId,

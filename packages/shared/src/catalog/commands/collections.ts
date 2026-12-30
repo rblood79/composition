@@ -719,6 +719,13 @@ export function catalogCopiesAsStaticItems(
   /** Takes the roots made static: their row fields go once placed (`withRowFieldsCleared`). */
   released?: NodeId[],
 ): NodeEntry[] {
+  const repeats = (entry: NodeEntry | undefined) =>
+    !!entry?.repeat &&
+    CATALOG_REPEAT_TYPES.has(typeNameOr(draft.reader, entry.definitionId));
+  // (No row template among them — any plain element, planned at every selection by the menu: the level
+  //  is not read. ADR-246 count.)
+  if (!entries.some((entry) => rootIds.includes(entry.id) && repeats(entry)))
+    return [...entries];
   const taken = new Set<string>();
   const levelKey = (entry: NodeEntry) =>
     `${typeNameOr(draft.reader, entry.definitionId)}\u0000${rowsOf(entry)}`;
@@ -751,11 +758,7 @@ export function catalogCopiesAsStaticItems(
   };
   for (const id of rootIds) {
     const root = byId.get(id);
-    if (
-      !root?.repeat ||
-      !CATALOG_REPEAT_TYPES.has(typeNameOr(draft.reader, root.definitionId))
-    )
-      continue;
+    if (!root || !repeats(root)) continue;
     if (taken.has(levelKey(root)) || !rowsReach(draft, parent, root)) {
       release(id);
       released?.push(id);

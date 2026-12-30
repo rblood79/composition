@@ -1741,6 +1741,15 @@ impl LayoutTree {
         .then_some((cw, ch))
     }
 
+    /// grid item 의 결과가 area 높이에 달렸는가: 자기 블록 크기의 `%`, 또는 높이가 auto 일 때 자손의 `%`
+    /// (auto 상자는 받은 available 을 자손에게 내린다).
+    fn reads_area_height(&mut self, c: usize) -> bool {
+        let Some(n) = self.get(c) else { return false };
+        style_has_pct_block_size(&n.style)
+            || (preferred_size_behaves_as_auto(n.style.height.as_deref())
+                && self.definite_consumer_flags(c).0)
+    }
+
     fn child_auto_block_pad_border(&self, c: usize, container_w: f32, container_h: f32) -> f32 {
         let Some(n) = self.get(c) else { return 0.0 };
         let h = n.style.height.as_deref();
@@ -5822,8 +5831,11 @@ impl LayoutTree {
                 // 내용이 정하는 행을 재는 동안 area 높이는 미결정이다 — 아이템의 `height: 100%` 는 auto 로
                 // 계산한다 (CSS-GRID-1 §6.6 순환). 상속 available 을 내리면 그 값이 행 높이가 된다 (옆 라벨
                 // TagGroup 의 목록이 page 높이 1080 — parity `gridWrapFlexItem`). 확정된 행은 배치 pass 가 셀로 푼다.
-                let area_h = if block_indefinite
-                    || row_tokens.get(row).is_some_and(|t| track_needs_contribution(t))
+                // 그 높이를 읽지 않는 아이템은 배치와 같은 값으로 잰다 — 다르면 배치 pass 가 증분 skip 을 못 써
+                // 편집마다 page 전체를 두 번 푼다 (perf-ratchet `edit` solveVisits 976 → 1891).
+                let area_h = if (block_indefinite
+                    || row_tokens.get(row).is_some_and(|t| track_needs_contribution(t)))
+                    && self.reads_area_height(c)
                 {
                     INDEFINITE_AVAIL
                 } else {
@@ -14319,6 +14331,37 @@ mod tests {
         tree.compute_layout(root, 200.0, 40.0);
         let [visits, miss] = tree.counters();
         assert!(visits > 0 && miss >= 1, "자손 편집 뒤 재측정: {visits} {miss}");
+    }
+
+    /// 내용이 정하는 행의 아이템 (page grid 안 page) 은 행을 잴 때와 배치할 때 같은 높이를 받는다 — 편집
+    /// 하나가 자식 60개를 두 번 방문하지 않는다. `%` 높이를 읽는 아이템만 미결정으로 잰다.
+    #[test]
+    fn auto_row_item_is_solved_once_per_edit_unless_it_reads_the_area_height() {
+        let visits = |page_height: &str, extra: &str| {
+            let mut leaves: Vec<String> = (0..60)
+                .map(|_| r#"{"style":{"display":"block","width":"100px","height":"10px"},"children":[]}"#.to_string())
+                .collect();
+            leaves.push(format!(r#"{{"style":{{"display":"block","width":"10px"{extra}}},"children":[]}}"#));
+            let kids = (0..61).map(|i| i.to_string()).collect::<Vec<_>>().join(",");
+            leaves.push(format!(
+                r#"{{"style":{{"display":"flex","flexDirection":"column","width":"400px","height":"{page_height}"}},"children":[{kids}]}}"#
+            ));
+            leaves.push(
+                r#"{"style":{"display":"grid","width":"400px","height":"1080px","gridTemplateColumns":["400px"],"gridTemplateRows":["auto"]},"children":[61]}"#
+                    .to_string(),
+            );
+            let mut tree = LayoutTree::new();
+            let handles = tree.build_tree_batch(&format!("[{}]", leaves.join(","))).unwrap();
+            tree.compute_layout(handles[62], 400.0, 1080.0);
+            tree.reset_counters();
+            tree.update_style(handles[1], px_leaf(120.0, 10.0));
+            tree.compute_layout(handles[62], 400.0, 1080.0);
+            tree.counters()[0]
+        };
+        // root · page · 자식 61, 그리고 배치 pass 의 page 진입 1.
+        assert_eq!(visits("1080px", ""), 64);
+        assert_eq!(visits("1080px", r#","height":"50%""#), 64);
+        assert!(visits("100%", "") > 64);
     }
 
     // ── style 공유 (2026-12-23) ──
