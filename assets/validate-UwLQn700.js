@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-QLQK7P9z.js";
