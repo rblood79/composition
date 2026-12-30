@@ -1923,9 +1923,107 @@ export function catalogSplitSharedView(
   });
 }
 
+/** A condition as it filters: its ids aside (two lists narrowed by one control hold it twice). */
+const conditionText = (item: ViewCondition | ViewConditionGroup): string =>
+  JSON.stringify(item, (key, value: unknown) =>
+    key === "id" ? undefined : value,
+  );
+/** Every id of a condition tree. */
+const conditionIds = (item: ViewCondition | ViewConditionGroup): string[] => [
+  item.id,
+  ...("items" in item ? item.items.flatMap(conditionIds) : []),
+];
+
+/**
+ * A list reads a shared view instead of its own: its own conditions go into the shared one — the two
+ * lists show the rows both ask for. (Dropped, a list lost the control that filtered it with no word:
+ * live, 2026-12-31.) One order: the shared view's, else the list's.
+ */
+function joinView(
+  viewId: EntryId<"view">,
+  listId: NodeId,
+): ((stage: CatalogReader) => CatalogCommand)[] {
+  return [
+    (stage) => {
+      const list = stage.getEntry(listId);
+      const own = list?.kind === "node" ? list.binding?.view : undefined;
+      const shared = stage.getEntry(viewId);
+      if (shared?.kind !== "view") throw new Error(`NOT_A_VIEW: ${viewId}`);
+      const { where } = shared;
+      const held = new Set(where.items.map(conditionText));
+      const taken = new Set(conditionIds(where));
+      const fresh = <T extends ViewCondition | ViewConditionGroup>(
+        item: T,
+      ): T => {
+        let { id } = item;
+        for (let n = 2; taken.has(id); n++) id = `${item.id}-${n}`;
+        taken.add(id);
+        return "items" in item
+          ? { ...item, id, items: item.items.map(fresh) }
+          : { ...item, id };
+      };
+      const added = (
+        own?.where.op === "or" ? [own.where] : (own?.where.items ?? [])
+      )
+        .filter((item) => !held.has(conditionText(item)))
+        .map(fresh);
+      const sort = shared.sort ?? own?.sort;
+      return updateView({
+        entry: {
+          ...shared,
+          where:
+            where.op === "or" && added.length
+              ? {
+                  id: fresh({ ...where, items: [] }).id,
+                  op: "and",
+                  items: [where, ...added],
+                }
+              : { ...where, items: [...where.items, ...added] },
+          ...(sort ? { sort } : {}),
+        },
+      });
+    },
+    (stage) => {
+      const list = stage.getEntry(listId);
+      const binding = list?.kind === "node" ? list.binding : undefined;
+      if (!binding) throw new Error(`NOT_BOUND: ${listId}`);
+      const { view: _own, ...rest } = binding;
+      return catalogBindingCommand([{ kind: "node", id: listId }], {
+        ...rest,
+        viewId,
+      });
+    },
+  ];
+}
+
+/**
+ * The lists that can read one view with `listId`: not a Chart whose range or picked marks filter one
+ * of them, nor a list such a Chart filters — the Chart would filter itself.
+ */
+export function catalogViewSharers(
+  reader: CatalogReader,
+  listId: NodeId,
+  candidates: readonly NodeId[],
+): NodeId[] {
+  // (What a list's conditions follow with no rule between: a node's state.)
+  const follows = (id: NodeId) =>
+    catalogFilterConnections(reader, id).flatMap((connection) =>
+      connection.controls.flatMap((control) =>
+        control.ruleId ? [] : [control.nodeId],
+      ),
+    );
+  const users = catalogSharedViewOf(reader, listId)?.users ?? [];
+  const readers = new Set<string>([listId, ...users]);
+  const followed = new Set<string>(follows(listId));
+  return candidates.filter(
+    (id) =>
+      !followed.has(id) && !follows(id).some((nodeId) => readers.has(nodeId)),
+  );
+}
+
 /**
  * 「이름 붙여 공유」 — the list's built-in view becomes a named shared view (`promoteBindingView`),
- * and the other lists (bound to the same collection) read it instead of their own.
+ * and the other lists (bound to the same collection) read it with what they asked for (`joinView`).
  */
 export function catalogShareView(
   plan: {
@@ -1939,22 +2037,13 @@ export function catalogShareView(
   return sequence("Share view", [
     () =>
       promoteBindingView({ nodeId: plan.listId, id: viewId, name: plan.name }),
-    ...plan.otherIds.map((otherId) => (stage: CatalogReader) => {
-      const other = stage.getEntry(otherId);
-      const binding = other?.kind === "node" ? other.binding : undefined;
-      if (!binding) throw new Error(`NOT_BOUND: ${otherId}`);
-      const { view: _own, ...rest } = binding;
-      return catalogBindingCommand([{ kind: "node", id: otherId }], {
-        ...rest,
-        viewId,
-      });
-    }),
+    ...plan.otherIds.flatMap((otherId) => joinView(viewId, otherId)),
   ]);
 }
 
 /**
  * 「함께 볼 목록」 on a view already shared (a result count promoted it, or it was named before):
- * other lists on the same data read it instead of their own view — one step.
+ * other lists on the same data read it, with what they asked for — one step.
  */
 export function catalogJoinSharedView(
   viewId: EntryId<"view">,
@@ -1962,16 +2051,7 @@ export function catalogJoinSharedView(
 ): CatalogCommand {
   return sequence(
     "Share view",
-    listIds.map((listId) => (stage: CatalogReader) => {
-      const list = stage.getEntry(listId);
-      const binding = list?.kind === "node" ? list.binding : undefined;
-      if (!binding) throw new Error(`NOT_BOUND: ${listId}`);
-      const { view: _own, ...rest } = binding;
-      return catalogBindingCommand([{ kind: "node", id: listId }], {
-        ...rest,
-        viewId,
-      });
-    }),
+    listIds.flatMap((listId) => joinView(viewId, listId)),
   );
 }
 

@@ -67,6 +67,7 @@ import {
   catalogDefaultFilterKind,
   catalogJoinSharedView,
   catalogShareView,
+  catalogViewSharers,
   catalogSharedViewOf,
   catalogSortFollowCommand,
   catalogSplitSharedView,
@@ -1637,25 +1638,24 @@ function SharedView({ listId }: { listId: NodeId }) {
     const binding = node?.kind === "node" ? node.binding : undefined;
     const own = binding?.view;
     const pageId = catalogNodePage(graph as never, listId);
-    // (A Chart whose range filters this list cannot read the same view — it would filter itself.)
-    const followed = new Set(
-      catalogFilterConnections(graph, listId).flatMap((connection) =>
-        connection.controls.flatMap((control) =>
-          control.ruleId ? [] : [control.nodeId],
-        ),
-      ),
-    );
+    // (Not a Chart that filters this list, nor a list this Chart filters — it would filter itself.)
     const others = pageId
-      ? catalogFilterTargets(graph, pageId as EntryId<"page">).filter((id) => {
-          if (id === listId || followed.has(id)) return false;
-          const entry = graph.getEntry(id);
-          // (A list on the same data — not a one-item read such as a result count's Text.)
-          return (
-            entry?.kind === "node" &&
-            entry.binding?.collectionId === binding?.collectionId &&
-            entry.binding?.key === undefined
-          );
-        })
+      ? catalogViewSharers(
+          graph,
+          listId,
+          catalogFilterTargets(graph, pageId as EntryId<"page">).filter(
+            (id) => {
+              if (id === listId) return false;
+              const entry = graph.getEntry(id);
+              // (A list on the same data — not a one-item read such as a result count's Text.)
+              return (
+                entry?.kind === "node" &&
+                entry.binding?.collectionId === binding?.collectionId &&
+                entry.binding?.key === undefined
+              );
+            },
+          ),
+        )
       : [];
     return {
       shared,

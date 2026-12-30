@@ -22,6 +22,7 @@ import {
   catalogChartSortCommands,
   catalogEditFilterCondition,
   catalogStaticConditionCommand,
+  catalogViewSharers,
   catalogFilterCommand,
   catalogFilterConnections,
   catalogFilterControlsOnPage,
@@ -1203,6 +1204,75 @@ describe("ADR-352 G7 — a Chart's range filters a list", () => {
       condition: { op: "oneOf", value: `!var.${made.variableId}.values` },
       controls: [{ nodeId: chart }],
     });
+  });
+  it("a Chart and the list it filters are not offered one view, from either side; another list on the data is", async () => {
+    const h = await boundList(["GridList", "Chart", "Table"]);
+    const [list, chart, table] = h.ids as NodeId[];
+    const { binding } = h.graph().getEntry(list!) as NodeEntry;
+    h.workspace.execute(
+      catalogBindingCommand(
+        [chart!, table!].map((id) => ({ kind: "node" as const, id })),
+        binding!,
+      ),
+    );
+    setProps(h, chart!, { chartType: "bar", selectionMode: "multiple" });
+    expect(catalogViewSharers(h.graph(), chart!, [list!, table!])).toEqual([
+      list,
+      table,
+    ]);
+    h.add("Chart", JOINED, { nodeId: chart! });
+    expect(catalogViewSharers(h.graph(), chart!, [list!, table!])).toEqual([
+      table,
+    ]);
+    expect(catalogViewSharers(h.graph(), list!, [chart!, table!])).toEqual([
+      table,
+    ]);
+    // (The Table reads the list's view: the Chart filters the Table too.)
+    h.workspace.execute(
+      catalogShareView(
+        { listId: list!, name: "People", otherIds: [table!] },
+        h.workspace.newId,
+      ),
+    );
+    expect(catalogViewSharers(h.graph(), chart!, [table!])).toEqual([]);
+    expect(catalogViewSharers(h.graph(), table!, [chart!])).toEqual([]);
+  });
+  it("a list that starts to read another's view brings its own conditions — one step, one Undo", async () => {
+    const h = await boundList(["GridList", "Table"]);
+    const [list, table] = h.ids as NodeId[];
+    const { binding } = h.graph().getEntry(list!) as NodeEntry;
+    h.workspace.execute(
+      catalogBindingCommand([{ kind: "node", id: table! }], binding!),
+    );
+    const fixed = (listId: NodeId, field: typeof NAME, value: string) =>
+      h.workspace.execute(
+        catalogStaticConditionCommand(
+          { listId, field, value },
+          h.workspace.newId,
+        ).command,
+      );
+    const same = () => fixed(list!, NAME, "Park");
+    same();
+    fixed(table!, NAME, "Park");
+    fixed(table!, GENDER, "male");
+    const own = (h.graph().getEntry(table!) as NodeEntry).binding;
+    const { undo } = h.workspace.runtime.historyDepth;
+    h.workspace.execute(
+      catalogShareView(
+        { listId: list!, name: "People", otherIds: [table!] },
+        h.workspace.newId,
+      ),
+    );
+    expect(h.workspace.runtime.historyDepth.undo).toBe(undo + 1);
+    // (The condition both had is there once.)
+    for (const id of [list!, table!])
+      expect(
+        catalogFilterConnections(h.graph(), id).map(
+          ({ condition }) => condition.value,
+        ),
+      ).toEqual(["Park", "male"]);
+    h.workspace.undo();
+    expect((h.graph().getEntry(table!) as NodeEntry).binding).toEqual(own);
   });
   it("the chosen marks filter by their field values — the variable follows the Chart, not its keys", async () => {
     const h = await boundList(["GridList", "Chart"]);
