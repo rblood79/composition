@@ -4,7 +4,7 @@
 
 ## 현황
 
-현재 진행하거나 검토할 결정은 **8건**이다. [완료 목록](#완료-adr)에는 286건, [대체·폐기 기록](#대체와-폐기)에는 9건이 있다. 번호가 겹치는 문서는 파일 단위로 센다. 적용 범위가 바뀐 결정은 아래의 후속 문서와 함께 읽는다.
+현재 진행하거나 검토할 결정은 **7건**이다. [완료 목록](#완료-adr)에는 287건, [대체·폐기 기록](#대체와-폐기)에는 9건이 있다. 번호가 겹치는 문서는 파일 단위로 센다. 적용 범위가 바뀐 결정은 아래의 후속 문서와 함께 읽는다.
 
 | 분야              | 지금 적용하는 기준                                                                                                                                                                                                                                  |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -27,11 +27,6 @@
 
 - **상태** Proposed. 2026-12-30 에 공유 개념 7개와 업무 모델 9개로 다시 썼다. 설계 리뷰와 구현 전이다.
 - **범위** 조직·사람·품목·자산 같은 공유 개념을 한 번만 만들고 업무 모델과 산업별 내용을 얹는다. 기존 프리셋 28개를 모두 다시 만든다. [상세 설계](design/355-sample-data-business-models-breakdown.md)
-
-#### [352](352-chart-presentation-interaction-data.md) — 차트 표현·상호작용·데이터 확장
-
-- **상태** Accepted. Phase 0·0R, Phase 1(G1·G-Visual), Phase 2(G2), Phase 3(G3), Phase 4(G4a·G4b·G4c), Phase 5(G5)와 Phase 6(G6)을 마쳤다. Phase 7, P1로 배정한 예제 93건(Phase 7-B), 표의 칸 안 차트와 차트 기간으로 표의 행 거르기(Phase 7-C), 참조와 다르던 38종과 Gantt 맞춤(Phase 7-D)도 실행을 마쳤다(2026-12-29). G7의 닫힘과 Implemented 승격은 사용자 확인을 기다린다. 최신 적용 범위와 남은 검증은 [실행 기록](design/352-chart-presentation-interaction-data-breakdown.md#7-실행-기록)을 따른다.
-- **범위** 기존 차트 44종과 프리셋 105개의 표현·상호작용을 먼저 비교한다. 이후 데이터 연동·내보내기·신규 차트를 다룬다. [상세 설계](design/352-chart-presentation-interaction-data-breakdown.md) · [검토 기록](reviews/352.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 웹·Chrome 확장·Electron의 공통 실행 경계
 
@@ -60,7 +55,7 @@
 
 ### 권장 착수 순서
 
-진행 중인 ADR-352는 실행 기록에서 이어간다. 아직 시작하지 않은 안의 순서는 기존 우선순위를 유지한다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 355와 356이다.
+아직 시작하지 않은 안의 순서는 기존 우선순위를 유지한다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 355와 356이다.
 
 | 순위 | ADR                                                     | 착수 전에 확인할 사항                                  |
 | ---- | ------------------------------------------------------- | ------------------------------------------------------ |
@@ -99,6 +94,7 @@
 | [900](completed/900-unified-skia-rendering-engine.md)                              | CanvasKit과 Skia 렌더링 통합                                                                                        | Accepted    | 2026-04-07 |
 | [354](completed/354-panel-clusters-share-room-no-overlap.md)                       | 창 크기에 맞춘 패널 묶음 배치                                                                                       | Implemented | 2026-12-25 |
 | [353](completed/353-publish-document-scoped-install.md)                            | Publish가 문서에 필요한 정의·기능·DOM만 설치                                                                        | Implemented | 2026-12-26 |
+| [352](completed/352-chart-presentation-interaction-data.md)                        | 차트 표현 · 상호작용 · 데이터 확장                                                                                  | Implemented | 2026-12-31 |
 | [351](completed/351-hierarchy-relation-kind-declared-on-collection.md)             | 계층 관계 종류                                                                                                      | Implemented | 2026-12-22 |
 | [350](completed/350-data-check-view-project-wide-violations-unverified.md)         | 데이터 점검                                                                                                         | Implemented | 2026-12-22 |
 | [349](completed/349-page-component-interactions.md)                                | RAC 기반 페이지 컴포넌트 10개 추가·확장                                                                             | Implemented | 2026-12-18 |

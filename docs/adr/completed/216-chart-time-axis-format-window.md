@@ -1,6 +1,6 @@
 # ADR-216: Chart 확장 — 시간축 · 지시자 형식 · 가변 창
 
-> **현행 구현** 공용 계산은 [rendering의 차트 모듈](../../../packages/rendering/src/chart/), 속성은 [Chart 바인딩](../../../packages/shared/src/catalog/bindings/Chart.binding.ts), DOM 구현은 [RechartsChart](../../../packages/shared/src/components/chart/RechartsChart.tsx)에서 찾는다. [추가 설계](../352-chart-presentation-interaction-data.md)는 진행 중이다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
+> **현행 구현** 공용 계산은 [rendering의 차트 모듈](../../../packages/rendering/src/chart/), 속성은 [Chart 바인딩](../../../packages/shared/src/catalog/bindings/Chart.binding.ts), DOM 구현은 [RechartsChart](../../../packages/shared/src/components/chart/RechartsChart.tsx)에서 찾는다. [추가 설계](352-chart-presentation-interaction-data.md)는 진행 중이다. 아래 기록의 경로와 수치는 결정 당시 기준이다.
 
 ## Status
 
