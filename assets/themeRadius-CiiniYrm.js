@@ -1,0 +1,1 @@
+import{Um as e}from"./publish-CmvrQ1uo.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
