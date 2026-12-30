@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./tabs-CFm-5Tr6.js";
