@@ -313,6 +313,8 @@ Phase 3에서 전달용 파일을 처음 추적할 때 [Git 제외 규칙](../..
 | `schemaVersion`                        | manifest reader 계약 변경                                                      | 지원하지 않는 버전은 읽지 않고 이전 release/아이콘으로 복귀                           |
 | `releaseId`                            | 배포할 inventory/definition/presentation/output 변경 묶음                      | 증가하는 정수; 같은 releaseId의 내용 변경 금지                                        |
 | `inventoryDigest`                      | 종류·section ID/label/order·항목 order/label/visibility/source/activation 변경 | canonical JSON hash; section-only 변경도 검출                                         |
+| `designSystem`                         | 정적 SVG 를 만든 내장 한 벌                                                    | `id@revision` — 패널이 활성 한 벌의 모듈을 고른다                                     |
+| `geometryKey`                          | 항목이 읽는 토큰 값 · 원본 정의 변경                                           | 의존 목록과 함께 기록. 패널이 정적 / 요청 시를 고른다                                 |
 | `definitionDigest`                     | origin/template/props/layout/paint/theme 또는 중첩 구성 변경                   | transitive dependency hash; dependency 목록을 함께 기록                               |
 | `presentationDigest`                   | anatomy 연결·표시 가이드·gray/text-bar·motion 설정 변경                        | reference snapshot·generator version 포함                                             |
 | `artifactDigest`                       | canonical SVG/inline 상태 데이터 결과                                          | 정규화한 안정 serialization bytes SHA-256                                             |
@@ -354,13 +356,15 @@ component 목록은 generator가 **실행된** `getPaletteItems()`와 category �
 
 - 내장 항목은 생성 완료된 SVG를 kind/section별로 lazy load한다. active panel이 없는 초기 경로에서 emitter·fixture runtime·CanvasKit을 로드하지 않는다.
 - 동적 preview는 프로젝트 graph의 읽기 전용 snapshot과 고정 dummy data를 사용한다. 실제 endpoint/binding/action은 해석해 실행하지 않고 preview용 표본으로 치환한다.
+- **정적 / 요청 시 선택** (사용자 결정 4): 정적 SVG 모듈은 `한 벌 id / section` 별로 나눠 활성 한 벌의 것만 불러온다. manifest 는 항목마다 기하 key 와 그 key 를 만든 의존 목록 (읽은 token ref · 원본 id) 을 싣는다. 실행 중에는 그 목록만 설치된 값으로 다시 hash 해 비교한다 — 비교에 layout 이나 emitter 가 필요하지 않다. 의존 목록은 생성 때 실제로 읽힌 token ref 를 기록해 만들고, 기록할 수 없는 읽기가 있으면 그 token family 전체를 넣는다. 잠금 해제한 사본은 id 를 원본 id 로 되돌린 내용으로 hash 한다.
+- 요청 시 생성은 active 한 `Components` 패널 · Layouts 탭에서 화면에 보이는 카드만, 보이는 순서대로 한다. 테마 · 원본 편집 중에는 시작하지 않고 마지막 변경 뒤 300 ms 에 시작한다 (제안값). 그 사이와 실패한 카드는 아이콘을 보인다.
 - 요청 시 생성은 설치된 프로젝트 한 벌 · 테마만 읽는다. `installThemeMaps` · `setActiveDesignSystem` · `withDesignSystemValues` 를 부르지 않는다 (정적 검사). 단계 사이에 `activeDesignSystemKey()` 나 `installedThemeMapsRevision` 이 바뀌면 결과를 버린다.
 - 생성 동시 실행은 1개, unmount/새 요청/definition 삭제 시 이전 작업을 취소하거나 결과를 폐기한다. 긴 작업은 yield 가능한 단계로 나누며 비용이 크면 작업 실행 위치를 G0 근거로 조정한다. worker로 옮겼다고 DOM/폰트 의존이 자동 해결된다고 가정하지 않는다.
-- 제안 상한: 동적 scene 500개 노드, 목록 표본 8개 항목, decoded preview cache 총 16 MiB 및 128 entries 중 먼저 닿는 쪽에서 LRU eviction. 제한 초과는 명시적인 요약/미리보기 제한 표시; 전체 항목을 그린 것처럼 제시하지 않는다.
+- 제안 상한: 동적 scene 500개 노드, 목록 표본 8개 항목, decoded preview cache 총 16 MiB 및 256 entries (팔레트 160개 + Layouts — 한 프로젝트의 목록 전체가 들어가야 스크롤이 cache 를 계속 비우지 않는다) 중 먼저 닿는 쪽에서 LRU eviction. 제한 초과는 명시적인 요약/미리보기 제한 표시; 전체 항목을 그린 것처럼 제시하지 않는다.
 - 동적 생성은 live root 와 다른 엔진 인스턴스를 쓴다 (`createLayoutEngine()` — `pagePlacement.ts` 의 `placementEngine` 이 같은 방식의 선례). 글자 측정 cache 는 읽기 공유하되 preview 가 live root 의 layout 상태를 바꾸지 않는다.
 - 무효화 시점: 상태 변경 파이프라인의 구독자 단계에서 「바뀐 definition ID」 만 표시해 두고, digest 계산과 재생성은 그 카드가 화면에 보일 때 한다. 편집마다 digest 를 계산하지 않는다. Layouts 탭이 닫혀 있으면 아무것도 하지 않는다.
 - SVG 요소 상한 (제안): SVG 하나 250 (Nexvyn 최대 217), 열린 section 합계 6,000. 초과 항목은 먼저 같은 칠의 반복 도형을 path 하나로 합친다 (달력 셀). 그래도 넘으면 반복 부품을 표본 수로 줄이고 제한 표시를 한다. 닫힌 section 은 내용을 렌더하지 않으므로 합계에 들지 않는다.
-- cache key는 asset ID + dependency digests + profile/state + theme/density/locale + viewport bucket + emitter version. 실제 hover frame마다 layout을 재계산하지 않는다.
+- cache key는 asset ID + 기하 key + dependency digests + profile/state + theme/density/locale + viewport bucket + emitter version. 실제 hover frame마다 layout을 재계산하지 않는다.
 - 성능 수치는 신규 목표이며 실측 아님: 같은 production 문서·장치·viewport에서 30회 열기/검색 비교, warm panel 반응 p95 증가 ≤ 20ms, preview로 발생한 main-thread 단일 task < 50ms. 추가 JS heap은 cache byte 상한과 별도로 전후 계측한다. 실패하면 원인과 cold/warm을 분리 보고한다.
 - Builder · Preview 크기에는 상한이 없고 기록만 한다 (사용자 결정 2026-12-04 — ADR-201 판정기는 업로드 chunk 용이라 쓰지 않는다). 생성 코드 · emitter · SVG 모듈이 초기 로드에 들지 않는지는 import 닫힘으로 검사한다. part key 는 Publish 도 쓰는 Chart 도형 코드에 들어가므로 Publish 첫 로드는 ADR-353 의 허용치로 판정한다. G0 기준선 미측정은 PASS가 아니다.
 
@@ -422,6 +426,7 @@ component 목록은 generator가 **실행된** `getPaletteItems()`와 category �
 | 목록       | 항목 추가·삭제·개명·section 이동/순서·종류 변경·layoutOnly/libraryOnly                                                                     | inventory diff와 release 분류 정확, 누락 검출 / G0·G4                                                                                           |
 | 기하       | rect, 4-corner radius, arc, icon/path, border/shadow target, clip, nested transform, gradient                                              | 해소 오류 0, source bounds 오차 ≤ 0.5px, paint 순서 일치 / G1                                                                                   |
 | 상태       | rest/selected/disabled/invalid, optional label/icon, overlay open, repeated parts                                                          | 동일 semantic part 대응, 없는 guide 없음 / G2                                                                                                   |
+| 카드 기준  | `spectrum2` · `shadcn` · radius · control 높이를 바꾼 테마 · 색만 바꾼 테마 · 저장된 한 벌 · 고친 원본 · 잠금 해제만 한 Library            | 카드의 상자와 숫자 = 삽입한 노드의 layout 값. 색만 · 잠금 해제만이면 요청 시 생성 0 / G2 · G3                                                   |
 | 접합부     | 공유 경계가 있는 두 part, gap이 있는 두 part, 한쪽 part 생략                                                                               | 공유 가이드 1개, 나머지 두 사례 0개. 완성 상태의 경계·모서리·간격은 catalog 기준과 일치 / G2                                                    |
 | 치수       | `fit-content` 폭 Button, 고정 높이 + 가운데 정렬 control, 여백으로 닫히는 상자, 좁은 여백 (8px) 이 이웃한 사슬, 단계 M · L 의 가장 좁은 폭 | 내용 · 부모가 정하는 축의 숫자 0, 닫히지 않는 축의 여백 치수 0 (정렬선), 숫자 상자 겹침 0, 내보내는 파일의 치수 계층 0 · 선 종류 표와 일치 / G2 |
 | 날짜       | DateField, TimeField, DatePicker, DateRangePicker, RangeCalendar                                                                           | 본문 좌표 관계 전부, anatomy/rendered 양쪽 / G2                                                                                                 |
