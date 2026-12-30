@@ -98,10 +98,33 @@ const htmlText = String(html.source);
 const bootChunk = [...chunks.values()].find(
   (chunk) => chunk.isEntry && chunk.name === "publish-boot",
 );
+// ADR-356 G1 — what the entry HTML and the sheets make a browser fetch from another host: `src` · `href`
+// of the HTML, `url()` · `@import` of a CSS (the CSS a JS chunk carries as text included — `?inline`).
+const OUTSIDE = String.raw`["']?((?:https?:)?\/\/[^"')\s>]+)`;
+const outsideResources = new Set();
+const outside = (where, text, before) => {
+  for (const match of text.matchAll(new RegExp(before + OUTSIDE, "gi")))
+    outsideResources.add(`${where} ${match[1]}`);
+};
+// (`@import\s*` — the minifier writes `@import"https://…"` for every form of it.)
+const IN_CSS = String.raw`(?:\burl\(\s*|@import\s*)\\?`;
+const markup = htmlText.replace(/<!--[\s\S]*?-->/g, "");
+outside("html", markup, String.raw`\b(?:src|href)=`);
+outside("html", markup, IN_CSS);
+for (const item of output) {
+  const css =
+    item.type === "chunk"
+      ? item.code
+      : item.fileName.endsWith(".css")
+        ? String(item.source)
+        : "";
+  outside(item.fileName, css, IN_CSS);
+}
 const inlineAt = htmlText.indexOf("<script>");
 const artifact = {
   ...sources,
   hosts: [...hosts].sort(),
+  outsideResources: [...outsideResources].sort(),
   cssFiles: output
     .filter((item) => item.type === "asset" && item.fileName.endsWith(".css"))
     .map((item) => item.fileName.replace(/-[\w-]{8}\.css$/, ".css"))

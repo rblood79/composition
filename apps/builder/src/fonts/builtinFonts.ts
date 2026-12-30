@@ -1,7 +1,4 @@
-import {
-  codeFontFaceCss,
-  SPECTRUM_SANS_FONT_CSS,
-} from "@composition/rendering";
+import { catalogFontCss } from "../../../../packages/shared/src/catalog/runtime/fontDefaults";
 
 const BUILTIN_FONT_STYLE_ID = "composition-builtin-fonts";
 
@@ -11,42 +8,9 @@ export function resolveFontUrl(path: string): string {
   return `${normalizedBase}${path.replace(/^\/+/, "")}`;
 }
 
-function buildBuiltinFontCss(): string {
-  const pretendardUrl = resolveFontUrl("fonts/PretendardVariable.woff2");
-  const interUrl = resolveFontUrl("fonts/InterVariable.woff2");
-
-  return `
-    ${SPECTRUM_SANS_FONT_CSS}
-    ${codeFontFaceCss(resolveFontUrl(""))}
-    @font-face {
-      font-family: "Pretendard";
-      src: url("${pretendardUrl}") format("woff2");
-      font-style: normal;
-      font-weight: 100 900;
-      font-display: swap;
-    }
-
-    @font-face {
-      font-family: "Inter";
-      src: url("${interUrl}") format("woff2");
-      font-style: normal;
-      font-weight: 100 900;
-      font-display: swap;
-    }
-
-    @font-face {
-      font-family: "Inter Variable";
-      src: url("${interUrl}") format("woff2");
-      font-style: normal;
-      font-weight: 100 900;
-      font-display: swap;
-    }
-  `;
-}
-
 export function injectBuiltinFontStyle(targetDoc: Document = document): void {
   const existing = targetDoc.getElementById(BUILTIN_FONT_STYLE_ID);
-  const css = buildBuiltinFontCss();
+  const css = catalogFontCss(resolveFontUrl(""));
 
   if (existing) {
     existing.textContent = css;

@@ -1,4 +1,4 @@
-import { DEFAULT_SANS_STACK } from "@composition/rendering/primitives/spectrumFonts";
+import { DEFAULT_SANS_STACK } from "@composition/rendering/primitives/builtinFonts";
 
 /** Gantt 시간축 열의 CSS px 치수. DOM과 Skia가 같은 열·행 안에서 사용한다.
  *  막대 · 요약선 · 눈금 글자는 ReUI Gantt 블록 (reui.io/blocks/application/gantt — 2026-12-03 실측:

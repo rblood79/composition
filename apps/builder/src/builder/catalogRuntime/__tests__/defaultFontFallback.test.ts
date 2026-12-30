@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  type Shape,
-  spectrumFontFacesFor,
-  spectrumLocaleFont,
-  usesCodeFont,
-} from "@composition/rendering";
+import { type Shape, usesCodeFont } from "@composition/rendering";
 import { specShapesToSkia } from "../../workspace/canvas/skia/specShapeConverter";
 import { catalogFontFamilies } from "../../../../../../packages/shared/src/catalog/runtime/boxModel";
 import {
   catalogCssFontFamily,
-  catalogLocaleFontFamily,
   DEFAULT_BASE_TYPOGRAPHY,
 } from "../../../../../../packages/shared/src/catalog/runtime/fontDefaults";
 
@@ -23,15 +17,6 @@ describe("default font fallback", () => {
 
   it("the default family carries Korean itself", () => {
     expect(catalogFontFamilies(base)[0]).toBe("Pretendard");
-    expect(catalogLocaleFontFamily(base, "ko-KR")).toBe(base);
-    expect(spectrumLocaleFont("ko-KR")).toBeUndefined();
-  });
-
-  it("a language the default lacks keeps its own font", () => {
-    expect(catalogLocaleFontFamily(base, "ja-JP")).toContain(
-      "adobe-clean-han-japanese",
-    );
-    expect(catalogLocaleFontFamily("Inter", "ja-JP")).toBe("Inter");
   });
 
   it("a chosen font falls back to the same family in the Canvas and the DOM", () => {
@@ -57,9 +42,7 @@ describe("default font fallback", () => {
         "Monoplex KR",
         "Pretendard",
       ]);
-      // (its one face is a file of this repository — not a face of Adobe's server)
       expect(usesCodeFont(generic)).toBe(true);
-      expect(spectrumFontFacesFor(generic, 700)).toEqual([]);
       expect(
         specShapesToSkia(
           [

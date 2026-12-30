@@ -19,12 +19,8 @@ import { DEFAULT_FONT_FAMILY } from "./customFonts";
 import {
   CODE_FONT_FACE,
   CODE_FONT_FAMILY,
-  SPECTRUM_FONT_FACES,
-  spectrumFontFacesFor,
-  spectrumLocaleFont,
   usesCodeFont,
 } from "@composition/rendering";
-import { loadSpectrumLocaleFont } from "../../../../../packages/shared/src/catalog/runtime/spectrumLocaleFonts";
 
 /** 빌트인 폰트 — unloadFont 대상에서 제외 */
 const PROTECTED_FAMILIES = new Set([
@@ -32,16 +28,12 @@ const PROTECTED_FAMILIES = new Set([
   "Pretendard",
   "Inter",
   CODE_FONT_FAMILY,
-  ...SPECTRUM_FONT_FACES.map((face) => face.family),
-  ...["ja", "zh", "zh-HK", "zh-CN"].map(
-    (locale) => spectrumLocaleFont(locale)!.family,
-  ),
 ]);
 
 /**
- * Canvas 2D 측정 경로(USE_CANVAS2D_MEASURE)를 위해 document.fonts에도 폰트를 등록한다.
+ * Canvas 2D 측정 경로(USE_CANVAS2D_MEASURE)를 위해 올린 서체를 document.fonts에도 등록한다.
  * CanvasKit은 CSS @font-face를 사용하지 않으므로 두 경로가 별도로 로드해야 한다.
- * Pretendard는 index.css의 @import로 이미 로드되어 있으므로 스킵.
+ * 기본 제공 서체는 문서의 시트가 이미 선언한다 — `loadDeclaredFont`.
  *
  * weight/style descriptor를 전달하여 브라우저가 올바른 face를 매핑하도록 한다.
  * 미전달 시 font-weight: 700 요청에도 400 face가 매핑되어 fake-bold 처리됨.
@@ -71,6 +63,19 @@ async function registerFontInBrowser(
 }
 
 /**
+ * 문서의 시트 (`catalogFontCss`) 가 선언한 기본 제공 서체의 파일을 받는다 — Canvas 2D 측정이 그 서체로
+ * 잰다. 새 face 를 등록하지 않는다: 한 family 의 선언은 하나다 (ADR-356 결정 6).
+ */
+async function loadDeclaredFont(family: string): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts) return;
+  try {
+    await document.fonts.load(`400 12px "${family}"`);
+  } catch (e) {
+    console.warn(`[loadDeclaredFont] ${family} 로드 실패:`, e);
+  }
+}
+
+/**
  * 빌트인 Variable 폰트를 Skia에 로드한다.
  *
  * Variable font = 모든 weight(100~900) + OpenType features 단일 파일.
@@ -81,142 +86,51 @@ async function registerFontInBrowser(
  * variation 생성 때 반복 디코딩 비용이 크다. 브라우저는 기존 WOFF2를 유지한다.
  */
 export async function loadBuiltinFontsToSkia(): Promise<void> {
-  const builtins: ReadonlyArray<{
-    family: string;
-    url: string;
-    browserUrl?: string;
-    fallbackUrl?: string;
-  }> = builtinSkiaFonts();
-
-  for (const { family, url, browserUrl, fallbackUrl } of builtins) {
+  for (const { family, url } of builtinSkiaFonts()) {
     if (skiaFontManager.hasFont(family)) continue;
     try {
       await skiaFontManager.loadFont(family, url);
-      // Canvas 2D 측정 경로를 위해 document.fonts에도 등록 (Pretendard 제외: 이미 CSS로 로드됨)
-      if (family !== "Pretendard") {
-        await registerFontInBrowser(family, browserUrl ?? url);
-      }
+      await loadDeclaredFont(family);
     } catch (e) {
       console.warn(`[loadBuiltinFontsToSkia] ${family} Variable 로드 실패:`, e);
-      if (fallbackUrl) {
-        try {
-          await skiaFontManager.loadFont(family, fallbackUrl);
-          if (family !== "Pretendard") {
-            await registerFontInBrowser(family, fallbackUrl);
-          }
-        } catch (e2) {
-          console.error(
-            `[loadBuiltinFontsToSkia] ${family} fallback도 실패:`,
-            e2,
-          );
-        }
-      }
     }
   }
 }
 
-const pendingSpectrumFaces = new Map<string, Promise<void>>();
+let pendingCodeFont: Promise<void> | undefined;
 
 /**
- * The code font's face with its files under the app's base (Vite's `BASE_URL` ends in `/` — the value
- * `resolveFontUrl` gives the DOM's `@font-face`). The Canvas reads the uncompressed file: every font
- * change parses each buffer again, and a woff2 is decoded each time.
+ * 문서가 코드 서체를 그리면 (`usesCodeFont`) 그 face 하나를 Canvas 에 싣는다 — 부팅 서체가 아니다. 굵기 ·
+ * 기울임과 무관하게 파일 하나다. The Canvas reads the uncompressed file: every font change parses each
+ * buffer again, and a woff2 is decoded each time. (Vite's `BASE_URL` ends in `/`.)
+ * @returns 새로 실었는가
  */
-const builtinCodeFont = () => ({
-  ...CODE_FONT_FACE,
-  url: `${import.meta.env.BASE_URL}${CODE_FONT_FACE.canvasFile}`,
-  browserUrl: `${import.meta.env.BASE_URL}${CODE_FONT_FACE.browserFile}`,
-});
-const localeFaceVersions = new Map<string, string>();
-
-/** 갱신된 CJK subset은 기존 variant를 교체하며 영속 캐시에는 쓰지 않는다. */
-export async function loadSpectrumLocaleFontsToSkia(
-  locale: string,
-  requests: readonly { text: string; weight: number }[],
-): Promise<number> {
-  let count = 0;
-  for (const request of requests) {
-    const face = await loadSpectrumLocaleFont(
-      document,
-      locale,
-      request.text,
-      request.weight,
-    );
-    if (!face) continue;
-    const key = `${face.family}:${face.weight}:${face.style}`;
-    if (
-      localeFaceVersions.get(key) === face.version &&
-      skiaFontManager.hasFont(face.family, face.weight, face.style)
-    )
-      continue;
-    skiaFontManager.loadFontFromBuffer(
-      face.family,
-      face.data,
-      face.weight,
-      face.style,
-      { replace: true, persist: false },
-    );
-    localeFaceVersions.set(key, face.version);
-    count += 1;
+export async function loadCodeFontToSkia(
+  families: Iterable<string>,
+): Promise<boolean> {
+  const { family, keyWeight, style, canvasFile } = CODE_FONT_FACE;
+  if (![...families].some(usesCodeFont)) return false;
+  if (skiaFontManager.hasFont(family, keyWeight, style)) return false;
+  if (pendingCodeFont) {
+    await pendingCodeFont;
+    return false;
   }
-  if (count) skiaFontManager.warmFontMgr();
-  return count;
-}
-
-/**
- * 문서에서 실제로 쓰는 S2 face만 로드한다. normal이 있어도 italic은 별도 face다. 코드 서체 (저장소의
- * 파일 하나) 는 굵기 · 기울임과 무관하게 그 face 하나다.
- */
-export async function loadSpectrumFontsToSkia(
-  requests: readonly {
-    family: string;
-    weight?: number;
-    style?: string;
-  }[],
-): Promise<number> {
-  const faces = new Map(
-    requests.flatMap((request) =>
-      [
-        ...spectrumFontFacesFor(request.family, request.weight, request.style),
-        ...(usesCodeFont(request.family) ? [builtinCodeFont()] : []),
-      ].map((face) => [face.url, face] as const),
-    ),
-  );
-  const loaded = await Promise.all(
-    [...faces.values()].map(async (face) => {
-      if (skiaFontManager.hasFont(face.family, face.keyWeight, face.style))
-        return 0;
-      const pending = pendingSpectrumFaces.get(face.url);
-      if (pending) {
-        await pending;
-        return 0;
-      }
-      const load = (async () => {
-        await skiaFontManager.loadFont(
-          face.family,
-          face.url,
-          face.keyWeight,
-          face.style,
-        );
-        await registerFontInBrowser(
-          face.family,
-          face.browserUrl,
-          face.weight,
-          face.style,
-        );
-      })();
-      pendingSpectrumFaces.set(face.url, load);
-      try {
-        await load;
-        return 1;
-      } finally {
-        pendingSpectrumFaces.delete(face.url);
-      }
-    }),
-  );
-  const count = loaded.reduce<number>((sum, value) => sum + value, 0);
-  if (count) skiaFontManager.warmFontMgr();
-  return count;
+  pendingCodeFont = (async () => {
+    await skiaFontManager.loadFont(
+      family,
+      `${import.meta.env.BASE_URL}${canvasFile}`,
+      keyWeight,
+      style,
+    );
+    await loadDeclaredFont(family);
+  })();
+  try {
+    await pendingCodeFont;
+  } finally {
+    pendingCodeFont = undefined;
+  }
+  skiaFontManager.warmFontMgr();
+  return true;
 }
 
 /**

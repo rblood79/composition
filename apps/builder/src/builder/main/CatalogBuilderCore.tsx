@@ -75,16 +75,13 @@ import { PropertySelectionContext } from "../components/property/propertySelecti
 import {
   loadAllCustomFontsToSkia,
   loadBuiltinFontsToSkia,
-  loadSpectrumFontsToSkia,
-  loadSpectrumLocaleFontsToSkia,
+  loadCodeFontToSkia,
   syncCustomFontsWithSkia,
 } from "../fonts/loadCustomFontsToSkia";
 import {
-  catalogAuthoredFontRequests,
+  catalogAuthoredFontFamilies,
   createCatalogFontUseReader,
-  type CatalogFontRequest,
 } from "../fonts/catalogFontUse";
-import { spectrumLocaleFont } from "@composition/rendering";
 import { useBuilderChromeTheme } from "../hooks/useBuilderChromeTheme";
 import { PanelWorkspace } from "../layout/PanelWorkspace";
 import { useExecutionPolicyScheduler } from "../panels/datatable/hooks/useExecutionPolicyScheduler";
@@ -523,53 +520,37 @@ export function CatalogBuilderCore() {
     () => workspace && onDesignSystemPrepared(() => workspace.refreshTheme()),
     [workspace],
   );
-  // S2의 추가 face는 실제 사용 시 받고, 도착한 뒤 측정 캐시와 Canvas를 함께 갱신한다.
+  // 코드 서체는 문서가 쓸 때 받고, 도착한 뒤 측정 캐시와 Canvas를 함께 갱신한다.
   useEffect(() => {
     if (!workspace) return;
     let cancelled = false;
     const readFontUse = createCatalogFontUseReader();
     // (The document walk is the same until the document changes — a fill's re-syncs reuse it.)
     let authoredAt:
-      { revision: number; requests: CatalogFontRequest[] } | undefined;
-    const authoredRequests = () => {
+      { revision: number; families: ReadonlySet<string> } | undefined;
+    const authoredFamilies = () => {
       const graph = workspace.runtime.graph;
       if (authoredAt?.revision !== graph.revision)
         authoredAt = {
           revision: graph.revision,
-          requests: catalogAuthoredFontRequests(graph),
+          families: catalogAuthoredFontFamilies(graph),
         };
-      return authoredAt.requests;
+      return authoredAt.families;
     };
     const sync = () => {
-      const locale = workspace.root.environmentLocale ?? navigator.language;
-      const { requests, localeTexts } = readFontUse(
-        workspace.root.canvasInputs.values(),
-        spectrumLocaleFont(locale)?.family,
-        (id) =>
-          workspace.root
-            .dateSegmentPaint(id)
-            ?.runs.map((run) => run.text)
-            .join(""),
-      );
+      const shown = readFontUse(workspace.root.canvasInputs.values());
       // ADR-307: while pages are still shells their records are not here — the fonts their nodes
-      // write are read from the document, so every face is asked for at once.
-      const authored = workspace.fillPending ? authoredRequests() : [];
-      void Promise.all([
-        loadSpectrumFontsToSkia([...requests, ...authored]),
-        loadSpectrumLocaleFontsToSkia(
-          locale,
-          [...localeTexts].map(([weight, text]) => ({ weight, text })),
-        ),
-      ])
-        .then((counts) => {
-          const count = counts.reduce((a, b) => a + b, 0);
-          if (!cancelled && count) {
+      // write are read from the document, so the face is asked for at once.
+      const authored = workspace.fillPending ? authoredFamilies() : [];
+      void loadCodeFontToSkia([...shown, ...authored])
+        .then((loaded) => {
+          if (!cancelled && loaded) {
             workspace.refreshFonts();
             window.dispatchEvent(new CustomEvent("composition:fonts-ready"));
           }
         })
         .catch((error) =>
-          console.warn("[CatalogBuilder] S2 font sync failed:", error),
+          console.warn("[CatalogBuilder] code font load failed:", error),
         );
     };
     sync();
@@ -590,8 +571,7 @@ export function CatalogBuilderCore() {
           step.result.forward.some((op) => {
             if (op.kind === "patchNodeLayout" || op.kind === "patchNodeSizing")
               return false;
-            if (op.kind === "patchNodeVisual")
-              return ["fontFamily", "fontWeight", "fontStyle"].includes(op.key);
+            if (op.kind === "patchNodeVisual") return op.key === "fontFamily";
             return true;
           })
         )

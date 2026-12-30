@@ -11,7 +11,6 @@ import { useEffect, useState } from "react";
 import { resolveAssetUrl, subscribeAssetUrls } from "../../utils/assetRef";
 import type { EntryId, PageEntry } from "../document/types";
 import { siteHead, type CatalogPageHead } from "./siteMeta";
-import { observeSpectrumLocaleFonts } from "./spectrumLocaleFonts";
 
 /** One manifest icon (a PNG made from the site's app icon). */
 export interface CatalogManifestIcon {
@@ -309,15 +308,11 @@ export function useCatalogDocumentHead(
       manifest?.write(head, resolveAssetUrl);
     };
     apply();
-    const stopFonts = observeSpectrumLocaleFonts(document, (error) =>
-      console.warn("[Catalog] S2 locale font load failed:", error),
-    );
     const unsubscribeSession = session?.subscribe(apply);
     const unsubscribeAssets = subscribeAssetUrls(apply);
     return () => {
       unsubscribeSession?.();
       unsubscribeAssets();
-      stopFonts();
       manifest?.dispose();
     };
   }, [session, title, locale, direction, manifestStartUrl]);

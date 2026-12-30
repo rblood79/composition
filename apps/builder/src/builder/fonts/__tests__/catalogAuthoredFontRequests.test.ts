@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogAuthoredFontRequests } from "../catalogFontUse";
+import { catalogAuthoredFontFamilies } from "../catalogFontUse";
 
 /** ADR-307 — the fonts a document's page nodes write, read without the records. */
 const set = <T>(value: T) => ({ kind: "set" as const, value });
@@ -20,74 +20,42 @@ const graphOf = (entries: Record<string, unknown>) =>
   ({
     projectId: "project",
     getEntry: (id: string) => entries[id],
-  }) as unknown as Parameters<typeof catalogAuthoredFontRequests>[0];
-const key = (request: { family: string; weight: number; style: string }) =>
-  `${request.family}/${request.weight}/${request.style}`;
+  }) as unknown as Parameters<typeof catalogAuthoredFontFamilies>[0];
 
-describe("catalogAuthoredFontRequests", () => {
-  it("asks for nothing when no page node writes a family or a style", () => {
+describe("catalogAuthoredFontFamilies", () => {
+  it("is empty when no page node writes a family", () => {
     const graph = graphOf({
       project: { kind: "project", pageIds: ["page"] },
       page: { kind: "page", children: ["body"] },
       body: node("body", { visual: { fontWeight: set(700) } }, ["a"]),
-      a: node("a"),
+      a: node("a", { visual: { fontFamily: { kind: "remove" } } }),
     });
-    expect(catalogAuthoredFontRequests(graph, "Base")).toEqual([]);
+    expect([...catalogAuthoredFontFamilies(graph)]).toEqual([]);
   });
 
-  it("reads every page: base and breakpoint layers, text runs, slot contents, replacements", () => {
+  it("reads every page: base and breakpoint layers, slot contents, replacements", () => {
     const graph = graphOf({
       project: { kind: "project", pageIds: ["p1", "p2"] },
       p1: { kind: "page", children: ["b1"] },
       p2: { kind: "page", children: ["b2"] },
-      b1: node("b1", { visual: { fontFamily: set("Source Code Pro") } }, [
-        "run",
-      ]),
-      run: node("run", {
-        props: {
-          children: set({
-            kind: "text",
-            runs: [{ text: "a", marks: { fontStyle: "italic" } }],
-          }),
-        },
-      }),
+      b1: node("b1", { visual: { fontFamily: set("Base") } }),
       b2: node("b2", {
-        responsive: { mobile: { visual: { fontWeight: set(700) } } },
+        responsive: { mobile: { visual: { fontFamily: set("Mobile") } } },
         descendantOverrides: [
           { kind: "fillSlot", childIds: ["slotted"] },
           { kind: "replace", replacementId: "swapped" },
         ],
       }),
-      slotted: node("slotted", {
-        visual: { fontFamily: set("Adobe Clean Serif") },
-      }),
-      swapped: node("swapped", { visual: { fontStyle: { kind: "remove" } } }),
+      slotted: node("slotted", { visual: { fontFamily: set("Slotted") } }),
+      swapped: node("swapped", { visual: { fontFamily: set("Swapped") } }),
       // A node no page holds is not read.
       stray: node("stray", { visual: { fontFamily: set("Stray") } }),
     });
-    expect(catalogAuthoredFontRequests(graph, "Base").map(key).sort()).toEqual(
-      [
-        "Adobe Clean Serif/400/italic",
-        "Adobe Clean Serif/400/normal",
-        "Adobe Clean Serif/700/italic",
-        "Adobe Clean Serif/700/normal",
-        "Source Code Pro/400/italic",
-        "Source Code Pro/400/normal",
-        "Source Code Pro/700/italic",
-        "Source Code Pro/700/normal",
-      ].sort(),
-    );
-  });
-
-  it("a written style without a family asks for the base family's face", () => {
-    const graph = graphOf({
-      project: { kind: "project", pageIds: ["page"] },
-      page: { kind: "page", children: ["body"] },
-      body: node("body", { visual: { fontStyle: set("italic") } }),
-    });
-    expect(catalogAuthoredFontRequests(graph, "Base").map(key).sort()).toEqual([
-      "Base/400/italic",
-      "Base/400/normal",
+    expect([...catalogAuthoredFontFamilies(graph)].sort()).toEqual([
+      "Base",
+      "Mobile",
+      "Slotted",
+      "Swapped",
     ]);
   });
 });

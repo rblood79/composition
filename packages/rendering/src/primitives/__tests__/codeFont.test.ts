@@ -17,7 +17,6 @@ import {
   usesCodeFont,
   withCodeFontFamily,
 } from "../codeFont";
-import { SPECTRUM_FONT_FACES, SPECTRUM_SANS_FONT_CSS } from "../spectrumFonts";
 
 const publicFile = (path: string) =>
   fileURLToPath(
@@ -120,13 +119,5 @@ describe("code font", () => {
         draws: () => false,
       }),
     ).toBeUndefined();
-  });
-
-  it("is not among the faces of Adobe's server", () => {
-    expect(SPECTRUM_FONT_FACES.map((face) => face.family)).not.toContain(
-      "source-code-pro",
-    );
-    expect(SPECTRUM_SANS_FONT_CSS).not.toContain("source-code-pro");
-    expect(SPECTRUM_SANS_FONT_CSS).not.toContain(CODE_FONT_FAMILY);
   });
 });

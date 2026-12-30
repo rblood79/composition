@@ -1,17 +1,44 @@
 /**
- * The code font (Monoplex KR) is a file beside the app (`fonts/` under the base — the Builder's public
- * folder, the same `dist`). Publish declares its `@font-face` from that base: a published page asks no
- * other host for it (사용자 결정 2026-12-30 — 1차 고객 대부분이 폐쇄망이다).
+ * The product's fonts are files beside the app (`fonts/` under the base — the Builder's public folder, the
+ * same `dist`). The Builder · the Preview · Publish declare them with one sheet (`catalogFontCss`), so a family has one
+ * declaration and one file in each, and a published page asks no other host for a font (사용자 결정
+ * 2026-12-30 — 1차 고객 대부분이 폐쇄망이다 · ADR-356 결정 6).
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
-import { codeFontFaceCss } from "../../../../packages/shared/src/catalog/runtime/fontDefaults";
+import { catalogFontCss } from "../../../../packages/shared/src/catalog/runtime/fontDefaults";
 
-it("Publish declares the code font from its own base", () => {
-  const app = readFileSync(resolve(__dirname, "../App.tsx"), "utf8");
-  expect(app).toContain("codeFontFaceCss(import.meta.env.BASE_URL)");
-  const css = codeFontFaceCss("/composition/");
-  expect(css).toContain("/composition/fonts/MonoplexKR-Regular.woff2");
+const REPO = resolve(__dirname, "../../../..");
+const read = (path: string) => readFileSync(resolve(REPO, path), "utf8");
+
+it("the sheet declares each family once, from the app's own base", () => {
+  const css = catalogFontCss("/composition/");
+  const families = [...css.matchAll(/font-family: "([^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  expect(families).toEqual([
+    "Pretendard",
+    "Inter",
+    "Inter Variable",
+    "Monoplex KR",
+  ]);
+  expect(css).toContain("/composition/fonts/PretendardVariable.woff2");
   expect(css).not.toMatch(/https?:/);
+});
+
+it("Publish · Preview · Builder take that sheet and import no other declaration", () => {
+  expect(read("apps/publish/src/App.tsx")).toContain(
+    "catalogFontCss(import.meta.env.BASE_URL)",
+  );
+  expect(read("apps/builder/src/fonts/builtinFonts.ts")).toContain(
+    'catalogFontCss(resolveFontUrl(""))',
+  );
+  for (const entry of [
+    "apps/publish/src/App.tsx",
+    "apps/builder/src/main.tsx",
+    "apps/builder/src/preview/index.tsx",
+    "apps/builder/src/publish/main.tsx",
+  ])
+    expect(read(entry)).not.toMatch(/import "pretendard|https?:\/\/fonts\./);
 });

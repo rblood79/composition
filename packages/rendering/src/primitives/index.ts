@@ -60,16 +60,10 @@ export {
 export {
   DEFAULT_SANS_FAMILY,
   DEFAULT_SANS_STACK,
-  SPECTRUM_SANS_FAMILY,
-  SPECTRUM_SANS_STACK,
-  SPECTRUM_SANS_FONT,
-  SPECTRUM_SANS_FONT_CSS,
+  BUILTIN_FONT_FACES,
+  builtinFontFaceCss,
   cssFontVariations,
-  SPECTRUM_SERIF_FAMILY,
-  SPECTRUM_SERIF_STACK,
-  SPECTRUM_FONT_FACES,
-  spectrumFontFacesFor,
-} from "./spectrumFonts";
+} from "./builtinFonts";
 export {
   CODE_FONT_FACE,
   CODE_FONT_FAMILY,
@@ -80,8 +74,6 @@ export {
   usesCodeFont,
   withCodeFontFamily,
 } from "./codeFont";
-export type { SpectrumFontFace } from "./spectrumFonts";
-export { spectrumLocaleFont } from "./spectrumLocaleFonts";
 export {
   typography,
   fontFamily,

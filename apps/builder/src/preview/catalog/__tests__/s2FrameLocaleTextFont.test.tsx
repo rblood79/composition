@@ -10,13 +10,11 @@ import { catalogPaletteDefinitionId } from "../../../builder/catalogRuntime/pale
 import { openAdr280Preview } from "./support/adr280Harness";
 
 /**
- * S2 대조 (2026-11-25) — S2 `Provider` `locale` puts `lang` on its element and the text inside takes
- * that language's font by CSS inheritance (`.claude/rules/text-font.md` §1 3 — the font family is the
- * nearest ancestor's). A frame's `locale` is that Provider: the Text inside a `ja-JP` frame draws the
- * S2 Japanese font on the Canvas (its inherited family) and in the DOM (the record's value, inline) —
- * the Text wrote the document font inline before, over the frame's `:lang()` font.
+ * A frame's `locale` (S2 `Provider`) puts `lang` on its element. It changes no font (ADR-356 사용자 결정 3): the
+ * Text inside draws the document font in every language — the Canvas record carries the language to shape
+ * in (`fontLocale`), the DOM the `lang`, and neither names a face of another server.
  */
-it("a Text inside a ja-JP frame takes the Japanese font — Canvas record and DOM; the frame's change follows", async () => {
+it("a Text inside a ja-JP frame keeps the document font — its language follows the frame in the Canvas record and the DOM", async () => {
   const library = await buildCodeCatalogLibrary();
   const h = await openAdr280Preview(["frame"]);
   const [frame] = h.ids as [NodeId];
@@ -43,18 +41,19 @@ it("a Text inside a ja-JP frame takes the Japanese font — Canvas record and DO
     );
   });
   h.flush();
-  const family = () =>
-    String(
-      [...h.workspace.root.canvasInputs.values()].find(
-        (record) => record.sourceId === text,
-      )!.inheritedText?.fontFamily ?? "",
-    );
-  const domFamily = () => h.element(text)?.style.fontFamily ?? "";
-  expect(family()).not.toMatch(/^adobe-clean-han-japanese/);
-  h.declare(frame, { locale: "ja-JP" });
-  expect(family()).toMatch(/^adobe-clean-han-japanese/);
-  expect(domFamily()).toMatch(/^"?adobe-clean-han-japanese/);
-  h.declare(frame, { locale: "zh-TW" });
-  expect(family()).toMatch(/^adobe-clean-han-traditional/);
+  const inherited = () =>
+    [...h.workspace.root.canvasInputs.values()].find(
+      (record) => record.sourceId === text,
+    )!.inheritedText;
+  const dom = () => h.element(text)!;
+  const font = () => [inherited()?.fontFamily, dom().style.fontFamily];
+  const before = font();
+  expect(before.join()).not.toMatch(/adobe-clean/);
+  for (const locale of ["ja-JP", "zh-TW"]) {
+    h.declare(frame, { locale });
+    expect(font()).toEqual(before);
+    expect(inherited()?.fontLocale).toBe(locale);
+    expect(dom().closest("[lang]")!.getAttribute("lang")).toBe(locale);
+  }
   h.view.unmount();
 });

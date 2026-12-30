@@ -1,8 +1,9 @@
 /** 기본 폰트 패밀리 — body 상속, 스타일 패널 폴백 등에서 참조 */
 import {
+  builtinFontFaceCss,
+  codeFontFaceCss,
   DEFAULT_SANS_FAMILY,
   DEFAULT_SANS_STACK,
-  spectrumLocaleFont,
   withCodeFontFamily,
 } from "@composition/rendering";
 
@@ -41,19 +42,16 @@ export function catalogCssFontFamily(written: string): string {
   return parts.join(", ");
 }
 
-/** 명시한 사용자 서체는 유지하고 기본 sans만 locale별 기본값으로 바꾼다. */
-export function catalogLocaleFontFamily(
-  family: string,
-  locale: string | undefined,
-): string {
-  return family === DEFAULT_SANS_STACK
-    ? (spectrumLocaleFont(locale)?.stack ?? family)
-    : family;
+/**
+ * Every font a document of the DOM can draw without an uploaded one: the default family's variable and
+ * the `@font-face` of the files beside the app. The Builder · the Preview · Publish inject this one sheet, so a
+ * family has one declaration and one file in each (ADR-356 결정 6). `baseUrl` is the app's base (it ends in `/`).
+ */
+export function catalogFontCss(baseUrl: string): string {
+  return `:root { --catalog-default-font-family: ${DEFAULT_SANS_STACK}; }
+${builtinFontFaceCss(baseUrl)}
+${codeFontFaceCss(baseUrl)}`;
 }
-export {
-  codeFontFaceCss,
-  SPECTRUM_SANS_FONT_CSS,
-} from "@composition/rendering";
 
 /**
  * CanvasKit fontFamilies 말미 공통 fallback 체인.

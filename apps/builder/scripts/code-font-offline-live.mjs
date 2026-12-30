@@ -361,8 +361,8 @@ const checks = {
     publish.OtpInput.text === "4" &&
     publish.OtpInput.fontFamily.startsWith(`"${FAMILY}"`) &&
     near(publish.OtpInput.textWidth, publish.OtpInput.monoWidth, 0.1),
-  "서체를 받으러 나간 외부 요청 0 (typekit)": ![...blocked.keys()].some(
-    (host) => /typekit/.test(host),
+  "서체를 받으러 나간 외부 요청 0 (Google · Adobe)": ![...blocked.keys()].some(
+    (host) => /typekit|googleapis|gstatic/.test(host),
   ),
   "페이지 오류 0": errors.length === 0,
 };

@@ -83,7 +83,7 @@ import {
   catalogInheritedReceivers,
 } from "./inheritedProps";
 import { catalogWaterfallLayout } from "./waterfall";
-import { installedBaseText, installedBaseFontFamily } from "./themeMaps";
+import { installedBaseText } from "./themeMaps";
 import {
   catalogResolveFontRelative,
   catalogStyleHasFontRelative,
@@ -95,10 +95,6 @@ import {
   INHERITED_SIZE,
 } from "./headingFont";
 import { catalogTextHeadingLevel } from "../document/textElementType";
-import {
-  DEFAULT_BASE_TYPOGRAPHY,
-  catalogLocaleFontFamily,
-} from "./fontDefaults";
 import {
   catalogIsAuthoredAbsolute,
   catalogIsAuthoredPlaced,
@@ -696,12 +692,6 @@ function inheritedTextOf(
       out[key] = value;
       return false;
     });
-  if (out.fontFamily === undefined && node.visual.fontFamily === undefined) {
-    const family =
-      installedBaseFontFamily() ?? DEFAULT_BASE_TYPOGRAPHY.fontFamily;
-    const localized = catalogLocaleFontFamily(family, locale);
-    if (localized !== family) out.fontFamily = localized;
-  }
   return Object.keys(out).length ? out : undefined;
 }
 /** Descendants whose inherited text reads `node` (re-planned when its text keys change). */
@@ -6092,8 +6082,8 @@ export class CatalogCompositionRoot {
   }
   /**
    * The language a record's text is in: the nearest locale host's (a frame's `locale` — S2 `Provider`
-   * — or the page root's, the site's), else the root's (2026-11-25 — the inherited font family is that
-   * language's, `catalogLocaleFontFamily`, as the DOM's `:lang()` font).
+   * — or the page root's, the site's), else the root's. The Canvas shapes its text in it, as the DOM's
+   * `lang` does (`fontLocale`); the font is the same in every language.
    */
   private textLocaleOf(
     record: CatalogConsumerNode,

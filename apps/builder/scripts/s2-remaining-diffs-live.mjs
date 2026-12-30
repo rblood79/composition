@@ -320,9 +320,9 @@ try {
   );
 
   record(
-    "4. ja frame 안 Text = S2 일본어 서체 (Canvas record · Preview computed)",
-    canvas.textFamily.startsWith("adobe-clean-han-japanese") &&
-      /^"?adobe-clean-han-japanese/.test(dom.textFamily),
+    "4. ja frame 안 Text = 문서 기본 서체 (Canvas record · Preview computed — ADR-356)",
+    /^(Pretendard|$)/.test(canvas.textFamily) &&
+      /^"?Pretendard/.test(dom.textFamily),
     {
       canvas: canvas.textFamily.slice(0, 60),
       dom: dom.textFamily.slice(0, 60),

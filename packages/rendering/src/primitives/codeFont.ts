@@ -1,4 +1,4 @@
-import { DEFAULT_SANS_FAMILY } from "./spectrumFonts";
+import { DEFAULT_SANS_FAMILY } from "./builtinFonts";
 
 /**
  * The monospace font the product ships — Monoplex KR (OFL 1.1), one Regular file in the repository

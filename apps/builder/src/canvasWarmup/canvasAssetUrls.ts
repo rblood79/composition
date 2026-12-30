@@ -22,7 +22,7 @@ export const ENGINE_WASM_URL: string | undefined = Object.values(
 
 /**
  * builder 부팅이 CanvasKit 에 싣는 내장 폰트 (압축 해제 TTF — `loadBuiltinFontsToSkia`). 브라우저
- * (document.fonts · Preview) 는 WOFF2 를 쓴다 (`browserUrl`, `fonts/builtinFonts.ts`). URL 은
+ * (document.fonts · Preview) 는 WOFF2 를 쓴다 (`catalogFontCss`, `fonts/builtinFonts.ts`). URL 은
  * `resolveFontUrl` 과 같은 값 (Vite 의 `BASE_URL` 은 `/` 로 끝난다) — 그 모듈을 import 하면 Preview 와
  * 공유하는 chunk 가 쪼개져 두 initial 이 늘어난다.
  */
@@ -31,7 +31,6 @@ const fontUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 export function builtinSkiaFonts(): ReadonlyArray<{
   family: string;
   url: string;
-  browserUrl?: string;
 }> {
   return [
     {
@@ -41,7 +40,6 @@ export function builtinSkiaFonts(): ReadonlyArray<{
     {
       family: "Inter",
       url: fontUrl("fonts/InterVariable.ttf"),
-      browserUrl: fontUrl("fonts/InterVariable.woff2"),
     },
   ];
 }

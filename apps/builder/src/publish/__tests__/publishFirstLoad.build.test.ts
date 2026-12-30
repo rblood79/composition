@@ -52,6 +52,8 @@ let artifact: {
   worker: number;
   variableImport: number;
   hosts: string[];
+  /** 진입 HTML 과 CSS 파일이 가리키는 산출물 밖의 자원 (ADR-356 G1). */
+  outsideResources: string[];
   cssFiles: string[];
   cssPreloadChunks: string[];
   /** preload 목록 (`__vite__mapDeps`) 에 든 CSS 파일. */
@@ -181,7 +183,7 @@ describe("Publish 첫 로드 — 빌드 결과물", () => {
 /**
  * ADR-353 G6 — 범위 설치가 들어와도 산출물의 실행 코드는 산출물 안의 파일에서만 온다. 묶음 주소는 빌드가 낸
  * 글자 그대로의 동적 import 이고 (파일의 type 이름이 주소로 흘러 들어가지 않는다 — R10), 원격 host 는 2026-12-25
- * 기준선 목록에서 늘지 않는다 (폰트 스타일 · 표본 endpoint 기본값 · 오류 문구 링크 · namespace — 실행 코드가 아니다).
+ * 기준선 목록에서 늘지 않는다 (오류 문구 링크 · namespace — 실행 코드가 아니다).
  */
 describe("Publish 산출물 — ADR-353 G6", () => {
   it("eval · Function 생성자 · Worker 가 없고, 동적 import 의 인자는 모두 글자다", () => {
@@ -193,19 +195,20 @@ describe("Publish 산출물 — ADR-353 G6", () => {
     }).toEqual({ eval: 0, newFunction: 0, worker: 0, variableImport: 0 });
   });
 
-  it("코드에 글자로 든 원격 host 가 기준선에서 늘지 않는다", () => {
+  it("HTML · CSS 가 가리키는 외부 자원이 없다 (ADR-356 G1)", () => {
+    expect(artifact.outsideResources).toEqual([]);
+  });
+
+  it("코드에 글자로 든 원격 host 가 기준선에서 늘지 않는다 — 요청을 내는 host 는 없다", () => {
+    // (오류 문구의 링크 · namespace · 주소를 풀 때의 기준 글자다. 서체 · 표본 API 의 host 는 ADR-356 이 없앴다.)
     const BASELINE = [
       "bit.ly",
-      "dummyjson.com",
-      "fonts.googleapis.com",
-      "jsonplaceholder.typicode.com",
       "localhost",
       "react.dev",
       "redux-toolkit.js.org",
       "redux.js.org",
       "rolldown.rs",
       "stuk.github.io",
-      "use.typekit.net",
       "www.w3.org",
     ];
     expect(artifact.hosts.filter((host) => !BASELINE.includes(host))).toEqual(

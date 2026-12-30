@@ -43,8 +43,6 @@ export function applyCatalogPreviewTheme(state: CatalogThemeState): void {
   root.style.colorScheme = state.colorMode;
   const defaultFont =
     snapshot.base.fontFamily === DEFAULT_BASE_TYPOGRAPHY.fontFamily;
-  // (A frame of another language takes that language's default face — `SPECTRUM_LOCALE_FONT_CSS`.)
-  root.toggleAttribute("data-catalog-default-font", defaultFont);
   for (const element of [root, document.body]) {
     element.style.fontFamily = defaultFont
       ? "var(--catalog-default-font-family)"

@@ -133,7 +133,11 @@ describe("공용 폰트 선택창의 Theme·Design 경계", () => {
     });
     saveRegistryAndNotify({
       version: 2,
-      faces: [face("a", "Alpha Sans"), face("b", "Beta Serif")],
+      faces: [
+        face("a", "Alpha Sans"),
+        face("b", "Beta Serif"),
+        face("c", "Gamma Mono"),
+      ],
     } as Parameters<typeof saveRegistryAndNotify>[0]);
     const { user, onChange } = renderPicker("element");
     await user.click(screen.getByRole("button", { name: "Font family" }));

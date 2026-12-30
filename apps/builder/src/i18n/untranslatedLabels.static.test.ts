@@ -18,7 +18,6 @@ const BUILDER = join(__dirname, "../builder");
 /** 번역하지 않는 말 — 고유명사 · 형식 이름 · 코드로 적는 값. */
 const AS_WRITTEN = new Set([
   // 서체 · 제품 · 표준
-  "Adobe Clean Spectrum",
   "Inter",
   "System Sans",
   "Monospace",

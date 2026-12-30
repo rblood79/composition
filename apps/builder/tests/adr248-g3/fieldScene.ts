@@ -43,7 +43,7 @@ export let library: CatalogLibrary;
 
 /**
  * The code font (`monospace` · Code · Kbd · OTP cells) on both surfaces, as the product loads it
- * (`injectBuiltinFontStyle` · `loadSpectrumFontsToSkia`) — a file of this repository: the DOM takes the
+ * (`injectBuiltinFontStyle` · `loadCodeFontToSkia`) — a file of this repository: the DOM takes the
  * woff2, the Canvas the same font uncompressed.
  */
 async function loadCodeFont(): Promise<void> {

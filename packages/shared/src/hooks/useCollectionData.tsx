@@ -113,20 +113,9 @@ async function loadApiData(
     }
   }
 
-  // Base URL 매핑 (APICollectionEditor와 동일한 매핑)
-  let resolvedBaseUrl = config.baseUrl || "";
-  switch (config.baseUrl) {
-    case "JSONPLACEHOLDER":
-      resolvedBaseUrl = "https://jsonplaceholder.typicode.com";
-      break;
-    case "DUMMYJSON":
-      resolvedBaseUrl = "https://dummyjson.com";
-      break;
-    case "CUSTOM":
-      resolvedBaseUrl = config.customUrl || "";
-      break;
-    // MOCK_DATA는 위에서 이미 처리됨
-  }
+  // (A preset name of a public sample API is no address — ADR-356: the product asks no outside host.)
+  const resolvedBaseUrl =
+    config.baseUrl === "CUSTOM" ? config.customUrl || "" : config.baseUrl;
 
   const fullUrl = `${resolvedBaseUrl}${config.endpoint}`;
 

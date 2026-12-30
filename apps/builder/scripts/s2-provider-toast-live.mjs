@@ -43,14 +43,21 @@ page.on("pageerror", (e) => errors.push(`builder: ${e.message}`));
 
 try {
   await page.goto(`${BASE}/dashboard`);
-  await page.getByRole("button", { name: /new project/i }).first().click();
+  await page
+    .getByRole("button", { name: /new project/i })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   await page.keyboard.type("provider toast live");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//, { timeout: 30000 });
-  await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace, null, {
-    timeout: 30000,
-  });
+  await page.waitForFunction(
+    () => window.__COMPOSITION_CATALOG__?.workspace,
+    null,
+    {
+      timeout: 30000,
+    },
+  );
   await page.waitForTimeout(1500);
 
   const built = await page.evaluate(() => {
@@ -59,7 +66,8 @@ try {
     const graph = ws.runtime.graph;
     const c = h.commands;
     const BODY = "project:node:home-body";
-    const def = (type) => h.palette.catalogPaletteDefinitionId(graph.library, type);
+    const def = (type) =>
+      h.palette.catalogPaletteDefinitionId(graph.library, type);
     const node = (id, type, props = {}, children = []) => ({
       kind: "node",
       id,
@@ -108,7 +116,9 @@ try {
         newId: ws.newId,
       }),
     );
-    ws.execute(c.createComponent({ id: ids.toast, name: "AppToast", newId: ws.newId }));
+    ws.execute(
+      c.createComponent({ id: ids.toast, name: "AppToast", newId: ws.newId }),
+    );
     const project = () => graph.getEntry(graph.projectId);
     const shapeId = project().definitionIds.find(
       (id) => graph.getEntry(id)?.name === "AppToast",
@@ -141,7 +151,12 @@ try {
           id: "project:theme:live",
           name: "System",
           tokenIds: [],
-          preset: { tint: "blue", neutral: "neutral", radius: "md", darkMode: "system" },
+          preset: {
+            tint: "blue",
+            neutral: "neutral",
+            radius: "md",
+            darkMode: "system",
+          },
         },
         activate: true,
       }),
@@ -154,7 +169,9 @@ try {
   const popup = context.waitForEvent("page", { timeout: 30000 });
   await page.evaluate(() =>
     [...document.querySelectorAll("button")]
-      .find((b) => ["Preview", "미리보기"].includes(b.getAttribute("aria-label")))
+      .find((b) =>
+        ["Preview", "미리보기"].includes(b.getAttribute("aria-label")),
+      )
       ?.click(),
   );
   const pub = await popup;
@@ -165,14 +182,21 @@ try {
   const url = pub.url();
 
   // 1. href
-  const href = await pub.evaluate(
-    () => [...document.querySelectorAll("a")].find((a) => a.textContent === "About")?.getAttribute("href"),
+  const href = await pub.evaluate(() =>
+    [...document.querySelectorAll("a")]
+      .find((a) => a.textContent === "About")
+      ?.getAttribute("href"),
   );
-  record("1. Link href = #/about (hash route)", href === "#/about", { href, url });
+  record("1. Link href = #/about (hash route)", href === "#/about", {
+    href,
+    url,
+  });
 
   // 2. Ctrl click → new tab
   const before = pub.url();
-  const tab = context.waitForEvent("page", { timeout: 10000 }).catch(() => null);
+  const tab = context
+    .waitForEvent("page", { timeout: 10000 })
+    .catch(() => null);
   await pub
     .locator("a", { hasText: "About" })
     .click({ modifiers: [process.platform === "darwin" ? "Meta" : "Control"] });
@@ -220,18 +244,20 @@ try {
       isRoot: text?.closest("[lang]") === document.documentElement,
       font: text && getComputedStyle(text).fontFamily.slice(0, 60),
       frameFont:
-        text && getComputedStyle(text.closest("[lang]")).fontFamily.slice(0, 60),
-      textFontRule: text && getComputedStyle(text).getPropertyValue("--font-sans").slice(0, 40),
-      rootDefault: document.documentElement.hasAttribute("data-catalog-default-font"),
+        text &&
+        getComputedStyle(text.closest("[lang]")).fontFamily.slice(0, 60),
+      textFontRule:
+        text &&
+        getComputedStyle(text).getPropertyValue("--font-sans").slice(0, 40),
       rootLang: document.documentElement.lang,
       inlineFont: text?.style.fontFamily,
     };
   });
   record(
-    "4. frame 요소 lang=ja-JP · frame 서체 = 일본어 서체",
+    "4. frame 요소 lang=ja-JP · 서체는 문서 기본 그대로 (ADR-356)",
     lang.lang === "ja-JP" &&
       !lang.isRoot &&
-      lang.frameFont?.startsWith("adobe-clean-han-japanese"),
+      lang.font?.startsWith("Pretendard"),
     lang,
   );
 
@@ -241,7 +267,9 @@ try {
   await press();
   await pub.waitForTimeout(600);
   const shown = await pub.evaluate(() => {
-    const box = document.querySelector(".catalog-toast-shaped > .react-aria-Toast");
+    const box = document.querySelector(
+      ".catalog-toast-shaped > .react-aria-Toast",
+    );
     return {
       box: !!box,
       text: box?.textContent ?? "",
@@ -274,9 +302,13 @@ try {
       sliver.shapeBox,
     { shown, sliver },
   );
-  record("6. 닫기 버튼 이름 = S2 dialog.dismiss", ["Dismiss", "무시"].includes(shown.close), {
-    close: shown.close,
-  });
+  record(
+    "6. 닫기 버튼 이름 = S2 dialog.dismiss",
+    ["Dismiss", "무시"].includes(shown.close),
+    {
+      close: shown.close,
+    },
+  );
 } catch (e) {
   record("run", false, { error: String(e?.stack ?? e) });
 } finally {

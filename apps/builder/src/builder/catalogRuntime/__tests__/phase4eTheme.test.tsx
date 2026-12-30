@@ -61,7 +61,7 @@ const read = (ref: string, mode: "light" | "dark") =>
 
 afterEach(() => installThemeMaps(null));
 
-it("사이트 locale의 CJK 기본 서체·조판 언어와 명시 서체·Undo를 측정에 전달한다", async () => {
+it("사이트 locale의 조판 언어와 기본 서체 (언어가 달라도 하나)· 명시 서체·Undo를 측정에 전달한다", async () => {
   const measure = vi.fn<CatalogTextMeasure>((_text, font) => ({
     width: 80,
     height: font.fontSize * 1.5,
@@ -79,7 +79,7 @@ it("사이트 locale의 CJK 기본 서체·조판 언어와 명시 서체·Undo�
     measure.mock.calls.some(
       ([, font]) =>
         font.locale === "ja-JP" &&
-        font.fontFamily?.startsWith("adobe-clean-han-japanese"),
+        (font.fontFamily ?? "Pretendard").startsWith("Pretendard"),
     ),
   ).toBe(true);
   workspace.execute(
@@ -98,7 +98,7 @@ it("사이트 locale의 CJK 기본 서체·조판 언어와 명시 서체·Undo�
       ([text, font]) =>
         text === "한글 글꼴" &&
         font.locale === "ja-JP" &&
-        font.fontFamily?.startsWith("adobe-clean-han-japanese"),
+        (font.fontFamily ?? "Pretendard").startsWith("Pretendard"),
     ),
   ).toBe(true);
   workspace.undo();

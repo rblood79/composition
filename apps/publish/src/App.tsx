@@ -1,8 +1,5 @@
 import type { AssetRef, FontRegistryV2 } from "@composition/shared";
-import {
-  codeFontFaceCss,
-  SPECTRUM_SANS_FONT_CSS,
-} from "../../../packages/shared/src/catalog/runtime/fontDefaults";
+import { catalogFontCss } from "../../../packages/shared/src/catalog/runtime/fontDefaults";
 // (값은 모듈 경로로 import 한다 — `@composition/shared` barrel 은 재수출하는 모든 모듈을 실행 대상으로 만들어,
 //   모듈 로드 때 실행되는 코드가 있는 것 (데이터 편집 schema 와 zod …) 을 방문자 첫 로드에 붙든다.)
 import { setAssetUrlResolver } from "../../../packages/shared/src/utils/assetRef";
@@ -58,7 +55,6 @@ import { installEveryFeatureUnit } from "./featureInstall";
 import { catalogScopeRecovery, openCatalogProject } from "./openProject";
 import { usePublishStrings } from "./i18n";
 import { PublishErrorBoundary } from "./PublishErrorBoundary";
-import "pretendard/dist/web/static/pretendard.css";
 import "./styles/index.css";
 import { injectPublishBaseStyles } from "./publishBaseStyles";
 
@@ -66,33 +62,15 @@ import { injectPublishBaseStyles } from "./publishBaseStyles";
 //  app adds — the order the reset had inside one sheet.)
 injectPublishBaseStyles();
 
-const GOOGLE_FONTS_CSS_ID = "composition-publish-google-fonts";
+const FONT_CSS_ID = "composition-publish-fonts";
 
-function injectGoogleFontsCss() {
-  if (!document.getElementById("composition-spectrum-fonts")) {
-    const style = document.createElement("style");
-    style.id = "composition-spectrum-fonts";
-    // (The code font is a file beside the app — `fonts/` under the base, the Builder's public folder.)
-    style.textContent = `${SPECTRUM_SANS_FONT_CSS}\n${codeFontFaceCss(import.meta.env.BASE_URL)}`;
-    document.head.appendChild(style);
-  }
-  if (document.getElementById(GOOGLE_FONTS_CSS_ID)) return;
-
-  const families = [
-    "Inter:wght@100;200;300;400;500;600;700;800;900",
-    "Roboto:wght@100;300;400;500;700;900",
-    "Open+Sans:wght@300;400;500;600;700;800",
-    "Lora:wght@400;500;600;700",
-    "Roboto+Mono:wght@100;200;300;400;500;600;700",
-  ];
-
-  const url = `https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join("&")}&display=swap`;
-
-  const link = document.createElement("link");
-  link.id = GOOGLE_FONTS_CSS_ID;
-  link.rel = "stylesheet";
-  link.href = url;
-  document.head.appendChild(link);
+/** The product's fonts are files beside the app — `fonts/` under the base, the Builder's public folder. */
+function injectFontCss() {
+  if (document.getElementById(FONT_CSS_ID)) return;
+  const style = document.createElement("style");
+  style.id = FONT_CSS_ID;
+  style.textContent = catalogFontCss(import.meta.env.BASE_URL);
+  document.head.appendChild(style);
 }
 
 interface PublishedProject {
@@ -413,7 +391,7 @@ export function App() {
     };
   }, [load, lifecycle]);
   useEffect(() => {
-    injectGoogleFontsCss();
+    injectFontCss();
     const source = new URLSearchParams(location.search).get("project");
     const resources = lifecycle.current;
     let active = true;

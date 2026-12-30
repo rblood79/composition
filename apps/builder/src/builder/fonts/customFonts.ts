@@ -295,11 +295,7 @@ export {
 };
 export type { FontFaceAsset, FontRegistryV2 };
 
-import {
-  CODE_FONT_FACE,
-  SPECTRUM_FONT_FACES,
-  SPECTRUM_SANS_FAMILY,
-} from "@composition/rendering";
+import { BUILTIN_FONT_FACES, CODE_FONT_FACE } from "@composition/rendering";
 import { DEFAULT_FONT_FAMILY } from "../../../../../packages/shared/src/catalog/runtime/fontDefaults";
 import { CUSTOM_FONTS_UPDATED_EVENT } from "../../lib/fontRegistryKeys";
 export {
@@ -329,7 +325,6 @@ export function normalizeFontWeight(raw: string): string {
 export const DEFAULT_FONT_OPTIONS = [
   { value: "reset", label: "Reset" },
   { value: DEFAULT_FONT_FAMILY, label: DEFAULT_FONT_FAMILY },
-  { value: SPECTRUM_SANS_FAMILY, label: "Adobe Clean Spectrum" },
   { value: "Inter", label: "Inter" },
   {
     value:
@@ -374,10 +369,8 @@ export function fontWeightLabel(
 }
 
 /** 기본 제공 서체의 face 굵기 (`@font-face` 의 `font-weight` — 범위면 가변 서체). */
-const BUILTIN_FONT_FACES: readonly { family: string; weight: string }[] = [
-  { family: "Pretendard", weight: "100 900" },
-  { family: "Inter", weight: "100 900" },
-  ...SPECTRUM_FONT_FACES,
+const BUILTIN_WEIGHTS: readonly { family: string; weight: string }[] = [
+  ...BUILTIN_FONT_FACES,
   // (The code font's one Regular face — its `@font-face` answers every weight so neither consumer
   //  synthesizes a bold; the weight it has is this one.)
   { family: CODE_FONT_FACE.family, weight: CODE_FONT_FACE.keyWeight },
@@ -395,7 +388,7 @@ function faceWeights(weight = "400"): string[] {
 /**
  * 특정 폰트 패밀리의 가용 weight 옵션을 반환한다.
  *
- * 그 서체의 face (기본 제공 `BUILTIN_FONT_FACES` · 올린 서체 registry) 가 가진 굵기를 모은다. `family` 는
+ * 그 서체의 face (기본 제공 `BUILTIN_WEIGHTS` · 올린 서체 registry) 가 가진 굵기를 모은다. `family` 는
  * font-family 값 그대로다 — 목록이면 첫 서체를 본다. face 를 모르는 서체는 400 하나.
  */
 export function getFontWeightOptions(
@@ -405,7 +398,7 @@ export function getFontWeightOptions(
 ): Array<{ value: string; label: string }> {
   const name = extractFirstFontFamily(family);
   const found = new Set(
-    [...BUILTIN_FONT_FACES, ...registryFaces]
+    [...BUILTIN_WEIGHTS, ...registryFaces]
       .filter((face) => face.family === name)
       .flatMap((face) => faceWeights(face.weight)),
   );

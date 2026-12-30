@@ -24,7 +24,8 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  */
 const BODY = "project:node:home-body" as NodeId;
 const NODE = "project:node:subject" as NodeId;
-const LOCALE_FONT = "adobe-clean-han-japanese";
+/** The document's font — the same in every language (ADR-356 사용자 결정 3; the site here is `ja-JP`). */
+const DOCUMENT_FONT = "Pretendard";
 
 async function place(type: string) {
   const fonts: { text: string; font: CatalogTextFont }[] = [];
@@ -98,10 +99,10 @@ async function place(type: string) {
 }
 
 describe("rule text follows the document font", () => {
-  it("an Input draws its placeholder in the locale font at the DOM's weight", async () => {
+  it("an Input draws its placeholder in the document font at the DOM's weight", async () => {
     const { textOf } = await place("TextField");
     const text = textOf("Input")!;
-    expect(text.fontFamily).toContain(LOCALE_FONT);
+    expect(text.fontFamily).toContain(DOCUMENT_FONT);
     expect(text.fontWeight).toBe(400);
   });
 
@@ -137,7 +138,8 @@ describe("rule text follows the document font", () => {
     const measured = fonts.filter(({ text }) => texts.has(text));
     expect(measured.length).toBeGreaterThan(0);
     for (const { font } of measured) {
-      expect(font.fontFamily).toContain(LOCALE_FONT);
+      // (no family = the document's: nobody above the segment names one)
+      expect(font.fontFamily ?? DOCUMENT_FONT).toContain(DOCUMENT_FONT);
       expect(font.locale).toBe("ja-JP");
     }
   });

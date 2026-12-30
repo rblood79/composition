@@ -204,7 +204,11 @@ export const FontFamilyPicker = memo(function FontFamilyPicker({
                 title={isDefault ? defaultFamily : value}
                 style={
                   displayFamily
-                    ? { fontFamily: isDefault ? defaultFamily : value }
+                    ? {
+                        fontFamily: catalogCssFontFamily(
+                          (isDefault && defaultFamily) || value,
+                        ),
+                      }
                     : undefined
                 }
               >

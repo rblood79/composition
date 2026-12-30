@@ -122,6 +122,37 @@ export function sanitizeFontRegistry(value: unknown): FontRegistryV2 {
     : createEmptyRegistry();
 }
 
+/**
+ * The registry's faces by whether a delivered bundle can carry them (ADR-356 결정 4 · R20). The address
+ * decides, not `source.type`: a face typed as an asset can name an outside address, and that one would
+ * be asked for when the page opens.
+ *
+ * - `bundled` — an `asset:` reference whose bytes the bundle has (`hasAsset`)
+ * - `missing` — an `asset:` reference without bytes
+ * - `outside` — any other address (`http(s):` · `//` · `data:` · `blob:` · a path)
+ */
+export function sortFontFacesForBundle(
+  registry: FontRegistryV2,
+  hasAsset: (ref: string) => boolean,
+): {
+  bundled: FontFaceAsset[];
+  missing: FontFaceAsset[];
+  outside: FontFaceAsset[];
+} {
+  const sorted = {
+    bundled: [] as FontFaceAsset[],
+    missing: [] as FontFaceAsset[],
+    outside: [] as FontFaceAsset[],
+  };
+  for (const face of sanitizeFontRegistry(registry).faces) {
+    const url = face.source.url.trim();
+    if (!url.startsWith("asset:")) sorted.outside.push(face);
+    else if (hasAsset(url)) sorted.bundled.push(face);
+    else sorted.missing.push(face);
+  }
+  return sorted;
+}
+
 /** What a face covers in CSS matching: its family, style and weight range (an omitted one is 400). */
 function cssSlot(face: FontFaceAsset) {
   const weight = FONT_WEIGHT.test(face.weight ?? "") ? face.weight! : "400";

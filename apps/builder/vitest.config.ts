@@ -92,7 +92,7 @@ export const UNIT_FORKS_ONLY = [
   "src/builder/catalogRuntime/__tests__/adr256SlotInsertOptions.test.ts",
   "src/builder/catalogRuntime/__tests__/libraryCanvasBinding.test.tsx",
   "src/builder/catalogRuntime/__tests__/stagedLoadWorkspace.test.ts",
-  "src/builder/fonts/__tests__/spectrumFontLoading.test.ts",
+  "src/builder/fonts/__tests__/codeFontLoading.test.ts",
   "src/builder/panels/core/lazyPanel.test.tsx",
   "src/builder/utils/perfMarks.userTiming.test.ts",
   "src/builder/workspace/canvas/utils/canvas2dSegmentCache.test.ts",
