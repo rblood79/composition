@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./tabs-DSMt4u4t.js";
