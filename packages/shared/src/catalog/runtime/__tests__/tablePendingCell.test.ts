@@ -29,11 +29,16 @@ const mount = () => {
     release,
     // (RAC's part: the key moves the focus. An arrow on a cell comes from the cell's parent — RAC
     //  stops it above the Table and sends it again from there, `useGridCell`.)
-    press: (key: string, to?: HTMLElement) => {
+    press: (key: string, to?: HTMLElement, init?: KeyboardEventInit) => {
       const at = document.activeElement!;
       const again = key.startsWith("Arrow") && at.matches("[role=gridcell]");
       (again ? at.parentElement! : at).dispatchEvent(
-        new KeyboardEvent("keydown", { key, bubbles: true }),
+        new KeyboardEvent("keydown", {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        }),
       );
       // (`tabindex` 0: the one RAC's state has the focus on.)
       if (to) go(to);
@@ -204,5 +209,123 @@ describe("a key to a row that has no cells yet", () => {
     await h.fill("c");
     expect(h.at()).toBe("c");
     h.release();
+  });
+
+  describe("a key along the row while the row stands for its cell", () => {
+    /** The keys RAC gets, and from where. */
+    const heard = () => {
+      const keys: string[] = [];
+      const table = document.querySelector("[role=grid]")!;
+      table.addEventListener("keydown", (event) => {
+        const { key, ctrlKey } = event as KeyboardEvent;
+        const at = event.target as HTMLElement;
+        keys.push(`${ctrlKey ? "Ctrl+" : ""}${key}@${at.id || at.textContent}`);
+      });
+      return keys;
+    };
+    const leave = (h: ReturnType<typeof mount>) => {
+      from("a", 1);
+      h.row("a").innerHTML = "";
+      h.go(h.row("a"));
+    };
+
+    it.each(["Home", "End", "ArrowLeft", "ArrowRight"])(
+      "gives RAC %s from the cell the window left, once it is back",
+      async (key) => {
+        const h = mount();
+        const keys = heard();
+        leave(h);
+        const scrolled: unknown[] = [];
+        h.row("a").scrollIntoView = (options) => scrolled.push(options);
+        h.press(key);
+        expect(keys).toEqual([]);
+        expect(scrolled).toEqual([{ block: "nearest", inline: "nearest" }]);
+        await h.fill("a");
+        expect(keys).toEqual([`${key}@a2`]);
+        h.release();
+      },
+    );
+
+    it("keeps the keys' order, and waits on in a row drawn anew", async () => {
+      const h = mount();
+      const keys = heard();
+      leave(h);
+      h.press("End");
+      h.press("ArrowDown");
+      h.row("a").blur();
+      h.go(h.row("a"));
+      await h.fill("a");
+      expect(keys).toEqual(["End@a2", "ArrowDown@a2"]);
+      h.release();
+    });
+
+    it("goes from the nearest cell when the column is not drawn", async () => {
+      const h = mount();
+      const keys = heard();
+      leave(h);
+      h.press("Home");
+      h.row("a").innerHTML =
+        '<div role="gridcell" tabindex="-1" aria-colindex="7">a7</div>' +
+        '<div role="gridcell" tabindex="-1" aria-colindex="6">a6</div>';
+      await Promise.resolve();
+      expect(keys).toEqual(["Home@a6"]);
+      h.release();
+    });
+
+    it("goes from the cell's own control, where RAC puts the cell's focus", async () => {
+      // (From the cell itself ArrowRight went to its edit button, not to the next cell.)
+      const h = mount();
+      const keys = heard();
+      leave(h);
+      const focused: string[] = [];
+      h.row("a").addEventListener("focusin", (event) =>
+        focused.push((event.target as HTMLElement).tagName),
+      );
+      h.press("ArrowRight");
+      h.row("a").innerHTML =
+        '<div role="gridcell" tabindex="-1" aria-colindex="2"><button>edit</button></div>';
+      await Promise.resolve();
+      // (The cell first: RAC takes the focused key from it, not from what is in it.)
+      expect(focused).toEqual(["DIV", "BUTTON"]);
+      expect(keys).toEqual(["ArrowRight@edit"]);
+      h.release();
+    });
+
+    it("drops the key when another kind of key or a press comes first", async () => {
+      const h = mount();
+      const keys = heard();
+      leave(h);
+      h.press("Home");
+      h.press("Escape");
+      await h.fill("a");
+      expect(keys).toEqual(["Escape@a"]);
+      leave(h);
+      h.press("Home");
+      h.row("c").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      await h.fill("a");
+      expect(keys).toEqual(["Escape@a"]);
+      h.release();
+    });
+
+    it("leaves a row gone to as a row to RAC", async () => {
+      const h = mount();
+      const keys = heard();
+      from("a", 0);
+      h.press("ArrowLeft", h.row("a"));
+      h.press("End");
+      expect(keys).toEqual(["ArrowLeft@a", "End@a"]);
+      h.release();
+    });
+
+    it("sends Ctrl + End at once, and again from the row it went to", async () => {
+      const h = mount();
+      const keys = heard();
+      from("a", 1);
+      h.press("End", h.row("c"), { ctrlKey: true });
+      expect(keys).toEqual(["Ctrl+End@a2"]);
+      await h.fill("c");
+      expect(keys).toEqual(["Ctrl+End@a2", "Ctrl+End@c2"]);
+      h.release();
+    });
   });
 });
