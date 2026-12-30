@@ -1,6 +1,6 @@
 # Composition
 
-composition는 **노코드 웹 빌더** 애플리케이션입니다 (`pnpm` monorepo).
+composition는 **노코드 웹 빌더**입니다 (`pnpm` monorepo). 대상·예시·제외 범위: [PRODUCT](docs/PRODUCT.md).
 모든 LLM · CLI(Claude Code · Codex CLI · Antigravity)는 이 문서를 공통 지침 정본으로 따릅니다.
 
 **구조 함정**: `packages/sample-data` 는 의존 0 (ADR-220) · `packages/upload-engine` (`@composition/upload`) 은 lazy import 전용 (ADR-201) · `packages/engine` 은 Rust (wasm 은 gitignored 빌드 산출물).

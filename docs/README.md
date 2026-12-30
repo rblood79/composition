@@ -2,6 +2,8 @@
 
 처음 설치할 때는 [시작하기](../README.md#quick-start) 순서대로 저장소 루트에서 `pnpm install`, `pnpm wasm:build:engine`, `pnpm dev`를 실행합니다. 패키지별 역할은 [저장소 구성](../README.md#project-structure)에서 확인할 수 있습니다.
 
+누구를 위해 어떤 화면을 만드는지, 무엇을 하지 않는지는 [제품 정의](PRODUCT.md)에 있습니다. 예시와 우선순위를 정하기 전에 먼저 읽습니다.
+
 ## 무엇을 바꾸려 하나요?
 
 | 작업                         | 먼저 볼 코드                                                                                                                                               | 확인할 계약과 예시                                                                                                                          |
