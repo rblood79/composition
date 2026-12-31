@@ -40,6 +40,9 @@ const WORK: readonly (readonly [
   ["qualityChecks", "checker", "date"],
   ["defectActions", "owner", "openedOn"],
   ["defectActions", "owner", "closedOn"],
+  ["contracts", "owner", "start"],
+  ["projects", "owner", "start"],
+  ["projectMembers", "person", "start"],
   // (Of the model's own tables, a long leave only: a course may end in a check.)
   ["assignments", "person", "start"],
   ["personSkills", "person", "checkedOn"],

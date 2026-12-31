@@ -196,5 +196,10 @@ export interface SampleModel extends SampleTables {
   >;
   /** The existing fields the model's rows rest on (`§items.unit`) — compared before appending. */
   readonly dependsOn?: readonly SampleName[];
+  /**
+   * The shared tables the rows rest on as a whole, also where no new row points at one: a team's
+   * spending is its department's, so a team that moved matters though only departments are named.
+   */
+  readonly dependsOnAll?: readonly SampleName[];
   rows(world: SampleWorld): SampleRows;
 }

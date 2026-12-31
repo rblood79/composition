@@ -747,7 +747,8 @@ const isBlank = (value: unknown) =>
  * Breakdown §3.4 — whether the models' rows fit the shared tables as they are now. The data check
  * would not tell: it asks whether a key is there, not whether the item's unit or a component's hours
  * are still those the new rows were made with. Compared are the rows the new ones point at and those
- * these lead to through the fields the models rest on (a component's item); what a person added or
+ * these lead to through the fields the models rest on (a component's item), and every row of a table a
+ * model rests on as a whole (`dependsOnAll`); what a person added or
  * changed elsewhere is theirs.
  */
 function appendMismatches(input: {
@@ -853,6 +854,11 @@ function appendMismatches(input: {
       for (const row of rows[name] ?? [])
         for (const [key, value] of Object.entries(row))
           reach(table.fields[key], value);
+  for (const name of models.flatMap((model) => model.dependsOnAll ?? []))
+    for (const key of madeRows.get(name.slice(1))!.keys()) {
+      reached.get(name.slice(1))!.add(key);
+      queue.push([name.slice(1), key]);
+    }
   const onward = fields.filter(
     ({ table, key, defined }) =>
       defined.reference && restsOn.has(`${table}.${key}`),

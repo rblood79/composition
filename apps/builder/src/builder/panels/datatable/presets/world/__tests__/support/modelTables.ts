@@ -67,6 +67,7 @@ import {
   unit,
   WORK_STATUS,
 } from "../../modelFields";
+import { FINANCE } from "../../finance";
 import { INVENTORY } from "../../inventory";
 import { OPERATIONS } from "../../operations";
 import { PRODUCTION } from "../../production";
@@ -76,6 +77,7 @@ import { SALES } from "../../sales";
 import { WORKFORCE } from "../../workforce";
 
 export {
+  FINANCE,
   INVENTORY,
   OPERATIONS,
   PRODUCTION,
@@ -106,242 +108,6 @@ const model = (
   industries,
   rows: () => ({}),
 });
-
-// ── 4.8 finance ─────────────────────────────────────────────────────────────
-export const FINANCE = model(
-  "finance",
-  {
-    budgets: table(
-      "budgets",
-      t("Budgets", "예산"),
-      {
-        name: text(t("Name", "이름")),
-        org: toOrg(),
-        year: number(t("Year", "연도"), {
-          aggregate: "none",
-          numberFormat: { useGrouping: false },
-        }),
-        account: choice(
-          t("Account", "계정"),
-          states(
-            ["labor", "Labor", "인건비"],
-            ["material", "Material", "자재비"],
-            ["maintenance", "Maintenance", "정비비"],
-            ["transport", "Transport", "운송비"],
-            ["other", "Other", "경비"],
-          ),
-        ),
-        amount: money(t("Budget", "예산액")),
-        spent: sum(
-          t("Spent", "집행액"),
-          "§expenses.budget",
-          "§expenses.amount",
-          {
-            ...CURRENCY,
-            limit: {
-              max: ["§budgets.amount"],
-              warn: { at: 80, as: "percent" },
-              action: { at: 95, as: "percent" },
-            },
-          },
-        ),
-        spentLevel: level(t("Spending level", "집행 등급"), "§budgets.spent"),
-        left: remaining(t("Balance", "잔액"), "§budgets.spent", CURRENCY),
-      },
-      { title: "name" },
-    ),
-    expenses: table("expenses", t("Expenses", "집행 내역"), {
-      budget: link(
-        t("Budget", "예산"),
-        "§budgets",
-        "id",
-        {},
-        {
-          inverse: t("Expenses", "집행"),
-        },
-      ),
-      org: toOrg(),
-      partner: toPartner(),
-      amount: money(t("Amount", "금액"), { semantic: t("Amount", "금액") }),
-      date: date(t("Date", "거래일")),
-      memo: text(t("Memo", "적요")),
-      registeredAt,
-    }),
-    invoices: table(
-      "invoices",
-      t("Invoices", "청구서"),
-      {
-        partner: toPartner(),
-        direction: choice(
-          t("Direction", "방향"),
-          states(["sales", "Sales", "매출"], ["purchase", "Purchase", "매입"]),
-        ),
-        org: toOrg(t("Owning unit", "귀속 조직")),
-        status: DOC_STATUS,
-        issuedOn: date(t("Issued on", "발행일")),
-        dueOn: date(t("Due on", "만기일")),
-        amount: money(t("Amount", "금액")),
-        paid: sum(
-          t("Settled", "처리액"),
-          "§payments.invoice",
-          "§payments.amount",
-          {
-            ...CURRENCY,
-            limit: { max: ["§invoices.amount"] },
-          },
-        ),
-        left: remaining(t("Left", "남은 금액"), "§invoices.paid", CURRENCY),
-      },
-      { title: "id" },
-    ),
-    payments: table("payments", t("Payments", "수금과 지급"), {
-      invoice: link(
-        t("Invoice", "청구서"),
-        "§invoices",
-        "id",
-        {},
-        {
-          inverse: t("Payments", "수금과 지급"),
-        },
-      ),
-      partner: toPartner(),
-      date: date(t("Date", "일자")),
-      amount: money(t("Amount", "금액")),
-      method: choice(
-        t("Method", "수단"),
-        states(["transfer", "Transfer", "이체"], ["note", "Note", "어음"]),
-      ),
-    }),
-    contracts: table(
-      "contracts",
-      t("Contracts", "계약"),
-      {
-        name: text(t("Name", "이름")),
-        partner: toPartner(),
-        owner: toPerson(t("Owner", "담당")),
-        kind: choice(
-          t("Type", "종류"),
-          states(
-            ["sales", "Sales", "판매"],
-            ["purchase", "Purchase", "구매"],
-            ["service", "Service", "용역"],
-          ),
-        ),
-        amount: money(t("Amount", "금액")),
-        ...schedule,
-        status: DOC_STATUS,
-      },
-      {
-        title: "name",
-        periods: period("contracts", t("Contract", "계약 기간"), true),
-      },
-    ),
-    projects: table(
-      "projects",
-      t("Projects", "프로젝트"),
-      {
-        name: text(t("Name", "이름")),
-        parent: parent(
-          t("Parent project", "상위 프로젝트"),
-          "§projects",
-          "id",
-          {
-            name: t("Project breakdown", "프로젝트 구성"),
-            kind: "containment",
-          },
-        ),
-        org: toOrg(t("Lead unit", "주관 조직")),
-        owner: toPerson(t("Owner", "책임자")),
-        budget: link(t("Budget", "예산"), "§budgets", "id"),
-        status: WORK_STATUS,
-        ...schedule,
-        allDay,
-        progress,
-        predecessors,
-        ...baseline,
-        memberCount: count(
-          t("Members", "구성원 수"),
-          "§projectMembers.project",
-        ),
-      },
-      { title: "name" },
-    ),
-    projectMembers: table(
-      "projectMembers",
-      t("Project members", "프로젝트 구성원"),
-      {
-        project: link(
-          t("Project", "프로젝트"),
-          "§projects",
-          "id",
-          {},
-          {
-            inverse: t("Members", "구성원"),
-          },
-        ),
-        person: toPerson(t("Person", "사람"), {}, t("Projects", "프로젝트")),
-        role: choice(
-          t("Role", "역할"),
-          states(["lead", "Lead", "책임"], ["member", "Member", "구성원"]),
-        ),
-        share: percent(t("Share", "투입률")),
-        ...schedule,
-      },
-      { periods: period("projectMembers", t("Assigned", "투입 기간"), true) },
-    ),
-    monthlyFinance: table(
-      "monthlyFinance",
-      t("Monthly finance", "월별 경영 실적"),
-      {
-        month,
-        org: toOrg(),
-        revenue: money(t("Revenue", "매출")),
-        cost: money(t("Cost", "비용")),
-        target: money(t("Target revenue", "목표 매출")),
-        profit: formula(
-          t("Profit", "손익"),
-          "'§monthlyFinance.revenue' - '§monthlyFinance.cost'",
-          CURRENCY,
-        ),
-      },
-    ),
-  },
-  {
-    orgs: {
-      budgetTotal: sum(
-        t("Budget total", "예산 합"),
-        "§budgets.org",
-        "§budgets.amount",
-        CURRENCY,
-      ),
-      spentTotal: sum(
-        t("Spent total", "집행 합"),
-        "§expenses.org",
-        "§expenses.amount",
-        CURRENCY,
-      ),
-    },
-    partners: {
-      invoiced: sum(
-        t("Invoiced", "청구액 합"),
-        "§invoices.partner",
-        "§invoices.amount",
-        CURRENCY,
-      ),
-      settled: sum(
-        t("Settled", "처리액 합"),
-        "§payments.partner",
-        "§payments.amount",
-        CURRENCY,
-      ),
-      receivable: formula(
-        t("Left to settle", "남은 청구액"),
-        "'§partners.invoiced' - '§partners.settled'",
-        CURRENCY,
-      ),
-    },
-  },
-);
 
 // ── 4.9 common ──────────────────────────────────────────────────────────────
 export const COMMON = model(
@@ -646,14 +412,14 @@ export const LARGE_ROWS: Readonly<Record<string, number>> = {
   requests: 400,
   requestLines: 530,
   approvals: 630,
-  budgets: 160,
+  budgets: 52,
   expenses: 990,
-  invoices: 500,
-  payments: 640,
+  invoices: 450,
+  payments: 456,
   contracts: 170,
   projects: 60,
   projectMembers: 400,
-  monthlyFinance: 360,
+  monthlyFinance: 132,
   contentCategories: 30,
   contents: 400,
   tags: 60,

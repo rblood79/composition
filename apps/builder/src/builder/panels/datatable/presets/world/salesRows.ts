@@ -126,6 +126,10 @@ const amountOf = (lines: readonly Line[]) =>
     0,
   );
 
+/** A world without customers has no sales (`SALES.industries`). */
+export const sampleHasCustomers = (world: SampleWorld) =>
+  world.content.partners.kinds.some(({ kind }) => kind === "customer");
+
 export const salesRows = oncePerWorld(makeSalesRows);
 
 function makeSalesRows(world: SampleWorld): SampleRows {

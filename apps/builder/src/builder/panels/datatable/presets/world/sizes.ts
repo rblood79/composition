@@ -70,6 +70,12 @@ export interface SampleCounts {
   readonly inquiries: number;
   // ── the production model's own rows: about as many plans, by what was sold and received
   readonly productionPlans: number;
+  // ── the finance model's own rows (its invoices are of what was bought, sold and carried)
+  readonly expenses: number;
+  readonly contracts: number;
+  /** Each has three phases besides. */
+  readonly projects: number;
+  readonly projectMembers: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -125,6 +131,10 @@ export const SAMPLE_COUNTS: Readonly<
     salesOrders: 12,
     inquiries: 12,
     productionPlans: 6,
+    expenses: 100,
+    contracts: 6,
+    projects: 2,
+    projectMembers: 20,
   },
   medium: {
     orgs: 30,
@@ -176,6 +186,10 @@ export const SAMPLE_COUNTS: Readonly<
     salesOrders: 85,
     inquiries: 120,
     productionPlans: 30,
+    expenses: 480,
+    contracts: 40,
+    projects: 6,
+    projectMembers: 120,
   },
   large: {
     orgs: 60,
@@ -227,5 +241,9 @@ export const SAMPLE_COUNTS: Readonly<
     salesOrders: 190,
     inquiries: 500,
     productionPlans: 80,
+    expenses: 990,
+    contracts: 170,
+    projects: 15,
+    projectMembers: 400,
   },
 };
