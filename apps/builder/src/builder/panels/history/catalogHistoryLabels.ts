@@ -121,6 +121,8 @@ const LABELS: Readonly<Record<string, readonly [string, IconKind]>> = {
   "Delete collection": ["deleteCollection", "data"],
   "Edit API": ["editApi", "data"],
   "Delete API": ["deleteApi", "data"],
+  "Edit API server": ["editApiServer", "data"],
+  "Delete API server": ["deleteApiServer", "data"],
   "Site settings": ["siteSettings", "page"],
   "Edit typography": ["editTypography", "theme"],
   "Add variable": ["addVariable", "variable"],

@@ -13,7 +13,6 @@ import {
 import type { FontRegistryV2 } from "@composition/shared";
 import { withDerivedEngine } from "../../../../../packages/shared/src/catalog/document/graph";
 import { readCatalogProjectContent } from "../../../../../packages/shared/src/catalog/runtime/exchange";
-import { readAssetRecords } from "../../lib/assets/assetDb";
 import { buildBundle, type Bundle } from "../../lib/delivery/buildBundle";
 import {
   checkBundle,
@@ -29,6 +28,10 @@ import { bundleZip } from "../../lib/delivery/bundleZip";
 import type { CatalogWorkspace } from "../catalogRuntime/workspace";
 import { publishEntryUrl } from "./openCatalogPublish";
 import { publishedContent } from "./publishedContent";
+
+/** (The asset store is its own chunk: read when a bundle needs a file — ADR-235 HC2.) */
+const readAssetRecords = async (hashes: string[]) =>
+  (await import("../../lib/assets/assetDb")).readAssetRecords(hashes);
 
 export interface PreparedDelivery {
   content: ProjectContentV2;

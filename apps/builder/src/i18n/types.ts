@@ -384,6 +384,8 @@ export interface TranslationKeys {
       deleteCollection: string;
       editApi: string;
       deleteApi: string;
+      editApiServer: string;
+      deleteApiServer: string;
       siteSettings: string;
       editTypography: string;
       addVariable: string;

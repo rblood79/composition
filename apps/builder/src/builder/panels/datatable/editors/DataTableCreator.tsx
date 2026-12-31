@@ -61,15 +61,9 @@ import {
   Braces,
 } from "lucide-react";
 import Papa from "papaparse";
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { chunkLazy } from "../../../../../../../packages/shared/src/chunk/chunkLazy";
+import { PartBoundary } from "../../../components/feedback/PartBoundary";
 import { Button } from "react-aria-components/Button";
 import { DropZone } from "react-aria-components/DropZone";
 import { FileTrigger } from "react-aria-components/FileTrigger";
@@ -172,7 +166,7 @@ const iconMap: Record<string, React.ComponentType<{ size?: number }>> = {
 // ============================================
 
 // ADR-355 — the sample worlds' definitions are large: read when the samples are shown.
-const SampleWorldSection = lazy(() => import("./SampleWorldSection"));
+const SampleWorldSection = chunkLazy(() => import("./SampleWorldSection"));
 
 export type CreatorMethod =
   "empty" | "preset" | "paste" | "file" | "schema" | "api" | "ai";
@@ -865,12 +859,12 @@ export function DataTableCreator({
           <>
             {/* (Connecting a world's table to a component is Phase 5's.) */}
             {!connect && (
-              <Suspense fallback={null}>
+              <PartBoundary>
                 <SampleWorldSection
                   cleared={worldCleared}
                   onDraft={handleWorldDraft}
                 />
-              </Suspense>
+              </PartBoundary>
             )}
             <Section
               id="creator-presets"

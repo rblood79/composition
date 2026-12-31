@@ -1215,6 +1215,8 @@ const catalog: TranslationKeys = {
       deleteCollection: "데이터 표 삭제",
       editApi: "API 편집",
       deleteApi: "API 삭제",
+      editApiServer: "API 서버 편집",
+      deleteApiServer: "API 서버 삭제",
       siteSettings: "사이트 설정",
       editTypography: "타이포그래피 편집",
       addVariable: "변수 추가",

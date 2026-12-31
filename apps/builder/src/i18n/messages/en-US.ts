@@ -1219,6 +1219,8 @@ const catalog: TranslationKeys = {
       deleteCollection: "Delete collection",
       editApi: "Edit API",
       deleteApi: "Delete API",
+      editApiServer: "Edit API server",
+      deleteApiServer: "Delete API server",
       siteSettings: "Site settings",
       editTypography: "Edit typography",
       addVariable: "Add variable",
