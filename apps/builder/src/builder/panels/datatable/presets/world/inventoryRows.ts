@@ -139,18 +139,20 @@ export function inventoryRows(world: SampleWorld): SampleRows {
     .map((family) => active.filter((person) => person.jobFamily === family))
     .find((group) => group.length > 1)!;
   const heads = world.orgs.map((org) => org.head!);
-  /** Someone in post by that day; for what is still open, someone at work today. */
+  /** Someone in post and at work on that day; for what is still open, from then to today. */
   const pickPerson = (
     random: SeededRandom,
     people: readonly WorldPerson[],
     day: number,
     open = false,
+    until = day,
   ) => {
-    const hired = people.filter((person) => person.hiredOn <= day);
-    const there = hired.filter((person) => person.availability === "available");
-    return random.pick(
-      open && there.length ? there : hired.length ? hired : heads,
-    );
+    const isFree = (person: WorldPerson) =>
+      person.hiredOn <= day &&
+      !world.isAbsent(person, day, open ? Math.max(day, now) : until);
+    const free = people.filter(isFree);
+    const others = free.length ? free : active.filter(isFree);
+    return random.pick(others);
   };
   /** The partners of a kind already dealt with by that day. */
   const dealtWith = (kind: string, day: number) =>
@@ -211,8 +213,10 @@ export function inventoryRows(world: SampleWorld): SampleRows {
       owner: pickPerson(
         random,
         staff,
-        day - 3 * DAY,
+        // (From the day it may have been registered.)
+        day - 2 * DAY,
         status !== "done" && status !== "cancelled",
+        day,
       ),
       registeredAt:
         day - random.int(1, 2) * DAY + random.int(18, 35) * (HOUR / 2),
@@ -488,7 +492,13 @@ export function inventoryRows(world: SampleWorld): SampleRows {
       (item) => item.kind === "site" && item.site === round.site,
     )!;
     const people = [0, 1, 2].map(() =>
-      pickPerson(countRandom, staff, from, status !== "closed"),
+      pickPerson(
+        countRandom,
+        staff,
+        from,
+        false,
+        Math.min(to, Math.max(from, now)),
+      ),
     );
     const id = roundId();
     const listed = countRandom
@@ -895,6 +905,7 @@ function shipmentRows(
       people: readonly WorldPerson[],
       day: number,
       open?: boolean,
+      until?: number,
     ) => WorldPerson;
   },
 ): SampleRow[] {
@@ -983,7 +994,8 @@ function shipmentRows(
                 random,
                 by.staff,
                 doc.day,
-                doc.status !== "done",
+                false,
+                Math.floor(arriveAt / DAY) * DAY,
               ).id,
             }
           : {

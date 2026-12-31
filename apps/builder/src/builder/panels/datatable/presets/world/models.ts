@@ -2,5 +2,10 @@
 import { INVENTORY } from "./inventory";
 import { OPERATIONS } from "./operations";
 import type { SampleModel } from "./types";
+import { WORKFORCE } from "./workforce";
 
-export const SAMPLE_MODELS: readonly SampleModel[] = [OPERATIONS, INVENTORY];
+export const SAMPLE_MODELS: readonly SampleModel[] = [
+  WORKFORCE,
+  INVENTORY,
+  OPERATIONS,
+];

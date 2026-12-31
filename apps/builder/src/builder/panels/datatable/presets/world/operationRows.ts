@@ -19,6 +19,7 @@ import {
 const HOUR = 3_600_000;
 const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 const isoTime = (time: number) => new Date(time).toISOString().slice(0, 16);
+const dayStart = (time: number) => Math.floor(time / DAY) * DAY;
 const numberer = (prefix: string) => {
   let number = 0;
   return () => `${prefix}-${String((number += 1)).padStart(4, "0")}`;
@@ -75,9 +76,18 @@ export function operationRows(world: SampleWorld): SampleRows {
     random: SeededRandom,
     people: readonly WorldPerson[],
     day: number,
+    /** The last day of the work. */
+    until = day,
+    /** The day it was registered. */
+    registered = day,
   ) => {
-    const hired = people.filter((person) => person.hiredOn <= day);
-    return random.pick(hired.length ? hired : people);
+    const isFree = (person: WorldPerson) =>
+      person.hiredOn <= Math.min(day, registered) &&
+      !world.isAbsent(person, day, until) &&
+      !world.isAbsent(person, registered);
+    const free = people.filter(isFree);
+    const others = free.length ? free : crew.filter(isFree);
+    return random.pick(others.length ? others : people);
   };
   const isAway = (asset: WorldAsset, day: number) =>
     world.visits.some(
@@ -260,7 +270,9 @@ export function operationRows(world: SampleWorld): SampleRows {
         person.jobFamily === "operations" &&
         person.qualification === asset.type.kind &&
         person.status === "active" &&
-        (status === "cancelled" || person.availability === "available") &&
+        (status === "cancelled" ||
+          (person.availability === "available" &&
+            !world.isAbsent(person, day))) &&
         person.hiredOn <= day &&
         !taken.has(`${person.id} ${isoDay(day)}`),
     );
@@ -442,7 +454,13 @@ export function operationRows(world: SampleWorld): SampleRows {
       asset: value.asset.code,
       ...(value.component ? { component: value.component.serial } : {}),
       ...(value.inspection ? { inspection: value.inspection } : {}),
-      owner: pickHired(workRandom, crew, value.start).id,
+      owner: pickHired(
+        workRandom,
+        crew,
+        dayStart(value.start),
+        dayStart(value.end),
+        dayStart(value.registeredAt),
+      ).id,
       place: value.place,
       kind: value.kind,
       status: value.status,

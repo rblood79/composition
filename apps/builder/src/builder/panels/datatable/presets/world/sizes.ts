@@ -44,6 +44,16 @@ export interface SampleCounts {
   readonly countRounds: number;
   readonly countLines: number;
   readonly stockAdjustments: number;
+  // ── the people model's own rows
+  /** How many steps a job family has. */
+  readonly jobLevels: 2 | 4;
+  readonly assignments: number;
+  readonly skills: number;
+  readonly personSkills: number;
+  readonly hiringPlans: number;
+  readonly shifts: number;
+  /** Days off, courses and trips in the four weeks round the world's day (today's come besides). */
+  readonly absences: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -82,6 +92,13 @@ export const SAMPLE_COUNTS: Readonly<
     countRounds: 3,
     countLines: 60,
     stockAdjustments: 6,
+    jobLevels: 2,
+    assignments: 50,
+    skills: 8,
+    personSkills: 60,
+    hiringPlans: 4,
+    shifts: 60,
+    absences: 8,
   },
   medium: {
     orgs: 30,
@@ -116,6 +133,13 @@ export const SAMPLE_COUNTS: Readonly<
     countRounds: 6,
     countLines: 480,
     stockAdjustments: 40,
+    jobLevels: 2,
+    assignments: 320,
+    skills: 24,
+    personSkills: 480,
+    hiringPlans: 12,
+    shifts: 400,
+    absences: 52,
   },
   large: {
     orgs: 60,
@@ -150,5 +174,12 @@ export const SAMPLE_COUNTS: Readonly<
     countRounds: 10,
     countLines: 990,
     stockAdjustments: 90,
+    jobLevels: 4,
+    assignments: 980,
+    skills: 40,
+    personSkills: 990,
+    hiringPlans: 30,
+    shifts: 980,
+    absences: 120,
   },
 };

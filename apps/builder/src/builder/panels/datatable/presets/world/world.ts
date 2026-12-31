@@ -145,6 +145,16 @@ export interface WorldInspection {
   readonly day: number;
 }
 
+/** Days someone is not at work: `[from, to)`. */
+export interface WorldAbsence {
+  readonly person: WorldPerson;
+  readonly kind: "leave" | "training" | "trip";
+  readonly from: number;
+  readonly to: number;
+  /** A leave of absence (`people.status`), not a few days off. */
+  readonly isLong: boolean;
+}
+
 export interface SampleWorld {
   readonly input: SampleWorldInput;
   readonly content: SampleContent;
@@ -164,6 +174,13 @@ export interface SampleWorld {
   readonly visits: readonly WorldVisit[];
   readonly operations: readonly WorldOperation[];
   readonly inspections: readonly WorldInspection[];
+  readonly absences: readonly WorldAbsence[];
+  /** Whether someone is away on any day from one to another (both counted). */
+  readonly isAbsent: (
+    person: WorldPerson,
+    from: number,
+    to?: number,
+  ) => boolean;
 }
 
 export const numbered = (value: SampleText, n: number | string): SampleText => [
@@ -197,7 +214,22 @@ export function createSampleWorld(input: SampleWorldInput): SampleWorld {
     { content, counts, now, start, orgs, locations, items, people },
     stream,
   );
+  const absences = makeAbsences(
+    { counts, now, people, operations: fleet.operations },
+    stream("absences"),
+  );
+  const awayOf = new Map<WorldPerson, WorldAbsence[]>();
+  for (const absence of absences)
+    awayOf.set(absence.person, [
+      ...(awayOf.get(absence.person) ?? []),
+      absence,
+    ]);
   return {
+    absences,
+    isAbsent: (person, from, to = from) =>
+      (awayOf.get(person) ?? []).some(
+        (absence) => absence.from <= to && from < absence.to,
+      ),
     input,
     content,
     counts,
@@ -344,6 +376,80 @@ function makePeople(
     add(org, member);
   }
   return people;
+}
+
+/**
+ * Who is away when — today's by what the shared table says (`people.availability`), then a few days
+ * of others in the four weeks round it. Every model picks its people by this: no one works on a day
+ * away. No more than a third of a job family has such days, so there is always someone.
+ */
+function makeAbsences(
+  base: {
+    readonly counts: SampleCounts;
+    readonly now: number;
+    readonly people: readonly WorldPerson[];
+    readonly operations: readonly WorldOperation[];
+  },
+  random: SeededRandom,
+): WorldAbsence[] {
+  const { counts, now, people, operations } = base;
+  const ran = new Map<WorldPerson, Set<number>>();
+  for (const { operator, day } of operations)
+    ran.set(operator, (ran.get(operator) ?? new Set()).add(day));
+  const absences: WorldAbsence[] = [];
+  const present = people.filter((person) => person.status !== "retired");
+  for (const person of present) {
+    if (person.availability === "available") continue;
+    const isLong = person.status === "leave";
+    const earliest = Math.max(
+      person.hiredOn,
+      ...(ran.get(person) ?? new Set<number>()),
+    );
+    absences.push({
+      person,
+      kind: person.availability === "training" ? "training" : "leave",
+      from: Math.max(
+        earliest + DAY,
+        now - (isLong ? random.int(20, 120) : random.int(0, 3)) * DAY,
+      ),
+      to: now + (isLong ? random.int(20, 120) : random.int(1, 5)) * DAY,
+      isLong,
+    });
+  }
+  const today = absences.length;
+  const others = new Map<SampleJobFamily, number>();
+  const turn = random.shuffle(
+    present.filter((person) => person.availability === "available"),
+  );
+  for (const person of turn) {
+    if (absences.length - today >= counts.absences) break;
+    const family = present.filter(
+      (item) => item.jobFamily === person.jobFamily,
+    ).length;
+    const held = others.get(person.jobFamily) ?? 0;
+    if (held >= Math.floor(family / 3)) continue;
+    const from = now + random.int(-14, 13) * DAY;
+    const length = random.int(1, 3);
+    const kind = random.pick(["leave", "training", "trip"] as const);
+    const days = Array.from({ length }, (_, at) => from + at * DAY);
+    if (
+      from <= person.hiredOn + 3 * DAY ||
+      days.includes(now) ||
+      days.some((day) => ran.get(person)?.has(day)) ||
+      // (Who runs the assets may be planned to in the weeks ahead.)
+      (person.jobFamily === "operations" && days.at(-1)! >= now)
+    )
+      continue;
+    others.set(person.jobFamily, held + 1);
+    absences.push({
+      person,
+      kind,
+      from,
+      to: from + length * DAY,
+      isLong: false,
+    });
+  }
+  return absences;
 }
 
 // ── locations ───────────────────────────────────────────────────────────────
