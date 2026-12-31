@@ -114,6 +114,40 @@ describe.each(INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
       }
   });
 
+  it("what a person would find odd is not there", () => {
+    for (const size of ["small", "medium", "large"] as const)
+      for (const seed of SEEDS) {
+        const rows = make({ industry, size, seed });
+        const at = (list: string, key: string) =>
+          new Map(rows[list]!.map((row) => [row[key], row]));
+        const deals = at("opportunities", "id");
+        const stages = at("salesStages", "code");
+        // An order sent in part is on the way in every world.
+        expect(rows.salesOrders!.some((row) => row.status === "partial")).toBe(
+          true,
+        );
+        // No one asks the same of the same item twice in two months.
+        const asked = new Map<string, number>();
+        const again = rows.inquiries!.filter((row) => {
+          const key = `${row.customer} ${row.title}`;
+          const day = Date.parse(`${row.openedAt}Z`);
+          const last = asked.get(key);
+          asked.set(key, day);
+          return last !== undefined && day - last < 60 * 86_400_000;
+        });
+        expect([size, seed, again]).toEqual([size, seed, []]);
+        // A quote is sent from the proposal on.
+        expect(
+          rows.activities!.filter(
+            (row) =>
+              row.result === "견적서 보냄" &&
+              (stages.get(deals.get(row.opportunity)!.stage)!.order as number) <
+                3,
+          ),
+        ).toEqual([]);
+      }
+  });
+
   it("every choice in use, and about as many rows as the design says", () => {
     for (const seed of SEEDS) {
       const rows = make({ industry, size: "medium", seed });
@@ -127,7 +161,7 @@ describe.each(INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
         seen("inquiries", "status"),
         seen("inquiries", "priority"),
       ]).toEqual([3, 6, 4, 3, 3, 3]);
-      // (Two issues to one customer within a few weeks: not in every world.)
+      // (A cancelled one: not in every world.)
       expect(seen("salesOrders", "status")).toBeGreaterThanOrEqual(4);
       for (const [table, about] of [
         ["opportunities", 160],

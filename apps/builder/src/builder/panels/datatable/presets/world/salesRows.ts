@@ -83,12 +83,11 @@ const LENGTHS: Record<ActivityKind, readonly number[]> = {
 const RESULTS: Record<ActivityKind, readonly SampleText[]> = {
   call: [
     ["Agreed on the next date", "다음 일정 합의"],
-    ["Asked for a quote", "견적 요청 받음"],
     ["To call again next week", "다음 주 재통화"],
   ],
   mail: [
     ["Sent the specification", "사양서 보냄"],
-    ["Sent the quote", "견적서 보냄"],
+    ["Sent the material they asked for", "요청 자료 보냄"],
   ],
   visit: [
     ["Went through the requirements", "요구 사항 확인"],
@@ -99,6 +98,8 @@ const RESULTS: Record<ActivityKind, readonly SampleText[]> = {
     ["To add what was asked for", "추가 요구 반영 예정"],
   ],
 };
+/** Only of an opportunity that got that far (the proposal). */
+const QUOTED: SampleText = ["Sent the quote", "견적서 보냄"];
 const INQUIRY_NAMES: Record<string, readonly SampleText[]> = {
   ask: [
     ["Lead time of {item}", "{item} 납기 문의"],
@@ -180,7 +181,7 @@ function makeSalesRows(world: SampleWorld): SampleRows {
   }
   const goods = goodsOf(world);
   const rest = counts.opportunities - deals.length;
-  const openTotal = Math.round(rest * 0.6);
+  const openTotal = Math.round(rest * 0.45);
   const late = Math.max(1, Math.round(openTotal * 0.06));
   for (let index = 0; index < rest; index += 1) {
     const isOpen = index < openTotal;
@@ -191,7 +192,7 @@ function makeSalesRows(world: SampleWorld): SampleRows {
       [6, 5, 4, 3, isOpen ? 2 : 1].map((weight, value) => ({ value, weight })),
     );
     const createdOn = isOpen
-      ? now - random.int(index < late ? 40 : stage * 8, 60 + stage * 15) * DAY
+      ? now - random.int(index < late ? 40 : stage * 8, 120 + stage * 25) * DAY
       : start + random.int(-20, Math.round((now - start) / DAY) - 30) * DAY;
     const closeOn = isOpen
       ? index < late
@@ -449,6 +450,23 @@ function ordersOf(
       });
     }
 
+  // Of the last ones sent, some have a line that is still to follow.
+  const lastSent = orders
+    .filter((order) => order.status === "done")
+    .sort((a, b) => b.lines[0]!.shippedOn! - a.lines[0]!.shippedOn!)
+    .slice(0, Math.max(1, Math.round(orders.length / 25)));
+  for (const order of lastSent) {
+    const more = random
+      .shuffle(orders.flatMap(({ lines }) => lines))
+      .find(({ item }) => order.lines.every((line) => line.item !== item))!;
+    orders[orders.indexOf(order)] = {
+      ...order,
+      status: "partial",
+      dueOn: Math.max(order.dueOn, now + random.int(2, 15) * DAY),
+      lines: [...order.lines, { item: more.item, quantity: more.quantity }],
+    };
+  }
+
   // ── goods no shelf keeps, shipped as they are made; and what came in these weeks
   const kept = new Set([...stock!, ...stockLines!].map((row) => row.item));
   const goods = goodsOf(world);
@@ -546,7 +564,16 @@ function activityRows(
           start: isoTime(at),
           end: isoTime(at + length),
           allDay: false,
-          ...(day < now ? { result: say(random.pick(RESULTS[kind])) } : {}),
+          ...(day < now
+            ? {
+                result: say(
+                  random.pick([
+                    ...RESULTS[kind],
+                    ...(kind === "mail" && deal.stage >= 2 ? [QUOTED] : []),
+                  ]),
+                ),
+              }
+            : {}),
         },
       });
       return;
@@ -586,6 +613,17 @@ function inquiryRows(
       arrivedAt === undefined ? [] : [{ customer, item, arrivedAt }],
     ),
   );
+  /** The last day each customer asked the same of an item. */
+  const asked = new Map<string, number[]>();
+  const isNew = (
+    customer: SampleRow,
+    item: SampleRow,
+    about: string,
+    day: number,
+  ) =>
+    !(asked.get(`${customer.code} ${item.code} ${about}`) ?? []).some(
+      (other) => Math.abs(other - day) < 61 * DAY,
+    );
   const span = Math.round((now - start) / DAY);
   const openTotal = Math.max(2, Math.round(counts.inquiries * 0.12));
   const made = Array.from({ length: counts.inquiries }, (_, index) => {
@@ -594,11 +632,18 @@ function inquiryRows(
       ? now - random.int(1, 6) * DAY
       : start + random.int(0, span - 14) * DAY;
     // (A claim is made within two weeks of the arrival, help is asked for within half a year.)
-    const since = (days: number) =>
+    const since = (days: number, about: string) =>
       sent.filter(
-        ({ arrivedAt }) => arrivedAt < day && arrivedAt > day - days * DAY,
+        ({ customer, item, arrivedAt }) =>
+          arrivedAt < day &&
+          arrivedAt > day - days * DAY &&
+          isNew(customer, item, about, day),
       );
-    const pools = { ask: [], service: since(180), claim: since(14) };
+    const pools = {
+      ask: [],
+      service: since(180, "service"),
+      claim: since(14, "claim"),
+    };
     const kind = random.weighted<keyof typeof pools>([
       { value: "ask", weight: 4 },
       ...(pools.service.length
@@ -606,17 +651,15 @@ function inquiryRows(
         : []),
       ...(pools.claim.length ? [{ value: "claim" as const, weight: 2 }] : []),
     ]);
+    const known = customers.filter((row) => dayAt(row.firstDealOn) <= day);
+    const askOf = () => {
+      const customer = random.pick(known.length ? known : customers);
+      const fresh = goods.filter((item) => isNew(customer, item, "ask", day));
+      return { customer, item: random.pick(fresh.length ? fresh : goods) };
+    };
     const { customer, item } =
-      kind === "ask"
-        ? {
-            customer: random.pick(
-              customers.filter((row) => dayAt(row.firstDealOn) <= day).length
-                ? customers.filter((row) => dayAt(row.firstDealOn) <= day)
-                : customers,
-            ),
-            item: random.pick(goods),
-          }
-        : random.pick(pools[kind]);
+      kind === "ask" ? askOf() : random.pick(pools[kind]);
+    pushTo(asked, `${customer.code} ${item.code} ${kind}`, day);
     const priority = random.weighted<keyof typeof TARGETS>(
       kind === "claim"
         ? [
