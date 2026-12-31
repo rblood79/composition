@@ -69,9 +69,10 @@ import {
 } from "../../modelFields";
 import { INVENTORY } from "../../inventory";
 import { OPERATIONS } from "../../operations";
+import { PURCHASING } from "../../purchasing";
 import { WORKFORCE } from "../../workforce";
 
-export { INVENTORY, OPERATIONS, WORKFORCE };
+export { INVENTORY, OPERATIONS, PURCHASING, WORKFORCE };
 
 const ALL: readonly SampleIndustryId[] = [
   "enterprise",
@@ -94,114 +95,6 @@ const model = (
   industries,
   rows: () => ({}),
 });
-
-// ── 4.4 purchasing ──────────────────────────────────────────────────────────
-export const PURCHASING = model(
-  "purchasing",
-  {
-    demandPlans: table("demandPlans", t("Demand plans", "수요 계획"), {
-      item: toItem(),
-      month,
-      expected: quantity("demandPlans", t("Expected demand", "예상 소요")),
-      planned: quantity("demandPlans", t("Planned orders", "계획 발주")),
-      unit,
-    }),
-    purchaseOrders: table(
-      "purchaseOrders",
-      t("Purchase orders", "발주"),
-      {
-        supplier: toPartner(t("Supplier", "공급사")),
-        owner: toPerson(t("Owner", "담당")),
-        place: toPlace(t("Receive at", "입고 위치")),
-        status: DOC_STATUS,
-        start: date(t("Ordered on", "발주일")),
-        end: date(t("Due on", "납기일")),
-        registeredAt,
-        lineCount: count(t("Lines", "줄 수"), "§purchaseLines.order"),
-        total: sum(
-          t("Total", "총액"),
-          "§purchaseLines.order",
-          "§purchaseLines.amount",
-          CURRENCY,
-        ),
-      },
-      {
-        title: "id",
-        periods: period("purchaseOrders", t("Lead time", "납기"), true),
-      },
-    ),
-    purchaseLines: table("purchaseLines", t("Order lines", "발주 줄"), {
-      order: parentLine("§purchaseOrders", t("Order", "발주")),
-      supplier: toPartner(t("Supplier", "공급사")),
-      ...itemLine("purchaseLines"),
-      accepted: sum(
-        t("Accepted", "합격 수량 합"),
-        "§receiptChecks.line",
-        "§receiptChecks.accepted",
-      ),
-    }),
-    receiptChecks: table("receiptChecks", t("Receipt checks", "입고 검수"), {
-      line: link(
-        t("Order line", "발주 줄"),
-        "§purchaseLines",
-        "id",
-        {},
-        {
-          inverse: t("Checks", "검수"),
-        },
-      ),
-      checker: toPerson(t("Checked by", "검수자")),
-      date: date(t("Checked on", "검수일")),
-      received: quantity("receiptChecks", t("Received", "입고 수량")),
-      accepted: quantity("receiptChecks", t("Accepted", "합격 수량")),
-      rejected: quantity("receiptChecks", t("Rejected", "불합격 수량")),
-      unit,
-      result: choice(
-        t("Result", "판정"),
-        states(
-          ["pass", "Pass", "합격", "positive"],
-          ["partial", "Conditional", "조건부", "notice"],
-          ["fail", "Fail", "불합격", "negative"],
-        ),
-      ),
-      reason: choice(
-        t("Reason", "불합격 사유"),
-        states(["size", "Size", "치수"], ["finish", "Finish", "외관"]),
-      ),
-    }),
-    supplierScores: table(
-      "supplierScores",
-      t("Supplier scores", "공급사 평가"),
-      {
-        supplier: toPartner(t("Supplier", "공급사")),
-        month,
-        onTime: percent(t("On time", "납기 준수율")),
-        passRate: percent(t("Pass rate", "합격률")),
-        ordered: money(t("Ordered", "발주액")),
-      },
-    ),
-  },
-  {
-    partners: {
-      orderCount: count(
-        t("Purchase orders", "발주 수"),
-        "§purchaseOrders.supplier",
-      ),
-      orderTotal: sum(
-        t("Ordered total", "발주액 합"),
-        "§purchaseLines.supplier",
-        "§purchaseLines.amount",
-        CURRENCY,
-      ),
-    },
-    items: {
-      orderLineCount: count(
-        t("Order lines", "발주 줄 수"),
-        "§purchaseLines.item",
-      ),
-    },
-  },
-);
 
 // ── 4.5 production and quality ──────────────────────────────────────────────
 export const PRODUCTION = model(
@@ -1256,9 +1149,9 @@ export const LARGE_ROWS: Readonly<Record<string, number>> = {
   monthlyHeadcount: 480,
   demandPlans: 720,
   purchaseOrders: 300,
-  purchaseLines: 900,
-  receiptChecks: 950,
-  supplierScores: 360,
+  purchaseLines: 500,
+  receiptChecks: 480,
+  supplierScores: 144,
   productionPlans: 80,
   jobOrders: 480,
   materialUses: 990,

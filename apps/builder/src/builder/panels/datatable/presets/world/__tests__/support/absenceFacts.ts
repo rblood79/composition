@@ -24,6 +24,9 @@ const WORK: readonly (readonly [
   ["countRounds", "owner", "start"],
   ["countLines", "counter", "countedAt"],
   ["stockAdjustments", "approver", "date"],
+  ["purchaseOrders", "owner", "start"],
+  ["purchaseOrders", "owner", "registeredAt"],
+  ["receiptChecks", "checker", "date"],
   // (Of the model's own tables, a long leave only: a course may end in a check.)
   ["assignments", "person", "start"],
   ["personSkills", "person", "checkedOn"],

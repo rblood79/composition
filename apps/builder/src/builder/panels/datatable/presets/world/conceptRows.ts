@@ -7,12 +7,10 @@ import {
   FAMILY_NAMES,
   GIVEN_NAMES,
 } from "./industries/people";
+import { isoDay, isoTime } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import { DAY, type SampleWorld, type WorldComponent } from "./world";
 
-const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
-/** A wall time with no zone, as the date fields read it. */
-const isoTime = (time: number) => new Date(time).toISOString().slice(0, 16);
 const pad = (value: number, length = 4) => String(value).padStart(length, "0");
 const at = (value: number) => Math.round(value * 10_000) / 10_000;
 

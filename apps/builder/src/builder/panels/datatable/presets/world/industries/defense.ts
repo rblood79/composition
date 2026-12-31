@@ -439,6 +439,18 @@ export const DEFENSE: SampleContent = {
     "§countRounds": ["Inventory checks", "재물 조사 회차"],
     "§countRounds.site": ["Base", "기지"],
     "§countLines": ["Inventory check lines", "재물 조사 줄"],
+    "§demandPlans": ["Requirement plans", "소요 계획"],
+    "§demandPlans.expected": ["Expected requirement", "예상 소요"],
+    "§purchaseOrders": ["Procurement orders", "조달 발주"],
+    "§purchaseOrders.owner": ["Procurement officer", "조달 담당"],
+    "§purchaseLines": ["Procurement order lines", "조달 발주 줄"],
+    "§purchaseLines.order": ["Procurement order", "조달 발주"],
+    "§receiptChecks": ["Acceptance checks", "수령 검수"],
+    "§receiptChecks.line": ["Procurement order line", "조달 발주 줄"],
+    "§receiptChecks.received": ["Received", "수령 수량"],
+    "§partners.orderCount": ["Procurement orders", "조달 발주 수"],
+    "§partners.orderTotal": ["Procurement total", "조달 발주액 합"],
+    "§items.orderLineCount": ["Procurement order lines", "조달 발주 줄 수"],
   },
   options: {
     orgKinds: [

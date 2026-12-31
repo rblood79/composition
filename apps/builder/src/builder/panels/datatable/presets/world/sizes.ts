@@ -54,6 +54,13 @@ export interface SampleCounts {
   readonly shifts: number;
   /** Days off, courses and trips in the four weeks round the world's day (today's come besides). */
   readonly absences: number;
+  // ── the purchasing model's own rows
+  /** Items with a demand plan, and suppliers with a score: twelve months each. */
+  readonly plannedItems: number;
+  readonly scoredSuppliers: number;
+  readonly purchaseOrders: number;
+  /** At most: a supplier has only so many items no shelf keeps. */
+  readonly purchaseLines: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -99,6 +106,10 @@ export const SAMPLE_COUNTS: Readonly<
     hiringPlans: 4,
     shifts: 60,
     absences: 8,
+    plannedItems: 3,
+    scoredSuppliers: 2,
+    purchaseOrders: 20,
+    purchaseLines: 50,
   },
   medium: {
     orgs: 30,
@@ -140,6 +151,10 @@ export const SAMPLE_COUNTS: Readonly<
     hiringPlans: 12,
     shifts: 400,
     absences: 52,
+    plannedItems: 20,
+    scoredSuppliers: 5,
+    purchaseOrders: 120,
+    purchaseLines: 360,
   },
   large: {
     orgs: 60,
@@ -181,5 +196,9 @@ export const SAMPLE_COUNTS: Readonly<
     hiringPlans: 30,
     shifts: 980,
     absences: 120,
+    plannedItems: 60,
+    scoredSuppliers: 12,
+    purchaseOrders: 300,
+    purchaseLines: 900,
   },
 };

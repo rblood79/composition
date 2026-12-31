@@ -448,6 +448,7 @@ export const MANUFACTURING: SampleContent = {
     "§shifts": ["Work shifts", "근무 일정"],
     "§monthlyLogistics.site": ["Plant", "공장"],
     "§countRounds.site": ["Plant", "공장"],
+    "§demandPlans": ["Material plans", "자재 소요 계획"],
   },
   options: {
     orgKinds: [

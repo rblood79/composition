@@ -6,6 +6,7 @@
 import { conceptRows } from "./conceptRows";
 import type { SampleJobFamily } from "./industries/content";
 import { operationRows } from "./operationRows";
+import { HOUR, isoDay, isoTime, numberer } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import {
   DAY,
@@ -14,14 +15,6 @@ import {
   type WorldOrg,
   type WorldPerson,
 } from "./world";
-
-const HOUR = 3_600_000;
-const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
-const isoTime = (time: number) => new Date(time).toISOString().slice(0, 16);
-const numberer = (prefix: string) => {
-  let number = 0;
-  return () => `${prefix}-${String((number += 1)).padStart(4, "0")}`;
-};
 
 /** The job families, as `people.jobFamily` calls them. */
 const FAMILY_NAMES: Readonly<Record<SampleJobFamily, SampleText>> = {

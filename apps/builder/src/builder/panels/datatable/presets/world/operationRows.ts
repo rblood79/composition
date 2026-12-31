@@ -5,6 +5,7 @@
  * checks, work steps, the weeks ahead) draws from its own random stream.
  */
 import type { SeededRandom } from "@composition/sample-data";
+import { HOUR, isoDay, isoTime, numberer } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import {
   DAY,
@@ -16,14 +17,7 @@ import {
   type WorldVisit,
 } from "./world";
 
-const HOUR = 3_600_000;
-const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
-const isoTime = (time: number) => new Date(time).toISOString().slice(0, 16);
 const dayStart = (time: number) => Math.floor(time / DAY) * DAY;
-const numberer = (prefix: string) => {
-  let number = 0;
-  return () => `${prefix}-${String((number += 1)).padStart(4, "0")}`;
-};
 const pushTo = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
   const list = map.get(key);
   if (list) list.push(value);

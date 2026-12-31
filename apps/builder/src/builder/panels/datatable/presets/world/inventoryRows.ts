@@ -6,6 +6,7 @@
 import type { SeededRandom } from "@composition/sample-data";
 import { conceptRows, moneyOf } from "./conceptRows";
 import { COUNTRY_REGIONS } from "./industries/people";
+import { dayAt, HOUR, isoDay, isoTime, numberer } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import {
   DAY,
@@ -14,15 +15,6 @@ import {
   type WorldLocation,
   type WorldPerson,
 } from "./world";
-
-const HOUR = 3_600_000;
-const isoDay = (time: number) => new Date(time).toISOString().slice(0, 10);
-const isoTime = (time: number) => new Date(time).toISOString().slice(0, 16);
-const dayAt = (value: unknown) => Date.parse(`${String(value)}T00:00:00Z`);
-const numberer = (prefix: string) => {
-  let number = 0;
-  return () => `${prefix}-${String((number += 1)).padStart(4, "0")}`;
-};
 
 type Kind = "in" | "out" | "move";
 type DocStatus = "draft" | "approved" | "active" | "done" | "cancelled";
@@ -123,7 +115,15 @@ interface Point {
   readonly longitude: number;
 }
 
+const made = new WeakMap<SampleWorld, SampleRows>();
+/** Made once for a world: what purchasing received is what came in here. */
 export function inventoryRows(world: SampleWorld): SampleRows {
+  let rows = made.get(world);
+  if (!rows) made.set(world, (rows = makeInventoryRows(world)));
+  return rows;
+}
+
+function makeInventoryRows(world: SampleWorld): SampleRows {
   const { content, counts, now, start } = world;
   const say = (value: SampleText) => value[world.input.locale === "ko" ? 1 : 0];
   const money = moneyOf(world);
