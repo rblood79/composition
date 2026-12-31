@@ -551,31 +551,6 @@ function frameElement(node: NodeEntry): string {
   });
 }
 /**
- * The layout a node belongs to, and whether it is the layout's template root (a preset applies to
- * the whole frame) or a Frame slot inside the template (a preset applies to a content area). The
- * one function the preset command, `moveLayoutContent`'s caller and the UI share — `ownerOf` is the
- * parent, which for a nested slot is a template node, not the layout.
- */
-export function layoutContainerOf(
-  reader: CatalogReader,
-  nodeId: NodeId,
-): { definitionId: EntryId<"definition">; isRoot: boolean } | undefined {
-  const node = reader.getEntry(nodeId);
-  if (node?.kind !== "node") return undefined;
-  let ownerId = reader.ownerOf(nodeId);
-  let owner = ownerId ? reader.getEntry(ownerId) : undefined;
-  while (owner?.kind === "node") {
-    ownerId = reader.ownerOf(owner.id);
-    owner = ownerId ? reader.getEntry(ownerId) : undefined;
-  }
-  if (owner?.kind !== "definition" || owner.usage !== "layout")
-    return undefined;
-  const isRoot = owner.templateRootId === nodeId;
-  if (!isRoot && !(node.slot && node.definitionId === FRAME_DEFINITION))
-    return undefined;
-  return { definitionId: owner.id, isRoot };
-}
-/**
  * Whether the layout has a `main` outside the container's own slots (the ones a replace removes):
  * HC1 allows one `main` per page, so a preset applied inside makes its `main` a `section` then. The
  * container itself counts — a preset's `main` inside a `main` slot would nest one in the other.

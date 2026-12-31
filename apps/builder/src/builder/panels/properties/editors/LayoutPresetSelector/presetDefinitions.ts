@@ -544,7 +544,8 @@ export const LAYOUT_PRESETS: Record<string, LayoutPreset> = {
           display: "grid",
           gridTemplateColumns: "1fr 1fr 1fr 1fr",
           flex: "1",
-          minHeight: LIST_SLOT_MIN_HEIGHT,
+          // (남는 높이를 채우는 main 의 하한은 모두 같다 — 아래에 놓인 것이 없어지면 이 값으로 돌아간다.)
+          minHeight: EMPTY_SLOT_MIN_HEIGHT,
         },
         responsiveStyle: {
           tablet: { gridTemplateColumns: "1fr 1fr" },

@@ -69,14 +69,15 @@ export type SlotContent = (typeof SLOT_CONTENTS)[number];
 
 /** A4 — Slot 이 아닌 본문 직속 요소. */
 export interface LooseSpec {
-  at: "first" | "beforeMain" | "afterMain" | "end";
+  /** `append` = 자리를 지정하지 않음 (팔레트 · 붙여 넣기), `end` = 맨 끝을 지정함 (끌어 놓기). */
+  at: "first" | "beforeMain" | "afterMain" | "end" | "append";
   width: "auto" | "fixed" | "full";
   height: number;
   absolute: boolean;
 }
 /** A8 — 작성자가 직접 바꾼 배치. */
 export type AuthorChange =
-  "none" | "tracks" | "evenTracks" | "mainMoved" | "reordered";
+  "none" | "tracks" | "evenTracks" | "mainMoved" | "reordered" | "mainHeight";
 /** A7 — 적용 뒤 본문에서 하는 조작. */
 export type AfterOp =
   | { kind: "add"; loose: LooseSpec }
@@ -101,7 +102,7 @@ export interface PresetScenario {
 }
 
 const looseSpec: fc.Arbitrary<LooseSpec> = fc.record({
-  at: fc.constantFrom("first", "beforeMain", "afterMain", "end"),
+  at: fc.constantFrom("first", "beforeMain", "afterMain", "end", "append"),
   width: fc.constantFrom("auto", "fixed", "full"),
   // (800 은 화면 한 장에 가까운 큰 요소 — 카드 + 테이블.)
   height: fc.constantFrom(24, 40, 800),
@@ -124,6 +125,7 @@ const authorChange: fc.Arbitrary<AuthorChange> = fc.oneof(
       "evenTracks",
       "mainMoved",
       "reordered",
+      "mainHeight",
     ),
   },
 );
@@ -145,6 +147,7 @@ const afterOp: fc.Arbitrary<AfterOp> = fc.oneof(
         "beforeMain",
         "afterMain",
         "end",
+        "append",
         "intoMain",
       ),
     }),
@@ -221,6 +224,10 @@ const FRAME = "lib:definition:type-frame";
 const BUTTON = "lib:definition:origin-component-button";
 const SIDE_PANEL = "lib:definition:origin-component-sidenavpanel";
 const PAINT = "#ff0000";
+/** The height the author gives the content area (A8 `mainHeight`). */
+const AUTHOR_HEIGHT = 500;
+/** Presets whose `main` is one card of a grid (an `auto` row), not what fills the frame. */
+const MAIN_IS_A_CARD = ["content-dashboard", "content-settings"];
 const EPSILON = 0.5;
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -351,6 +358,8 @@ interface Ledger {
   innerSlots: Map<NodeId, string>;
   /** A slot's own paint. */
   painted: { slot: NodeId; slotName: string }[];
+  /** A slot's own alignment, with nothing in it. */
+  aligned: NodeId[];
   /** Body children in flow, in the order they were made. */
   loose: NodeId[];
   /** Which side of `main` each was put on — by the author, or by the last operation on it. */
@@ -403,6 +412,7 @@ export async function runPresetScenario(
     arranged: [],
     innerSlots: new Map(),
     painted: [],
+    aligned: [],
     loose: [],
     side: new Map(),
   };
@@ -519,6 +529,11 @@ export async function runPresetScenario(
     if (slot.definitionId !== FRAME) {
       // An origin instance (App header · side panel): the author can change it, or point at it.
       if (content === "asPreset") return;
+      if (content === "paint") {
+        style(id, { backgroundColor: PAINT });
+        ledger.painted.push({ slot: id, slotName: slot.slotName });
+        return;
+      }
       if (content === "pointed" && slot.definitionId.includes("sidenavpanel")) {
         eventFrom({
           opcode: "capability",
@@ -539,6 +554,7 @@ export async function runPresetScenario(
         break;
       case "innerOnly":
         style(id, { justifyContent: "center" });
+        ledger.aligned.push(id);
         return;
       case "innerElement": {
         // (A column where the preset has a row, a row elsewhere: the author's own either way.)
@@ -644,7 +660,9 @@ export async function runPresetScenario(
         ? Math.max(main, 0)
         : at === "afterMain"
           ? main + 1
-          : undefined;
+          : at === "end"
+            ? children().filter((id) => id !== moved).length
+            : undefined;
   };
   const addLoose = (spec: LooseSpec) => {
     const id = element(
@@ -667,6 +685,8 @@ export async function runPresetScenario(
 
   /** The columns as the author sized them (A8 `tracks` · `evenTracks`): no later operation in the body drops that. */
   let sized: string | undefined;
+  /** The main slot the author gave a height (A8 `mainHeight`): no preset or operation drops it. */
+  let heightOf: NodeId | undefined;
   /** A8 — returns whether the frame is no longer a preset's. */
   const authorChange = (
     change: AuthorChange,
@@ -701,6 +721,11 @@ export async function runPresetScenario(
         fail("N8", "작성자가 맨 앞으로 옮긴 main 이 같은 조작에서 되돌려졌다");
       return true;
     }
+    if (change === "mainHeight") {
+      style(main, { height: AUTHOR_HEIGHT });
+      heightOf = main;
+      return false;
+    }
     if (layoutOf(rootId).display !== "grid" || !columns.length) return false;
     if (change === "tracks" || change === "evenTracks") {
       // (A length a preset never writes, or sizes it does write — in another column.)
@@ -723,6 +748,8 @@ export async function runPresetScenario(
 
   // ---- the checks ------------------------------------------------------------------------------
 
+  /** Slots a part of the new preset's took the place of. */
+  const partsInstead = new Set<NodeId>();
   const inLayout = (id: string) => {
     for (let at: string | undefined = id, hops = 0; at && hops < 64; hops++) {
       const entry = graph.getEntry(at);
@@ -762,13 +789,31 @@ export async function runPresetScenario(
       if (!inLayout(id) || node(id).slot?.name !== name)
         fail("N1", `안쪽 프리셋의 Slot ${name} (${id}) 이 없다`);
     for (const { slot, slotName } of ledger.painted) {
-      // (An empty slot's paint goes to the part that takes its place; with the slot when no preset slot has its name.)
+      // (An empty slot's paint goes to the part that takes its place.)
       const now = graph.getEntry(slot)
         ? slot
         : slots().find((item) => item.slotName === slotName)?.nodeId;
-      if (!now) continue;
-      if (!JSON.stringify(node(now).visual).toLowerCase().includes("ff0000"))
+      if (!now) fail("N1", `칠한 Slot ${slotName} 이 없다`);
+      else if (
+        !JSON.stringify(node(now).visual).toLowerCase().includes("ff0000")
+      )
         fail("N1", `Slot ${slotName} 의 칠이 없다`);
+    }
+    for (const id of ledger.aligned) {
+      // (An empty slot whose name the preset has as an origin's part gives way to that part.)
+      const entry = graph.getEntry(id);
+      if (!entry) {
+        if (!partsInstead.has(id))
+          fail("N1", `안쪽 배치를 정한 Slot ${id} 가 없다`);
+      } else if (layoutOf(id).justifyContent !== "center")
+        fail("N1", `Slot ${id} 의 안쪽 정렬이 없다`);
+    }
+    if (heightOf) {
+      const { height } = catalogAuthoredValues(node(heightOf).sizing) as {
+        height?: unknown;
+      };
+      if (Number.parseFloat(String(height)) !== AUTHOR_HEIGHT)
+        fail("N1", `작성자가 정한 main 의 높이가 ${String(height)} 이 됐다`);
     }
   };
   const overlap = (a: Box, b: Box) =>
@@ -784,7 +829,7 @@ export async function runPresetScenario(
   const checkPlaces = async (at: {
     preset: string | undefined;
     sides: boolean;
-    /** Areas kept as more columns of a row: `main` has what they leave, and the row may not fit (see the table's open cells). */
+    /** What was moved into a slot may be wider than it (see the table's open cells). */
     columns?: boolean;
     /** Only note what is broken now (the author's own arrangement, before an operation in it). */
     note?: boolean;
@@ -833,7 +878,6 @@ export async function runPresetScenario(
       // N3 — on the page.
       if (Math.abs(root.width - width) > EPSILON)
         where("N3", `본문 폭 ${root.width} ≠ 화면 ${width}`);
-      // (Areas kept as more columns of a row: with wide ones the row is wider than a tablet.)
       for (const item of at.preset && !at.columns ? shown : [])
         if (
           item.box.x < -EPSILON ||
@@ -899,7 +943,35 @@ export async function runPresetScenario(
               `main 의 x · 폭 ${Math.round(mainBox.x)},${Math.round(mainBox.width)} ≠ 새 프리셋 ${fresh.x},${fresh.width}`,
             );
         }
+        // … and gives none of its height to what stands under it.
+        const under = flow.some(
+          (item) =>
+            !names.has(item.id) &&
+            children().indexOf(item.id) > children().indexOf(main),
+        );
+        if (
+          mainBox &&
+          under &&
+          !heightOf &&
+          !MAIN_IS_A_CARD.includes(at.preset)
+        ) {
+          const { height } = options.fresh(at.preset)[breakpoint];
+          if (mainBox.height < height - 1)
+            where(
+              "N4",
+              `main 의 높이 ${Math.round(mainBox.height)} < 새 프리셋 ${Math.round(height)}`,
+              "main height",
+            );
+        }
       }
+      // N1 — the height the author gave it is the one it has.
+      if (
+        heightOf &&
+        mainBox &&
+        at.preset &&
+        Math.abs(mainBox.height - AUTHOR_HEIGHT) > EPSILON
+      )
+        where("N1", `main 의 높이 ${mainBox.height} ≠ 정한 ${AUTHOR_HEIGHT}`);
       // N8 — what was put before `main` is above it, what was put after it below …
       if (at.preset && mainBox)
         for (const item of shown) {
@@ -1072,6 +1144,24 @@ export async function runPresetScenario(
     const target = ask.targets[(pick - 1) % Math.max(ask.targets.length, 1)];
     if (pick && target) into[ask.nodeId] = target;
   });
+  const toSlots = LAYOUT_PRESETS[scenario.to]!.slots;
+  if (scenario.mode === "rearrange")
+    for (const slot of fromSlots) {
+      const kind = contentAt(fromSlots.indexOf(slot));
+      if (slot.definitionId !== FRAME) continue;
+      if (
+        toSlots.some((item) => item.name === slot.slotName && item.instanceOf)
+      )
+        partsInstead.add(slot.nodeId);
+      // (Only styled: it stays, and nothing is asked.)
+      if (
+        (kind === "paint" || kind === "innerOnly") &&
+        // (A preset's part in it that something else points at is asked about.)
+        !slot.childCount &&
+        asks.some((ask) => ask.nodeId === slot.nodeId)
+      )
+        fail("N1", `꾸미기만 한 빈 Slot ${slot.slotName} 을 묻는다`);
+    }
   let applied = false;
   oneStep(() => {
     applied = apply(scenario.to, scenario.mode, { into });
@@ -1083,22 +1173,32 @@ export async function runPresetScenario(
     for (const [id, { loose }] of ledger.elements)
       if (!loose) ledger.elements.delete(id);
     ledger.arranged.length = 0;
+    ledger.painted.length = 0;
+    ledger.aligned.length = 0;
+    heightOf = undefined;
   }
   /** A slot was left over (kept as an area, or its content moved): `main` is not as in a new preset. */
-  const leftover = asks.length > 0;
-  const toStyle = LAYOUT_PRESETS[scenario.to]!.containerStyle;
-  // (Columns that may not fit a tablet: areas kept beside a row's slots, or an origin part — an App
-  // header, as wide as its own content — moved into a slot.)
+  const extra = slots().filter(
+    (slot) => !toSlots.some((item) => item.name === slot.slotName),
+  );
+  const leftover = asks.length > 0 || extra.length > 0;
+  // N1 의 반대쪽 — a slot nobody touched goes with its preset.
+  if (scenario.mode === "rearrange")
+    for (const slot of extra)
+      if (
+        !asks.some((ask) => ask.nodeId === slot.nodeId) &&
+        !ledger.painted.some((item) => item.slot === slot.nodeId) &&
+        !ledger.aligned.includes(slot.nodeId)
+      )
+        fail("N1", `손대지 않은 빈 Slot ${slot.slotName} 이 남았다`);
+  // (An origin part — an App header, as wide as its own content — moved into a side slot may not fit
+  // there, nor several leftovers side by side in a `main` the author made a row.)
+  const movedAsks = asks.filter((ask) => into[ask.nodeId]);
   const columns =
-    (toStyle?.display === "flex" &&
-      toStyle.flexDirection === "row" &&
-      asks.some(
-        (ask) =>
-          !into[ask.nodeId] && !["header", "footer"].includes(ask.slotName),
-      )) ||
-    asks.some(
+    movedAsks.filter((ask) => into[ask.nodeId] === "main").length > 1 ||
+    movedAsks.some(
       (ask) =>
-        into[ask.nodeId] &&
+        into[ask.nodeId] !== "main" &&
         fromSlots.find((slot) => slot.nodeId === ask.nodeId)?.definitionId !==
           FRAME,
     );
@@ -1125,10 +1225,19 @@ export async function runPresetScenario(
         : undefined;
     const target = op.kind === "add" ? undefined : pick(op.which);
     if (op.kind !== "add" && !target) continue;
+    const styles = () =>
+      JSON.stringify(
+        [rootId, ...children()]
+          .filter((id) => id !== addedId)
+          .map((id) => [node(id).layout, node(id).responsive].map(sorted)),
+      );
+    let addedId: NodeId | undefined;
+    const stood = styles();
     oneStep(() => {
-      if (op.kind === "add")
-        ledger.side.set(addLooseStep(op.loose), sideOf(op.loose.at));
-      else if (op.kind === "delete") {
+      if (op.kind === "add") {
+        addedId = addLooseStep(op.loose);
+        ledger.side.set(addedId, sideOf(op.loose.at));
+      } else if (op.kind === "delete") {
         workspace.execute(
           removeTargets({ targets: [{ kind: "node", id: target! }] }),
         );
@@ -1161,6 +1270,33 @@ export async function runPresetScenario(
         ledger.side.set(target!, sideOf(op.to));
       }
     });
+    if (addedId && op.kind === "add" && !op.loose.absolute) {
+      const footer = slots().find((slot) => slot.slotName === "footer");
+      const [at, end] = [addedId, footer?.nodeId].map((id) =>
+        children().indexOf(id!),
+      );
+      if (op.loose.at === "append" && end! >= 0 && at! > end!)
+        fail("N8", "자리를 지정하지 않고 넣은 요소가 바닥글 뒤에 있다");
+      if (own && scenario.authorAfter === "mainMoved") {
+        if (styles() !== stood)
+          fail("N1", "직접 짠 배치에 넣으니 있던 것의 자리가 바뀌었다");
+        for (const breakpoint of SCENARIO_BREAKPOINTS) {
+          workspace.setBreakpoint(breakpoint);
+          const [added, root] = [box(addedId)!, box(rootId)!];
+          const width = op.loose.width === "fixed" ? 200 : root.width;
+          if (
+            Math.abs(added.x) > EPSILON ||
+            added.width < width - EPSILON ||
+            Math.abs(added.height - op.loose.height) > EPSILON
+          )
+            fail(
+              "N3",
+              `${breakpoint} · 직접 짠 배치에 넣은 요소 (${round(added)}) 가 전체 폭의 새 줄이 아니다`,
+            );
+        }
+        workspace.setBreakpoint("desktop");
+      }
+    }
     checkKept(scenario.mode !== "replace");
     await checkPlaces({
       preset: own ? undefined : scenario.to,

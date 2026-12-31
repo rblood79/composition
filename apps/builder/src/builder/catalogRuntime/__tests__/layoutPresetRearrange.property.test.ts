@@ -33,14 +33,15 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  * | N2   | 본문의 직속 요소 · Slot 이 서로 겹치지 않는다                                                   | 세 폭에서 상자 교차 0 (앱 틀의 머리글 ↔ 화면 높이 옆 메뉴는 설계상 겹침)  |
  * | N3   | 모든 요소가 페이지 안에 보인다                                                                  | 본문 폭 = 화면 폭 · 상자가 본문 상자 안 · 작성자 요소의 상자가 0 이       |
  * |      |                                                                                                | 아니다 · 본문 직속 요소의 높이 = 준 높이                                  |
- * | N4   | 본문 (`main`) 이 무너지지 않는다                                                                | 폭 ≥ 60 · 빈 `main` 의 높이 ≥ 60 (빈 Slot 하한) · `main` 밖 Slot 을       |
+ * | N4   | 본문 (`main`) 이 무너지지 않는다 · 뒤에 놓인 요소에 높이를 내주지 않는다                        | 폭 ≥ 60 · 빈 `main` 의 높이 ≥ 60 (빈 Slot 하한) · 뒤에 직속 요소가 있으면 |
+ * |      |                                                                                                | 높이 ≥ 새 프리셋의 높이 · `main` 밖 Slot 을                               |
  * |      |                                                                                                | 건드리지 않았으면 x · 폭이 새로 적용한 프리셋과 같다                      |
  * | N5   | Canvas 와 Preview 의 좌표가 같다                                                                | 브라우저 시험 `tests/parity/layoutPresetRearrange.property.browser.test.ts` |
  * | N6   | 한 번의 조작은 실행 취소 한 번으로 돌아간다                                                     | history +1 · Undo 뒤 문서 = 전 · Redo 뒤 문서 = 후                        |
  * | N7   | 같은 프리셋을 다시 적용해도 달라지지 않는다                                                     | 문서 전체 JSON 동일 — 적용 직후 (덮어쓰기는 재배치를 한 번 적용한         |
  * |      |                                                                                                | 뒤부터) · 본문 조작 뒤마다                                                |
  * | N8   | `main` 앞에 둔 것은 위, 뒤에 둔 것은 아래 — 위아래 순서는 본문의 자식 순서다 · 작성자가 옮긴    | 적용 전 자리 · 조작이 정한 자리와 `main` 의 y · 직속 요소 ↔ 머리글 ·      |
- * |      | Slot 순서는 그 조작에서 되돌려지지 않는다                                                       | 바닥글 · 다른 직속 요소의 y 순서 · 옮긴 직후의 자식 순서                  |
+ * |      | Slot 순서는 그 조작에서 되돌려지지 않는다 · 자리를 지정하지 않고 넣으면 바닥글 앞               | 바닥글 · 다른 직속 요소의 y 순서 · 옮긴 직후의 자식 순서                  |
  *
  * 입력 축 (A) — 무엇을 바꿔 가며 보나
  *
@@ -50,13 +51,13 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  * | A2   | 화면 폭                  | desktop 1920 · tablet 768 · mobile 390 — 모든 경우에서 셋 다 잰다                                   |
  * | A3   | Slot 내용                | 프리셋 그대로 · 요소 · 안쪽 배치만 · 방향 + 요소 둘 · 정렬만 + 요소 둘 · 칠 · 변수 · 이벤트 · 다른  |
  * |      |                          | 요소가 가리키는 부품 · 페이지가 넣은 내용 · 안쪽 프리셋 (원본 부품 Slot 은 이름 변경 · 가리킴)      |
- * | A4   | 본문 직속 요소 (0 ~ 3)   | 자리 (맨 앞 · main 앞 · main 뒤 · 맨 끝) × 폭 (자동 · 200px · 100%) × 높이 (24 · 40 · 800) ×        |
+ * | A4   | 본문 직속 요소 (0 ~ 3)   | 자리 (맨 앞 · main 앞 · main 뒤 · 맨 끝 · 지정 안 함) × 폭 (자동 · 200px · 100%) × 높이 (24 · 40 · 800) ×        |
  * |      |                          | `absolute`                                                                                          |
  * | A5   | 적용 방식                | 재배치 · 덮어쓰기 · 병합                                                                            |
  * | A6   | 자리 없는 Slot           | 따로 유지 · 고를 수 있는 Slot 중 하나로 옮김                                                        |
  * | A7   | 적용 뒤 조작 (0 ~ 3)     | 추가 · 이동 (본문 안 · main 안으로) · 삭제 · `absolute` 로 바꿈                                     |
  * | A8   | 작성자가 직접 바꾼 배치  | 없음 · 첫 열을 300px 로 · 모든 열을 1fr 로 · main 을 새 열로 옮김 · main 을 맨 앞으로 (적용 전 ·    |
- * |      |                          | 적용 뒤 각각)                                                                                       |
+ * |      |                          | 적용 뒤 각각) · main 의 높이를 500 으로                                                                                       |
  *
  * 축과 불변식이 만나지 않는 칸 (재지 않는 것과 그 이유)
  *
@@ -66,25 +67,23 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  *   적용 한 번의 N1 · N6 만 재고 적용 뒤 조작은 하지 않는다.
  * - `absolute` 요소 (A4 · A7) × N2 · N3 · N8: 페이지 위에 겹쳐 둔 것이라 자리 · 겹침을 재지 않는다 — N1 ·
  *   N5 · N6 · N7 만.
- * - 빈 Slot 의 칠 · 안쪽 배치 × N1: 내용이 없는 Slot 은 새 프리셋에 같은 이름이 없으면 Slot 째 없어지고 칠 ·
- *   배치도 같이 간다 (같은 이름의 부품이 대신 서면 칠은 그 부품이 받는다).
+ * - 빈 Slot 의 안쪽 배치 × N1: 같은 이름의 원본 부품이 대신 서면 칠만 그 부품이 받는다 (안쪽 배치는 Frame 의
+ *   것이다). 이름이 없는 프리셋에서는 묻지 않고 따로 남는다 (사용자 결정 2027-01-01).
  * - 정렬만 둔 Slot 에 `display` 가 없던 경우 × N1 안쪽 배치: 그 정렬은 하는 일이 없었고 새 프리셋이 Slot 을
  *   배치한다 — 재지 않는다.
- * - 본문 뒤에 큰 요소 × N4: `main` 이 화면의 남은 높이를 채우는 프리셋에서 `main` 은 뒤에 놓인 요소만큼
- *   낮아진다 (빈 `main` 은 60 까지). 「`main` 은 화면 높이를 유지하고 페이지가 길어진다」 로 바꿀지는
- *   사용자 결정.
- * - 작성자가 직접 바꾼 배치 (A8, 적용 뒤) × N3 · N4 · N7 · N8: 프리셋의 자리가 아니라 작성자의 자리라 거기
- *   넣은 요소의 자리를 계산하지 않는다 (grid 가 빈 칸에 놓는다 — 모바일에서 숨은 열에 놓일 수 있다).
- *   새로 겹치는 것이 없는지 (N2) · 바꾼 것이 남는지 (옮긴 Slot 순서 · 고친 열 크기) 와 N1 · N5 · N6 만
- *   잰다. 전체 폭의 새 행에 놓을지는 사용자 결정.
- * - 가로 프리셋에 따로 유지한 영역 · Slot 안으로 옮긴 원본 부품 (App header 등) × N3 상자 · N4 폭:
- *   머리글 · 바닥글이 아닌 영역은 열로 남아 `main` 은 남은 폭을 갖고 (tablet 에서 넓은 영역 둘이면 60
- *   아래), 열의 합이나 부품의 최소 폭이 화면보다 넓으면 끝 열이 밖으로 나간다. 좁아지는 것은 기존 한계다.
- *   App header 를 가로로 둔 `main` 에 옮긴 경우의 넘침 (tablet 36px) 은 안쪽 방향을 지키면서 생겼다 — 전에는
- *   방향이 풀려 세로로 쌓여서 들어갔다. 기록만 한다.
+ * - 본문 **앞** 의 큰 요소 × N4: `main` 은 앞에 놓인 요소만큼 낮아진다 (빈 `main` 은 60 까지). 뒤에 놓인
+ *   요소만 페이지를 늘린다 (사용자 결정 2027-01-01) — 그때 `main` 의 최소 높이는 화면 높이 (`100vh`) 라
+ *   머리글이 있으면 그만큼 (56) 높아진다. Slot 안쪽에 적용한 프리셋의 `main` 은 화면을 채우는 것이 아니라
+ *   대상이 아니고, 격자의 카드 하나인 `main` (Dashboard · Settings content) 도 아니다.
+ * - 작성자가 직접 바꾼 배치 (A8, 적용 뒤) × N4 · N7 · N8: 프리셋의 자리가 아니라 작성자의 자리다. 거기
+ *   넣은 요소는 전체 폭의 새 줄로 맨 아래에 놓이고 있던 것은 움직이지 않는다 (사용자 결정 2027-01-01 —
+ *   `mainMoved` 에서 폭 · 있던 것의 자리를 잰다). 새로 겹치는 것이 없는지 (N2) · 바꾼 것이 남는지와 N1 ·
+ *   N5 · N6 도 잰다.
+ * - `main` 밖의 Slot 으로 옮긴 원본 부품 (App header 등) · `main` 하나로 옮긴 둘 이상 × N3 상자 · N4 폭:
+ *   부품의 최소 폭이 그 Slot 의 열보다 넓거나, 가로로 둔 `main` 안에 나란히 서서 화면보다 넓을 수 있다.
+ *   (따로 유지한 영역은 tablet 에서 줄로 내려가므로 잰다.)
  * - 작성자의 정렬 값이 프리셋이 쓰는 값과 같은 경우 × N1 안쪽 배치: 값으로는 누구 것인지 가릴 수 없어
  *   프리셋의 것으로 읽고, Slot 은 새 프리셋의 배치를 받는다.
- * - 표가 찾았지만 고치지 않은 기존 문제는 아래 `KNOWN` 에 실패하는 경우로 둔다.
  *
  * 실행
  *
@@ -242,28 +241,65 @@ const FOUND: Record<string, Partial<PresetScenario>> = {
       slots: ["asPreset", "element", "asPreset"],
       after: [{ kind: "add", loose: { ...band, at: "end" } }],
     },
-};
-
-/**
- * Cases the table found and that are not fixed: problems older than the table, recorded with their
- * reproduction in `.agent/memory/layout-preset-remaining-2026-12-31.md`. Each fails here (`it.fails`);
- * one that passes after a fix moves to `FOUND`.
- */
-const KNOWN: Record<string, PresetScenario> = {
-  // `arrangedFrame` reads a Widget Panel with a footer kept across it as a Holy Grail (its slots by
-  // name): what is put in the body then goes above the aside's own row on a tablet (N7).
-  "N7 — a kept footer makes a Widget Panel read as a Holy Grail": {
-    ...base,
+  "N7 — a kept footer under a row a tablet has more (Widget Panel)": {
     from: "holy-grail",
     to: "dashboard-widgets",
     slots: ["asPreset", "asPreset", "asPreset", "asPreset", "element"],
-    loose: [{ width: "auto", height: 24, absolute: false, at: "afterMain" }],
+    loose: [{ ...band, width: "auto", at: "afterMain" }],
+    after: [{ kind: "add", loose: { ...band, width: "fixed", at: "end" } }],
+  },
+  // The user's decisions (2027-01-01).
+  "N4 — main gives none of its height to what is put under it": {
+    to: "app-shell",
+    after: [{ kind: "add", loose: { ...band, at: "append", height: 800 } }],
+  },
+  "N1 · N7 — the author's height of main over the screen's": {
+    to: "app-shell",
+    loose: [{ ...band, at: "afterMain" }],
+    authorAfter: "mainHeight",
+    after: [{ kind: "add", loose: { ...band, at: "end" } }],
+  },
+  "N1 — the author's height of main in a column (and where a row stacks)": {
+    to: "list-detail",
+    authorBefore: "mainHeight",
+  },
+  "N8 — without a place: before the footer": {
+    to: "holy-grail",
+    after: [{ kind: "add", loose: { ...band, at: "append" } }],
+  },
+  "N3 — in the author's own arrangement: a row across, not a hidden column": {
+    from: "sidebar-left",
+    to: "app-shell-end",
+    loose: [{ ...band, at: "beforeMain", height: 800 }],
+    authorAfter: "mainMoved",
     after: [
-      {
-        kind: "add",
-        loose: { width: "fixed", height: 24, absolute: false, at: "end" },
-      },
+      { kind: "add", loose: { ...band, at: "first" } },
+      { kind: "add", loose: { ...band, width: "auto", at: "append" } },
     ],
+  },
+  "N1 — an empty slot the author painted or aligned stays": {
+    from: "holy-grail",
+    slots: ["paint", "innerOnly", "asPreset", "asPreset", "asPreset"],
+  },
+  "N3 — areas beside a row fit a tablet (App header in a row `main`)": {
+    from: "app-shell-sub",
+    to: "sidebar-left",
+    slots: ["event", "asPreset", "innerElement", "innerElement"],
+    leftover: [2, 0],
+  },
+  "N4 — two wide areas beside a List-Detail on a tablet": {
+    from: "content-settings",
+    to: "list-detail",
+    slots: [
+      "asPreset",
+      "paint",
+      "innerOnly",
+      "pointed",
+      "pointed",
+      "event",
+      "asPreset",
+    ],
+    leftover: [0, 0, 1, 1, 1, 2, 0],
   },
 };
 
@@ -286,13 +322,6 @@ describe("Layout preset — the case table (property)", () => {
     "found: %s",
     async (_name, found) => {
       expect(violationText(await run({ ...base, ...found }))).toBe("");
-    },
-  );
-
-  it.skipIf(SURVEY > 0 || !!CASE).fails.each(Object.entries(KNOWN))(
-    "known, not fixed: %s",
-    async (_name, known) => {
-      expect(violationText(await run(known))).toBe("");
     },
   );
 

@@ -96,6 +96,7 @@ import {
 } from "./resizablePairs";
 import { subtree, removeWithReferrers, withSuggested } from "./properties";
 import { catalogAppendIndex } from "./appendIndex";
+import { layoutAppendIndex } from "./layoutContainer";
 import {
   CATALOG_ROW_ITEM_TYPES,
   GROUP_REPEAT_ITEMS,
@@ -260,7 +261,7 @@ function placeAt(
 
 export interface InsertNodesInput {
   parent: NodeParent;
-  /** Position in the parent's children; absent or out of range = the end. */
+  /** Position in the parent's children; out of range = the end, absent = also, but before a layout's footer. */
   index?: number;
   /** The new subtree records (every ID new), roots first or in any order. */
   entries: readonly NodeEntry[];
@@ -302,7 +303,15 @@ const placeNew =
     addRelated(draft, input.related ?? []);
     const content = {
       parent: itemContentParent(draft, input.parent),
-      index: input.index,
+      index:
+        input.index ??
+        (input.asWritten || input.parent.kind !== "node"
+          ? undefined
+          : layoutAppendIndex(
+              reader,
+              input.parent.id,
+              input.rootIds.map((id) => byId.get(id)),
+            )),
     };
     const place = input.asWritten ? content : filledListPlace(draft, content);
     placeAt(draft, place.parent, place.index, input.rootIds, input.newId);

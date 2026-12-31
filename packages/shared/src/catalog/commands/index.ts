@@ -107,7 +107,6 @@ export {
   deleteLayout,
   duplicatePage,
   duplicateTheme,
-  layoutContainerOf,
   layoutContentSlotPath,
   layoutHasOtherMain,
   layoutSlotFills,
@@ -129,6 +128,7 @@ export {
   updateTheme,
   catalogNewSlotRole,
 } from "./project";
+export { layoutContainerOf } from "./layoutContainer";
 export {
   addCollection,
   catalogDataEntries,

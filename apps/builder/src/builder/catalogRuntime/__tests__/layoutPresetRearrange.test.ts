@@ -269,7 +269,13 @@ describe("Layout preset — rearrange", () => {
     o.apply("sidebar-left");
     expect(o.names()).toEqual(["nav", "main", "aside"]);
     expect(o.node(aside).children).toEqual([card]);
-    expect(o.node(aside).layout ?? {}).not.toHaveProperty("gridColumnStart");
+    // A column of its own, and on a tablet — where the columns do not fit — a row under the others.
+    expect(o.node(aside).layout?.gridColumnStart).toEqual(set("3"));
+    expect(o.node(aside).responsive?.tablet?.layout).toMatchObject({
+      gridColumnStart: set("1"),
+      gridColumnEnd: set("3"),
+      gridRowStart: set("2"),
+    });
     // (Beside the filling `main` it does not fold to nothing.)
     expect(o.node(aside).sizing).toHaveProperty("minWidth");
     // Back to a preset that has it: its place again.
@@ -982,7 +988,7 @@ describe("Layout preset — rearrange", () => {
       }
   }, 60_000);
 
-  it("the author's own arrangement is left as it is when something is put in it", async () => {
+  it("the author's own arrangement is left as it is when something is put in it: that is a row across under it", async () => {
     const o = await open();
     o.apply("app-shell");
     // A column of the author's own: no preset has these places.
@@ -990,7 +996,12 @@ describe("Layout preset — rearrange", () => {
     const before = JSON.stringify(o.node(o.rootId).layout);
     const text = o.put(o.rootId, "own-place");
     expect(JSON.stringify(o.node(o.rootId).layout)).toBe(before);
-    expect(o.node(text).layout ?? {}).toEqual({});
+    expect(o.node(text).layout).toEqual({
+      gridColumnStart: set("1"),
+      gridColumnEnd: set("4"),
+      gridRowStart: set("3"),
+      gridRowEnd: set("4"),
+    });
     // Tracks of another size are still the preset's.
     const sized = await open();
     sized.apply("app-shell");
@@ -1003,6 +1014,47 @@ describe("Layout preset — rearrange", () => {
       gridColumnStart: set("2"),
       gridColumnEnd: set("3"),
     });
+  });
+
+  it("what is put in without a place stands before the footer; put at the end, or over the page, last", async () => {
+    const o = await open();
+    o.apply("holy-grail");
+    const added = o.put(o.rootId, "no-place");
+    expect(o.node(o.rootId).children.slice(-2)).toEqual([
+      added,
+      o.slot("footer"),
+    ]);
+    // (In a slot of its own the end is the end.)
+    const [first, second] = [
+      o.put(o.slot("footer"), "in-footer-1"),
+      o.put(o.slot("footer"), "in-footer-2"),
+    ];
+    expect(o.node(o.slot("footer")).children).toEqual([first, second]);
+  });
+
+  it("main is as high as the screen while something stands under it, unless the author set its height", async () => {
+    const o = await open();
+    o.apply("app-shell");
+    const main = o.slot("main");
+    const minHeight = () =>
+      ({
+        ...o.node(main).sizing,
+        ...o.node(main).visual,
+      }).minHeight;
+    const fresh = minHeight();
+    const under = o.put(o.rootId, "under");
+    expect(minHeight()).toEqual(set("100vh"));
+    // A height of the author's is not held open by that minimum.
+    o.style(main, { height: 400 });
+    expect(minHeight()).toEqual(fresh);
+    o.apply("dashboard");
+    expect(o.node(main).sizing.height).toEqual(set(400));
+    o.style(main, { height: "" });
+    expect(minHeight()).toEqual(set("100vh"));
+    o.workspace.execute(
+      removeTargets({ targets: [{ kind: "node", id: under }] }),
+    );
+    expect(minHeight()).toEqual(fresh);
   });
 
   it("a row with a kept header takes another area as a column, and is a row again without it", async () => {
