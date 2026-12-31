@@ -1,1 +1,0 @@
-var e=`/composition/assets/engine_bg-biOqYTt5.wasm`;export{e as t};

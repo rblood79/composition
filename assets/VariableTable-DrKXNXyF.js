@@ -1,0 +1,1 @@
+export{t as VariableTable}from"./VariableTable-DOQ5Bsr6.js";

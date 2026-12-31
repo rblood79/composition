@@ -1,1 +1,0 @@
-export{i as initSpatialIndex}from"./spatialIndex-Bs8fw5-z.js";
