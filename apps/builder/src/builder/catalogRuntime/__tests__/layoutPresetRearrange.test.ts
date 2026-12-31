@@ -165,6 +165,7 @@ async function open() {
     names,
     slot,
     put,
+    heading,
     style,
     usePage,
     leftovers,
@@ -732,7 +733,12 @@ describe("Layout preset — rearrange", () => {
           const main = box(o.slot("main"));
           const width = { desktop: 1920, tablet: 768, mobile: 390 }[breakpoint];
           expect([main.x, main.width], at).toEqual([fresh.x, fresh.width]);
-          expect(box(text), at).toMatchObject({ x: 0, width, height: 40 });
+          // (Under `main`, in the page: an app frame's side column is as high as the screen.)
+          expect(box(text), at).toMatchObject(
+            presetKey === "app-shell"
+              ? { x: main.x, width: main.width, height: 40 }
+              : { x: 0, width, height: 40 },
+          );
           expect(box(text).y, at).toBeGreaterThanOrEqual(
             main.y + main.height - 0.5,
           );
@@ -849,6 +855,155 @@ describe("Layout preset — rearrange", () => {
           }
         }
   }, 60_000);
+
+  it("what is put in the body after a preset, moved or deleted there takes the place applying the preset again gives", async () => {
+    const LINES = /^grid(Column|Row|Template)|^display$|^flexDirection$/;
+    let count = 0;
+    for (const presetKey of PRESET_ORDER)
+      for (const kept of [false, true]) {
+        const o = await open();
+        const { graph, workspace } = o;
+        if (kept) {
+          o.apply("holy-grail");
+          for (const name of ["header", "aside"])
+            o.put(o.slot(name), `${name}-late-${count}`);
+        }
+        o.apply(presetKey);
+        const arrangement = () =>
+          JSON.stringify(
+            // (By node: the order in the body is the author's.)
+            [o.rootId, ...[...o.node(o.rootId).children].sort()].map((id) => {
+              const node = o.node(id);
+              return [
+                node.layout,
+                node.responsive?.tablet?.layout,
+                node.responsive?.mobile?.layout,
+              ].map((layout) =>
+                Object.entries(layout ?? {})
+                  .filter(
+                    ([key]) =>
+                      LINES.test(key) && (id === o.rootId || /^grid/.test(key)),
+                  )
+                  .sort(([a], [b]) => (a < b ? -1 : 1))
+                  .map(([key, write]) => [
+                    key,
+                    String((write as { value?: unknown }).value).replace(
+                      /\s+/g,
+                      " ",
+                    ),
+                  ]),
+              );
+            }),
+          );
+        const bare = arrangement();
+        const history = () => workspace.history.getSnapshot().applied;
+        /** One step; the preset applied again changes nothing. */
+        const same = (step: string, act: () => void) => {
+          const [at, before] = [history(), arrangement()];
+          act();
+          expect(history(), step).toBe(at + 1);
+          const now = arrangement();
+          o.apply(presetKey);
+          expect(now, step).toBe(arrangement());
+          workspace.undo();
+          workspace.undo();
+          expect(arrangement(), step).toBe(before);
+          workspace.redo();
+          expect(arrangement(), step).toBe(now);
+        };
+        const tag = `${presetKey} · ${kept}`;
+        const ids = ["end", "title", "first"].map((name) => ({
+          name,
+          ...o.heading(`${name}-late-${count}`),
+        }));
+        count += 1;
+        const main = () =>
+          o
+            .node(o.rootId)
+            .children.indexOf(
+              o
+                .slots()
+                .find(({ slotName }) => ["main", "section"].includes(slotName))!
+                .nodeId,
+            );
+        for (const { name, nodeId, entry } of ids)
+          same(`${tag} · ${name}`, () =>
+            workspace.execute(
+              insertNodes({
+                parent: { kind: "node", id: o.rootId },
+                ...(name === "end"
+                  ? {}
+                  : { index: name === "title" ? main() : 0 }),
+                entries: [entry],
+                rootIds: [nodeId],
+                newId: workspace.newId,
+              }),
+            ),
+          );
+        const [end, title, first] = ids.map(({ nodeId }) => nodeId) as [
+          NodeId,
+          NodeId,
+          NodeId,
+        ];
+        same(`${tag} · up`, () =>
+          workspace.execute(
+            moveNodes({
+              ids: [end],
+              parent: { kind: "node", id: o.rootId },
+              index: main(),
+              newId: workspace.newId,
+            }),
+          ),
+        );
+        // Placed over the page, or moved into a slot: its row goes, and it takes no line along.
+        same(`${tag} · over`, () => o.style(title, { position: "absolute" }));
+        workspace.execute(
+          moveNodes({
+            ids: [first],
+            parent: { kind: "node", id: o.node(o.rootId).children[main()]! },
+            newId: workspace.newId,
+          }),
+        );
+        for (const id of [title, first])
+          expect(
+            Object.keys(o.node(id).layout ?? {}).filter((key) =>
+              /^grid/.test(key),
+            ),
+            tag,
+          ).toEqual([]);
+        workspace.execute(
+          removeTargets({
+            targets: [end, title].map((id) => ({ kind: "node", id })),
+          }),
+        );
+        expect(graph.getEntry(end), tag).toBeUndefined();
+        o.apply(presetKey);
+        expect(arrangement(), tag).toBe(bare);
+      }
+  }, 60_000);
+
+  it("the author's own arrangement is left as it is when something is put in it", async () => {
+    const o = await open();
+    o.apply("app-shell");
+    // A column of the author's own: no preset has these places.
+    o.style(o.rootId, { gridTemplateColumns: "200px 1fr 1fr" });
+    const before = JSON.stringify(o.node(o.rootId).layout);
+    const text = o.put(o.rootId, "own-place");
+    expect(JSON.stringify(o.node(o.rootId).layout)).toBe(before);
+    expect(o.node(text).layout ?? {}).toEqual({});
+    // Tracks of another size are still the preset's.
+    const sized = await open();
+    sized.apply("app-shell");
+    sized.style(sized.rootId, { gridTemplateColumns: "300px 1fr" });
+    const added = sized.put(sized.rootId, "sized");
+    expect(sized.node(sized.rootId).layout).toMatchObject({
+      gridTemplateColumns: set("300px 1fr"),
+    });
+    expect(sized.node(added).layout).toMatchObject({
+      gridColumnStart: set("2"),
+      gridColumnEnd: set("3"),
+    });
+  });
 
   it("a row with a kept header takes another area as a column, and is a row again without it", async () => {
     const o = await open();
