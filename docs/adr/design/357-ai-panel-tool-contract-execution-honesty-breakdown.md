@@ -9,7 +9,7 @@
 1. **base / 응용** — ADR-134 (제공업체와 도구) · 202 (명령 해석) · 213 (데이터 승인) · 248 (문서 명령) 이 base 이고 이 ADR 이 응용이다.
 2. **형식의 직교성** — 저장 형식은 바뀌지 않는다. 바뀌는 것은 모델에 주는 도구 형식과 결과뿐이다.
 3. **선행 전제** — ADR-202 의 「명령은 하나」 는 여러 명령의 원자성이 없어서 둔 제한이다. 그 계약은 바꾸지 않고, 원자성은 사용자의 요청 단위 (변경 묶음) 에서 만든다. ADR-196 의 「명령마다 승인」 도 그대로다. ADR-245 의 대안 B 는 「이기면 ADR-202 후속으로 넘긴다」 고 적었지만, 이 ADR 은 데이터 연결과 완료 표시까지 다뤄 그 자리를 넘는다. ADR-245 의 보류 상태는 그대로다.
-4. **판독** — 설계 리뷰 1회와 수리 검증 1회다. Round 1 은 HIGH 7 이고 이 판에 반영했다 ([기록](../reviews/357.md)).
+4. **판독** — 설계 리뷰 1회와 수리 검증 1회다. Round 1 (HIGH 7) 은 수리 검증에서 모두 해결로 확인됐고, 수리 검증 Round 2 의 HIGH 5 를 이 판에 반영했다 ([기록](../reviews/357.md)).
 
 ## 2. 측정과 인벤토리
 
@@ -41,26 +41,30 @@
 
 ### 2.3 원인과 코드
 
-| #   | 사실                                                                                                                                  | 자리                                                                                                                                       |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| F1  | 도구를 고르지 않고 모두 보낸다                                                                                                        | `AI/tools/definitions.ts` `getToolDefinitions` · `AI/AgentService.ts` `runAgentLoop`                                                       |
-| F2  | 색의 도구 형식은 6 · 8자리, 문서 형식은 8자리                                                                                         | `AI/compiler/fillContract.ts` · `AI/tools/toolFills.ts` · `packages/shared/src/catalog/document/validation.ts`                             |
-| F3  | `last-created` · `selected` 는 수정과 삭제에서만 풀린다. 생성의 `parentId` 는 원문 그대로다                                           | `AI/compiler/toolValidation.ts` · `AI/tools/createElement.ts` · `B/catalogRuntime/aiHost.ts`                                               |
-| F4  | 생성 결과에 함께 만들어진 자식이 없다. `composite` 는 지금 host 가 채우지 않는다                                                      | `AI/aiWriteHost.ts` · `B/catalogRuntime/aiHost.ts`                                                                                         |
-| F5  | 묶음은 작업마다 따로 반영하고 history 만 합친다. 하나라도 되면 `success: true` 다                                                     | `AI/tools/batchDesign.ts` · `aiHost.ts` 의 `batch`                                                                                         |
-| F6  | 여러 명령을 한 번에 계획하고 실패하면 아무것도 내지 않는 함수가 이미 있다                                                             | `packages/shared/src/catalog/commands/compose.ts` `composeCommands`                                                                        |
-| F7  | 빠른 연결은 열을 만들고 AI 의 연결은 만들지 않는다                                                                                    | `B/panels/datatable/usage/catalogQuickConnectHost.ts` · `AI/tools/bindCollection.ts`                                                       |
-| F8  | 데이터 변경과 문서 명령을 한 번에 반영하는 자리가 있다 (`document`)                                                                   | `B/stores/utils/dataChange.ts` `ApplyDataChangeOptions`                                                                                    |
-| F9  | 도구 호출이 없으면 모델의 글로 끝난다. 계획 실행은 여러 단계일 때만 검증한다                                                          | `AI/AgentService.ts` · `AI/agents/orchestrator.ts`                                                                                         |
-| F10 | 예시 값의 종류가 없으면 key 로 정한다. `/name$/` 이 `item_name` 에 사람 이름을 넣는다                                                 | `AI/data/tableSpec.ts` `KEY_HINTS`                                                                                                         |
-| F12 | 승인 채널은 구독이 끊겨도 제안을 들고 있고, 승인 뒤 그때 열린 프로젝트에 반영한다. 문서를 대조하는 자리는 수식 엔진을 기다릴 때뿐이다 | `apps/builder/src/services/promptChannel.ts` · `AI/data/dataProposalDispatcher.ts` · `B/stores/utils/dataChange.ts` `applyAfterEngine`     |
-| F13 | `bind_element` 는 지금 문서에 있는 요소만 받는다. 저장소도 `document` 명령보다 연결을 먼저 계획한다                                   | `B/stores/utils/dataChange.ts` `applyNow` · `B/catalogRuntime/catalogDataStore.ts` `commit`                                                |
-| F14 | 한 응답의 독립 호출 여럿과 `run_command` 의 `ids` 는 하나씩 반영된다. 앞의 것은 뒤가 실패해도 남는다                                  | `AI/AgentService.ts` · `AI/tools/runCommand.ts` · `apps/builder/src/services/agent/executeAgentCommand.ts`                                 |
-| F15 | 이미 같은 값이면 명령이 만들어지지 않는데 도구는 성공과 영향 요소를 돌려준다. 모델 없이 처리하는 길은 그것을 「Done.」 으로 보인다    | `B/catalogRuntime/editContract.ts` `catalogSemanticPatchCommand` · `AI/tools/updateElement.ts` · `B/panels/ai/hooks/useAgentLoop.ts`       |
-| F16 | 채우기는 문서를 오가며 `type` 과 `kind` 가 바뀌어 key 순서가 달라진다. `JSON.stringify` 비교가 8자리 색도 다르다고 판정한다           | `packages/shared/src/catalog/runtime/authoredStyle.ts` · `AI/tools/mutationVerification.ts` `valuesEqual`                                  |
-| F17 | 화면의 메시지로 다음 요청을 만든다. 도구 결과만 저장하고 호출은 저장하지 않는다                                                       | `B/panels/ai/hooks/useAgentLoop.ts` · `B/stores/conversation.ts` · `AI/AgentService.ts` `convertMessages`                                  |
-| F18 | 임시 문서는 반영 전후의 entry 를 들고 있고 명령이 읽을 수 있다. AI 의 읽기는 반영되고 그려진 문서만 본다                              | `packages/shared/src/catalog/transactions/transaction.ts` `CatalogStage` · `B/catalogRuntime/readModel.ts` · `aiHost.ts` `projectElements` |
-| F11 | 지난 턴의 정보도 이력에 다시 붙인다. 줄이는 규칙이 없다                                                                               | `AI/AgentService.ts` `convertMessages` · `B/stores/conversation.ts`                                                                        |
+| #   | 사실                                                                                                                                                           | 자리                                                                                                                                       |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| F1  | 도구를 고르지 않고 모두 보낸다                                                                                                                                 | `AI/tools/definitions.ts` `getToolDefinitions` · `AI/AgentService.ts` `runAgentLoop`                                                       |
+| F2  | 색의 도구 형식은 6 · 8자리, 문서 형식은 8자리                                                                                                                  | `AI/compiler/fillContract.ts` · `AI/tools/toolFills.ts` · `packages/shared/src/catalog/document/validation.ts`                             |
+| F3  | `last-created` · `selected` 는 수정과 삭제에서만 풀린다. 생성의 `parentId` 는 원문 그대로다                                                                    | `AI/compiler/toolValidation.ts` · `AI/tools/createElement.ts` · `B/catalogRuntime/aiHost.ts`                                               |
+| F4  | 생성 결과에 함께 만들어진 자식이 없다. `composite` 는 지금 host 가 채우지 않는다                                                                               | `AI/aiWriteHost.ts` · `B/catalogRuntime/aiHost.ts`                                                                                         |
+| F5  | 묶음은 작업마다 따로 반영하고 history 만 합친다. 하나라도 되면 `success: true` 다                                                                              | `AI/tools/batchDesign.ts` · `aiHost.ts` 의 `batch`                                                                                         |
+| F6  | 여러 명령을 한 번에 계획하고 실패하면 아무것도 내지 않는 함수가 이미 있다                                                                                      | `packages/shared/src/catalog/commands/compose.ts` `composeCommands`                                                                        |
+| F7  | 빠른 연결은 열을 만들고 AI 의 연결은 만들지 않는다                                                                                                             | `B/panels/datatable/usage/catalogQuickConnectHost.ts` · `AI/tools/bindCollection.ts`                                                       |
+| F8  | 데이터 변경과 문서 명령을 한 번에 반영하는 자리가 있다 (`document`)                                                                                            | `B/stores/utils/dataChange.ts` `ApplyDataChangeOptions`                                                                                    |
+| F9  | 도구 호출이 없으면 모델의 글로 끝난다. 계획 실행은 여러 단계일 때만 검증한다                                                                                   | `AI/AgentService.ts` · `AI/agents/orchestrator.ts`                                                                                         |
+| F10 | 예시 값의 종류가 없으면 key 로 정한다. `/name$/` 이 `item_name` 에 사람 이름을 넣는다                                                                          | `AI/data/tableSpec.ts` `KEY_HINTS`                                                                                                         |
+| F12 | 승인 채널은 구독이 끊겨도 제안을 들고 있고, 승인 뒤 그때 열린 프로젝트에 반영한다. 문서를 대조하는 자리는 수식 엔진을 기다릴 때뿐이다                          | `apps/builder/src/services/promptChannel.ts` · `AI/data/dataProposalDispatcher.ts` · `B/stores/utils/dataChange.ts` `applyAfterEngine`     |
+| F13 | `bind_element` 는 지금 문서에 있는 요소만 받는다. 저장소도 `document` 명령보다 연결을 먼저 계획한다                                                            | `B/stores/utils/dataChange.ts` `applyNow` · `B/catalogRuntime/catalogDataStore.ts` `commit`                                                |
+| F14 | 한 응답의 독립 호출 여럿과 `run_command` 의 `ids` 는 하나씩 반영된다. 앞의 것은 뒤가 실패해도 남는다                                                           | `AI/AgentService.ts` · `AI/tools/runCommand.ts` · `apps/builder/src/services/agent/executeAgentCommand.ts`                                 |
+| F15 | 이미 같은 값이면 명령이 만들어지지 않는데 도구는 성공과 영향 요소를 돌려준다. 모델 없이 처리하는 길은 그것을 「Done.」 으로 보인다                             | `B/catalogRuntime/editContract.ts` `catalogSemanticPatchCommand` · `AI/tools/updateElement.ts` · `B/panels/ai/hooks/useAgentLoop.ts`       |
+| F16 | 채우기는 문서를 오가며 `type` 과 `kind` 가 바뀌어 key 순서가 달라진다. `JSON.stringify` 비교가 8자리 색도 다르다고 판정한다                                    | `packages/shared/src/catalog/runtime/authoredStyle.ts` · `AI/tools/mutationVerification.ts` `valuesEqual`                                  |
+| F17 | 화면의 메시지로 다음 요청을 만든다. 도구 결과만 저장하고 호출은 저장하지 않는다                                                                                | `B/panels/ai/hooks/useAgentLoop.ts` · `B/stores/conversation.ts` · `AI/AgentService.ts` `convertMessages`                                  |
+| F18 | 임시 문서는 반영 전후의 entry 를 들고 있고 명령이 읽을 수 있다. AI 의 읽기는 반영되고 그려진 문서만 본다                                                       | `packages/shared/src/catalog/transactions/transaction.ts` `CatalogStage` · `B/catalogRuntime/readModel.ts` · `aiHost.ts` `projectElements` |
+| F19 | 같은 명령을 바뀐 문서에서 다시 계획하면 사용자의 새 값을 덮는다. `set_cell` 은 행 번호로 가리켜 앞에 행이 들어오면 다른 행을 고친다. 승인 요약에는 차이가 없다 | `B/catalogRuntime/aiHost.ts` · `B/stores/utils/dataChange.ts` · `AI/data/dataChangeSummary.ts`                                             |
+| F20 | 데이터 변경은 작업이 하나 이상이어야 한다. 있는 표와 있는 데이터의 연결에는 `bind_element` 하나뿐이다                                                          | `packages/shared/src/schemas/dataChange.ts` `DataChangeSchema` · `AI/data/dataProposalDispatcher.ts` `ProposalOpsSchema`                   |
+| F21 | `data.runEndpoint` 는 문서를 바꾸지 않아 등급이 `none` 이지만 밖으로 요청을 보낸다. GET 이 아니면 승인을 묻는다                                                | `B/config/dataCommandMeta.ts`                                                                                                              |
+| F22 | 붙여 넣은 인증 값은 반영 전에 보관함에 쓰인다. 프로젝트는 그때 열린 것을 읽고, 반영이 실패해도 지우지 않는다                                                   | `AI/tools/understandPaste.ts` · `AI/data/pasteSecrets.ts` · `B/panels/datatable/utils/secretVault.ts`                                      |
+| F11 | 지난 턴의 정보도 이력에 다시 붙인다. 줄이는 규칙이 없다                                                                                                        | `AI/AgentService.ts` `convertMessages` · `B/stores/conversation.ts`                                                                        |
 
 ## 3. Phase
 
@@ -92,30 +96,37 @@ Phase 1 의 색 · 짧은 이름 · 오류문은 Phase 0 과 나란히 할 수 �
 - **변경 묶음**: 요청이 시작될 때 만들고 끝날 때 반영하거나 버린다. 단독 실행과 계획 실행이 하나를 함께 쓴다.
   - 명령은 `CatalogCommand` 로 모은다. 임시 문서에 바로 계획해 실패를 알아내고, 모은 명령은 그대로 둔다. 새 id 는 모을 때 정한다.
   - 도구 결과는 「계획됨, 아직 반영 전」 이라고 적고 짧은 이름을 돌려준다. 읽기 도구는 열린 묶음이 있으면 임시 문서를 읽는다 (대체안에서는 쓰기 뒤의 읽기를 두지 않는다).
-  - 쓰기가 실패하면 묶음과 그 안에서 만든 이름을 버린다. 같은 요청에서 다시 쓰려면 `batch_design` 하나로 전체를 보낸다. 따로 부르는 쓰기는 거절한다.
+  - **실패의 판정**: 실패한 작업과, 같은 `batch_design` 에서 뒤라서 시도하지 못한 작업을 「풀리지 않은 작업」 목록에 둔다. 새 작업이 목록의 것과 도구 · 작업 종류가 같고, 오류가 가리킨 인자만 다르며, 나머지 인자가 (key 순서와 무관하게) 같으면 그것을 푼 것이다. 시도하지 못한 작업은 인자가 모두 같아야 한다. 다만 앞 작업의 이름이 바뀌어 생긴 `parentId` 의 차이는 허용한다. 하나를 둘로 세지 않는다.
+  - 오류는 어느 인자가 문제인지 (`at`) 를 구조로 돌려준다. 한 작업을 두 번까지 다시 보낼 수 있다. 결과마다 남은 작업을 적는다.
+  - 요청이 끝날 때 목록이 비어 있지 않으면 전체를 버리고 남은 작업을 실행 기록에 적는다.
+  - 형식이 틀려 읽지 못한 호출 (인자 JSON 오류) 은 비교할 내용이 없으므로 그 요청의 쓰기를 거기서 끝낸다.
   - 값의 대조 (`mutationVerification.ts`) 는 반영 전에 임시 문서에서 한다. 반영 뒤에는 그려졌는지만 본다.
-  - 반영: 지금 문서에서 모은 명령을 다시 계획해 `workspace.execute` 한 번. 하나라도 던지면 반영하지 않는다. 지금의 「하나씩 반영한 뒤 history 합치기」 는 쓰지 않는다.
+  - **기준 값**: 처음 계획할 때 `CatalogStage.before` 에 남는 고친 entry 와, 명령이 대상을 정하려고 읽은 entry (부모 · 데이터 · 표의 머리) 의 값을 보관한다.
+  - 반영: 문서 판이 같으면 그대로 반영한다. 다르면 기준 값을 지금 문서와 견준다. 하나라도 다르면 버린다. 자식을 더하기만 한 부모는 자식 목록을 뺀 값으로 견준다. 모두 같으면 모은 명령을 다시 계획해 `workspace.execute` 한 번으로 반영하고, 하나라도 던지면 반영하지 않는다. 대조와 반영 사이에 기다림을 두지 않는다. 지금의 「하나씩 반영한 뒤 history 합치기」 는 쓰지 않는다.
   - 취소 · 오류 · 차례 상한 · 계획 실행의 수리 소진이면 버린다.
-  - `run_command`: 화면만 바꾸는 명령은 언제든 된다. 문서나 외부를 바꾸는 명령은 요청의 끝까지 미뤘다가, 그 요청의 유일한 쓰기일 때만 실행한다 — 먼저 실행하면 뒤에 온 쓰기를 거절해도 앞의 것이 남는다. 섞이면 묶음과 함께 버린다. `ids` 에 그런 명령이 둘 이상이면 첫 실행 전에 거절한다. `COMMAND_META` 의 등급으로 가른다.
+  - `run_command`: 명령마다 실제 효과를 적는다 — 없음 · 화면 · 문서 · 밖에서 읽기 · 밖을 바꾸기. `COMMAND_META` 와 `DATA_COMMAND_META` 둘 다에 두고, `data.runEndpoint` 처럼 인자로 갈리는 것은 함수로 정한다 (GET 은 밖에서 읽기, 그 밖은 밖을 바꾸기). 문서 변경 등급 (`mutation`) 의 뜻은 바꾸지 않는다.
+  - 없음 · 화면 · 밖에서 읽기는 바로 실행한다. 문서와 밖을 바꾸는 명령은 요청의 끝까지 미뤘다가, 그 요청의 유일한 쓰기일 때만 승인받고 실행한다 — 먼저 실행하면 뒤에 온 쓰기를 거절해도 앞의 것이 남는다. 섞이면 묶음과 함께 버린다. 효과가 적히지 않은 명령은 밖을 바꾸는 것으로 다룬다. 허용된 명령 전부에 효과가 있는지 정적 시험이 본다.
   - `batch_design` 작업의 `as` 이름은 그 요청 안에서 쓴다.
 - **오류문**: 받은 값 · 허용 형식 · 쓸 수 있는 이름을 준다. i18n 문구로 둔다 (ko · en).
 - 시험: `elementRef.test.ts` · `mutationVerification.test.ts` · `phase4eAiWrite.test.ts` 옆에 색 · `parentId` · 자식 · 묶음 실패를 더한다. 고치기 전에 실패하는 것을 먼저 확인한다.
 
 ### Phase 2 — 표 연결
 
-- **제안의 대상**: `dispatchDataProposal` 이 제안을 만들 때 `sink.target()` (프로젝트 · 문서 판) 을 잡는다. 승인과 `prepare` 가 끝난 뒤, 반영과 같은 차례에서 다시 대조한다. 프로젝트가 다르면 버린다. 판이 다르면 다시 계획하고 승인 내용 (데이터 작업 · 대상 표 · 바뀌는 열 · schema) 을 견준다. 같으면 반영, 다르면 새 승인을 연다. `currentProjectId` 를 승인 뒤에 읽는 자리를 없앤다. 데이터를 쓰는 다른 agent 경로도 같은 dispatcher 라 함께 고쳐진다.
+- **제안의 대상**: `dispatchDataProposal` 이 제안을 만들 때 프로젝트와 기준 값 (Phase 1 과 같은 규칙) 을 잡는다. 데이터는 표 하나의 entry 를 통째로 견준다 — 행 하나만 바뀌어도 다른 것이다. 승인 뒤와 `prepare` 뒤에 한 번씩 대조하고, 마지막 대조와 반영 사이에 기다림을 두지 않는다. 다르면 반영하지 않고 이유를 돌려준다. `currentProjectId` 를 승인 뒤에 읽는 자리를 없앤다. 수식 엔진을 기다리는 길 (`applyAfterEngine`) 도 이 대조를 지난다.
+- **준비 작업**: `prepare` 는 제안의 프로젝트 id 를 받고 되돌리는 함수를 돌려준다. `storePasteSecrets` 는 저장한 이름마다 앞 값과 저장 뒤의 `revision` 을 기억한다. 저장 도중 실패하거나 반영하지 못하면 `revision` 이 그대로인 것만 되돌린다 — 새로 만든 것은 지우고 덮어쓴 것은 앞 값으로. 되돌리기도 실패하면 이름만 (값 없이) 알린다. `data.importPaste` 도 같은 dispatcher 를 지난다.
 - 문서를 닫을 때 대기 중인 승인을 거절로 끝낸다. 승인 채널은 다른 창도 함께 쓰므로 채널의 규칙은 바꾸지 않고 문서를 닫는 자리에서 한다.
 - `catalogQuickConnectHost.ts` 의 열 계획과 명령 만들기를 공용 함수로 꺼낸다. 입력은 표의 위치 · schema · 연결 여부이고 결과는 `CatalogCommand[]` 다. 표의 위치는 명령이 실행될 때 `reader` 에서 찾는다.
 - 빠른 연결은 그 함수를 쓰고 문서 결과가 옮기기 전과 같아야 한다.
 
-| 길                  | 데이터 작업                  | 문서 명령           |
-| ------------------- | ---------------------------- | ------------------- |
-| 데이터만 만들기     | `create_collection`          | 없음                |
-| 있는 표에 연결      | 필요하면 `create_collection` | 열 · 연결           |
-| 새 표를 만들어 연결 | `create_collection`          | 표 넣기 → 열 · 연결 |
+| 길                           | 승인할 작업                            | 저장소가 만드는 문서 명령      |
+| ---------------------------- | -------------------------------------- | ------------------------------ |
+| 데이터만 만들기              | `create_collection`                    | 데이터                         |
+| 새 데이터를 있는 표에 연결   | `create_collection` · `bind_element`   | 데이터 → 열 · 연결             |
+| 있는 데이터를 있는 표에 연결 | `bind_element`                         | 열 · 연결                      |
+| 새 표를 만들어 연결          | (`create_collection`) · `bind_element` | (데이터) → 표 넣기 → 열 · 연결 |
 
-- 표의 연결은 `bind_element` 대신 `document` 의 `catalogBindingCommand` 로 넣는다 — 저장소는 `document` 를 데이터 만들기 뒤에, 앞 명령의 결과 위에서 계획한다. Table 이 아닌 대상은 지금의 `bind_element` 그대로다.
-- `propose_data_change` 의 `bind_element` 와 `bind_collection` 도 대상이 Table 이면 이 길로 바꿔 보낸다.
+- 바꾸는 자리는 `catalogDataStore.ts` 의 `commit` 이다. 지금 `catalogBindingCommand` 하나로 바꾸는 `bind_element` 를, 대상이 Table 이면 공용 함수로 바꾼다. 승인 · 요약 · history 는 원래 작업을 그대로 쓴다. 빠른 연결도 연결을 `bind_element` 로 보내 이 길을 지난다.
+- 연결은 `document` 명령 뒤에 계획한다. 대상은 명령이 실행될 때 `reader` 에서 찾는다. 새 표는 넣을 node 의 id 를 먼저 정해 함께 알려 주고, 적용기의 `hasElement` 는 그 id 를 있는 것으로 본다. 다른 호출자 중 `bind_element` 와 `document` 를 함께 보내는 곳이 있는지 Phase 2 에서 먼저 센다 — 순서가 바뀌기 때문이다.
 - 데이터 작업은 변경 묶음에 함께 담기고 승인은 요청의 끝에서 한 번 묻는다 (사용자 결정 1). 거절하면 묶음 전체를 버린다. ADR-213 의 dispatcher 를 그대로 지난다.
 - 승인 창에 바뀌는 열과 지워지는 열을 보인다.
 - 필드의 `label` 을 필수로 한다. 예시 값은 라벨과 key 를 함께 보고, 확실하지 않으면 「<라벨> 1」 을 넣는다. `KEY_HINTS` 의 `/name$/` 은 사람을 뜻하는 이름으로 좁힌다.
@@ -155,19 +166,19 @@ Phase 1 의 색 · 짧은 이름 · 오류문은 Phase 0 과 나란히 할 수 �
 
 ## 4. 파일
 
-| 자리                                                                                                                                              | Phase | 바뀌는 것                                          |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------------------------------------------------- |
-| `AI/tools/toolFills.ts` · `AI/compiler/toolValidation.ts`                                                                                         | 1     | 색 변환 · 모든 요소 인자의 해석                    |
-| `AI/tools/elementRef.ts` · `createElement.ts` · `updateElement.ts` · `deleteElement.ts`                                                           | 1     | 이름표 · 자식 결과                                 |
-| `AI/tools/batchDesign.ts` · `runCommand.ts` · `mutationVerification.ts` · `AI/aiWriteHost.ts` · `AI/aiReadHost.ts` · `B/catalogRuntime/aiHost.ts` | 1     | 변경 묶음 · 비교                                   |
-| `B/panels/datatable/usage/catalogQuickConnectHost.ts` · `utils/quickConnectPlan.ts`                                                               | 2     | 공용 함수로 꺼내기                                 |
-| `AI/tools/bindCollection.ts` · `AI/data/dataProposalDispatcher.ts` · `dataChangeSummary.ts` · `tableSpec.ts`                                      | 2     | 제안의 대상 · 열 명령 · 승인 내용 · 라벨 · 예시 값 |
-| `B/stores/utils/dataChange.ts` · `B/main/CatalogBuilderCore.tsx`                                                                                  | 2     | 반영 직전 대조 · 문서를 닫을 때 취소               |
-| `AI/AgentService.ts` · `AI/agents/ExecutorAgent.ts` · `orchestrator.ts`                                                                           | 3 · 4 | 실행 기록 · 알림 · 되풀이 · 줄이기                 |
-| `B/panels/ai/hooks/useAgentLoop.ts` · `AIPanel.tsx` · `AI/compiler/runtime.ts`                                                                    | 3     | 같은 실행 기록 · 결과 표시                         |
-| `B/stores/conversation.ts`                                                                                                                        | 4     | 모델 대화 보관                                     |
-| `AI/tools/definitions.ts` · `AI/systemPrompt.ts` · `AI/catalog/dynamicInjection.ts`                                                               | 4     | 고정 도구 · 설명 받기 · 상세 한 번                 |
-| `apps/builder/src/i18n/messages/{ko-KR,en-US}.ts`                                                                                                 | 1 ~ 4 | 안내문 · 오류문 · 표시                             |
+| 자리                                                                                                                                              | Phase | 바뀌는 것                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------------------------------------------------------------------- |
+| `AI/tools/toolFills.ts` · `AI/compiler/toolValidation.ts`                                                                                         | 1     | 색 변환 · 모든 요소 인자의 해석                                      |
+| `AI/tools/elementRef.ts` · `createElement.ts` · `updateElement.ts` · `deleteElement.ts`                                                           | 1     | 이름표 · 자식 결과                                                   |
+| `AI/tools/batchDesign.ts` · `runCommand.ts` · `mutationVerification.ts` · `AI/aiWriteHost.ts` · `AI/aiReadHost.ts` · `B/catalogRuntime/aiHost.ts` | 1     | 변경 묶음 · 비교                                                     |
+| `B/panels/datatable/usage/catalogQuickConnectHost.ts` · `utils/quickConnectPlan.ts`                                                               | 2     | 공용 함수로 꺼내기                                                   |
+| `AI/tools/bindCollection.ts` · `AI/data/dataProposalDispatcher.ts` · `dataChangeSummary.ts` · `tableSpec.ts`                                      | 2     | 제안의 대상 · 열 명령 · 승인 내용 · 준비와 되돌리기 · 라벨 · 예시 값 |
+| `B/stores/utils/dataChange.ts` · `B/main/CatalogBuilderCore.tsx`                                                                                  | 2     | 반영 직전 대조 · 문서를 닫을 때 취소                                 |
+| `AI/AgentService.ts` · `AI/agents/ExecutorAgent.ts` · `orchestrator.ts`                                                                           | 3 · 4 | 실행 기록 · 알림 · 되풀이 · 줄이기                                   |
+| `B/panels/ai/hooks/useAgentLoop.ts` · `AIPanel.tsx` · `AI/compiler/runtime.ts`                                                                    | 3     | 같은 실행 기록 · 결과 표시                                           |
+| `B/stores/conversation.ts`                                                                                                                        | 4     | 모델 대화 보관                                                       |
+| `AI/tools/definitions.ts` · `AI/systemPrompt.ts` · `AI/catalog/dynamicInjection.ts`                                                               | 4     | 고정 도구 · 설명 받기 · 상세 한 번                                   |
+| `apps/builder/src/i18n/messages/{ko-KR,en-US}.ts`                                                                                                 | 1 ~ 4 | 안내문 · 오류문 · 표시                                               |
 
 ## 5. 시험 문항과 판정
 
@@ -181,6 +192,6 @@ Phase 1 의 색 · 짧은 이름 · 오류문은 Phase 0 과 나란히 할 수 �
 
 판정은 모델의 답이 아니라 문서의 앞뒤 차이로 한다. 표와 폼은 Canvas 와 Preview 표시도 본다. 되돌리기 한 번 뒤 문서가 처음과 같은지 확인한다. 시간은 부하를 함께 적고, 속도 판정은 읽은 token 수를 먼저 본다.
 
-모델의 거짓 완료 · 모두 실패 · 되풀이 · 중간 실패 (G1 의 다섯) · 다음 턴의 전송 배열은 모델에 기대지 않고, 정해진 응답을 돌려주는 가짜 제공업체로 시험한다. 승인 대기 중의 프로젝트 교체와 열 변경은 실제 `CatalogWorkspace` 둘로 시험한다. 리뷰 Round 1 의 반례를 먼저 실패하는 시험으로 옮긴다.
+모델의 거짓 완료 · 모두 실패 · 되풀이 · 중간 실패 (G1 의 다섯) · 다음 턴의 전송 배열은 모델에 기대지 않고, 정해진 응답을 돌려주는 가짜 제공업체로 시험한다. 승인 대기 중의 프로젝트 교체와 열 변경은 실제 `CatalogWorkspace` 둘로 시험한다. 리뷰 Round 1 · 2 의 반례를 먼저 실패하는 시험으로 옮긴다.
 
 이번 시험 도구와 원자료는 로컬 `.agent/runs/20261231-local-llm-compare/` 에 있다 (`panel.mjs` · `p_gemma.json` · `p_qwen.json` · `serve4.log`). 커밋되지 않으므로 Phase 0 에서 다시 쓸 도구는 `apps/builder/scripts/` 로 옮긴다.
