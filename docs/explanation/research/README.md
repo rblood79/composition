@@ -87,6 +87,7 @@
 
 | 시점    | 자료                                                                                         | 내용과 관련 결정                                                                                                     |
 | ------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 2027-01 | [Vercel UI SDK와 Composition Agent API](VERCEL_UI_SDK_AGENT_API_2027-01.md)                  | 편집 명령과 Builder·Publish 권한 분리 · [ADR-357](../../adr/357-ai-panel-tool-contract-execution-honesty.md)         |
 | 2026-09 | [프롬프트 감사](PROMPT_AUDIT_2026-09.md)                                                     | 도구 정의와 요청 비용 검토 · [ADR-202](../../adr/completed/202-builder-ai-compiler-first-command-execution.md)       |
 | 2026-08 | [Paperthin·Polysona 자동화 분석](2026-08-27-paperthin-polysona-agent-automation-analysis.md) | 작업 기록과 검증 절차 제안                                                                                           |
 | 2026-08 | [자동화 제안 독립 대조](2026-08-27-paperthin-polysona-claude-analysis.md)                    | 두 조사 결과의 차이와 적용 순서                                                                                      |
