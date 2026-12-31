@@ -2828,7 +2828,8 @@ const catalog: TranslationKeys = {
       "쓰는 중에 멈췄습니다: {path} ({done} / {total}). 같은 폴더에 다시 내보내면 이어서 정리합니다.",
     failed: "{message}",
     done: "파일 {files}개, {size}를 내보냈습니다.",
-    folderDone: "쓴 파일 {written}개, 지운 파일 {removed}개.",
+    folderDone:
+      "폴더에 없거나 바뀐 파일 {written}개를 쓰고, 이전 파일 {removed}개를 지웠습니다.",
     stage: {
       runtime: "화면 파일을 모으는 중입니다.",
       write: "폴더에 쓰는 중입니다.",
@@ -2841,9 +2842,9 @@ const catalog: TranslationKeys = {
       files:
         "폴더에 직접 고쳤거나 따로 둔 파일이 있습니다. 아무것도 쓰지 않았습니다. 다른 폴더를 고르거나 ZIP 으로 받아 옮기세요.",
       project:
-        "다른 프로젝트의 묶음이 있는 폴더입니다. 아무것도 쓰지 않았습니다.",
+        "다른 프로젝트의 묶음이 있는 폴더입니다. 아무것도 쓰지 않았습니다. 다른 폴더를 고르세요.",
       record:
-        "bundle.json 을 읽을 수 없는 폴더입니다. 아무것도 쓰지 않았습니다.",
+        "폴더의 bundle.json 을 읽을 수 없습니다. 아무것도 쓰지 않았습니다. 다른 폴더를 고르거나 ZIP 으로 받으세요.",
     },
     runtime: {
       absent:
@@ -5692,7 +5693,7 @@ const formattedMessages: Record<
   "delivery.done": (args) =>
     `파일 ${String(args?.files ?? "")}개, ${String(args?.size ?? "")}를 내보냈습니다.`,
   "delivery.folderDone": (args) =>
-    `쓴 파일 ${String(args?.written ?? "")}개, 지운 파일 ${String(args?.removed ?? "")}개.`,
+    `폴더에 없거나 바뀐 파일 ${String(args?.written ?? "")}개를 쓰고, 이전 파일 ${String(args?.removed ?? "")}개를 지웠습니다.`,
   "header.publishFontsOutside": (args) =>
     `외부 주소의 글꼴은 게시 화면에 싣지 않아 기본 글꼴로 나옵니다: ${String(args?.names ?? "")}. 글꼴 파일을 올리면 실립니다.`,
   "header.publishFontsRemoved": (args) =>

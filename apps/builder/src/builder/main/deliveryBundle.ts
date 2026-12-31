@@ -116,6 +116,13 @@ export async function exportDelivery(
   };
 }
 
+/** The product's own font files by the names an author knows them by. */
+const OWN_FONTS: Readonly<Record<string, string>> = {
+  InterVariable: "Inter",
+  "MonoplexKR-Regular": "Monoplex KR",
+  PretendardVariable: "Pretendard",
+};
+
 function bundleFonts(bundle: Bundle, content: ProjectContentV2) {
   const families = new Map(
     ((content.fontRegistry as FontRegistryV2 | undefined)?.faces ?? []).map(
@@ -129,10 +136,9 @@ function bundleFonts(bundle: Bundle, content: ProjectContentV2) {
     .filter(({ path }) => /\.(?:woff2?|ttf|otf)$/i.test(path))
     .map(({ path, bytes }) => {
       const file = path.slice(path.lastIndexOf("/") + 1);
+      const own = file.replace(/-[\w-]{8}\.\w+$/, "");
       return {
-        name:
-          families.get(file.slice(0, 64)) ??
-          file.replace(/-[\w-]{8}\.\w+$/, ""),
+        name: families.get(file.slice(0, 64)) ?? OWN_FONTS[own] ?? own,
         bytes,
       };
     });

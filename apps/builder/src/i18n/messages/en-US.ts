@@ -2840,7 +2840,8 @@ const catalog: TranslationKeys = {
       "Writing stopped at {path} ({done} of {total}). Export to the same folder again to finish.",
     failed: "{message}",
     done: "Exported {files} files, {size}.",
-    folderDone: "{written} files written, {removed} removed.",
+    folderDone:
+      "{written} new or changed files were written and {removed} earlier files removed.",
     stage: {
       runtime: "Collecting the site files.",
       write: "Writing to the folder.",
@@ -2853,8 +2854,9 @@ const catalog: TranslationKeys = {
       files:
         "The folder has files that were edited or added by someone. Nothing was written. Choose another folder, or download the ZIP and copy it yourself.",
       project:
-        "This folder holds another project's delivery. Nothing was written.",
-      record: "The folder's bundle.json cannot be read. Nothing was written.",
+        "This folder holds another project's delivery. Nothing was written. Choose another folder.",
+      record:
+        "The folder's bundle.json cannot be read. Nothing was written. Choose another folder, or download the ZIP.",
     },
     runtime: {
       absent:
@@ -5726,7 +5728,7 @@ const formattedMessages: Record<
   "delivery.done": (args) =>
     `Exported ${String(args?.files ?? "")} files, ${String(args?.size ?? "")}.`,
   "delivery.folderDone": (args) =>
-    `${String(args?.written ?? "")} files written, ${String(args?.removed ?? "")} removed.`,
+    `${String(args?.written ?? "")} new or changed files were written and ${String(args?.removed ?? "")} earlier files removed.`,
   "header.publishFontsOutside": (args) =>
     `Fonts at an outside address are not published and show in the default font: ${String(args?.names ?? "")}. Upload the font file to include it.`,
   "header.publishFontsRemoved": (args) =>

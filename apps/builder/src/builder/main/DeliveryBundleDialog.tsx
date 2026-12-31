@@ -253,7 +253,11 @@ export default function DeliveryBundleDialog({
 
 function DeliveryFailure({ error }: { error: unknown }) {
   const { t } = useI18n();
-  const paths = error instanceof BundleConflictError ? error.paths : [];
+  // (the other conflicts are about `bundle.json` alone, which their text names)
+  const paths =
+    error instanceof BundleConflictError && error.reason === "files"
+      ? error.paths
+      : [];
   const text =
     error instanceof BundleConflictError
       ? t(`delivery.conflict.${error.reason}`)
