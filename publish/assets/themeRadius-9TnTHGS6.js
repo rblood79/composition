@@ -1,0 +1,1 @@
+import{Gm as e}from"./publish-DQ0OgQDs.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
