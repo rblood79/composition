@@ -519,32 +519,32 @@ function presetWritten(
   return out;
 }
 
+/** A slot's fields of one group at one layer that are the author's: not its place, not a preset's. */
+function authorFields(
+  slot: NodeEntry,
+  group: "visual" | "layout",
+  breakpoint?: (typeof BREAKPOINTS)[number],
+): Record<string, unknown> {
+  const held = (breakpoint ? slot.responsive?.[breakpoint] : slot) ?? {};
+  const out: Record<string, unknown> = { ...held[group] };
+  // (`zIndex` · `height: 100vh` of its place are typed as visual fields.)
+  const others = [
+    cleared(SLOT_PLACE_KEYS, {}),
+    ...presetWritten(held, slot.slot!.name, breakpoint).map(
+      ({ key, value }) => ({ [key]: value }),
+    ),
+  ];
+  for (const styles of others)
+    for (const field of Object.keys(catalogStyleWritesOf(styles)[group] ?? {}))
+      delete out[field];
+  return out;
+}
+
 /** A new slot in the place of an empty one with the paint the author gave that one. */
 function withAuthorPaint(entry: NodeEntry, old: NodeEntry): NodeEntry {
-  const paintOf = (
-    held: NodeEntry | NonNullable<NodeEntry["responsive"]>["tablet"],
-    breakpoint?: (typeof BREAKPOINTS)[number],
-  ) => {
-    const visual: Record<string, unknown> = { ...held?.visual };
-    // (Its place too: `zIndex` · `height: 100vh` are typed as visual fields.)
-    for (const field of Object.keys(
-      catalogStyleWritesOf(cleared(SLOT_PLACE_KEYS, {})).visual ?? {},
-    ))
-      delete visual[field];
-    for (const { key, value } of presetWritten(
-      held ?? {},
-      old.slot!.name,
-      breakpoint,
-    ))
-      for (const field of Object.keys(
-        catalogStyleWritesOf({ [key]: value }).visual ?? {},
-      ))
-        delete visual[field];
-    return visual;
-  };
   const responsive: Record<string, unknown> = { ...entry.responsive };
   for (const breakpoint of BREAKPOINTS) {
-    const visual = paintOf(old.responsive?.[breakpoint], breakpoint);
+    const visual = authorFields(old, "visual", breakpoint);
     const layer = entry.responsive?.[breakpoint];
     if (Object.keys(visual).length)
       responsive[breakpoint] = {
@@ -554,7 +554,7 @@ function withAuthorPaint(entry: NodeEntry, old: NodeEntry): NodeEntry {
   }
   return {
     ...entry,
-    visual: { ...entry.visual, ...paintOf(old) },
+    visual: { ...entry.visual, ...authorFields(old, "visual") },
     ...(old.fills ? { fills: old.fills } : {}),
     ...(Object.keys(responsive).length ? { responsive } : {}),
   } as NodeEntry;
@@ -856,20 +856,22 @@ function swapsWhole(
 
 /**
  * Whether a slot moves as it is (no longer a slot) instead of only what it holds: an origin
- * instance, or a Frame arranged inside, painted, or with something of its own — a variable, an
+ * instance, or a Frame arranged inside (a preset in it, or the author's own direction · alignment ·
+ * grid), painted, or with something of its own — a variable, an
  * event, a condition, data.
  */
 function movesWhole(graph: CatalogReader, slot: CatalogLayoutSlot): boolean {
   const node = graph.getEntry(slot.nodeId);
   if (node?.kind !== "node" || slot.definitionId !== FRAME_DEFINITION)
     return true;
-  const painted = withAuthorPaint(
-    { ...node, visual: {}, fills: undefined, responsive: undefined },
-    node,
+  const styled = [undefined, ...BREAKPOINTS].some((breakpoint) =>
+    (["visual", "layout"] as const).some(
+      (group) => Object.keys(authorFields(node, group, breakpoint)).length > 0,
+    ),
   );
   return (
     catalogLayoutSlots(graph, slot.nodeId).length > 0 ||
-    Object.keys(painted.visual).length > 0 ||
+    styled ||
     !!node.fills?.length ||
     !!node.binding ||
     "showWhen" in node ||
@@ -906,6 +908,16 @@ function fittedPreset(
       };
     }
     const style = slot.defaultStyle;
+    // A part kept where the preset has a Frame fills its grid area: its own width (a side panel's
+    // 240) is not the preset's track.
+    if (
+      held &&
+      held.definitionId !== FRAME_DEFINITION &&
+      !slot.instanceOf &&
+      style?.gridColumnStart !== undefined &&
+      style.width === undefined
+    )
+      return { ...next, defaultStyle: { ...style, width: "100%" } };
     if (style?.position !== "sticky" || style.paddingTop === undefined)
       return next;
     const padded =

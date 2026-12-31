@@ -556,6 +556,64 @@ describe("Layout preset — rearrange", () => {
     expect(o.node(footer).children).toEqual([text]);
   });
 
+  it("a slot with only its own direction or alignment moves whole; one as the preset made it does not", async () => {
+    for (const [styles, breakpoint] of [
+      [{ display: "flex", flexDirection: "column" }],
+      [{ justifyContent: "center" }],
+      [{ flexWrap: "wrap" }],
+      [{ display: "flex", flexDirection: "row" }, "mobile"],
+      [{}],
+    ] as const) {
+      const o = await open();
+      o.apply("holy-grail");
+      const footer = o.slot("footer");
+      const card = o.put(footer, "card");
+      if (Object.keys(styles).length)
+        o.workspace.execute(
+          setFields({
+            targets: [{ kind: "node", id: footer }],
+            ...(breakpoint ? { breakpoint } : {}),
+            ...catalogStyleWritesOf(styles),
+          } as Parameters<typeof setFields>[0]),
+        );
+      const held = () =>
+        breakpoint
+          ? o.node(footer).responsive?.[breakpoint]?.layout
+          : o.node(footer).layout;
+      const written = Object.fromEntries(
+        Object.keys(styles).map((key) => [
+          key,
+          (held() as Record<string, unknown>)[key],
+        ]),
+      );
+      o.apply("sidebar-left", { into: { [footer]: "main" } });
+      const whole = Object.keys(styles).length > 0;
+      expect(o.node(o.slot("main")).children).toEqual([whole ? footer : card]);
+      if (whole) expect(held()).toMatchObject(written);
+    }
+  });
+
+  it("a side panel kept in a Frame's grid area fills it, and takes an app frame's width again", async () => {
+    const o = await open();
+    o.apply("app-shell");
+    const nav = o.slot("nav");
+    o.workspace.execute(renameNode({ id: nav, name: "Mine" }));
+    const project = o.graph.getEntry(o.graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    o.workspace.showDefinition(project.definitionIds[0]!);
+    const boxes = (id: NodeId) => {
+      const record = o.workspace.recordsOfNode(id)[0]!;
+      return o.workspace.root.getGeometry([record]).get(record)!;
+    };
+    o.apply("holy-grail");
+    expect(o.slot("nav")).toBe(nav);
+    expect(boxes(nav).width).toBe(200);
+    o.apply("app-shell");
+    expect(boxes(nav).width).toBe(200);
+    o.apply("sidebar-left");
+    expect(boxes(o.slot("main")).x).toBeGreaterThanOrEqual(boxes(nav).width);
+  });
+
   it("an app frame's column with the author's content starts below the header and stays on a phone", async () => {
     const o = await open();
     o.apply("holy-grail");
