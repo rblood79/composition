@@ -1305,8 +1305,14 @@ export async function runPresetScenario(
   // (An origin part — an App header, as wide as its own content — moved into a side slot may not fit
   // there, nor several leftovers side by side in a `main` the author made a row.)
   const movedAsks = asks.filter((ask) => into[ask.nodeId]);
+  const intoMain = [
+    ...movedAsks.filter((ask) => into[ask.nodeId] === "main"),
+    ...scenario.after.filter(
+      (op) => op.kind === "move" && op.to === "intoMain",
+    ),
+  ];
   const columns =
-    movedAsks.filter((ask) => into[ask.nodeId] === "main").length > 1 ||
+    intoMain.length > 1 ||
     movedAsks.some(
       (ask) =>
         into[ask.nodeId] !== "main" &&
