@@ -20,7 +20,7 @@
 
 #### [358](358-builder-agent-api-one-contract.md) — Builder Agent API 한 벌
 
-- **상태** Proposed (2027-01-01). 사용자 결정은 0건이다. 설계 리뷰 Round 1 의 열아홉 건 (HIGH 10) 을 설계에 반영했고 수리 검증은 받지 않았다. 구현은 시작하지 않았다.
+- **상태** Proposed (2027-01-01). 사용자 결정은 0건이다. 설계 리뷰 Round 1 의 열아홉 건 (HIGH 10) 과 수리 검증 Round 2 의 일곱 건 (HIGH 3) 을 설계에 반영했다. 수리 검증에 HIGH 가 남았으므로 닫지 않았다. 구현은 시작하지 않았다.
 - **범위** 요소 · 명령 · 데이터로 갈린 AI 의 길 위에 조회 · 설명 · 지금 되는 동작 · 실행 · 구독의 계약 한 벌을 둔다. 동작과 컴포넌트의 설명은 기존 정본에서 파생한다. Builder 밖으로는 열지 않는다. Phase 7개. [상세 설계](design/358-builder-agent-api-one-contract-breakdown.md) · [검토 기록](reviews/358.md)
 
 #### [357](357-ai-panel-tool-contract-execution-honesty.md) — AI 패널의 도구 계약과 완료 확인
