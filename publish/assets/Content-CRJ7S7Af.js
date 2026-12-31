@@ -1,1 +1,0 @@
-import{lo as e,xo as t}from"./publish-Bmb4FoHw.js";var n=e();function r(e){return(0,n.jsx)(t,{...e,className:`react-aria-Text`})}export{r as t};
