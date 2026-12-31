@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-// adr356-phase3-live.mjs — API 서버와 환경 설정을 실제 Builder 와 손으로 만든 묶음에서 본다 (ADR-356 G3).
+// adr356-phase3-live.mjs — API 서버와 환경 설정을 실제 Builder 와 거기서 내보낸 묶음에서 본다 (ADR-356 G3 · G5).
 //
 //   VITE_DEMO_MODE=true VITE_COMPOSITION_HARNESS=1 로 빌드한 폴더를 준다.
 //   node apps/builder/scripts/adr356-phase3-live.mjs --dist <dist> --out <dir>
 //
 // 1) Builder 의 화면에서 주소와 cURL 로 API 를 만든다 — 문서에 가짜 인증 값이 글자로 남지 않고, Send 는 저장소의 값을 보낸다.
-// 2) 게시한 파일로 묶음을 만들어 Chromium · WebKit 으로 연다 — `config.json` 만 바꿔 서버 · 쿠키가 바뀌고, 범위 밖의 다음
+// 2) 파일 메뉴로 내보낸 묶음을 Chromium · WebKit 으로 연다 — `config.json` 만 바꿔 서버 · 쿠키가 바뀌고, 범위 밖의 다음
 //    페이지 · redirect · 업로드의 `Location` 은 두 번째 서버에 닿지 않는다. 판정은 시험 서버들의 수신 기록이다.
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -19,11 +18,8 @@ import {
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
 import { chromium, webkit } from "playwright";
-import {
-  markBundleEntry,
-  writeBundleConfig,
-  writeBundleProject,
-} from "./adr356BundleFolder.mjs";
+import { exportBundle } from "./adr356BuilderExport.mjs";
+import { writeBundleConfig } from "./adr356BundleFolder.mjs";
 
 const option = (name) => process.argv[process.argv.indexOf(name) + 1];
 const DIST = resolve(option("--dist"));
@@ -495,23 +491,8 @@ try {
     }));
   }, placed);
   await page.waitForTimeout(500);
-  const [publish] = await Promise.all([
-    context.waitForEvent("page"),
-    page
-      .getByRole("button", { name: /^Preview$/ })
-      .first()
-      .click(),
-  ]);
-  await publish.waitForURL(/\/publish\//);
-  await publish.waitForSelector("[data-catalog-id]");
-  await publish.getByText("One Bora").first().waitFor();
-  writeFileSync(
-    join(OUT, "published.json"),
-    await publish.evaluate(async () =>
-      (await fetch(new URLSearchParams(location.search).get("project"))).text(),
-    ),
-  );
-  await publish.close();
+  // 메뉴로 내보낸다 (ADR-356 Phase 4) — 아래는 그 묶음을 연다
+  await exportBundle(page, join(OUT, "bundle"));
   check("Builder 의 page error 0", errors.length === 0, errors);
 } catch (error) {
   check("Builder 를 끝까지 돌았다", false, String(error).slice(0, 700));
@@ -520,12 +501,8 @@ try {
 await context.close();
 
 // ── 2) 묶음 ──
-if (existsSync(join(OUT, "published.json"))) {
+if (existsSync(join(OUT, "bundle/index.html"))) {
   const bundle = join(OUT, "bundle");
-  rmSync(bundle, { recursive: true, force: true });
-  cpSync(join(DIST, "publish"), bundle, { recursive: true });
-  markBundleEntry(bundle);
-  await writeBundleProject(bundle, join(OUT, "published.json"));
   const own = apiHandler("Own", "/erp");
   const host = await listen((req, res) => {
     const { pathname } = new URL(req.url, "http://x");
@@ -639,6 +616,21 @@ if (existsSync(join(OUT, "published.json"))) {
       ),
       urls(one).includes("/api/staff?page=2") && told > 0,
       { one: urls(one), told, warnings },
+    );
+
+    // 환경을 바꾼 뒤의 두 번째 페이지
+    reset();
+    two.reset({ next: at(two, "/v2/staff?page=2") });
+    writeBundleConfig(bundle, { main: { baseUrl: at(two, "/v2") } });
+    await tab.goto("about:blank");
+    await tab.goto(URL_);
+    await tab.getByText("Two Bora").first().waitFor();
+    await scrollList();
+    await tab.waitForTimeout(800);
+    check(
+      name("주소를 바꾼 묶음의 두 번째 페이지도 그 서버로 간다 — 첫 서버 0"),
+      urls(two).includes("/v2/staff?page=2") && urls(one).length === 0,
+      { one: urls(one), two: urls(two) },
     );
 
     await open(
