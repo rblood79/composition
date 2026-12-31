@@ -37,6 +37,8 @@ const SCHEMA_ONLY: readonly string[] = [
   "apps/builder/src/builder/panels/datatable/grid/ColumnEditorPopover.tsx",
   // (ADR-351 — the column a new table's hierarchy goes by, given its new id.)
   "apps/builder/src/builder/panels/datatable/utils/ownTableReference.ts",
+  // (ADR-355 — a sample's stored reference compared with the document's.)
+  "apps/builder/src/builder/panels/datatable/presets/world/build.ts",
 ];
 /** Named exceptions, each with its reason. */
 const EXCEPTIONS: Readonly<Record<string, string>> = {

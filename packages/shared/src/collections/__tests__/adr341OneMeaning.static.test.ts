@@ -38,6 +38,8 @@ const STORED: readonly string[] = [
   "apps/builder/src/services/ai/data/tableSpec.ts",
   // The import suggestion writes the stored value (a column's choices · role — only where none is set).
   "apps/builder/src/builder/panels/datatable/utils/importSuggestions.ts",
+  // The sample models' definitions written into the document, and compared with it (ADR-355).
+  "apps/builder/src/builder/panels/datatable/presets/world/build.ts",
 ];
 /** The same names on other things — not a data field. */
 const OTHER_THINGS: readonly string[] = [
@@ -52,6 +54,15 @@ const OTHER_THINGS: readonly string[] = [
   "apps/builder/src/services/ai/catalog/componentCatalog.ts",
   // A filter's relative-date unit (`@today` + n unit).
   "packages/shared/src/catalog/runtime/filterAddress.ts",
+  // The sample world's things (ADR-355): a part's unit, a place's role, an industry's lists.
+  "apps/builder/src/builder/panels/datatable/presets/world/conceptRows.ts",
+  "apps/builder/src/builder/panels/datatable/presets/world/inventoryRows.ts",
+  "apps/builder/src/builder/panels/datatable/presets/world/operationRows.ts",
+  "apps/builder/src/builder/panels/datatable/presets/world/productionRows.ts",
+  "apps/builder/src/builder/panels/datatable/presets/world/purchasingRows.ts",
+  "apps/builder/src/builder/panels/datatable/presets/world/requestRows.ts",
+  "apps/builder/src/builder/panels/datatable/presets/world/salesRows.ts",
+  "apps/builder/src/builder/panels/datatable/presets/world/world.ts",
 ];
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>

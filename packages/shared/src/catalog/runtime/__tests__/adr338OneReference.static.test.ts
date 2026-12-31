@@ -28,6 +28,9 @@ const STORED: readonly string[] = [
   "apps/builder/src/builder/panels/datatable/components/DataCheckView.tsx",
   // Fills in the table a preset's own hierarchy names, before the table is made (ADR-351).
   "apps/builder/src/builder/panels/datatable/utils/ownTableReference.ts",
+  // Copies the sample models' own stored references into the document, and compares the two (ADR-355
+  // — a sample has no Page field).
+  "apps/builder/src/builder/panels/datatable/presets/world/build.ts",
 ];
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
