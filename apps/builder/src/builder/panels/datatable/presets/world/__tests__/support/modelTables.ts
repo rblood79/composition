@@ -70,9 +70,10 @@ import {
 import { INVENTORY } from "../../inventory";
 import { OPERATIONS } from "../../operations";
 import { PURCHASING } from "../../purchasing";
+import { REQUESTS } from "../../requests";
 import { WORKFORCE } from "../../workforce";
 
-export { INVENTORY, OPERATIONS, PURCHASING, WORKFORCE };
+export { INVENTORY, OPERATIONS, PURCHASING, REQUESTS, WORKFORCE };
 
 const ALL: readonly SampleIndustryId[] = [
   "enterprise",
@@ -505,129 +506,6 @@ export const SALES = model(
     },
   },
   ["enterprise", "manufacturing", "logistics"],
-);
-
-// ── 4.7 requests and approvals ──────────────────────────────────────────────
-export const REQUESTS = model(
-  "requests",
-  {
-    requests: table(
-      "requests",
-      t("Requests", "요청"),
-      {
-        title: text(t("Title", "제목")),
-        kind: choice(
-          t("Type", "종류"),
-          states(
-            ["buy", "Purchase", "구매"],
-            ["issue", "Issue", "출고"],
-            ["repair", "Repair", "보수"],
-          ),
-        ),
-        requester: toPerson(t("Requested by", "요청자")),
-        org: toOrg(t("Requesting unit", "요청 조직")),
-        asset: link(t("Asset", "대상 자산"), "§assets", "code"),
-        place: toPlace(t("Deliver to", "받을 위치")),
-        status: status(
-          ["draft", "Draft", "작성", "neutral"],
-          ["sent", "Submitted", "상신", "informative"],
-          ["review", "In review", "검토", "notice"],
-          ["approved", "Approved", "승인", "positive"],
-          ["rejected", "Rejected", "반려", "negative"],
-          ["active", "In progress", "처리 중", "informative"],
-          ["done", "Done", "완료", "positive"],
-        ),
-        priority,
-        requestedOn: date(t("Requested on", "요청일")),
-        neededOn: date(t("Needed by", "필요일")),
-        doneOn: date(t("Done on", "완료일")),
-        reason: text(t("Reason", "사유")),
-        registeredAt,
-        lineCount: count(t("Lines", "줄 수"), "§requestLines.request"),
-        total: sum(
-          t("Total", "총액"),
-          "§requestLines.request",
-          "§requestLines.amount",
-          CURRENCY,
-        ),
-        waiting: countWhere(
-          t("Approvals waiting", "대기 중인 결재 수"),
-          "§approvals.request",
-          "§approvals.decision",
-          ["waiting"],
-        ),
-      },
-      { title: "title" },
-    ),
-    requestLines: table("requestLines", t("Request lines", "요청 줄"), {
-      request: link(
-        t("Request", "요청"),
-        "§requests",
-        "id",
-        { required: true },
-        {
-          inverse: t("Lines", "품목 줄"),
-        },
-      ),
-      ...itemLine("requestLines"),
-    }),
-    approvals: table("approvals", t("Approval steps", "결재 단계"), {
-      request: link(
-        t("Request", "요청"),
-        "§requests",
-        "id",
-        { required: true },
-        {
-          inverse: t("Approvals", "결재"),
-        },
-      ),
-      order: number(t("Order", "순서"), { aggregate: "none" }),
-      approver: toPerson(t("Approver", "결재자"), {}, t("Approvals", "결재")),
-      decision: choice(
-        t("Decision", "결정"),
-        states(
-          ["waiting", "Waiting", "대기", "notice"],
-          ["approved", "Approved", "승인", "positive"],
-          ["rejected", "Rejected", "반려", "negative"],
-        ),
-      ),
-      progress: choice(
-        t("Progress", "진행 상태"),
-        states(
-          ["completed", "Completed", "완료"],
-          ["current", "Current", "진행 중"],
-          ["upcoming", "Upcoming", "예정"],
-        ),
-      ),
-      comment: text(t("Comment", "의견")),
-      decidedAt: date(t("Decided at", "결정 일시")),
-    }),
-  },
-  {
-    people: {
-      approvalsWaiting: countWhere(
-        t("Approvals waiting", "결재 대기 수"),
-        "§approvals.approver",
-        "§approvals.decision",
-        ["waiting"],
-      ),
-    },
-    assets: {
-      openRequests: countWhere(
-        t("Open requests", "열린 요청 수"),
-        "§requests.asset",
-        "§requests.status",
-        ["sent", "review", "approved", "active"],
-      ),
-    },
-    items: {
-      requestedTotal: sum(
-        t("Quantity requested", "요청 수량 합"),
-        "§requestLines.item",
-        "§requestLines.quantity",
-      ),
-    },
-  },
 );
 
 // ── 4.8 finance ─────────────────────────────────────────────────────────────
@@ -1167,8 +1045,8 @@ export const LARGE_ROWS: Readonly<Record<string, number>> = {
   inquiries: 500,
   monthlySales: 360,
   requests: 400,
-  requestLines: 900,
-  approvals: 900,
+  requestLines: 530,
+  approvals: 630,
   budgets: 160,
   expenses: 990,
   invoices: 500,

@@ -7,7 +7,7 @@ import {
   FAMILY_NAMES,
   GIVEN_NAMES,
 } from "./industries/people";
-import { isoDay, isoTime } from "./rowText";
+import { isoDay, isoTime, oncePerWorld } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import { DAY, type SampleWorld, type WorldComponent } from "./world";
 
@@ -118,13 +118,8 @@ export const moneyOf = (world: SampleWorld) => (thousands: number) =>
     ? Math.max(100, Math.round(thousands * 10) * 100)
     : Math.max(1, Math.round(thousands * 0.75));
 
-const made = new WeakMap<SampleWorld, SampleRows>();
-/** Made once for a world: a model reads the partners and the prices the shared tables hold. */
-export function conceptRows(world: SampleWorld): SampleRows {
-  let rows = made.get(world);
-  if (!rows) made.set(world, (rows = makeConceptRows(world)));
-  return rows;
-}
+/** A model reads the partners and the prices the shared tables hold. */
+export const conceptRows = oncePerWorld(makeConceptRows);
 
 function makeConceptRows(world: SampleWorld): SampleRows {
   const { content, counts, now } = world;

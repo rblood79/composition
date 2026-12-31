@@ -27,6 +27,9 @@ const WORK: readonly (readonly [
   ["purchaseOrders", "owner", "start"],
   ["purchaseOrders", "owner", "registeredAt"],
   ["receiptChecks", "checker", "date"],
+  ["requests", "requester", "registeredAt"],
+  ["requests", "requester", "requestedOn"],
+  ["approvals", "approver", "decidedAt"],
   // (Of the model's own tables, a long leave only: a course may end in a check.)
   ["assignments", "person", "start"],
   ["personSkills", "person", "checkedOn"],

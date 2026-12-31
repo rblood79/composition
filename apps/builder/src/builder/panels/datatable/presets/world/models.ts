@@ -2,11 +2,13 @@
 import { INVENTORY } from "./inventory";
 import { OPERATIONS } from "./operations";
 import { PURCHASING } from "./purchasing";
+import { REQUESTS } from "./requests";
 import type { SampleModel } from "./types";
 import { WORKFORCE } from "./workforce";
 
 export const SAMPLE_MODELS: readonly SampleModel[] = [
   WORKFORCE,
+  REQUESTS,
   PURCHASING,
   INVENTORY,
   OPERATIONS,

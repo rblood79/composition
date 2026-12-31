@@ -8,7 +8,14 @@ import type { SeededRandom } from "@composition/sample-data";
 import { conceptRows } from "./conceptRows";
 import type { SampleJobFamily } from "./industries/content";
 import { inventoryRows } from "./inventoryRows";
-import { dayAt, HOUR, isoDay, isoTime, numberer } from "./rowText";
+import {
+  dayAt,
+  HOUR,
+  isoDay,
+  isoTime,
+  numberer,
+  oncePerWorld,
+} from "./rowText";
 import type { SampleRow, SampleRows } from "./types";
 import { DAY, type SampleWorld, type WorldPerson } from "./world";
 
@@ -59,7 +66,9 @@ const statusOf = (lines: readonly Line[]): OrderStatus => {
       : "ordered";
 };
 
-export function purchasingRows(world: SampleWorld): SampleRows {
+export const purchasingRows = oncePerWorld(makePurchasingRows);
+
+function makePurchasingRows(world: SampleWorld): SampleRows {
   const { counts } = world;
   const shared = conceptRows(world);
   const suppliers = new Map(shared.partners!.map((row) => [row.code, row]));

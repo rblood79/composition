@@ -6,7 +6,14 @@
 import type { SeededRandom } from "@composition/sample-data";
 import { conceptRows, moneyOf } from "./conceptRows";
 import { COUNTRY_REGIONS } from "./industries/people";
-import { dayAt, HOUR, isoDay, isoTime, numberer } from "./rowText";
+import {
+  dayAt,
+  HOUR,
+  isoDay,
+  isoTime,
+  numberer,
+  oncePerWorld,
+} from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import {
   DAY,
@@ -115,13 +122,8 @@ interface Point {
   readonly longitude: number;
 }
 
-const made = new WeakMap<SampleWorld, SampleRows>();
-/** Made once for a world: what purchasing received is what came in here. */
-export function inventoryRows(world: SampleWorld): SampleRows {
-  let rows = made.get(world);
-  if (!rows) made.set(world, (rows = makeInventoryRows(world)));
-  return rows;
-}
+/** What purchasing received is what came in here. */
+export const inventoryRows = oncePerWorld(makeInventoryRows);
 
 function makeInventoryRows(world: SampleWorld): SampleRows {
   const { content, counts, now, start } = world;

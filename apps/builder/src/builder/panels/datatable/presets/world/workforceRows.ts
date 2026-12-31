@@ -6,7 +6,7 @@
 import { conceptRows } from "./conceptRows";
 import type { SampleJobFamily } from "./industries/content";
 import { operationRows } from "./operationRows";
-import { HOUR, isoDay, isoTime, numberer } from "./rowText";
+import { HOUR, isoDay, isoTime, numberer, oncePerWorld } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import {
   DAY,
@@ -114,7 +114,9 @@ interface Assignment {
   readonly end?: number;
 }
 
-export function workforceRows(world: SampleWorld): SampleRows {
+export const workforceRows = oncePerWorld(makeWorkforceRows);
+
+function makeWorkforceRows(world: SampleWorld): SampleRows {
   const { content, counts, now, start, people, orgs } = world;
   const say = (value: SampleText) => value[world.input.locale === "ko" ? 1 : 0];
 

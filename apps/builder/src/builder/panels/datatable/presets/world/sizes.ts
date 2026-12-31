@@ -61,6 +61,8 @@ export interface SampleCounts {
   readonly purchaseOrders: number;
   /** At most: a supplier has only so many items no shelf keeps. */
   readonly purchaseLines: number;
+  // ── the requests model's own rows
+  readonly requests: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -110,6 +112,7 @@ export const SAMPLE_COUNTS: Readonly<
     scoredSuppliers: 2,
     purchaseOrders: 20,
     purchaseLines: 50,
+    requests: 20,
   },
   medium: {
     orgs: 30,
@@ -155,6 +158,7 @@ export const SAMPLE_COUNTS: Readonly<
     scoredSuppliers: 5,
     purchaseOrders: 120,
     purchaseLines: 360,
+    requests: 140,
   },
   large: {
     orgs: 60,
@@ -200,5 +204,6 @@ export const SAMPLE_COUNTS: Readonly<
     scoredSuppliers: 12,
     purchaseOrders: 300,
     purchaseLines: 900,
+    requests: 400,
   },
 };

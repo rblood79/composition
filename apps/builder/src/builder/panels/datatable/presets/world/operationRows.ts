@@ -5,7 +5,7 @@
  * checks, work steps, the weeks ahead) draws from its own random stream.
  */
 import type { SeededRandom } from "@composition/sample-data";
-import { HOUR, isoDay, isoTime, numberer } from "./rowText";
+import { HOUR, isoDay, isoTime, numberer, oncePerWorld } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import {
   DAY,
@@ -53,7 +53,9 @@ const NOTES: readonly SampleText[] = [
   ["Operator change on the way", "도중에 담당 교대"],
 ];
 
-export function operationRows(world: SampleWorld): SampleRows {
+export const operationRows = oncePerWorld(makeOperationRows);
+
+function makeOperationRows(world: SampleWorld): SampleRows {
   const { content, counts, now, start: yearStart } = world;
   const say = (value: SampleText) => value[world.input.locale === "ko" ? 1 : 0];
   /** A choice as this industry calls it. */
