@@ -20,8 +20,8 @@
 
 #### [357](357-ai-panel-tool-contract-execution-honesty.md) — AI 패널의 도구 계약과 완료 확인
 
-- **상태** Proposed (2026-12-31). 사용자 결정 둘을 확정했다. 설계 리뷰 전이고 구현하지 않았다.
-- **범위** AI 가 쓰는 색 · 요소 참조 · 생성 결과 · 표 연결을 문서 명령과 한 계약으로 맞추고, 완료를 실행 기록으로 판정한다. 도구 설명과 대화 길이를 줄여 첫 대기를 줄인다. Phase 6개. [상세 설계](design/357-ai-panel-tool-contract-execution-honesty-breakdown.md)
+- **상태** Proposed (2026-12-31). 사용자 결정 둘을 확정했다. 설계 리뷰 Round 1 (codex — HIGH 7) 을 반영했고 수리 검증이 남았다. 구현하지 않았다.
+- **범위** AI 가 쓰는 색 · 요소 참조 · 생성 결과 · 표 연결을 문서 명령과 한 계약으로 맞추고, 완료를 실행 기록으로 판정한다. 도구 설명과 대화 길이를 줄여 첫 대기를 줄인다. Phase 6개. [상세 설계](design/357-ai-panel-tool-contract-execution-honesty-breakdown.md) · [검토 기록](reviews/357.md)
 
 #### [355](355-sample-data-business-models.md) — 샘플 데이터를 하나의 업무 세계로
 
@@ -64,7 +64,7 @@
 | 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                     |
 | 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                                    |
 | 5    | [355](355-sample-data-business-models.md)               | Phase 4 의 요청 · 승인부터 한다. 남은 사용자 결정 둘은 Phase 5 전에 정한다 |
-| 6    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 설계 리뷰. 첫 출시의 조건은 아니다                                         |
+| 6    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 설계의 수리 검증. 첫 출시의 조건은 아니다                                  |
 
 ### 부분 완료와 보류
 
