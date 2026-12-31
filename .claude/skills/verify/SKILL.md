@@ -87,11 +87,13 @@ pnpm -F @composition/builder exec vitest run <변경 모듈 옆 테스트>   # �
 
 - **언제**: §1 의 live 대상 (사용자에게 보이는 동작이 바뀐 작업) 을 「완료」 로 보고하기 전, 또는 ADR Implemented 승격 전에 1회.
   커밋마다 · phase 마다 하지 않습니다 — 한 작업에 한 번이고, ADR 은 실행 범위 (이번에 실행한 phase 묶음) 끝에 한 번입니다. live 생략 대상 (문서 · 테스트 · 리팩터 · 하니스) 은 이 단계도 생략합니다.
+  판독 (`review`) · 단순화 검토와 같은 diff 에 함께 맡깁니다 — 독립 확인을 판독 수리 뒤로 미루지 않습니다.
 - **누가**: Claude Code 는 `evaluator` agent (`.claude/agents/evaluator.md`), Codex 는 `.codex/agents/evaluator.toml`. 위임할 수 없는 환경이면 생략하고 보고에 「독립 확인 없음」 을 적습니다.
 - **무엇을 넘기나**: 완료 기준 (사용자가 무엇을 하면 무엇이 보여야 하는가) · 바뀐 영역 · dev 서버 주소 · run 폴더 경로.
   구현자가 본 결과 · 「통과했다」 는 결론은 넘기지 않습니다 — 결론을 받은 확인자는 그 결론을 되돌려 줍니다.
-- **결과 처리**: FAIL 은 `/fix` 로 고친 뒤 실패한 기준만 한 번 더 맡깁니다 (확인 1 + 재확인 1 —
-  [판독 루프 종결](../../rules/review-loop-closure.md) 과 같은 상한). 재확인도 FAIL 이면 사용자에게 보고합니다.
+- **결과 처리**: FAIL 은 판독 · 단순화 검토의 이슈와 한 목록으로 합쳐 `/fix` 로 한 번에 고친 뒤 실패한 기준만 한 번 더
+  맡깁니다 (확인 1 + 재확인 1 — 재확인은 판독의 수리 검증과 같은 회차입니다,
+  [판독 루프 종결](../../rules/review-loop-closure.md) §1 · §7). 재확인도 FAIL 이면 사용자에게 보고합니다.
   BLOCKED 는 PASS 로 세지 않고 미확인 범위로 보고합니다.
 - **기록**: evaluator 가 `artifacts/` 에 남긴 파일을 메인 세션이 Read 한 뒤 §4 의 순서로
   `evidence live-exercise pass --detail "evaluator: <무엇을>"` 를 남깁니다. 완료 보고에는 구현자 확인과 독립 확인을 구분해 적습니다.

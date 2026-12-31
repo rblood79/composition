@@ -75,9 +75,9 @@ Skill/rule 정본은 `.claude/`, `.agents/skills`·`.agents/rules`의 항목은 
 - **설계·수정 제안**: 대상의 실제 구조와 관련 ADR(`docs/adr/README.md`, `.claude/rules/adr-writing.md`)을 확인합니다. 선택지·수정안은 증상이 난 자리만 고치는 안이 아니라 원인이 있는 층(모델·계약·SSOT)을 고치는 근본안을 기본·권장으로 내고, 같은 원인의 다른 발생 지점도 범위에 넣습니다. 국소 수정은 근본안과의 차이를 밝힌 대안으로만 둡니다.
 - **컴포넌트 시각 설계·신규 등록·S2 기능 적용**: `component-design`을 따릅니다. RAC DOM·동작은 `react-aria`, Spectrum prop은 `react-spectrum`, catalog 시각 변경은 같은 상태의 Canvas·Preview에서 `cross-check`로 확인합니다.
 - **버그·렌더링 수정**: `fix`로 원인을 확인하고 회귀를 고정합니다. 렌더링 버그는 CSS/Skia 두 타겟의 catalog 정의·origin template·CSS/DOM·Skia·editor 경로를 함께 확인하고 `cross-check`로 검증합니다 (`.claude/rules/canvas-rendering.md` §0).
-- **구현**: 한 변경의 회귀 테스트와 수리는 같은 담당자가 TDD (RED-GREEN-REFACTOR)로 진행합니다 (한 줄 수정·설정 변경은 생략 가능).
+- **구현**: 한 변경의 회귀 테스트와 수리는 같은 담당자가 TDD (RED-GREEN-REFACTOR)로 진행합니다 (한 줄 수정·설정 변경은 생략 가능). 임의의 사용자 문서를 바꾸는 기능·새 명령은 구현 전에 불변식과 입력 경우 표를 대화에 내고 무작위 시험으로 먼저 고정합니다.
 - **ADR**: 생성은 사용자가 `create-adr`를 직접 요청한 경우에만 진행합니다. 다단계 계획은 ADR design breakdown (`docs/adr/design/*-breakdown.md`)이 정본이며 별도 계획 문서 계층을 신설하지 않습니다.
-- **리뷰·이슈 처리**: 완료 직전 `review`를 적용합니다. CRITICAL/HIGH 즉시 수정, MEDIUM 이하는 재현 여부로 가르며, 판독 루프는 작업 당 판독 1 + 수리 검증 1로 닫습니다 (`.claude/rules/review-loop-closure.md`). 중복·죽은 코드·단순화 정리 항목은 사용자가 제외하라고 하지 않는 한 적용합니다.
+- **리뷰·이슈 처리**: 완료 직전 `review`를 적용합니다. CRITICAL/HIGH 즉시 수정, MEDIUM 이하는 재현 여부로 가르며, 판독·독립 확인·단순화 검토는 같은 diff에 한 번에 돌려 수리 1 + 수리 검증 1로 닫습니다. 수리 한 건이 200줄을 넘으면 멈춰 보고하고, 기존 문제·건너뛴 것은 이어 고치지 않고 기록합니다 (`.claude/rules/review-loop-closure.md` §7). 중복·죽은 코드·단순화 정리 항목은 사용자가 제외하라고 하지 않는 한 적용합니다.
 - **마크다운 표 편집**: 다중 부분 편집 대신 표 블록 전체를 교체하고 포맷은 자동 포맷터 또는 변경 파일 경로 지정으로 맡깁니다.
 - **하니스·인수인계**: `.agents/README.md`를 따릅니다.
 

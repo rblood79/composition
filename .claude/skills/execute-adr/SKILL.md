@@ -36,7 +36,8 @@ Anthropic 가이드도 변경마다 좁은 검사 · 과검증 회피 · 자기 
 - **실행 범위 끝에 1회 (무거운 검사)** — 이번에 실행한 phase 묶음이 끝난 뒤: 렌더링 변경은 `cross-check`,
   사용자-가시 흐름 · registration · resolved-tree wiring · schema 는 실제 Builder 에서 `evaluate`, 성능 경로는
   `pnpm gate:perf-ratchet`, 심볼 삭제·개명 뒤는 `pnpm docs:stale-symbols`, 그리고 `pnpm run codex:preflight`.
-  사용자-가시 동작이 바뀌었으면 그 뒤 `evaluator` 독립 확인 1회 ([verify](../verify/SKILL.md) §5).
+  사용자-가시 동작이 바뀌었으면 그 뒤 `evaluator` 독립 확인 1회를 판독과 같은 diff 에 함께 맡깁니다
+  ([verify](../verify/SKILL.md) §5).
 - **예외**: 다음 phase 가 이번 phase 의 사용자-가시 동작 · 렌더 결과에 기대면 (그 위에 쌓으면) 해당 검사만 이번 phase 에서 합니다.
 
 검증 실패는 승인 범위에서 원인을 해결하고 영향받은 검사만 재실행합니다.
