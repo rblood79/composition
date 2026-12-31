@@ -111,13 +111,22 @@ export const DATA_AGENT_COMMANDS: Readonly<
           });
 
     const result = await dispatchDataProposal(
-      { ops: built.ops, label, host, origin: "agent" },
+      {
+        ops: built.ops,
+        label,
+        host,
+        origin: "agent",
+        ...(built.kind === "endpoint"
+          ? {
+              prepare: () =>
+                storePasteSecrets(built.draft.origin, built.secrets),
+            }
+          : {}),
+      },
       t,
     );
     switch (result.status) {
       case "applied":
-        if (built.kind === "endpoint")
-          await storePasteSecrets(built.draft.origin, built.secrets);
         return result.historyId === undefined
           ? OK
           : { ok: true, historyIndex: result.historyId };

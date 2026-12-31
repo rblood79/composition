@@ -57,8 +57,8 @@
 
   /* Narrow (the panel's least width is 228): Method · URL · Send in one row leave the URL some
    40px — `https:`. The method takes a row and the URL the next one with Send, in the order they
-   are tabbed through. */
-  @container datatable-api-editor (max-width: 359px) {
+   are tabbed through. (Below 520: with the server beside it the path had 61 px at 360.) */
+  @container datatable-api-editor (max-width: 519px) {
     .datatable-api-bar {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;

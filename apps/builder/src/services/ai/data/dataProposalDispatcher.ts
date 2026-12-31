@@ -34,6 +34,11 @@ export interface DataProposal {
   host: AgentHost;
   /** 호출 주체 — executor 가 정한다. 모델 입력으로 받지 않는다 (HC2). */
   origin: Extract<DataChangeOrigin, "ai" | "agent">;
+  /**
+   * Runs once the person approved, before the change is written — what the change's references need
+   * (a pasted cURL's credentials into the vault). It failing writes nothing.
+   */
+  prepare?: () => Promise<void>;
 }
 
 export type DataProposalResult =
@@ -125,6 +130,7 @@ export async function dispatchDataProposal(
 
   // Apply — executor 가 origin 을 stamp 한다.
   try {
+    await proposal.prepare?.();
     const { applyDataChange, currentProjectId } = useDataStore.getState();
     await applyDataChange(
       {

@@ -22,6 +22,15 @@ export const endpointUrl = (
   endpoint: Pick<ApiEndpoint, "server" | "path">,
 ): string => joinEndpointUrl(endpoint.server.baseUrl, endpoint.path);
 
+/**
+ * Where a stored secret for this server may go: its origin — the page's for a path (`/api`), as the
+ * request itself is resolved.
+ */
+export const apiServerOrigin = (server: Pick<ApiServer, "baseUrl">): string =>
+  apiServerAddressProblem(server.baseUrl)
+    ? ""
+    : apiScopeOf(server.baseUrl).origin;
+
 /** The endpoint as the shared requests take it: its server resolved. */
 export function requestEndpoint(endpoint: ApiEndpoint): ApiEndpointDefinition {
   const { server, serverId: _server, ...definition } = endpoint;

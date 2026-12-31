@@ -6497,6 +6497,11 @@ const dataErrorMessages: LocaleMessages["strings"] = {
     `API 서버를 찾을 수 없습니다: ${String(args?.key ?? "")}`,
   "dataError.serverInUse": (args) =>
     `API 「${String(args?.name ?? "")}」 가 쓰는 서버라 지울 수 없습니다: ${String(args?.key ?? "")}`,
+  "dataError.address.ADDRESS": "API 서버의 주소가 올바르지 않습니다.",
+  "dataError.address.PATH_OUTSIDE": "요청 경로가 API 서버의 주소 밖입니다.",
+  "dataError.address.NEXT_OUTSIDE": "다음 페이지 주소가 API 서버 밖입니다.",
+  "dataError.address.REDIRECT":
+    "API 서버가 다른 주소로 넘겼습니다. API 서버의 주소를 최종 주소로 고치세요.",
   "dataError.endpointName": "엔드포인트 이름을 입력하세요.",
   "dataError.endpointMissing": (args) =>
     `API 엔드포인트를 찾을 수 없습니다: ${String(args?.id ?? "")}`,

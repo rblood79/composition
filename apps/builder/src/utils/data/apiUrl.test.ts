@@ -13,6 +13,8 @@ describe("suggestApiName (리서치 U2)", () => {
     );
     expect(suggestApiName("https://localhost:3000")).toBe("localhost");
     expect(suggestApiName("not a url")).toBe("not a url");
+    // (A path: never its query — the name is in the public document.)
+    expect(suggestApiName("/v1/items?token=MOCK-1#x")).toBe("items");
   });
 });
 

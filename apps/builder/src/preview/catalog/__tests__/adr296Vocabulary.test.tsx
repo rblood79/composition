@@ -1,4 +1,8 @@
-import { setEndpoint } from "../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
+import { setDataEntries } from "../../../../../../packages/shared/src/catalog/commands/data";
+import {
+  apiServerEntry,
+  setEndpoint,
+} from "../../../../../../packages/shared/src/catalog/commands/__tests__/apiServerFixture";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import {
   addComponentOutputProperty,
@@ -1314,6 +1318,24 @@ Object.assign(FILE_CASES, {
         [{ opcode: "emit", propertyKey: "select", value: "b" }],
       ]);
     },
+  },
+  "export const apiServers = {key: {name, baseUrl, credentials}}": {
+    path: "src/state/apiServers.ts",
+    build: (h: Adr296Harness) =>
+      h.run(
+        setDataEntries({
+          puts: [apiServerEntry("https://api.example.com", { key: "main" })],
+        }),
+      ),
+    edit: (code: string) =>
+      code.replace("'https://api.example.com'", "'https://erp.example.com'"),
+    check: (h: Adr296Harness) =>
+      expect(
+        h.graph().getEntry("data:apiServer:https-api-example-com"),
+      ).toMatchObject({
+        key: "main",
+        baseUrl: "https://erp.example.com",
+      }),
   },
   "export function <Name>(props: <Name>Props) { … }": {
     path: "src/components/Picker.tsx",

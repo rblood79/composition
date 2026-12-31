@@ -1,6 +1,7 @@
 /** ADR-356 §6.4 (G3) — a pasted request leaves no credential in the document. */
 import { describe, expect, it } from "vitest";
 import { buildPasteProposal } from "../../services/ai/data/pasteProposal";
+import { substituteBodySecrets } from "../../builder/panels/datatable/utils/secretVault";
 import { vaultCredentials, writtenCredentials } from "./vaultCredentials";
 
 const paste = (curl: string) => {
@@ -59,6 +60,32 @@ describe("a pasted cURL", () => {
       server: { baseUrl: "https://erp.test" },
     });
   });
+});
+
+describe("a body's credential comes back as it was written", () => {
+  const roundTrip = (body: string, type: string) => {
+    const { request, secrets } = vaultCredentials({
+      path: "/o",
+      bodyType: type as "json",
+      bodyTemplate: body,
+    });
+    expect(secrets).toHaveLength(1);
+    expect(request.bodyTemplate).not.toContain(secrets[0]!.value);
+    return substituteBodySecrets(
+      request.bodyTemplate!,
+      type,
+      new Map(secrets.map(({ name, value }) => [name, value])),
+    );
+  };
+  it.each([
+    [`{"password":"a\\"b\\\\c","id":9007199254740993, "n": 1.0}`, "json"],
+    [`{"a":[{"token":"x&y=z"}],"b":"token"}`, "json"],
+    [`{"password":123456,"id":1}`, "json"],
+    [
+      "client_secret=ab%2Bc%2Fd%3D%3D%26x&grant_type=a",
+      "x-www-form-urlencoded",
+    ],
+  ])("%s", (body, type) => expect(roundTrip(body, type)).toBe(body));
 });
 
 describe("vaultCredentials", () => {

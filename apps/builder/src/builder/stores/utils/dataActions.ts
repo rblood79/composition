@@ -15,6 +15,7 @@ import {
   requestEndpoint,
 } from "../../../utils/data/apiServer";
 import {
+  ApiAddressError,
   assertNoApiRedirect,
   joinApiAddress,
 } from "../../../../../../packages/shared/src/collections/apiServerAddress";
@@ -27,6 +28,7 @@ import {
   assertSecretOrigins,
   getProjectSecrets,
   getSecretRevisions,
+  substituteBodySecrets,
   substituteSecrets,
 } from "../../panels/datatable/utils/secretVault";
 import { computeSourceRev } from "../../panels/datatable/utils/sourceRev";
@@ -517,6 +519,13 @@ export const createDeleteApiEndpointAction =
     }
   };
 
+/** A request the address rules stopped, in the Builder's language (the shared text is the site's). */
+function requestError(error: unknown): unknown {
+  return error instanceof ApiAddressError
+    ? new Error(translateStored(`dataError.address.${error.code}`))
+    : error;
+}
+
 /**
  * ApiEndpoint을 실행하는 액션
  */
@@ -719,7 +728,9 @@ export const createExecuteApiEndpointAction =
         fetchHeaders[k] = substituteSecrets(v, secrets);
       }
       const fetchBody =
-        body !== undefined ? substituteSecrets(body, secrets) : undefined;
+        body !== undefined
+          ? substituteBodySecrets(body, endpoint.bodyType, secrets)
+          : undefined;
       const filled = (text: string) => substituteSecrets(text, secrets);
       // A template left after the test params and secrets (`/users/{{ params.id }}` — the route is
       // the Preview's): refused, not sent literally.
@@ -890,7 +901,8 @@ export const createExecuteApiEndpointAction =
 
       recordRun(true);
       return mappedData;
-    } catch (error) {
+    } catch (cause) {
+      const error = requestError(cause);
       recordRun(false, error instanceof Error ? error.message : String(error));
       // ADR-201 후속 — TUS 업로드 endpoint 는 GET 을 받지 않는 것이 정상 (405/412 + Tus-Resumable).
       // 오류 채널 (console.error · errors Map) 에 싣지 않는다 — 편집기가 안내로 그린다.

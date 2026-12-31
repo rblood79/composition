@@ -207,6 +207,45 @@ describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
     ]);
   });
 
+  it("서버를 묻는 동안: Send 는 이전 요청을 보내지 않고, 그 사이의 편집은 추가 뒤에도 남는다", async () => {
+    const at = (patch: object) =>
+      wrap(
+        <ApiEndpointEditor
+          endpoint={{ ...endpoint, ...patch } as ApiEndpoint}
+          onClose={() => {}}
+        />,
+      );
+    const { getByLabelText, getByRole, rerender } = render(at({}));
+    const url = getByLabelText("Path") as HTMLInputElement;
+    fireEvent.change(url, { target: { value: "https://erp.new.test/o" } });
+    fireEvent.keyDown(url, { key: "Enter" });
+    const add = await waitFor(() => getByRole("button", { name: "Add" }));
+    expect(execute).not.toHaveBeenCalled();
+    const headers = [{ key: "X-Since", value: "1", enabled: true }];
+    rerender(at({ method: "PUT", headers }));
+    fireEvent.click(add);
+    await waitFor(() => expect(applyDataChange).toHaveBeenCalled());
+    expect(lastOps()![1]).toMatchObject({
+      endpoint: { method: "PUT", path: "/o", headers },
+    });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("붙여 넣은 cURL 의 서버를 묻는 동안에도 Send 는 이전 요청을 보내지 않는다", async () => {
+    const { getByLabelText, getByRole } = render(
+      wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),
+    );
+    const url = getByLabelText("Path");
+    fireEvent.paste(url, {
+      clipboardData: { getData: () => "curl https://erp.new.test/o" },
+    });
+    await waitFor(() => getByRole("button", { name: "Add" }));
+    fireEvent.keyDown(url, { key: "Enter" });
+    await new Promise((done) => setTimeout(done, 20));
+    expect(execute).not.toHaveBeenCalled();
+    expect(applyDataChange).not.toHaveBeenCalled();
+  });
+
   // 2026-12-23 — 실행 취소한 주소가 칸에 남아, 눌렀다 나가기만 해도 다시 저장됐다.
   it("URL — 실행 취소를 따라오고 blur 가 취소한 주소를 다시 저장하지 않는다 · 자기 저장은 더 친 글자를 지우지 않는다", async () => {
     const at = (path: string) =>

@@ -447,7 +447,10 @@ interface ApiServerEntry {
 - **닿지 않던 자리**: `useCollectionData` 의 Canvas proxy 분기 (`isCanvasContext`) 는 값을 주는 곳이 없어 지웠다. `loadApiData` (옛 `dataBinding.config`) 는 catalog 문서에서 만들어지지 않아 그대로 두었다.
 - **함께 고친 버그**: Builder 의 Send 가 query 의 비밀 값 참조를 부호화한 뒤에 채워, 참조가 글자로 나가고 그 값의 origin 검사도 빠졌다.
 
-**G3 판정**: `apps/builder/scripts/adr356-phase3-live.mjs` 41 항목 (빌드한 Builder + 손으로 만든 묶음 × Chromium · WebKit). 판정은 시험 서버 넷의 수신 기록이다.
+- **판독 1 회 · 독립 확인 1 회의 수리**: 판독이 HIGH 4 · MEDIUM 2 를 찾았고 모두 고쳤다 — 본문의 비밀 값을 그 자리의 부호화 (form · JSON) 로 채운다, 상대 주소의 이름에 query 를 넣지 않는다, 서버를 묻는 동안의 편집을 지키고 이전 요청을 보내지 않는다, 경로로 적은 서버의 비밀 값은 페이지의 origin 에 묶는다, AI 붙여 넣기는 비밀 값을 먼저 저장한다. 독립 확인은 redirect 다섯 종류 · Undo · 새로고침 · Preview 의 따라오기를 봤고, 좁은 폭의 주소 줄과 거절된 값이 칸에 남는 것을 고쳤다.
+- **남긴 것 (LOW)**: 개발 서버의 proxy 는 Builder origin 의 쿠키를 그대로 넘긴다 (전부터 — Send 의 쿠키는 스위치 확인의 근거가 되지 않는다). Preview 가 스스로 불러오는 API 는 주소를 바꾸면 Preview 만 새 행이고 Canvas 는 Send 뒤에 바뀐다. 「비밀 값으로 옮기기」 를 Undo 하면 글자 값이 문서로 돌아오고 알림이 다시 보인다.
+
+**G3 판정**: `apps/builder/scripts/adr356-phase3-live.mjs` 43 항목 (빌드한 Builder + 손으로 만든 묶음 × Chromium · WebKit). 판정은 시험 서버 넷의 수신 기록이다.
 
 | 조건                                      | 근거                                                                                                                                              |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |

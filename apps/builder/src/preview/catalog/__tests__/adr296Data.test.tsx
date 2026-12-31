@@ -34,6 +34,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const HOME_FILE = "src/pages/Home.tsx";
 const STATE = "src/state/project.ts";
+const SERVERS = "src/state/apiServers.ts";
 
 function session(h: Adr296Harness) {
   const s = catalogCodeViewProjectSession(h.graph());
@@ -125,6 +126,7 @@ describe("ADR-296 Phase 3 — data · api · state files", () => {
       "src/pages/Home.css",
       "src/data/users.ts",
       "src/api/saveOrder.ts",
+      SERVERS,
       STATE,
     ]);
     expect(code(s, "src/data/users.ts")).toMatch(
@@ -138,14 +140,57 @@ describe("ADR-296 Phase 3 — data · api · state files", () => {
     const result = catalogCodeViewProjectApply(
       h.workspace,
       s,
-      ["src/data/users.ts", "src/api/saveOrder.ts", STATE].map((path) => ({
-        path,
-        edited: code(s, path),
-        changes: [],
-      })),
+      ["src/data/users.ts", "src/api/saveOrder.ts", SERVERS, STATE].map(
+        (path) => ({
+          path,
+          edited: code(s, path),
+          changes: [],
+        }),
+      ),
     );
     expect(result.rejected).toEqual([]);
     expect(h.graph().revision).toBe(before);
+  });
+
+  it("ADR-356 — the API servers' file: an address edited, a server added and named, one in use kept", async () => {
+    const h = await open();
+    const KEY = "https-api-example-com";
+    let s = session(h);
+    expect(code(s, "src/api/saveOrder.ts")).toContain(`server: '${KEY}'`);
+    let result = apply(h, s, {
+      [SERVERS]: (text) =>
+        text
+          .replace("'https://api.example.com'", "'https://erp.example.com'")
+          .replace(
+            /\n?\};\s*$/,
+            "\n  page: {name: 'Page', baseUrl: '/api', credentials: 'include'},\n};\n",
+          ),
+      "src/api/saveOrder.ts": (text) =>
+        text.replace(`server: '${KEY}'`, "server: 'page'"),
+    });
+    expect(result.rejected).toEqual([]);
+    expect(entry(h, `data:apiServer:${KEY}`)).toMatchObject({
+      baseUrl: "https://erp.example.com",
+    });
+    expect(entry(h, "data:apiServer:page")).toMatchObject({
+      key: "page",
+      baseUrl: "/api",
+      credentials: "include",
+    });
+    expect(entry<EndpointEntry>(h, "data:endpoint:saveOrder").serverId).toBe(
+      "data:apiServer:page",
+    );
+    s = session(h);
+    result = apply(h, s, {
+      [SERVERS]: () => "export const apiServers = {};\n",
+    });
+    expect(result.rejected.length).toBeGreaterThan(0);
+    s = session(h);
+    result = apply(h, s, {
+      "src/api/saveOrder.ts": (text) =>
+        text.replace("server: 'page'", "server: 'nowhere'"),
+    });
+    expect(result.rejected.length).toBeGreaterThan(0);
   });
 
   // 2026-12-23 (contract 109) — the Auth tab's preset is part of the endpoint's definition: it

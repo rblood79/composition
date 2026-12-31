@@ -5262,7 +5262,16 @@ export class CatalogPreviewSession {
       cursor,
       extra,
     );
-    if (!requestKey) return false;
+    if (!requestKey) {
+      // (ADR-356 §6.3 — a next page outside the API server is not asked for, and said once.)
+      if (/^(https?:)?\//.test(cursor) && !entry.stopped) {
+        entry.stopped = true;
+        console.error(
+          `[data] ${collectionId}: 다음 페이지 주소가 API 서버 밖입니다`,
+        );
+      }
+      return false;
+    }
     entry.loadingMore = true;
     const at = this.startRequest();
     try {

@@ -25,7 +25,7 @@ describe("the API editor's request bar in a narrow editor", () => {
 
   it("narrow: the method and the server take a row each, the URL the column beside Send", () => {
     const start = css.indexOf(
-      "@container datatable-api-editor (max-width: 359px)",
+      "@container datatable-api-editor (max-width: 519px)",
     );
     expect(start).toBeGreaterThan(-1);
     const narrow = block(start).replace(/\s+/g, " ");

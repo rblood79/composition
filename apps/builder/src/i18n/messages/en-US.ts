@@ -6543,6 +6543,12 @@ const dataErrorMessages: LocaleMessages["strings"] = {
     `No such API server: ${String(args?.key ?? "")}`,
   "dataError.serverInUse": (args) =>
     `The API "${String(args?.name ?? "")}" uses this server, so it cannot be deleted: ${String(args?.key ?? "")}`,
+  "dataError.address.ADDRESS": "The API server's address is not valid.",
+  "dataError.address.PATH_OUTSIDE": "The path leaves the API server's address.",
+  "dataError.address.NEXT_OUTSIDE":
+    "The next page's address is outside the API server.",
+  "dataError.address.REDIRECT":
+    "The API server redirected the request. Set the API server to its final address.",
   "dataError.endpointName": "Enter an endpoint name.",
   "dataError.endpointMissing": (args) =>
     `API endpoint not found: ${String(args?.id ?? "")}`,

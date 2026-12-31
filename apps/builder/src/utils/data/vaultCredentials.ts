@@ -55,27 +55,55 @@ function mapQuery(
     .join("&");
 }
 
-/** Every text (· number) of a JSON body under its key; the body's own form is kept when none goes. */
-function mapJson(
-  value: unknown,
-  read: (name: string, value: string) => string,
-  name = "",
-): unknown {
-  if (typeof value === "string" || typeof value === "number") {
-    const text = String(value);
-    const next = read(name, text);
-    return next === text ? value : next;
-  }
-  if (Array.isArray(value))
-    return value.map((item) => mapJson(item, read, name));
-  if (value !== null && typeof value === "object")
-    return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [
-        key,
-        mapJson(item, read, key),
-      ]),
-    );
-  return value;
+/**
+ * A JSON body's written values rewritten in place, by the key each is under (an array's items: the
+ * array's). Read as text, not parsed and written again: the rest of the body — a number past 2^53,
+ * the author's spacing — goes as it came. A number's reference keeps no quotes, as the number had none.
+ */
+function mapJsonText(
+  body: string,
+  read: (name: string, value: string) => string | undefined,
+): string {
+  const stack: { object: boolean; key: string; atKey: boolean }[] = [];
+  return body.replace(
+    /"(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*|[{}[\]:,]/g,
+    (token) => {
+      const top = stack.at(-1);
+      if (token === "{" || token === "[") {
+        stack.push({
+          object: token === "{",
+          key: top?.key ?? "",
+          atKey: token === "{",
+        });
+        return token;
+      }
+      if (token === "}" || token === "]") {
+        stack.pop();
+        return token;
+      }
+      if (token === ":") return token;
+      if (token === ",") {
+        if (top?.object) top.atKey = true;
+        return token;
+      }
+      const quoted = token.startsWith('"');
+      let value = token;
+      if (quoted)
+        try {
+          value = JSON.parse(token) as string;
+        } catch {
+          return token;
+        }
+      if (top?.object && top.atKey) {
+        top.key = value;
+        top.atKey = false;
+        return token;
+      }
+      const reference = read(top?.key ?? "", value);
+      if (reference === undefined) return token;
+      return quoted ? `"${reference}"` : reference;
+    },
+  );
 }
 
 function visit<T extends Request>(
@@ -115,26 +143,13 @@ function visit<T extends Request>(
   }
   const body = request.bodyTemplate;
   if (body) {
-    let taken = false;
-    const read = (name: string, value: string) => {
-      const reference = take(name, value, true);
-      if (reference === undefined) return value;
-      taken = true;
-      return reference;
-    };
-    let json: unknown;
-    try {
-      json = JSON.parse(body);
-    } catch {
-      json = undefined;
-    }
-    if (json !== undefined) {
-      const read2 = mapJson(json, read);
-      if (taken) next.bodyTemplate = JSON.stringify(read2, null, 2);
-    } else if (body.includes("=") && !/^\s*[{[<]/.test(body)) {
-      const mapped = mapQuery(body, read);
-      if (taken) next.bodyTemplate = mapped;
-    }
+    const read = (name: string, value: string) => take(name, value, true);
+    if (/^\s*[{[]/.test(body)) next.bodyTemplate = mapJsonText(body, read);
+    else if (body.includes("=") && !/^\s*</.test(body))
+      next.bodyTemplate = mapQuery(
+        body,
+        (name, value) => read(name, value) ?? value,
+      );
   }
   return next;
 }

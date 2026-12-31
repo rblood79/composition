@@ -268,6 +268,44 @@ try {
     last,
   );
 
+  // 부호화가 필요한 값 — 저장소를 거쳐도 받은 본문이 붙여 넣은 것과 같다
+  const form = "client_secret=MOCK%2Bc%2Fd%3D%26x&grant_type=a";
+  await path.evaluate(
+    (input, text) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", text);
+      input.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: data,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    },
+    `curl ${at(one, "/api/staff")} -d '${form}'`,
+  );
+  await page.waitForTimeout(700);
+  one.reset();
+  await editor.getByRole("button", { name: /^Send$/ }).click();
+  await page.waitForTimeout(800);
+  check(
+    "form 본문의 비밀 값이 붙여 넣은 그대로 나간다",
+    one.state.got.at(-1)?.body === form &&
+      !(await documentText()).includes("MOCK"),
+    one.state.got.at(-1),
+  );
+
+  // 묻는 동안의 Send — 이전 요청이 나가지 않는다
+  one.reset();
+  await path.fill(at(outside, "/x"));
+  await path.press("Enter");
+  await page.waitForTimeout(600);
+  check(
+    "없는 서버를 묻는 동안 Enter 로 보내도 이전 주소로 요청하지 않는다",
+    one.state.got.length === 0 && outside.state.got.length === 0,
+    { one: one.state.got, outside: outside.state.got },
+  );
+
   // 없는 서버의 주소 — 묻고, 추가한다
   await path.fill(at(two, "/v2/staff"));
   await path.press("Tab");

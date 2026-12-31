@@ -31,6 +31,7 @@ export function ApiServerSection({ projectId }: { projectId: string }) {
   const applyDataChange = useDataStore((state) => state.applyDataChange);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ApiServer | null>(null);
+  const [refused, setRefused] = useState(0);
   const servers = [...serverMap.values()];
   const editing = servers.find((server) => server.id === editingId);
   const uses = (server: ApiServer) =>
@@ -44,6 +45,8 @@ export function ApiServerSection({ projectId }: { projectId: string }) {
       );
     } catch (error) {
       notifyEditError(error);
+      // (The refused text leaves the field: it shows what is stored.)
+      setRefused((count) => count + 1);
     }
   };
   const edit = (server: ApiServer, patch: Partial<ApiServer>) =>
@@ -145,16 +148,19 @@ export function ApiServerSection({ projectId }: { projectId: string }) {
       {editing && (
         <>
           <PropertyInput
+            key={`name:${editing.id}:${refused}`}
             label={t("apiServerName")}
             value={editing.name}
             onChange={(name) => edit(editing, { name })}
           />
           <PropertyInput
+            key={`key:${editing.id}:${refused}`}
             label={t("apiServerKey")}
             value={editing.key}
             onChange={(key) => edit(editing, { key })}
           />
           <PropertyInput
+            key={`address:${editing.id}:${refused}`}
             label={t("apiServerAddress")}
             value={editing.baseUrl}
             onChange={(baseUrl) => edit(editing, { baseUrl: baseUrl.trim() })}

@@ -96,6 +96,7 @@ export function toRuntimeApiEndpoint(
   const sendable = <T extends { key: string; value: string }>(rows: T[]) =>
     rows.filter((row) => {
       if (!readsVault(row.value ?? "")) return true;
+      if ((row as { enabled?: boolean }).enabled === false) return false;
       vaultEntries.push(row.key);
       return false;
     });

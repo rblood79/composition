@@ -56,7 +56,10 @@ import {
   useCollectionDataServices,
   type CollectionDataSource,
 } from "@composition/shared";
-import { matchCatalogRoute, resolveCatalogRoute } from "../../../../../../packages/shared/src/catalog/runtime/catalogPreviewRoute";
+import {
+  matchCatalogRoute,
+  resolveCatalogRoute,
+} from "../../../../../../packages/shared/src/catalog/runtime/catalogPreviewRoute";
 import { sendCatalogData } from "./support/catalogDataEntries";
 import { CatalogPreviewSession } from "../catalogPreviewSession";
 import { catalogVariableCommands } from "../../../builder/catalogRuntime/stateVariables";
@@ -445,7 +448,11 @@ describe("ADR-248 4e-6 Preview entry", () => {
           catalogNewInteraction(
             owner,
             "onPress",
-            { opcode: "capability", target: { nodeId: FRAME }, capabilityId: "toggle" },
+            {
+              opcode: "capability",
+              target: { nodeId: FRAME },
+              capabilityId: "toggle",
+            },
             workspace.newId,
           ),
         ],
@@ -661,7 +668,9 @@ describe("ADR-248 4e-6 Preview entry", () => {
     // The defaults: the component's values when named (the Builder Canvas shows these).
     const stored = (name: string) => {
       const project = graph.getEntry(graph.projectId);
-      for (const id of project?.kind === "project" ? project.stateVariableIds : []) {
+      for (const id of project?.kind === "project"
+        ? project.stateVariableIds
+        : []) {
         const entry = graph.getEntry(id);
         if (entry?.kind === "stateVariable" && entry.name === name)
           return entry.defaultValue;
@@ -1193,7 +1202,9 @@ describe("ADR-248 4e-6 Preview entry", () => {
       baseUrl: "https://files.example.test",
       path: "/tus",
       method: "POST",
-      headers: [{ key: "Authorization", value: "{{secret.UPLOAD}}", enabled: true }],
+      headers: [
+        { key: "Authorization", value: "{{secret.UPLOAD}}", enabled: true },
+      ],
       uploadDryRun: false,
     };
     sendCatalogData(
@@ -1202,18 +1213,25 @@ describe("ADR-248 4e-6 Preview entry", () => {
       { collections: [], apiEndpoints: [endpoint] },
       flush,
     );
-    expect(
-      session.dataServices.apiEndpointService?.getApiEndpoints(),
-    ).toEqual([expect.objectContaining(endpoint)]);
+    // (ADR-356 — a row naming a stored secret is left out, by name: this screen has no vault.)
+    const projected = expect.objectContaining({
+      ...endpoint,
+      headers: [],
+      vaultEntries: ["Authorization"],
+      credentials: "same-origin",
+    });
+    expect(session.dataServices.apiEndpointService?.getApiEndpoints()).toEqual([
+      projected,
+    ]);
     // A rows message (the channel) does not touch the definitions.
     session.receive({
       type: "CATALOG_DATA",
       version: CATALOG_PREVIEW_PAYLOAD_VERSION,
       collections: [],
     });
-    expect(
-      session.dataServices.apiEndpointService?.getApiEndpoints(),
-    ).toEqual([expect.objectContaining(endpoint)]);
+    expect(session.dataServices.apiEndpointService?.getApiEndpoints()).toEqual([
+      projected,
+    ]);
     let seen: readonly unknown[] | undefined;
     function Probe() {
       seen = useCollectionDataServices().apiEndpointService?.getApiEndpoints();
@@ -1224,7 +1242,7 @@ describe("ADR-248 4e-6 Preview entry", () => {
         <Probe />
       </CatalogPreviewDataProvider>,
     );
-    expect(seen).toEqual([expect.objectContaining(endpoint)]);
+    expect(seen).toEqual([projected]);
     // The Builder deleted the last endpoint: a document step removes it.
     act(() => {
       sendCatalogData(

@@ -27,6 +27,27 @@ export function substituteSecrets(
   );
 }
 
+/**
+ * A request body with its secrets, each written as its place reads it (ADR-356 §6.4 — the vault holds
+ * the plain value): a form body's percent-encoded, a JSON text's escaped. `a&b` · `a"b` put in as they
+ * are cut the form short or break the JSON.
+ */
+export function substituteBodySecrets(
+  body: string,
+  bodyType: string | undefined,
+  secrets: ReadonlyMap<string, string>,
+): string {
+  const write = /^\s*[{[]/.test(body)
+    ? (value: string) => JSON.stringify(value).slice(1, -1)
+    : bodyType === "x-www-form-urlencoded"
+      ? encodeURIComponent
+      : (value: string) => value;
+  return substituteSecrets(
+    body,
+    new Map([...secrets].map(([name, value]) => [name, write(value)])),
+  );
+}
+
 /** 여러 문자열에서 참조된 secret 이름 (등장 순서, 중복 제거). */
 export function collectSecretNames(texts: readonly string[]): string[] {
   const seen = new Set<string>();

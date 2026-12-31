@@ -14,7 +14,10 @@ import { PropertySelect } from "../../../components/property/PropertySelect";
 import { Section } from "../../../components/panel/Section";
 import type { HttpMethod } from "../../../../types/builder/data.types";
 import { suggestApiName } from "../../../../utils/data/apiUrl";
-import { pickApiServer } from "../../../../utils/data/apiServer";
+import {
+  apiServerOrigin,
+  pickApiServer,
+} from "../../../../utils/data/apiServer";
 import { readPastedRequest, storeTakenSecrets } from "../utils/pastedRequest";
 import { globalToast } from "../../../stores/toast";
 import { useDataTableI18n } from "../useDataTableI18n";
@@ -59,7 +62,7 @@ export function ApiEndpointCreator({
     setIsCreating(true);
     try {
       // HC1 — 생성도 applyDataChange (define_endpoint). 적용기가 id 를 발급해 endpointIds 에 싣는다.
-      const endpointName = effectiveName || picked.path;
+      const endpointName = effectiveName || picked.key;
       // (ADR-356 §6.4 — a credential in the address goes to the vault, not the document.)
       const { request, secrets } = await readPastedRequest(
         projectId,
@@ -67,7 +70,13 @@ export function ApiEndpointCreator({
         { path: picked.path },
         endpointName,
       );
-      await storeTakenSecrets(projectId, url, secrets);
+      await storeTakenSecrets(
+        projectId,
+        apiServerOrigin(
+          picked.create ?? servers.get(picked.key) ?? { baseUrl: "" },
+        ),
+        secrets,
+      );
       const result = await applyDataChange(
         {
           ops: [
@@ -101,6 +110,7 @@ export function ApiEndpointCreator({
   }, [
     canCreate,
     picked,
+    servers,
     url,
     applyDataChange,
     effectiveName,

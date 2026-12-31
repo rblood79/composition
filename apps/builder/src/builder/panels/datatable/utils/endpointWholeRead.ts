@@ -4,7 +4,11 @@ import type {
   EndpointTemplateResolver,
 } from "../../../../../../../packages/shared/src/collections/executeCollectionEndpoint";
 import type { ApiEndpoint } from "../../../../types/builder/data.types";
-import { assertSecretOrigins, substituteSecrets } from "./secretVault";
+import {
+  assertSecretOrigins,
+  substituteBodySecrets,
+  substituteSecrets,
+} from "./secretVault";
 
 /**
  * ADR-350 Decision 7 — the Builder's side of 「Read all」: the shared whole read
@@ -68,7 +72,7 @@ export function builderEndpointFetch(
     );
     const body =
       typeof init.body === "string"
-        ? substituteSecrets(init.body, secrets)
+        ? substituteBodySecrets(init.body, endpoint.bodyType, secrets)
         : init.body;
     await assertSecretOrigins(endpoint.project_id, destination, authored);
     let target = destination;

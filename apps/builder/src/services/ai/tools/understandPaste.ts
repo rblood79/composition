@@ -86,7 +86,18 @@ export const understandPasteTool: ToolExecutor = {
               format: built.format,
             });
       const result = await dispatchDataProposal(
-        { ops: built.ops, label, host: "ai-panel", origin: "ai" },
+        {
+          ops: built.ops,
+          label,
+          host: "ai-panel",
+          origin: "ai",
+          ...(built.kind === "endpoint"
+            ? {
+                prepare: () =>
+                  storePasteSecrets(built.draft.origin, built.secrets),
+              }
+            : {}),
+        },
         t,
       );
       if (result.status === "invalid") {
@@ -99,7 +110,6 @@ export const understandPasteTool: ToolExecutor = {
       if (built.kind === "endpoint") {
         // 값은 돌려주지 않는다 (키만) — URL 은 공유 redactor 를 지난다
         const { draft } = built;
-        await storePasteSecrets(draft.origin, built.secrets);
         return {
           success: true,
           data: {

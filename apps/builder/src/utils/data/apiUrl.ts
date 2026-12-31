@@ -13,6 +13,8 @@ export function suggestApiName(input: string): string {
     const last = segments[segments.length - 1];
     return last ? `${host} · ${last}` : host;
   } catch {
-    return url;
+    // (A path of the page's own origin: its last segment — never its query, which may hold a token.)
+    const path = url.split(/[?#]/)[0]!;
+    return path.split("/").filter(Boolean).at(-1) ?? path;
   }
 }

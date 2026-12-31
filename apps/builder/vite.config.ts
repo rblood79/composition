@@ -134,10 +134,7 @@ function createProxyMiddleware(): Connect.NextHandleFunction {
       res.end(responseBody);
     } catch (error) {
       // 비밀 값이 든 요청의 오류 문구는 URL · header 를 옮겨 담을 수 있다
-      const detail =
-        urlObj.searchParams.get("redirect") === "error"
-          ? "request failed"
-          : String(error);
+      const detail = "request failed";
       console.error("[Proxy Error]", detail);
       res.statusCode = 500;
       res.end(JSON.stringify({ error: detail }));

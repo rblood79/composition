@@ -66,7 +66,7 @@ import { notifyEditError } from "../../../catalogRuntime/operationNotice";
 import { globalToast } from "../../../stores/toast";
 import { useSavedDraft } from "../hooks/useSavedDraft";
 import {
-  endpointUrl,
+  apiServerOrigin,
   pickApiServer,
   type PickedApiServer,
 } from "../../../../utils/data/apiServer";
@@ -150,7 +150,8 @@ export function ApiEndpointEditor({
   const servers = useDataStore((state) => state.apiServers);
   const [asked, setAsked] = useState<{
     address: string;
-    add: () => void;
+    /** The bar's text to commit once the author adds the server. */
+    text: string;
   } | null>(null);
   const [urlDraft, setUrlDraft] = useState(savedUrl);
   // (A blur already saved the URL: the Send right after does not save it again — `latest`.)
@@ -159,7 +160,10 @@ export function ApiEndpointEditor({
   useEffect(() => {
     urlDraftRef.current = urlDraft;
   }, [urlDraft]);
-  const vaulting = useRef<{ text: string; done: Promise<void> } | null>(null);
+  const vaulting = useRef<{
+    text: string;
+    done: Promise<Committed>;
+  } | null>(null);
   const autoRan = useRef(false);
   /**
    * The last save: the store applies a change only after its IndexedDB write, so a Send must
@@ -208,21 +212,25 @@ export function ApiEndpointEditor({
     }
   }, [initialTab, send]);
 
-  /** Saves a request under the picked server; one the project lacks is added when the author says. */
+  /** Saves a request under the picked server, its credentials in the vault first. */
   const saveUnder = useCallback(
-    (picked: PickedApiServer, written: string, request: PastedRequest) => {
+    async (
+      picked: PickedApiServer,
+      written: string,
+      request: PastedRequest,
+    ): Promise<Committed> => {
       const typed = urlDraftRef.current;
+      const server = servers.get(picked.key) ?? {
+        id: "",
+        name: picked.key,
+        key: picked.key,
+        baseUrl: picked.create?.baseUrl ?? "/",
+        credentials: "same-origin" as const,
+      };
       const write = (kept: PastedRequest) => {
         // (Letters typed since stay: only the committed text turns into its path.)
         setUrlDraft((now) => (now === typed ? kept.path : now));
         urlSaves.sent(kept.path);
-        const server = servers.get(picked.key) ?? {
-          id: "",
-          name: picked.key,
-          key: picked.key,
-          baseUrl: picked.create?.baseUrl ?? "/",
-          credentials: "same-origin" as const,
-        };
         return save(
           { ...kept, server },
           picked.create
@@ -230,13 +238,16 @@ export function ApiEndpointEditor({
             : [],
         );
       };
-      const run = () => {
-        setAsked(null);
-        const found = writtenCredentials(request).credentials.length > 0;
-        if (!found && !/^https?:\/\/[^/?#]*@/i.test(written))
-          return write(request);
-        // (Its credentials go to the vault first — the document never has them.)
-        const taking = (async () => {
+      setAsked(null);
+      if (
+        !writtenCredentials(request).credentials.length &&
+        !/^https?:\/\/[^/?#]*@/i.test(written)
+      ) {
+        await write(request);
+        return "saved";
+      }
+      const taking = (async (): Promise<Committed> => {
+        try {
           const { request: kept, secrets } = await readPastedRequest(
             endpoint.project_id,
             written,
@@ -245,31 +256,48 @@ export function ApiEndpointEditor({
           );
           await storeTakenSecrets(
             endpoint.project_id,
-            servers.get(picked.key)?.baseUrl ?? picked.create?.baseUrl ?? "",
+            apiServerOrigin(server),
             secrets,
           );
           await write(kept as PastedRequest);
           announceDataPanelStatus(
             dt("apiSecretsMoved", { count: secrets.length }),
           );
-        })().finally(() => {
+          return "saved";
+        } catch (error) {
+          // (The vault did not take them: nothing is written, the text stays in the bar.)
+          notifyEditError(error);
+          return "refused";
+        } finally {
           vaulting.current = null;
-        });
-        vaulting.current = { text: typed, done: taking };
-        return taking;
-      };
-      if (!picked.create) return run();
-      setAsked({ address: picked.create.baseUrl, add: () => void run() });
-      return undefined;
+        }
+      })();
+      vaulting.current = { text: typed, done: taking };
+      return taking;
     },
     [servers, endpoint.project_id, endpoint.name, save, dt, urlSaves],
   );
 
+  /**
+   * Commits the bar's text: a path under this server, a whole address or a cURL. A server the
+   * project lacks is asked about first (`adding` = the author said yes) — read again then, so an
+   * edit made while the question stood is kept.
+   */
   const commitUrl = useCallback(
-    (raw: string): Promise<void> | undefined => {
+    async (raw: string, adding = false): Promise<Committed> => {
       // (A blur's commit still moving a credential to the vault: the Send after it is the same one.)
       if (vaulting.current?.text === raw) return vaulting.current.done;
       const all = [...servers.values()];
+      const under = (
+        picked: PickedApiServer,
+        written: string,
+        request: PastedRequest,
+      ): Promise<Committed> | Committed => {
+        if (!picked.create || adding)
+          return saveUnder(picked, written, request);
+        setAsked({ address: picked.create.baseUrl, text: raw });
+        return "asked";
+      };
       if (looksLikeCurl(raw)) {
         const parsed = parseCurlCommand(raw);
         const draft = parsed && curlToEndpointDraft(parsed);
@@ -277,7 +305,7 @@ export function ApiEndpointEditor({
           draft && pickApiServer(`${draft.origin}${draft.path}`, all);
         if (draft && picked) {
           announceDataPanelStatus(dt("apiCurlPasted"));
-          return saveUnder(picked, draft.origin, {
+          return under(picked, draft.origin, {
             method: draft.method,
             path: picked.path,
             headers: draft.headers,
@@ -289,15 +317,15 @@ export function ApiEndpointEditor({
           });
         }
       }
-      if (raw === urlSaves.latest()) return undefined;
+      if (raw === urlSaves.latest()) return "same";
       const text = raw.trim();
       const absolute = /^https?:/i.test(text) ? pickApiServer(text, all) : null;
       if (absolute === undefined) {
         announceDataPanelStatus(dt("apiUrlNotAddress"));
-        return undefined;
+        return "refused";
       }
       const picked = absolute ?? { key: endpoint.server.key, path: text };
-      return saveUnder(picked, text, {
+      return under(picked, text, {
         path: picked.path,
         headers: endpoint.headers,
         queryParams: endpoint.queryParams,
@@ -310,17 +338,24 @@ export function ApiEndpointEditor({
   const written = writtenCredentials(endpoint);
   const writtenNames = [...written.credentials, ...written.suspects];
   const moveWritten = async () => {
-    const address = endpoint.server.baseUrl;
-    const { request, secrets } = await readPastedRequest(
-      endpoint.project_id,
-      address,
-      endpoint,
-      endpoint.name,
-      true,
-    );
-    await storeTakenSecrets(endpoint.project_id, address, secrets);
-    await save(request);
-    announceDataPanelStatus(dt("apiSecretsMoved", { count: secrets.length }));
+    try {
+      const { request, secrets } = await readPastedRequest(
+        endpoint.project_id,
+        endpoint.server.baseUrl,
+        endpoint,
+        endpoint.name,
+        true,
+      );
+      await storeTakenSecrets(
+        endpoint.project_id,
+        apiServerOrigin(endpoint.server),
+        secrets,
+      );
+      await save(request);
+      announceDataPanelStatus(dt("apiSecretsMoved", { count: secrets.length }));
+    } catch (error) {
+      notifyEditError(error);
+    }
   };
 
   const handleUrlPaste = (e: ClipboardEvent<HTMLInputElement>) => {
@@ -332,8 +367,9 @@ export function ApiEndpointEditor({
   };
 
   const sendDraft = async () => {
-    await commitUrl(urlDraft);
-    await send();
+    // (Asked about or refused: the request on record is not the one in the bar.)
+    const committed = await commitUrl(urlDraft);
+    if (committed === "saved" || (committed === "same" && !asked)) await send();
   };
 
   const isProd = !import.meta.env.DEV;
@@ -404,7 +440,10 @@ export function ApiEndpointEditor({
       {asked && (
         <div className="datatable-api-cors" role="note">
           {dt("apiServerAsk", { address: asked.address })}
-          <Button className="control-button" onPress={asked.add}>
+          <Button
+            className="control-button"
+            onPress={() => void commitUrl(asked.text, true)}
+          >
             {dt("apiServerAskAdd")}
           </Button>
           <Button
@@ -534,6 +573,8 @@ export function ApiEndpointEditor({
 }
 
 type SaveFn = (patch: Partial<ApiEndpoint>) => Promise<void>;
+/** What a commit of the bar did — a Send goes on only from `saved` · `same`. */
+type Committed = "saved" | "same" | "asked" | "refused";
 /** A request as pasted — what `readPastedRequest` takes the credentials out of. */
 type PastedRequest = Partial<ApiEndpoint> & { path: string };
 
@@ -991,7 +1032,7 @@ function AuthTab({
   // The value stays out of React state and the `value` attribute — only "typed or not" is kept.
   const secretInput = useRef<HTMLInputElement>(null);
   const [hasSecretValue, setHasSecretValue] = useState(false);
-  const secretUrl = endpointUrl(endpoint);
+  const secretUrl = apiServerOrigin(endpoint.server);
   const [savedNames, setSavedNames] = useState<string[]>([]);
 
   useEffect(() => {
