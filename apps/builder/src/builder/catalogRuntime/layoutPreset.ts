@@ -978,21 +978,40 @@ interface AcrossNodes {
   overFooter: NodeId[];
   end: NodeId[];
 }
-/** Whether `slot` is a row of its own over every column, with no other slot across its edge (`line`). */
-const isFullRow = (
+/**
+ * The columns free at a row line `slot` ends or starts at (`[start, end]` lines): those no other slot
+ * runs through there — all of them under a header of its own row, the ones beside a side column that
+ * runs the full height (App frame · Dashboard). undefined = `slot` or `main` is not over them.
+ */
+function freeColumns(
   slots: readonly PresetSlot[],
   slot: PresetSlot | undefined,
   line: unknown,
   columns: number,
-) =>
-  !!slot &&
-  slot.defaultStyle?.gridColumnStart === "1" &&
-  slot.defaultStyle.gridColumnEnd === `${columns + 1}` &&
-  slots.every(
-    ({ defaultStyle }) =>
-      Number(defaultStyle?.gridRowStart) >= Number(line) ||
-      Number(defaultStyle?.gridRowEnd) <= Number(line),
-  );
+): readonly [number, number] | undefined {
+  const main = slots.find(({ name }) => name === "main" || name === "section");
+  if (!slot || !main) return undefined;
+  const span = ({ defaultStyle }: PresetSlot) =>
+    [
+      Number(defaultStyle?.gridColumnStart),
+      Number(defaultStyle?.gridColumnEnd),
+    ] as const;
+  const [mainStart, mainEnd] = span(main);
+  let [start, end] = [1, columns + 1];
+  for (const other of slots) {
+    if (
+      Number(other.defaultStyle?.gridRowStart) >= Number(line) ||
+      Number(other.defaultStyle?.gridRowEnd) <= Number(line)
+    )
+      continue;
+    const [from, to] = span(other);
+    if (to <= mainStart) start = Math.max(start, to);
+    else if (from >= mainEnd) end = Math.min(end, from);
+    else return undefined;
+  }
+  const [from, to] = span(slot);
+  return from <= start && to >= end ? [start, end] : undefined;
+}
 
 /**
  * A preset's frame with what else stays in it: the slots kept as areas of their own (`areas`) and what
@@ -1002,7 +1021,7 @@ const isFullRow = (
  * row across it (an area that is no header or footer is one more column of a row).
  *
  * What stood before `main` stays above it, what stood after it below; a preset's own header and footer
- * stay outermost where no slot runs past them. `order` is the container's children in that order — a
+ * stay outermost (beside a side column that runs past them, in the columns it leaves free). `order` is the container's children in that order — a
  * phone stacks them by it. Returns the places by node; nothing to place: the preset as it is.
  */
 function withBands(
@@ -1084,8 +1103,8 @@ function withBands(
   const named = (name: string) => slots.find((slot) => slot.name === name);
   const headerLine = named("header")?.defaultStyle?.gridRowEnd;
   const footerLine = named("footer")?.defaultStyle?.gridRowStart;
-  const underHeader = isFullRow(slots, named("header"), headerLine, columns);
-  const overFooter = isFullRow(slots, named("footer"), footerLine, columns);
+  const underHeader = freeColumns(slots, named("header"), headerLine, columns);
+  const overFooter = freeColumns(slots, named("footer"), footerLine, columns);
   const across: AcrossNodes = {
     top: [],
     underHeader: [],
@@ -1201,12 +1220,20 @@ function withBands(
   });
   for (const [id, place] of places) places.set(id, shiftedSlot(place));
 
-  /** Its place at one layer: every column, its row counted in that layer's tracks. */
+  /** Its place at one layer: every free column, its row counted in that layer's tracks. */
   const acrossPlace = (styles: CSSProperties, at: number) => {
-    const row = inserts(rowsOf(styles))[at]!.line + at;
+    const { id, line } = inserts(rowsOf(styles))[at]!;
+    const row = line + at;
+    const last = trackList(styles.gridTemplateColumns).length + 1;
+    const [start, end] = (across.underHeader.includes(id)
+      ? underHeader
+      : across.overFooter.includes(id)
+        ? overFooter
+        : undefined) ?? [1, last];
     return {
-      gridColumnStart: "1",
-      gridColumnEnd: `${trackList(styles.gridTemplateColumns).length + 1}`,
+      gridColumnStart: `${start}`,
+      // (The last line is the layer's own.)
+      gridColumnEnd: `${end === columns + 1 ? last : end}`,
       gridRowStart: `${row}`,
       gridRowEnd: `${row + 1}`,
     };

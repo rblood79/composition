@@ -776,8 +776,8 @@ describe("Layout preset — rearrange", () => {
           o.workspace.showDefinition(project.definitionIds[0]!);
           o.apply("holy-grail");
           if (keep) {
-            o.put(o.slot("header"), `h-${count}`);
-            o.put(o.slot("footer"), `f-${count}`);
+            for (const name of ["header", "footer"])
+              o.style(o.put(o.slot(name), `${name}-${count}`), { height: 30 });
           }
           const names = ["first", "title", "after", "last"];
           const ids = names.map((name) => o.put(o.rootId, `${name}-${count}`));
@@ -816,6 +816,22 @@ describe("Layout preset — rearrange", () => {
               const record = o.workspace.recordsOfNode(id)[0]!;
               return o.workspace.root.getGeometry([record]).get(record)!.y;
             };
+            // Beside a side column that runs the full height, in the columns it leaves.
+            const [record, mainRecord] = [title, o.slot("main")].map(
+              (id) => o.workspace.recordsOfNode(id)[0]!,
+            );
+            const geometry = o.workspace.root.getGeometry([
+              record!,
+              mainRecord!,
+            ]);
+            if (
+              ["app-shell", "dashboard"].includes(presetKey) &&
+              keep === false
+            )
+              expect(geometry.get(record!), at).toMatchObject({
+                x: geometry.get(mainRecord!)!.x,
+                width: geometry.get(mainRecord!)!.width,
+              });
             const sequence = [first, title, o.slot("main"), after, last].map(y);
             expect(sequence, at).toEqual(
               [...sequence].sort((left, right) => left - right),
@@ -826,10 +842,7 @@ describe("Layout preset — rearrange", () => {
               expect(y(o.slot("footer")), at).toBeGreaterThan(y(after));
               expect(y(last), at).toBeGreaterThan(y(o.slot("footer")));
             }
-            if (
-              o.names().includes("header") &&
-              !["app-shell", "dashboard"].includes(presetKey)
-            ) {
+            if (o.names().includes("header")) {
               expect(y(o.slot("header")), at).toBeGreaterThan(y(first));
               expect(y(title), at).toBeGreaterThan(y(o.slot("header")));
             }
