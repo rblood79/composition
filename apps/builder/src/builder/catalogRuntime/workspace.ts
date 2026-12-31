@@ -1228,6 +1228,7 @@ export class CatalogWorkspace {
                   !this.libraryUnlocked,
                 )
               : command,
+            this.newId,
           ),
         ),
       ),

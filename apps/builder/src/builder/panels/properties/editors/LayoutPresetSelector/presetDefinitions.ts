@@ -199,10 +199,11 @@ const APP_SHELL_SLOTS = (navOrigin: string): LayoutPreset["slots"] => [
     name: "main",
     required: true,
     description: "Main content",
+    // 본문 뒤에 놓인 요소가 남은 높이를 다 가져가도 빈 본문은 하한만큼 남는다 (다른 프리셋의 main 과 같다).
     defaultStyle: gridSlot("main", [2, 3], [2, 3], {
       flex: "1",
       minWidth: 0,
-      minHeight: 0,
+      minHeight: EMPTY_SLOT_MIN_HEIGHT,
       ...APP_MAIN_CARD,
     }),
   },

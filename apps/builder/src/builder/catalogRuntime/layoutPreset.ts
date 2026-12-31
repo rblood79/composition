@@ -560,24 +560,65 @@ function withAuthorPaint(entry: NodeEntry, old: NodeEntry): NodeEntry {
   } as NodeEntry;
 }
 
+/** How a slot arranges what it holds (its margin · inset are where it stands itself). */
+const INNER_LAYOUT_KEYS: ReadonlySet<string> = new Set([
+  "display",
+  "flexDirection",
+  "flexWrap",
+  "alignItems",
+  "justifyContent",
+  "gap",
+  "rowGap",
+  "columnGap",
+  "gridTemplateColumns",
+  "gridTemplateRows",
+  "gridTemplateAreas",
+  "gridAutoRows",
+]);
+/**
+ * Whether the author arranged the inside of the slot: a direction, an alignment, a gap, tracks of
+ * their own at some layer — one the new preset (`slot`) does not write itself. Then the whole inner
+ * layout stays, also what a preset wrote of it: their alignment does nothing without the `display`,
+ * and a column without its direction is a row.
+ */
+const arrangedByAuthor = (node: NodeEntry, slot: PresetSlot | undefined) =>
+  [undefined, ...BREAKPOINTS].some((breakpoint) => {
+    const held = (breakpoint ? node.responsive?.[breakpoint] : node) ?? {};
+    const next = slotLayerCss(slot, breakpoint);
+    const own = {
+      ...authorFields(node, "visual", breakpoint),
+      ...authorFields(node, "layout", breakpoint),
+    };
+    return [...INNER_LAYOUT_KEYS].some(
+      (key) =>
+        key in own &&
+        !(key in next && sameFields(heldFields(held, key, next[key]!))),
+    );
+  });
+
 /**
  * A kept slot's writes at one layer: the new preset's place, and of the other keys only those the
  * author did not set — a value still as some preset wrote it (all of that preset's keys for the slot
  * are there) goes. `inner`: whether those keys are cleared · written at all — not on a slot that is
- * itself arranged by a preset, nor written on a node of another kind than the preset's.
+ * itself arranged by a preset, nor written on a node of another kind than the preset's; `arranged`:
+ * its inner layout is the author's (`arrangedByAuthor`) — no preset's value of it is cleared.
  */
 function rearrangedStyle(
   node: NodeEntry,
   slotName: string,
   slot: PresetSlot | undefined,
   breakpoint: (typeof BREAKPOINTS)[number] | undefined,
-  inner: { clear: boolean; write: boolean },
+  inner: { clear: boolean; write: boolean; arranged: boolean },
 ): Record<string, string | number> {
   const held = (breakpoint ? node.responsive?.[breakpoint] : node) ?? {};
   const styles = slotLayerCss(slot, breakpoint);
   const gone = new Set(
     presetWritten(held, slotName, breakpoint)
-      .filter(({ key, value }) => inner.clear || isPlace(key, value))
+      .filter(
+        ({ key, value }) =>
+          isPlace(key, value) ||
+          (inner.clear && !(inner.arranged && INNER_LAYOUT_KEYS.has(key))),
+      )
       .map(({ key }) => key),
   );
   const out = cleared([...SLOT_PLACE_KEYS, ...gone], styles) as Record<
@@ -771,7 +812,8 @@ function untouchedSlots(
       [...out.keys()].flatMap((id) => [...slotNodes(graph, id).keys()]),
     );
     for (const id of [...out.keys()])
-      if (pointedAt(graph, slotNodes(graph, id).keys(), leaving)) {
+      // (The slot itself too: its own event or variable is not in what a preset put there.)
+      if (pointedAt(graph, [id, ...slotNodes(graph, id).keys()], leaving)) {
         out.delete(id);
         settled = false;
       }
@@ -890,6 +932,8 @@ function fittedPreset(
   preset: LayoutPreset,
   slots: LayoutPreset["slots"],
   match: ReturnType<typeof matchSlots>,
+  /** The preset's slots that take a leftover slot's content (`into`). */
+  receiving: ReadonlySet<string>,
 ): Pick<LayoutPreset, "slots" | "responsiveContainerStyle"> {
   const header = match.kept.get("header");
   const ownHeader = !!header && !isAppHeader(header.definitionId);
@@ -898,7 +942,10 @@ function fittedPreset(
     const held = match.kept.get(slot.name);
     const node = held && graph.getEntry(held.nodeId);
     const own =
-      !!held && held.definitionId === FRAME_DEFINITION && !match.isEmpty(held);
+      (!!held &&
+        held.definitionId === FRAME_DEFINITION &&
+        !match.isEmpty(held)) ||
+      (receiving.has(slot.name) && !slot.instanceOf);
     let next = slot;
     if (own && slot.responsiveStyle?.mobile?.display === "none") {
       stack = true;
@@ -982,9 +1029,13 @@ interface AcrossNodes {
   underMain: NodeId[];
   end: NodeId[];
 }
+/** The content slot: `main`, or the `section` it is inside a layout that has its `main` (List-Detail has both). */
+const mainOf = <T extends { name: string }>(slots: readonly T[]) =>
+  slots.find(({ name }) => name === "main") ??
+  slots.find(({ name }) => name === "section");
 /** The side columns as high as the screen (an app frame's): what comes after them is under the page. */
 function tallSides(slots: readonly PresetSlot[]): PresetSlot[] {
-  const main = slots.find(({ name }) => name === "main" || name === "section");
+  const main = mainOf(slots);
   return slots.filter(
     ({ defaultStyle }) =>
       main &&
@@ -1006,7 +1057,7 @@ function freeColumns(
   line: unknown,
   columns: number,
 ): readonly [number, number] | undefined {
-  const main = slots.find(({ name }) => name === "main" || name === "section");
+  const main = mainOf(slots);
   if (!slot || !main) return undefined;
   const span = ({ defaultStyle }: PresetSlot) =>
     [
@@ -1060,6 +1111,27 @@ function withBands(
     container.display === "flex" && container.flexDirection === "row";
   const isBand = ({ slotName }: CatalogLayoutSlot) =>
     slotName === "header" || slotName === "footer";
+  const indexOf = (name: string) =>
+    root.children.findIndex((id) =>
+      existing.some((slot) => slot.nodeId === id && slot.slotName === name),
+    );
+  // (Without a `main` nothing has been arranged yet: the slots come after what is there.)
+  const main = indexOf("main") < 0 ? indexOf("section") : indexOf("main");
+  const [oldHeader, oldFooter] = [indexOf("header"), indexOf("footer")];
+  // (In a column the children's order is the place.)
+  if (container.display === "flex" && !isRow && loose.length)
+    return {
+      ...preset,
+      places,
+      loose,
+      order: columnOrder(
+        root.children,
+        { main, header: oldHeader },
+        preset.slots,
+        loose,
+        areas,
+      ),
+    };
   if (
     isRow
       ? !loose.length && !areas.some(isBand)
@@ -1093,11 +1165,12 @@ function withBands(
       };
     });
     for (const item of others) {
-      tracks.push("auto");
+      const share = columnShare(graph, root, item.nodeId);
+      tracks.push(share ?? "auto");
       places.set(item.nodeId, {
         name: item.slotName,
         required: false,
-        defaultStyle: column(),
+        defaultStyle: { ...(share ? { width: "100%" } : {}), ...column() },
       });
     }
     const { flexDirection: _row, ...rest } = container;
@@ -1123,9 +1196,7 @@ function withBands(
   const underHeader = freeColumns(slots, named("header"), headerLine, columns);
   const overFooter = freeColumns(slots, named("footer"), footerLine, columns);
   const tall = isRow ? [] : tallSides(slots);
-  const mainStart = Number(
-    (named("main") ?? named("section"))?.defaultStyle?.gridColumnStart,
-  );
+  const mainStart = Number(mainOf(slots)?.defaultStyle?.gridColumnStart);
   /** The columns the tall side columns leave. */
   const underMain = tall.length
     ? tall.reduce<readonly [number, number]>(
@@ -1148,15 +1219,6 @@ function withBands(
     underMain: [],
     end: [],
   };
-  const indexOf = (...names: string[]) =>
-    root.children.findIndex((id) =>
-      existing.some(
-        (slot) => slot.nodeId === id && names.includes(slot.slotName),
-      ),
-    );
-  // (Without a `main` nothing has been arranged yet: the slots come after what is there.)
-  const main = indexOf("main", "section");
-  const [oldHeader, oldFooter] = [indexOf("header"), indexOf("footer")];
   if (!isRow)
     for (const { nodeId } of others)
       across[overFooter ? "overFooter" : "end"].push(nodeId);
@@ -1328,6 +1390,64 @@ function withBands(
   };
 }
 
+/**
+ * The share of a row's width (`33%`) a slot standing in the container has: its own width in a row, its
+ * column's track where `withBands` made the row a grid (the slot fills the column there).
+ */
+function columnShare(
+  graph: CatalogReader,
+  root: NodeEntry,
+  id: NodeId,
+): string | undefined {
+  const node = graph.getEntry(id);
+  if (node?.kind !== "node") return undefined;
+  const held = layoutAt(root, undefined);
+  const width =
+    held.display === "grid"
+      ? trackList(held.gridTemplateColumns)[
+          Number(layoutAt(node, undefined).gridColumnStart) - 1
+        ]
+      : (catalogAuthoredValues(node.visual) as Record<string, unknown>).width;
+  return typeof width === "string" && width.endsWith("%") ? width : undefined;
+}
+
+/**
+ * A column's children with what is no slot on the side of `main` it stood on: before it above — under
+ * the preset's header when it stood under one — after it below. Areas kept as before: a header first,
+ * the others after the slots.
+ */
+function columnOrder(
+  children: readonly NodeId[],
+  /** Where the old `main` and header stand among them (−1: none). */
+  old: { main: number; header: number },
+  slots: readonly PresetSlot[],
+  loose: readonly NodeId[],
+  areas: readonly CatalogLayoutSlot[],
+): (NodeId | { slot: string })[] {
+  const { main } = old;
+  const header = slots.some(({ name }) => name === "header")
+    ? old.header
+    : Infinity;
+  const kept = new Map(areas.map((item) => [item.nodeId, item.slotName]));
+  const [top, underHeader, between, end]: NodeId[][] = [[], [], [], []];
+  children.forEach((id, at) => {
+    const before = main < 0 || at < main;
+    if (kept.get(id) === "header") top.push(id);
+    else if (kept.has(id)) (before ? between : end).push(id);
+    else if (loose.includes(id))
+      (before ? (at > header ? underHeader : top) : end).push(id);
+  });
+  return [
+    ...top,
+    ...slots.flatMap(({ name }) => [
+      { slot: name },
+      ...(name === "header" ? underHeader : []),
+    ]),
+    ...between,
+    ...end,
+  ];
+}
+
 const GRID_LINES = [
   "gridColumnStart",
   "gridColumnEnd",
@@ -1480,7 +1600,15 @@ export function catalogLayoutPresetCommand(
   const fitted: PresetFrame = {
     containerStyle: preset.containerStyle,
     ...(match
-      ? fittedPreset(graph, preset, ownSlots, match)
+      ? fittedPreset(
+          graph,
+          preset,
+          ownSlots,
+          match,
+          new Set(
+            match.rest.flatMap((slot) => input.into?.[slot.nodeId] ?? []),
+          ),
+        )
       : {
           slots: ownSlots,
           responsiveContainerStyle: preset.responsiveContainerStyle,
@@ -1671,29 +1799,40 @@ export function catalogLayoutPresetCommand(
   };
 }
 
-/** The container's children in `order`; what it does not name (placed over the page) goes last. */
+/**
+ * The container's children in `order`. What it does not name (placed over the page) stays after the
+ * child it stood after — it is painted over the same ones as before.
+ */
+function orderedChildren(
+  reader: CatalogReader,
+  parentId: NodeId,
+  order: readonly (NodeId | { slot: string })[],
+  slotIds: ReadonlyMap<string, NodeId>,
+): NodeId[] {
+  const ids = order.flatMap(
+    (item) => (typeof item === "string" ? item : slotIds.get(item.slot)) ?? [],
+  );
+  const now = reader.getEntry(parentId);
+  const children = now?.kind === "node" ? now.children : [];
+  children.forEach((id, at) => {
+    if (ids.includes(id)) return;
+    ids.splice(at ? ids.indexOf(children[at - 1]!) + 1 : 0, 0, id);
+  });
+  return ids;
+}
 function orderCommand(
   parent: { kind: "node"; id: NodeId },
   order: readonly (NodeId | { slot: string })[],
   slotIds: ReadonlyMap<string, NodeId>,
   newId: NewId,
 ): CatalogCommand {
-  return (reader) => {
-    const ids = order.map((item) =>
-      typeof item === "string" ? item : slotIds.get(item.slot)!,
-    );
-    const now = reader.getEntry(parent.id);
-    const rest =
-      now?.kind === "node"
-        ? now.children.filter((id) => !ids.includes(id))
-        : [];
-    return moveNodes({
-      ids: [...ids, ...rest],
+  return (reader) =>
+    moveNodes({
+      ids: orderedChildren(reader, parent.id, order, slotIds),
       parent,
       newId,
       asWritten: true,
     })(reader);
-  };
 }
 
 /**
@@ -1732,18 +1871,20 @@ function rearrangeCommands(
   ) => {
     const node = graph.getEntry(item.nodeId);
     if (node?.kind !== "node") return;
+    const arranged = arrangedByAuthor(node, slot);
     for (const breakpoint of [undefined, ...BREAKPOINTS]) {
-      const styles = rearrangedStyle(
-        node,
-        item.slotName,
-        slot,
-        breakpoint,
-        inner,
-      );
+      const styles = rearrangedStyle(node, item.slotName, slot, breakpoint, {
+        ...inner,
+        arranged,
+      });
       if (area) {
-        // An area of its own keeps its width — but one across the frame fills it — and never folds to
-        // nothing beside a filling slot.
-        if (slot?.defaultStyle?.gridColumnStart !== "1") delete styles.width;
+        // An area of its own keeps its width — but one across the frame fills it, as one whose share
+        // of a row is its column's (`columnShare`) — and never folds to nothing beside a filling slot.
+        if (
+          slot?.defaultStyle?.gridColumnStart !== "1" &&
+          slotLayerCss(slot, breakpoint).width === undefined
+        )
+          delete styles.width;
         if (!breakpoint && item.definitionId === FRAME_DEFINITION) {
           styles.minWidth = EMPTY_SLOT_MIN_HEIGHT;
           styles.minHeight = EMPTY_SLOT_MIN_HEIGHT;
@@ -1896,9 +2037,18 @@ function arrangedFrame(
   graph: CatalogReader,
   root: NodeEntry,
   existing: readonly CatalogLayoutSlot[],
-): { frame: PresetFrame; areas: CatalogLayoutSlot[] } | undefined {
+  /** The children to read the slots' order from (the step's: `root` is the container before it). */
+  children: readonly NodeId[] = root.children,
+):
+  | {
+      frame: PresetFrame;
+      areas: CatalogLayoutSlot[];
+      /** A row preset's frame as the row it is with nothing across it (`withBands` made it a grid). */
+      row?: PresetFrame;
+    }
+  | undefined {
   const node = (id: NodeId) => graph.getEntry(id) as NodeEntry;
-  const direct = root.children.flatMap(
+  const direct = children.flatMap(
     (id) => existing.find((slot) => slot.nodeId === id) ?? [],
   );
   const loose = looseNodes(graph, root, existing);
@@ -1951,7 +2101,9 @@ function arrangedFrame(
     const rest = direct.filter(
       (slot) => !own.some(({ name }) => name === slot.slotName),
     );
-    const areas = isRow ? rest : rest.filter((slot) => isBand(slot.nodeId));
+    // (In a row every slot is a column where it stands, whichever preset's it is: a List-Detail's row
+    // with a `nav` kept is not a Left Sidebar's with a `section` left over.)
+    const areas = isRow ? [] : rest.filter((slot) => isBand(slot.nodeId));
     const bands = [...loose, ...areas.map((slot) => slot.nodeId)];
     if (!isRow) {
       // (The author may have sized the tracks: only how many there are, and who stands in which column.)
@@ -2019,8 +2171,46 @@ function arrangedFrame(
     };
     const layers = <T>(read: (layer: Layer) => T) =>
       Object.fromEntries(BREAKPOINTS.map((layer) => [layer, read(layer)]));
+    const tracks = trackList(held.gridTemplateColumns);
+    /** Each slot's column is the one `withBands` writes for it: `1fr` for the filling slot, its share, `auto`. */
+    const asWritten =
+      tracks.length === direct.length &&
+      direct.every((slot) => {
+        const own = node(slot.nodeId);
+        const track =
+          tracks[line(slot.nodeId, undefined, "gridColumnStart") - 1];
+        const { width } = catalogAuthoredValues(own.visual) as Record<
+          string,
+          unknown
+        >;
+        return Number(layoutAt(own, undefined).flexGrow)
+          ? track === "1fr"
+          : width === "100%"
+            ? !!track?.endsWith("%")
+            : track === "auto";
+      });
     return {
       areas,
+      // (No header or footer kept across it, and the columns as `withBands` wrote them — ones the author
+      // sized stay a grid. Every slot is a column of the row: its share is its width again.)
+      ...(presetIsRow && !isRow && !areas.length && asWritten
+        ? {
+            row: {
+              containerStyle: { display: "flex", flexDirection: "row" },
+              responsiveContainerStyle: layers((layer) =>
+                pick(layoutAt(root, layer), ["flexDirection"]),
+              ) as ResponsiveStyleSet,
+              slots: direct.map((slot) => {
+                const width = columnShare(graph, root, slot.nodeId);
+                return {
+                  name: slot.slotName,
+                  required: false,
+                  defaultStyle: width ? { width } : {},
+                };
+              }),
+            },
+          }
+        : {}),
       frame: {
         containerStyle: container(undefined),
         responsiveContainerStyle: layers(container) as ResponsiveStyleSet,
@@ -2087,6 +2277,7 @@ function looseContentCommands(
   before: CatalogReader,
   after: CatalogReader,
   id: NodeId,
+  newId: NewId,
 ): CatalogCommand[] {
   const [old, root] = [before.getEntry(id), after.getEntry(id)];
   if (old?.kind !== "node" || root?.kind !== "node") return [];
@@ -2122,15 +2313,20 @@ function looseContentCommands(
   };
   if (flow(before, old, had).join() === flow(after, root, existing).join())
     return [];
-  const arranged = arrangedFrame(before, old, had);
+  // (The slots in the order the step left them in: moving one is the author's.)
+  const arranged = arrangedFrame(before, old, had, root.children);
   if (!arranged) return [];
 
+  // (The last one across a row is gone: a row again, as the preset applied to it gives.)
+  const row = looseNodes(after, root, existing).length
+    ? undefined
+    : arranged.row;
   const placed = withBands(
     after,
-    arranged.frame,
+    row ?? arranged.frame,
     root,
     existing,
-    arranged.areas,
+    row ? [] : arranged.areas,
   );
   const responsive = placed.responsiveContainerStyle as
     ResponsiveStyleSet | undefined;
@@ -2143,12 +2339,10 @@ function looseContentCommands(
     ),
   );
   const places = new Map(placed.places);
+  const direct = existing.filter((item) => root.children.includes(item.nodeId));
   for (const slot of placed.slots) {
-    const at = existing.find(
-      (item) =>
-        item.slotName === slot.name &&
-        root.children.includes(item.nodeId) &&
-        !places.has(item.nodeId),
+    const at = direct.find(
+      (item) => item.slotName === slot.name && !places.has(item.nodeId),
     );
     if (at) places.set(at.nodeId, slot);
   }
@@ -2182,6 +2376,20 @@ function looseContentCommands(
       commands.push(...layerChange(node, layer, GRID_LINES, presetCss(styles)));
     }
   }
+  // The children in the order a preset gives them: a phone stacks them by it, so what runs across above
+  // the side columns stands before them there too.
+  if (placed.order)
+    commands.push(
+      orderCommand(
+        { kind: "node", id },
+        placed.order,
+        // (Of two slots with a name the first, as a preset names it.)
+        new Map(
+          direct.map((item) => [item.slotName, item.nodeId] as const).reverse(),
+        ),
+        newId,
+      ),
+    );
   return commands;
 }
 
@@ -2193,6 +2401,7 @@ function looseContentCommands(
  */
 export function catalogLooseContentPlaces(
   command: CatalogCommand,
+  newId: NewId,
 ): CatalogCommand {
   return (reader) => {
     const plan = command(reader);
@@ -2215,7 +2424,7 @@ export function catalogLooseContentPlaces(
     }
     const ops = [...plan.ops];
     for (const id of touched)
-      for (const change of looseContentCommands(reader, stage, id)) {
+      for (const change of looseContentCommands(reader, stage, id, newId)) {
         const next = change(stage);
         stage.apply(next.ops);
         ops.push(...next.ops);
