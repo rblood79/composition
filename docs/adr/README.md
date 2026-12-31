@@ -20,8 +20,8 @@
 
 #### [358](358-builder-agent-api-one-contract.md) — Builder Agent API 한 벌
 
-- **상태** Proposed (2027-01-01). 사용자 결정은 0건이다. 리뷰와 구현은 시작하지 않았다.
-- **범위** 요소 · 명령 · 데이터로 갈린 AI 의 길 위에 조회 · 설명 · 지금 되는 동작 · 실행 · 구독의 계약 한 벌을 둔다. 동작과 컴포넌트의 설명은 기존 정본에서 파생한다. Builder 밖으로는 열지 않는다. Phase 7개. [상세 설계](design/358-builder-agent-api-one-contract-breakdown.md)
+- **상태** Proposed (2027-01-01). 사용자 결정은 0건이다. 설계 리뷰 Round 1 의 열아홉 건 (HIGH 10) 을 설계에 반영했고 수리 검증은 받지 않았다. 구현은 시작하지 않았다.
+- **범위** 요소 · 명령 · 데이터로 갈린 AI 의 길 위에 조회 · 설명 · 지금 되는 동작 · 실행 · 구독의 계약 한 벌을 둔다. 동작과 컴포넌트의 설명은 기존 정본에서 파생한다. Builder 밖으로는 열지 않는다. Phase 7개. [상세 설계](design/358-builder-agent-api-one-contract-breakdown.md) · [검토 기록](reviews/358.md)
 
 #### [357](357-ai-panel-tool-contract-execution-honesty.md) — AI 패널의 도구 계약과 완료 확인
 
@@ -62,15 +62,15 @@
 
 아직 시작하지 않은 안의 순서는 기존 우선순위를 유지한다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 355다.
 
-| 순위 | ADR                                                     | 착수 전에 확인할 사항                                                                                                         |
-| ---- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [311](311-catalog-anatomy-svg-asset-previews.md)        | 설계 리뷰, 자산 목록과 기준선                                                                                                 |
-| 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정                                                                                  |
-| 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                                                                        |
-| 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                                                                                       |
-| 5    | [355](355-sample-data-business-models.md)               | Phase 4 를 진행 중이다. 남은 모델은 상세 설계 §16 에 있다. 남은 사용자 결정 둘은 Phase 5 전에 정한다                          |
-| 6    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 착수 요청 후 Phase 0 기준선과 임시 문서 확인. 첫 출시의 조건은 아니다                                                         |
-| 7    | [358](358-builder-agent-api-one-contract.md)            | 읽는 면 (Phase 0 ~ 2) 은 357 과 나란히 시작할 수 있다. 쓰는 면 (Phase 3 부터) 은 357 의 G1 · G3 뒤다. 첫 출시의 조건은 아니다 |
+| 순위 | ADR                                                     | 착수 전에 확인할 사항                                                                                                              |
+| ---- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [311](311-catalog-anatomy-svg-asset-previews.md)        | 설계 리뷰, 자산 목록과 기준선                                                                                                      |
+| 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정                                                                                       |
+| 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                                                                             |
+| 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                                                                                            |
+| 5    | [355](355-sample-data-business-models.md)               | Phase 4 를 진행 중이다. 남은 모델은 상세 설계 §16 에 있다. 남은 사용자 결정 둘은 Phase 5 전에 정한다                               |
+| 6    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 착수 요청 후 Phase 0 기준선과 임시 문서 확인. 첫 출시의 조건은 아니다                                                              |
+| 7    | [358](358-builder-agent-api-one-contract.md)            | 읽는 면 (Phase 0 ~ 2) 은 357 과 나란히 시작할 수 있다. 쓰는 면 (Phase 3 부터) 은 357 의 G1 · G2 · G3 뒤다. 첫 출시의 조건은 아니다 |
 
 ### 부분 완료와 보류
 

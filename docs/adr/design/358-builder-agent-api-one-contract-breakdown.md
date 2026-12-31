@@ -9,71 +9,99 @@
 1. **base / 응용** — ADR-248 (문서 명령) · 196 (명령 실행과 승인) · 202 (명령 해석) · 213 (데이터 제안) · 134 (도구와 제공업체) 가 base 다. ADR-357 은 쓰는 면의 base 다 — 변경 묶음 · 승인 · 대상 고정 · 완료 판정 · 효과 분류를 정한다. 이 ADR 은 그 위의 응용이다. 계약 한 벌로 묶고 읽는 면 (동작 설명 · 컴포넌트 설명 · 범위 있는 조회 · 구독) 을 더한다.
 2. **형식의 직교성** — 문서와 `DataOp` 의 저장 형식은 그대로다. 새로 생기는 것은 호출 사이를 오가는 형식 (동작 설명 · 조회 결과 · 요소 참조 · 통지) 이고 저장되지 않는다. 실행 결과는 ADR-357 의 실행 기록을 그대로 쓴다.
 3. **선행 전제** — 거꾸로 볼 수 있는 자리는 하나다. 변경 묶음이 agent 계층에 있어야 한다면 이 ADR 이 base 이고 ADR-357 이 응용처럼 보인다. 그렇게 두지 않는다. 묶음의 규칙 (무엇을 모으고 언제 버리는가) 은 ADR-357 이 정하고, 이 ADR 은 그 함수가 놓이는 자리와 부르는 입구만 정한다. ADR-357 은 이 ADR 없이도 완결된다. ADR-357 의 「하지 않는 것」 (Builder 밖의 공개 API) 과도 부딪히지 않는다 — 이 ADR 도 Builder 밖으로는 열지 않는다. ADR-134 가 넘긴 외부 agent 통합과 ADR-346 은 그대로 남는다.
-4. **판독** — 위 셋은 작성 시점에 답했다. 판독은 작성한 뒤 사용자가 요청할 때 한 번 한다.
+4. **판독** — 위 셋은 작성 시점에 답했다. [검토 기록](../reviews/358.md) Round 1 의 열아홉 건을 이 판에 반영했다. 리뷰의 반례는 §5 와 §7 에 고정하고 구현 단계에서 다시 시험한다.
 
 **ADR-357 과 나눠 갖는 것**
 
-| 항목                                              | 정하는 ADR | 이 ADR 이 하는 일                          |
-| ------------------------------------------------- | ---------- | ------------------------------------------ |
-| 명령의 실제 효과 분류                             | 357        | 읽어서 동작 설명과 허용 범위에 쓴다        |
-| 변경 묶음 · 재시도 · 사용자의 편집 보호           | 357        | `act` 가 그대로 부른다                     |
-| 삭제의 승인 · 명령의 대상 고정                    | 357        | `act` 가 그대로 부른다                     |
-| 실행 기록 (바뀜 · 이미 그 상태 · 거절됨 · 실패 …) | 357        | 결과에 문서 판과 요소 목록을 더한다        |
-| 짧은 이름 (`e1`)                                  | 357        | 요소 참조 위에 얹히는 대화의 별칭으로 둔다 |
-| 도구 줄이기 (`describe_tools` · `call_tool`)      | 357        | 손대지 않는다. 도구가 부르는 대상만 바뀐다 |
-| 동작 설명의 파생 · 지금 되는 동작                 | 358        | —                                          |
-| 컴포넌트 설명 · 범위 있는 조회 · 요소 참조        | 358        | —                                          |
-| 실행의 한 입구 · 요청 id · 기대하는 문서 판       | 358        | —                                          |
-| 구독 · 변경 주체 · 호출자의 허용 범위             | 358        | —                                          |
+| 항목                                                              | 정하는 ADR | 이 ADR 이 하는 일                                        |
+| ----------------------------------------------------------------- | ---------- | -------------------------------------------------------- |
+| 명령의 실제 효과 분류                                             | 357        | 읽어서 필요한 권한의 집합에 쓴다. 클립보드 권한을 더한다 |
+| 변경 묶음 · 재시도 · 사용자의 편집 보호                           | 357        | 요청이 그대로 부른다                                     |
+| 삭제의 승인 · 명령의 대상 고정 (선택 · 요소 · 데이터 명령의 정의) | 357        | 요청이 그대로 부른다. 붙여 넣기의 내용과 자리를 더한다   |
+| 반영이 취소된 오류와 반영 뒤 전달 오류의 구분                     | 357        | 결과와 보관에 그대로 쓴다                                |
+| 실행 기록 (바뀜 · 이미 그 상태 · 거절됨 · 실패 …)                 | 357        | 결과에 문서 판과 요소 목록을 더한다                      |
+| 짧은 이름 (`e1`)                                                  | 357        | 요소 참조 위에 얹히는 대화의 별칭으로 둔다               |
+| 도구 줄이기 (`describe_tools` · `call_tool`)                      | 357        | 손대지 않는다. 도구가 부르는 대상만 바뀐다               |
+| 동작 설명의 파생 · 지금 되는 동작                                 | 358        | —                                                        |
+| 컴포넌트 설명 · 범위 있는 조회 · 요소 참조                        | 358        | —                                                        |
+| 요청 (열기 · 계획 · 확정) · 요청 번호 · 기대하는 문서 판          | 358        | —                                                        |
+| 구독 · 변경 주체 · 호출자의 허용 범위                             | 358        | —                                                        |
+
+리뷰의 h2 (데이터 명령의 대상) 와 h7 (반영 뒤의 오류) 은 원인이 ADR-357 의 규칙에 있어 그쪽에 더했다 — ADR-357 을 먼저 구현해도 같은 문제가 나기 때문이다.
 
 ## 2. 인벤토리
 
 ### 2.1 계약의 면과 지금의 구현
 
-| 면          | 지금 있는 것                                                                                   | 빈칸                                                     |
-| ----------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `snapshot`  | `AiReadHost.elements` · `selectedIds` · `currentPageId` — `B/catalogRuntime/aiHost.ts`         | 범위가 없다. 호출마다 모든 페이지를 채운다               |
-| `query`     | `search_elements` · 데이터 읽기 도구 5 — `AI/tools/`                                           | 도구 형식뿐이다. 범위를 받지 않는다                      |
-| `describe`  | `ManifestComponent` · `AiReadHost.fields` — `AI/compiler/manifest.ts` · `builderHost.ts`       | 자식 · slot · 함께 생기는 자식 · 데이터 연결 여부가 없다 |
-| `actions`   | `listAgentCommands` · `hostPrecondition` · `planCatalogShortcut` — `AG/` · `B/catalogRuntime/` | 등록된 목록만 나간다. 요소와 데이터의 동작은 목록에 없다 |
-| `act`       | 실행기 · `AiWriteHost` · 데이터 제안 — 세 길                                                   | 입구가 셋이다. 요청 id 와 기대하는 문서 판이 없다        |
-| `subscribe` | `runtime.subscribeSteps` · `AiReadHost.subscribe` — `SH/runtime/controller.ts`                 | 주체와 범위가 없다. 놓친 구간을 받을 수 없다             |
-| 호출자      | `AgentHost` 표기 · 개발용 진입점 — `B/stores/agentCommandLog.ts` · `AG/devAgentEntry.ts`       | 허용 범위가 없다                                         |
-| 도구 정의   | `getToolDefinitions` · `listAgentCommands` — `AI/tools/definitions.ts`                         | 동작 설명과 따로 적혀 있다                               |
+| 면          | 지금 있는 것                                                                                   | 빈칸                                                                          |
+| ----------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `snapshot`  | `AiReadHost.elements` · `selectedIds` · `currentPageId` — `B/catalogRuntime/aiHost.ts`         | 범위가 없다. 호출마다 모든 페이지를 채운다                                    |
+| `query`     | `search_elements` · 데이터 읽기 도구 5 — `AI/tools/`                                           | 도구 형식뿐이다. 범위를 받지 않는다                                           |
+| `describe`  | `ManifestComponent` · `AiReadHost.fields` — `AI/compiler/manifest.ts` · `builderHost.ts`       | 자식 · slot · 함께 생기는 자식이 없다. 연결 전용 필드가 일반 필드와 섞여 있다 |
+| `actions`   | `listAgentCommands` · `hostPrecondition` · `planCatalogShortcut` — `AG/` · `B/catalogRuntime/` | 등록된 목록만 나간다. 요소와 데이터의 동작은 목록에 없다. 인자를 받지 않는다  |
+| 요청        | 실행기 · `AiWriteHost` · 데이터 제안 — 세 길                                                   | 입구가 셋이다. 요청의 시작과 끝이 없다                                        |
+| `subscribe` | `runtime.subscribeSteps` · `AiReadHost.subscribe` — `SH/runtime/controller.ts`                 | 주체와 범위가 없다. 옮김과 지움의 이전 참조가 없다                            |
+| 호출자      | `AgentHost` 표기 · 개발용 진입점 — `B/stores/agentCommandLog.ts` · `AG/devAgentEntry.ts`       | 허용 범위가 없다                                                              |
+| 도구 정의   | `getToolDefinitions` · `listAgentCommands` — `AI/tools/definitions.ts`                         | 동작 설명과 따로 적혀 있다                                                    |
 
 ### 2.2 동작의 정본 여섯
 
-| 정본                                    |  수 | 지금 형식이 있는 자리                       | 비고                                                     |
-| --------------------------------------- | --: | ------------------------------------------- | -------------------------------------------------------- |
-| `COMMAND_META` 의 허용된 단축키 명령    |  40 | `B/config/commandMeta.ts`                   | 「지금 됨」 은 `agentHost.ts` 의 `plan`                  |
-| `DATA_COMMAND_META`                     |   4 | `B/config/dataCommandMeta.ts`               | 승인이 인자에 따라 갈리는 것이 있다 (`data.runEndpoint`) |
-| `DESIGN_SYSTEM_COMMAND_META`            |   1 | `B/config/designSystemCommandMeta.ts`       |                                                          |
-| `DELIVERY_COMMAND_META`                 |   1 | `B/config/deliveryCommandMeta.ts`           | 문서는 그대로이고 파일을 만든다                          |
-| 요소 도구 계약 (`elementToolContracts`) |   3 | `AI/compiler/contracts.ts`                  | `create_element` · `update_element` · `delete_element`   |
-| `DataOp` schema                         |  18 | `packages/shared/src/schemas/dataChange.ts` | literal 로 센 수다. `bind_element` 가 여기 있다          |
+| 정본                                    |  수 | 지금 형식이 있는 자리                       | 비고                                                                                                    |
+| --------------------------------------- | --: | ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `COMMAND_META` 의 허용된 단축키 명령    |  40 | `B/config/commandMeta.ts`                   | 「지금 됨」 은 `agentHost.ts` 의 `plan`. 클립보드를 쓰는 명령이 있다                                    |
+| `DATA_COMMAND_META`                     |   4 | `B/config/dataCommandMeta.ts`               | 조건과 승인이 인자에 따라 갈린다 (`data.importPaste` · `data.runEndpoint`)                              |
+| `DESIGN_SYSTEM_COMMAND_META`            |   1 | `B/config/designSystemCommandMeta.ts`       |                                                                                                         |
+| `DELIVERY_COMMAND_META`                 |   1 | `B/config/deliveryCommandMeta.ts`           | 문서는 그대로이고 파일을 만든다                                                                         |
+| 요소 도구 계약 (`elementToolContracts`) |   3 | `AI/compiler/contracts.ts`                  | `create_element` · `update_element` · `delete_element`                                                  |
+| `DataOp` schema 가운데 모델에게 여는 것 |  10 | `packages/shared/src/schemas/dataChange.ts` | 전체 18 에서 사람 전용 8 (`HUMAN_ONLY_DATA_OPS`) 을 뺀다. 내부 필드 (`INTERNAL_DATA_OP_FIELDS`) 도 뺀다 |
 
-- 규칙 만들기 (`create_interaction_rule`) 는 입력 형식이 도구 정의에만 있다. Phase 1 에서 계약으로 옮겨 일곱째가 아니라 요소 도구 계약의 넷째로 둔다.
-- 수는 Phase 0 이 다시 센다. 46 (40 + 4 + 1 + 1) 과 19 는 코드로 확인했고, `DataOp` 의 18 은 정규식으로 센 값이다.
+- 규칙 만들기 (`create_interaction_rule`) 는 입력 형식이 도구 정의에만 있다. Phase 1 에서 계약으로 옮겨 요소 도구 계약의 넷째로 둔다.
+- 데이터 작업의 정본은 dispatcher 가 실제로 받는 것이다 — `modelFacingDataChangeJsonSchema` 와 `ProposalOpsSchema`. 사람 전용 여덟 (`delete_collection` · `remove_field` · `remove_rows` · `replace_rows` · `delete_endpoint` · `delete_api_server` · `define_variable` · `set_execution_policy`) 은 대응표에 「사람 전용」 으로 남기고 목록에 싣지 않는다.
+- 수는 Phase 0 이 다시 센다. 46 (40 + 4 + 1 + 1) 과 19 는 코드로 확인했고, 18 · 8 · 10 은 리뷰가 실제 schema 를 만들어 센 값이다.
 
 ### 2.3 도구 19개가 닿는 면
 
-| 도구                                                                                                   | 면                          |
-| ------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `get_editor_state` · `get_selection`                                                                   | `snapshot`                  |
-| `search_elements`                                                                                      | `query`                     |
-| `list_collections` · `get_collection` · `list_api_endpoints` · `get_api_endpoint` · `list_variables`   | `query` (데이터 · 변수)     |
-| `explain_request_failure`                                                                              | `query` (요청 기록)         |
-| `create_element` · `update_element` · `delete_element` · `create_interaction_rule` · `bind_collection` | `act` 의 동작 하나          |
-| `batch_design`                                                                                         | `act` 의 동작 여럿          |
-| `propose_data_change`                                                                                  | `act` 의 데이터 작업 여럿   |
-| `create_table_from_description` · `understand_paste`                                                   | 도구가 작업을 만든 뒤 `act` |
-| `run_command`                                                                                          | `act` 의 명령               |
+| 도구                                                                                                 | 면                                                                                            |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `get_editor_state` · `get_selection`                                                                 | `snapshot`                                                                                    |
+| `search_elements`                                                                                    | `query`                                                                                       |
+| `list_collections` · `get_collection` · `list_api_endpoints` · `get_api_endpoint` · `list_variables` | `query` (데이터 · 변수)                                                                       |
+| `explain_request_failure`                                                                            | `query` (요청 기록)                                                                           |
+| `create_element` · `update_element` · `delete_element` · `create_interaction_rule`                   | 요청의 동작 하나                                                                              |
+| `bind_collection`                                                                                    | 요청의 데이터 작업 — 있는 데이터면 연결 하나, `source: "static"` 이면 데이터 만들기와 연결 둘 |
+| `batch_design`                                                                                       | 요청의 동작 여럿                                                                              |
+| `propose_data_change`                                                                                | 요청의 데이터 작업 여럿                                                                       |
+| `create_table_from_description`                                                                      | 도구가 작업을 만든 뒤 요청에 싣는다                                                           |
+| `understand_paste`                                                                                   | 도구가 작업과 승인 뒤의 준비 (인증 값) 를 만든 뒤 요청에 싣는다                               |
+| `run_command`                                                                                        | 요청의 명령                                                                                   |
 
 ### 2.4 쓰기와 읽기를 직접 부르는 곳
 
 - 쓰기 (`getAiWriteHost()` · `executeAgentCommand(s)()` · `dispatchDataProposal()`) — 13개 파일: `AI/tools/` 의 `batchDesign` · `bindCollection` · `createElement` · `createInteractionRule` · `createTableFromDescription` · `deleteElement` · `proposeDataChange` · `runCommand` · `understandPaste` · `updateElement`, `AG/dataAgentCommands.ts` · `devAgentEntry.ts` · `executeAgentCommand.ts`.
 - 읽기 (`getAiReadHost()` · `getAiToolReadModel()` · `readCompilerState()`) — 19개 파일.
-- `workspace.ensureAllPages()` 의 호출자는 `aiHost.ts` 의 `projectElements` 하나다.
+- `workspace.ensureAllPages()` 의 호출자는 `aiHost.ts` 의 `projectElements` 하나다. 다만 `workspace.recordsOfNode()` 도 그 노드의 페이지를 채운다 — 규칙의 소유자를 푸는 `aiHost.ts` 의 `interactionRules` 가 이것을 부른다.
+
+### 2.5 설계를 정한 코드의 사실
+
+리뷰가 메모리 시험으로 확인했고 인용한 코드를 읽어 대조했다. 시험은 다시 돌리지 않았다.
+
+| #   | 사실                                                                                                                                                                                        | 자리                                                                                                                            | 닿는 결정 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| C1  | 모델과 주고받는 순환은 도구를 부를 때마다 바로 실행한다. 계획 실행의 단계와 수리도 같다                                                                                                     | `AI/AgentService.ts` · `AI/agents/orchestrator.ts` · `AI/tools/index.ts`                                                        | 1 · 10    |
+| C2  | `data.runEndpoint` 의 실행은 승인 뒤 endpoint 의 id 만 넘기고, 저장소가 그때의 정의로 전송한다                                                                                              | `AG/dataAgentCommands.ts` · `B/stores/utils/dataActions.ts`                                                                     | 7         |
+| C3  | `execute` 에 문서 판을 주면 다시 계획하지 않고 `REVISION_CONFLICT` 를 던진다. 주지 않으면 한 번 다시 계획한다                                                                               | `SH/runtime/compositionRoot.ts` · `B/catalogRuntime/workspace.ts`                                                               | 7         |
+| C4  | 실행기에는 진행 중인 요청의 표시가 없다                                                                                                                                                     | `AG/executeAgentCommand.ts`                                                                                                     | 7         |
+| C5  | 붙여 넣은 인증 값은 작업과 따로 나오고 승인 뒤의 준비 함수로 저장된다. 정적 행의 연결은 데이터 만들기와 연결 두 작업이다. 저장소는 연결 대상 요소가 있는지 먼저 본다                        | `AI/data/pasteProposal.ts` · `AI/tools/understandPaste.ts` · `AI/tools/bindCollection.ts` · `B/stores/utils/dataChange.ts`      | 7         |
+| C6  | `cut` 은 문서를 지우고 시스템 클립보드에도 쓴다. `paste` 의 계획은 클립보드를 비동기로 읽고 그 Promise 를 버린다 — 실행기는 붙여 넣기 전에 `ok` 를 돌려준다                                 | `B/catalogRuntime/shortcuts.ts` · `clipboardText.ts` · `AG/executeAgentCommand.ts`                                              | 2 · 7 · 9 |
+| C7  | 구독자의 오류는 반영 뒤에 `CatalogSubscriberError` 로 던져진다 (결과를 담고 있다). 반영이 취소된 것은 `CatalogStepAbortedError` 다. 쓰기 호스트는 둘 다 실패로 돌려준다                     | `SH/runtime/controller.ts` · `B/catalogRuntime/aiHost.ts` 의 `failure`                                                          | 7 · 8     |
+| C8  | 요소의 identity 는 지나온 자리의 경로와 노드 id 다. 옮기면 바뀐다. `changedIds` 는 문서 entry 이고 옮긴 요소가 아니라 두 부모가 든다. 통지가 올 때 지워진 요소의 record 와 선택은 이미 없다 | `SH/runtime/compositionRoot.ts` 의 `identity` · `SH/transactions/transaction.ts` · `B/catalogRuntime/session.ts` 의 `reconcile` | 6 · 8     |
+| C9  | 만들기와 수정의 검증은 부모와 대상이 문맥의 요소 목록에 있는지 본다                                                                                                                         | `AI/compiler/manifest.ts` · `toolValidation.ts` · `builderHost.ts`                                                              | 5         |
+| C10 | 데이터 명령의 조건과 승인은 인자에 따라 갈린다. page body 만 선택한 `delete` 는 거절 안내만 하는 함수가 계획으로 잡혀 승인을 묻고 `ok` 를 돌려준다                                          | `B/config/dataCommandMeta.ts` · `B/catalogRuntime/agentHost.ts` · `shortcuts.ts` 의 `refusedPlan`                               | 3         |
+| C11 | 만들 때의 필드 목록은 연결 종류의 필드를 받는지와 무관하게 싣는다. `Table.dataBinding` 은 목록에 있지만 만들기 검증이 거절한다. 자식을 넣을 수 있는지는 조상에 따라 갈린다                  | `B/catalogRuntime/creationContract.ts` · `editContract.ts` · `SH/nesting/nestingRules.ts`                                       | 4         |
+| C12 | 행과 변수의 갱신은 문서 step 없이 값을 바꾼다. 지금의 요소 캐시는 문서 판과 root 에만 묶여 있어 낡은 값을 준다                                                                              | `B/catalogRuntime/workspace.ts` 의 `refreshRows` · `refreshState` · `aiHost.ts`                                                 | 5         |
+| C13 | 되돌린 뒤의 다시 하기와 새 편집은 history 깊이의 변화가 같다. `subscribeExecute` 는 step 통지 뒤에 불린다. 되돌리기와 다시 하기는 workspace 의 `undo` · `redo` 를 지난다                    | `SH/runtime/controller.ts` · `B/catalogRuntime/workspace.ts`                                                                    | 8         |
+
+C6 · C7 · C10 · C12 는 지금도 나는 결함이다. 이 ADR 이 고치기 전의 재현은 `.agent/memory/ai-agent-approval-paths.md` 에 적었다.
 
 ## 3. 계약의 모양 (제안)
 
@@ -86,16 +114,35 @@ interface BuilderAgent {
   describe(
     target: { type: string } | { ref: ElementRef },
   ): ComponentDescription;
-  actions(target?: ActionTarget): readonly ActionAvailability[];
-  act(request: ActRequest): Promise<ActResult>;
+  actions(target?: ActionTarget, args?: unknown): readonly ActionAvailability[];
   subscribe(
     listener: (event: AgentChangeEvent) => void,
     scope?: Scope,
   ): () => void;
-  changesSince(
-    revision: number,
-    scope?: Scope,
-  ): ChangeSummary | { resync: true };
+  changesSince(revision: number, scope?: Scope): Invalidated | { resync: true };
+
+  /** 요청을 연다 — ADR-357 의 변경 묶음 하나. */
+  begin(request: {
+    seq: number;
+    expectedRevision?: number;
+    breakpoint?: string;
+  }): AgentRequest;
+  /** 열기 · 계획 · 확정을 한 번에. */
+  act(request: ActRequest): Promise<ActResult>;
+}
+
+interface AgentRequest {
+  /** 임시 문서에 계획한다. 결과는 「계획됨, 아직 반영 전」 이고 임시 참조를 준다. */
+  plan(action: {
+    id: string;
+    args?: unknown;
+    as?: string;
+  }): Promise<PlannedResult>;
+  /** 열린 요청의 임시 문서를 읽는다. */
+  snapshot(request?: SnapshotRequest): AgentSnapshot;
+  /** 한 번만. 승인 → 대조 → 반영. */
+  commit(): Promise<ActResult>;
+  discard(reason: string): ActResult;
 }
 
 type Scope =
@@ -103,9 +150,18 @@ type Scope =
 
 interface ElementRef {
   project: string;
-  id: string; // 그려진 record 의 identity — 지금 AI 가 쓰는 id 와 같다
+  id: string; // 그려진 record 의 identity — 자리의 경로라 옮기면 바뀐다
   kind: "element" | "origin" | "instance" | "instance-part";
 }
+
+type Permission =
+  | "read"
+  | "view"
+  | "document"
+  | "external-read"
+  | "external-write"
+  | "clipboard-read"
+  | "clipboard-write";
 
 interface ActionDescriptor {
   id: string; // 정본의 id 그대로 — "alignLeft" · "create_element" · "set_cell" …
@@ -117,8 +173,8 @@ interface ActionDescriptor {
     | "element"
     | "data-op";
   input: JsonSchema;
-  target: "selection" | "element" | "data" | "none";
-  effect: Effect | ((args: unknown) => Effect); // ADR-357 의 분류
+  target: "selection" | "element" | "data" | "clipboard" | "none";
+  requires: readonly Permission[] | ((args: unknown) => readonly Permission[]);
   approval: "never" | "always" | "by-args" | "deleting-existing";
   undo: "history" | "inverse" | "none";
   bundle: boolean; // 변경 묶음에 들어가는가
@@ -127,40 +183,51 @@ interface ActionDescriptor {
 interface ActionAvailability {
   id: string;
   supported: boolean;
-  available: boolean;
-  reason?: string; // "not-applicable" · "selection-empty" …
+  available: "yes" | "no" | "needs-input";
+  reason?: string; // "not-applicable" · "body-locked" · "name-required" …
   permitted: boolean;
 }
 
 interface ActRequest {
-  requestId: string;
+  seq: number; // 호출자가 올려 가는 수
   expectedRevision?: number;
   breakpoint?: string;
   actions: readonly { id: string; args?: unknown; as?: string }[];
 }
 
 interface ActResult {
-  requestId: string;
+  seq: number;
+  committed: boolean; // 문서에 반영됐는가 — 전달 오류가 있어도 true 일 수 있다
   records: readonly ExecutionRecord[]; // ADR-357 Phase 3 의 형식
   revision: number;
   created: readonly ElementRef[];
   updated: readonly ElementRef[];
-  deleted: readonly ElementRef[];
+  moved: readonly { from: ElementRef; to: ElementRef }[];
+  deleted: readonly ElementRef[]; // 반영 앞의 참조
   undoable: boolean;
-  refused?: "not-permitted" | "revision-mismatch";
+  refused?:
+    | "not-permitted"
+    | "revision-mismatch"
+    | "expired"
+    | "seq-conflict"
+    | "target-changed";
+  deliveryErrors?: readonly string[]; // 반영 뒤 구독자가 던진 것
 }
 
-interface AgentChangeEvent {
-  revision: number;
-  changed: readonly ElementRef[];
-  removed: readonly ElementRef[];
-  pages: readonly string[]; // 원본이 바뀌어 영향을 받은 페이지
-  origin:
-    | { kind: "user" }
-    | { kind: "agent"; caller: string; requestId: string }
-    | { kind: "undo" }
-    | { kind: "redo" };
-}
+type AgentChangeEvent =
+  | {
+      revision: number;
+      changed: readonly ElementRef[];
+      moved: readonly { from: ElementRef; to: ElementRef }[];
+      removed: readonly ElementRef[];
+      pages: readonly string[]; // 원본이 바뀌어 영향을 받은 페이지
+      origin:
+        | { kind: "user" }
+        | { kind: "agent"; caller: string; seq: number }
+        | { kind: "undo" }
+        | { kind: "redo" };
+    }
+  | { revision: number; resync: Scope; origin: AgentChangeEvent["origin"] };
 ```
 
 - 읽기 (`snapshot` · `query` · `describe` · `actions`) 는 동기다. 모델 없이 처리하는 길 (`compileRequest`) 이 동기로 읽는다. 전송 수단을 붙이는 쪽이 비동기로 감싼다.
@@ -169,90 +236,119 @@ interface AgentChangeEvent {
 
 ## 4. Phase
 
-| Phase | 내용                                        | 선행                              | Gate |
-| :---: | ------------------------------------------- | --------------------------------- | ---- |
-|   0   | 대응표 · 변경 주체 확인 · 조회 비용 측정    | 없음                              | G0   |
-|   1   | 동작 설명의 파생 · 컴포넌트 설명            | Phase 0                           | —    |
-|   2   | 범위 있는 조회 · 요소 참조 · 지금 되는 동작 | Phase 1                           | G1   |
-|   3   | 실행의 한 입구                              | Phase 2 · ADR-357 의 G1 · G3      | G2   |
-|   4   | 구독 · 호출자의 허용 범위                   | Phase 3 (구독의 읽기만은 Phase 2) | G3   |
-|   5   | 소비자 옮기기 · 도구 정의 내보내기          | Phase 3 · 4                       | G4   |
-|   6   | 종결                                        | Phase 1 ~ 5                       | G5   |
+| Phase | 내용                                                                  | 선행                              | Gate |
+| :---: | --------------------------------------------------------------------- | --------------------------------- | ---- |
+|   0   | 대응표 · 변경 주체 확인 · 조회 비용 측정                              | 없음                              | G0   |
+|   1   | 동작 설명의 파생 · 컴포넌트 설명                                      | Phase 0                           | —    |
+|   2   | 범위 있는 조회 · 요소 참조 · 지금 되는 동작 · 개발용 진입점의 읽는 면 | Phase 1                           | G1   |
+|   3   | 요청 — 쓰는 입구 하나                                                 | Phase 2 · ADR-357 의 G1 · G2 · G3 | G2   |
+|   4   | 구독 · 호출자의 허용 범위                                             | Phase 3                           | G3   |
+|   5   | 남은 소비자 옮기기 · 도구 정의 내보내기                               | Phase 3 · 4                       | G4   |
+|   6   | 종결                                                                  | Phase 1 ~ 5                       | G5   |
 
-Phase 0 ~ 2 는 ADR-357 과 나란히 할 수 있다. Phase 3 부터는 ADR-357 의 Phase 1 · 3 이 닫힌 뒤다.
+Phase 0 ~ 2 는 ADR-357 과 나란히 할 수 있다. Phase 3 부터는 ADR-357 의 Phase 1 · 2 · 3 이 닫힌 뒤다 — 데이터 제안의 준비 · 취소와 새 표의 연결이 ADR-357 의 Phase 2 (G2) 에서 정해지기 때문이다.
 
 ### Phase 0 — 대응표와 확인 (제품 코드 변경 0)
 
-- **대응표**: §2.2 의 정본마다 id 를 뽑아 동작 설명 한 줄에 대응시킨다. 형식 · 효과 · 승인 · 되돌리기 가운데 정본에 없는 칸을 센다. 도구 19개가 §2.3 처럼 나뉘는지 도구 정의로 확인한다.
-- **변경 주체**: 단위 시험으로 확인한다. agent 계층이 `workspace.execute` 를 부르는 동안만 「지금 실행하는 호출자와 요청」 을 들고 있고, 같은 호출 안에서 도는 step 통지가 그것을 읽는다. `execute` 를 지나지 않은 step 은 되돌리기 또는 다시 하기이고, `historyDepth` 의 앞뒤로 둘을 가른다. 그 밖은 사람이다. 수정 → 되돌리기 → 다시 하기 → 사람의 편집 → 다른 호출자의 편집을 차례로 돌려 다섯이 구분되는지 본다. 공유 runtime 을 고치지 않고 되는지가 답이다.
-- **조회 비용**: 선택 · 하위 · 페이지 · 프로젝트 범위를 흉내 낸 읽기를 재고 `ensureAllPages` 호출 수를 센다.
+- **대응표**: §2.2 의 정본마다 id 를 뽑아 동작 설명 한 줄에 대응시킨다. 형식 · 필요한 권한 · 승인 · 되돌리기 가운데 정본에 없는 칸을 센다. 클립보드를 읽거나 쓰는 명령을 코드로 찾아 목록으로 만든다 (`copy` · `cut` · `paste` 와 스타일 · 속성의 복사와 붙여 넣기). 데이터 작업은 dispatcher 가 받는 것과 거절하는 것을 나눠 적는다. 도구 19개가 §2.3 처럼 나뉘는지 도구 정의로 확인한다.
+- **변경 주체**: workspace 의 세 입구 (`execute` · `undo` · `redo`) 가 runtime 을 부르기 앞에 종류를 표시하고, 같은 호출 안에서 도는 step 통지가 그것을 읽는다. agent 계층은 `execute` 를 부를 때 호출자와 요청 번호를 얹는다. 표시가 없는 step 은 없어야 한다. 단위 시험으로 다섯 경우를 가른다 — 실행 · 되돌리기 · 다시 하기 · 되돌린 뒤의 새 편집 · 다른 호출자의 실행. history 의 깊이와 `subscribeExecute` 의 순서에는 기대지 않는다 (C13). 세 입구를 지나지 않고 runtime 을 직접 부르는 곳이 있는지도 센다.
+- **조회 비용**: 선택 · 하위 · 페이지 · 프로젝트 범위를 흉내 낸 읽기와 지금의 경로 (`projectElements` · `readCompilerState`) 를 같은 입력으로 잰다. `ensureAllPages` 호출 수와 다른 페이지의 record 증가를 함께 센다.
   - 문서: 성능 하니스의 합성 문서 (`--pages 22`) 는 규모만 본다. 분포는 사람이 만든 프로젝트 하나로 본다.
-  - 불리한 경우: 깊은 중첩 안의 선택, instance 가 많은 페이지, 데이터에 연결된 표, 선택을 연달아 바꾸는 중의 조회.
-  - 조건을 함께 적는다 — 기기 · dev 또는 prod 빌드 · 탭이 보이는 상태였는지.
-- **직접 호출의 목록**: §2.4 를 다시 뽑아 정적 게이트의 시작 목록으로 삼는다.
+  - 불리한 경우: 깊은 중첩 안의 선택, instance 가 많은 페이지, 데이터에 연결된 표, 선택을 연달아 바꾸는 중의 조회, 단계 로드가 끝나지 않은 페이지에 규칙이나 변수의 소유자가 있는 경우.
+  - 조건을 함께 적는다 — 기기 · DPR · dev 또는 prod 빌드 · 탭이 보이는 상태였는지 · 처음 힙인지 · 캐시가 찼는지. 시간은 참고값이고 판정은 수 (호출 · record) 로 한다. 속도가 얼마나 주는지는 이 대조 전에는 말하지 않는다.
+- **직접 호출의 목록**: §2.4 를 호출 자리 단위로 다시 뽑아 정적 게이트의 시작 목록으로 삼는다. 복수형 실행기 (`executeAgentCommands`) 와 개발용 진입점을 포함한다.
 
 ### Phase 1 — 동작 설명과 컴포넌트 설명
 
-- **동작 설명**: 정본 여섯에서 `ActionDescriptor` 를 만드는 함수를 `AG/` 에 둔다. 정본을 고치는 것은 둘뿐이다 — 규칙 만들기의 입력 형식을 계약으로 옮기는 것, ADR-357 이 더한 효과 분류를 읽는 것. ADR-357 의 효과 분류가 아직 없으면 `mutation` 과 `confirm` 에서 가장 위험한 쪽으로 정하고, ADR-357 Phase 1 뒤에 그 분류로 바꾼다.
+- **동작 설명**: 정본 여섯에서 `ActionDescriptor` 를 만드는 함수를 `AG/` 에 둔다. 정본을 고치는 것은 셋이다 — 규칙 만들기의 입력 형식을 계약으로 옮기는 것, 클립보드를 쓰는 명령에 그 권한을 적는 것 (`COMMAND_META`), ADR-357 이 더한 효과 분류를 읽는 것. ADR-357 의 효과 분류가 아직 없으면 `mutation` 과 `confirm` 에서 가장 위험한 쪽으로 정하고, ADR-357 Phase 1 뒤에 그 분류로 바꾼다.
+- **필요한 권한**: 효과 하나를 권한의 집합으로 옮긴다. `cut` 은 문서와 클립보드 쓰기, `paste` 는 문서와 클립보드 읽기, `copy` 는 클립보드 쓰기다. 인자에 따라 갈리는 것 (`data.runEndpoint` — GET 은 밖에서 읽기, 그 밖은 밖을 바꾸기) 은 함수로 둔다. 클립보드를 쓰는 명령이 모두 권한을 적었는지 Phase 0 의 목록으로 정적 시험이 본다.
+- **데이터 작업**: 목록은 `modelFacingDataChangeJsonSchema` 에서 만든다. 목록의 작업이 모두 `ProposalOpsSchema` 를 통과하는지 시험한다.
 - `listAgentCommands()` 는 이 함수의 결과에서 명령만 고른 것이 된다. 목록이 둘이 되지 않는다.
 - **컴포넌트 설명**: `ManifestComponent` 를 넓힌다.
-  - 필드: 지금처럼 `catalogCreationEditFields` (type) 와 `catalogEditContract` (요소).
+  - 필드: 지금처럼 `catalogCreationEditFields` (type) 와 `catalogEditContract` (요소). 연결 종류의 필드는 「연결 전용」 으로 따로 싣고 일반 필드의 목록에서 뺀다 — 만들기와 수정이 받는 것과 설명이 같아진다 (C11).
   - 자식과 slot: binding 의 slot 선언과 그룹 항목 등록 (`GROUP_ITEM_TYPES` · `COLLECTION_FAMILIES`).
+  - 구조 제약: type 이 갖는 중첩 규칙 (`nestingRules`) 을 그대로 싣는다. 「이 자리에 넣을 수 있는가」 는 설명이 답하지 않는다 — Phase 2 의 `actions` 가 답한다.
   - 함께 생기는 자식: 원본 template. ADR-357 결정 4 가 생성 결과로 돌려주는 것과 같은 출처다.
-  - 데이터 연결: 연결을 받는 type 의 목록 (빠른 연결이 쓰는 것).
-  - 원본 · instance: 요소 참조의 종류.
+  - 원본 · instance: 요소 참조의 종류. 요소의 설명은 그 필드를 실제로 가진 자리 (소유 위치) 를 확인해 싣는다.
 - 설명은 읽기만 한다. catalog 에 agent 를 위한 필드를 더하지 않는다.
 
 ### Phase 2 — 조회 · 요소 참조 · 지금 되는 동작
 
 - **범위**: `projectElements` 를 범위를 받는 투영으로 바꾼다. 선택과 하위는 그 요소에서 내려가고, 페이지는 그 페이지의 행만, 프로젝트만 `ensureAllPages` 를 부른다.
-- **값**: 뼈대 (참조 · type · 이름 · 부모) 와 값 (필드 · 스타일 · 채우기) 을 나눈다. 값은 요청한 요소에만 계산한다. `readCompilerState()` 가 현재 페이지의 모든 요소에 편집 계약을 계산하는 것을 고친다 — 모델 없이 처리하는 길은 선택한 요소와 type 목록만 있으면 된다.
-- **캐시**: 지금처럼 문서 판과 root 에 묶는다. 범위마다 따로 든다.
+- **다른 페이지를 채우지 않기**: 규칙과 변수의 소유자는 문서 (`graph`) 에서 소속 페이지를 먼저 찾고, 범위 안의 것만 record 로 푼다. 범위 밖의 소유자는 문서 id 와 페이지만 싣는다. `recordsOfNode` 를 범위 판정 앞에 부르지 않는다 — 이 읽기가 그 페이지를 채운다 (§2.4). 구독의 범위 판정도 같다.
+- **값**: 뼈대 (참조 · type · 이름 · 부모) 와 값 (필드 · 스타일 · 채우기) 을 나눈다. 값은 요청한 요소에만 계산한다.
+- **모델 없이 처리하는 길**: `readCompilerState()` 가 현재 페이지의 모든 요소에 편집 계약을 계산하는 것을 고친다. 문맥에는 선택한 요소, 만들 자리의 부모 (`creationParentId` — 선택이 없으면 page body, Text 를 선택했으면 가까운 상위 Frame), 요청이 가리킨 대상을 낱개로 읽어 넣는다. 검증기가 부모와 대상을 문맥에서 찾는 검사 (C9) 와 한 번에 끝나는 명령의 대상 제한은 그대로 둔다.
+- **캐시**: 문서 판과 root 에 더해 해석한 선택 · 요청한 필드 · 범위를 키에 넣는다. 행과 변수가 갱신되면 (`subscribeRows`) 값과 검색 결과를 버린다 (C12).
 - **요소 참조**: 지금의 id (record identity) 에 종류를 붙인다. 종류는 `positionOfRecord` 의 대상으로 정한다. 지워진 참조는 「없음」 으로 답하고 다른 요소로 풀지 않는다.
-- **지금 되는 동작**: 대상을 받아 동작마다 등록됨 · 지금 됨 · 허용됨을 답한다.
-  - 명령: `agentHost.ts` 의 `plan` 을 그대로 부른다. 실행하지 않는다.
-  - 요소 동작: 편집 계약 (고칠 필드가 있는가) · 만들 자리 (`creationParentId`) · 삭제할 수 있는가 (page body 는 안 된다).
-  - 데이터 동작: 데이터 명령의 `precondition`.
-  - 대상을 주지 않으면 지금 선택이다. 동작 id 를 주면 그것만 판정한다.
+- **지금 되는 동작**: 대상과 인자를 받아 동작마다 등록됨 · 지금 됨 · 허용됨을 답한다.
+  - 명령: `planCatalogShortcut` 이 실제 명령과 거절 안내를 구분해 돌려주게 고친다 (`{ kind: "run" }` · `{ kind: "refused", reason }`). 단축키는 안내를 띄우고, agent 는 「안 됨」 과 그 이유로 읽는다. `agentHost.ts` 의 `plan` 과 실행기도 같은 구분을 쓴다 — 안내만 하는 계획에는 승인을 묻지 않는다 (C10).
+  - 요소 동작: 편집 계약 (고칠 필드가 있는가) · 만들 자리 · 삭제할 수 있는가 (page body 는 안 된다). 만들기는 후보 type 과 조상을 넣어 `insertNodes` 를 임시 문서에 계획해 본다 (C11).
+  - 데이터 동작: 데이터 명령의 `precondition` 에 인자를 넣는다. 필수 인자가 없으면 「입력이 더 필요함」 과 모자란 인자를 답한다.
+  - 대상을 주지 않으면 지금 선택이다. 동작 id 를 주면 그것만 판정한다. 판정은 실행과 같은 인자 · 대상 · breakpoint · 호출자를 쓴다.
 - `snapshot` 에 `actions` 를 함께 실어 달라고 할 수 있다. 기본은 싣지 않는다.
+- **개발용 진입점**: 이 Phase 에서 읽는 면 넷을 개발용 진입점에 낸다. 실제 Builder 확인에 쓴다.
 
-### Phase 3 — 실행의 한 입구
+### Phase 3 — 요청
 
-선행: ADR-357 의 Phase 1 (변경 묶음 · 삭제의 승인 · 명령의 대상) 과 Phase 3 (실행 기록).
+선행: ADR-357 의 Phase 1 (변경 묶음 · 삭제의 승인 · 명령의 대상) · Phase 2 (데이터 제안의 준비와 취소 · 새 표의 연결) · Phase 3 (실행 기록).
 
-- `act` 를 `AG/` 에 둔다. ADR-357 이 만든 「요청 하나를 모아 반영하는 함수」 를 이리로 옮긴다. 인자와 결과의 모양은 바꾸지 않는다.
-- 순서: 허용 범위 → 요청 id 의 중복 → 기대하는 문서 판 → 동작마다 설명을 찾아 입력을 검증 → 변경 묶음에 계획 (묶을 수 없는 쓰기는 ADR-357 의 규칙) → 승인 → 대조 → 반영 → 결과.
-- **요청 id**: 호출자가 만든다. 계약 인스턴스가 최근 결과를 들고 있다가 같은 id 가 오면 그것을 돌려준다. 같은 id 에 다른 내용이면 오류다. 세션 메모리이고 상한을 둔다.
-- **기대하는 문서 판**: 주면 지금 판과 같을 때만 계획한다. 다르면 「문서 판 불일치」 로 답하고 아무것도 하지 않는다. 주지 않으면 ADR-357 의 기준 값 대조만 지난다.
-- **결과**: 반영한 명령의 `CatalogTransactionResult` 에서 만든 · 고친 · 지운 요소를 뽑아 참조로 바꾼다. 실행 기록은 ADR-357 의 것 그대로다.
-- **정적 게이트**: `getAiWriteHost` · `executeAgentCommand` · `dispatchDataProposal` 을 `AG/` 밖에서 import 하면 실패한다. 시작 목록은 §2.4 이고 Phase 5 에서 0 으로 만든다.
+- **요청 객체**: ADR-357 이 만든 변경 묶음을 `AG/` 로 옮겨 `begin` 이 돌려주는 요청으로 삼는다. 인자와 결과의 모양은 바꾸지 않는다. 도구는 `plan` 으로 계획하고 임시 참조를 받으며, 열린 요청이 있으면 읽기는 임시 문서를 읽는다. `commit` 과 `discard` 는 가장 바깥의 실행자만 부른다 — 모델과 주고받는 순환 (`AgentService`), 계획 실행 (`orchestrator`), 모델 없이 처리하는 길. 단독 실행과 계획 실행의 여러 단계, 수리 단계가 요청 하나를 함께 쓴다 (C1).
+- **순서**: 허용 범위 → 요청 번호 → 동작마다 설명을 찾아 입력을 검증 → 변경 묶음에 계획 (묶을 수 없는 쓰기는 ADR-357 의 규칙) → 승인 → 대조 → 반영 → 결과.
+- **요청 번호**: 호출자 하나가 올려 가는 수다. `begin` 이 첫 기다림 앞에 동기로 등록한다.
+  - 보관 중인 번호에 같은 내용이 오면 진행 중이든 끝났든 그 결과를 돌려준다 (진행 중이면 같은 Promise).
+  - 같은 번호에 다른 내용이면 「번호 충돌」 로 거절한다. 내용은 key 순서를 맞춘 뒤 견준다.
+  - 가장 높은 번호보다 낮고 보관에 없는 번호는 「만료됨」 으로 거절한다. 새 쓰기로 받지 않는다.
+  - 결과의 보관은 상한이 있는 세션 메모리다. 번호의 높이는 계약 인스턴스가 사는 동안 든다.
+- **기대하는 문서 판**: 주면 계획 앞에서 견주고, 승인과 준비를 기다린 뒤 `workspace.execute` 에 그대로 넘긴다. 그 사이 문서 판이 올랐으면 무관한 편집이어도 `REVISION_CONFLICT` 로 반영하지 않는다 (C3). 주지 않은 요청만 ADR-357 의 기준 값 대조와 다시 계획을 쓴다.
+- **대상 기록**: 동작 설명의 대상 종류마다 정한다.
+
+  | 대상의 종류 | 기록하는 것                                                                                                                          | 정하는 곳             |
+  | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+  | 선택 · 요소 | 프로젝트 · 페이지 · 편집 맥락 · breakpoint · 선택과 그 요소의 값                                                                     | ADR-357               |
+  | 데이터      | 해석한 프로젝트와 대상 (데이터 · endpoint · 서버) 정의의 값 — `data.runEndpoint` 는 메서드 · 주소 · 머리말 · 본문을 정하는 정의 전부 | ADR-357 (이번에 더함) |
+  | 클립보드    | 붙여 넣을 내용과 넣을 자리                                                                                                           | 이 ADR                |
+
+  승인 직후와 실행 직전에 대조한다. 다르면 실행하지 않는다 — 데이터 명령은 전송 0회다 (C2).
+
+- **붙여 넣기**: 요청이 클립보드를 먼저 읽어 내용을 확정하고 (기다린다), 그 내용과 자리를 대상 기록으로 삼은 뒤 다시 읽지 않고 계획한다. `shortcuts.ts` 의 `paste` 가 읽기의 Promise 를 버리는 것을 고쳐 계획의 `run` 이 문서 반영까지 기다리게 한다 (C6).
+- **데이터 작업**: 한 요청의 데이터 작업은 제안 하나로 모아 `dispatchDataProposal` 에 넘긴다. 승인 뒤의 준비 함수와 취소 함수는 도구가 요청에 맡기고 dispatcher 가 그 요청의 것으로 실행한다 — ADR-357 Phase 2 의 준비 · 취소 규칙 그대로다. 인증 값의 원문은 `plan` 의 인자 · 결과 · 실행 기록 · 요청 번호의 내용 비교에 싣지 않는다 (비교에는 이름만 쓴다). 정적 행의 연결은 두 작업이 한 제안에 차례로 들어간다 (C5).
+- **결과**: 반영 앞에 대상의 참조 · 부모 · 선택을 잡아 두고, 반영한 `CatalogTransactionResult` 와 견줘 만든 · 고친 · 옮긴 · 지운 요소를 낸다. 요청은 자기가 계획한 것을 알고 있어 (`CatalogStage.before`) 정확하다. 실행 기록은 ADR-357 의 것 그대로다.
+- **반영 뒤의 오류**: `workspace.execute` 가 `CatalogSubscriberError` 를 던지면 그 안의 결과로 「반영됨」 을 만든다. 번호의 보관에도 반영된 것으로 넣고 전달 오류는 따로 싣는다. `CatalogStepAbortedError` 와 그 밖의 오류만 미반영이다. 데이터 제안의 준비 취소는 미반영일 때만 부른다 (C7).
+- **정적 게이트**: `getAiWriteHost` · `executeAgentCommand(s)` · `dispatchDataProposal` 의 호출 자리가 Phase 0 의 목록에서 늘면 실패한다. 0 으로 만드는 것은 Phase 5 다.
+- **개발용 진입점**: 이 Phase 에서 요청을 개발용 진입점에 낸다.
 
 ### Phase 4 — 구독과 호출자의 허용 범위
 
-- **구독**: workspace 하나에 step 통지 하나를 걸고 계약 인스턴스들에 나눠 준다. 통지마다 바뀐 id 를 참조로 바꾸고 (`recordsOfNode`) 범위 밖을 걸러 낸다. 범위 판정은 바뀐 id 에서 위로 올라가며 한다 — 범위 안의 요소를 모두 훑지 않는다.
-- **놓친 구간**: 최근 step 의 요약을 상한까지 든다. `changesSince` 는 그 구간의 합을 주고, 넘으면 「다시 읽어라」 다.
-- **주체**: Phase 0 에서 확인한 방법. 안 되면 `origin` 을 싣지 않는다.
-- **끝**: 프로젝트를 닫거나 workspace 가 바뀌면 구독을 끊고 계약 인스턴스를 버린다. 대기 중인 승인은 ADR-357 의 규칙으로 취소된다.
+- **구독**: workspace 하나에 step 통지 하나를 걸고 계약 인스턴스들에 나눠 준다. 구독자마다 따로 불러 하나가 던져도 나머지를 부른다. 구독자의 오류는 모아서 그 구독자에게만 알리고 runtime 으로 다시 던지지 않는다 (C7).
+- **앞뒤 비교**: 구독이 걸린 범위마다 「문서 id → 참조 · 부모」 의 색인을 든다. step 이 오면 색인 (앞) 과 지금 문서 (뒤) 를 견준다.
+  - 지움: `removedIds` 의 id 를 색인에서 찾아 이전 참조로 싣는다.
+  - 옮김: 바뀐 부모의 자식 목록을 되돌리는 연산 (`result.inverse`) 의 값과 견줘 빠지고 들어온 자식을 찾는다. 양쪽 부모에 모두 있는 id 가 옮겨진 요소다. 그 요소와 하위의 참조를 이전 → 새것으로 싣는다.
+  - 색인은 통지를 낸 뒤에 고친다. 비용은 그 step 에서 바뀐 id 와 옮겨진 하위의 수에 비례한다.
+  - 한도 (옮겨진 하위의 수 · 원본의 instance 수) 를 넘거나 색인에 없는 구조 변경이면 그 범위에 「다시 읽어라」 를 보낸다. 낡은 참조를 보내지 않는다.
+  - 선택 범위의 구독은 `reconcile` 이 선택을 정리하기 전의 선택을 색인에 들고 있다 (C8).
+- **놓친 구간**: 최근 step 마다 무효가 된 참조 (바뀐 · 옮겨진 · 지워진) 를 상한까지 든다. `changesSince` 는 그 구간의 합집합을 준다. 순변경이 아니다 — A → B → A 로 돌아온 요소도 든다. 넘으면 「다시 읽어라」 다.
+- **주체**: Phase 0 에서 확인한 표시를 읽는다. 표시가 없는 step 이 오면 통지를 내지 않고 오류로 기록한다.
+- **끝**: 프로젝트를 닫거나 workspace 가 바뀌면 구독을 끊고 계약 인스턴스를 버린다. 열린 요청은 버린다. 대기 중인 승인은 ADR-357 의 규칙으로 취소된다.
 - **허용 범위**: 호출자를 만들 때 정한다.
 
-  | 호출자                       | 읽기 | 화면 | 문서 | 밖에서 읽기 | 밖을 바꾸기 |
-  | ---------------------------- | :--: | :--: | :--: | :---------: | :---------: |
-  | AI 패널 (`ai-panel`)         |  ○   |  ○   |  ○   |      ○      |      ○      |
-  | 개발용 진입점 (`chrome-mcp`) |  ○   |  ○   |  ○   |      ○      |      ○      |
-  | 그 밖 (기본)                 |  ○   |  —   |  —   |      —      |      —      |
+  | 호출자                       | 읽기 | 화면 | 문서 | 밖에서 읽기 | 밖을 바꾸기 | 클립보드 읽기 | 클립보드 쓰기 |
+  | ---------------------------- | :--: | :--: | :--: | :---------: | :---------: | :-----------: | :-----------: |
+  | AI 패널 (`ai-panel`)         |  ○   |  ○   |  ○   |      ○      |      ○      |       ○       |       ○       |
+  | 개발용 진입점 (`chrome-mcp`) |  ○   |  ○   |  ○   |      ○      |      ○      |       ○       |       ○       |
+  | 그 밖 (기본)                 |  ○   |  —   |  —   |      —      |      —      |       —       |       —       |
 
-  두 호출자는 지금 하는 일을 그대로 한다. 승인은 허용과 별개다 — 허용된 동작도 설명이 승인을 요구하면 묻는다. 승인 창이 없는 호출자의 승인 요청은 지금처럼 거절이다.
+  두 호출자는 지금 하는 일을 그대로 한다. 동작이 필요로 하는 권한이 하나라도 없으면 「허용 밖」 이다 — 문서까지만 허용된 호출자는 `cut` 을 쓸 수 없다. 승인은 허용과 별개다. 허용된 동작도 설명이 승인을 요구하면 묻는다. 승인 창이 없는 호출자의 승인 요청은 지금처럼 거절이다.
 
 - 허용 밖의 호출은 승인을 묻지 않고 「허용 밖」 으로 답하고 실행 기록에 남긴다.
 - 개발용 진입점은 지금처럼 `import.meta.env.DEV` 안에서만 건다.
 
-### Phase 5 — 소비자 옮기기와 도구 정의 내보내기
+### Phase 5 — 남은 소비자 옮기기와 도구 정의 내보내기
 
-- AI 도구를 §2.3 대로 옮긴다. 읽기 도구부터, 그다음 쓰기 도구. 도구의 이름 · 입력 · 결과의 모양은 그대로다.
-- 모델 없이 처리하는 길 (`AI/compiler/runtime.ts`) 과 한 번에 끝나는 명령도 `act` 를 부른다.
-- 개발용 진입점은 계약을 그대로 내고, 지금의 `list` · `run` · `runMany` · `log` 는 그 위에 얹어 남긴다 — 이것을 쓰는 하니스가 있다.
+- 읽기 도구를 §2.3 대로 옮긴다. 쓰는 도구에 남은 직접 호출을 없앤다. 도구의 이름 · 입력 · 결과의 모양은 그대로다.
+- 개발용 진입점은 계약을 그대로 내고, 지금의 `list` · `run` · `runMany` · `log` 는 그 위에 얹어 남긴다 — 이것을 쓰는 하니스가 있다. `runMany` 는 요청 하나에 차례로 계획한다.
 - `AiReadHost` · `AiWriteHost` · 명령 호스트는 계약의 안쪽 구현으로 남는다. 인터페이스를 없애지 않는다.
-- **도구 정의 내보내기**: 동작 설명과 읽는 면 넷에서 이름 · 설명 · JSON Schema · 효과 힌트 (MCP 의 annotations 넷에 대응) 를 만드는 함수를 둔다. 힌트는 설명에서 파생하고 강제는 실행기가 한다. 전송 수단과 등록은 만들지 않는다.
+- **정적 게이트**: 쓰기 경로의 호출 자리가 안쪽 실행 모듈의 목록 밖에서 0 이어야 한다. 목록은 파일 이름으로 적는다 — `AG/` 폴더 전체를 허용하지 않는다. 복수형 실행기와 개발용 진입점도 검사 대상이다.
+- **도구 정의 내보내기**: 동작 설명과 읽는 면에서 이름 · 설명 · JSON Schema · 효과 힌트 (MCP 의 annotations 넷에 대응) 를 만드는 함수를 둔다. 힌트는 필요한 권한에서 파생하고 강제는 실행기가 한다. 전송 수단과 등록은 만들지 않는다.
 - 옮긴 뒤 ADR-357 의 문항 전체를 다시 돌린다.
 
 ### Phase 6 — 종결
@@ -263,58 +359,84 @@ Phase 0 ~ 2 는 ADR-357 과 나란히 할 수 있다. Phase 3 부터는 ADR-357 
 
 ## 5. 경우 표
 
-임의의 문서를 바꾸는 입구가 새로 생기므로 구현 전에 아래를 무작위 시험 (`fast-check` · `*.property.test.ts`) 으로 만든다. Phase 2 는 I3 · I4 를, Phase 3 은 I1 · I2 · I5 · I6 · I7 을, Phase 4 는 I8 을 쓴다.
+임의의 문서를 바꾸는 입구가 새로 생기므로 구현 전에 아래를 무작위 시험 (`fast-check` · `*.property.test.ts`) 으로 만든다. Phase 2 는 I3 · I4 를, Phase 3 은 I1 · I2 · I5 · I6 · I7 · I9 · I10 · I11 을, Phase 4 는 I8 을 쓴다.
 
 **유지돼야 할 것**
 
-| #   | 불변식                                                                      |
-| --- | --------------------------------------------------------------------------- |
-| I1  | `act` 한 번 뒤 문서는 전부 반영됐거나 그대로다. history 는 하나 이하로 는다 |
-| I2  | 결과의 만든 · 고친 · 지운 목록은 문서의 앞뒤 차이와 같다                    |
-| I3  | 「안 됨」 인 동작을 실행하면 문서와 선택이 그대로다                         |
-| I4  | 「지금 됨」 인 동작을 같은 상태에서 실행하면 조건 거절이 아니다             |
-| I5  | 허용 밖의 호출은 문서 변경 0 · 승인 요청 0 이다                             |
-| I6  | 같은 요청 id 는 한 번만 실행된다                                            |
-| I7  | 되돌리기 한 번 뒤 문서는 `act` 전과 같다                                    |
-| I8  | 구독이 받은 통지의 합은 문서의 앞뒤 차이와 같고 step 마다 한 번이다         |
+| #   | 불변식                                                                                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I1  | 요청 하나가 끝나면 문서는 전부 반영됐거나 그대로다. history 는 하나 이하로 는다                                                                                                                |
+| I2  | 결과의 만든 · 고친 · 옮긴 · 지운 목록은 문서의 앞뒤 차이와 같다. 지운 것과 옮긴 것은 반영 앞의 참조를 담는다                                                                                   |
+| I3  | 「안 됨」 인 동작을 실행하면 승인 요청이 0 이고 문서와 선택이 그대로다                                                                                                                         |
+| I4  | 「지금 됨」 인 동작을 같은 인자와 상태에서 실행하면 거절 안내가 0 이고 실행 기록이 「바뀜」 · 「이미 그 상태」 · 「화면만」 가운데 하나다                                                      |
+| I5  | 필요한 권한이 하나라도 없는 호출은 문서 변경 0 · 승인 요청 0 · 클립보드와 밖으로 나간 쓰기 0 이다                                                                                              |
+| I6  | 같은 요청 번호는 차례로 오든 동시에 오든 한 번만 실행된다. 밀려난 번호는 실행되지 않는다                                                                                                       |
+| I7  | 요청이 history 항목을 더했을 때, 되돌리기 한 번 뒤 문서는 반영 직전과 같다. 요청의 동작이 `undo` 였으면 `redo` 한 번으로 돌아온다. 무변경 · 거절 · 「허용 밖」 이면 history 와 문서가 그대로다 |
+| I8  | 문서의 앞뒤 차이에 든 요소는 모두 통지의 합에 든다 (빠짐 0). 통지는 step 마다 한 번이다. 합이 차이보다 클 수는 있다                                                                            |
+| I9  | 문서에 반영된 요청은 「반영됨」 으로 보고된다. 구독자가 던져도 같다                                                                                                                            |
+| I10 | 승인 창에 보인 대상과 실행된 대상이 같다 — 선택 · 요소 · 데이터 명령의 전송 내용 · 붙여 넣은 내용                                                                                              |
+| I11 | 사용자 요청 하나의 반영 횟수는 도구 호출의 수 · 모델 응답의 수 · 수리의 횟수와 무관하게 한 번 이하다                                                                                           |
+
+I7 의 「반영 직전」 은 기다리는 동안 사용자가 한 무관한 편집을 포함한 문서다.
 
 **입력 축**
 
-| 축          | 값                                                                                            |
-| ----------- | --------------------------------------------------------------------------------------------- |
-| 선택        | 없음 · 하나 · 여럿 · page body · instance · instance 안의 부품 · 원본 · 서로 다른 부모의 요소 |
-| 동작        | 명령 40 · 요소 동작 4 · 데이터 명령 4 · 데이터 작업 · 디자인 시스템 · 납품                    |
-| 동작의 수   | 하나 · 여럿 · 묶을 수 없는 쓰기가 섞임 · 같은 대상에 둘                                       |
-| 문서        | 빈 페이지 · 깊은 중첩 · grid · 데이터에 연결된 표 · 여러 페이지 · 잠긴 Library                |
-| 호출자      | 전부 허용 · 읽기만 · 문서까지 · 승인 창 없음                                                  |
-| 사이의 사건 | 없음 · 선택 변경 · 대상 편집 · 무관한 편집 · 되돌리기 · 프로젝트 닫힘 · 다른 호출자의 `act`   |
-| 요청        | 새 id · 같은 id 재전송 · 같은 id 에 다른 내용 · 기대하는 문서 판이 맞음 · 다름 · 없음         |
-| breakpoint  | 기본 · 다른 것                                                                                |
+| 축          | 값                                                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 선택        | 없음 · 하나 · 여럿 · page body · instance · instance 안의 부품 · 원본 · 서로 다른 부모의 요소                                                                             |
+| 동작        | 명령 40 · 요소 동작 4 · 데이터 명령 4 · 모델에게 여는 데이터 작업 10 · 디자인 시스템 · 납품                                                                               |
+| 인자        | 모두 있음 · 필수 인자 빠짐 · 인자에 따라 승인이 갈림 (GET · POST)                                                                                                         |
+| 동작의 수   | 하나 · 여럿 · 묶을 수 없는 쓰기가 섞임 · 같은 대상에 둘 · 여러 모델 응답에 걸침 · 계획 뒤 수리                                                                            |
+| 문서        | 빈 페이지 · 깊은 중첩 · grid · 데이터에 연결된 표 · 여러 페이지 · 잠긴 Library · 단계 로드가 끝나지 않은 페이지                                                           |
+| 호출자      | 전부 허용 · 읽기만 · 문서까지 (클립보드 없음) · 승인 창 없음                                                                                                              |
+| 사이의 사건 | 없음 · 선택 변경 · 대상 편집 · 무관한 편집 · 되돌리기 · 프로젝트 닫힘 · 다른 호출자의 요청 · endpoint 정의 변경 · 클립보드 읽기 지연 · 구독자가 던짐 · 행이나 변수의 갱신 |
+| 구조 변경   | 같은 부모 안의 순서 바꿈 · 다른 부모로 옮김 · 묶기와 풀기 · 지움 · 만들고 바로 지움                                                                                       |
+| 요청        | 새 번호 · 같은 번호 재전송 · 같은 번호 동시 둘 · 같은 번호에 다른 내용 · 밀려난 번호 · 기대하는 문서 판이 맞음 · 다름 · 없음                                              |
+| breakpoint  | 기본 · 다른 것                                                                                                                                                            |
 
 ## 6. 파일
 
-| 자리                                                                                                          | Phase | 바뀌는 것                                        |
-| ------------------------------------------------------------------------------------------------------------- | ----- | ------------------------------------------------ |
-| `AG/` (새 파일 — 계약 · 동작 설명 · 호출자)                                                                   | 1 ~ 4 | 계약의 타입과 구현                               |
-| `AG/executeAgentCommand.ts` · `agentCommandHost.ts` · `dataAgentCommands.ts` · `designSystemAgentCommands.ts` | 1 · 3 | 목록을 동작 설명에서 파생 · `act` 의 안쪽 구현   |
-| `AI/compiler/contracts.ts` · `manifest.ts` · `builderHost.ts`                                                 | 1 · 2 | 규칙 만들기의 계약 · 컴포넌트 설명 · 선택만 읽기 |
-| `AI/aiReadHost.ts` · `B/catalogRuntime/aiHost.ts`                                                             | 2     | 범위 있는 투영 · 요소 참조의 종류                |
-| `B/catalogRuntime/agentHost.ts`                                                                               | 2     | 대상을 받는 계획 (실행하지 않음)                 |
-| `AI/aiWriteHost.ts` · `AI/data/dataProposalDispatcher.ts`                                                     | 3     | `act` 만 부르게 한다                             |
-| `B/stores/agentCommandLog.ts`                                                                                 | 3 · 4 | 요청 id · 「허용 밖」 기록                       |
-| `AI/tools/*.ts` (19) · `AI/compiler/runtime.ts`                                                               | 5     | 계약을 부르는 변환                               |
-| `AG/devAgentEntry.ts` · `B/main/CatalogBuilderCore.tsx`                                                       | 4 · 5 | 계약 인스턴스 만들기와 버리기 · 개발용 진입점    |
-| `AI/tools/definitions.ts`                                                                                     | 5     | 동작 설명에서 도구 정의 만들기                   |
-| 정적 게이트 시험 (새 파일)                                                                                    | 1 · 3 | 정본 id 의 빠짐 · 직접 import                    |
+| 자리                                                                                                          | Phase        | 바뀌는 것                                                              |
+| ------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------- |
+| `AG/` (새 파일 — 계약 · 동작 설명 · 요청 · 호출자)                                                            | 1 ~ 4        | 계약의 타입과 구현                                                     |
+| `AG/executeAgentCommand.ts` · `agentCommandHost.ts` · `dataAgentCommands.ts` · `designSystemAgentCommands.ts` | 1 · 2 · 3    | 목록을 동작 설명에서 파생 · 명령과 거절 안내의 구분 · 요청의 안쪽 구현 |
+| `B/config/commandMeta.ts`                                                                                     | 1            | 클립보드 권한                                                          |
+| `AI/compiler/contracts.ts` · `manifest.ts` · `builderHost.ts`                                                 | 1 · 2        | 규칙 만들기의 계약 · 컴포넌트 설명 · 부모와 대상을 낱개로 읽기         |
+| `AI/aiReadHost.ts` · `B/catalogRuntime/aiHost.ts`                                                             | 2 · 3        | 범위 있는 투영 · 소유 페이지 먼저 가르기 · 캐시의 키 · 두 오류의 구분  |
+| `B/catalogRuntime/agentHost.ts` · `shortcuts.ts`                                                              | 2 · 3        | 구분된 계획 · 붙여 넣기가 반영까지 기다림                              |
+| `B/catalogRuntime/workspace.ts`                                                                               | 4 (확인은 0) | 세 입구의 종류 표시                                                    |
+| `AI/aiWriteHost.ts` · `AI/data/dataProposalDispatcher.ts` · `AI/data/pasteProposal.ts`                        | 3            | 요청만 부르게 한다 · 준비와 취소를 요청에 묶기                         |
+| `AI/AgentService.ts` · `AI/agents/orchestrator.ts` · `ExecutorAgent.ts` · `AI/compiler/runtime.ts`            | 3            | 요청을 열고 한 번 확정하기                                             |
+| `B/stores/agentCommandLog.ts`                                                                                 | 3 · 4        | 요청 번호 · 「허용 밖」 기록                                           |
+| `AI/tools/*.ts` (19)                                                                                          | 3 · 5        | 요청에 계획하기 · 계약을 부르는 변환                                   |
+| `AG/devAgentEntry.ts` · `B/main/CatalogBuilderCore.tsx`                                                       | 2 ~ 5        | 계약 인스턴스 만들기와 버리기 · 개발용 진입점                          |
+| `AI/tools/definitions.ts`                                                                                     | 5            | 동작 설명에서 도구 정의 만들기                                         |
+| 정적 게이트 시험 (새 파일)                                                                                    | 1 · 3 · 5    | 정본 id 의 빠짐 · 클립보드 권한 · 직접 호출                            |
 
-`packages/shared` 는 고치지 않는 것이 목표다. Phase 0 에서 변경 주체를 agent 계층만으로 붙일 수 없다고 나오면 그때의 대체안 (주체 없는 구독) 을 쓴다 — 공유 runtime 에 주체를 넣는 것은 이 ADR 의 범위가 아니다.
+`packages/shared` 는 고치지 않는다. 변경 주체는 Builder 쪽 `workspace.ts` 의 세 입구에서 표시한다. Phase 0 에서 그 입구를 지나지 않는 step 이 있다고 나오면 멈추고 보고한다 — 공유 runtime 에 주체를 넣는 것은 이 ADR 의 범위가 아니다.
 
 ## 7. 시험과 판정
 
-- **G0**: 대응표는 문서로 남긴다 (이 파일 §2 를 고친다). 변경 주체는 단위 시험의 통과로, 조회 비용은 조건과 함께 적은 수치로 답한다. 상한을 미리 정하지 않는다 — 수치를 보고 기본 범위를 정한다.
-- **G1 · 지금 되는 동작**: 판정의 기준은 판정 함수가 아니라 실행 결과다. 「지금 됨」 이면 실행한 뒤의 상태가 조건 거절이 아니어야 하고, 「안 됨」 이면 실행한 뒤 문서의 판과 선택이 그대로여야 한다. 실행하지 않고 판정끼리 견주면 같은 함수를 두 번 부른 것이라 뜻이 없다.
-- **G1 · 컴포넌트 설명**: 만들 수 있는 type 마다 설명한 필드에 허용 값 하나를 넣어 만들고 고친다. 설명에 없는 필드 이름 하나를 넣어 거절되는지 본다. 설명이 함께 생긴다고 한 자식이 생성 결과에 있는지 본다.
-- **G2**: ADR-357 의 G1 · G3 회귀 표를 `act` 로 다시 돌린다. 시험을 새로 쓰지 않고 입구만 바꾼다.
+- **G0**: 대응표는 문서로 남긴다 (이 파일 §2 를 고친다). 변경 주체는 다섯 경우의 단위 시험으로, 조회 비용은 기존 경로와의 대조와 조건을 적은 수로 답한다. 상한을 미리 정하지 않는다 — 수를 보고 기본 범위를 정한다.
+- **G1 · 지금 되는 동작**: 판정의 기준은 판정 함수가 아니라 실행 결과다. 거절 안내 (`notifyOperationRefused` · `notifyBodyLocked`) 를 세는 대역과 문서 판 · 선택 · 승인 요청 수를 본다. 「지금 됨」 이면 안내 0 이고 실행 기록이 거절이 아니어야 하고, 「안 됨」 이면 승인 0 · 문서 판과 선택 그대로여야 한다. 고정 사례 넷을 둔다 — page body 의 `delete` (안 됨 · 승인 0), 일반 요소의 `delete` (됨 · 실제로 지워짐), 이름 없는 `data.importPaste` (입력이 더 필요함), GET 과 POST 의 `data.runEndpoint` (권한과 승인이 다름).
+- **G1 · 컴포넌트 설명**: 만들 수 있는 type 마다 설명한 일반 필드에 허용 값 하나를 넣어 만들고 고친다. 설명에 없는 필드 이름 하나와 연결 전용 필드 하나를 일반 필드로 넣어 둘 다 거절되는지 본다. 설명이 함께 생긴다고 한 자식이 생성 결과에 있는지 본다. Form 을 `body > Frame` 과 `body > Form > Frame` 에 넣는 판정이 실제 결과와 같은지 본다.
+- **G1 · 조회**: 단계 로드 fixture 에서 idle 처리를 멈추고 한 페이지를 연 뒤, 다른 페이지에 소유자가 있는 규칙과 변수를 조회한다. 다른 페이지의 record 수가 그대로여야 한다. `{{ }}` 값을 바꾸고 `refreshState` 한 앞뒤의 조회가 다른 값을 줘야 한다.
+- **G1 · 모델 없이 처리하는 길**: 선택이 없을 때와 Frame 안의 Text 를 선택했을 때 「버튼 생성해」 가 각각 page body 와 그 Frame 에 버튼을 만든다. 모델 호출은 0 이다. 호출 수만으로 통과시키지 않는다 — 만들어진 요소와 부모를 본다.
+- **G2**: ADR-357 의 G1 · G2 · G3 회귀 표를 요청으로 다시 돌린다. 시험을 새로 쓰지 않고 입구만 바꾼다. 아래 리뷰의 반례를 더한다.
+
+  | 반례 | 입력과 조작                                                                                                            | 통과 조건                                                                                                                    |
+  | ---- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+  | h1   | 한 요청에서 Text 를 만들고, 다음 모델 응답의 도구가 없는 요소를 고친다. 다른 판에서는 그 값을 수리한다                 | 앞의 것은 문서와 history 그대로다. 수리한 판은 한 번 반영되고 history 가 1 는다                                              |
+  | h2   | `POST /a` 의 승인을 기다리는 동안 같은 id 의 정의를 `DELETE /b` 로 바꾸고 승인한다. 프로젝트를 바꾼 경우도 본다        | 전송 대역의 호출 0, 결과는 「대상이 바뀜」                                                                                   |
+  | h3   | 판 1 에서 A 삭제의 승인을 기다리다 무관한 요소를 더해 판 2 로 만들고 승인한다. 기대하는 문서 판을 준 경우와 안 준 경우 | 준 경우 A 가 남는다. 안 준 경우 A 가 지워지고 더한 요소는 남는다                                                             |
+  | h4   | 같은 번호의 `duplicate` 둘을 동시에 보낸다. 보관의 상한을 넘긴 뒤 옛 번호를 다시 보낸다                                | 자식이 하나 늘고 history 가 1 는다. 옛 번호는 「만료됨」 이고 문서 그대로다                                                  |
+  | h5   | 인증 값만 다른 두 cURL 을 붙여 넣는다. 정적 행으로 새 표를 연결한다. 준비 뒤 승인을 거절한다                           | 저장된 인증 값이 각 제안의 것이다. 표와 데이터가 한 번에 생긴다. 거절 뒤 보관함과 문서가 그대로다. 원문이 결과와 기록에 없다 |
+  | h6   | A 를 선택하고 `paste` 를 부른 뒤 클립보드 읽기를 늦추고 그 사이 B 를 선택한다                                          | 결과가 읽기 뒤에 온다. 선택이 바뀌어 반영되지 않는다. 선택을 두면 A 뒤에 붙고 결과의 목록이 문서와 같다                      |
+  | h7   | step 구독자가 던지게 하고 Text 를 만든다. 같은 번호를 다시 보낸다                                                      | 결과는 「반영됨」 과 전달 오류다. 재전송은 실행 0 이고 같은 결과다. 준비 취소 0                                              |
+
+- **G3 · 참조**: 선택한 요소를 지운다. 요소를 다른 부모로 옮긴다. 묶고 푼다. 각각 되돌린다. 구독이 받은 이전 참조와 새 참조를 문서에서 다시 읽은 것과 견준다. 한도를 넘긴 옮김에는 「다시 읽어라」 가 와야 한다.
+- **G3 · 놓친 구간**: 같은 요소를 A → B → A 로 바꾼 구간과 C → B → A 로 바꾼 구간에서 그 요소가 둘 다 합에 든다. 실제로 바뀐 요소가 합에서 빠지지 않는다.
 - **G3 · 통지 비용**: 같은 편집을 요소 500개와 5,000개 문서에서 하고 통지 한 번이 읽은 요소 수를 센다. 시간이 아니라 수로 판정한다.
+- **G3 · 허용 범위**: 문서까지만 허용된 호출자의 `cut` 에서 클립보드 대역의 쓰기가 0 이고 문서가 그대로다.
 - **G4**: ADR-357 Phase 5 의 문항과 횟수를 그대로 쓴다. 기준선은 옮기기 직전에 다시 잰다.
-- 실제 Builder 확인은 Phase 2 · 3 · 5 의 끝에 한 번씩 한다 — 개발용 진입점으로 조회 · 지금 되는 동작 · 실행 · 통지를 차례로 부르고 Canvas 와 Preview 가 같이 바뀌는지 본다.
+- 실제 Builder 확인은 Phase 2 · 3 · 5 의 끝에 한 번씩 한다 — 그 Phase 에서 개발용 진입점에 낸 면으로 조회 · 지금 되는 동작 · 요청 · 통지를 차례로 부르고 Canvas 와 Preview 가 같이 바뀌는지 본다.
