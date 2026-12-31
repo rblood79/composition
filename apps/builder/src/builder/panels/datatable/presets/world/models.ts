@@ -1,6 +1,7 @@
 /** ADR-355 — the business models that are ready, in the order of the work (docs/PRODUCT.md). */
 import { INVENTORY } from "./inventory";
 import { OPERATIONS } from "./operations";
+import { PRODUCTION } from "./production";
 import { PURCHASING } from "./purchasing";
 import { REQUESTS } from "./requests";
 import { SALES } from "./sales";
@@ -11,6 +12,7 @@ export const SAMPLE_MODELS: readonly SampleModel[] = [
   WORKFORCE,
   REQUESTS,
   PURCHASING,
+  PRODUCTION,
   INVENTORY,
   SALES,
   OPERATIONS,

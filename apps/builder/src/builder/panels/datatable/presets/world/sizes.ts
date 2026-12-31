@@ -68,6 +68,8 @@ export interface SampleCounts {
   readonly activities: number;
   readonly salesOrders: number;
   readonly inquiries: number;
+  // ── the production model's own rows: about as many plans, by what was sold and received
+  readonly productionPlans: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -122,6 +124,7 @@ export const SAMPLE_COUNTS: Readonly<
     activities: 40,
     salesOrders: 12,
     inquiries: 12,
+    productionPlans: 6,
   },
   medium: {
     orgs: 30,
@@ -172,6 +175,7 @@ export const SAMPLE_COUNTS: Readonly<
     activities: 420,
     salesOrders: 85,
     inquiries: 120,
+    productionPlans: 30,
   },
   large: {
     orgs: 60,
@@ -222,5 +226,6 @@ export const SAMPLE_COUNTS: Readonly<
     activities: 990,
     salesOrders: 190,
     inquiries: 500,
+    productionPlans: 80,
   },
 };

@@ -35,6 +35,11 @@ const WORK: readonly (readonly [
   ["salesOrders", "owner", "start"],
   ["inquiries", "owner", "openedAt"],
   ["inquiries", "owner", "closedAt"],
+  ["productionPlans", "owner", "start"],
+  ["jobOrders", "worker", "start", "end"],
+  ["qualityChecks", "checker", "date"],
+  ["defectActions", "owner", "openedOn"],
+  ["defectActions", "owner", "closedOn"],
   // (Of the model's own tables, a long leave only: a course may end in a check.)
   ["assignments", "person", "start"],
   ["personSkills", "person", "checkedOn"],
@@ -82,6 +87,27 @@ export function absenceFacts(rows: SampleRows): string[] {
         String(shift.end) < String(run.end))
     )
       out.push(`shift ${JSON.stringify([run, shift])}`);
+  }
+  // So is each day of a work order that takes several.
+  for (const job of rows.jobOrders ?? []) {
+    if (job.worker === undefined) continue;
+    const [from, to] = [job.start, job.end].map((time) =>
+      String(time).slice(11),
+    ) as [string, string];
+    for (
+      let time = Date.parse(`${day(job.start)}T00:00:00Z`);
+      time <= Date.parse(`${day(job.end)}T00:00:00Z`);
+      time += 86_400_000
+    ) {
+      const date = new Date(time).toISOString().slice(0, 10);
+      const shift = shifts.get(`${job.worker} ${date}`);
+      if (
+        shift &&
+        (String(shift.start) > `${date}T${from}` ||
+          String(shift.end) < `${date}T${to}`)
+      )
+        out.push(`shift ${JSON.stringify([job, shift])}`);
+    }
   }
   return out;
 }
