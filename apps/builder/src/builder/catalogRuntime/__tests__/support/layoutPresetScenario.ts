@@ -781,6 +781,7 @@ export async function runPresetScenario(
           item.layer !== height.layer,
       );
       heights.push({ ...height, main });
+      ownMinimum ||= height.key === "minHeight";
       return false;
     }
     if (layoutOf(rootId).display !== "grid" || !columns.length) return false;
@@ -899,11 +900,12 @@ export async function runPresetScenario(
         );
     }
   };
+  /** The author set a minimum of their own at some point: with it a height is not what `main` has to be. */
+  let ownMinimum = false;
   /** Whether the author's height is the one `main` has at a width. */
   const setHeight = (breakpoint: BreakpointName) =>
     // (A minimum of the author's own goes first.)
-    !heights.some((item) => item.key === "minHeight") &&
-    heights.some((item) => item.at?.includes(breakpoint));
+    !ownMinimum && heights.some((item) => item.at?.includes(breakpoint));
   const overlap = (a: Box, b: Box) =>
     Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > EPSILON &&
     Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > EPSILON;
@@ -1332,6 +1334,7 @@ export async function runPresetScenario(
 
   dropSharedMinimum();
   const own = authorChange(scenario.authorAfter, scenario.to, placed);
+  dropSharedMinimum();
   if (own && placed)
     await checkPlaces({ preset: undefined, sides: true, note: true });
   for (const [index, op] of scenario.after.entries()) {
