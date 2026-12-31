@@ -156,6 +156,7 @@ async function open() {
     workspace,
     graph,
     rootId,
+    pageId,
     node,
     apply,
     slots,
@@ -413,6 +414,11 @@ describe("Layout preset — rearrange", () => {
     expect(header.definitionId).toContain("-appheader--");
     expect(header.fills).toEqual(fills);
     expect(JSON.stringify(header.visual).toLowerCase()).toContain("00ff00");
+    // … and what the preset itself wrote as a visual field does not come along.
+    expect(o.node(o.slot("nav")).visual).toHaveProperty("zIndex");
+    o.apply("holy-grail");
+    expect(o.node(o.slot("nav")).visual).not.toHaveProperty("zIndex");
+    expect(o.node(o.slot("nav")).visual).not.toHaveProperty("height");
     // A preset's own paint does not travel: app-shell's `nav` offset is not the Frame's.
     o.apply("holy-grail");
     expect(o.node(o.slot("nav")).visual).not.toHaveProperty("paddingTop");
@@ -436,5 +442,154 @@ describe("Layout preset — rearrange", () => {
       o.slot("main"),
       text,
     ]);
+  });
+
+  it("a part the author's event points at, or an empty slot that has one, is asked about — not removed with it", async () => {
+    for (const [preset, name] of [
+      ["app-shell", "nav"],
+      ["holy-grail", "footer"],
+    ] as const) {
+      const o = await open();
+      o.apply(preset);
+      const target = o.slot(name);
+      const button = "project:node:button" as NodeId;
+      const event = "project:interaction:mine";
+      o.workspace.execute(
+        insertNodes({
+          parent: { kind: "node", id: o.slot("main") },
+          entries: [
+            {
+              kind: "node",
+              id: button,
+              definitionId: "lib:definition:origin-component-button",
+              children: [],
+              props: {},
+              visual: {},
+              sizing: {},
+              descendantOverrides: [],
+            },
+          ],
+          rootIds: [button],
+          related: [
+            {
+              kind: "interaction",
+              id: event,
+              ownerId: name === "nav" ? button : target,
+              trigger: "onPress",
+              actions: [
+                name === "nav"
+                  ? {
+                      opcode: "capability",
+                      target: { nodeId: target },
+                      capabilityId: "toggleCollapse",
+                    }
+                  : { opcode: "navigate", pageId: o.pageId },
+              ],
+            },
+          ] as unknown as Parameters<typeof insertNodes>[0]["related"],
+          newId: o.workspace.newId,
+        }),
+      );
+      expect(o.leftovers("feed").map((slot) => slot.slotName)).toEqual([name]);
+      o.apply("feed");
+      expect(o.graph.getEntry(target)).toBeDefined();
+      expect(o.graph.getEntry(event)).toBeDefined();
+    }
+  });
+
+  it("the Dashboard's side panel stays with a header the author changed", async () => {
+    const o = await open();
+    o.apply("dashboard");
+    o.put(o.slot("header"), "own");
+    const nav = o.slot("nav");
+    expect(o.leftovers("feed").map((slot) => slot.slotName)).toEqual(["nav"]);
+    o.apply("feed");
+    expect(o.node(nav).children).toHaveLength(1);
+  });
+
+  it("a slot with an inner arrangement or its own variable moves whole", async () => {
+    const o = await open();
+    o.apply("holy-grail");
+    const aside = o.slot("aside");
+    o.apply("sidebar-right", { at: aside });
+    const card = o.put(o.slot("section", aside), "card");
+    o.apply("sidebar-left", { into: { [aside]: "nav" } });
+    expect(o.names()).toEqual(["nav", "main"]);
+    expect(o.node(o.slot("nav")).children).toEqual([aside]);
+    expect(o.node(aside).slot).toBeUndefined();
+    expect(o.node(aside).layout).toMatchObject({
+      display: set("flex"),
+      flexDirection: set("row"),
+    });
+    expect(o.graph.getEntry(card)).toBeDefined();
+
+    o.apply("holy-grail");
+    const footer = o.slot("footer");
+    const text = o.put(footer, "text");
+    const variable = "project:stateVariable:mine";
+    o.workspace.execute(() => ({
+      label: "variable",
+      ops: [
+        {
+          kind: "put",
+          entry: {
+            kind: "stateVariable",
+            id: variable,
+            ownerId: footer,
+            name: "state1",
+            valueType: "boolean",
+            defaultValue: false,
+          } as never,
+        },
+        {
+          kind: "put",
+          entry: {
+            ...o.graph.getEntry(o.graph.projectId)!,
+            stateVariableIds: [variable],
+          } as never,
+        },
+      ],
+    }));
+    o.apply("sidebar-left", { into: { [footer]: "main" } });
+    expect(o.graph.getEntry(variable)).toBeDefined();
+    expect(o.node(o.slot("main")).children).toEqual([footer]);
+    expect(o.node(footer).children).toEqual([text]);
+  });
+
+  it("an app frame's column with the author's content starts below the header and stays on a phone", async () => {
+    const o = await open();
+    o.apply("holy-grail");
+    o.put(o.slot("nav"), "links");
+    o.style(o.slot("nav"), { padding: 16 });
+    o.apply("app-shell");
+    const nav = o.node(o.slot("nav"));
+    expect(nav.layout).toMatchObject({
+      gridRowStart: set("2"),
+      gridRowEnd: set("3"),
+    });
+    expect(nav.layout).not.toHaveProperty("position");
+    expect(nav.visual).not.toHaveProperty("height");
+    expect(nav.responsive?.mobile?.layout ?? {}).not.toHaveProperty("display");
+    expect(o.node(o.rootId).responsive?.mobile?.layout).toMatchObject({
+      display: set("flex"),
+      flexDirection: set("column"),
+    });
+
+    // The preset's own parts keep the preset's place.
+    o.apply("holy-grail", { mode: "replace" });
+    o.apply("app-shell");
+    const part = o.node(o.slot("nav"));
+    expect(part.layout).toMatchObject({
+      gridRowStart: set("1"),
+      position: set("sticky"),
+    });
+    expect(part.responsive?.mobile?.layout?.display).toEqual(set("none"));
+
+    // Another header than the preset's: no fixed 56.
+    o.apply("holy-grail", { mode: "replace" });
+    o.put(o.slot("header"), "tall");
+    o.apply("app-shell");
+    expect(o.node(o.slot("nav")).layout?.gridRowStart).toEqual(set("2"));
+    expect(o.node(o.slot("nav")).visual).not.toHaveProperty("paddingTop");
   });
 });

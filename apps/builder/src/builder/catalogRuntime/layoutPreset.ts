@@ -526,6 +526,11 @@ function withAuthorPaint(entry: NodeEntry, old: NodeEntry): NodeEntry {
     breakpoint?: (typeof BREAKPOINTS)[number],
   ) => {
     const visual: Record<string, unknown> = { ...held?.visual };
+    // (Its place too: `zIndex` · `height: 100vh` are typed as visual fields.)
+    for (const field of Object.keys(
+      catalogStyleWritesOf(cleared(SLOT_PLACE_KEYS, {})).visual ?? {},
+    ))
+      delete visual[field];
     for (const { key, value } of presetWritten(
       held ?? {},
       old.slot!.name,
@@ -596,6 +601,60 @@ const startOf = (slot: PresetSlot) =>
   slot.instanceOf ??
   (slot.content ?? []).map((content) => content.definitionId).join();
 
+/** The nodes in a slot that leave with its content: what a Frame holds, or the origin instance itself. */
+function slotNodes(
+  reader: CatalogReader,
+  slotId: NodeId,
+): ReadonlyMap<string, NodeEntry> {
+  const inside = new Map<string, NodeEntry>();
+  const walk = (id: string) => {
+    const entry = reader.getEntry(id);
+    if (entry?.kind !== "node" || inside.has(id)) return;
+    inside.set(id, entry);
+    for (const child of nodeOwnedChildren(entry)) walk(child);
+  };
+  const slot = reader.getEntry(slotId);
+  if (slot?.kind !== "node") return inside;
+  if (slot.definitionId === FRAME_DEFINITION) slot.children.forEach(walk);
+  else walk(slotId);
+  return inside;
+}
+
+/**
+ * Whether something outside `leaving` points at one of `ids` — an event's target, a condition's
+ * state owner, a page's change to it: removing the node would take that along unasked. (The parent,
+ * and a page's fill that holds nothing, are no such reference.)
+ */
+function pointedAt(
+  reader: CatalogReader,
+  ids: Iterable<string>,
+  leaving: ReadonlySet<string>,
+  /** What pages fill is moved on its own. */
+  exceptFills = false,
+): boolean {
+  for (const id of ids)
+    for (const referrer of reader.referrersOf(id)) {
+      if (leaving.has(referrer) || referrer === reader.ownerOf(id)) continue;
+      const entry = reader.getEntry(referrer);
+      if (!entry) continue;
+      if (entry.kind === "interaction" && leaving.has(entry.ownerId)) continue;
+      if (
+        entry.kind === "node" &&
+        !JSON.stringify({
+          ...entry,
+          descendantOverrides: entry.descendantOverrides.filter(
+            (item) =>
+              item.kind !== "fillSlot" ||
+              (!exceptFills && item.childIds.length > 0),
+          ),
+        }).includes(JSON.stringify(id))
+      )
+        continue;
+      return true;
+    }
+  return false;
+}
+
 /**
  * A slot's content as text that is the same for two copies: ids by order of appearance, keys sorted,
  * with the interactions its nodes own. The slot's own place and paint are not content. undefined =
@@ -607,16 +666,7 @@ function slotContentText(
 ): string | undefined {
   const slot = reader.getEntry(slotId);
   if (slot?.kind !== "node") return undefined;
-  const frame = slot.definitionId === FRAME_DEFINITION;
-  const inside = new Map<string, NodeEntry>();
-  const walk = (id: string) => {
-    const entry = reader.getEntry(id);
-    if (entry?.kind !== "node" || inside.has(id)) return;
-    inside.set(id, entry);
-    for (const child of nodeOwnedChildren(entry)) walk(child);
-  };
-  if (frame) slot.children.forEach(walk);
-  else walk(slotId);
+  const inside = slotNodes(reader, slotId);
   const parts: unknown[] = [];
   for (const [id, entry] of inside) {
     const {
@@ -713,6 +763,19 @@ function untouchedSlots(
           out.set(item.nodeId, startOf(slot));
     });
   }
+  // One something else points at is not the preset's alone — and neither is one that only such a
+  // slot points at (a header's button that folds the side panel).
+  for (let settled = false; !settled;) {
+    settled = true;
+    const leaving = new Set(
+      [...out.keys()].flatMap((id) => [...slotNodes(graph, id).keys()]),
+    );
+    for (const id of [...out.keys()])
+      if (pointedAt(graph, slotNodes(graph, id).keys(), leaving)) {
+        out.delete(id);
+        settled = false;
+      }
+  }
   return out;
 }
 
@@ -729,7 +792,8 @@ function matchSlots(
     untouched.has(slot.nodeId) ||
     (slot.definitionId === FRAME_DEFINITION &&
       !slot.childCount &&
-      !fills.get(slot.nodeId));
+      !fills.get(slot.nodeId) &&
+      !pointedAt(graph, [slot.nodeId], new Set()));
   /** Kept slots whose start content gives way to the new preset's. */
   const restart = new Set<string>();
   const kept = new Map<string, CatalogLayoutSlot>();
@@ -790,6 +854,98 @@ function swapsWhole(
   }
 }
 
+/**
+ * Whether a slot moves as it is (no longer a slot) instead of only what it holds: an origin
+ * instance, or a Frame arranged inside, painted, or with something of its own — a variable, an
+ * event, a condition, data.
+ */
+function movesWhole(graph: CatalogReader, slot: CatalogLayoutSlot): boolean {
+  const node = graph.getEntry(slot.nodeId);
+  if (node?.kind !== "node" || slot.definitionId !== FRAME_DEFINITION)
+    return true;
+  const painted = withAuthorPaint(
+    { ...node, visual: {}, fills: undefined, responsive: undefined },
+    node,
+  );
+  return (
+    catalogLayoutSlots(graph, slot.nodeId).length > 0 ||
+    Object.keys(painted.visual).length > 0 ||
+    !!node.fills?.length ||
+    !!node.binding ||
+    "showWhen" in node ||
+    pointedAt(graph, [slot.nodeId], new Set(), true)
+  );
+}
+
+/**
+ * A preset's slots and phone container as they fit what stays. An app frame's side column runs under
+ * the 56 header (`paddingTop`) and is hidden on a phone, where the header's own menu stands in: true
+ * of the preset's parts, not of the author's. With another header, or content of the author's in the
+ * column, the column starts below the header; content of the author's stacks on a phone.
+ */
+function fittedPreset(
+  graph: CatalogReader,
+  preset: LayoutPreset,
+  slots: LayoutPreset["slots"],
+  match: ReturnType<typeof matchSlots>,
+): Pick<LayoutPreset, "slots" | "responsiveContainerStyle"> {
+  const header = match.kept.get("header");
+  const ownHeader = !!header && !isAppHeader(header.definitionId);
+  let stack = false;
+  const fitted = slots.map((slot) => {
+    const held = match.kept.get(slot.name);
+    const node = held && graph.getEntry(held.nodeId);
+    const own =
+      !!held && held.definitionId === FRAME_DEFINITION && !match.isEmpty(held);
+    let next = slot;
+    if (own && slot.responsiveStyle?.mobile?.display === "none") {
+      stack = true;
+      next = {
+        ...next,
+        responsiveStyle: { ...slot.responsiveStyle, mobile: { width: "100%" } },
+      };
+    }
+    const style = slot.defaultStyle;
+    if (style?.position !== "sticky" || style.paddingTop === undefined)
+      return next;
+    const padded =
+      node?.kind === "node" &&
+      heldFields(node, "paddingTop", style.paddingTop as number).some(
+        ([now]) => now !== undefined,
+      ) &&
+      !presetWritten(node, slot.name, undefined).some(
+        ({ key }) => key === "paddingTop",
+      );
+    if (!ownHeader && !own && !padded) return next;
+    const {
+      position: _position,
+      top: _top,
+      zIndex: _zIndex,
+      height: _height,
+      paddingTop: _paddingTop,
+      alignSelf: _alignSelf,
+      ...rest
+    } = style;
+    return {
+      ...next,
+      defaultStyle: {
+        ...rest,
+        gridRowStart: slots.find((item) => item.name === "header")?.defaultStyle
+          ?.gridRowEnd,
+      },
+    };
+  });
+  return {
+    slots: fitted,
+    responsiveContainerStyle: stack
+      ? {
+          ...preset.responsiveContainerStyle,
+          mobile: { display: "flex", flexDirection: "column" },
+        }
+      : preset.responsiveContainerStyle,
+  };
+}
+
 /** A slot with content the preset has no place for, and the preset's slots that can take it. */
 export interface CatalogPresetLeftover {
   nodeId: NodeId;
@@ -830,7 +986,9 @@ export function catalogPresetLeftovers(
   return rest
     .filter((slot) => !isEmpty(slot))
     .map((slot) => {
-      const own = slot.definitionId !== FRAME_DEFINITION || slot.childCount > 0;
+      const whole = movesWhole(graph, slot);
+      const own = whole || slot.childCount > 0;
+      const filled = fills.has(slot.nodeId);
       return {
         nodeId: slot.nodeId,
         slotName: slot.slotName,
@@ -840,20 +998,19 @@ export function catalogPresetLeftovers(
           (fills.get(slot.nodeId) ?? 0) +
           (slot.definitionId === FRAME_DEFINITION ? 0 : 1),
         own,
-        filled: fills.has(slot.nodeId),
-        targets: slots.flatMap((target) => {
+        filled,
+        // (Moved whole, it would be hidden by what the page has in it.)
+        targets: (whole && filled ? [] : slots).flatMap((target) => {
           const held = kept.get(target.name);
           const definitionId =
             held?.definitionId ?? target.instanceOf ?? FRAME_DEFINITION;
           if (definitionId !== FRAME_DEFINITION) return [];
-          const filled = !!held && fills.has(held.nodeId);
+          const taken = !!held && fills.has(held.nodeId);
           const holds =
             held && !restart.has(target.name)
               ? held.childCount
               : target.content?.length;
-          return (own && filled) || (fills.has(slot.nodeId) && holds)
-            ? []
-            : [target.name];
+          return (own && taken) || (filled && holds) ? [] : [target.name];
         }),
       };
     });
@@ -882,12 +1039,15 @@ export function catalogLayoutPresetCommand(
   const otherMain =
     !where.isRoot &&
     layoutHasOtherMain(graph, where.definitionId, input.rootId);
-  const presetSlots = presetSlotsFor(preset, otherMain);
+  const ownSlots = presetSlotsFor(preset, otherMain);
   const rearrange = input.mode === "rearrange";
   const fills = layoutSlotFills(graph, where.definitionId);
   const match = rearrange
-    ? matchSlots(graph, input.rootId, existing, presetSlots, fills)
+    ? matchSlots(graph, input.rootId, existing, ownSlots, fills)
     : undefined;
+  const { slots: presetSlots, responsiveContainerStyle } = match
+    ? fittedPreset(graph, preset, ownSlots, match)
+    : { ...preset, slots: ownSlots };
   const slots = match
     ? presetSlots.filter((slot) => !match.kept.has(slot.name))
     : input.mode === "merge"
@@ -923,8 +1083,7 @@ export function catalogLayoutPresetCommand(
       }),
     } as Parameters<typeof setFields>[0]),
   );
-  const responsive = preset.responsiveContainerStyle as
-    ResponsiveStyleSet | undefined;
+  const responsive = responsiveContainerStyle as ResponsiveStyleSet | undefined;
   for (const breakpoint of BREAKPOINTS) {
     const styles = presetCss(responsive?.[breakpoint]);
     const writes = {
@@ -1137,13 +1296,13 @@ function rearrangeCommands(
     const node = graph.getEntry(id);
     if (node?.kind !== "node") continue;
     const parent = { kind: "node" as const, id: target };
-    if (item.definitionId === FRAME_DEFINITION) {
+    if (!movesWhole(graph, item)) {
       if (node.children.length)
         commands.push(moveNodes({ ids: node.children, parent, newId }));
       emptied.push(id);
     } else {
-      // An origin instance is itself the content: it moves, no longer a slot.
-      place(item, undefined, { clear: true, write: false });
+      // It is itself the content: it moves, no longer a slot.
+      place(item, undefined, { clear: !arranged(id), write: false });
       commands.push(
         setSlotDeclaration({ id }),
         moveNodes({ ids: [id], parent, newId }),
