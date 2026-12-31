@@ -1,0 +1,1 @@
+import{Gm as e}from"./publish-Jaw3vyST.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

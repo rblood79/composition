@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./tabs-B0rDam97.js";
