@@ -1048,7 +1048,7 @@ export async function runPresetScenario(
         if (
           mainBox &&
           under &&
-          !setHeight(breakpoint) &&
+          !heights.some((item) => item.at?.includes(breakpoint)) &&
           !MAIN_IS_A_CARD.includes(at.preset)
         ) {
           const { height } = options.fresh(at.preset)[breakpoint];

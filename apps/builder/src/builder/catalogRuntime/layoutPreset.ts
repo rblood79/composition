@@ -2575,17 +2575,22 @@ const mainHeight =
           ...catalogStyleWritesOf(styles),
         } as Parameters<typeof setFields>[0]),
       );
+    let isOwn = false;
     for (const [at, layer] of LAYERS.entries()) {
       const now = sizeAt(node, layer, "minHeight");
-      // (The author's holds from here on — unless it is what is to be written; a slot made by hand has none.)
+      // (The author's, unless it is what is to be written: it holds from here on, nothing is written over it.)
       if (
-        (ownMinHeight(was, node, at) &&
-          !(now === MAIN_SCREEN_HEIGHT && screen[at])) ||
-        (!layer && now !== EMPTY_SLOT_MIN_HEIGHT && now !== MAIN_SCREEN_HEIGHT)
-      )
+        ownMinHeight(was, node, at) &&
+        !(now === MAIN_SCREEN_HEIGHT && screen[at])
+      ) {
+        isOwn = true;
+        continue;
+      }
+      // (A slot made by hand has no minimum.)
+      if (!layer && now !== EMPTY_SLOT_MIN_HEIGHT && now !== MAIN_SCREEN_HEIGHT)
         break;
       const next =
-        layer && screen[at] === screen[at - 1]
+        isOwn || (layer && screen[at] === screen[at - 1])
           ? undefined
           : screen[at]
             ? MAIN_SCREEN_HEIGHT
