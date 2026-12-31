@@ -19,7 +19,7 @@ paths:
 - 「명시 크기 있음」 은 풀린 값이 있느냐로 가른다 (`resolve_dimension_opt(..).is_some()`) — 풀린 값 `> 0` 으로 가르면 `0` · `0px` · `0%` 가 auto 로 보여 stretch 된다. 명시 크기는 border-box 라 padding + border 가 바닥. **Why (2026-11-27)**: grid item 배치 (`place_grid_axis` 의 0 붕괴 폴백 포함) 가 그렇게 갈라 value 0 ProgressBar · Meter 의 Fill 이 Canvas 에서만 꽉 찼다 (parity `gridItemZeroSize`). 같은 `> 0.0` 판정이 엔진에 47 곳 더 있다 — 그 축을 고칠 때 같이 본다.
 - fixed 배치는 viewport 단계에서 수행하고 부모 기준 임시 배치로 최종 제약 캐시를 덮어쓰지 않는다. 크기 재사용은 subtree/environment 세대와 containing block 제약이 같을 때만.
 - flex 라인 수집 (`collect_lines`) 의 초과 판정은 `WRAP_FIT_EPS` (0.005px — f32 누적 오차보다 크고 Blink LayoutUnit 1/64 보다 작다) 만큼 허용한다. 컨테이너 폭이 자식 max-content 합 (fit-content) 일 때 같은 합이 1 ulp 크게 나와 한 줄이 둘로 갈렸다 (터치 Toast 본문 230.74 — Canvas 94 · DOM 70). 게이트 `wrap_body_keeps_one_line_when_children_sum_to_its_width` · `wrap_keeps_a_line_that_fits_within_f32_accumulation_error`.
-- grid 열의 base 는 min 자리가 `auto` (`auto` · `fr` · `fit-content()`) 면 내용이 아니라 **최소 기여**다 (`col_minimum_contribution` — 행은 `row_minimum_contribution`). 명시 `min-width` 는 그 값, scroll container 는 padding · border. 게이트 parity `gridColumnMinimum`.
+- grid 열의 base 는 min 자리가 `auto` (`auto` · `fr` · `fit-content()`) 면 내용이 아니라 **최소 기여**다 (`col_minimum_contribution` — 행은 `row_minimum_contribution`). 명시 `min-width` 는 그 값, scroll container 는 padding · border. 게이트 parity `gridColumnMinimum`. grid 자신의 min-content 폭 (`grid_intrinsic_track_sizes`) 도 같은 최소 기여를 읽는다.
 - 중첩 flex 의 min-content 측정은 자식 컨테이너의 min-content 를 사용하고, flex 재배치 후에는 원래 main basis 를 보존한다.
 
 ## 엔진 CSS 정합 규칙 색인 (2026-07-25 ~ 07-28 실측 — 전문은 reference)

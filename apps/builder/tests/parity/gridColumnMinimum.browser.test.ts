@@ -120,6 +120,61 @@ const CASES = COLUMNS.flatMap((cols) =>
   ),
 ]);
 
+/**
+ * 다른 grid 의 `1fr` 칸에 든 grid — 바깥 열은 안쪽 grid 의 min-content 폭까지만 줄어든다. 그 폭도 최소
+ * 기여의 합이다 (메뉴 240 + 앱 헤더, 태블릿 대시보드).
+ */
+function nestedCase(
+  name: string,
+  cols: string[],
+  item: StyleRecord,
+  outer: string[],
+): ParityCase {
+  const inner = gridCase(name, cols, item, { width: "auto" });
+  const nodes = [
+    ...(
+      inner.nodes as unknown as {
+        label: string;
+        style: StyleRecord;
+        children?: number[];
+      }[]
+    ).slice(0, 7),
+    { label: "navKid", style: { width: "140px", height: "20px" } },
+    {
+      label: "nav",
+      style: { display: "block", width: "100%", maxWidth: "140px" },
+      children: [7],
+    },
+    {
+      label: "outer",
+      style: {
+        display: "grid",
+        width: "400px",
+        gridTemplateColumns: outer,
+      },
+      children: [8, 6],
+    },
+    {
+      label: "root",
+      style: { display: "block", width: "400px" },
+      children: [9],
+    },
+  ] as unknown as CaseNode[];
+  return { name, availW: 400, availH: 600, nodes };
+}
+const NESTED = COLUMNS.flatMap((cols) =>
+  ITEMS.flatMap(([name, item]) => [
+    nestedCase(`${cols.join(" ")} — ${name} · 1fr 칸 안`, cols, item, [
+      "auto",
+      "1fr",
+    ]),
+    nestedCase(`${cols.join(" ")} — ${name} · min-content 칸 안`, cols, item, [
+      "1fr",
+      "min-content",
+    ]),
+  ]),
+);
+
 describe("grid 열의 자동 최소 크기 — CSS 대조", () => {
   beforeAll(async () => {
     await initEngineWasm();
@@ -128,6 +183,18 @@ describe("grid 열의 자동 최소 크기 — CSS 대조", () => {
     const dom = domLeg(nodes, availW);
     const engine = engineLeg(nodes, availW, availH);
     for (const at of [2, 5, 6]) {
+      expect
+        .soft(engine[at].x, `${nodes[at].label}.x`)
+        .toBeCloseTo(dom[at].x, 0);
+      expect
+        .soft(engine[at].w, `${nodes[at].label}.w`)
+        .toBeCloseTo(dom[at].w, 0);
+    }
+  });
+  it.each(NESTED)("$name", ({ nodes, availW, availH }) => {
+    const dom = domLeg(nodes, availW);
+    const engine = engineLeg(nodes, availW, availH);
+    for (const at of [2, 5, 6, 8, 9]) {
       expect
         .soft(engine[at].x, `${nodes[at].label}.x`)
         .toBeCloseTo(dom[at].x, 0);

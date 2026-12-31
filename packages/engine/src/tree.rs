@@ -5737,17 +5737,21 @@ impl LayoutTree {
                 let col_count = toks.len();
                 let mut col_min = vec![0.0f32; col_count];
                 let mut col_max = vec![0.0f32; col_count];
+                // min 자리가 `auto` 인 트랙의 base — 정해진 폭 경로 (아래) 와 같은 최소 기여다.
+                let mut col_minimum = vec![0.0f32; col_count];
                 for (i, &c) in children.iter().enumerate() {
                     let col = placed_cells.get(i).map(|p| p.1).unwrap_or(i % col_count);
                     let fixed_max = toks.get(col).and_then(|t| track_fixed_max(t, 0.0));
                     let (mn, mx) =
                         self.col_contribution(c, container_w, container_h, fixed_max);
                     if col < col_count {
+                        let minimum = self.col_minimum_contribution(c, mn, 0.0);
+                        col_minimum[col] = col_minimum[col].max(minimum);
                         col_min[col] = col_min[col].max(mn);
                         col_max[col] = col_max[col].max(mx);
                     }
                 }
-                let sizes = grid_intrinsic_track_sizes(&toks, &col_min, &col_max, mode);
+                let sizes = grid_intrinsic_track_sizes(&toks, &col_minimum, &col_min, &col_max, mode);
                 let sum: f32 = sizes.iter().sum::<f32>()
                     + col_gap * (col_count as f32 - 1.0).max(0.0);
                 // `fit-content` 는 stretch-fit(=상속 available)으로 한 번 더 clamp 한다.
@@ -6038,6 +6042,7 @@ impl LayoutTree {
         template_rows = if block_indefinite {
             let mut sizes = grid_intrinsic_track_sizes(
                 &row_tokens,
+                &row_single,
                 &row_single,
                 &row_single,
                 IntrinsicMode::Max,
@@ -7473,8 +7478,13 @@ fn parse_fr(v: &str) -> Option<f32> {
 /// **`%` 는 auto 처럼 동작한다** — 백분율의 기준이 지금 구하려는 그 크기라 해소 불가
 /// (실측 `50% auto` / max-content → 180 = 120+60, min-content → 70 = 40+30).
 /// **min-content 모드에서 fr 은 펴지 않는다** — base 그대로다 (실측 `3fr 1fr` → 70).
+///
+/// 표의 `auto` · `fr` base 는 **최소 기여** (`col_minimum`) 다 — `min-width: 0` · scroll container 아이템은
+/// 내용보다 작다. **Why (2026-12-31)**: 앱 헤더 (`1fr auto 1fr`) 의 min-content 가 끝 구역의 내용까지 더해
+/// 593 이라 (Chrome 367) 태블릿 대시보드의 메뉴 열이 Canvas 에서만 175 로 줄었다 (Preview 240).
 fn grid_intrinsic_track_sizes(
     tokens: &[String],
+    col_minimum: &[f32],
     col_min: &[f32],
     col_max: &[f32],
     mode: IntrinsicMode,
@@ -7492,6 +7502,9 @@ fn grid_intrinsic_track_sizes(
             SizingFn::MaxContent => mx(i),
             // `auto`/`min-content`/`fit-content` + 해소 불가한 길이(%/fr) 는 전부 min-content.
             SizingFn::Definite(d) => parse_px(d).unwrap_or_else(|| mn(i)),
+            SizingFn::Auto if max_fn != SizingFn::MinContent => {
+                col_minimum.get(i).copied().unwrap_or(0.0).min(mn(i))
+            }
             _ => mn(i),
         };
         let (l, f) = match &max_fn {
