@@ -1,1 +1,0 @@
-import{do as t,vo as n}from"./publish-DQ0OgQDs.js";import{Tt as e}from"./publish-rac-shared-DF0-IfpM.js";var r=t(),i={en:{completed:`Completed`,current:`In progress`,upcoming:`Upcoming`},ko:{completed:`완료`,current:`진행 중`,upcoming:`예정`}};function a(t){let a=n(i)[t.status];return a?(0,r.jsx)(e,{children:a}):null}export{a as CatalogTimelineStatus};

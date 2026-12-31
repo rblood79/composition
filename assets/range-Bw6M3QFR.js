@@ -1,0 +1,1 @@
+export{t as DOM_FAMILY}from"./range-B2c_veZw.js";
