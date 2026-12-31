@@ -2,6 +2,8 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import {
   insertNodes,
+  moveNodes,
+  removeTargets,
   renameNode,
   setFields,
 } from "../../../../../../packages/shared/src/catalog/commands";
@@ -434,7 +436,11 @@ describe("Layout preset — rearrange", () => {
     o.apply("list-detail");
     expect(o.node(o.rootId).children.at(-1)).toBe(text);
     o.apply("holy-grail");
-    expect(o.node(o.rootId).children.at(-1)).toBe(text);
+    // (A footer the preset brings stays last.)
+    expect(o.node(o.rootId).children.slice(-2)).toEqual([
+      text,
+      o.slot("footer"),
+    ]);
     expect(o.names()).toEqual(["header", "nav", "main", "aside", "footer"]);
     o.apply("sidebar-left");
     expect(o.node(o.rootId).children).toEqual([
@@ -691,6 +697,142 @@ describe("Layout preset — rearrange", () => {
             expect(box("footer").y, at).toBeGreaterThanOrEqual(
               area.y + area.height - 0.5,
             );
+          }
+        }
+  }, 60_000);
+
+  it("what is no slot runs across above or below the slots, and takes no width from them", async () => {
+    const o = await open();
+    const project = o.graph.getEntry(o.graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    o.workspace.showDefinition(project.definitionIds[0]!);
+    const box = (id: NodeId) => {
+      const record = o.workspace.recordsOfNode(id)[0]!;
+      return o.workspace.root.getGeometry([record]).get(record)!;
+    };
+    const lines = (id: NodeId) =>
+      Object.keys(o.node(id).layout ?? {}).filter((key) =>
+        /^grid(Column|Row)/.test(key),
+      );
+    const grids = ["app-shell", "holy-grail", "dashboard", "dashboard-widgets"];
+    const rows = ["sidebar-left", "sidebar-right", "list-detail"];
+    let count = 0;
+    for (const presetKey of [...rows, ...grids])
+      for (const mode of ["rearrange", "replace"] as const)
+        for (const breakpoint of ["desktop", "tablet", "mobile"] as const) {
+          const at = `${presetKey} · ${mode} · ${breakpoint}`;
+          o.workspace.setBreakpoint(breakpoint);
+          o.apply(presetKey, { mode: "replace" });
+          const fresh = box(o.slot("main"));
+          o.apply("feed", { mode: "replace" });
+          const text = o.put(o.rootId, `loose-${count}`);
+          o.style(text, { height: 40 });
+          count += 1;
+          o.apply(presetKey, { mode });
+          const main = box(o.slot("main"));
+          const width = { desktop: 1920, tablet: 768, mobile: 390 }[breakpoint];
+          expect([main.x, main.width], at).toEqual([fresh.x, fresh.width]);
+          expect(box(text), at).toMatchObject({ x: 0, width, height: 40 });
+          expect(box(text).y, at).toBeGreaterThanOrEqual(
+            main.y + main.height - 0.5,
+          );
+          // Applied again: the same. In a column it stands where it is, without a place.
+          const again = JSON.stringify([o.node(o.rootId), o.node(text)]);
+          o.apply(presetKey);
+          if (mode === "rearrange")
+            expect(JSON.stringify([o.node(o.rootId), o.node(text)]), at).toBe(
+              again,
+            );
+          o.apply("feed");
+          expect(lines(text), at).toEqual([]);
+          o.workspace.execute(
+            removeTargets({ targets: [{ kind: "node", id: text }] }),
+          );
+        }
+    // One placed over the page has no place in the grid.
+    const over = o.put(o.rootId, "over");
+    o.style(over, { position: "absolute" });
+    o.apply("sidebar-left");
+    expect(lines(over)).toEqual([]);
+    expect(o.node(o.rootId).layout).toMatchObject({ display: set("flex") });
+  }, 60_000);
+
+  it("what stands before main stays above it and what stands after below, the same on every breakpoint", async () => {
+    let count = 0;
+    for (const presetKey of [
+      "sidebar-left",
+      "sidebar-right",
+      "list-detail",
+      "app-shell",
+      "holy-grail",
+      "dashboard",
+      "dashboard-widgets",
+    ])
+      for (const mode of ["rearrange", "replace"] as const)
+        for (const keep of [true, false]) {
+          const o = await open();
+          const project = o.graph.getEntry(o.graph.projectId);
+          if (project?.kind !== "project") throw new Error("project");
+          o.workspace.showDefinition(project.definitionIds[0]!);
+          o.apply("holy-grail");
+          if (keep) {
+            o.put(o.slot("header"), `h-${count}`);
+            o.put(o.slot("footer"), `f-${count}`);
+          }
+          const names = ["first", "title", "after", "last"];
+          const ids = names.map((name) => o.put(o.rootId, `${name}-${count}`));
+          count += 1;
+          for (const id of ids) o.style(id, { height: 20 });
+          const [first, title, after, last] = ids as [
+            NodeId,
+            NodeId,
+            NodeId,
+            NodeId,
+          ];
+          const slots = ["header", "nav", "main", "aside", "footer"].map(
+            (name) => o.slot(name),
+          );
+          o.workspace.execute(
+            moveNodes({
+              ids: [
+                first,
+                slots[0]!,
+                title,
+                ...slots.slice(1, 4),
+                after,
+                slots[4]!,
+                last,
+              ],
+              parent: { kind: "node", id: o.rootId },
+              newId: o.workspace.newId,
+              asWritten: true,
+            }),
+          );
+          o.apply(presetKey, { mode });
+          for (const breakpoint of ["desktop", "tablet", "mobile"] as const) {
+            const at = `${presetKey} · ${mode} · ${keep} · ${breakpoint}`;
+            o.workspace.setBreakpoint(breakpoint);
+            const y = (id: NodeId) => {
+              const record = o.workspace.recordsOfNode(id)[0]!;
+              return o.workspace.root.getGeometry([record]).get(record)!.y;
+            };
+            const sequence = [first, title, o.slot("main"), after, last].map(y);
+            expect(sequence, at).toEqual(
+              [...sequence].sort((left, right) => left - right),
+            );
+            expect(new Set(sequence).size, at).toBe(sequence.length);
+            // A header of its own row stays above the title, a footer between the two after `main`.
+            if (o.names().includes("footer")) {
+              expect(y(o.slot("footer")), at).toBeGreaterThan(y(after));
+              expect(y(last), at).toBeGreaterThan(y(o.slot("footer")));
+            }
+            if (
+              o.names().includes("header") &&
+              !["app-shell", "dashboard"].includes(presetKey)
+            ) {
+              expect(y(o.slot("header")), at).toBeGreaterThan(y(first));
+              expect(y(title), at).toBeGreaterThan(y(o.slot("header")));
+            }
           }
         }
   }, 60_000);

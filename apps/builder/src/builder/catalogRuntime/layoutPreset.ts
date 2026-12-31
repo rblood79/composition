@@ -971,41 +971,79 @@ const trackList = (value: unknown) =>
 const areaRows = (value: unknown) =>
   [...String(value ?? "").matchAll(/"([^"]*)"/g)].map((row) => row[1]!);
 
+/** What runs across a frame, by where: over everything, under the preset's header, over its footer, last. */
+interface AcrossNodes {
+  top: NodeId[];
+  underHeader: NodeId[];
+  overFooter: NodeId[];
+  end: NodeId[];
+}
+/** Whether `slot` is a row of its own over every column, with no other slot across its edge (`line`). */
+const isFullRow = (
+  slots: readonly PresetSlot[],
+  slot: PresetSlot | undefined,
+  line: unknown,
+  columns: number,
+) =>
+  !!slot &&
+  slot.defaultStyle?.gridColumnStart === "1" &&
+  slot.defaultStyle.gridColumnEnd === `${columns + 1}` &&
+  slots.every(
+    ({ defaultStyle }) =>
+      Number(defaultStyle?.gridRowStart) >= Number(line) ||
+      Number(defaultStyle?.gridRowEnd) <= Number(line),
+  );
+
 /**
- * A preset's frame with the header and footer that stay as areas of their own (`areas` — every area
- * that stays): they run across the top and the bottom. A row of columns would take them as one more
- * column (a kept App header stood beside `main` and left it 610 of 1920), and a grid would put them in
- * the first column — so a row becomes the same columns as a grid, and a grid gets a row for each. Any
- * other area is one more column of a row, and in a grid a row of its own between the preset's slots and
- * the footer (placed by itself it went into the first column, or below the footer).
- * Returns the areas' places by node. Nothing to place: the preset as it is.
+ * A preset's frame with what else stays in it: the slots kept as areas of their own (`areas`) and what
+ * stands in the container and is no slot. In a row each would be one more column — a kept App header
+ * left `main` 610 of 1920, a Heading (as wide as its container) left it nothing — and in a grid each
+ * went into the first column. So a row becomes the same columns as a grid, and each of these gets a
+ * row across it (an area that is no header or footer is one more column of a row).
+ *
+ * What stood before `main` stays above it, what stood after it below; a preset's own header and footer
+ * stay outermost where no slot runs past them. `order` is the container's children in that order — a
+ * phone stacks them by it. Returns the places by node; nothing to place: the preset as it is.
  */
 function withBands(
+  graph: CatalogReader,
   preset: PresetFrame,
+  root: NodeEntry,
+  existing: readonly CatalogLayoutSlot[],
   areas: readonly CatalogLayoutSlot[],
-): PresetFrame & { places: ReadonlyMap<NodeId, PresetSlot> } {
-  const headers = areas.filter((item) => item.slotName === "header");
-  const footers = areas.filter((item) => item.slotName === "footer");
-  const others = areas.filter(
-    (item) => item.slotName !== "header" && item.slotName !== "footer",
-  );
+): PresetFrame & {
+  places: ReadonlyMap<NodeId, PresetSlot>;
+  /** Node ids, and the preset's slots by name. */
+  order?: readonly (NodeId | { slot: string })[];
+  loose: readonly NodeId[];
+} {
   const places = new Map<NodeId, PresetSlot>();
+  const loose = looseNodes(graph, root, existing);
   const container = preset.containerStyle ?? {};
   const isRow =
     container.display === "flex" && container.flexDirection === "row";
+  const isBand = ({ slotName }: CatalogLayoutSlot) =>
+    slotName === "header" || slotName === "footer";
   if (
     isRow
-      ? !headers.length && !footers.length
-      : container.display !== "grid" || !areas.length
+      ? !loose.length && !areas.some(isBand)
+      : container.display !== "grid" || (!loose.length && !areas.length)
   )
-    return { ...preset, places };
+    return { ...preset, places, loose };
 
   let { slots, containerStyle } = preset;
   let responsive = preset.responsiveContainerStyle as
     ResponsiveStyleSet | undefined;
+  const others = areas.filter((item) => !isBand(item));
   if (isRow) {
     const tracks: string[] = [];
-    slots = slots.map((slot, at) => {
+    const column = () => ({
+      gridColumnStart: `${tracks.length}`,
+      gridColumnEnd: `${tracks.length + 1}`,
+      gridRowStart: "1",
+      gridRowEnd: "2",
+    });
+    slots = slots.map((slot) => {
       const width = slot.defaultStyle?.width;
       const share = typeof width === "string" && width.endsWith("%");
       tracks.push(slot.defaultStyle?.flex ? "1fr" : share ? width : "auto");
@@ -1014,26 +1052,18 @@ function withBands(
         defaultStyle: {
           ...slot.defaultStyle,
           ...(share ? { width: "100%" } : {}),
-          gridColumnStart: `${at + 1}`,
-          gridColumnEnd: `${at + 2}`,
-          gridRowStart: "1",
-          gridRowEnd: "2",
+          ...column(),
         },
       };
     });
-    others.forEach((item) => {
+    for (const item of others) {
       tracks.push("auto");
       places.set(item.nodeId, {
         name: item.slotName,
         required: false,
-        defaultStyle: {
-          gridColumnStart: `${tracks.length}`,
-          gridColumnEnd: `${tracks.length + 1}`,
-          gridRowStart: "1",
-          gridRowEnd: "2",
-        },
+        defaultStyle: column(),
       });
-    });
+    }
     const { flexDirection: _row, ...rest } = container;
     containerStyle = {
       ...rest,
@@ -1048,53 +1078,109 @@ function withBands(
       ]),
     ) as ResponsiveStyleSet;
   }
+  const base = containerStyle!;
 
-  // What runs across below the preset's slots.
-  const lower = isRow ? footers : [...others, ...footers];
-  const [above, below] = [headers.length, lower.length];
+  const columns = trackList(base.gridTemplateColumns).length;
+  const named = (name: string) => slots.find((slot) => slot.name === name);
+  const headerLine = named("header")?.defaultStyle?.gridRowEnd;
+  const footerLine = named("footer")?.defaultStyle?.gridRowStart;
+  const underHeader = isFullRow(slots, named("header"), headerLine, columns);
+  const overFooter = isFullRow(slots, named("footer"), footerLine, columns);
+  const across: AcrossNodes = {
+    top: [],
+    underHeader: [],
+    overFooter: [],
+    end: [],
+  };
+  const indexOf = (...names: string[]) =>
+    root.children.findIndex((id) =>
+      existing.some(
+        (slot) => slot.nodeId === id && names.includes(slot.slotName),
+      ),
+    );
+  // (Without a `main` nothing has been arranged yet: the slots come after what is there.)
+  const main = indexOf("main", "section");
+  const [oldHeader, oldFooter] = [indexOf("header"), indexOf("footer")];
+  if (!isRow)
+    for (const { nodeId } of others)
+      across[overFooter ? "overFooter" : "end"].push(nodeId);
+  const bandAreas = new Map(
+    areas.filter(isBand).map((item) => [item.nodeId, item.slotName]),
+  );
+  // (A slot inside something else is not among the children.)
+  const queue = [
+    ...root.children,
+    ...[...bandAreas.keys()].filter((id) => !root.children.includes(id)),
+  ];
+  queue.forEach((id, at) => {
+    const band = bandAreas.get(id);
+    if (band) across[band === "header" ? "top" : "end"].push(id);
+    else if (!loose.includes(id)) return;
+    else if (main < 0 || at < main)
+      across[underHeader && at > oldHeader ? "underHeader" : "top"].push(id);
+    else
+      across[
+        overFooter && (oldFooter < 0 || at < oldFooter) ? "overFooter" : "end"
+      ].push(id);
+  });
+
+  /** Each one with the line it goes in at, in a layer of `rows` rows. */
+  const inserts = (rows: number) => [
+    ...across.top.map((id) => ({ id, line: 1 })),
+    ...across.underHeader.map((id) => ({ id, line: Number(headerLine) })),
+    ...across.overFooter.map((id) => ({ id, line: Number(footerLine) })),
+    ...across.end.map((id) => ({ id, line: rows + 1 })),
+  ];
+  const rowsOf = (styles: CSSProperties) =>
+    trackList(styles.gridTemplateRows).length;
+  const withRows = (list: readonly string[], row: string, rows: number) => {
+    const out = [...list];
+    for (const { line } of inserts(rows).reverse())
+      out.splice(line - 1, 0, row);
+    return out;
+  };
   const banded = <T extends CSSProperties | undefined>(styles: T): T => {
     if (!styles) return styles;
     const rows = trackList(styles.gridTemplateRows);
-    const named = areaRows(styles.gridTemplateAreas);
-    const blank = (count: number) =>
-      Array<string>(count).fill(
-        trackList(named[0])
-          .map(() => ".")
-          .join(" "),
-      );
+    const areaNames = areaRows(styles.gridTemplateAreas);
     return {
       ...styles,
       ...(rows.length
         ? {
-            gridTemplateRows: [
-              ...Array<string>(above).fill("auto"),
-              ...rows,
-              ...Array<string>(below).fill("auto"),
-            ].join(" "),
+            gridTemplateRows: withRows(rows, "auto", rows.length).join(" "),
           }
         : {}),
-      ...(named.length
+      ...(areaNames.length
         ? {
-            gridTemplateAreas: [...blank(above), ...named, ...blank(below)]
+            gridTemplateAreas: withRows(
+              areaNames,
+              trackList(areaNames[0])
+                .map(() => ".")
+                .join(" "),
+              areaNames.length,
+            )
               .map((row) => `"${row}"`)
               .join(" "),
           }
         : {}),
     };
   };
-  const lowered = <T extends CSSProperties | undefined>(styles: T): T =>
-    styles
-      ? {
-          ...styles,
-          ...Object.fromEntries(
-            (["gridRowStart", "gridRowEnd"] as const).flatMap((key) =>
-              styles[key] === undefined
-                ? []
-                : [[key, `${Number(styles[key]) + above}`]],
-            ),
-          ),
-        }
-      : styles;
+  const shifted = <T extends CSSProperties | undefined>(styles: T): T => {
+    if (!styles) return styles;
+    const lines = inserts(Infinity).map(({ line }) => line);
+    const shift = (value: unknown, before: (line: number) => boolean) =>
+      `${Number(value) + lines.filter(before).length}`;
+    const { gridRowStart: start, gridRowEnd: end } = styles;
+    return {
+      ...styles,
+      ...(start === undefined
+        ? {}
+        : { gridRowStart: shift(start, (line) => line <= Number(start)) }),
+      ...(end === undefined
+        ? {}
+        : { gridRowEnd: shift(end, (line) => line < Number(end)) }),
+    };
+  };
   const eachLayer = (
     set: ResponsiveStyleSet | undefined,
     change: (styles: CSSProperties | undefined) => CSSProperties | undefined,
@@ -1106,34 +1192,30 @@ function withBands(
         change(styles as CSSProperties | undefined),
       ]),
     ) as ResponsiveStyleSet);
-  const lowerSlot = (slot: PresetSlot): PresetSlot => ({
+  const shiftedSlot = (slot: PresetSlot): PresetSlot => ({
     ...slot,
-    defaultStyle: lowered(slot.defaultStyle),
+    defaultStyle: shifted(slot.defaultStyle),
     ...(slot.responsiveStyle
-      ? { responsiveStyle: eachLayer(slot.responsiveStyle, lowered) }
+      ? { responsiveStyle: eachLayer(slot.responsiveStyle, shifted) }
       : {}),
   });
-  for (const [id, place] of places) places.set(id, lowerSlot(place));
+  for (const [id, place] of places) places.set(id, shiftedSlot(place));
 
-  /** A band's place at one layer: every column, its row counted in that layer's tracks. */
-  const bandPlace = (styles: CSSProperties, row: (rows: number) => number) => {
-    const at = row(trackList(styles.gridTemplateRows).length);
+  /** Its place at one layer: every column, its row counted in that layer's tracks. */
+  const acrossPlace = (styles: CSSProperties, at: number) => {
+    const row = inserts(rowsOf(styles))[at]!.line + at;
     return {
       gridColumnStart: "1",
       gridColumnEnd: `${trackList(styles.gridTemplateColumns).length + 1}`,
-      gridRowStart: `${at}`,
-      gridRowEnd: `${at + 1}`,
+      gridRowStart: `${row}`,
+      gridRowEnd: `${row + 1}`,
     };
   };
-  const base = containerStyle!;
-  const addBand = (
-    item: CatalogLayoutSlot,
-    row: (rows: number) => number,
-  ): void => {
-    places.set(item.nodeId, {
-      name: item.slotName,
+  inserts(0).forEach(({ id }, at) =>
+    places.set(id, {
+      name: areas.find((item) => item.nodeId === id)?.slotName ?? "",
       required: false,
-      defaultStyle: bandPlace(base, row),
+      defaultStyle: acrossPlace(base, at),
       responsiveStyle: Object.fromEntries(
         Object.entries(responsive ?? {})
           .filter(
@@ -1142,19 +1224,78 @@ function withBands(
           )
           .map(([breakpoint, styles]) => [
             breakpoint,
-            bandPlace({ ...base, ...styles } as CSSProperties, row),
+            acrossPlace({ ...base, ...styles } as CSSProperties, at),
           ]),
       ) as ResponsiveStyleSet,
-    });
-  };
-  headers.forEach((item, at) => addBand(item, () => at + 1));
-  lower.forEach((item, at) => addBand(item, (rows) => above + rows + at + 1));
+    }),
+  );
   return {
-    slots: slots.map(lowerSlot),
+    slots: slots.map(shiftedSlot),
     containerStyle: banded(containerStyle),
     responsiveContainerStyle: eachLayer(responsive, banded),
     places,
+    loose,
+    order: [
+      ...across.top,
+      ...slots.flatMap(({ name }) => [
+        ...(name === "footer" ? across.overFooter : []),
+        { slot: name },
+        ...(name === "header" ? across.underHeader : []),
+      ]),
+      ...(isRow ? others.map((item) => item.nodeId) : []),
+      ...across.end,
+    ],
   };
+}
+
+const GRID_LINES = [
+  "gridColumnStart",
+  "gridColumnEnd",
+  "gridRowStart",
+  "gridRowEnd",
+] as const;
+
+/** What stands in the container beside its slots, in flow. */
+function looseNodes(
+  graph: CatalogReader,
+  root: NodeEntry,
+  existing: readonly CatalogLayoutSlot[],
+): NodeId[] {
+  const slotted = new Set(existing.map((slot) => slot.nodeId));
+  return root.children.filter((id) => {
+    const node = graph.getEntry(id);
+    if (slotted.has(id) || node?.kind !== "node") return false;
+    const position = catalogAuthoredValues(node.layout).position;
+    return position !== "absolute" && position !== "fixed";
+  });
+}
+
+/** The grid lines of what is no slot: its new place, or none where an earlier preset gave it all four. */
+function looseCommands(
+  graph: CatalogReader,
+  ids: readonly NodeId[],
+  places: ReadonlyMap<NodeId, PresetSlot>,
+): CatalogCommand[] {
+  return ids.flatMap((id) => {
+    const node = graph.getEntry(id);
+    if (node?.kind !== "node") return [];
+    return [undefined, ...BREAKPOINTS].flatMap((breakpoint) => {
+      const held = catalogAuthoredValues(
+        (breakpoint ? node.responsive?.[breakpoint]?.layout : node.layout) ??
+          {},
+      ) as Record<string, unknown>;
+      const place = slotLayerCss(places.get(id), breakpoint);
+      const placed = GRID_LINES.every((key) => held[key] !== undefined);
+      if (!Object.keys(place).length && !placed) return [];
+      return [
+        setFields({
+          targets: [{ kind: "node", id }],
+          ...(breakpoint ? { breakpoint } : {}),
+          ...catalogStyleWritesOf({ ...cleared(GRID_LINES, place), ...place }),
+        } as Parameters<typeof setFields>[0]),
+      ];
+    });
+  });
 }
 
 /** A slot with content the preset has no place for, and the preset's slots that can take it. */
@@ -1267,25 +1408,27 @@ export function catalogLayoutPresetCommand(
   };
   const rootNode = graph.getEntry(input.rootId);
   if (rootNode?.kind !== "node") return undefined;
-  // (What else stands in a row — not a slot — has no place in a grid: such a row stays one.)
-  const loose = rootNode.children.some(
-    (id) => !existing.some((slot) => slot.nodeId === id),
-  );
+  // (Merge adds slots beside what is there and places nothing else.)
   const {
     slots: presetSlots,
     containerStyle,
     responsiveContainerStyle,
     places,
-  } = withBands(
-    fitted,
-    !match || (loose && preset.containerStyle?.flexDirection === "row")
-      ? []
-      : match.rest.filter(
+    order,
+    loose,
+  } = input.mode === "merge"
+    ? { ...fitted, places: new Map(), order: undefined, loose: [] }
+    : withBands(
+        graph,
+        fitted,
+        rootNode,
+        existing,
+        (match?.rest ?? []).filter(
           (slot) =>
-            !match.isEmpty(slot) &&
+            !match!.isEmpty(slot) &&
             !ownSlots.some((own) => own.name === input.into?.[slot.nodeId]),
         ),
-  );
+      );
   const slots = match
     ? presetSlots.filter((slot) => !match.kept.has(slot.name))
     : input.mode === "merge"
@@ -1295,6 +1438,7 @@ export function catalogLayoutPresetCommand(
   const root = { kind: "node" as const, id: input.rootId };
   const commands: CatalogCommand[] = [];
 
+  commands.push(...looseCommands(graph, loose, places));
   const container = presetContainer({ containerStyle });
   commands.push(
     setFields({
@@ -1409,6 +1553,7 @@ export function catalogLayoutPresetCommand(
       input.newId,
     ),
   );
+  const added = new Map(slots.map((slot, at) => [slot.name, entries[at]!.id]));
   if (match)
     commands.push(
       ...rearrangeCommands(graph, {
@@ -1416,8 +1561,9 @@ export function catalogLayoutPresetCommand(
         definitionId: where.definitionId,
         presetSlots,
         places,
+        order,
         match,
-        added: new Map(slots.map((slot, at) => [slot.name, entries[at]!.id])),
+        added,
         into: input.into ?? {},
         newId: input.newId,
       }),
@@ -1436,10 +1582,37 @@ export function catalogLayoutPresetCommand(
       }),
     );
   }
+  if (input.mode === "replace" && order)
+    commands.push(orderCommand(root, order, added, input.newId));
   // The body stays selected (its Slots list shows the result); the new slots are not selected.
   return () => {
     const plan = composeCommands(graph, "Apply layout preset", commands);
     return { label: plan.label, ops: plan.ops };
+  };
+}
+
+/** The container's children in `order`; what it does not name (placed over the page) goes last. */
+function orderCommand(
+  parent: { kind: "node"; id: NodeId },
+  order: readonly (NodeId | { slot: string })[],
+  slotIds: ReadonlyMap<string, NodeId>,
+  newId: NewId,
+): CatalogCommand {
+  return (reader) => {
+    const ids = order.map((item) =>
+      typeof item === "string" ? item : slotIds.get(item.slot)!,
+    );
+    const now = reader.getEntry(parent.id);
+    const rest =
+      now?.kind === "node"
+        ? now.children.filter((id) => !ids.includes(id))
+        : [];
+    return moveNodes({
+      ids: [...ids, ...rest],
+      parent,
+      newId,
+      asWritten: true,
+    })(reader);
   };
 }
 
@@ -1457,6 +1630,8 @@ function rearrangeCommands(
     presetSlots: LayoutPreset["slots"];
     /** The areas' places beside a header or footer that runs across (`withBands`). */
     places: ReadonlyMap<NodeId, PresetSlot>;
+    /** The children's order when something runs across (`withBands`). */
+    order: ReturnType<typeof withBands>["order"];
     match: ReturnType<typeof matchSlots>;
     added: ReadonlyMap<string, NodeId>;
     into: Readonly<Record<string, string>>;
@@ -1575,6 +1750,14 @@ function rearrangeCommands(
         (item.definitionId === FRAME_DEFINITION ||
           slot.instanceOf !== undefined),
     });
+  }
+  if (input.order) {
+    const ids = new Map([
+      ...input.added,
+      ...[...match.kept].map(([name, slot]) => [name, slot.nodeId] as const),
+    ]);
+    commands.push(orderCommand(root, input.order, ids, newId));
+    return commands;
   }
   const areasNamed = (test: (name: string) => boolean) =>
     areas.filter((item) => test(item.slotName)).map((item) => item.nodeId);
