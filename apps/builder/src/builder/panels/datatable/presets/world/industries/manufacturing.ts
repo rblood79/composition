@@ -445,6 +445,8 @@ export const MANUFACTURING: SampleContent = {
     "§monthlyAvailability.hours": ["Running hours", "가동 시간"],
     "§assets.lastUsedOn": ["Last ran on", "마지막 가동일"],
     "§people.upcomingOps": ["Upcoming runs", "예정 가동 일정 수"],
+    "§monthlyLogistics.site": ["Plant", "공장"],
+    "§countRounds.site": ["Plant", "공장"],
   },
   options: {
     orgKinds: [

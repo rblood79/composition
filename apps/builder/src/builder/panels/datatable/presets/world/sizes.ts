@@ -35,6 +35,15 @@ export interface SampleCounts {
   readonly measurements: number;
   readonly inspections: number;
   readonly plannedWork: number;
+  // ── the inventory model's own rows
+  readonly stockDocs: number;
+  readonly stockLines: number;
+  /** An item at a place. */
+  readonly stock: number;
+  readonly shipments: number;
+  readonly countRounds: number;
+  readonly countLines: number;
+  readonly stockAdjustments: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -66,6 +75,13 @@ export const SAMPLE_COUNTS: Readonly<
     measurements: 60,
     inspections: 20,
     plannedWork: 2,
+    stockDocs: 30,
+    stockLines: 80,
+    stock: 30,
+    shipments: 12,
+    countRounds: 3,
+    countLines: 60,
+    stockAdjustments: 6,
   },
   medium: {
     orgs: 30,
@@ -93,6 +109,13 @@ export const SAMPLE_COUNTS: Readonly<
     measurements: 480,
     inspections: 120,
     plannedWork: 6,
+    stockDocs: 160,
+    stockLines: 480,
+    stock: 160,
+    shipments: 60,
+    countRounds: 6,
+    countLines: 480,
+    stockAdjustments: 40,
   },
   large: {
     orgs: 60,
@@ -120,5 +143,12 @@ export const SAMPLE_COUNTS: Readonly<
     measurements: 960,
     inspections: 400,
     plannedWork: 14,
+    stockDocs: 330,
+    stockLines: 990,
+    stock: 600,
+    shipments: 120,
+    countRounds: 10,
+    countLines: 990,
+    stockAdjustments: 90,
   },
 };

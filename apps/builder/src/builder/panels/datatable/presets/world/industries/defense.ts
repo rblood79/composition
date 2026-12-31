@@ -415,6 +415,18 @@ export const DEFENSE: SampleContent = {
     "§monthlyAvailability.hours": ["Flight hours", "비행 시간"],
     "§assets.lastUsedOn": ["Last flown on", "마지막 비행일"],
     "§people.upcomingOps": ["Upcoming flights", "예정 비행 수"],
+    "§stockDocs": ["Supply documents", "수불 문서"],
+    "§stockDocs.kind=in": ["Receipt", "수령"],
+    "§stockDocs.kind=out": ["Issue", "불출"],
+    "§stockDocs.kind=move": ["Transfer between bases", "기지 간 이동"],
+    "§stockLines": ["Supply document lines", "수불 문서 줄"],
+    "§shipments": ["Transport", "수송"],
+    "§shipments.carrier": ["Carrier", "수송 업체"],
+    "§monthlyLogistics": ["Monthly supply", "월별 보급 실적"],
+    "§monthlyLogistics.site": ["Base", "기지"],
+    "§countRounds": ["Inventory checks", "재물 조사 회차"],
+    "§countRounds.site": ["Base", "기지"],
+    "§countLines": ["Inventory check lines", "재물 조사 줄"],
   },
   options: {
     orgKinds: [

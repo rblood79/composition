@@ -114,15 +114,25 @@ const ACTIONS: readonly (readonly [string, SampleText])[] = [
   ["manage", ["Manage", "관리"]],
 ];
 
+/** Thousand won → whole amounts of the language's currency. */
+export const moneyOf = (world: SampleWorld) => (thousands: number) =>
+  world.input.locale === "ko"
+    ? Math.max(100, Math.round(thousands * 10) * 100)
+    : Math.max(1, Math.round(thousands * 0.75));
+
+const made = new WeakMap<SampleWorld, SampleRows>();
+/** Made once for a world: a model reads the partners and the prices the shared tables hold. */
 export function conceptRows(world: SampleWorld): SampleRows {
+  let rows = made.get(world);
+  if (!rows) made.set(world, (rows = makeConceptRows(world)));
+  return rows;
+}
+
+function makeConceptRows(world: SampleWorld): SampleRows {
   const { content, counts, now } = world;
   const ko = world.input.locale === "ko";
   const say = (value: SampleText) => value[ko ? 1 : 0];
-  /** Thousand won → the language's currency. */
-  const money = (thousands: number) =>
-    ko
-      ? Math.max(100, Math.round(thousands * 10) * 100)
-      : Math.max(1, Math.round(thousands * 0.75));
+  const money = moneyOf(world);
   const mail = (local: string, domain = content.domain) =>
     `${local.toLowerCase().replace(/[^a-z0-9]/g, "")}@${domain}`;
   const { partners, partnerContacts } = partnerRows(world, say);

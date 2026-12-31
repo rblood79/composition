@@ -17,6 +17,7 @@ import { limitLevelOptions } from "../../../../../../../../packages/shared/src/c
 import { isDerivedField } from "../../../../../../../../packages/shared/src/collections/derivedField";
 import { SAMPLE_CONCEPTS } from "./concepts";
 import { sampleContent } from "./industries";
+import { keyLabel } from "./modelFields";
 import {
   type FoundSampleWorld,
   sampleFieldId,
@@ -288,7 +289,14 @@ export function buildSampleChange(
     const at = `${table}.${key}`;
     const id = sampleFieldId(world, table, key);
     const isKey = tables[table]!.keyField === `§${at}`;
-    const label = named(`§${at}`, field.label);
+    const own = tables[table]!.name;
+    const label = named(
+      `§${at}`,
+      // (A number called after its table follows the name the industry gives the table.)
+      isKey && field.label[0] === keyLabel(own)[0]
+        ? keyLabel(content.names[`§${table}`] ?? own)
+        : field.label,
+    );
     const semantic = field.semantic ? say(field.semantic) : label;
     const path = (
       place: SampleNamePlace,

@@ -98,6 +98,31 @@ describe("ADR-355 G0 — every declaration, no rows", () => {
     expect(Math.max(...Object.values(LARGE_ROWS))).toBeLessThanOrEqual(1000);
   });
 
+  it("a reference shows a name or a number, never a unit: every table has its title", () => {
+    for (const op of creates(build("manufacturing").ops)) {
+      const title = op.schema.find((field) => field.id === op.titleField);
+      const key = op.schema.find((field) => field.id === op.keyField);
+      const targeted = creates(build("manufacturing").ops).some((other) =>
+        other.schema.some((field) => field.reference?.collectionId === op.id),
+      );
+      if (targeted) expect([op.name, !!title]).toEqual([op.name, true]);
+      expect(title?.id === key?.id || title?.key !== "unit").toBe(true);
+    }
+  });
+
+  it("a table's number is called after the table, as the industry calls it", () => {
+    const keyOf = (industry: "manufacturing" | "defense", table: string) => {
+      const op = creates(build(industry).ops).find((item) =>
+        item.id!.endsWith(`-${table}`),
+      )!;
+      return op.schema.find((field) => field.id === op.keyField)!.label;
+    };
+    expect(keyOf("manufacturing", "stockDocs")).toBe("입출고 문서 번호");
+    expect(keyOf("defense", "stockDocs")).toBe("수불 문서 번호");
+    expect(keyOf("defense", "opRecords")).toBe("비행 기록 번호");
+    expect(keyOf("defense", "people")).toBe("군번");
+  });
+
   it("controls: an aggregate over two steps · of an aggregate · a sum of what a limit leaves is refused", async () => {
     const lines = INVENTORY.tables.stockLines!;
     const changed = (
