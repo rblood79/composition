@@ -14,6 +14,7 @@ import {
 import { readCatalogProjectIcons } from "../../../packages/shared/src/catalog/runtime/projectIcons";
 import type { AssetRef, AssetUrlResolver } from "@composition/shared";
 import type { ProjectContentV2 } from "@composition/shared/assets";
+import { readProjectPart } from "./projectParts";
 
 export interface LoadedCatalogProject {
   document: CatalogDocument;
@@ -28,7 +29,7 @@ export interface LoadedCatalogProject {
 export function loadedCatalogContent(
   content: ProjectContentV2,
   library: CatalogLibrary,
-  assets: ReadonlyMap<string, { bytes: Uint8Array; mime: string }>,
+  assets: RawCatalogProject["assets"],
 ): LoadedCatalogProject {
   const { document, extras } = readCatalogProjectContent(content, library);
   // (ADR-286: the data definitions are the document's entries — validated with it.)
@@ -55,18 +56,25 @@ export function loadedCatalogContent(
       throw new Error(`MISSING_ASSET:${ref}`);
   }
   const urls = new Map<AssetRef, string>();
+  const made: string[] = [];
+  const revoke = () => {
+    for (const url of made.splice(0)) URL.revokeObjectURL(url);
+  };
   try {
     for (const ref of refs) {
       const asset = assets.get(hashFromRef(ref)!)!;
-      urls.set(
-        ref as AssetRef,
-        URL.createObjectURL(
-          new Blob([asset.bytes as BlobPart], { type: asset.mime }),
-        ),
+      if ("url" in asset) {
+        urls.set(ref as AssetRef, asset.url);
+        continue;
+      }
+      const url = URL.createObjectURL(
+        new Blob([asset.bytes as BlobPart], { type: asset.mime }),
       );
+      made.push(url);
+      urls.set(ref as AssetRef, url);
     }
   } catch (error) {
-    for (const url of urls.values()) URL.revokeObjectURL(url);
+    revoke();
     throw error;
   }
   return {
@@ -79,7 +87,7 @@ export function loadedCatalogContent(
       subscribe: () => () => {},
     },
     dispose: () => {
-      for (const url of urls.values()) URL.revokeObjectURL(url);
+      revoke();
       urls.clear();
     },
   };
@@ -92,7 +100,11 @@ export function loadedCatalogContent(
  */
 export interface RawCatalogProject {
   content: ProjectContentV2;
-  assets: ReadonlyMap<string, { bytes: Uint8Array; mime: string }>;
+  /** Bytes the file held, or — a project folder's — the address each is asked for at when it is drawn. */
+  assets: ReadonlyMap<
+    string,
+    { bytes: Uint8Array; mime: string } | { url: string }
+  >;
 }
 
 /**
@@ -178,7 +190,8 @@ export async function readCatalogProjectFile(
 }
 
 /**
- * v2 part와 자산은 manifest 위치 기준으로 읽는다. old JSON fallback은 없다.
+ * v2 part와 자산은 manifest 위치 기준으로 읽는다. old JSON fallback은 없다. 폴더의 자산은 미리 받지 않고 주소로 가리킨다
+ * (ADR-356 결정 5 — 온전함은 묶음 기록의 해시가 맡는다). manifest 는 이름이 고정이라 캐시 없이 읽는다 (§9).
  * `fetcher` 를 주지 않으면 진입 HTML 이 같은 주소로 시작해 둔 요청을 먼저 쓴다 (한 번).
  */
 export async function readCatalogProjectUrl(
@@ -191,12 +204,12 @@ export async function readCatalogProjectUrl(
   );
   const request = fetcher ?? fetch;
   const started = fetcher ? undefined : takeStartedRequest(target);
-  const response = await (started ?? request(target));
+  const response = await (started ?? request(target, { cache: "no-store" }));
   if (!response.ok) throw new Error(`PROJECT_HTTP_${response.status}`);
   if (response.headers.get("content-type")?.includes("text/html"))
     throw new Error("PROJECT_NOT_FOUND");
   const bytes = new Uint8Array(await response.arrayBuffer());
-  const { isZipBytes, openV2Zip, readV2Generation } =
+  const { assetPath, isZipBytes, openV2Zip, readV2Generation } =
     await import("@composition/shared/assets");
   if (isZipBytes(bytes)) {
     const read = await readV2Generation(await openV2Zip(bytes));
@@ -204,14 +217,24 @@ export async function readCatalogProjectUrl(
   }
   const text = new TextDecoder().decode(bytes);
   if (JSON.parse(text)?.formatVersion === "2.0.0") {
-    const read = await readV2Generation({
-      async read(path) {
-        if (path === "manifest.json") return bytes;
-        const result = await request(new URL(path, target).href);
-        return result.ok ? new Uint8Array(await result.arrayBuffer()) : null;
+    const read = await readV2Generation(
+      {
+        read: (path) =>
+          path === "manifest.json"
+            ? Promise.resolve(bytes)
+            : readProjectPart(new URL(path, target).href, fetcher),
       },
-    });
-    return { content: read.content, assets: read.assets };
+      { assetBytes: false },
+    );
+    return {
+      content: read.content,
+      assets: new Map(
+        read.manifest.assets.map((entry) => [
+          entry.hash,
+          { url: new URL(assetPath(entry), target).href },
+        ]),
+      ),
+    };
   }
   return readCatalogProjectText(text);
 }

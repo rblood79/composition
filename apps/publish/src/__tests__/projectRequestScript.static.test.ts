@@ -35,7 +35,7 @@ function run(
   response?: Promise<Response>,
   delivered = false,
 ) {
-  /** fetch 호출마다의 인자 전체 — 주소 하나만 넘겨야 앱의 `fetch(target)` 과 같은 요청이다. */
+  /** fetch 호출마다의 인자 전체 — 앱의 `fetch(target, { cache: "no-store" })` 과 같은 요청이다. */
   const requested: unknown[][] = [];
   const answer = response ?? new Promise<Response>(() => {});
   const window: Record<string, unknown> = {};
@@ -134,7 +134,7 @@ describe.each(Object.entries(ENTRIES))("진입 HTML (%s)", (_name, path) => {
     (_case, href, expected) => {
       const { requested, answer, held, keys } = run(body, href);
       expect(catalogProjectRequestUrl(sourceOf(href), href)).toBe(expected);
-      expect(requested).toEqual([[expected]]);
+      expect(requested).toEqual([[expected, { cache: "no-store" }]]);
       expect(keys).toEqual([CATALOG_PROJECT_REQUEST_KEY]);
       expect(held?.url).toBe(expected);
       // 읽는 쪽이 받는 것은 그 요청의 응답이다 (answer 는 끝나지 않는 promise — 아직 대기 중).
@@ -152,7 +152,7 @@ describe.each(Object.entries(ENTRIES))("진입 HTML (%s)", (_name, path) => {
       expect(catalogProjectRequestUrl(sourceOf(href, true), href)).toBe(
         expected,
       );
-      expect(requested).toEqual([[expected]]);
+      expect(requested).toEqual([[expected, { cache: "no-store" }]]);
       expect(held?.url).toBe(expected);
     },
   );

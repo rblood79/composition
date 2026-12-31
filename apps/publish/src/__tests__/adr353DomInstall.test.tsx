@@ -474,6 +474,7 @@ describe("the boot module", () => {
     expect(importsOf("../boot.ts")).toEqual([
       "./definitionRequests",
       "./featureInstall",
+      "./projectParts",
       "runtime/domFamilies",
       "scope/domFamilyHints",
     ]);

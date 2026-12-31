@@ -13,7 +13,6 @@
  * 은 Builder · Preview 의 공유를 위한 것이라 여기서는 쓰지 않는다 — Publish 의 묶음은 아래 셋이다
  * (부팅 모듈 · 모든 문서가 받는 core · DOM family 의 절반 이상이 같이 쓰는 RAC 모듈 — ADR-353 Phase 2).
  */
-import { readdirSync, readFileSync } from "fs";
 import { resolve } from "path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -34,6 +33,7 @@ const featureManifest =
   process.env.PUBLISH_FEATURES === "off"
     ? undefined
     : readPublishFeatureManifest();
+import { publishLicenses } from "./vite.publishLicenses.ts";
 import { publishRuntimeFiles } from "./vite.publishRuntimeFiles.ts";
 import {
   lazyJsWithoutModulePreload,
@@ -80,27 +80,6 @@ function publishBootScript(base: string): Plugin {
           },
         ];
       },
-    },
-  };
-}
-
-/**
- * ADR-356 HC8 — the license of every font the runtime ships goes with it: `licenses/` beside the entry
- * HTML (the fonts themselves are imported — `apps/publish/src/fontFiles.ts`).
- */
-function publishFontLicenses(): Plugin {
-  const folder = resolve(import.meta.dirname, "public/fonts");
-  return {
-    name: "composition:publish-font-licenses",
-    apply: "build",
-    generateBundle() {
-      for (const name of readdirSync(folder))
-        if (name.endsWith("-LICENSE.txt"))
-          this.emitFile({
-            type: "asset",
-            fileName: `licenses/${name}`,
-            source: readFileSync(resolve(folder, name)),
-          });
     },
   };
 }
@@ -246,7 +225,7 @@ export default defineConfig({
     // (`PUBLISH_FEATURES=off`: the manifest's generator reads the graph before they are split.)
     ...(featureManifest ? [publishFeatureSeams(featureManifest)] : []),
     entryImportedFirst(),
-    publishFontLicenses(),
+    publishLicenses(),
     // (last: it lists what the others wrote)
     publishRuntimeFiles(),
   ],
@@ -285,7 +264,7 @@ export default defineConfig({
               // (ADR-353 Phase 3 — the definition data's requests and the scope table's reader too. The
               //  hint table is not here: only a document that takes the whole data receives it.
               //  Phase 4 — the feature units' loaders and what decides them.)
-              test: /(?:catalog[\\/]runtime[\\/]domFamilies|catalog[\\/]scope[\\/]domFamilyHints|catalog[\\/]scope[\\/](?:definitionGroups|definitionDataTypes|requiredSet|dependencyTable|libraryScope|featureNeeds)|catalog[\\/]designSystem[\\/]defaultId|publish[\\/]src[\\/](?:boot|definitionRequests|featureInstall))\.ts$|vite[\\/]preload-helper|composition-feature-units$/,
+              test: /(?:catalog[\\/]runtime[\\/]domFamilies|catalog[\\/]scope[\\/]domFamilyHints|catalog[\\/]scope[\\/](?:definitionGroups|definitionDataTypes|requiredSet|dependencyTable|libraryScope|featureNeeds)|catalog[\\/]designSystem[\\/]defaultId|publish[\\/]src[\\/](?:boot|definitionRequests|featureInstall|projectParts))\.ts$|vite[\\/]preload-helper|composition-feature-units$/,
               priority: 2,
             },
             {

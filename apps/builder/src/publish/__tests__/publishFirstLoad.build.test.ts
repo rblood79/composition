@@ -212,6 +212,7 @@ describe("Publish 산출물 — ADR-353 G6", () => {
       "Inter-LICENSE.txt",
       "MonoplexKR-LICENSE.txt",
       "Pretendard-LICENSE.txt",
+      "THIRD-PARTY-NOTICES.txt",
     ]);
   });
 

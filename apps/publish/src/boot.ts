@@ -29,6 +29,7 @@ import {
   scopedDefinitionRequests,
 } from "./definitionRequests";
 import { documentFeatureUnits, installFeatureUnits } from "./featureInstall";
+import { startProjectPart } from "./projectParts";
 
 /**
  * Start the requests of these DOM families (unknown names are no family) and of the feature units a
@@ -67,14 +68,21 @@ function fileOf(
  * scope table's own answer; any other document's are read from the text with the hint table, which
  * only that path receives.
  */
-async function startDocumentRequests(text: string): Promise<void> {
+async function startDocumentRequests(
+  given: string,
+  url: string,
+): Promise<void> {
   const config = definitionDataConfig();
   // The app asks for the theme ladders with the library (`openProject.ts` — every load), a chunk it
   // otherwise finds only after its data is installed.
   void import("../../../packages/shared/src/catalog/runtime/ladderGenerate").catch(
     () => {},
   );
-  const file = fileOf(text);
+  // ADR-356 — a project folder's manifest holds no document: its part is followed here (the app reads
+  //   the same request — `projectParts.ts`).
+  const folder = await folderDocument(given, url);
+  const text = folder?.text ?? given;
+  const file = folder ? folder.file() : fileOf(text);
   const document = file?.document;
   const scoped =
     config && document
@@ -94,8 +102,53 @@ async function startDocumentRequests(text: string): Promise<void> {
   startFamilies(
     catalogDomFamilyHintsOf(text, CATALOG_DOM_FAMILY_HINTS),
     // (the dev server ships no units — and a text that is no project file names no document)
-    document ?? safeDocument(text),
+    document ?? (folder ? undefined : safeDocument(text)),
   );
+}
+
+/** The document part of a v2 manifest as a file (`undefined`: the text is no manifest). */
+async function folderDocument(
+  text: string,
+  url: string,
+): Promise<
+  { text: string; file: () => ReturnType<typeof fileOf> } | undefined
+> {
+  let parts: Record<string, { path?: unknown } | undefined>;
+  try {
+    const manifest = JSON.parse(text) as {
+      formatVersion?: unknown;
+      parts?: typeof parts;
+    } | null;
+    if (manifest?.formatVersion !== "2.0.0" || !manifest.parts)
+      return undefined;
+    parts = manifest.parts;
+  } catch {
+    return undefined;
+  }
+  for (const part of Object.values(parts))
+    if (typeof part?.path === "string")
+      void startProjectPart(new URL(part.path, url).href);
+  const path = parts.document?.path;
+  const bytes =
+    typeof path === "string"
+      ? await startProjectPart(new URL(path, url).href)
+      : null;
+  if (!bytes) return undefined;
+  const document = new TextDecoder().decode(bytes);
+  return {
+    text: document,
+    file: () => {
+      if (!definitionDataConfig()) return undefined;
+      try {
+        return {
+          document: JSON.parse(document) as unknown,
+          ...(parts.designSystem ? { designSystem: true } : {}),
+        };
+      } catch {
+        return undefined;
+      }
+    },
+  };
 }
 
 /** The document of a project file's text — where `fileOf` was not asked (no definition data shipped). */
@@ -120,5 +173,5 @@ if (started && !/\.zip(?:$|[?#])/i.test(started.url))
   void started.response
     // (a copy — the app reads the response itself)
     .then((response) => (response.ok ? response.clone().text() : ""))
-    .then(startDocumentRequests)
+    .then((text) => startDocumentRequests(text, started.url))
     .catch(() => {});

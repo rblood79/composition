@@ -25,15 +25,17 @@
             ? new URL("manifest.json", base)
             : base;
           // 본문까지 여기서 받는다 — Response 만 걸어 두면 앱이 읽기 시작할 때까지 본문 수신이 버퍼 크기에서 멈춘다.
-          var response = fetch(target.href).then(function (answer) {
-            return answer.arrayBuffer().then(function (bytes) {
-              return new Response(bytes.byteLength ? bytes : null, {
-                status: answer.status,
-                statusText: answer.statusText,
-                headers: answer.headers,
+          var response = fetch(target.href, { cache: "no-store" }).then(
+            function (answer) {
+              return answer.arrayBuffer().then(function (bytes) {
+                return new Response(bytes.byteLength ? bytes : null, {
+                  status: answer.status,
+                  statusText: answer.statusText,
+                  headers: answer.headers,
+                });
               });
-            });
-          });
+            },
+          );
           // (거절은 앱이 이 promise 를 기다릴 때 받는다 — 여기서는 unhandledrejection 만 막는다.)
           response.catch(function () {});
           window.__compositionProjectRequest = {

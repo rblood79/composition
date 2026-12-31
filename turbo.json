@@ -9,7 +9,10 @@
         "package.json",
         "tsconfig.json",
         "vite.config.ts",
-        "vite.*.ts"
+        "vite.*.ts",
+        "*.html",
+        "publish/**",
+        "public/**"
       ]
     },
     "build:all": {

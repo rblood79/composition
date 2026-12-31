@@ -138,7 +138,8 @@ export async function buildV2Generation(
   },
 ): Promise<V2Generation> {
   const files = new Map<string, Uint8Array>();
-  const refs = findAssetRefs([content.document, content.fontRegistry]);
+  // (읽는 쪽이 찾는 범위와 같다 — `catalogProject.ts` 는 내용 전체의 참조에 바이트를 요구한다.)
+  const refs = findAssetRefs(content);
   const assets: V2AssetEntry[] = [];
   for (const ref of [...refs].sort()) {
     const hash = hashFromRef(ref) as string;
@@ -221,6 +222,7 @@ function parseManifest(bytes: Uint8Array | null): ManifestV2 | null {
 async function readGeneration(
   source: V2Source,
   manifest: ManifestV2,
+  options: V2ReadOptions,
 ): Promise<Omit<V2ReadResult, "recovered"> | null> {
   const values: Partial<Record<V2PartKey, unknown>> = {};
   for (const [key, ref] of Object.entries(manifest.parts) as [
@@ -237,7 +239,7 @@ async function readGeneration(
     }
   }
   const assets = new Map<string, V2AssetBytes>();
-  for (const entry of manifest.assets) {
+  for (const entry of options.assetBytes === false ? [] : manifest.assets) {
     const bytes = await source.read(assetPath(entry));
     if (!bytes || (await sha256Hex(bytes)) !== entry.hash) return null;
     assets.set(entry.hash, {
@@ -266,23 +268,32 @@ async function readGeneration(
   };
 }
 
+export interface V2ReadOptions {
+  /**
+   * `false` — 자산의 바이트를 받지 않는다 (`assets` 는 빈 map). 자산을 주소로 가리키는 화면이 쓴다: 무엇이 있는지는
+   * `manifest.assets` 가 말한다 (ADR-356 결정 5).
+   */
+  assetBytes?: false;
+}
+
 /**
  * v2 읽기 — `manifest.json` 이 유효하지 않으면 `manifests/` 를 revision 내림차순으로 훑어
  * 파일이 전부 있는 첫 세대를 쓴다. 어느 세대도 없으면 `V2FormatError`.
  */
 export async function readV2Generation(
   source: V2Source,
+  options: V2ReadOptions = {},
 ): Promise<V2ReadResult> {
   const current = parseManifest(await source.read("manifest.json"));
   if (current) {
-    const read = await readGeneration(source, current);
+    const read = await readGeneration(source, current, options);
     if (read) return { ...read, recovered: false };
   }
   const names = (await source.listManifests?.()) ?? [];
   for (const name of [...names].sort().reverse()) {
     const manifest = parseManifest(await source.read(`manifests/${name}`));
     if (!manifest) continue;
-    const read = await readGeneration(source, manifest);
+    const read = await readGeneration(source, manifest, options);
     if (read) return { ...read, recovered: true };
   }
   throw new V2FormatError(
@@ -315,15 +326,29 @@ export function isZipBytes(bytes: Uint8Array): boolean {
 }
 
 export async function packV2Zip(generation: V2Generation): Promise<Blob> {
+  return packFilesZip(
+    [
+      ["manifest.json", encodeManifest(generation.manifest)],
+      ...generation.files,
+    ],
+    // 이미지 · 폰트는 이미 압축된 형식이라 STORE, JSON part 만 DEFLATE
+    { stored: (path) => !path.startsWith("parts/") },
+  );
+}
+
+/** 파일 (경로 → 바이트) 그대로의 zip. `date` 는 파일마다 적히는 시각 (없으면 지금). */
+export async function packFilesZip(
+  files: Iterable<readonly [path: string, bytes: Uint8Array]>,
+  options: { stored: (path: string) => boolean; date?: Date },
+): Promise<Blob> {
   const JSZip = (await import("jszip")).default;
   const zip = new JSZip();
-  zip.file("manifest.json", encodeManifest(generation.manifest));
-  for (const [path, bytes] of generation.files) {
-    // 이미지 · 폰트는 이미 압축된 형식이라 STORE, JSON part 만 DEFLATE
+  for (const [path, bytes] of files)
     zip.file(path, bytes, {
-      compression: path.startsWith("parts/") ? "DEFLATE" : "STORE",
+      createFolders: false,
+      compression: options.stored(path) ? "STORE" : "DEFLATE",
+      ...(options.date ? { date: options.date } : {}),
     });
-  }
   return zip.generateAsync({ type: "blob", mimeType: "application/zip" });
 }
 

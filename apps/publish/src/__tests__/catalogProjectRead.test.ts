@@ -211,7 +211,7 @@ describe("걸어 둔 첫 요청", () => {
     // 두 번째 읽기 (다시 시도) 는 새로 요청한다.
     await readCatalogProjectUrl("/manifest.json");
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher).toHaveBeenCalledWith(target);
+    expect(fetcher).toHaveBeenCalledWith(target, { cache: "no-store" });
   });
 
   it("`/` 로 끝나는 주소는 manifest.json 을 붙인 주소로 맞춘다", async () => {
@@ -234,7 +234,7 @@ describe("걸어 둔 첫 요청", () => {
     hold("http://localhost/other.json", Promise.resolve(other));
     await readCatalogProjectUrl("/manifest.json");
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher).toHaveBeenCalledWith(target);
+    expect(fetcher).toHaveBeenCalledWith(target, { cache: "no-store" });
     expect(other.bodyUsed).toBe(false);
   });
 
