@@ -820,8 +820,12 @@ export interface ChartSourceColumn {
   /** 필드 색인에 등록되는 id (컬렉션 schema 의 필드). 결과 schema 의 집계 열은 없다 — key 로 저장한다. */
   id?: string;
   type: "number" | "string" | "date" | "other";
-  /** 컬렉션의 키 필드 (`keyField`) — 행 식별자라 자동 지정에서 뒤로 미룬다. `id` 라는 이름의 열도 같다. */
-  identifier?: true;
+
+  /**
+   * ADR-355 결정 12 — 자동 지정에서의 자리: 작은 수가 먼저, `avoid` 는 작성자가 적었을 때만 읽는다. 표의 선언
+   * (선택지 · 제목 · 집계 금지 · 식별자 …) 에서 Builder 가 채운다. 없으면 표의 열 순서다.
+   */
+  auto?: "avoid" | number;
 }
 
 /** 시간 스케일 (`dimensionScale: time`) 을 읽는 종류 — 그 밖의 종류에 남으면 그리지 못한다 (ADR-216). */
@@ -853,9 +857,23 @@ export function chartTypeScalePatch(
   return column?.type === "date" ? { dimensionScale: "time" } : {};
 }
 
-/** 행 식별 열 — 값이 측정치가 아니다 (자동 지정은 다른 후보가 없을 때만 쓴다). */
-const isIdentifier = (column: ChartSourceColumn): boolean =>
-  column.identifier === true || column.key === "id";
+/**
+ * 자동으로 고르지 않는 열 — 선언이 없으면 `id` 라는 열 (행 번호는 측정치가 아니다). 역할 맞춤과 산점도의 간격 바꾸기
+ * (`chartScalePatch`) 가 같이 읽는다.
+ */
+export const chartColumnAvoided = (column: ChartSourceColumn): boolean =>
+  column.auto === undefined ? column.key === "id" : column.auto === "avoid";
+
+/** 자동 지정의 순위 (작은 수 먼저). 어느 형이든 받는 역할은 글자가 숫자보다 먼저다 — 마디 · 갈래의 이름. */
+const autoRank = (
+  column: ChartSourceColumn,
+  accepts: ChartRoleAccepts,
+): number =>
+  typeof column.auto === "number"
+    ? column.auto + (accepts === "any" && column.type === "number" ? 10 : 0)
+    : 0;
+/** 글자 목록 역할 (treemap 의 경로) 이 자동으로 받는 열 수. */
+const TEXT_LIST_LIMIT = 2;
 
 /**
  * 컬렉션 schema 의 필드 형 (`DATA_FIELD_TYPES`) → Chart 열 형. 숫자 · 날짜 · 글자만 — 그 밖 (boolean · 목록 ·
@@ -902,11 +920,12 @@ const fits = (column: ChartSourceColumn, accepts: ChartRoleAccepts): boolean =>
  * 원천이 바뀔 때 역할을 맞추는 patch (값 `undefined` = 지움). 순수 함수 — 연결 · 다른 원천으로 변경 · 해제가 같은
  * 함수를 지나고, 패널의 「다시 맞추기」 도 같다.
  * 1. 역할이 가리키는 열 (값이 없으면 기본 열 이름) 이 원천에 있고 형이 맞으면 둔다 — 같은 원천을 다시 연결해도 지정이
- *    남는다.
+ *    남는다. 기본 열 이름으로 읽히는 열이 자동으로 고르지 않는 열이면 (`auto: "avoid"` · 식별 열) 두지 않는다.
  * 2. 해제일 때만: 그 종류의 표본 지정 (`sample`) 이 가리키는 열이 원천 (= 표본) 에 있으면 그것으로.
- * 3. 필수 역할이면 그 종류가 받는 형에 맞는 원천의 첫 열 (다른 역할에 준 열은 건너뜀). 목록 역할은 형이 맞는 열을
- *    순서대로 `listLimit` 개까지.
- * 4. 그 밖 (맞는 열이 없음 · 선택 역할) 은 지운다 — 필수면 scene 이 `role.missing`.
+ * 3. 필수 역할이면 그 종류가 받는 형에 맞는 열 가운데 순위 (`auto`) 가 앞선 열, 같으면 원천의 첫 열 (다른 역할에 준
+ *    열 · 자동으로 고르지 않는 열은 건너뜀). 숫자 목록 역할은 `listLimit` 개, 글자 목록 역할은 둘까지.
+ * 4. 그 밖 (맞는 열이 없음 · 선택 역할) 은 지운다 — 필수면 scene 이 `role.missing`. 지우면 기본 열 이름이 고르지 않은
+ *    열을 다시 읽으면 해제 (`""` · 목록은 `[]`) 로 적는다 (ADR-355).
  * 저장 값: id 가 있는 열은 `#id`, 없는 열 (집계 · 표본) 은 key. 기본 열 이름과 같은 key 는 쓰지 않고 지운다
  * (Decision 8 — 기본 열 이름으로 읽힌다).
  */
@@ -942,9 +961,11 @@ export function reconcileChartRoles(input: {
       props.sizeField ?? chartRoleDef("sizeField")?.defaultField,
     );
     // (해제 — 지금 가리키는 열이 표본에 없으면 X 가 돌아갈 표본 열로 본다.)
+    const named = byRef(props.dimension ?? fallback);
     const held =
-      byRef(props.dimension ?? fallback) ??
-      (sample ? byRef(sample.dimension ?? fallback) : undefined);
+      (named && props.dimension === undefined && chartColumnAvoided(named)
+        ? undefined
+        : named) ?? (sample ? byRef(sample.dimension ?? fallback) : undefined);
     const time =
       held?.type === "date"
         ? true
@@ -954,7 +975,7 @@ export function reconcileChartRoles(input: {
             columns.filter(
               (column) =>
                 column.type === "number" &&
-                !isIdentifier(column) &&
+                !chartColumnAvoided(column) &&
                 column !== sized,
             ).length < 2;
     if (time !== (props.dimensionScale === "time")) {
@@ -974,9 +995,15 @@ export function reconcileChartRoles(input: {
     const found = refs.map(byRef);
     // 형이 맞는 열일 때만 — 숫자 역할이 글자 열을 가리키면 다시 연결해도 그대로 남았다 (Phase 5 live).
     const accepts = chartRoleAccepts(shaped, roleUse);
+    const isWritten = props[roleUse.role] !== undefined;
     if (
       refs.length > 0 &&
-      found.every((column) => column !== undefined && fits(column, accepts))
+      found.every(
+        (column) =>
+          column !== undefined &&
+          fits(column, accepts) &&
+          (isWritten || !chartColumnAvoided(column)),
+      )
     ) {
       keep.add(roleUse.role);
       found.forEach((column) => taken.add(column!.key));
@@ -998,28 +1025,38 @@ export function reconcileChartRoles(input: {
       patch[roleUse.role] = sample[roleUse.role];
       continue;
     }
-    const fitting = columns.filter(
-      (column) => !taken.has(column.key) && fits(column, accepts),
-    );
-    const measured = fitting.filter((column) => !isIdentifier(column));
-    // 식별 열을 빼고도 남은 필수 숫자 역할 (X · Y) 을 다 채울 수 있을 때만 뺀다 — 모자라면 열 순서대로.
-    const needed =
-      accepts === "number"
-        ? roles
-            .slice(roles.indexOf(roleUse))
-            .filter(
-              (own) =>
-                own.required &&
-                !keep.has(own.role) &&
-                chartRoleAccepts(shaped, own) === "number",
-            ).length
-        : 1;
-    const free = measured.length >= Math.max(1, needed) ? measured : fitting;
+    const free = columns
+      .filter(
+        (column) =>
+          !taken.has(column.key) &&
+          fits(column, accepts) &&
+          !chartColumnAvoided(column),
+      )
+      .sort((a, b) => autoRank(a, accepts) - autoRank(b, accepts));
     if (!roleUse.required || free.length === 0) {
-      patch[roleUse.role] = undefined;
+      // (비워 두면 기본 열 이름이 자동으로 고르지 않는 열을 읽는다 — 그때만 해제로 적는다.)
+      const fallback = [def.defaultField ?? []].flat();
+      const readsAvoided =
+        !roleUse.written &&
+        fallback.some((key) => {
+          const column = byRef(key);
+          return column !== undefined && chartColumnAvoided(column);
+        });
+      patch[roleUse.role] = !readsAvoided
+        ? undefined
+        : def.kind === "fields"
+          ? []
+          : "";
       continue;
     }
-    const chosen = def.kind === "fields" ? free.slice(0, listLimit) : [free[0]];
+    const chosen = free.slice(
+      0,
+      def.kind !== "fields"
+        ? 1
+        : accepts === "number"
+          ? listLimit
+          : TEXT_LIST_LIMIT,
+    );
     chosen.forEach((column) => taken.add(column.key));
     const values = chosen.map(stored);
     patch[roleUse.role] =

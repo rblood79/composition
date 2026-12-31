@@ -30,6 +30,36 @@ describe("chartScalePatch — 산점도의 범주 간격", () => {
     });
   });
 
+  // 판독 (2027-01-01, ADR-355) — 숨긴 숫자 · 식별자 · 감사 날짜로 X 를 옮겼다.
+  it("자동으로 고르지 않는 열로는 옮기지 않는다", () => {
+    const rows = [
+      {
+        day: "2026-05-04",
+        inner: 1,
+        badge: 7,
+        amount: 3,
+        madeAt: "2026-05-05",
+      },
+    ];
+    const columns = [
+      { key: "day", type: "date" as const, auto: 3 },
+      { key: "inner", type: "number" as const, auto: "avoid" as const },
+      { key: "badge", type: "number" as const, auto: "avoid" as const },
+      { key: "amount", type: "number" as const, auto: 0 },
+      { key: "madeAt", type: "date" as const, auto: "avoid" as const },
+    ];
+    const props = { ...scatter, dimension: "day", metric: "amount" };
+    expect(chartScalePatch(props, "category", rows, columns)).toBeUndefined();
+    expect(
+      chartScalePatch(
+        { chartType: "scatter", dimension: "amount", metric: "inner" },
+        "time",
+        rows,
+        columns.filter((column) => column.key !== "day"),
+      ),
+    ).toEqual({ dimensionScale: "time" });
+  });
+
   it("지금 X 를 읽을 수 있으면 X 는 두고, 행이 없거나 다른 종류면 스케일만 적는다", () => {
     expect(
       chartScalePatch({ chartType: "scatter" }, "category", [

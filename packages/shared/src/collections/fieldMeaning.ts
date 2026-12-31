@@ -570,6 +570,39 @@ export function aggregateReadsUnit(
   );
 }
 
+/**
+ * ADR-355 Decision 12 — where a field stands when a Chart takes its columns by itself: the least
+ * number first, `avoid` never. From what the table declares, not from names — only a table that
+ * declares no key has the column called `id`, else `key`, for one (as a hierarchy's key is found).
+ */
+export function fieldAutoRank(
+  field: FieldMeaningSource & Pick<CatalogDataField, "format">,
+  table: {
+    readonly keyField?: string;
+    readonly titleField?: string;
+    readonly schema: readonly { readonly key: string }[];
+  },
+): "avoid" | number {
+  const isKey = table.keyField
+    ? field.id === table.keyField
+    : field.key ===
+      ["id", "key"].find((key) => table.schema.some((own) => own.key === key));
+  if (
+    isKey ||
+    field.role ||
+    field.visibility === "hidden" ||
+    (field.format && AVOIDED_FORMATS.has(field.format))
+  )
+    return "avoid";
+  if (field.type === "number") return field.aggregate === "none" ? 1 : 0;
+  if (fieldOptionsOf(field)) return 0;
+  if (field.id !== undefined && field.id === table.titleField) return 1;
+  if (field.type === "date") return 3;
+  if (field.type === "reference") return 4;
+  return field.type === "array" || field.type === "object" ? 5 : 2;
+}
+const AVOIDED_FORMATS: ReadonlySet<string> = new Set(["email", "url", "image"]);
+
 export type FieldAggregateRefusal =
   | "forbidden"
   | "mixedUnits"

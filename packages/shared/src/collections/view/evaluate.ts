@@ -46,7 +46,13 @@ import {
 import { sessionNow } from "../sessionClock";
 import { resolveScheduleTimeZone } from "../scheduleTimeZone";
 import { fieldReferenceOf } from "../fieldReference";
-import { fieldOptionSortOf, fieldOrderedAggregate } from "../fieldMeaning";
+import {
+  aggregateReadsUnit,
+  fieldAggregateRefusal,
+  fieldOptionSortOf,
+  fieldOrderedAggregate,
+  unitStateOf,
+} from "../fieldMeaning";
 import type { FieldOption } from "../../catalog/document/types";
 import { VIEW_SEARCH_CONDITION_ID, viewReadsShownCell } from "./cellReading";
 import { withComputedCells } from "../formula/compute";
@@ -929,6 +935,41 @@ export function viewResultSchema(
   return fields;
 }
 
+/** The result columns of a grouped view its fields refuse whatever the rows hold: always blank. */
+export function viewRefusedAggregates(
+  query: ViewQuery,
+  schema: readonly ViewRunField[],
+  references?: ViewRunInput["references"],
+): ReadonlySet<string> {
+  return new Set(
+    (query.aggregates ?? []).flatMap(({ fn, field, as }) =>
+      field &&
+      ((field.length > 1 && viewAggregateCrossed(fn)) ||
+        fieldAggregateRefusal(viewFieldOf(field, schema, references), fn))
+        ? [as]
+        : [],
+    ),
+  );
+}
+
+/**
+ * ADR-355 R20 — a server's answer to a grouped view, with the aggregates its fields refuse blank as
+ * the run here has them (what the field alone says: the server's rows hold no units).
+ */
+export function withoutRefusedAggregates(
+  rows: readonly unknown[],
+  query: ViewQuery,
+  schema: readonly ViewRunField[],
+  references?: ViewRunInput["references"],
+): readonly unknown[] {
+  const refused = viewRefusedAggregates(query, schema, references);
+  if (!refused.size) return rows;
+  const blank = Object.fromEntries([...refused].map((as) => [as, null]));
+  return rows.map((row) =>
+    row !== null && typeof row === "object" ? { ...row, ...blank } : row,
+  );
+}
+
 const groupKeyOf = (value: unknown) =>
   JSON.stringify(value === undefined ? null : value);
 
@@ -1175,6 +1216,7 @@ function aggregateOf(
   field: ViewRunField | undefined,
   rows: readonly unknown[],
   sourceApplied: number,
+  schema: readonly ViewRunField[],
 ): unknown {
   if (aggregate.fn === "count" || aggregate.fn === "applied")
     return viewAggregateOf(aggregate.fn, () => [], rows.length, sourceApplied);
@@ -1182,6 +1224,18 @@ function aggregateOf(
   // (ADR-343 Decision 7 — a value read through a reference is repeated once for each row pointing at
   //  its target: its sum · mean · median is not the target's — blank, never a wrong number.)
   if (field.read && viewAggregateCrossed(aggregate.fn)) return null;
+  // (ADR-355 R20 — the judgement an element's aggregate and a rollup pass: a field that is not added
+  //  up — a rate — or units that do not go together are blank here too. The unit of a value read
+  //  through a reference is the target's: its rows do not hold it.)
+  const unitState =
+    !field.read && aggregateReadsUnit(field, schema, aggregate.fn)
+      ? unitStateOf(
+          field,
+          schema,
+          rows as readonly Readonly<Record<string, unknown>>[],
+        )
+      : undefined;
+  if (fieldAggregateRefusal(field, aggregate.fn, unitState)) return null;
   return viewAggregateOf(
     aggregate.fn,
     () => rows.map((row) => cellOf(row, field)),
@@ -1247,6 +1301,7 @@ function groupRows(
         field,
         group.rows,
         sourceApplied,
+        schema,
       );
     return row;
   });

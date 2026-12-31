@@ -27,6 +27,7 @@ import { fieldReferenceOf } from "../collections/fieldReference";
 import { resolveBusinessActionFields } from "../collections/businessAction";
 import { limitUnitSteps } from "../collections/derivedField";
 import {
+  aggregateReadsUnit,
   fieldAggregateRefusal,
   fieldOptionsOf,
   unitFieldOf,
@@ -122,6 +123,7 @@ import type {
   Scalar,
   StateVariableEntry,
   ViewComparison,
+  ViewAggregate,
   ViewCondition,
   ViewConditionGroup,
   ViewEntry,
@@ -129,7 +131,10 @@ import type {
 } from "../catalog/document/types";
 import { isPropVar, isPropWhen } from "../catalog/document/valueType";
 import { resolveField } from "../collections/resolveBoundCollection";
-import { viewRunSchema } from "../collections/view/evaluate";
+import {
+  viewAggregateCrossed,
+  viewRunSchema,
+} from "../collections/view/evaluate";
 import type { CatalogReader, PropWrites } from "../catalog/document/types";
 import {
   DEFAULT_QUERY_SUFFIXES,
@@ -2119,41 +2124,73 @@ class Generator {
     rows: string,
   ): string[] {
     return (query.aggregates ?? []).map((aggregate) => {
-      const field = aggregate.field
-        ? this.pathKey(code.collectionId, aggregate.field)
-        : "";
-      const name = property(aggregate.as);
-      switch (aggregate.fn) {
-        case "count":
-          return `${name}: ${rows}.length`;
-        case "sum":
-          return `${name}: ${rows}.reduce((sum, row) => sum + Number(row.${field} ?? 0), 0)`;
-        case "mean":
-          return `${name}: ${rows}.reduce((sum, row) => sum + Number(row.${field} ?? 0), 0) / ${rows}.length`;
-        case "min":
-          return `${name}: ${rows}.map(row => row.${field}).toSorted()[0]`;
-        case "max":
-          return `${name}: ${rows}.map(row => row.${field}).toSorted().at(-1)`;
-        // (ADR-315 사용자 결정 4 — TanStack's other built-ins, each one expression.)
-        case "median":
-          return `${name}: ${rows}.map(row => Number(row.${field})).toSorted((a, b) => a - b)[${rows}.length >> 1]`;
-        case "extent":
-          return `${name}: [${rows}.map(row => row.${field}).toSorted()[0], ${rows}.map(row => row.${field}).toSorted().at(-1)]`;
-        case "unique":
-          return `${name}: [...new Set(${rows}.map(row => row.${field}))]`;
-        case "uniqueCount":
-          return `${name}: new Set(${rows}.map(row => row.${field})).size`;
-        case "first":
-          return `${name}: ${rows}[0]?.${field}`;
-        case "last":
-          return `${name}: ${rows}.at(-1)?.${field}`;
-        case "applied":
-          return `${name}: ${this.appliedCode(code)}`;
-        // (ADR-342 §4.3 — a request-only companion aggregate: the non-empty cells' count.)
-        case "valueCount":
-          return `${name}: ${rows}.filter(row => row.${field} != null && row.${field} !== "").length`;
-      }
+      const value = this.aggregateValue(code, aggregate, rows);
+      return `${property(aggregate.as)}: ${this.refusedOr(code, aggregate, rows, value)}`;
     });
+  }
+
+  /**
+   * ADR-355 R20 — the run's rule in the code too: an aggregate its field refuses is `null`, one of a
+   * paired unit only where its rows are of one.
+   */
+  private refusedOr(
+    code: ViewCode,
+    { fn, field: path }: ViewAggregate,
+    rows: string,
+    value: string,
+  ): string {
+    if (!path) return value;
+    if (path.length > 1) return viewAggregateCrossed(fn) ? "null" : value;
+    const schema = this.schemaOf(
+      code.collectionId,
+    ) as readonly FieldMeaningSource[];
+    const id = path[0]!.replace(/^data:field:/, "");
+    const field = schema.find((item) => item.id === id);
+    if (fieldAggregateRefusal(field, fn)) return "null";
+    if (!aggregateReadsUnit(field, schema, fn)) return value;
+    const unit = unitFieldOf(field, schema)!.key;
+    const own = this.pathKey(code.collectionId, path);
+    return `(units => units.size === 1 && !units.has('') ? ${value} : null)(new Set(${rows}.filter(row => (row.${own} ?? '') !== '').map(row => row.${unit} ?? '')))`;
+  }
+
+  private aggregateValue(
+    code: ViewCode,
+    aggregate: ViewAggregate,
+    rows: string,
+  ): string {
+    const field = aggregate.field
+      ? this.pathKey(code.collectionId, aggregate.field)
+      : "";
+    switch (aggregate.fn) {
+      case "count":
+        return `${rows}.length`;
+      case "sum":
+        return `${rows}.reduce((sum, row) => sum + Number(row.${field} ?? 0), 0)`;
+      case "mean":
+        return `${rows}.reduce((sum, row) => sum + Number(row.${field} ?? 0), 0) / ${rows}.length`;
+      case "min":
+        return `${rows}.map(row => row.${field}).toSorted()[0]`;
+      case "max":
+        return `${rows}.map(row => row.${field}).toSorted().at(-1)`;
+      // (ADR-315 사용자 결정 4 — TanStack's other built-ins, each one expression.)
+      case "median":
+        return `${rows}.map(row => Number(row.${field})).toSorted((a, b) => a - b)[${rows}.length >> 1]`;
+      case "extent":
+        return `[${rows}.map(row => row.${field}).toSorted()[0], ${rows}.map(row => row.${field}).toSorted().at(-1)]`;
+      case "unique":
+        return `[...new Set(${rows}.map(row => row.${field}))]`;
+      case "uniqueCount":
+        return `new Set(${rows}.map(row => row.${field})).size`;
+      case "first":
+        return `${rows}[0]?.${field}`;
+      case "last":
+        return `${rows}.at(-1)?.${field}`;
+      case "applied":
+        return `${this.appliedCode(code)}`;
+      // (ADR-342 §4.3 — a request-only companion aggregate: the non-empty cells' count.)
+      case "valueCount":
+        return `${rows}.filter(row => row.${field} != null && row.${field} !== "").length`;
+    }
   }
 
   /**

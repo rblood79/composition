@@ -767,7 +767,11 @@ class ViewPlanner {
     if (spec.aggregates) {
       aggregates = [];
       for (const { as, code } of spec.aggregates) {
-        const aggregate = this.aggregateOf(as, code, collectionId);
+        const aggregate =
+          // (A field that refuses it has the code say `null`: the document's aggregate of that name.)
+          code === "null"
+            ? current?.aggregates?.find((own) => own.as === as)
+            : this.aggregateOf(as, code, collectionId);
         if (!aggregate) {
           this.input.reject(spec.statement.from, "outsideVocabulary", as);
           return undefined;
@@ -833,6 +837,12 @@ class ViewPlanner {
     code: string,
     collectionId: string,
   ): ViewAggregate | undefined {
+    // (Of a paired unit: the value inside the check of its rows' unit.)
+    const inUnit =
+      /^\(units => units\.size === 1 && !units\.has\(''\) \? ([\s\S]+) : null\)\(new Set\([\s\S]+\)\)$/.exec(
+        code,
+      );
+    if (inUnit) return this.aggregateOf(as, inUnit[1]!, collectionId);
     if (/^[\w$.]+\.length$/.test(code)) return { fn: "count", as };
     if (/^\[[\s\S]*\]\.filter\(Boolean\)\.length$|^0$/.test(code))
       return { fn: "applied", as };

@@ -24,6 +24,7 @@ import {
   type ChartSourceColumn,
   type ChartType,
 } from "@composition/rendering";
+import { fieldAutoRank } from "../../../../../packages/shared/src/collections/fieldMeaning";
 import { referenceCellFields } from "../../../../../packages/shared/src/collections/referenceCells";
 import { catalogReferenceTargets } from "../../../../../packages/shared/src/catalog/runtime/referenceTargets";
 import { setFields } from "../../../../../packages/shared/src/catalog/commands";
@@ -36,7 +37,9 @@ import type {
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { catalogBindingViews } from "../../../../../packages/shared/src/catalog/runtime/viewQuery";
 import {
+  viewRefusedAggregates,
   viewResultSchema,
+  viewRunSchema,
   type ViewRunField,
 } from "../../../../../packages/shared/src/collections/view/evaluate";
 
@@ -50,30 +53,46 @@ export function chartBindingColumns(
 ): (ChartSourceColumn & { label?: string })[] | undefined {
   const collection = reader.getEntry(binding.collectionId as never);
   if (collection?.kind !== "collection") return undefined;
-  const schema: ViewRunField[] = collection.schema
-    .filter((field) => typeof field.key === "string" && field.key !== "")
-    .map((field) => ({
-      id: field.id ?? field.key,
-      key: field.key,
-      type: field.type,
-    }));
+  // (id 가 없는 필드는 key 로 부른다.)
+  const schema = viewRunSchema(
+    collection.schema
+      .filter((field) => typeof field.key === "string" && field.key !== "")
+      .map((field) => (field.id ? field : { ...field, id: field.key })),
+  );
   const ids = new Set(
     collection.schema.flatMap((field) => (field.id ? [field.id] : [])),
   );
+  const autos = new Map(
+    collection.schema.map((field) => [
+      field.id ?? field.key,
+      fieldAutoRank(field, collection),
+    ]),
+  );
+  const refused = new Set<string>();
   let result: readonly ViewRunField[] = schema;
   const views = catalogBindingViews(reader, binding) ?? [];
-  for (const query of views) result = viewResultSchema(query, result);
+  for (const query of views) {
+    // (거절되는 집계의 열은 늘 비어 있다 — 비율의 합을 값으로 고르지 않는다.)
+    for (const name of viewRefusedAggregates(query, result)) refused.add(name);
+    result = viewResultSchema(query, result);
+  }
   // ADR-338 — 참조를 따라 읽는 열 (행이 그 셀을 든다 — 묶은 보기의 행에는 없다).
-  const references = views.some((query) => query.groupBy || query.aggregates)
+  const isGrouped = views.some((query) => query.groupBy || query.aggregates);
+  const references = isGrouped
     ? []
     : referenceCellFields(collection.schema, catalogReferenceTargets(reader));
+  // 보기가 만든 집계 열은 선언이 없다 (표의 순서). 작성자가 묶은 열은 key 여도 고를 수 있다 — 맨 뒤다.
+  const autoIn = (id: string): "avoid" | number => {
+    if (refused.has(id)) return "avoid";
+    const auto = autos.get(id) ?? 0;
+    return auto === "avoid" && isGrouped ? 6 : auto;
+  };
   return [
     ...result.map((field) => ({
       key: field.key,
       ...(ids.has(field.id) ? { id: field.id } : {}),
-      ...(field.id === collection.keyField
-        ? { identifier: true as const }
-        : {}),
+
+      auto: autoIn(field.id),
       // 숫자 · 날짜 밖 (boolean · 목록 …) 은 글자 열로 고른다 (범주 · 계열 역할이 받는다).
       type: chartColumnTypeOfField(field.type) ?? "string",
     })),
@@ -229,8 +248,12 @@ export function chartBindingRolesCommand(
   else if (source) {
     // (ADR-338 — 참조를 따라 읽는 열은 작성자가 고른다: 지금 가리키는 것만 두고 자동 지정에는 쓰지 않는다.)
     const held = new Set(chartFieldRefs(current));
-    columns = chartBindingColumns(reader, source)?.filter(
-      (column) => !column.label || held.has(`#${column.id}`),
+    columns = chartBindingColumns(reader, source)?.flatMap((column) =>
+      !column.label
+        ? [column]
+        : held.has(`#${column.id}`)
+          ? [{ ...column, auto: "avoid" as const }]
+          : [],
     );
   } else {
     // 해제 — 표본으로 돌아간다 (표본 행은 연결 중에도 보존돼 있다). 그 종류의 표본 지정은 family 가 로드돼 있을 때만
@@ -269,8 +292,16 @@ export function chartBindingRolesCommand(
       base[key] = inherited[key];
   if (Array.isArray(base.layers) && Array.isArray(inherited.layers))
     base.layers = restoredLayers(base.layers, inherited.layers, reads);
-  // Chart 원본 template 은 역할 값을 들지 않는다 (`createChartInitialProps` — 값이 없는 역할은 기본 열 이름으로
-  //   읽힌다). 원천에 없는 열을 가리키는 선택 역할은 그리는 쪽이 해제로 읽는다 (`resolveChartRoleDefaults`).
+  // Chart 원본 template 은 필수 역할의 기본 열 이름을 든다 (`metric: "value"`). 이 노드가 적은 값이 아니면 작성자의
+  //   지정이 아니라 「값 없음」 이다 — 그 이름의 열이 표의 key 여도 두던 것이다 (ADR-355 live 2027-01-01). 원천에 없는 열을 가리키는 선택 역할은 그리는 쪽이 해제로 읽는다 (`resolveChartRoleDefaults`).
+  //   앞의 표에서 고른 열이 이 표에 없어 물려받은 이름으로 돌아온 값도 같다.
+  for (const key of CHART_ROLE_KEYS)
+    if (
+      !(key in entry.props && sameValue(base[key], current[key])) &&
+      base[key] !== undefined &&
+      sameValue(base[key], chartRoleDef(key)?.defaultField)
+    )
+      delete base[key];
   const patch = reconcileChartRoles({
     props: base as never,
     columns,

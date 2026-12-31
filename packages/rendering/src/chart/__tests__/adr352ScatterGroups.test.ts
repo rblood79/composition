@@ -506,7 +506,7 @@ describe("ADR-352 산점도 — 원천을 바꾸면 X 스케일이 열을 따른
       props: { chartType: "scatter" },
       columns: [
         number("id"),
-        { key: "partNo", type: "number" as const, identifier: true },
+        { key: "partNo", type: "number" as const, auto: "avoid" as const },
         date("day"),
         number("hours"),
       ],
@@ -516,7 +516,8 @@ describe("ADR-352 산점도 — 원천을 바꾸면 X 스케일이 열을 따른
     expect(dated.metric).toBe("hours");
   });
 
-  it("막대도 식별 열을 값으로 고르지 않는다 — 다른 숫자 열이 없을 때만", () => {
+  // (ADR-355 결정 12 · 사용자 결정 9 — 다른 숫자 열이 없어도 고르지 않는다: 「역할이 비었음」 이 번호를 그린 것보다 낫다.)
+  it("막대도 식별 열을 값으로 고르지 않는다 — 다른 숫자 열이 없어도", () => {
     const columns = [
       number("id"),
       { key: "name", type: "string" as const },
@@ -530,7 +531,7 @@ describe("ADR-352 산점도 — 원천을 바꾸면 X 스케일이 열을 따른
         props: { chartType: "bar" },
         columns: columns.slice(0, 2),
       }).metric,
-    ).toBe("id");
+    ).toBeUndefined();
   });
 
   it("X 로 읽히는 열이 숫자면 숫자 스케일, 날짜면 시간 스케일 (해제해 표본으로 돌아갈 때 포함)", () => {
@@ -613,13 +614,13 @@ describe("ADR-352 산점도 — 크기 열 · 식별 열이 섞인 원천", () =
   const number = (key: string) => ({ key, type: "number" as const });
   const props = { chartType: "scatter", dimensionScale: "time" } as const;
 
-  it("id · size · price — 식별 열이 X 이고 price 가 Y 다 (식별 열이 Y 가 되지 않는다)", () => {
+  it("id · size · price — price 가 X 이고 Y 는 빈다 (ADR-355 — 식별 열은 어느 축도 되지 않는다)", () => {
     const patch = reconcileChartRoles({
       props,
       columns: [number("id"), number("size"), number("price")],
     });
-    expect(patch.dimension).toBe("id");
-    expect(patch.metric).toBe("price");
+    expect(patch.dimension).toBe("price");
+    expect(patch.metric).toBeUndefined();
   });
 
   it("날짜 열이 있으면 X = 날짜, Y = price", () => {

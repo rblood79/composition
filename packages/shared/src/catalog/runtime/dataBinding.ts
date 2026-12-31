@@ -31,6 +31,7 @@ import type {
 import {
   runViewQueries,
   viewResultSchema,
+  withoutRefusedAggregates,
   viewFieldOf,
   viewRunReferences,
   viewRelationAmbiguous,
@@ -873,9 +874,10 @@ export function catalogBoundRows(
       // (ADR-291 Decision 6 — the server ran the grouping: its rows are the view's result rows,
       // with the result's fields — the group keys and the aggregates.)
       const last = ref.query.queries.at(-1)!;
+      const references = viewRunReferences(sources);
       collections = resultRows(
-        rows,
-        viewResultSchema(last, schema, viewRunReferences(sources)),
+        withoutRefusedAggregates(rows, last, schema, references),
+        viewResultSchema(last, schema, references),
       );
     } else if (rows !== source) {
       collections = resultRows(rows);
