@@ -8,6 +8,7 @@ import {
   catalogAppliedPreset,
   catalogLayoutPresetCommand,
   catalogLayoutSlots,
+  catalogPresetLeftovers,
 } from "../../../catalogRuntime/layoutPreset";
 import {
   useCatalogSession,
@@ -18,12 +19,15 @@ import { Section as PropertySection } from "../../../components/panel/Section";
 import { useCatalogCommandRunner } from "../../../catalogRuntime/commandRunner";
 import { LayoutPresetGrid } from "../editors/LayoutPresetSelector";
 import { LayoutSlotsList } from "../editors/LayoutPresetSelector/LayoutSlotsSection";
-import type { ExistingSlotInfo } from "../editors/LayoutPresetSelector/types";
+import type {
+  ExistingSlotInfo,
+  PresetApplyMode,
+} from "../editors/LayoutPresetSelector/types";
 
 /**
  * ADR-248 Phase 4e-6-37: the old layout body editor over the catalog layout — on the body (the
  * template root) of a layout in the definition edit view, the Layout Preset grid (one step — a content area inside the layout takes the content presets; the
- * existing-slot dialog asks replace or merge) and the Slots list (a row selects the slot).
+ * existing slots are rearranged by default, or replaced or merged) and the Slots list (a row selects the slot).
  */
 export const CatalogLayoutBodySection = memo(function CatalogLayoutBodySection({
   nodeId,
@@ -61,17 +65,26 @@ export const CatalogLayoutBodySection = memo(function CatalogLayoutBodySection({
     [slots],
   );
   const apply = useCallback(
-    (presetKey: string, mode: "replace" | "merge" | "cancel") => {
-      if (mode === "cancel") return;
+    (
+      presetKey: string,
+      mode: PresetApplyMode,
+      into?: Readonly<Record<string, string>>,
+    ) => {
       const command = catalogLayoutPresetCommand(graph, {
         rootId: nodeId,
         presetKey,
         mode,
+        into,
         newId: workspace.newId,
       });
       if (command) run(command);
     },
     [graph, nodeId, run, workspace],
+  );
+  const leftoversOf = useCallback(
+    (presetKey: string) =>
+      catalogPresetLeftovers(graph, { rootId: nodeId, presetKey }),
+    [graph, nodeId],
   );
   const select = useCallback(
     (slotNodeId: string) => {
@@ -93,6 +106,7 @@ export const CatalogLayoutBodySection = memo(function CatalogLayoutBodySection({
             reading.isRoot ? undefined : { otherMain: reading.otherMain },
           )}
           applyPreset={apply}
+          leftoversOf={leftoversOf}
           isApplying={false}
         />
       </PropertySection>

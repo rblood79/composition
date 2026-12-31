@@ -47,7 +47,7 @@ import type {
  * 높이가 없는 배치 자리라 catalog 쪽은 `height: 0`(body/frame 과 동일 표기)이고, 거기에
  * 값을 두면 Style 패널 Transform 이 그것을 슬롯의 높이로 표시한다 (2026-07-27 정정).
  */
-const EMPTY_SLOT_MIN_HEIGHT = 60;
+export const EMPTY_SLOT_MIN_HEIGHT = 60;
 
 /** 목록 pane 은 행이 여러 개 보여야 목록으로 읽힌다 — 밴드보다 큰 하한. */
 const LIST_SLOT_MIN_HEIGHT = 120;

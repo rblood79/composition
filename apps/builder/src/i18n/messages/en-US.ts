@@ -1966,8 +1966,17 @@ const catalog: TranslationKeys = {
     itemsForkedHint:
       "This instance's items are forked from the origin — origin changes no longer flow in. Reset reconnects it to the origin.",
     heightFillBlockParent: "Not available under a block parent",
-    slotMerge: "Merge (add new slots only)",
+    slotMerge: "Merge",
     slotReplace: "Replace",
+    slotApplyMode: "Apply mode",
+    slotRearrange: "Reposition",
+    slotLeftover: "Some slots have no place",
+    slotLeftoverBody:
+      "The “{preset}” preset has no place for these slots. Choose where their content goes.",
+    slotLeftoverHint:
+      "Nothing is deleted. A slot kept separately stays as its own area after the new arrangement.",
+    slotKeepArea: "Keep separately",
+    slotMoveTo: "Where the content of slot {name} goes",
     emptyMessage: "No editable properties",
     emptyDescription: "The editing contract for '{type}' is empty.",
     stateSection: "State",
@@ -2137,13 +2146,11 @@ const catalog: TranslationKeys = {
     collectionField: "Collection field",
     slotExisting: "Existing slots found",
     slotExistingBody:
-      "Choose what to do with the existing slots before applying the “{preset}” preset.",
+      "Applying the “{preset}” preset removes the existing slots and creates new ones.",
     slotCurrent: "Current slots ({count}):",
     slotHasContent: "(has content)",
     slotContentWarning:
-      "Some slots have content. Overwriting deletes it, and any layout placed inside the slots.",
-    slotModeHint:
-      "Merge keeps slots with matching names and adds the rest. Replace recreates all of them.",
+      "Elements and layouts placed in the layout’s slots are deleted. Content filled in on pages moves to the new slots.",
     slotChildCount: "{count} items",
     slotSelectOnCanvas: "Select slot {name} on canvas",
     slotFooterCount: "{count} slots",
@@ -6365,7 +6372,11 @@ const formattedMessages: Record<
   "propertiesPanel.legacyBinding": (args) =>
     `Legacy ${String(args?.source ?? "")} binding — choosing a collection switches it to dataTable.`,
   "propertiesPanel.slotExistingBody": (args) =>
-    `Choose what to do with the existing slots before applying the “${String(args?.preset ?? "")}” preset.`,
+    `Applying the “${String(args?.preset ?? "")}” preset removes the existing slots and creates new ones.`,
+  "propertiesPanel.slotLeftoverBody": (args) =>
+    `The “${String(args?.preset ?? "")}” preset has no place for these slots. Choose where their content goes.`,
+  "propertiesPanel.slotMoveTo": (args) =>
+    `Where the content of slot ${String(args?.name ?? "")} goes`,
   "propertiesPanel.slotCurrent": (args) =>
     `Current slots (${String(args?.count ?? 0)}):`,
   "propertiesPanel.slotChildCount": (args) =>

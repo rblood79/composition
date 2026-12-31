@@ -1962,8 +1962,17 @@ const catalog: TranslationKeys = {
     itemsForkedHint:
       "이 인스턴스의 items 가 origin 과 분리(fork)되었습니다 — origin items 변경이 반영되지 않습니다. Reset 시 origin 에 다시 연결됩니다.",
     heightFillBlockParent: "Block 부모에서 불가",
-    slotMerge: "병합 (새 Slot만 추가)",
+    slotMerge: "병합",
     slotReplace: "덮어쓰기",
+    slotApplyMode: "적용 방식",
+    slotRearrange: "재배치",
+    slotLeftover: "자리가 없는 Slot이 있습니다",
+    slotLeftoverBody:
+      "“{preset}” 프리셋에는 아래 Slot의 자리가 없습니다. 내용을 어디에 둘지 선택하세요.",
+    slotLeftoverHint:
+      "내용은 지워지지 않습니다. 따로 유지하면 새 배치 뒤에 별도 영역으로 남습니다.",
+    slotKeepArea: "따로 유지",
+    slotMoveTo: "{name} Slot 내용을 둘 곳",
     emptyMessage: "편집 가능한 속성이 없습니다",
     emptyDescription: "'{type}' 컴포넌트의 편집 계약이 비어 있습니다.",
     stateSection: "상태",
@@ -2132,13 +2141,11 @@ const catalog: TranslationKeys = {
     collectionField: "collection 필드",
     slotExisting: "기존 Slot이 있습니다",
     slotExistingBody:
-      "“{preset}” 프리셋을 적용하려면 기존 Slot을 어떻게 처리할지 선택하세요.",
+      "“{preset}” 프리셋을 적용하면 기존 Slot을 지우고 새로 만듭니다.",
     slotCurrent: "현재 Slot ({count}개):",
     slotHasContent: "(콘텐츠 있음)",
     slotContentWarning:
-      "일부 Slot에 콘텐츠가 있습니다. 덮어쓰기 시 Slot 안쪽 배치를 포함해 삭제됩니다.",
-    slotModeHint:
-      "병합은 같은 이름의 Slot 을 유지하고 나머지만 추가합니다. 덮어쓰기는 전부 새로 만듭니다.",
+      "레이아웃의 Slot에 직접 넣은 요소와 안쪽 배치는 삭제됩니다. 페이지에서 채운 내용은 새 Slot으로 옮겨집니다.",
     slotChildCount: "요소 {count}",
     slotSelectOnCanvas: "{name} Slot 을 캔버스에서 선택",
     slotFooterCount: "Slot {count}개",
@@ -6319,7 +6326,11 @@ const formattedMessages: Record<
   "propertiesPanel.legacyBinding": (args) =>
     `legacy ${String(args?.source ?? "")} 바인딩 — 컬렉션 선택 시 dataTable 로 전환됩니다.`,
   "propertiesPanel.slotExistingBody": (args) =>
-    `“${String(args?.preset ?? "")}” 프리셋을 적용하려면 기존 Slot을 어떻게 처리할지 선택하세요.`,
+    `“${String(args?.preset ?? "")}” 프리셋을 적용하면 기존 Slot을 지우고 새로 만듭니다.`,
+  "propertiesPanel.slotLeftoverBody": (args) =>
+    `“${String(args?.preset ?? "")}” 프리셋에는 아래 Slot의 자리가 없습니다. 내용을 어디에 둘지 선택하세요.`,
+  "propertiesPanel.slotMoveTo": (args) =>
+    `${String(args?.name ?? "")} Slot 내용을 둘 곳`,
   "propertiesPanel.slotCurrent": (args) =>
     `현재 Slot (${String(args?.count ?? 0)}개):`,
   "propertiesPanel.slotChildCount": (args) =>

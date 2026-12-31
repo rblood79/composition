@@ -948,6 +948,13 @@ export interface TranslationKeys {
     heightFillBlockParent: string;
     slotMerge: string;
     slotReplace: string;
+    slotApplyMode: string;
+    slotRearrange: string;
+    slotLeftover: string;
+    slotLeftoverBody: string;
+    slotLeftoverHint: string;
+    slotKeepArea: string;
+    slotMoveTo: string;
     emptyMessage: string;
     emptyDescription: string;
     stateSection: string;
@@ -1108,7 +1115,6 @@ export interface TranslationKeys {
     slotCurrent: string;
     slotHasContent: string;
     slotContentWarning: string;
-    slotModeHint: string;
     slotChildCount: string;
     slotSelectOnCanvas: string;
     slotFooterCount: string;

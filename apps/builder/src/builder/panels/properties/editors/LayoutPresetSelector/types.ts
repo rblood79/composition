@@ -159,9 +159,24 @@ export interface LayoutPreset {
 }
 
 /**
- * 프리셋 적용 모드
+ * 프리셋 적용 모드.
+ *
+ * `rearrange` (기본) = 이름이 같은 Slot 은 내용을 두고 자리만 새 프리셋으로 · `replace` = Slot 을 전부
+ * 새로 · `merge` = 없는 이름만 추가 (있던 Slot 의 자리는 그대로).
  */
-export type PresetApplyMode = "replace" | "merge" | "cancel";
+export type PresetApplyMode = "rearrange" | "replace" | "merge";
+
+/** 새 프리셋에 자리가 없는, 내용이 있는 Slot — 재배치가 어디로 옮길지 묻는다. */
+export interface PresetLeftoverSlot {
+  nodeId: string;
+  slotName: string;
+  itemCount: number;
+  /** 레이아웃이 직접 넣은 내용이 있다 · 페이지가 채운다 — 한 Slot 에 모이면 페이지 쪽이 레이아웃 쪽을 가린다. */
+  own: boolean;
+  filled: boolean;
+  /** 내용을 받을 수 있는 새 프리셋의 Slot 이름 (옮기면 가려지는 곳은 빠진다). */
+  targets: readonly string[];
+}
 
 /**
  * 기존 Slot 정보

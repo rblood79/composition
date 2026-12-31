@@ -4,18 +4,25 @@ import {
   catalogPagesNavPlacement,
 } from "./dataBindingCommand";
 import { PAGES_SYSTEM_COLLECTION_ID } from "../../../../../packages/shared/src/catalog/document/pagesSystem";
+import { nodeOwnedChildren } from "../../../../../packages/shared/src/catalog/resolution/templateOwners";
 import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import {
   insertNodes,
   layoutContainerOf,
   layoutHasOtherMain,
+  layoutSlotFills,
   moveLayoutContent,
+  moveNodes,
+  planSwapInstance,
   removeTargets,
   setFields,
+  setSlotDeclaration,
+  swapInstance,
 } from "../../../../../packages/shared/src/catalog/commands";
 import {
   composeCommands,
+  stageOver,
   type CatalogCommand,
 } from "../../../../../packages/shared/src/catalog/commands/compose";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
@@ -27,7 +34,10 @@ import type {
   NodeId,
   WriteValue,
 } from "../../../../../packages/shared/src/catalog/document/types";
-import { LAYOUT_PRESETS } from "../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
+import {
+  EMPTY_SLOT_MIN_HEIGHT,
+  LAYOUT_PRESETS,
+} from "../panels/properties/editors/LayoutPresetSelector/presetDefinitions";
 import {
   PRESET_RESPONSIVE_OWNED_KEYS,
   PRESET_SURFACE_CONTAINER_KEYS,
@@ -50,7 +60,8 @@ import {
  * that declare a slot. Applying a preset is one step: the body takes the preset's container layout
  * (the keys a preset owns are cleared first, so switching presets does not mix them — at the
  * tablet / mobile layers too) and gets one frame per preset slot (declared, with the slot's grid
- * lines / flex size and breakpoint layers). `replace` removes the existing slots (and what they
+ * lines / flex size and breakpoint layers). `rearrange` (the default) keeps the slots the preset also
+ * has — the same nodes with what they hold — and gives them the preset's place; `replace` removes the existing slots (and what they
  * hold in the layout; what pages put in them moves to the new slots); `merge` adds only the slots whose name is new.
  */
 
@@ -239,6 +250,18 @@ function presetCss(
   }
   return out;
 }
+/** One CSS key's typed fields: what `held` (a node, or its breakpoint layer) has beside the write. */
+function heldFields(held: object, key: string, value: string | number) {
+  const groups = held as Record<string, Record<string, unknown> | undefined>;
+  return Object.entries(catalogStyleWritesOf({ [key]: value })).flatMap(
+    ([group, fields]) =>
+      Object.entries(fields as Record<string, WriteValue<unknown>>)
+        .filter(([, write]) => write.kind === "set")
+        .map(([field, write]) => [groups[group]?.[field], write] as const),
+  );
+}
+const sameFields = (fields: ReturnType<typeof heldFields>) =>
+  fields.every(([now, write]) => JSON.stringify(now) === JSON.stringify(write));
 /**
  * The surface keys the preset this container has (`before` — those whose slots it holds) painted and
  * nobody changed since, cleared — unless the new preset (`styles`) sets them. Any other value is the
@@ -250,23 +273,12 @@ function clearedSurface(
   before: readonly string[],
 ): Record<string, string> {
   const out: Record<string, string> = {};
-  const held = node as unknown as Record<
-    string,
-    Record<string, unknown> | undefined
-  >;
-  const fieldsOf = (key: string, value: string | number) =>
-    Object.entries(catalogStyleWritesOf({ [key]: value })).flatMap(
-      ([group, fields]) =>
-        Object.entries(fields as Record<string, WriteValue<unknown>>)
-          .filter(([, write]) => write.kind === "set")
-          .map(([field, write]) => [held[group]?.[field], write] as const),
-    );
   const surfaceOf = (presetKey: string) =>
     PRESET_SURFACE_CONTAINER_KEYS.flatMap((key) => {
       const value = LAYOUT_PRESETS[presetKey]!.containerStyle?.[key];
       return value === undefined
         ? []
-        : [{ key, fields: fieldsOf(key, value as string | number) }];
+        : [{ key, fields: heldFields(node, key, value as string | number) }];
     });
   // An applied preset wrote its whole surface; the author may have changed values since. A container
   // that lacks one of them never had that preset (a new layout's one slot has a preset's name).
@@ -274,13 +286,7 @@ function clearedSurface(
     const surface = surfaceOf(presetKey);
     if (surface.some(({ fields }) => fields.some(([now]) => !now))) continue;
     for (const { key, fields } of surface)
-      if (
-        !(key in styles) &&
-        fields.every(
-          ([now, write]) => JSON.stringify(now) === JSON.stringify(write),
-        )
-      )
-        out[key] = "";
+      if (!(key in styles) && sameFields(fields)) out[key] = "";
   }
   return out;
 }
@@ -317,8 +323,34 @@ function presetContainer(preset: LayoutPreset) {
   return presetCss(normalizeFramePresetContainerStyle(preset.containerStyle));
 }
 
+/** The nodes a preset slot starts with (`SlotDefinition.content`). */
+function presetContent(slot: LayoutPreset["slots"][number], newId: NewId) {
+  return (slot.instanceOf ? [] : (slot.content ?? [])).map((content) => ({
+    key: `${slot.name}.${content.key}`,
+    entry: {
+      kind: "node",
+      id: newId("node") as NodeId,
+      name: slotTitle(content.key),
+      definitionId: content.definitionId,
+      children: [],
+      props: Object.fromEntries(
+        Object.entries(content.props ?? {}).map(([key, value]) => [
+          key,
+          { kind: "set", value },
+        ]),
+      ),
+      visual: {},
+      sizing: {},
+      descendantOverrides: [],
+      ...(content.ariaLabel
+        ? { metadata: { ariaLabel: content.ariaLabel } }
+        : {}),
+    } as unknown as NodeEntry,
+  }));
+}
+
 function presetNodes(slots: LayoutPreset["slots"], newId: NewId) {
-  // 슬롯 Frame 안에 처음부터 들어가는 노드 (`SlotDefinition.content`) — `슬롯.key` 로 `wires` 가 가리킨다.
+  // 슬롯 Frame 안에 처음부터 들어가는 노드 — `슬롯.key` 로 `wires` 가 가리킨다.
   const contentIds = new Map<string, NodeId>();
   const contentEntries: NodeEntry[] = [];
   const entries: NodeEntry[] = slots.map((slot) => {
@@ -330,32 +362,11 @@ function presetNodes(slots: LayoutPreset["slots"], newId: NewId) {
           : [];
       }),
     );
-    const children = (slot.instanceOf ? [] : (slot.content ?? [])).map(
-      (content) => {
-        const id = newId("node") as NodeId;
-        contentIds.set(`${slot.name}.${content.key}`, id);
-        contentEntries.push({
-          kind: "node",
-          id,
-          name: slotTitle(content.key),
-          definitionId: content.definitionId,
-          children: [],
-          props: Object.fromEntries(
-            Object.entries(content.props ?? {}).map(([key, value]) => [
-              key,
-              { kind: "set", value },
-            ]),
-          ),
-          visual: {},
-          sizing: {},
-          descendantOverrides: [],
-          ...(content.ariaLabel
-            ? { metadata: { ariaLabel: content.ariaLabel } }
-            : {}),
-        } as unknown as NodeEntry);
-        return id;
-      },
-    );
+    const children = presetContent(slot, newId).map(({ key, entry }) => {
+      contentIds.set(key, entry.id);
+      contentEntries.push(entry);
+      return entry.id;
+    });
     return {
       kind: "node",
       id: newId("node") as NodeId,
@@ -389,13 +400,474 @@ export function catalogSingleLayout(newId: NewId) {
   };
 }
 
+/** 프리셋이 걸어 두는 이벤트 — 두 끝이 모두 이번 적용에서 만들어질 때만 (merge 로 한쪽이 없으면 생략). */
+function presetInteractions(
+  preset: LayoutPreset,
+  contentIds: ReadonlyMap<string, NodeId>,
+  newId: NewId,
+): InteractionEntry[] {
+  return (preset.wires ?? []).flatMap((wire): InteractionEntry[] => {
+    const from = contentIds.get(wire.from);
+    const target = contentIds.get(wire.target);
+    if (!from || !target) return [];
+    return [
+      {
+        kind: "interaction",
+        id: newId("interaction"),
+        ownerId: from,
+        trigger: wire.trigger,
+        actions: [
+          {
+            opcode: "capability",
+            target: { nodeId: target },
+            capabilityId: wire.capabilityId,
+          },
+        ],
+      },
+    ];
+  });
+}
+/**
+ * ADR-337 사용자 결정 3 — the preset's SideNavPanel · Breadcrumbs come connected to Pages.
+ * (ADR-340 — an App header too: its phone menu's SideNav, and its Nav with the top-level pages.)
+ */
+function connectCommands(
+  reader: CatalogReader,
+  entries: readonly NodeEntry[],
+  newId: NewId,
+): CatalogCommand[] {
+  return entries.flatMap((entry) => {
+    const appHeader = isAppHeader(entry.definitionId);
+    const connect = catalogPagesNavPlacement(
+      appHeader ? "AppHeader" : definitionTypeName(reader, entry.definitionId),
+      entry.id,
+      newId,
+    );
+    return [
+      ...(connect ? [connect] : []),
+      ...(appHeader ? [connectHeaderNav(entry.id, newId)] : []),
+    ];
+  });
+}
+
+type PresetSlot = LayoutPreset["slots"][number];
+
+/**
+ * Where a slot stands in its container: a preset's place for the slot, so a rearrange always takes
+ * the new preset's (absent = cleared). Every other key a preset writes on a slot is its paint or its
+ * inner layout, which the author may have changed (`rearrangedStyle`).
+ */
+const SLOT_PLACE_KEYS: ReadonlySet<string> = new Set([
+  "gridColumnStart",
+  "gridColumnEnd",
+  "gridRowStart",
+  "gridRowEnd",
+  "flexGrow",
+  "flexShrink",
+  "flexBasis",
+  "alignSelf",
+  "width",
+  "height",
+  "minWidth",
+  "minHeight",
+  "maxWidth",
+  "position",
+  "top",
+  "zIndex",
+]);
+/** `display: none` at a breakpoint hides the slot there: part of its place, not its inner layout. */
+const isPlace = (key: string, value: unknown) =>
+  SLOT_PLACE_KEYS.has(key) || (key === "display" && value === "none");
+
+const slotLayerCss = (
+  slot: PresetSlot | undefined,
+  breakpoint: (typeof BREAKPOINTS)[number] | undefined,
+) =>
+  presetCss(
+    breakpoint ? slot?.responsiveStyle?.[breakpoint] : slot?.defaultStyle,
+  );
+
+/**
+ * The keys at one layer still as a preset wrote them on a slot of this name (all of that preset's
+ * keys for the slot are there) — not its place. What else the slot has is the author's.
+ */
+function presetWritten(
+  held: object,
+  slotName: string,
+  breakpoint: (typeof BREAKPOINTS)[number] | undefined,
+): { key: string; value: string | number }[] {
+  const out: { key: string; value: string | number }[] = [];
+  for (const preset of Object.values(LAYOUT_PRESETS))
+    for (const known of preset.slots) {
+      // (Inside a layout that has its `main`, a preset's `main` is a `section`.)
+      if (
+        known.name !== slotName &&
+        !(known.name === "main" && slotName === "section")
+      )
+        continue;
+      const written = Object.entries(slotLayerCss(known, breakpoint))
+        .filter(([key]) => !SLOT_PLACE_KEYS.has(key))
+        .map(([key, value]) => ({
+          key,
+          value,
+          fields: heldFields(held, key, value),
+        }));
+      if (written.some(({ fields }) => fields.some(([now]) => !now))) continue;
+      for (const { key, value, fields } of written)
+        if (sameFields(fields)) out.push({ key, value });
+    }
+  return out;
+}
+
+/** A new slot in the place of an empty one with the paint the author gave that one. */
+function withAuthorPaint(entry: NodeEntry, old: NodeEntry): NodeEntry {
+  const paintOf = (
+    held: NodeEntry | NonNullable<NodeEntry["responsive"]>["tablet"],
+    breakpoint?: (typeof BREAKPOINTS)[number],
+  ) => {
+    const visual: Record<string, unknown> = { ...held?.visual };
+    for (const { key, value } of presetWritten(
+      held ?? {},
+      old.slot!.name,
+      breakpoint,
+    ))
+      for (const field of Object.keys(
+        catalogStyleWritesOf({ [key]: value }).visual ?? {},
+      ))
+        delete visual[field];
+    return visual;
+  };
+  const responsive: Record<string, unknown> = { ...entry.responsive };
+  for (const breakpoint of BREAKPOINTS) {
+    const visual = paintOf(old.responsive?.[breakpoint], breakpoint);
+    const layer = entry.responsive?.[breakpoint];
+    if (Object.keys(visual).length)
+      responsive[breakpoint] = {
+        ...layer,
+        visual: { ...layer?.visual, ...visual },
+      };
+  }
+  return {
+    ...entry,
+    visual: { ...entry.visual, ...paintOf(old) },
+    ...(old.fills ? { fills: old.fills } : {}),
+    ...(Object.keys(responsive).length ? { responsive } : {}),
+  } as NodeEntry;
+}
+
+/**
+ * A kept slot's writes at one layer: the new preset's place, and of the other keys only those the
+ * author did not set — a value still as some preset wrote it (all of that preset's keys for the slot
+ * are there) goes. `inner`: whether those keys are cleared · written at all — not on a slot that is
+ * itself arranged by a preset, nor written on a node of another kind than the preset's.
+ */
+function rearrangedStyle(
+  node: NodeEntry,
+  slotName: string,
+  slot: PresetSlot | undefined,
+  breakpoint: (typeof BREAKPOINTS)[number] | undefined,
+  inner: { clear: boolean; write: boolean },
+): Record<string, string | number> {
+  const held = (breakpoint ? node.responsive?.[breakpoint] : node) ?? {};
+  const styles = slotLayerCss(slot, breakpoint);
+  const gone = new Set(
+    presetWritten(held, slotName, breakpoint)
+      .filter(({ key, value }) => inner.clear || isPlace(key, value))
+      .map(({ key }) => key),
+  );
+  const out = cleared([...SLOT_PLACE_KEYS, ...gone], styles) as Record<
+    string,
+    string | number
+  >;
+  for (const [key, value] of Object.entries(styles))
+    if (
+      isPlace(key, value) ||
+      (inner.write &&
+        (gone.has(key) ||
+          heldFields(held, key, value).every(([now]) => now === undefined)))
+    )
+      out[key] = value;
+    else if (gone.has(key)) out[key] = "";
+  return out;
+}
+
+/** What a preset slot starts with, as a key: its origin, or its content's origins ("" = nothing). */
+const startOf = (slot: PresetSlot) =>
+  slot.instanceOf ??
+  (slot.content ?? []).map((content) => content.definitionId).join();
+
+/**
+ * A slot's content as text that is the same for two copies: ids by order of appearance, keys sorted,
+ * with the interactions its nodes own. The slot's own place and paint are not content. undefined =
+ * something outside changes a node in it (a page's override).
+ */
+function slotContentText(
+  reader: CatalogReader,
+  slotId: NodeId,
+): string | undefined {
+  const slot = reader.getEntry(slotId);
+  if (slot?.kind !== "node") return undefined;
+  const frame = slot.definitionId === FRAME_DEFINITION;
+  const inside = new Map<string, NodeEntry>();
+  const walk = (id: string) => {
+    const entry = reader.getEntry(id);
+    if (entry?.kind !== "node" || inside.has(id)) return;
+    inside.set(id, entry);
+    for (const child of nodeOwnedChildren(entry)) walk(child);
+  };
+  if (frame) slot.children.forEach(walk);
+  else walk(slotId);
+  const parts: unknown[] = [];
+  for (const [id, entry] of inside) {
+    const {
+      metadata: { htmlId: _htmlId, ...metadata } = {} as Record<
+        string,
+        unknown
+      >,
+      ...rest
+    } = entry as NodeEntry & { metadata?: Record<string, unknown> };
+    const own: Record<string, unknown> = { ...rest, metadata };
+    if (id === slotId)
+      for (const key of ["slot", "visual", "layout", "sizing", "responsive"])
+        delete own[key];
+    parts.push(own);
+    for (const referrer of reader.referrersOf(id)) {
+      if (inside.has(referrer) || referrer === reader.ownerOf(id)) continue;
+      const other = reader.getEntry(referrer);
+      if (other?.kind === "interaction" && other.ownerId === id)
+        parts.push(other);
+      else if (other?.kind === "node") return undefined;
+    }
+  }
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value)
+              .filter(([, item]) => item !== undefined)
+              .sort(([left], [right]) => (left < right ? -1 : 1))
+              .map(([key, item]) => [key, sorted(item)]),
+          )
+        : value;
+  const ids = new Map<string, number>();
+  return JSON.stringify(sorted(parts)).replace(
+    /project:(?:node|interaction):[^"]+/g,
+    (id) => `#${ids.get(id) ?? ids.set(id, ids.size).size - 1}`,
+  );
+}
+
+/**
+ * The slots that hold just what a preset put there (slot node → `startOf`): nobody changed it, and a
+ * preset puts the same back. A rearrange treats them as empty — going through presets asks nothing
+ * and leaves no parts of an earlier one.
+ */
+function untouchedSlots(
+  graph: CatalogReader,
+  rootId: NodeId,
+  existing: readonly CatalogLayoutSlot[],
+  fills: ReadonlyMap<string, number>,
+): ReadonlyMap<NodeId, string> {
+  const out = new Map<NodeId, string>();
+  const open = existing.filter(
+    (slot) =>
+      !fills.get(slot.nodeId) &&
+      (slot.childCount > 0 || slot.definitionId !== FRAME_DEFINITION),
+  );
+  for (const preset of Object.values(LAYOUT_PRESETS)) {
+    const like = (slot: PresetSlot) =>
+      startOf(slot)
+        ? open.filter(
+            (item) =>
+              !out.has(item.nodeId) &&
+              item.slotName === slot.name &&
+              item.definitionId === (slot.instanceOf ?? FRAME_DEFINITION),
+          )
+        : [];
+    if (!preset.slots.some((slot) => like(slot).length)) continue;
+    let count = 0;
+    const newId = ((kind: string) =>
+      `project:${kind}:preset-start-${count++}`) as NewId;
+    const { entries, contentEntries, contentIds } = presetNodes(
+      preset.slots,
+      newId,
+    );
+    const stage = stageOver(graph);
+    for (const command of [
+      insertNodes({
+        parent: { kind: "node", id: rootId },
+        entries: [...entries, ...contentEntries],
+        rootIds: entries.map((entry) => entry.id),
+        related: presetInteractions(preset, contentIds, newId),
+        newId,
+      }),
+      ...connectCommands(graph, [...entries, ...contentEntries], newId),
+    ])
+      stage.apply(command(stage).ops);
+    preset.slots.forEach((slot, at) => {
+      const found = like(slot);
+      if (!found.length) return;
+      const start = slotContentText(stage, entries[at]!.id);
+      for (const item of found)
+        if (start && slotContentText(graph, item.nodeId) === start)
+          out.set(item.nodeId, startOf(slot));
+    });
+  }
+  return out;
+}
+
+/** Existing slots against a preset's: which stay (by name), which the preset has no place for. */
+function matchSlots(
+  graph: CatalogReader,
+  rootId: NodeId,
+  existing: readonly CatalogLayoutSlot[],
+  slots: LayoutPreset["slots"],
+  fills: ReadonlyMap<string, number>,
+) {
+  const untouched = untouchedSlots(graph, rootId, existing, fills);
+  const isEmpty = (slot: CatalogLayoutSlot) =>
+    untouched.has(slot.nodeId) ||
+    (slot.definitionId === FRAME_DEFINITION &&
+      !slot.childCount &&
+      !fills.get(slot.nodeId));
+  /** Kept slots whose start content gives way to the new preset's. */
+  const restart = new Set<string>();
+  const kept = new Map<string, CatalogLayoutSlot>();
+  const swapped = new Map<NodeId, string>();
+  /** Empty slots a new one of the same name takes the place of. */
+  const replaced = new Map<string, NodeId>();
+  const used = new Set<NodeId>();
+  for (const slot of slots) {
+    const found = existing.find(
+      (item) => item.slotName === slot.name && !used.has(item.nodeId),
+    );
+    if (!found) continue;
+    const definitionId = slot.instanceOf ?? FRAME_DEFINITION;
+    if (found.definitionId !== definitionId) {
+      // An empty slot gives way to the preset's own part; one with content stays.
+      if (isEmpty(found)) {
+        replaced.set(slot.name, found.nodeId);
+        continue;
+      }
+      if (
+        slot.instanceOf &&
+        found.definitionId !== FRAME_DEFINITION &&
+        swapsWhole(graph, found.nodeId, slot.instanceOf)
+      )
+        swapped.set(found.nodeId, slot.instanceOf);
+    } else if (
+      isEmpty(found) &&
+      (untouched.get(found.nodeId) ?? "") !== startOf(slot)
+    )
+      restart.add(slot.name);
+    used.add(found.nodeId);
+    kept.set(slot.name, found);
+  }
+  return {
+    kept,
+    swapped,
+    replaced,
+    restart,
+    isEmpty,
+    rest: existing.filter((item) => !used.has(item.nodeId)),
+  };
+}
+/** Whether the instance can become the other origin's with every change it holds. */
+function swapsWhole(
+  graph: CatalogReader,
+  id: NodeId,
+  definitionId: string,
+): boolean {
+  try {
+    const { report } = planSwapInstance(graph, {
+      id,
+      definitionId: definitionId as NodeEntry["definitionId"],
+    });
+    return !report.dropped && !report.movedOut && !report.targetsUnset;
+  } catch {
+    // (Not swappable there: the author's own stays.)
+    return false;
+  }
+}
+
+/** A slot with content the preset has no place for, and the preset's slots that can take it. */
+export interface CatalogPresetLeftover {
+  nodeId: NodeId;
+  slotName: string;
+  /** What it holds: the layout's own children and what pages put there. */
+  itemCount: number;
+  /** The layout itself has content in it · a page fills it: the two hide each other in one slot. */
+  own: boolean;
+  filled: boolean;
+  targets: readonly string[];
+}
+
+/**
+ * What a rearrange has to ask: each slot with content that the preset does not have. It stays as an
+ * area of its own unless the author picks one of `targets`. A target is offered only when nothing
+ * gets hidden there — a page's fill stands in for the slot's own children (`layoutSlotFills`).
+ */
+export function catalogPresetLeftovers(
+  graph: CatalogReader,
+  input: { rootId: NodeId; presetKey: string },
+): CatalogPresetLeftover[] {
+  const preset = LAYOUT_PRESETS[input.presetKey];
+  const where = layoutContainerOf(graph, input.rootId);
+  if (!preset || !where) return [];
+  const slots = presetSlotsFor(
+    preset,
+    !where.isRoot &&
+      layoutHasOtherMain(graph, where.definitionId, input.rootId),
+  );
+  const fills = layoutSlotFills(graph, where.definitionId);
+  const { kept, rest, restart, isEmpty } = matchSlots(
+    graph,
+    input.rootId,
+    catalogLayoutSlots(graph, input.rootId),
+    slots,
+    fills,
+  );
+  return rest
+    .filter((slot) => !isEmpty(slot))
+    .map((slot) => {
+      const own = slot.definitionId !== FRAME_DEFINITION || slot.childCount > 0;
+      return {
+        nodeId: slot.nodeId,
+        slotName: slot.slotName,
+        // (An origin instance is itself the content.)
+        itemCount:
+          slot.childCount +
+          (fills.get(slot.nodeId) ?? 0) +
+          (slot.definitionId === FRAME_DEFINITION ? 0 : 1),
+        own,
+        filled: fills.has(slot.nodeId),
+        targets: slots.flatMap((target) => {
+          const held = kept.get(target.name);
+          const definitionId =
+            held?.definitionId ?? target.instanceOf ?? FRAME_DEFINITION;
+          if (definitionId !== FRAME_DEFINITION) return [];
+          const filled = !!held && fills.has(held.nodeId);
+          const holds =
+            held && !restart.has(target.name)
+              ? held.childCount
+              : target.content?.length;
+          return (own && filled) || (fills.has(slot.nodeId) && holds)
+            ? []
+            : [target.name];
+        }),
+      };
+    });
+}
+
 export function catalogLayoutPresetCommand(
   graph: CatalogGraph,
   input: {
     rootId: NodeId;
     presetKey: string;
-    mode: "replace" | "merge";
+    mode: "rearrange" | "replace" | "merge";
     newId: NewId;
+    /** Rearrange: leftover slot → the preset slot its content moves to (absent = it stays an area). */
+    into?: Readonly<Record<string, string>>;
   },
 ): CatalogCommand | undefined {
   const preset = LAYOUT_PRESETS[input.presetKey];
@@ -411,11 +883,17 @@ export function catalogLayoutPresetCommand(
     !where.isRoot &&
     layoutHasOtherMain(graph, where.definitionId, input.rootId);
   const presetSlots = presetSlotsFor(preset, otherMain);
-  const slots =
-    input.mode === "merge"
+  const rearrange = input.mode === "rearrange";
+  const fills = layoutSlotFills(graph, where.definitionId);
+  const match = rearrange
+    ? matchSlots(graph, input.rootId, existing, presetSlots, fills)
+    : undefined;
+  const slots = match
+    ? presetSlots.filter((slot) => !match.kept.has(slot.name))
+    : input.mode === "merge"
       ? presetSlots.filter((slot) => !names.has(slot.name))
       : presetSlots;
-  if (!slots.length) return undefined;
+  if (!slots.length && !rearrange) return undefined;
   const root = { kind: "node" as const, id: input.rootId };
   const commands: CatalogCommand[] = [];
 
@@ -431,12 +909,15 @@ export function catalogLayoutPresetCommand(
           rootNode,
           container,
           // (No slots: no preset has been applied here.)
-          existing.length
-            ? presetsWithSlots(
-                existing,
-                where.isRoot ? undefined : { otherMain },
-              )
-            : [],
+          rearrange
+            ? // (Slots kept from other presets hide which one painted it: any whose whole surface is there.)
+              Object.keys(LAYOUT_PRESETS)
+            : existing.length
+              ? presetsWithSlots(
+                  existing,
+                  where.isRoot ? undefined : { otherMain },
+                )
+              : [],
         ),
         ...container,
       }),
@@ -459,51 +940,92 @@ export function catalogLayoutPresetCommand(
     );
   }
 
-  const { entries, contentEntries, contentIds } = presetNodes(
-    slots,
-    input.newId,
-  );
-  // 프리셋이 걸어 두는 이벤트 — 두 끝이 모두 이번 적용에서 만들어질 때만 (merge 로 한쪽이 없으면 생략).
-  const related: InteractionEntry[] = [];
-  for (const wire of preset.wires ?? []) {
-    const from = contentIds.get(wire.from);
-    const target = contentIds.get(wire.target);
-    if (!from || !target) continue;
-    related.push({
-      kind: "interaction",
-      id: input.newId("interaction"),
-      ownerId: from,
-      trigger: wire.trigger,
-      actions: [
-        {
-          opcode: "capability",
-          target: { nodeId: target },
-          capabilityId: wire.capabilityId,
-        },
-      ],
-    });
-  }
-  commands.push(
-    insertNodes({
-      parent: root,
-      entries: [...entries, ...contentEntries],
-      rootIds: entries.map((entry) => entry.id),
-      related,
-      newId: input.newId,
-    }),
-  );
-  // ADR-337 사용자 결정 3 — the preset's SideNavPanel · Breadcrumbs come connected to Pages.
-  // (ADR-340 — an App header too: its phone menu's SideNav, and its Nav with the top-level pages.)
-  for (const entry of [...entries, ...contentEntries]) {
-    const appHeader = isAppHeader(entry.definitionId);
-    const connect = catalogPagesNavPlacement(
-      appHeader ? "AppHeader" : definitionTypeName(graph, entry.definitionId),
-      entry.id,
+  const {
+    entries: made,
+    contentEntries,
+    contentIds,
+  } = presetNodes(slots, input.newId);
+  const entries = made.map((entry) => {
+    const id = match?.replaced.get(entry.slot!.name);
+    const old = id && graph.getEntry(id);
+    return old && old.kind === "node" ? withAuthorPaint(entry, old) : entry;
+  });
+  // A kept slot that is empty starts with the preset's content, as a new one does.
+  const filled = [...(match?.kept ?? [])].flatMap(([name, slot]) => {
+    if (!match!.restart.has(name)) return [];
+    const nodes = presetContent(
+      presetSlots.find((item) => item.name === name)!,
       input.newId,
     );
-    if (connect) commands.push(connect);
-    if (appHeader) commands.push(connectHeaderNav(entry.id, input.newId));
-  }
+    for (const { key, entry } of nodes) contentIds.set(key, entry.id);
+    return nodes.length ? [{ slotId: slot.nodeId, nodes }] : [];
+  });
+  if (rearrange)
+    // A control whose target was not made (its slot kept the author's content) would do nothing.
+    for (const wire of preset.wires ?? [])
+      if (!contentIds.has(wire.target)) {
+        const id = contentIds.get(wire.from);
+        contentIds.delete(wire.from);
+        const at = contentEntries.findIndex((entry) => entry.id === id);
+        if (at >= 0) contentEntries.splice(at, 1);
+        for (const entry of entries)
+          entry.children = entry.children.filter((child) => child !== id);
+        for (const item of filled)
+          item.nodes = item.nodes.filter(({ entry }) => entry.id !== id);
+      }
+  const related = presetInteractions(preset, contentIds, input.newId);
+  const outdated = [...(match?.restart ?? [])].flatMap((name) => {
+    const node = graph.getEntry(match!.kept.get(name)!.nodeId);
+    return node?.kind === "node" ? node.children : [];
+  });
+  if (outdated.length)
+    commands.push(
+      removeTargets({ targets: outdated.map((id) => ({ kind: "node", id })) }),
+    );
+  for (const { slotId, nodes } of filled)
+    if (nodes.length)
+      commands.push(
+        insertNodes({
+          parent: { kind: "node", id: slotId },
+          entries: nodes.map(({ entry }) => entry),
+          rootIds: nodes.map(({ entry }) => entry.id),
+          newId: input.newId,
+        }),
+      );
+  // (Last: `related` may point into the kept slots' new content.)
+  if (entries.length || related.length)
+    commands.push(
+      insertNodes({
+        parent: root,
+        entries: [...entries, ...contentEntries],
+        rootIds: entries.map((entry) => entry.id),
+        related,
+        newId: input.newId,
+      }),
+    );
+  commands.push(
+    ...connectCommands(
+      graph,
+      [
+        ...entries,
+        ...contentEntries,
+        ...filled.flatMap(({ nodes }) => nodes.map((node) => node.entry)),
+      ],
+      input.newId,
+    ),
+  );
+  if (match)
+    commands.push(
+      ...rearrangeCommands(graph, {
+        root,
+        definitionId: where.definitionId,
+        presetSlots,
+        match,
+        added: new Map(slots.map((slot, at) => [slot.name, entries[at]!.id])),
+        into: input.into ?? {},
+        newId: input.newId,
+      }),
+    );
   // The new slots first: what pages put in the old ones moves over before those are removed.
   if (input.mode === "replace" && existing.length) {
     const from = existing.map((slot) => slot.nodeId);
@@ -523,4 +1045,163 @@ export function catalogLayoutPresetCommand(
     const plan = composeCommands(graph, "Apply layout preset", commands);
     return { label: plan.label, ops: plan.ops };
   };
+}
+
+/**
+ * The rearrange part of a preset step, after its new slots are in: leftover slots (content moved
+ * where the author said, else an area of its own; an empty one goes), the kept slots' place, and
+ * the order — the preset's slots as it lists them, then the areas left over.
+ */
+function rearrangeCommands(
+  graph: CatalogReader,
+  input: {
+    root: { kind: "node"; id: NodeId };
+    definitionId: Parameters<typeof layoutSlotFills>[1];
+    presetSlots: LayoutPreset["slots"];
+    match: ReturnType<typeof matchSlots>;
+    added: ReadonlyMap<string, NodeId>;
+    into: Readonly<Record<string, string>>;
+    newId: NewId;
+  },
+): CatalogCommand[] {
+  const { root, presetSlots, match, newId } = input;
+  const commands: CatalogCommand[] = [];
+  const slotId = (name: string | undefined) =>
+    name === undefined
+      ? undefined
+      : (match.kept.get(name)?.nodeId ?? input.added.get(name));
+  const place = (
+    item: CatalogLayoutSlot,
+    slot: PresetSlot | undefined,
+    inner: { clear: boolean; write: boolean },
+    area = false,
+  ) => {
+    const node = graph.getEntry(item.nodeId);
+    if (node?.kind !== "node") return;
+    for (const breakpoint of [undefined, ...BREAKPOINTS]) {
+      const styles = rearrangedStyle(
+        node,
+        item.slotName,
+        slot,
+        breakpoint,
+        inner,
+      );
+      if (area) {
+        // An area of its own keeps its width, and never folds to nothing beside a filling slot.
+        delete styles.width;
+        if (!breakpoint && item.definitionId === FRAME_DEFINITION) {
+          styles.minWidth = EMPTY_SLOT_MIN_HEIGHT;
+          styles.minHeight = EMPTY_SLOT_MIN_HEIGHT;
+        }
+      }
+      commands.push(
+        setFields({
+          targets: [{ kind: "node", id: item.nodeId }],
+          ...(breakpoint ? { breakpoint } : {}),
+          ...catalogStyleWritesOf(styles),
+        } as Parameters<typeof setFields>[0]),
+      );
+    }
+  };
+  // A slot a preset is applied in keeps its own layout and paint.
+  const arranged = (id: NodeId) => catalogLayoutSlots(graph, id).length > 0;
+
+  const moved = new Map<NodeId, NodeId>();
+  const emptied: NodeId[] = [];
+  const areas: NodeId[] = [];
+  for (const item of match.rest) {
+    const target = slotId(input.into[item.nodeId]);
+    if (target) moved.set(item.nodeId, target);
+    else if (match.isEmpty(item)) emptied.push(item.nodeId);
+    else {
+      areas.push(item.nodeId);
+      place(
+        item,
+        undefined,
+        { clear: !arranged(item.nodeId), write: false },
+        true,
+      );
+    }
+  }
+  if (moved.size)
+    commands.push(
+      moveLayoutContent({
+        definitionId: input.definitionId,
+        from: [...moved.keys()],
+        to: [...moved.values()],
+        into: moved,
+      }),
+    );
+  for (const [id, target] of moved) {
+    const item = match.rest.find((slot) => slot.nodeId === id)!;
+    const node = graph.getEntry(id);
+    if (node?.kind !== "node") continue;
+    const parent = { kind: "node" as const, id: target };
+    if (item.definitionId === FRAME_DEFINITION) {
+      if (node.children.length)
+        commands.push(moveNodes({ ids: node.children, parent, newId }));
+      emptied.push(id);
+    } else {
+      // An origin instance is itself the content: it moves, no longer a slot.
+      place(item, undefined, { clear: true, write: false });
+      commands.push(
+        setSlotDeclaration({ id }),
+        moveNodes({ ids: [id], parent, newId }),
+      );
+    }
+  }
+  if (emptied.length)
+    commands.push(
+      removeTargets({
+        targets: emptied.map((id) => ({ kind: "node" as const, id })),
+      }),
+    );
+  for (const slot of presetSlots) {
+    const item = match.kept.get(slot.name);
+    if (!item) continue;
+    const swapTo = match.swapped.get(item.nodeId);
+    if (swapTo)
+      commands.push(
+        swapInstance({
+          id: item.nodeId,
+          definitionId: swapTo as NodeEntry["definitionId"],
+        }),
+      );
+    const own = arranged(item.nodeId);
+    place(item, slot, {
+      clear: !own,
+      write:
+        !own &&
+        (item.definitionId === FRAME_DEFINITION ||
+          slot.instanceOf !== undefined),
+    });
+  }
+  const order = [...presetSlots.map((slot) => slotId(slot.name)!), ...areas];
+  const container = graph.getEntry(root.id);
+  const before = container?.kind === "node" ? container.children : [];
+  commands.push((reader) => {
+    // What else stands in the container keeps its place among the slots: they fill the places slots
+    // had, the ones more than before go after the last.
+    const now = reader.getEntry(root.id);
+    const slotted = new Set<NodeId>([
+      ...order,
+      ...input.match.rest.map((slot) => slot.nodeId),
+      ...[...input.match.kept.values()].map((slot) => slot.nodeId),
+      ...input.match.replaced.values(),
+    ]);
+    const others = new Set(
+      now?.kind === "node" ? now.children.filter((id) => !slotted.has(id)) : [],
+    );
+    const last = before.findLastIndex((id) => slotted.has(id));
+    const queue = [...order];
+    const ids: NodeId[] = [];
+    before.forEach((id, at) => {
+      if (others.delete(id)) ids.push(id);
+      else if (at === last) ids.push(...queue.splice(0));
+      else if (slotted.has(id) && queue.length) ids.push(queue.shift()!);
+    });
+    ids.push(...others, ...queue);
+    return moveNodes({ ids, parent: root, newId, asWritten: true })(reader);
+  });
+  return commands;
 }

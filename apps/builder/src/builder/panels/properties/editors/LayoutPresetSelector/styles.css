@@ -129,6 +129,10 @@
     color: var(--notice);
   }
 
+  .existing-slot-dialog .confirm-dialog-header .existing-slot-dialog__ask {
+    color: var(--fg-muted);
+  }
+
   .existing-slot-dialog .confirm-dialog-body {
     display: flex;
     flex-direction: column;
@@ -165,6 +169,11 @@
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
     color: var(--fg-muted);
+  }
+
+  .existing-slot-dialog__target {
+    flex: none;
+    inline-size: 50%;
   }
 
   .existing-slot-dialog__hint {

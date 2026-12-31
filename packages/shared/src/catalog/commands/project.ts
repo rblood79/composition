@@ -670,15 +670,41 @@ function contentSlot(slots: readonly LayoutSlotAt[]): LayoutSlotAt | undefined {
   );
 }
 /**
+ * What the pages using a layout put in each of its slots (slot node → item count). A slot a page
+ * fills is in the map even when it holds nothing there: the page's fill stands in for the slot's
+ * own children, so what the layout itself puts in such a slot does not show on that page.
+ */
+export function layoutSlotFills(
+  reader: CatalogReader,
+  definitionId: EntryId<"definition">,
+): ReadonlyMap<string, number> {
+  const fills = new Map<string, number>();
+  for (const id of reader.instancesOf(definitionId)) {
+    const instance = reader.getEntry(id);
+    if (instance?.kind !== "node") continue;
+    for (const item of instance.descendantOverrides) {
+      if (item.kind !== "fillSlot") continue;
+      const slotId = item.address.templatePath.at(-1);
+      if (slotId)
+        fills.set(slotId, (fills.get(slotId) ?? 0) + item.childIds.length);
+    }
+  }
+  return fills;
+}
+/**
  * Before slots of a layout are removed for new ones (a preset's replace): what each page put in a
  * removed slot moves to the new slot of the same name, else to the new content slot. Removing a
- * filled slot takes its content along (`removeWithReferrers`).
+ * filled slot takes its content along (`removeWithReferrers`). With `into` (a preset's rearrange)
+ * the author chose the slot: only what a page put in that very slot moves — the slots inside it
+ * move with their nodes — and it goes after what the page already has there.
  */
 export const moveLayoutContent =
   (input: {
     definitionId: EntryId<"definition">;
     from: readonly NodeId[];
     to: readonly NodeId[];
+    /** Removed slot → the slot its content goes to. */
+    into?: ReadonlyMap<NodeId, NodeId>;
     label?: string;
   }): CatalogCommand =>
   (reader) => {
@@ -699,22 +725,36 @@ export const moveLayoutContent =
       const kept = instance.descendantOverrides.filter((item) => {
         if (
           item.kind !== "fillSlot" ||
-          !item.address.templatePath.some((step) => from.has(step))
+          !(input.into
+            ? from.has(item.address.templatePath.at(-1)!)
+            : item.address.templatePath.some((step) => from.has(step)))
         )
           return true;
-        const old = draft.node(item.address.templatePath.at(-1) as NodeId);
-        const target =
-          added.find((next) => next.slot.name === old.slot?.name) ??
-          contentSlot(added);
+        const oldId = item.address.templatePath.at(-1) as NodeId;
+        const target = input.into
+          ? added.find((next) => next.path.at(-1) === input.into!.get(oldId))
+          : (added.find(
+              (next) => next.slot.name === draft.node(oldId).slot?.name,
+            ) ?? contentSlot(added));
         if (!target) return true;
         moved.set(target, [...(moved.get(target) ?? []), ...item.childIds]);
         return false;
       });
       if (!moved.size) continue;
+      // (A slot has one fill: moved content joins the one the page has there.)
+      const joined = kept.map((item) => {
+        if (item.kind !== "fillSlot") return item;
+        const path = item.address.templatePath.join();
+        const target = [...moved.keys()].find((at) => at.path.join() === path);
+        if (!target) return item;
+        const childIds = [...item.childIds, ...moved.get(target)!];
+        moved.delete(target);
+        return { ...item, childIds };
+      });
       draft.write({
         ...instance,
         descendantOverrides: [
-          ...kept,
+          ...joined,
           ...[...moved].map(([target, childIds]) => {
             const address: InstanceAddress = {
               instances: [instance.id],

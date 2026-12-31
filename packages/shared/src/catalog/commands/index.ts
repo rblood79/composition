@@ -110,6 +110,7 @@ export {
   layoutContainerOf,
   layoutContentSlotPath,
   layoutHasOtherMain,
+  layoutSlotFills,
   removePage,
   removeRecords,
   removeTheme,

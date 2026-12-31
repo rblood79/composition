@@ -6,7 +6,8 @@
  * 기능:
  * 1. 카테고리별 프리셋 그리드 표시
  * 2. SVG 미리보기 썸네일
- * 3. 기존 Slot 감지 시 확인 다이얼로그
+ * 3. 적용 방식 — 재배치 (기본, 바로 적용) · 덮어쓰기 · 병합. 다이얼로그는 재배치에서 자리가 없는
+ *    Slot 에 내용이 있을 때와 덮어쓰기일 때만 연다
  * 4. 프리셋 적용 (History 단일 엔트리)
  */
 
@@ -23,6 +24,7 @@ import {
   Rows3,
 } from "lucide-react";
 import { Button } from "@composition/shared/components";
+import { PropertySegment } from "../../../../components/property/PropertySegment";
 import { PresetPreview } from "./PresetPreview";
 import { ExistingSlotDialog } from "./ExistingSlotDialog";
 import { derivePreviewAreas } from "./derivePreviewAreas";
@@ -31,7 +33,12 @@ import {
   PRESET_CATEGORIES,
   PRESET_ORDER,
 } from "./presetDefinitions";
-import type { ExistingSlotInfo, PresetApplyMode, PreviewArea } from "./types";
+import type {
+  ExistingSlotInfo,
+  PresetApplyMode,
+  PresetLeftoverSlot,
+  PreviewArea,
+} from "./types";
 import type { BreakpointName } from "@composition/shared";
 import "./styles.css";
 import { iconEditProps } from "../../../../../utils/ui/uiConstants";
@@ -69,6 +76,7 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
   existingSlots,
   currentPresetKey,
   applyPreset,
+  leftoversOf,
   isApplying,
   scope = "frame",
 }: {
@@ -76,7 +84,13 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
   breakpoint: BreakpointName;
   existingSlots: readonly ExistingSlotInfo[];
   currentPresetKey: string | null;
-  applyPreset: (presetKey: string, mode: PresetApplyMode) => unknown;
+  applyPreset: (
+    presetKey: string,
+    mode: PresetApplyMode,
+    into?: Readonly<Record<string, string>>,
+  ) => unknown;
+  /** Slots with content the preset has no place for (a rearrange asks where it goes). */
+  leftoversOf: (presetKey: string) => readonly PresetLeftoverSlot[];
   isApplying: boolean;
   /** Where the presets go: a layout's root takes every preset, a content area inside it only `content` ones (ADR-304). */
   scope?: "frame" | "content";
@@ -92,8 +106,10 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
   const [selectedPresetKey, setSelectedPresetKey] = useState<string | null>(
     null,
   );
+  const [mode, setMode] = useState<PresetApplyMode>("rearrange");
   // 다이얼로그 열림 상태
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [leftovers, setLeftovers] = useState<readonly PresetLeftoverSlot[]>([]);
 
   // 카테고리별 프리셋 그룹화.
   //
@@ -127,32 +143,32 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
     return derived;
   }, [activeBreakpoint]);
 
-  // 프리셋 클릭 핸들러
+  // 프리셋 클릭 핸들러 — 잃는 것도 물을 것도 없으면 바로 적용한다 (되돌리기 한 번)
   const handlePresetClick = useCallback(
     (presetKey: string) => {
-      // 기존 Slot이 있으면 다이얼로그 표시 (selected 는 다이얼로그가 열린 동안만)
-      if (existingSlots.length > 0) {
+      const asks = mode === "rearrange" ? leftoversOf(presetKey) : [];
+      if (asks.length || (mode === "replace" && existingSlots.length > 0)) {
+        // selected 는 다이얼로그가 열린 동안만
+        setLeftovers(asks);
         setSelectedPresetKey(presetKey);
         setDialogOpen(true);
       } else {
-        // 기존 Slot이 없으면 바로 적용 — selected 를 남기면 `.selected` (연한 표면) 가
-        //   `.applied` (accent 채움) 를 덮어 적용 표시가 사라진다
-        applyPreset(presetKey, "replace");
+        // selected 를 남기면 `.selected` (연한 표면) 가 `.applied` (accent 채움) 를 덮어
+        //   적용 표시가 사라진다
+        applyPreset(presetKey, mode);
       }
     },
-    [existingSlots.length, applyPreset],
+    [mode, leftoversOf, existingSlots.length, applyPreset],
   );
 
   // 다이얼로그 확인 핸들러
   const handleDialogConfirm = useCallback(
-    (mode: PresetApplyMode) => {
-      if (selectedPresetKey && mode !== "cancel") {
-        applyPreset(selectedPresetKey, mode);
-      }
+    (into: Readonly<Record<string, string>>) => {
+      if (selectedPresetKey) applyPreset(selectedPresetKey, mode, into);
       setDialogOpen(false);
       setSelectedPresetKey(null);
     },
-    [selectedPresetKey, applyPreset],
+    [selectedPresetKey, applyPreset, mode],
   );
 
   // 다이얼로그 닫기 핸들러
@@ -163,6 +179,21 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
 
   return (
     <>
+      {existingSlots.length > 0 && (
+        <PropertySegment
+          label={t("propertiesPanel.slotApplyMode")}
+          value={mode}
+          onChange={(value) => setMode(value as PresetApplyMode)}
+          options={[
+            {
+              value: "rearrange",
+              label: t("propertiesPanel.slotRearrange"),
+            },
+            { value: "replace", label: t("propertiesPanel.slotReplace") },
+            { value: "merge", label: t("propertiesPanel.slotMerge") },
+          ]}
+        />
+      )}
       {Object.entries(PRESET_CATEGORIES).map(([categoryKey, meta]) => {
         const presetKeys = presetsByCategory[categoryKey];
         if (!presetKeys || presetKeys.length === 0) return null;
@@ -235,7 +266,11 @@ export const LayoutPresetGrid = memo(function LayoutPresetGrid({
 
       {/* 기존 Slot 처리 다이얼로그 */}
       <ExistingSlotDialog
+        // (Each opening starts from its own choices.)
+        key={selectedPresetKey ?? ""}
         isOpen={dialogOpen}
+        mode={mode === "rearrange" ? "rearrange" : "replace"}
+        leftovers={leftovers}
         existingSlots={existingSlots}
         presetName={selectedPresetKey ? presetName(selectedPresetKey) : ""}
         onConfirm={handleDialogConfirm}
