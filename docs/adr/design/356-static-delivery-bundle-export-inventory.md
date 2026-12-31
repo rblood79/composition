@@ -1,6 +1,6 @@
 # ADR-356 Phase 0 — 전수 목록 (2026-12-31)
 
-[ADR-356](../356-static-delivery-bundle-export.md) G0 의 근거다. 코드 위치는 `9f42819e6c` 기준이고 요약과 판정은 [breakdown §2.5](356-static-delivery-bundle-export-breakdown.md#25-phase-0-실행-결과-2026-12-31) 에 있다. 표 A · B · C 는 코드 판독이다 (조사를 위임했고, 판정을 바꾸는 자리는 다시 읽었다). 표 D · E 는 빌드 산출물을 센 것이다.
+[ADR-356](../completed/356-static-delivery-bundle-export.md) G0 의 근거다. 코드 위치는 `9f42819e6c` 기준이고 요약과 판정은 [breakdown §2.5](356-static-delivery-bundle-export-breakdown.md#25-phase-0-실행-결과-2026-12-31) 에 있다. 표 A · B · C 는 코드 판독이다 (조사를 위임했고, 판정을 바꾸는 자리는 다시 읽었다). 표 D · E 는 빌드 산출물을 센 것이다.
 
 경로 줄임: `B/` = `apps/builder/src/`, `S/` = `packages/shared/src/`.
 

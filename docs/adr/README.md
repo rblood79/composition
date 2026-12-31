@@ -4,7 +4,7 @@
 
 ## 현황
 
-현재 진행하거나 검토할 결정은 **8건**이다. [완료 목록](#완료-adr)에는 287건, [대체·폐기 기록](#대체와-폐기)에는 9건이 있다. 번호가 겹치는 문서는 파일 단위로 센다. 적용 범위가 바뀐 결정은 아래의 후속 문서와 함께 읽는다.
+현재 진행하거나 검토할 결정은 **7건**이다. [완료 목록](#완료-adr)에는 288건, [대체·폐기 기록](#대체와-폐기)에는 9건이 있다. 번호가 겹치는 문서는 파일 단위로 센다. 적용 범위가 바뀐 결정은 아래의 후속 문서와 함께 읽는다.
 
 | 분야              | 지금 적용하는 기준                                                                                                                                                                                                                                  |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -12,7 +12,7 @@
 | 컴포넌트와 스타일 | [세 영역의 책임](completed/063-ssot-chain-charter.md) · [CSS 분리](completed/305-builder-chrome-component-css-separation.md) · [디자인 시스템](completed/345-design-system-set-d3-values-and-shape.md)                                              |
 | Canvas와 배치     | [Skia](completed/900-unified-skia-rendering-engine.md) · [Rust 레이아웃](completed/916-unified-rust-engine.md) · [프레임 예약](react-skia-zustand-frame-performance-design.md) · [패널 배치](completed/354-panel-clusters-share-room-no-overlap.md) |
 | 데이터와 상호작용 | [실행 상태](completed/325-collection-runtime-store-three-layers.md) · [관계와 계층](completed/351-hierarchy-relation-kind-declared-on-collection.md) · [상호작용](completed/280-interactions-rac-surface-registry-controlled-runtime.md)            |
-| Preview와 배포    | [iframe 동기화](completed/004-preview-isolation.md) · [Publish 설치 범위](completed/353-publish-document-scoped-install.md)                                                                                                                         |
+| Preview와 배포    | [iframe 동기화](completed/004-preview-isolation.md) · [Publish 설치 범위](completed/353-publish-document-scoped-install.md) · [납품 묶음](completed/356-static-delivery-bundle-export.md)                                                           |
 
 ## 지금 열려 있는 것
 
@@ -22,11 +22,6 @@
 
 - **상태** Proposed (2026-12-31). 사용자 결정 둘을 확정했다. 설계 리뷰 전이고 구현하지 않았다.
 - **범위** AI 가 쓰는 색 · 요소 참조 · 생성 결과 · 표 연결을 문서 명령과 한 계약으로 맞추고, 완료를 실행 기록으로 판정한다. 도구 설명과 대화 길이를 줄여 첫 대기를 줄인다. Phase 6개. [상세 설계](design/357-ai-panel-tool-contract-execution-honesty-breakdown.md)
-
-#### [356](356-static-delivery-bundle-export.md) — 게시 화면을 서버 없는 정적 묶음으로 납품
-
-- **상태** Accepted. Phase 1 (서체 · 외부 요청 0, 2026-12-30) 과 Phase 0 의 나머지 · Phase 2 (게시 런타임을 자기 폴더와 상대 경로로, 2026-12-31) 와 Phase 3 (API 서버와 환경 설정, 2026-12-31) 과 Phase 4 (내보내기, 2026-12-31) 를 실행했다. Phase 5 (끝에서 끝 확인) 는 시작 전이다. 2026-12-30 에 작성했고 사용자 결정 여섯을 같은 날 확정했다. 설계 리뷰 Round 1 (codex — CRITICAL 1 · HIGH 9 · MEDIUM 1) 과 수리 검증 Round 2 (CRITICAL 1 · HIGH 3) 의 지적을 반영했고, 수리 확인에서 모두 닫혔다 (fixed 15 · pending 0 · LOW 보류 1). 설계 리뷰는 끝났다.
-- **범위** 게시 런타임을 자기 폴더와 상대 경로로 닫고, Builder 가 런타임 · 프로젝트 · 환경 설정 파일을 한 묶음으로 내보낸다. 제품이 내는 외부 요청 (서체) 을 없애고 API 주소를 환경마다 바꾼다. 묶음은 묶음 안의 프로젝트만 열고 요청은 설정한 API 서버 안으로만 나간다. [상세 설계](design/356-static-delivery-bundle-export-breakdown.md)
 
 #### [355](355-sample-data-business-models.md) — 샘플 데이터를 하나의 업무 세계로
 
@@ -60,7 +55,7 @@
 
 ### 권장 착수 순서
 
-아직 시작하지 않은 안의 순서는 기존 우선순위를 유지한다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 355와 356이다.
+아직 시작하지 않은 안의 순서는 기존 우선순위를 유지한다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 355다.
 
 | 순위 | ADR                                                     | 착수 전에 확인할 사항                                                      |
 | ---- | ------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -69,8 +64,7 @@
 | 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                     |
 | 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                                    |
 | 5    | [355](355-sample-data-business-models.md)               | Phase 4 의 요청 · 승인부터 한다. 남은 사용자 결정 둘은 Phase 5 전에 정한다 |
-| 6    | [356](356-static-delivery-bundle-export.md)             | Phase 0 ~ 4 는 끝났다. Phase 5 (끝에서 끝 확인) 를 한다                    |
-| 7    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 설계 리뷰. 첫 출시의 조건은 아니다                                         |
+| 6    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 설계 리뷰. 첫 출시의 조건은 아니다                                         |
 
 ### 부분 완료와 보류
 
@@ -98,6 +92,7 @@
 | [903](completed/903-ref-descendants-slot-composition-format-migration-plan.md)     | 원본·인스턴스와 슬롯의 이전 교환 형식                                                                               | Implemented | 2026-04-26 |
 | [902](completed/902-workspace-dot-background-layer.md)                             | Workspace Dot Background Layer                                                                                      | Implemented | 2026-04-25 |
 | [900](completed/900-unified-skia-rendering-engine.md)                              | CanvasKit과 Skia 렌더링 통합                                                                                        | Accepted    | 2026-04-07 |
+| [356](completed/356-static-delivery-bundle-export.md)                              | 게시 화면을 서버 없는 정적 묶음으로 납품                                                                            | Implemented | 2026-12-31 |
 | [354](completed/354-panel-clusters-share-room-no-overlap.md)                       | 창 크기에 맞춘 패널 묶음 배치                                                                                       | Implemented | 2026-12-25 |
 | [353](completed/353-publish-document-scoped-install.md)                            | Publish가 문서에 필요한 정의·기능·DOM만 설치                                                                        | Implemented | 2026-12-26 |
 | [352](completed/352-chart-presentation-interaction-data.md)                        | 차트 표현 · 상호작용 · 데이터 확장                                                                                  | Implemented | 2026-12-31 |
