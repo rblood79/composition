@@ -1,3 +1,4 @@
+import { SCRIM_PART } from "@composition/rendering/illustrations/scene";
 import { catalogHasOwnLayer } from "./ownLayer";
 import { CATALOG_PICKER_SPINNER } from "../../../../../packages/shared/src/catalog/runtime/pickerSpinnerBox";
 import { sameIds } from "./canvasRecord";
@@ -46,6 +47,8 @@ import {
   buildSubtreeCommandStream,
   createCommandReader,
   publishPatchedCommandStreamSnapshot,
+  withStillNodes,
+  type RenderCommandStream,
   type SubtreeBuildContext,
 } from "../workspace/canvas/skia/renderCommands";
 import {
@@ -80,7 +83,10 @@ import {
   scrollNodeOf as scrollNodeAt,
   setScrollNode,
 } from "../workspace/canvas/skia/propertyNodes";
-import { readImagesOf } from "../workspace/canvas/skia/imageCache";
+import {
+  readImagesOf,
+  withPicturesUnread,
+} from "../workspace/canvas/skia/imageCache";
 
 import {
   getSkiaNode,
@@ -2194,7 +2200,8 @@ function withModalBackdrop(
       height: root.viewport.height,
     },
     children: [
-      { ...backdrop, x: -place.x, y: -place.y },
+      // (Named: an illustration is not measured by it — ADR-311.)
+      { ...backdrop, x: -place.x, y: -place.y, part: SCRIM_PART },
       { ...given, x: 0, y: 0, elementId: undefined },
     ],
   };
@@ -2884,6 +2891,459 @@ export interface CatalogCanvasBindContext {
   scrollOffsets?: CatalogScrollOffsets;
 }
 
+/**
+ * What the scene adds to a record's paint (`paintedNodeData`): an entry's · an ellipsis text's own
+ * width, its layer (own · fixed · overlay), an open modal's backdrop, an overlay's arrow and its
+ * sticky constraints.
+ */
+function withSceneLayers(
+  root: CatalogCompositionRoot,
+  node: CatalogConsumerNode,
+  given: SkiaNodeData,
+  sticky: StickyConstraints<string | null> | undefined,
+): SkiaNodeData {
+  const textData = ENTRY_TEXT_TYPES.has(root.typeOf(node))
+    ? withEntryTextWidth(given, root.textIntrinsicWidth(node.id))
+    : given.text?.textOverflow === "ellipsis"
+      ? {
+          ...given,
+          text: {
+            ...given.text,
+            intrinsicWidth: root.textIntrinsicWidth(node.id),
+          },
+        }
+      : given;
+  // ADR-275 Phase 7: a fixed box is drawn in its page's viewport (`renderCommands` — out of its
+  // ancestors' clips and scrolls).
+  const layered = catalogHasOwnLayer(node)
+    ? { ...textData, ownLayer: true }
+    : textData;
+  const fixed = drawnInViewport(node)
+    ? { ...layered, isFixed: true, isOverlay: drawnAsOverlay(node) }
+    : layered;
+  const backed =
+    node.derivedProps?._overlayModal === true
+      ? withModalBackdrop(root, node, fixed, given)
+      : fixed;
+  const data =
+    node.bindingId === "overlayarrow"
+      ? withOverlayArrow(root, node, backed)
+      : backed;
+  if (!sticky) return data;
+  // A stuck header paints over the items under it (the rule's `z-index` — the DOM's positioned
+  // paint order); an authored z-index wins.
+  const zIndex = node.derivedProps?._stickyZIndex;
+  return {
+    ...data,
+    sticky,
+    ...(data.zIndex === undefined && typeof zIndex === "number"
+      ? { zIndex }
+      : {}),
+  };
+}
+
+/** Where a scene's records go as they are collected (`collectCatalogScene`). */
+interface CatalogSceneSink {
+  readonly rootIds: readonly string[];
+  readonly pageShell?: { id: string; rect: Rect; fill: string };
+  readonly slotMode?: "edit" | "page";
+  readonly sceneNodes: Map<string, CanvasSceneNode>;
+  readonly childrenMap: Map<string, CanvasSceneNode[]>;
+  readonly layoutMap: Map<string, ComputedLayout>;
+  readonly bindingIds: Set<string>;
+  readonly unpainted: Array<{ id: string; reason: string }>;
+  /** A record's node data (made when asked: its image reads are the record's). */
+  own(id: string, build: () => SkiaNodeData): void;
+  /** A part the scene composes (Slot chrome, a sort mark, …). */
+  register(id: string, data: SkiaNodeData): void;
+  nodeData(
+    node: CatalogConsumerNode,
+    rect: Rect,
+    binding: Binding | undefined,
+    parent: CatalogConsumerNode | undefined,
+  ): SkiaNodeData;
+}
+
+/**
+ * The scene of a composed root — each record and composed part with its place, its node data and
+ * its children in order — handed to `sink`. The Canvas binding registers what it is given; an
+ * illustration (`catalogStillScene`) keeps it to itself.
+ */
+function collectCatalogScene(
+  root: CatalogCompositionRoot,
+  inputs: ReadonlyMap<string, CatalogConsumerNode>,
+  geometry: ReadonlyMap<string, Rect>,
+  sink: CatalogSceneSink,
+): void {
+  const {
+    rootIds,
+    pageShell,
+    slotMode,
+    sceneNodes,
+    childrenMap,
+    layoutMap,
+    bindingIds,
+    unpainted,
+    own,
+    register,
+    nodeData,
+  } = sink;
+  for (const node of inputs.values()) {
+    if (node.bindingId === "carousel") measureCarouselPages(root, node);
+    const bindingId = bindingKey(node);
+    const binding = bindingId ? bindings[bindingId] : undefined;
+    if (!bindingId || (!binding && !node.ruleId))
+      throw new Error(`CATALOG_CANVAS_BINDING_REQUIRED:${node.definitionId}`);
+    bindingIds.add(bindingId);
+    if (
+      bindingId === "slot" &&
+      slotMode !== "page" &&
+      node.children.length === 0 &&
+      !root.slotChromeInputs.has(node.id)
+    )
+      unpainted.push({
+        id: node.id,
+        reason:
+          "SLOT_PLACEHOLDER_ICON_NAME_REQUIRED_DESCRIPTION_NOT_PAINTED; EDITOR_HATCH_USES_TRANSIENT_OVERLAY_TARGET",
+      });
+    const rect = geometry.get(node.id);
+    if (!rect) throw new Error(`CATALOG_CANVAS_LAYOUT_REQUIRED:${node.id}`);
+    const parent = root.canvasInputs.get(node.parentId);
+    // renderCommands consumes these scene fields and registry data; its
+    // required legacy source pointer is never read in that module.
+    sceneNodes.set(node.id, {
+      id: node.id,
+      type: bindingId,
+      props: {},
+      // (ADR-326 Phase 5 — an open Cascader item's parts sit in its row node.)
+      parentId:
+        cascaderRowParent(root, node) || node.parentId || pageShell?.id || null,
+      pageId: pageShell?.id ?? null,
+      layoutId: node.id,
+    } as CanvasSceneNode);
+    layoutMap.set(node.id, {
+      ...catalogSceneRect(root, node, rect),
+      elementId: node.id,
+    });
+    own(node.id, () => nodeData(node, rect, binding, parent));
+  }
+  if (slotMode !== "page")
+    for (const chrome of root.slotChromeInputs.values()) {
+      if (!inputs.has(chrome.slotId)) continue;
+      const rect = root.getGeometry([chrome.id]).get(chrome.id);
+      if (!rect) throw new Error(`SLOT_CHROME_LAYOUT_REQUIRED:${chrome.id}`);
+      const children: string[] = [];
+      const add = (id: string, local: Rect, data: SkiaNodeData) => {
+        sceneNodes.set(id, {
+          id,
+          type: data.type,
+          props: {},
+          parentId: chrome.id,
+          pageId: pageShell?.id ?? null,
+          layoutId: id,
+        } as CanvasSceneNode);
+        layoutMap.set(id, { ...local, elementId: id });
+        register(id, data);
+        childrenMap.set(id, []);
+        children.push(id);
+      };
+      const textX = chrome.iconSize + chrome.iconGap;
+      const textY =
+        (chrome.height - chrome.nameHeight - chrome.descriptionHeight) / 2;
+      const iconRect = {
+        x: 0,
+        // Chromium snaps the 24px SVG icon paint at half-pixel flex centers
+        // to the DPR1 device grid; keep the transient Canvas paint aligned.
+        y: Math.round((chrome.height - chrome.iconSize) / 2),
+        width: chrome.iconSize,
+        height: chrome.iconSize,
+      };
+      add(chrome.iconId, iconRect, {
+        type: "icon_path",
+        elementId: chrome.iconId,
+        ...iconRect,
+        visible: true,
+        iconPath: {
+          paths: [
+            "M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3Z",
+            "M9 3V21",
+            "M15 3V21",
+            "M3 9H21",
+            "M3 15H21",
+          ],
+          cx: chrome.iconSize / 2,
+          cy: chrome.iconSize / 2,
+          size: chrome.iconSize,
+          strokeColor: rgba("#000000"),
+          strokeWidth: 2,
+        },
+      });
+      const nameRect = {
+        x: textX,
+        y: textY,
+        width: Math.max(1, chrome.nameWidth),
+        height: chrome.nameHeight,
+      };
+      add(
+        chrome.nameId,
+        nameRect,
+        chromeText(chrome.nameId, nameRect, chrome.name, chrome),
+      );
+      if (chrome.requiredId && chrome.requiredLabel) {
+        const requiredRect = {
+          x: textX + chrome.nameWidth,
+          y: textY,
+          width: Math.max(1, chrome.textWidth - chrome.nameWidth),
+          height: chrome.nameHeight,
+        };
+        add(
+          chrome.requiredId,
+          requiredRect,
+          chromeText(
+            chrome.requiredId,
+            requiredRect,
+            chrome.requiredLabel,
+            chrome,
+          ),
+        );
+      }
+      if (chrome.descriptionId && chrome.description) {
+        const descriptionRect = {
+          x: textX,
+          y: textY + chrome.nameHeight,
+          width: chrome.textWidth,
+          height: chrome.descriptionHeight,
+        };
+        add(
+          chrome.descriptionId,
+          descriptionRect,
+          chromeText(
+            chrome.descriptionId,
+            descriptionRect,
+            chrome.descriptionLines.join("\n"),
+            chrome,
+          ),
+        );
+      }
+      sceneNodes.set(chrome.id, {
+        id: chrome.id,
+        type: "container",
+        props: {},
+        parentId: chrome.slotId,
+        pageId: pageShell?.id ?? null,
+        layoutId: chrome.id,
+      } as CanvasSceneNode);
+      layoutMap.set(chrome.id, { ...rect, elementId: chrome.id });
+      register(chrome.id, {
+        type: "container",
+        elementId: chrome.id,
+        ...rect,
+        visible: true,
+      });
+      childrenMap.set(
+        chrome.id,
+        children.map((id) => sceneNodes.get(id)!),
+      );
+    }
+  // (`tagActionInputs` builds a Map per read: read it once for the bind.)
+  const tagActions = root.tagActionInputs;
+  for (const showAll of [...tagActions.values()].flat()) {
+    if (!inputs.has(showAll.listId)) continue;
+    const rect = root.getGeometry([showAll.id]).get(showAll.id);
+    if (!rect) throw new Error(`TAG_SHOW_ALL_LAYOUT_REQUIRED:${showAll.id}`);
+    sceneNodes.set(showAll.id, {
+      id: showAll.id,
+      type: "text",
+      props: {},
+      parentId: showAll.listId,
+      pageId: pageShell?.id ?? null,
+      layoutId: showAll.id,
+    } as CanvasSceneNode);
+    layoutMap.set(showAll.id, { ...rect, elementId: showAll.id });
+    register(showAll.id, tagShowAllData(showAll, rect));
+    childrenMap.set(showAll.id, []);
+  }
+  const breadcrumbMenus = root.breadcrumbMenuInputs;
+  for (const menu of breadcrumbMenus.values()) {
+    if (!inputs.has(menu.listId)) continue;
+    const rect = root.getGeometry([menu.id]).get(menu.id);
+    if (!rect) throw new Error(`BREADCRUMB_MENU_LAYOUT_REQUIRED:${menu.id}`);
+    sceneNodes.set(menu.id, {
+      id: menu.id,
+      type: "box",
+      props: {},
+      parentId: menu.listId,
+      pageId: pageShell?.id ?? null,
+      layoutId: menu.id,
+    } as CanvasSceneNode);
+    layoutMap.set(menu.id, { ...rect, elementId: menu.id });
+    register(menu.id, breadcrumbMenuData(menu, rect));
+    childrenMap.set(menu.id, []);
+  }
+  // (ADR-315 Phase 4 증분 6 — a sorted Column's sort mark: its content wrapper's part.)
+  const sortMarks = new Map<string, string>();
+  for (const node of inputs.values()) {
+    if (!catalogSortMarkOf(node)) continue;
+    const id = `${node.id}${CATALOG_SORT_MARK_PART}`;
+    const rect = root.getGeometry([id]).get(id);
+    if (!rect) throw new Error(`SORT_MARK_LAYOUT_REQUIRED:${id}`);
+    sceneNodes.set(id, {
+      id,
+      type: "box",
+      props: {},
+      parentId: node.id,
+      pageId: pageShell?.id ?? null,
+      layoutId: id,
+    } as CanvasSceneNode);
+    layoutMap.set(id, { ...rect, elementId: id });
+    register(id, sortMarkData(root, id, node, rect));
+    childrenMap.set(id, []);
+    sortMarks.set(node.id, id);
+  }
+  // (ADR-326 Phase 5 — an open Cascader item's row: a node of its own around its parts.)
+  for (const node of inputs.values()) {
+    const id = cascaderRowOf(node);
+    if (!id) continue;
+    const data = catalogCascaderRowData(root, node);
+    if (!data) throw new Error(`CASCADER_ROW_LAYOUT_REQUIRED:${id}`);
+    sceneNodes.set(id, {
+      id,
+      type: "box",
+      props: {},
+      parentId: node.id,
+      pageId: pageShell?.id ?? null,
+      layoutId: id,
+    } as CanvasSceneNode);
+    layoutMap.set(id, {
+      x: data.x,
+      y: data.y,
+      width: data.width,
+      height: data.height,
+      elementId: id,
+    });
+    register(id, data);
+  }
+  for (const node of inputs.values()) {
+    const chrome = root.slotChromeInputs.get(node.id);
+    const actions = tagActions.get(node.id) ?? [];
+    const menu = breadcrumbMenus.get(node.id);
+    const sortMark = sortMarks.get(node.id);
+    const ownIds = catalogSceneChildIds(root, node);
+    const row = cascaderRowOf(node);
+    if (row)
+      childrenMap.set(
+        row,
+        cascaderRowParts(root, node).map((id) => {
+          const child = sceneNodes.get(id);
+          if (!child) throw new Error(`CATALOG_CANVAS_CHILD_REQUIRED:${row}`);
+          return child;
+        }),
+      );
+    const childIds = [
+      ...(sortMark ? [sortMark] : []),
+      ...(chrome && slotMode !== "page" ? [...ownIds, chrome.id] : ownIds),
+      ...actions.map((action) => action.id),
+      ...(menu ? [menu.id] : []),
+    ];
+    const children = childIds.map((id) => sceneNodes.get(id));
+    if (children.some((child) => !child))
+      throw new Error(`CATALOG_CANVAS_CHILD_REQUIRED:${node.id}`);
+    childrenMap.set(node.id, children as CanvasSceneNode[]);
+  }
+  if (pageShell) {
+    sceneNodes.set(pageShell.id, {
+      id: pageShell.id,
+      type: "body",
+      props: {},
+      parentId: null,
+      pageId: pageShell.id,
+      layoutId: pageShell.id,
+    } as CanvasSceneNode);
+    layoutMap.set(pageShell.id, {
+      ...pageShell.rect,
+      elementId: pageShell.id,
+    });
+    register(pageShell.id, {
+      type: "box",
+      elementId: pageShell.id,
+      ...pageShell.rect,
+      visible: true,
+      box: { fillColor: rgba(pageShell.fill), borderRadius: 0 },
+    });
+    childrenMap.set(
+      pageShell.id,
+      rootIds.map((id) => {
+        const child = sceneNodes.get(id);
+        if (!child) throw new Error(`CATALOG_CANVAS_ROOT_REQUIRED:${id}`);
+        return child;
+      }),
+    );
+  }
+}
+
+/**
+ * The command stream the Canvas would draw a composed root with, at rest, bound to nothing: no node
+ * registry, scroll table, spatial index or subscription is read or written, so it can be made next
+ * to a live Canvas (ADR-311). Slots draw no editor chrome, and no picture is looked up or loaded.
+ */
+export function catalogStillScene(
+  root: CatalogCompositionRoot,
+  rootIds: readonly string[],
+): {
+  readonly stream: RenderCommandStream;
+  readonly nodes: ReadonlyMap<string, SkiaNodeData>;
+} {
+  return withColorMode(root.colorMode, () => {
+    const inputs = subtreeInputs(root, rootIds);
+    const geometry = root.getGeometry(inputs.keys());
+    const stickyOf = root.getStickyConstraints();
+    const nodes = new Map<string, SkiaNodeData>();
+    const childrenMap = new Map<string, CanvasSceneNode[]>();
+    const layoutMap = new Map<string, ComputedLayout>();
+    const hidden = new Map<string, boolean>();
+    collectCatalogScene(root, inputs, geometry, {
+      rootIds,
+      slotMode: "page",
+      sceneNodes: new Map(),
+      childrenMap,
+      layoutMap,
+      bindingIds: new Set(),
+      unpainted: [],
+      own: (id, build) => nodes.set(id, withPicturesUnread(build)),
+      register: (id, data) => nodes.set(id, data),
+      nodeData: (node, rect, binding, parent) =>
+        catalogCanvasHidden(root, node, hidden)
+          ? hiddenNode(node, rect)
+          : bindingKey(node) === "slot"
+            ? container(node, rect)
+            : withSceneLayers(
+                root,
+                node,
+                withCascaderPaint(
+                  node,
+                  paintedNodeData(root, node, rect, binding, parent),
+                ),
+                stickyOf.get(node.id),
+              ),
+    });
+    return {
+      nodes,
+      stream: withStillNodes(
+        (id) => nodes.get(id),
+        () =>
+          buildRenderCommandStream(
+            [...rootIds],
+            childrenMap,
+            layoutMap,
+            {},
+            undefined,
+            { syncSpatialIndexSnapshot: false, publishBoundsSnapshot: false },
+          ),
+      ),
+    };
+  });
+}
+
 function bindInColorMode(
   root: CatalogCompositionRoot,
   rootIds: readonly string[],
@@ -3118,94 +3578,32 @@ function bindInColorMode(
     string,
     StickyConstraints<string | null>
   > = new Map();
-  const withSticky = (node: CatalogConsumerNode, given: SkiaNodeData) => {
-    const textData = ENTRY_TEXT_TYPES.has(root.typeOf(node))
-      ? withEntryTextWidth(given, root.textIntrinsicWidth(node.id))
-      : given.text?.textOverflow === "ellipsis"
-        ? {
-            ...given,
-            text: {
-              ...given.text,
-              intrinsicWidth: root.textIntrinsicWidth(node.id),
-            },
-          }
-        : given;
-    // ADR-275 Phase 7: a fixed box is drawn in its page's viewport (`renderCommands` — out of its
-    // ancestors' clips and scrolls).
-    const layered = catalogHasOwnLayer(node)
-      ? { ...textData, ownLayer: true }
-      : textData;
-    const fixed = drawnInViewport(node)
-      ? { ...layered, isFixed: true, isOverlay: drawnAsOverlay(node) }
-      : layered;
-    const backed =
-      node.derivedProps?._overlayModal === true
-        ? withModalBackdrop(root, node, fixed, given)
-        : fixed;
-    const data =
-      node.bindingId === "overlayarrow"
-        ? withOverlayArrow(root, node, backed)
-        : backed;
-    const sticky = stickyOf.get(node.id);
-    if (!sticky) return data;
-    // A stuck header paints over the items under it (the rule's `z-index` — the DOM's positioned
-    // paint order); an authored z-index wins.
-    const zIndex = node.derivedProps?._stickyZIndex;
-    return {
-      ...data,
-      sticky,
-      ...(data.zIndex === undefined && typeof zIndex === "number"
-        ? { zIndex }
-        : {}),
-    };
-  };
+  const withSticky = (node: CatalogConsumerNode, given: SkiaNodeData) =>
+    withSceneLayers(root, node, given, stickyOf.get(node.id));
   try {
     const geometry = root.getGeometry(boundInputs.keys());
     stickyOf = root.getStickyConstraints();
-    for (const node of boundInputs.values()) {
-      if (node.bindingId === "carousel") measureCarouselPages(root, node);
-      const bindingId = bindingKey(node);
-      const binding = bindingId ? bindings[bindingId] : undefined;
-      if (!bindingId || (!binding && !node.ruleId))
-        throw new Error(`CATALOG_CANVAS_BINDING_REQUIRED:${node.definitionId}`);
-      resolvedBindingIds.add(bindingId);
-      if (
-        bindingId === "slot" &&
-        context.slotMode !== "page" &&
-        node.children.length === 0 &&
-        !root.slotChromeInputs.has(node.id)
-      )
-        unpainted.push({
-          id: node.id,
-          reason:
-            "SLOT_PLACEHOLDER_ICON_NAME_REQUIRED_DESCRIPTION_NOT_PAINTED; EDITOR_HATCH_USES_TRANSIENT_OVERLAY_TARGET",
-        });
-      const rect = geometry.get(node.id);
-      if (!rect) throw new Error(`CATALOG_CANVAS_LAYOUT_REQUIRED:${node.id}`);
-      const parent = root.canvasInputs.get(node.parentId);
-      // renderCommands consumes these scene fields and registry data; its
-      // required legacy source pointer is never read in that module.
-      sceneNodes.set(node.id, {
-        id: node.id,
-        type: bindingId,
-        props: {},
-        // (ADR-326 Phase 5 — an open Cascader item's parts sit in its row node.)
-        parentId:
-          cascaderRowParent(root, node) ||
-          node.parentId ||
-          pageShell?.id ||
-          null,
-        pageId: pageShell?.id ?? null,
-        layoutId: node.id,
-      } as CanvasSceneNode);
-      layoutMap.set(node.id, {
-        ...catalogSceneRect(root, node, rect),
-        elementId: node.id,
-      });
-      registerOwned(node.id, () =>
+    collectCatalogScene(root, boundInputs, geometry, {
+      rootIds,
+      pageShell,
+      slotMode: context.slotMode,
+      sceneNodes,
+      childrenMap,
+      layoutMap,
+      bindingIds: resolvedBindingIds,
+      unpainted,
+      own: (id, build) => {
+        registerOwned(id, build);
+        registeredIds.add(id);
+      },
+      register: (id, data) => {
+        registerSkiaNode(id, data);
+        registeredIds.add(id);
+      },
+      nodeData: (node, rect, binding, parent) =>
         catalogCanvasHidden(root, node, hiddenMemo)
           ? hiddenScrollBox(node, rect)
-          : bindingId === "slot" && context.slotMode === "page"
+          : bindingKey(node) === "slot" && context.slotMode === "page"
             ? container(node, rect)
             : withSticky(
                 node,
@@ -3218,270 +3616,9 @@ function bindInColorMode(
                   (id) => geometry.get(id),
                 ),
               ),
-      );
-      registeredIds.add(node.id);
-    }
+    });
     // (The bind is done with it: the binding's closure keeps the Map, so do not hold n entries.)
     hiddenMemo.clear();
-    if (context.slotMode !== "page")
-      for (const chrome of root.slotChromeInputs.values()) {
-        if (!boundInputs.has(chrome.slotId)) continue;
-        const rect = root.getGeometry([chrome.id]).get(chrome.id);
-        if (!rect) throw new Error(`SLOT_CHROME_LAYOUT_REQUIRED:${chrome.id}`);
-        const children: string[] = [];
-        const add = (id: string, local: Rect, data: SkiaNodeData) => {
-          sceneNodes.set(id, {
-            id,
-            type: data.type,
-            props: {},
-            parentId: chrome.id,
-            pageId: pageShell?.id ?? null,
-            layoutId: id,
-          } as CanvasSceneNode);
-          layoutMap.set(id, { ...local, elementId: id });
-          registerSkiaNode(id, data);
-          registeredIds.add(id);
-          childrenMap.set(id, []);
-          children.push(id);
-        };
-        const textX = chrome.iconSize + chrome.iconGap;
-        const textY =
-          (chrome.height - chrome.nameHeight - chrome.descriptionHeight) / 2;
-        const iconRect = {
-          x: 0,
-          // Chromium snaps the 24px SVG icon paint at half-pixel flex centers
-          // to the DPR1 device grid; keep the transient Canvas paint aligned.
-          y: Math.round((chrome.height - chrome.iconSize) / 2),
-          width: chrome.iconSize,
-          height: chrome.iconSize,
-        };
-        add(chrome.iconId, iconRect, {
-          type: "icon_path",
-          elementId: chrome.iconId,
-          ...iconRect,
-          visible: true,
-          iconPath: {
-            paths: [
-              "M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3Z",
-              "M9 3V21",
-              "M15 3V21",
-              "M3 9H21",
-              "M3 15H21",
-            ],
-            cx: chrome.iconSize / 2,
-            cy: chrome.iconSize / 2,
-            size: chrome.iconSize,
-            strokeColor: rgba("#000000"),
-            strokeWidth: 2,
-          },
-        });
-        const nameRect = {
-          x: textX,
-          y: textY,
-          width: Math.max(1, chrome.nameWidth),
-          height: chrome.nameHeight,
-        };
-        add(
-          chrome.nameId,
-          nameRect,
-          chromeText(chrome.nameId, nameRect, chrome.name, chrome),
-        );
-        if (chrome.requiredId && chrome.requiredLabel) {
-          const requiredRect = {
-            x: textX + chrome.nameWidth,
-            y: textY,
-            width: Math.max(1, chrome.textWidth - chrome.nameWidth),
-            height: chrome.nameHeight,
-          };
-          add(
-            chrome.requiredId,
-            requiredRect,
-            chromeText(
-              chrome.requiredId,
-              requiredRect,
-              chrome.requiredLabel,
-              chrome,
-            ),
-          );
-        }
-        if (chrome.descriptionId && chrome.description) {
-          const descriptionRect = {
-            x: textX,
-            y: textY + chrome.nameHeight,
-            width: chrome.textWidth,
-            height: chrome.descriptionHeight,
-          };
-          add(
-            chrome.descriptionId,
-            descriptionRect,
-            chromeText(
-              chrome.descriptionId,
-              descriptionRect,
-              chrome.descriptionLines.join("\n"),
-              chrome,
-            ),
-          );
-        }
-        sceneNodes.set(chrome.id, {
-          id: chrome.id,
-          type: "container",
-          props: {},
-          parentId: chrome.slotId,
-          pageId: pageShell?.id ?? null,
-          layoutId: chrome.id,
-        } as CanvasSceneNode);
-        layoutMap.set(chrome.id, { ...rect, elementId: chrome.id });
-        registerSkiaNode(chrome.id, {
-          type: "container",
-          elementId: chrome.id,
-          ...rect,
-          visible: true,
-        });
-        registeredIds.add(chrome.id);
-        childrenMap.set(
-          chrome.id,
-          children.map((id) => sceneNodes.get(id)!),
-        );
-      }
-    // (`tagActionInputs` builds a Map per read: read it once for the bind.)
-    const tagActions = root.tagActionInputs;
-    for (const showAll of [...tagActions.values()].flat()) {
-      if (!boundInputs.has(showAll.listId)) continue;
-      const rect = root.getGeometry([showAll.id]).get(showAll.id);
-      if (!rect) throw new Error(`TAG_SHOW_ALL_LAYOUT_REQUIRED:${showAll.id}`);
-      sceneNodes.set(showAll.id, {
-        id: showAll.id,
-        type: "text",
-        props: {},
-        parentId: showAll.listId,
-        pageId: pageShell?.id ?? null,
-        layoutId: showAll.id,
-      } as CanvasSceneNode);
-      layoutMap.set(showAll.id, { ...rect, elementId: showAll.id });
-      registerSkiaNode(showAll.id, tagShowAllData(showAll, rect));
-      registeredIds.add(showAll.id);
-      childrenMap.set(showAll.id, []);
-    }
-    const breadcrumbMenus = root.breadcrumbMenuInputs;
-    for (const menu of breadcrumbMenus.values()) {
-      if (!boundInputs.has(menu.listId)) continue;
-      const rect = root.getGeometry([menu.id]).get(menu.id);
-      if (!rect) throw new Error(`BREADCRUMB_MENU_LAYOUT_REQUIRED:${menu.id}`);
-      sceneNodes.set(menu.id, {
-        id: menu.id,
-        type: "box",
-        props: {},
-        parentId: menu.listId,
-        pageId: pageShell?.id ?? null,
-        layoutId: menu.id,
-      } as CanvasSceneNode);
-      layoutMap.set(menu.id, { ...rect, elementId: menu.id });
-      registerSkiaNode(menu.id, breadcrumbMenuData(menu, rect));
-      registeredIds.add(menu.id);
-      childrenMap.set(menu.id, []);
-    }
-    // (ADR-315 Phase 4 증분 6 — a sorted Column's sort mark: its content wrapper's part.)
-    const sortMarks = new Map<string, string>();
-    for (const node of boundInputs.values()) {
-      if (!catalogSortMarkOf(node)) continue;
-      const id = `${node.id}${CATALOG_SORT_MARK_PART}`;
-      const rect = root.getGeometry([id]).get(id);
-      if (!rect) throw new Error(`SORT_MARK_LAYOUT_REQUIRED:${id}`);
-      sceneNodes.set(id, {
-        id,
-        type: "box",
-        props: {},
-        parentId: node.id,
-        pageId: pageShell?.id ?? null,
-        layoutId: id,
-      } as CanvasSceneNode);
-      layoutMap.set(id, { ...rect, elementId: id });
-      registerSkiaNode(id, sortMarkData(root, id, node, rect));
-      registeredIds.add(id);
-      childrenMap.set(id, []);
-      sortMarks.set(node.id, id);
-    }
-    // (ADR-326 Phase 5 — an open Cascader item's row: a node of its own around its parts.)
-    for (const node of boundInputs.values()) {
-      const id = cascaderRowOf(node);
-      if (!id) continue;
-      const data = catalogCascaderRowData(root, node);
-      if (!data) throw new Error(`CASCADER_ROW_LAYOUT_REQUIRED:${id}`);
-      sceneNodes.set(id, {
-        id,
-        type: "box",
-        props: {},
-        parentId: node.id,
-        pageId: pageShell?.id ?? null,
-        layoutId: id,
-      } as CanvasSceneNode);
-      layoutMap.set(id, {
-        x: data.x,
-        y: data.y,
-        width: data.width,
-        height: data.height,
-        elementId: id,
-      });
-      registerSkiaNode(id, data);
-      registeredIds.add(id);
-    }
-    for (const node of boundInputs.values()) {
-      const chrome = root.slotChromeInputs.get(node.id);
-      const actions = tagActions.get(node.id) ?? [];
-      const menu = breadcrumbMenus.get(node.id);
-      const sortMark = sortMarks.get(node.id);
-      const own = catalogSceneChildIds(root, node);
-      const row = cascaderRowOf(node);
-      if (row)
-        childrenMap.set(
-          row,
-          cascaderRowParts(root, node).map((id) => {
-            const child = sceneNodes.get(id);
-            if (!child) throw new Error(`CATALOG_CANVAS_CHILD_REQUIRED:${row}`);
-            return child;
-          }),
-        );
-      const childIds = [
-        ...(sortMark ? [sortMark] : []),
-        ...(chrome && context.slotMode !== "page" ? [...own, chrome.id] : own),
-        ...actions.map((action) => action.id),
-        ...(menu ? [menu.id] : []),
-      ];
-      const children = childIds.map((id) => sceneNodes.get(id));
-      if (children.some((child) => !child))
-        throw new Error(`CATALOG_CANVAS_CHILD_REQUIRED:${node.id}`);
-      childrenMap.set(node.id, children as CanvasSceneNode[]);
-    }
-    if (pageShell) {
-      sceneNodes.set(pageShell.id, {
-        id: pageShell.id,
-        type: "body",
-        props: {},
-        parentId: null,
-        pageId: pageShell.id,
-        layoutId: pageShell.id,
-      } as CanvasSceneNode);
-      layoutMap.set(pageShell.id, {
-        ...pageShell.rect,
-        elementId: pageShell.id,
-      });
-      registerSkiaNode(pageShell.id, {
-        type: "box",
-        elementId: pageShell.id,
-        ...pageShell.rect,
-        visible: true,
-        box: { fillColor: rgba(pageShell.fill), borderRadius: 0 },
-      });
-      registeredIds.add(pageShell.id);
-      childrenMap.set(
-        pageShell.id,
-        rootIds.map((id) => {
-          const child = sceneNodes.get(id);
-          if (!child) throw new Error(`CATALOG_CANVAS_ROOT_REQUIRED:${id}`);
-          return child;
-        }),
-      );
-    }
     const buildStream = (
       revision: Parameters<typeof buildRenderCommandStream>[4],
     ) =>

@@ -1222,6 +1222,31 @@ function offsetInPage(
 /** 최신 boundsMap 캐시 (씬 좌표 — 개발용 진단) */
 let _lastBoundsMap: Map<string, BoundingBox> = new Map();
 
+let stillNodeOf: ((id: string) => SkiaNodeData | undefined) | undefined;
+/**
+ * Build a stream from nodes of its own, at rest (ADR-311 — a still scene next to the live Canvas):
+ * for the synchronous span of `run` the registry, the scroll table and a drag are not read.
+ */
+export function withStillNodes<T>(
+  nodeOf: (id: string) => SkiaNodeData | undefined,
+  run: () => T,
+): T {
+  const previous = stillNodeOf;
+  stillNodeOf = nodeOf;
+  try {
+    return run();
+  } finally {
+    stillNodeOf = previous;
+  }
+}
+function streamNodeOf(id: string): SkiaNodeData | undefined {
+  return stillNodeOf ? stillNodeOf(id) : getSkiaNode(id);
+}
+const AT_REST = { scrollTop: 0, scrollLeft: 0 } as const;
+function streamScrollOf(id: string): { scrollTop: number; scrollLeft: number } {
+  return stillNodeOf ? AT_REST : scrollOffsetOf(id);
+}
+
 /** 씬 좌표 기반 요소 bounds 조회 (카메라 변환 미포함) */
 export function getSceneBounds(elementId: string): BoundingBox | undefined {
   return _lastBoundsMap.get(elementId);
@@ -1482,7 +1507,9 @@ export function buildRenderCommandStream(
   const presentationRevisionByRootKey = new Map(
     revision.presentationRevisionByRootKey ?? [],
   );
-  const dragRootIds = getDragVisualOffset()?.elementIds ?? null;
+  const dragRootIds = stillNodeOf
+    ? null
+    : (getDragVisualOffset()?.elementIds ?? null);
   const deferredDragRoots: DeferredDragRootVisit[] = [];
   const visitOptions: VisitOptions = {
     deferredDragRoots,
@@ -1941,7 +1968,7 @@ function visitElement(
   scrollContextKey = "root-scroll-context",
   topLayerSubtree = false,
 ): void {
-  const skiaData = getSkiaNode(elementId);
+  const skiaData = streamNodeOf(elementId);
   if (!skiaData) return;
 
   if (options.dragRootIds?.has(elementId) && options.deferredDragRoots) {
@@ -2008,7 +2035,7 @@ function visitElement(
     ? resolveStickyOffset(
         skiaData.sticky,
         skiaData.sticky.owner
-          ? scrollOffsetOf(skiaData.sticky.owner)
+          ? streamScrollOf(skiaData.sticky.owner)
           : { scrollTop: 0, scrollLeft: 0 },
       )
     : undefined;
@@ -2106,7 +2133,7 @@ function visitElement(
     // boundsMap에 scroll offset 반영: 자식의 절대 좌표에서 부모의 스크롤량 차감
     // (ADR-269: 스크롤 위치는 property node — 명령 · node data 에 굽지 않는다)
     const { scrollLeft: scrollX, scrollTop: scrollY } =
-      scrollOffsetOf(elementId);
+      streamScrollOf(elementId);
     // ADR-269: scroll 문맥 키는 구조만 (어느 조상이 스크롤 상자인가) — 위치를 넣으면 스크롤마다
     // 자손의 저장 문맥이 낡는다.
     const childScrollContextKey = `${elementScrollContextKey}|scroll:${elementId}`;
@@ -2176,9 +2203,9 @@ function visitElement(
     for (const [childIndex, child] of sortedChildren.entries()) {
       // A build without this box's page (a subtree · self-only record) leaves it in place: a fixed
       // box is in the stream's top layer, so the splice is refused and the page is recorded again.
-      const childFixed = getSkiaNode(child.id)?.isFixed === true;
+      const childFixed = streamNodeOf(child.id)?.isFixed === true;
       if (childFixed && fixedLayer && !options.selfOnlyChildContexts) {
-        const pending = getSkiaNode(child.id)?.isOverlay
+        const pending = streamNodeOf(child.id)?.isOverlay
           ? fixedLayer.overlays
           : fixedLayer.pending;
         pending.push({ id: child.id, parentId: elementId });
@@ -2282,7 +2309,7 @@ function hasSparseDamageUnsafePaint(node: SkiaNodeData): boolean {
 }
 
 function getChildZIndex(child: CanvasSceneNode): number {
-  return getSkiaNode(child.id)?.zIndex ?? 0;
+  return streamNodeOf(child.id)?.zIndex ?? 0;
 }
 
 /**
@@ -2291,7 +2318,7 @@ function getChildZIndex(child: CanvasSceneNode): number {
  * scrolled under it). ADR-275 Phase 6.
  */
 function paintsInPositionedLayer(child: CanvasSceneNode): boolean {
-  const node = getSkiaNode(child.id);
+  const node = streamNodeOf(child.id);
   return (!!node?.sticky || !!node?.isFixed) && node.zIndex === undefined;
 }
 
@@ -2305,7 +2332,7 @@ function sortChildElementsByZIndex(
   // z-index (또는 positioned layer 의 sticky) 가 있는 자식이 하나라도 있는지 확인
   let hasZIndex = false;
   for (const child of children) {
-    const node = getSkiaNode(child.id);
+    const node = streamNodeOf(child.id);
     if (node?.zIndex !== undefined || node?.sticky) {
       hasZIndex = true;
       break;

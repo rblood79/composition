@@ -56,6 +56,11 @@ export interface SkiaNodeData {
     | "path"
     | "partial_border";
   elementId?: string;
+  /**
+   * ADR-311 — the part of its node this draws (`ShapeBase.part`, carried over as it is): an
+   * illustration's guides find a chart's series or a calendar's day by it. The Canvas never reads it.
+   */
+  part?: string;
   x: number;
   y: number;
   width: number;

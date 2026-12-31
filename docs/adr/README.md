@@ -50,8 +50,8 @@
 
 #### [311](311-catalog-anatomy-svg-asset-previews.md) — 컴포넌트 구조를 보여 주는 SVG 미리보기
 
-- **상태** Proposed. [카드 시안](design/311-anatomy-cards-v4.html)은 검토 자료다. 제품 구현과 설계 리뷰가 남았다.
-- **범위** 컴포넌트 구조와 실제 모양을 연결하고 자산 종류별 버전과 배포 이력을 관리한다. [상세 설계](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)
+- **상태** Accepted. G0 를 닫았고 ([카드 시안 4차](design/311-anatomy-cards-v4.html) 확정) Phase 1 (장면 경계 · SVG 출력기 · 픽셀 비교기 · 부품 이름) 을 구현했다. 화면에 보이는 카드는 Phase 4 다.
+- **범위** 컴포넌트 구조와 실제 모양을 연결하고 자산 종류별 버전과 배포 이력을 관리한다. [상세 설계](design/311-catalog-anatomy-svg-asset-previews-breakdown.md) · [검토 기록](reviews/311.md) · [항목 전수표](design/311-catalog-anatomy-svg-asset-previews-inventory.md)
 
 #### [245](245-ai-panel-on-device-model-path.md) — AI 패널의 기기 내 모델
 

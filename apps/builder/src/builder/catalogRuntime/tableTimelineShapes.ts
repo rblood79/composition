@@ -1,3 +1,4 @@
+import { namePart } from "@composition/rendering/renderers/shapePart";
 import {
   ganttTickText,
   ganttLabelOutside,
@@ -251,6 +252,7 @@ export function tableTimelineShapes(
   //  bars. The DOM draws it once down the body, fading top to bottom (ReUI — `GANTT_TODAY.fade`), in
   //  the body's layer over the rows' paint and under the cells: a body cell draws its slice, into the
   //  row line pixel under it. The header's is solid, with a dot at its foot.)
+  let from = shapes.length;
   if (scene.today !== undefined && header) {
     const x = scene.today * width;
     box(x, 0, thin, height, color("{color.accent}"));
@@ -286,6 +288,7 @@ export function tableTimelineShapes(
       gradient: { type: "linear", angle: 0, stops },
     });
   }
+  namePart(shapes, "today", from);
   // (The row divider is the row's — 「Grid lines」 `both`, `tableColumns.ts`; a row whose cells
   //  carry it marks this one.)
   if (input.type === "Cell" && cellLine === "bottom")
@@ -305,6 +308,7 @@ export function tableTimelineShapes(
         width,
         height: height + reach,
         clip: true,
+        part: "link",
         children: links.flatMap((link) =>
           linkShapes(
             link,
@@ -332,6 +336,7 @@ export function tableTimelineShapes(
         GANTT_BASELINE.height,
         color("{color.neutral-subdued}"),
       );
+  from = shapes.length;
   for (const key of scene.byTrack.get(part) ?? []) {
     const bar = scene.bars.get(key)!;
     const fill = ganttBarColorOf(bar, color);
@@ -430,6 +435,7 @@ export function tableTimelineShapes(
       }
     }
   }
+  namePart(shapes, "bar", from);
   if (!scene.hidden.has("indicators"))
     for (const chip of scene.offscreen.get(part) ?? []) {
       const r = metrics.offscreenChip / 2;

@@ -12,7 +12,10 @@ import type { ScrollbarGeometry } from "./propertyNodes";
 import { registerSkiaCacheDestroy } from "./disposable";
 import { acquirePooledPaint, releasePooledPaint } from "./paints";
 import { getCacheMetrics } from "./cacheMetrics";
-import { resolveCssCornerRadii } from "../styleConversion/borderGeometry";
+import {
+  resolveCssCornerRadii,
+  type CornerRadii,
+} from "../styleConversion/borderGeometry";
 import { createRoundRectPath } from "./nodeRendererClip";
 
 export function renderLine(
@@ -186,20 +189,30 @@ export function cssDashPattern(
   return [dash, bestDashGap(pathLength, dash, gap, closed)];
 }
 
+export interface CssOpenSide {
+  x: number;
+  y: number;
+  length: number;
+  vertical: boolean;
+}
+
 /**
  * One straight side of a dashed · dotted border whose corners are square: Chrome draws each side by itself,
- * from outer corner to outer corner, a dash (a dot) at both ends. `at` · `along`: the side's start, and its
- * direction; `paint` is a stroke paint in the border's color.
+ * from outer corner to outer corner, a dash (a dot) at both ends. Square dots as their own squares, else the
+ * line to stroke with its dashes.
  */
-export function drawCssOpenSide(
-  ck: CanvasKit,
-  canvas: Canvas,
-  paint: Paint,
+export function cssOpenSideMarks(
   style: "dashed" | "dotted",
   width: number,
-  side: { x: number; y: number; length: number; vertical: boolean },
-): void {
-  const { x, y, length, vertical } = side;
+  { x, y, length, vertical }: CssOpenSide,
+):
+  | { dots: { x: number; y: number }[] }
+  | {
+      from: [number, number];
+      to: [number, number];
+      pattern: number[];
+      round: boolean;
+    } {
   if (style === "dotted" && !cssDotsAreRound(width)) {
     // Square dots: one at each end, the ones between a width apart, the rest shared by both ends —
     // on whole device px (Chrome does not antialias them).
@@ -211,39 +224,55 @@ export function drawCssOpenSide(
     const start =
       w +
       (between % (2 * w) < w ? Math.floor(spare / 2) : Math.ceil(spare / 2));
+    const dots: { x: number; y: number }[] = [];
     const dot = (device: number) => {
       const offset = device / ratio;
-      canvas.drawRect(
-        ck.XYWHRect(
-          vertical ? x : x + offset,
-          vertical ? y + offset : y,
-          width,
-          width,
-        ),
-        paint,
-      );
+      dots.push({
+        x: vertical ? x : x + offset,
+        y: vertical ? y + offset : y,
+      });
     };
-    paint.setStyle(ck.PaintStyle.Fill);
     dot(0);
     for (let i = 0; i < count; i++) dot(start + 2 * w * i);
     if (between > -w) dot(Math.max(0, between + w));
-    paint.setStyle(ck.PaintStyle.Stroke);
-    return;
+    return { dots };
   }
   const round = style === "dotted";
-  const effect = ck.PathEffect.MakeDash(
-    cssDashPattern(style, width, length, false),
-  );
   // (Round caps reach past the line's ends: the line is that much shorter.)
   const end = round ? width / 2 : 0;
   const middle = width / 2;
+  return {
+    from: vertical ? [x + middle, y + end] : [x + end, y + middle],
+    to: vertical
+      ? [x + middle, y + length - end]
+      : [x + length - end, y + middle],
+    pattern: cssDashPattern(style, width, length, false),
+    round,
+  };
+}
+
+/** Draw `cssOpenSideMarks`. `paint` is a stroke paint in the border's color. */
+export function drawCssOpenSide(
+  ck: CanvasKit,
+  canvas: Canvas,
+  paint: Paint,
+  style: "dashed" | "dotted",
+  width: number,
+  side: CssOpenSide,
+): void {
+  const marks = cssOpenSideMarks(style, width, side);
+  if ("dots" in marks) {
+    paint.setStyle(ck.PaintStyle.Fill);
+    for (const dot of marks.dots)
+      canvas.drawRect(ck.XYWHRect(dot.x, dot.y, width, width), paint);
+    paint.setStyle(ck.PaintStyle.Stroke);
+    return;
+  }
+  const effect = ck.PathEffect.MakeDash(marks.pattern);
   paint.setStrokeWidth(width);
-  paint.setStrokeCap(round ? ck.StrokeCap.Round : ck.StrokeCap.Butt);
+  paint.setStrokeCap(marks.round ? ck.StrokeCap.Round : ck.StrokeCap.Butt);
   paint.setPathEffect(effect);
-  if (vertical)
-    canvas.drawLine(x + middle, y + end, x + middle, y + length - end, paint);
-  else
-    canvas.drawLine(x + end, y + middle, x + length - end, y + middle, paint);
+  canvas.drawLine(...marks.from, ...marks.to, paint);
   paint.setPathEffect(null);
   effect.delete();
 }
@@ -259,7 +288,15 @@ export function cssRoundedDashPath(
   width: number,
   box: { x: number; y: number; width: number; height: number },
   outer: readonly [number, number, number, number],
-): { path: Path; pattern: number[]; strokeWidth: number; round: boolean } {
+): {
+  path: Path;
+  /** The rounded rect `path` runs along, from the end of its top-left corner. */
+  rect: { x: number; y: number; width: number; height: number };
+  radii: CornerRadii;
+  pattern: number[];
+  strokeWidth: number;
+  round: boolean;
+} {
   const ratio = gridRatio();
   const inset = Math.floor(deviceWidth(width) / 2) / ratio;
   const w = box.width - 2 * inset;
@@ -287,6 +324,8 @@ export function cssRoundedDashPath(
   const round = style === "dotted" && cssDotsAreRound(width);
   return {
     path,
+    rect: { x: box.x + inset, y: box.y + inset, width: w, height: h },
+    radii: resolveCssCornerRadii(radii, w, h),
     pattern: cssDashPattern(style, width, length),
     strokeWidth: round ? width : width + 1 / ratio,
     round,

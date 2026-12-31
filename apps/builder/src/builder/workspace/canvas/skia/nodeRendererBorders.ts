@@ -39,6 +39,18 @@ function hexToSkiaColor(hex: string, alpha: number): Float32Array {
   return Float32Array.of(rgb.r / 255, rgb.g / 255, rgb.b / 255, alpha);
 }
 
+/** The two shades a groove · ridge · inset · outset border is drawn in. */
+export function bevelShades(color: Float32Array): {
+  dark: Float32Array;
+  light: Float32Array;
+} {
+  const base = colord(parseSkiaColor(color));
+  return {
+    dark: hexToSkiaColor(base.darken(0.3).toHex(), color[3]!),
+    light: hexToSkiaColor(base.lighten(0.3).toHex(), color[3]!),
+  };
+}
+
 function drawStrokeShape(
   ck: CanvasKit,
   canvas: Canvas,
@@ -313,14 +325,7 @@ function renderGrooveRidgeBorder(
   const color = node.box!.strokeColor!;
   // Final safety: skip transparent strokes
   if (color[3] <= 0) return;
-  const alpha = color[3];
-  const baseHex = parseSkiaColor(color);
-
-  const darkColor = hexToSkiaColor(colord(baseHex).darken(0.3).toHex(), alpha);
-  const lightColor = hexToSkiaColor(
-    colord(baseHex).lighten(0.3).toHex(),
-    alpha,
-  );
+  const { dark: darkColor, light: lightColor } = bevelShades(color);
 
   const outerColor = style === "groove" ? darkColor : lightColor;
   const innerColor = style === "groove" ? lightColor : darkColor;
@@ -367,16 +372,9 @@ function renderInsetOutsetBorder(
   style: "inset" | "outset",
 ): void {
   const color = node.box!.strokeColor!;
-  const alpha = color[3];
   // Final safety: skip transparent strokes
-  if (alpha <= 0) return;
-  const baseHex = parseSkiaColor(color);
-
-  const darkColor = hexToSkiaColor(colord(baseHex).darken(0.3).toHex(), alpha);
-  const lightColor = hexToSkiaColor(
-    colord(baseHex).lighten(0.3).toHex(),
-    alpha,
-  );
+  if (color[3] <= 0) return;
+  const { dark: darkColor, light: lightColor } = bevelShades(color);
 
   const tlColor = style === "inset" ? darkColor : lightColor;
   const brColor = style === "inset" ? lightColor : darkColor;

@@ -30,6 +30,7 @@ export function catalogOtpInputShapes(
       radius: metrics.radius,
       color: disabled ? OTP_CELL.disabledBorderColor : OTP_CELL.borderColor,
       borderWidth: metrics.borderWidth,
+      part: "cell",
     };
     if (!digit) return [cell];
     return [

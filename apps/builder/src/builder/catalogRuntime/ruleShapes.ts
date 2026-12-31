@@ -1,3 +1,4 @@
+import { namePart } from "@composition/rendering/renderers/shapePart";
 import { chartFileDrawing } from "./chartFileDrawing";
 import { edgePixels } from "./boxModel";
 import { catalogOtpInputShapes } from "./otpInputShapes";
@@ -363,9 +364,9 @@ export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
     ...catalogDialogChromeShapes(input),
     ...catalogSheetHandleShapes(input),
     ...catalogResizableHandleShapes(input),
-    ...catalogStepChromeShapes(input),
+    ...namePart([...catalogStepChromeShapes(input)], "marker"),
     ...catalogTimelineChromeShapes(input),
-    ...catalogRatingStarShapes(input),
+    ...namePart([...catalogRatingStarShapes(input)], "star"),
     ...pickerChromeShapes(input, base),
     ...fieldErrorIconShapes(input),
     ...sideNavIndicatorShapes(input),

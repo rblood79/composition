@@ -49,6 +49,7 @@ import {
   buildDatePlaceholder,
   DATE_PICKER_SIZES,
 } from "./datePickerShapes";
+import { namePart } from "./shapePart";
 import type {
   BorderStyleValue,
   ColorValue,
@@ -2259,6 +2260,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
         baseline: "middle" as const,
         maxWidth: Math.max(1, cellBox - weekdayPad * 2),
         whiteSpace: "nowrap" as const,
+        part: "weekday",
       });
     });
     const [todayRow, todayCol] =
@@ -2324,6 +2326,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
             height: cellHeight,
             radius: cellHeight / 2,
             fill: bandFill ?? ("{color.accent-subtle}" as TokenRef),
+            part: "range",
           });
           shapes.push({
             type: "border" as const,
@@ -2359,6 +2362,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
                   height: cellHeight,
                   radius: cellSize / 2,
                   fill: selectedFill,
+                  part: "selected",
                 }
               : {
                   type: "circle" as const,
@@ -2366,6 +2370,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
                   y: cy,
                   radius: cellSize / 2,
                   fill: selectedFill,
+                  part: "selected",
                 },
           );
         const dayFill = filled
@@ -2403,6 +2408,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
           baseline: "middle" as const,
           maxWidth: cellSize + fontSize * 2,
           whiteSpace: "nowrap" as const,
+          part: "day",
         });
         if (isToday)
           shapes.push({
@@ -2414,6 +2420,7 @@ const calendarMonthGrid: SkiaPrimitiveDrawFn = ({
               CALENDAR_TODAY_DOT.bottom -
               CALENDAR_TODAY_DOT.radius,
             radius: CALENDAR_TODAY_DOT.radius,
+            part: "today",
             fill: filled
               ? invalid
                 ? ((props._invalidTodayDot as ColorValue | undefined) ??
@@ -2703,6 +2710,7 @@ const datefieldSegments: SkiaPrimitiveDrawFn = ({ props, size, paint }) => {
         baseline: "middle" as const,
         verticalAlign: textVerticalAlign,
         whiteSpace: "nowrap" as const,
+        part: run.editable ? "segment" : "literal",
       };
     });
 
@@ -2827,6 +2835,7 @@ const valueFillArc: SkiaPrimitiveDrawFn = ({
       stroke: trackColor,
       ...(trackAlpha != null ? { strokeAlpha: trackAlpha } : {}),
       strokeCap: "butt",
+      part: "track",
     },
   ];
 
@@ -2868,7 +2877,7 @@ const valueFillArc: SkiaPrimitiveDrawFn = ({
       });
     }
   }
-  return shapes;
+  return namePart(shapes, "value", 1);
 };
 
 /**
@@ -3842,13 +3851,21 @@ const chartScene: SkiaPrimitiveDrawFn = ({
 
   // 그리는 순서는 DOM `renderChartScene` 과 같다 — grid → 마크 → 축선/tick → 범례.
   //   순서가 갈리면 겹치는 자리에서만 두 화면이 달라진다.
+  //   (부품 이름은 SVG 미리보기의 가이드가 읽는다 — `ShapeBase.part`.)
+  let from = shapes.length;
   for (const axis of scene.axes) for (const line of axis.grid) pushMark(line);
+  namePart(shapes, "grid", from);
+  from = shapes.length;
   for (const mark of scene.marks) pushMark(mark);
+  namePart(shapes, "mark", from);
+  from = shapes.length;
   for (const axis of scene.axes) {
     if (axis.line) pushMark(axis.line);
     for (const mark of axis.tickMarks ?? []) pushMark(mark);
     for (const tick of axis.ticks) pushText(tick);
   }
+  namePart(shapes, "axis", from);
+  from = shapes.length;
   if (scene.legend) {
     for (const item of scene.legend.items) {
       pushMark(item.swatch);
@@ -3858,6 +3875,7 @@ const chartScene: SkiaPrimitiveDrawFn = ({
     }
     if (scene.legend.overflow) pushText(scene.legend.overflow.text);
   }
+  namePart(shapes, "legend", from);
   if (hint) pushText(hint.mark);
 
   return shapes;

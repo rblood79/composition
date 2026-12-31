@@ -32,6 +32,7 @@ import {
   getVectorViewportImage,
   imageNaturalSizeOf,
   loadSkImage,
+  picturesUnread,
   vectorViewportMatrix,
   type VectorNaturalDimensions,
   type VectorViewportImage,
@@ -366,6 +367,15 @@ function vectorInViewport(
   };
 }
 
+/** An image fill whose picture is not read (`withPicturesUnread`): its box is all there is of it. */
+const UNREAD_IMAGE: ImageFill = {
+  type: "image",
+  image: null,
+  tileModeX: null,
+  tileModeY: null,
+  sampling: null,
+};
+
 /**
  * ImageFillItem → Skia ImageFill 변환
  * Phase 4: imageCache에서 동기 조회 (캐시 미스 시 비동기 로딩 트리거)
@@ -376,6 +386,7 @@ function imageFillItemToSkia(
   height: number,
 ): ImageFill | null {
   if (!item.url || !isCanvasKitInitialized()) return null;
+  if (picturesUnread()) return UNREAD_IMAGE;
 
   const skImage = getSkImage(item.url);
 
@@ -471,6 +482,7 @@ export function cssBgImageToSkia(
   bgRepeat?: string,
 ): ImageFill | null {
   if (!url || !isCanvasKitInitialized()) return null;
+  if (picturesUnread()) return UNREAD_IMAGE;
 
   const skImage = getSkImage(url);
   if (!skImage) {

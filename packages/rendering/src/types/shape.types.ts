@@ -22,6 +22,11 @@ export type ColorValue = TokenRef | string | number;
 export interface ShapeBase {
   /** 고유 식별자 (Border/Shadow 적용 대상 지정용) */
   id?: string;
+  /**
+   * ADR-311 — 한 노드 안에서 이 도형이 그리는 부품의 이름 (Chart 시리즈 · 달력의 날). Skia 변환이 노드 데이터로 옮기고
+   * SVG 미리보기의 가이드가 읽는다. 그리는 코드는 읽지 않는다 (`id` 는 border · shadow 대상이라 뜻이 다르다).
+   */
+  part?: string;
   /** ADR-187: canonical top-level fill을 실제로 소비하는 paint primitive. */
   presentationRole?: "background-fill";
   /** canonical fill alpha 위에 유지할 primitive 고유 opacity multiplier. */

@@ -1,6 +1,6 @@
 # ADR-311 구현 설계 — Anatomy SVG 미리보기와 자산 이력
 
-> 상태: Proposed · 2026-11-15. [ADR 본문](../311-catalog-anatomy-svg-asset-previews.md)이 결정 정본이다.
+> 상태: Accepted · 2026-12-31 (G0 닫힘 — §10, Phase 1 구현 — §11). [ADR 본문](../311-catalog-anatomy-svg-asset-previews.md)이 결정 정본이다.
 > 아래 타입·경로·명령·성능 목표는 구현 계획이며, 존재하거나 통과한 기능으로 해석하지 않는다.
 
 ## 1. 범위와 전제
@@ -415,7 +415,7 @@ component 목록은 generator가 **실행된** `getPaletteItems()`와 category �
 - 단계 M · L 에서는 선언한 치수가 모두 놓였다. 단계 M 의 가장 좁은 폭 (144px) 에서는 2 ~ 3개가 구간 밖 배치다.
 - **단계 S (80px 썸네일) 에서는 6종 중 4종의 핵심 치수가 놓이지 않는다** (DatePicker · TableView · Bar Chart · App Layout). 숫자 상자 (약 16×12px) 와 본체 사이 여유를 지키면 80px 틀에 자리가 없다. 3차는 숫자를 손으로 틀 가장자리에 붙여 놓았다. S 는 Components 패널에 나오지 않으므로 M · L 의 본체 크기를 줄여 S 자리를 만들지 않았다 — S 소비자가 생기면 S 전용 틀을 두거나 S 는 숫자 없이 가는 것 중에 정한다.
 - 본체가 미리보기 폭에서 차지하는 비율 (3차 → 4차): Button 52 → 55 %, Checkbox 57 → 57 %, DatePicker 76 → 67 %, TableView 78 → 67 %, Bar Chart 75 → 73 %, App Layout 78 → 64 %. 치수 줄 자리를 단계 M 의 가장 좁은 폭 기준으로 잡은 값이다 (세로 변 한 줄 24px · 가로 변 한 줄 16px · 두 줄이면 + 12px).
-- 미정: 내보내는 파일의 본체를 윤곽으로 낼지 칠로 낼지 — 샘플에서 둘을 바꿔 볼 수 있다. 칠 상태에서는 진한 칠 (Button) 위의 가이드가 잘 보이지 않는다.
+- **내보내는 파일의 본체는 윤곽선이다** (사용자 판정 2026-12-31 「시안대로 하고 본체는 윤곽선으로」). 칠 상태에서는 진한 칠 (Button) 위의 가이드가 잘 보이지 않는다.
 
 추정 영향 범위 20–30개 파일(신규 모듈/테스트 포함), 생성 SVG·manifest는 별도다. G0에서 확정하며 추정 초과를 이유로 별도 ADR로 자동 분리하지 않는다. Blocks/Templates 실제 제품 활성화는 해당 사용자 결정과 adapter 준비가 충족되어야 하며, fixture 통과만으로 완료 표시하지 않는다.
 
@@ -449,6 +449,163 @@ TS 변경에는 `pnpm run codex:typecheck`, 공통 shape 변경에는 인접 Vit
 - 확인: 기존 소스 경로·정적 SVG manifest·RAC API 구조·Nexvyn 라이선스와 대표 hover·Builder 현재 카드 크기.
 - 확인 (2026-11-15 보완): Nexvyn grid · viewBox · 요소 수 · 가이드 어휘 · hover CSS (§2.1), `ShapeBase` 식별자, `textMeasure.ts` 의 CanvasKit 의존, 즐겨찾기 저장 키. 달력 셀이 grid 노드의 도형으로 그려지는지는 `ruleShapes.ts` · `canvasBinding.ts` 주석 수준으로만 봤다 — G0 inventory 에서 확정한다.
 - 외부 기준 (G1 · G2): G2 의 DOM 대조는 팔레트 전수의 Canvas ↔ DOM 노드 상자를 1 CSS px 로 재는 `tests/adr248-g3/adr295PaletteSymmetry.browser.test.ts` 를 쓴다 (알려진 예외 목록의 항목은 별도 기준). G1 의 SVG ↔ Canvas 픽셀 비교기는 없다 — Phase 1 의 작업이며 장면 준비는 `fieldScene.ts` `installFieldScene` 을 재사용한다.
-- 확인 (2026-12-03 보완): dimensional-drawing 의 `SKILL.md` · `dialog-sheet.html` · LICENSE 원문 (§2.4), 시안 3차의 선 표현 (외곽 실선 · 여백 `3 2` · 눈금식 치수선 · 접합 `3 2`). §3.3 의 정렬 · 접합 패턴과 좁은 구간 기준 (숫자 폭 + 4px) 은 시안 4차 (§7) 에 넣어 Chrome 에서 겹침 0 을 확인했다 — 사용자 판정은 아직이다. Button 은 rule 을 읽어 확인했다: 높이는 `minHeight: {size.height.M}`, 세로 여백은 그 높이에서 줄 높이와 테두리를 뺀 값의 절반으로 계산되는 파생값 (`BUTTON_PADDING_BLOCK`), 가로 여백은 높이의 1/2 (`ofHeight(1, 2)`), min-width 없음 — 높이 축은 「정렬로 놓임」, 폭은 「내용이 정함」 이다. 나머지 항목의 축 분류는 G0 inventory 에서 확정한다.
+- 확인 (2026-12-03 보완): dimensional-drawing 의 `SKILL.md` · `dialog-sheet.html` · LICENSE 원문 (§2.4), 시안 3차의 선 표현 (외곽 실선 · 여백 `3 2` · 눈금식 치수선 · 접합 `3 2`). §3.3 의 정렬 · 접합 패턴과 좁은 구간 기준 (숫자 폭 + 4px) 은 시안 4차 (§7) 에 넣어 Chrome 에서 겹침 0 을 확인했고, 사용자가 2026-12-31 에 확정했다. Button 은 rule 을 읽어 확인했다: 높이는 `minHeight: {size.height.M}`, 세로 여백은 그 높이에서 줄 높이와 테두리를 뺀 값의 절반으로 계산되는 파생값 (`BUTTON_PADDING_BLOCK`), 가로 여백은 높이의 1/2 (`ofHeight(1, 2)`), min-width 없음 — 높이 축은 「정렬로 놓임」, 폭은 「내용이 정함」 이다. 나머지 항목의 축 분류는 G0 inventory 에서 확정한다.
 - 미구현: SVG consumer, anatomy 연결 registry, 네 kind preview adapter, release manifest/ledger와 자동 gate.
 - UNVERIFIED: 생성된 anatomy 화면의 품질, 전체 항목 coverage, Canvas 공통화 회귀, 최종 번들·성능·사용자 조작. 위 Phase/gate는 구현 후의 검증 계획이다.
+
+## 10. Phase 0 기록 (2026-12-31)
+
+커밋 `c16a328e36` 에서 쟀다. 제품 코드 변경은 0 이다. 항목별 값은 [전수표](311-catalog-anatomy-svg-asset-previews-inventory.md) 에 있다.
+
+### 10.1 G0 조건별 결과
+
+| G0 조건                           | 결과                                                                                                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 팔레트 목록                       | 160개 — content 16 · layout 22 · buttons 12 · forms 29 · collections 10 · charts 55 · dateTime 6 · overlays 10                                              |
+| 구조 출처 전수표                  | root type 이 RAC 인 것 58, 나머지는 composition (Chart 55 포함). 부품마다의 RAC 역할 이름은 Phase 2 의 type 단위 대응표 몫                                  |
+| 최종 노드 데이터 · 후처리 경계 표 | §10.2                                                                                                                                                       |
+| 라이선스 출처                     | §10.6                                                                                                                                                       |
+| 성능 · 초기 로드 기준             | §10.5                                                                                                                                                       |
+| 재현성                            | 같은 조건 2회 (새 브라우저) — 노드 상자 · 글자 폭 · 엔진 입력 · 노드 데이터가 160개 모두 같다. 날짜를 2027-02 로 옮긴 1회 — 날짜 의존 항목만 다르다 (§10.4) |
+| 시안 판정                         | 통과 — 시안 4차 확정, 내보내는 파일의 본체는 윤곽선 (사용자 2026-12-31)                                                                                     |
+
+측정 도구: `apps/builder/tests/adr311/g0Inventory.browser.test.ts` (`vitest.adr311.browser.config.ts` — 기존 G3 ratchet 에 들지 않는다) 와 `apps/builder/scripts/adr311-panel-baseline.mjs`. 둘 다 Phase 6 이 같은 조건으로 다시 쓴다.
+
+### 10.2 emitter 가 다룰 노드 데이터
+
+`spectrum2` 와 `shadcn` 두 한 벌에서 나온 칸의 종류는 같다.
+
+| 구분                                  | 목록                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 팔레트 표본에 나온 것                 | box (채움 · linear / angular gradient · 네 변 테두리 · 비균일 테두리 · outline), text (정렬 · clip · ellipsis · 회전 · 구간 서식 · 장식선), icon_path (선 · 채움 · 원), path (채움 · 선 · gradient · fade · 파선 · clip · fillRule), line (fade · 파선), arc, drop-shadow · opacity 효과, blendMode, clipPath, clipChildren, paintHeight, zIndex |
+| 타입에는 있으나 표본에 나오지 않은 것 | image, partial_border, path 의 fillPattern · glow · strokeGradient, box 의 fillUnderlays · offGrid · shadows, text 의 textShadows · skeleton · ancestorDecoration · 장식선 모양 · 자간, maskImage, transform                                                                                                                                     |
+| 함수 밖 (화면 등록 단계 · scene 구성) | 자식 순서 · 조상 clip · modal 배경막 (`withModalBackdrop`) · overlay 화살표 (`withOverlayArrow`) · sticky · fixed / overlay 층 · own layer · ellipsis 의 intrinsicWidth · scrollbar · 빈 Slot 의 chrome                                                                                                                                          |
+
+둘째 줄은 고친 원본 · 프로젝트 정의에서 나올 수 있다. Phase 1 은 합성 fixture 로 하나씩 확인하고, 지원하지 않는 것은 생성 실패로 둔다. scrollbar 와 빈 Slot chrome 은 편집 표시라 그리지 않는다.
+
+**노드 안 도형이 부품인 type** (part key 대상): Chart, CalendarGrid, DateInput, EventCalendarView, Gantt 의 시간축 Column · Cell, Step, Rating, ProgressCircle, OtpInput 의 Input, ColorArea · ColorThumb · SliderTrack · ColorWheelTrack. 나머지는 노드가 곧 부품이다.
+
+### 10.3 기본 프로필 규칙 — 고친다
+
+지금 규칙 (§3.2) 대로면 overlay · 반복 · 날짜 · Chart 조건이 하나라도 걸리는 항목이 160개 중 115개로 1/3 기준을 크게 넘는다. 그 기준대로 프로필을 늘리지 않고 규칙을 넓힌다.
+
+| 조건      | 항목 수 (중복 포함) | 자동 규칙                                                                                                        |
+| --------- | ------------------: | ---------------------------------------------------------------------------------------------------------------- |
+| 반복 부품 |                  53 | 같은 부모 아래 같은 type 이 둘 이상이면 첫 항목에만 외곽을, 첫 두 항목 사이에 간격을 단다                        |
+| overlay   |                  17 | 닫힌 overlay 본체가 있고 root 가 `isOpen` 을 받으면 연 상태로 그린다. 가이드 기준은 trigger 가 아니라 본체다     |
+| Chart     |                  55 | 종류마다 쓰지 않고 하나의 규칙 (그림 영역 · 범례 · 축) 으로 묶는다                                               |
+| 날짜      |                   6 | 손으로 적는다 (값과 보이는 달) — DatePicker · DateRangePicker · Calendar · RangeCalendar · EventCalendar · Gantt |
+
+자동 규칙 뒤에 손으로 적는 것은 날짜 6개다. 규칙이 실제로 맞는지는 G2 가 판정한다.
+
+**치수를 root 에서만 찾으면 대부분 비게 된다.** root 의 폭이나 높이가 정해진 값인 항목은 30개뿐이다 (Chart 55개는 폭이 부모 · 높이가 비율이다). 67개는 안쪽 부품에 정해진 값이 있으므로 (예: TextField 의 상자 높이) 치수는 「root, 없으면 문서 순서에서 정해진 값을 가진 첫 부품」 에서 찾는다. 그래도 없는 8개는 여백과 간격만 표시한다 (5개). Text · Link · frame 은 치수가 0개다. Chart 는 크기 숫자 없이 구조만 보인다. `frame` 은 그리는 것이 없어 외곽 가이드만 있는 항목으로 등록한다 — 빈 그림 검사의 유일한 예외다.
+
+### 10.4 표본 입력에서 찾은 것
+
+- **Chart 는 종류별 표본 행을 기다려야 한다.** 팔레트의 `initialProps` 만 쓰면 새 종류 47개가 바탕 상자만 그리고 오류를 내지 않았다. 삽입 경로처럼 `completeChartCreationProps` 를 거치면 55개 모두 그려진다. Phase 1 의 생성기는 이 함수를 쓰고 항목별 최소 조각 수를 검사한다.
+- **Icon 은 넣을 때마다 글리프를 무작위로 고른다** (`createDefaultIconProps`). 표본은 글리프를 고정한다. 카드와 삽입 결과의 글리프는 다를 수 있다.
+- **날짜를 읽는 항목**은 위 여섯이다. Timeline · DateField · TimeField 는 날짜를 옮겨도 같다. Gantt 는 삽입할 때 그날로 옮겨지지만 표본은 원본의 고정 날짜를 쓴다.
+- `isOpen` 을 받지 않는데 닫힌 overlay 를 가진 항목 (AssetCard · Pagination · Menubar · FilterBar · Gantt · EventCalendar) 은 닫힌 상태로 그린다.
+
+### 10.5 기준선
+
+조건: Apple M4 Pro · Chrome 159 headless · DPR 1 · 1440×900 · 보이는 탭 · 1분 부하 약 1.5. CPU 4배는 DevTools 의 throttle 이다.
+
+**요청 시 생성 비용의 하한** (문서 해석 → layout → 노드 데이터. SVG 출력은 아직 없어 빠졌다):
+
+|                        |                                        CPU ×1 |                                                          CPU ×4 |
+| ---------------------- | --------------------------------------------: | --------------------------------------------------------------: |
+| 160개 합 (두 번째부터) |                                        269 ms |                                                        1,170 ms |
+| 가장 느린 셋           | Gantt 31 · EventCalendar 19 · FilterBar 16 ms |              **Gantt 132 · EventCalendar 72 · FilterBar 68 ms** |
+| 첫 생성에서 50 ms 이상 |                   0개 (Gantt 42 · Text 35 ms) | 4개 (Gantt 181 · Text 143 · FilterBar 97 · EventCalendar 83 ms) |
+
+- 사용자 결정 4 (프로젝트가 쓰는 모양대로) 는 보통 기기에서 비용이 문제 되지 않는다. 160개가 모두 대상이어도 합이 0.3초쯤이다.
+- 느린 기기에서는 위 셋이 G6 의 단일 작업 50 ms 를 넘는다. 셋 모두 닫힌 편집기 같은 숨은 부품이 200 ~ 400개이므로, Phase 4 는 숨은 부품을 뺀 표본을 먼저 시도한다. G6 의 50 ms 는 ×1 로 판정하고 ×4 값은 함께 적는다. Text 의 첫 비용은 목록의 첫 항목이라 준비 비용이 섞인 값이다.
+
+**Components 패널** (228px · 아이콘 카드, 30회):
+
+|        | 첫 열기 | 다시 열기 p50 / p95 | 검색 p50 / p95 |
+| ------ | ------: | ------------------: | -------------: |
+| CPU ×1 |   47 ms |          23 / 35 ms |     16 / 36 ms |
+| CPU ×4 |  154 ms |          48 / 58 ms |     20 / 24 ms |
+
+CPU ×4 의 첫 열기에는 이미 123 ms 짜리 작업이 하나 있다. 첫 열기 비교는 이 값을 기준으로 한다. 패널 전체의 SVG 요소는 643개다. 스크롤은 재지 않았다 — G6 전에 하니스에 더하고 이 커밋의 빌드로 before 를 잰다.
+
+**SVG 요소**: 그리기 조각은 항목당 중앙값 18 · 최대 272 (Chart Skyline). 상한 250 을 넘는 것은 Skyline 하나이고 Density 2D (247) 가 경계에 있다 — 둘은 같은 칠의 도형을 path 하나로 합친다. section 합은 charts 3,228 이 가장 크고 여덟 section 을 모두 펼치면 약 5,000 이라 합계 상한 6,000 안이다. 조각 수는 하한이라 가이드를 더한 값은 Phase 2 에서 다시 센다.
+
+**초기 로드 JS** (gzip, 정적 import 닫힘): Builder 1,753,713 B · Preview 107,321 B · Publish 551,846 B. Publish 의 전체 JS 는 1,781,979 B (235개 파일) 다.
+
+**Publish 의 여유가 작다.** ADR-353 의 전체 팔레트 허용치까지 남은 양은 마지막 기록에서 2,351 B 였다. 그 수신량은 이번에 다시 재지 않았다. part key 는 Publish 도 받는 도형 코드에 들어가므로 Phase 1 은 key 를 짧게 쓰고, 넣기 전후로 그 값을 잰다.
+
+### 10.6 출처와 라이선스
+
+| 자료                                  | 라이선스                                 | 쓰는 방식                                                       |
+| ------------------------------------- | ---------------------------------------- | --------------------------------------------------------------- |
+| `react-aria-components` 1.22.1 · 문서 | Apache-2.0                               | 역할 이름과 구조 참조. 예제 CSS 는 쓰지 않는다                  |
+| `lucide-react` 1.68.0                 | ISC                                      | 이미 쓰는 아이콘의 path 가 SVG 에 들어간다 — 고지 유지          |
+| `canvaskit-wasm` 0.42.0 · Pretendard  | BSD-3-Clause · 폰트 폴더의 라이선스 파일 | 글자 측정만. 글자는 막대로 바뀌어 폰트가 SVG 에 들어가지 않는다 |
+| Nexvyn 도면 · dimensional-drawing     | CC BY-NC 4.0 · MIT                       | 표현 원리와 표기 규칙만 참고. 코드 · 도안을 가져오지 않는다     |
+| 사용자 문서                           | —                                        | 빌드 입력에 없다. 표본은 팔레트의 내장 값뿐이다                 |
+
+## 11. Phase 1 기록 (2026-12-31)
+
+장면 경계 · SVG 출력기 · 픽셀 비교기 · 부품 key 를 넣었다. 화면에 보이는 변화는 없다 — 카드 연결은 Phase 4 다.
+
+### 11.1 만든 것
+
+| 위치                                                                       | 내용                                                                                                                                                                            |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/rendering/src/illustrations/`                                    | `scene.ts` 장면 타입 · `geometry.ts` 경계 계산 · `svg.ts` 출력기 · `exportSvg.ts` 300×300 윤곽선 파일. CanvasKit 과 Builder 를 import 하지 않는다. package index 에 싣지 않았다 |
+| `apps/builder/src/builder/illustrations/`                                  | `canvasIllustrationScene.ts` 명령 → 장면 · `nodeShapes.ts` 노드 데이터 → 도형 · `textLines.ts` 글자 줄 · `paints.ts` 칠 · `tone.ts` 회색 단계                                   |
+| `catalogRuntime/canvasBinding.ts` `catalogStillScene`                      | Canvas 가 그릴 명령을 등록 없이 만든다. 장면 수집을 `collectCatalogScene` 으로 꺼내 live 바인딩과 함께 쓴다                                                                     |
+| `ShapeBase.part` · `SkiaNodeData.part` · `renderers/shapePart.ts`          | 부품 key. 변환기는 옮기기만 한다                                                                                                                                                |
+| `apps/builder/tests/adr311/` (`g1SvgCanvas` · `g1NodeFields` · `g1Export`) | G1 하니스                                                                                                                                                                       |
+
+### 11.2 Phase 1 이 정한 것
+
+- **장면은 명령 목록에서 만든다.** `catalogCanvasNodeData` 만으로는 modal 배경막 · overlay 화살표와 순서 · z-index · 접힌 Breadcrumbs 의 메뉴 · 정렬 표시가 빠진다. Canvas 와 같은 `buildRenderCommandStream` 의 결과를 읽으므로 순서와 자르기를 다시 구현하지 않는다. 등록부 · 스크롤 표 · 공간 색인 · 끌기 상태는 읽지도 쓰지도 않는다 (`withStillNodes`) — 160개를 만드는 동안 등록부가 그대로인 것을 `g1Export` 가 검사한다 (R12).
+- **글자 줄은 Canvas 의 `renderText` 가 직접 알려 준다.** 그리기 호출의 자리만 적는 대역 canvas 를 넘긴다. 줄바꿈 · 정렬 · 말줄임 · token 상자를 따로 계산하지 않는다.
+- **회색 단계**는 설치된 색에서 token 을 되찾아 같은 token 의 기본 테마 색의 휘도로 정한다 (`toneTable`). 노드 데이터에 색 token 이름을 싣지 않는다. 같은 색을 쓰는 token 이 둘이면 이름순 첫째를 따른다.
+- **conic gradient** 는 120개 조각으로 그리고, 자르기 대신 마스크로 덮는다. 자르기는 조각마다 따로 적용돼 겹친 가장자리가 두 번 칠해진다 (ColorWheel 1.4 % → 기준 안).
+- **그림**은 원본을 읽지 않고 자리만 그린다. 노드 데이터를 만드는 길이 그림을 불러오고 있어 장면을 만드는 동안 막았다 (`withPicturesUnread`) — live Canvas 가 그 그림을 이미 가졌는지와 상관없이 같은 장면이 나온다. mesh gradient 와 이미지 mask 는 생성 실패다.
+- **부품 key**: Chart `grid` · `mark` · `axis` · `legend`, 달력 `weekday` · `day` · `range` · `selected` · `today`, 날짜 입력 `segment` · `literal`, ProgressCircle `track` · `value`, OtpInput `cell`, Rating `star`, 단계 표시 `marker`, EventCalendar `event`, Gantt `today` · `bar` · `link`. Color 조작기는 노드마다 모양이 하나라 붙이지 않았다. 표본에 선택된 날이 없어 `range` · `selected` 는 아직 나온 적이 없다 — Phase 2 의 날짜 표본이 확인한다.
+
+### 11.3 G1 결과
+
+조건: Chrome 159 · CanvasKit CPU surface · DPR 2 · 1440×900. Canvas 쪽은 실제 바인딩과 실행기로 그린다. 두 그림은 노드 데이터와 명령을 같이 쓰므로, 이 대조가 보는 것은 그 뒤의 그리기다. Canvas ↔ DOM 은 기존 G3 하니스가 본다.
+
+| 조건                               | 결과                                                                                                                                                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 도형 픽셀 (`spectrum2` · `shadcn`) | 160개와 열린 overlay 17개, 한 벌에 177 장면. 아래 예외 밖에서는 모두 0.1 % 이하 · 이어진 획 0                                                                       |
+| 글자 줄 상자                       | Canvas 가 실제로 그린 줄과 차이 0.01 px 이하. 줄 상자 밖 (1 px 여유) 의 글리프 픽셀 0                                                                               |
+| 변이                               | 선 · 테두리 · 자르기 · 그림자를 하나씩 뺀 네 그림이 모두 실패한다                                                                                                   |
+| 표본에 없는 필드 (§10.2 둘째 줄)   | 합성 노드 45개 대조. 지원하지 않는 것 셋은 이름을 대고 실패한다                                                                                                     |
+| 내보내는 파일                      | 두 한 벌의 159개 — 300×300 · 허용 요소만 · 무채색 · 외부 참조 0 · id 중복 0 · 가장자리 여백 안 그림 0 · 두 번 만든 결과 byte 일치. `frame` 은 빈 그림 (유일한 예외) |
+| Canvas 노드 데이터                 | 부품 key 전후로 key 말고 차이 0 (160개)                                                                                                                             |
+| Publish 수신 JS                    | 전체 팔레트 1,481,349 B → 1,481,349 B. key 가 Canvas 전용 코드에만 들어가 늘지 않았다. ADR-353 허용치까지 2,710 B                                                   |
+
+**G1 의 픽셀 기준을 넘지만 획이 빠진 것은 아닌 예외** (하니스의 `KNOWN` 에 상한을 고정했다):
+
+| 항목                                 | 남은 차이                               | 까닭                                                                                          |
+| ------------------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| ContextualHelp                       | 잉크 320 px 중 2 px                     | 14px 물음표의 점. 0.1 % 가 1 px 보다 작다                                                     |
+| Skeleton · ImageCoordinator          | 3,589 px 중 6 px                        | 1px 파선의 끝                                                                                 |
+| 합성: 기울인 타원 자르기 · 빗금 무늬 | 43 px · 146 px (이어진 길이 15 · 31 px) | 두 래스터라이저의 가장자리 처리 차이 — 같은 타원을 기울이지 않으면 기준 안이다. 눈으로는 같다 |
+
+**Canvas 회귀**: Canvas · catalog runtime 단위 테스트 7,478개 통과 (병렬 부하에서 시간 초과한 1개는 단독 실행 통과), rendering 패키지 4,511개 통과. 실제 Builder (production 빌드, Chrome 159) 의 새 프로젝트에 7종을 놓고 실행 취소 · 다시 실행한 Canvas 화면 세 장이 변경 전 빌드와 바이트까지 같다 (두 번 쟀다 — 첫 회에는 변경 전 쪽 한 장이 달랐는데, 그 쪽을 다시 찍으니 변경 후와 같았다). 그 뒤에 고친 그림 읽기 · conic 채움까지 넣은 최종 코드의 빌드도 같은 세 장이 바이트까지 같고 콘솔 오류는 0이다. G3 시각 기준선: `pnpm gate:g3-ratchet` 1,314건에서 새 실패 0 (Gantt 1건은 첫 실행만 실패하고 다시 돌려 통과).
+
+**초기 로드**: 출력기와 생성 코드는 아직 어느 빌드에도 들지 않는다. Builder 초기 JS 는 1,753,713 → 1,754,304 B gzip (장면 수집 분리와 부품 이름).
+
+### 11.4 찾아서 고친 것
+
+- 둥근 파선 테두리의 시작점이 Canvas 와 달라 파선이 밀렸다 (Skeleton 14.7 % → 0.17 %). CanvasKit 이 돌려준 path 글자 대신 같은 둥근 사각형을 직접 쓴다.
+- 호를 한 번에 그리면 Skia 가 90° 씩 나눈 호와 최대 1/4 px 어긋났다. 출력기도 90° 씩 나눈다.
+- 표본의 Separator 가 가로 배치 안에서 폭 0 이라 G0 부터 빈 그림이었다. 표본에 폭을 주고, 잉크와 글자가 모두 0 이면 실패하는 검사를 더했다.
+
+### 11.5 다음 Phase 로 넘기는 것
+
+- 파일의 태그 수가 250 을 넘는 것이 셋이다: EventCalendar 379 · Skyline 288 · Density 2D 256. 자르기 정의까지 센 값이다. 같은 칠의 도형 합치기는 가이드를 더한 뒤 판단한다 (Phase 2 · 4).
+- 지도 셋 (Map · Route map · Bubble map) 은 파일당 146 ~ 159 KB 다. 159개 합은 1.4 MB 이고 압축 전 값이다.
+- Dialog 류는 trigger 와 본체가 화면에서처럼 멀리 떨어져 작게 나온다. 배치는 Phase 2 의 표현 프로필이 정한다.
+- **화면 배율을 고정해야 한다.** 테두리와 상자는 기기 픽셀에 맞춰지므로 (`setBorderSnapRatio` · root 의 `devicePixelRatio`) 배율이 다르면 장면이 조금 달라진다. G1 은 모두 2배로 쟀다. 생성기 (Phase 3) 와 요청 시 생성 (Phase 4) 이 같은 배율을 쓰거나 기하 key 에 넣는다.
+- `toneTable` 은 아직 부르는 곳이 없다. 요청 시 생성 (Phase 4) 이 쓴다.

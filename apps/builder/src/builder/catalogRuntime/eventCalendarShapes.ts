@@ -135,6 +135,7 @@ export function eventCalendarShapes(
       radius: [start, end, end, start],
       fill,
       fillAlpha: chip.tint,
+      part: "event",
     });
   }
   /** 한 줄 chip: 바탕 + 제목 (+ 끝의 시각 — 자리가 있을 때). */

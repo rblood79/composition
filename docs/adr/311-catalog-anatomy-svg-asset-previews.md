@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-11-15
+Accepted — 2026-12-31 (Proposed 2026-11-15)
 
 - 사용자 요청: `/create-adr`에 해당하는 ADR 작성 요청 (2026-11-15).
 - 방향을 정한 사용자 원문: 「RAC anatomy와 catalog 기반 SVG 생성, Nexvyn 방식의 가이드라인·hover 표현으로 설계 정리하고 ADR 작성해줘. components, blocks, layouts, templates 확장과 버전관리도 포함해」.
@@ -12,8 +12,10 @@ Proposed — 2026-11-15
 - 2026-11-15 목표와 판정: 사용자가 Nexvyn 구조 분석 (공유 대화, References) 을 목표 결과로 지정하고 시안을 판정했다 — 열 수 (가), 가이드는 본체와 구분되게, 치수선은 뜻이 전달되게. 이에 맞춰 진입 연출·hover 700ms·계층 6종·가로형 카드·컴포넌트 전용 연출을 채택했다 ([breakdown §2.2](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)).
 - 2026-11-15 보완: Nexvyn 갤러리를 브라우저에서 실측하고 (Context §Nexvyn 실측 요약, [breakdown §2.1](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)) 설계 공백을 채웠다 — 대안 B′, 가이드 어휘, 카드 폭 단계, 생성 실행 환경, 노드 안 부품 key, 외부 기준 gate, 버전 필드의 소비자.
 - 2026-11-26 착수 전 보완. coss Particles의 접합 표현을 Decision §1에 반영하고, G2에 공유 경계와 간격을 구별하는 검사를 추가했다.
-- 2026-12-03 착수 전 보완. dimensional-drawing 의 도면 표기 규칙을 대조해 ([breakdown §2.4](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)) 치수 계층의 규칙을 Decision §1 에 더했다 — 숫자는 정해진 값에만, 좁은 구간의 숫자 배치, 뜻마다 다른 선 종류, 치수 사슬이 맞지 않는 축은 정렬 가이드. 내보내는 파일에 치수 계층이 없다는 것도 명시했다. G2 에 해당 검사를 추가했다. 수치는 제안값이다 — [시안 4차](design/311-anatomy-cards-v4.html)에 넣어 Chrome 에서 숫자 겹침 0 을 확인했고 ([breakdown §7](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)), 사용자 판정은 아직이다.
+- 2026-12-03 착수 전 보완. dimensional-drawing 의 도면 표기 규칙을 대조해 ([breakdown §2.4](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)) 치수 계층의 규칙을 Decision §1 에 더했다 — 숫자는 정해진 값에만, 좁은 구간의 숫자 배치, 뜻마다 다른 선 종류, 치수 사슬이 맞지 않는 축은 정렬 가이드. 내보내는 파일에 치수 계층이 없다는 것도 명시했다. G2 에 해당 검사를 추가했다. 수치는 제안값이다 — [시안 4차](design/311-anatomy-cards-v4.html)에 넣어 Chrome 에서 숫자 겹침 0 을 확인했고 ([breakdown §7](design/311-catalog-anatomy-svg-asset-previews-breakdown.md)), 사용자 판정은 2026-12-31 에 받았다.
 - 2026-12-31 설계 리뷰 ([reviews/311.md](reviews/311.md)) 반영. ADR-345 (활성 디자인 시스템 한 벌) · ADR-352 (Chart 표현) · ADR-329 (Blocks) 뒤의 코드에 맞췄다 — emitter 의 입력을 최종 노드 데이터로 정하고, 동적 생성이 전역 토큰을 바꾸지 않게 하고, digest 에서 wasm 파일 hash 를 뺐으며, G0 ~ G6 의 판정식을 고쳤다. 수리 검증 (Round 2) 의 HIGH 1 · MEDIUM 3 · LOW 4 도 반영했다 — 기하 key 를 색을 뺀 테마 전체로 넓히고 G1 · G2 판정식을 다시 고쳤다. 상한 (판독 1 + 수리 검증 1) 을 썼으므로 이 마지막 반영은 독립 판독을 받지 않았다.
+- 2026-12-31 착수 (사용자 「adr-311 worktree에서 시작해」 — 앞 세션이 추가 판독 없이 Phase 0 로 갈지 물은 뒤의 답). 리뷰 이슈는 pending 0 · HIGH 전부 fixed 다. Phase 0 의 조사와 기준선을 쟀다 ([breakdown §10](design/311-catalog-anatomy-svg-asset-previews-breakdown.md#10-phase-0-기록-2026-12-31), [항목 전수표](design/311-catalog-anatomy-svg-asset-previews-inventory.md)). Phase 0 은 제품 코드를 바꾸지 않았다.
+- 2026-12-31 G0 닫힘 · Phase 1 착수 (사용자 「시안대로 하고 본체는 윤곽선으로, Phase 1 진행해」): [시안 4차](design/311-anatomy-cards-v4.html) 의 치수 표기와 선 구분을 확정했고, 내보내는 파일의 본체는 윤곽선으로 그린다. Phase 1 을 구현하고 G1 을 쟀다 ([breakdown §11](design/311-catalog-anatomy-svg-asset-previews-breakdown.md#11-phase-1-기록-2026-12-31)) — 픽셀 기준을 넘는 팔레트 세 항목과 합성 표본 둘은 까닭과 상한을 적어 예외로 두었고 획이 빠진 곳은 없다.
 
 ## Context
 

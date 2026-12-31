@@ -5,6 +5,7 @@
  * CanvasKit/Skia 렌더러가 이해하는 SkiaNodeData로 변환한다.
  */
 
+import { namePart } from "@composition/rendering/renderers/shapePart";
 import { withCodeFontFamily } from "@composition/rendering";
 import { cssBlurToSigma } from "./blurSigma";
 import { cssDashPattern } from "./nodeRendererShapes";
@@ -260,7 +261,10 @@ export function specShapesToSkia(
       continue;
     }
 
+    const from = children.length;
     processShape(shape);
+    // (ADR-311 — carried over, not read: what the shape is of its node.)
+    if (shape.part) namePart(children, shape.part, from);
   }
 
   // ===== Pass 2: deferred shadow/border (targets now registered) =====

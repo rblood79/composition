@@ -367,7 +367,7 @@ if (typeof window !== "undefined") {
  * @returns CanvasKit Image 또는 null (로딩 실패)
  */
 export async function loadSkImage(url: string): Promise<SkImage | null> {
-  if (!url) return null;
+  if (!url || unread) return null;
 
   // Components의 템플릿 원본에는 치환 전 src("{avatar}")가 남아 있다.
   // URL로 요청하면 dev 서버의 HTML fallback을 이미지로 decode하게 된다.
@@ -490,11 +490,30 @@ export async function loadSkImage(url: string): Promise<SkImage | null> {
   }
 }
 
+let unread = false;
+/**
+ * Build node data with no picture read (ADR-311 — an illustration draws a picture's place): for the
+ * synchronous span of `run` a look-up finds none, loads none and touches no entry's age, so the data
+ * is the same whether or not the live Canvas has the picture.
+ */
+export function withPicturesUnread<T>(run: () => T): T {
+  const previous = unread;
+  unread = true;
+  try {
+    return run();
+  } finally {
+    unread = previous;
+  }
+}
+/** Whether `withPicturesUnread` is under way: an image fill then stands for its picture without one. */
+export const picturesUnread = (): boolean => unread;
+
 /**
  * 캐시에서 동기적으로 이미지를 조회한다.
  * 로딩이 완료된 이미지만 반환한다.
  */
 export function getSkImage(url: string): SkImage | null {
+  if (unread) return null;
   imageReads?.add(url);
   const entry = cache.get(url);
   if (entry) {
