@@ -3214,6 +3214,28 @@ impl LayoutTree {
         let cb_w = (container_w - border_total_x).max(0.0);
         let cb_h = (container_h - border_total_y).max(0.0);
 
+        // flex · grid 부모의 static position 은 흐름 누적이 아니라 부모 content box 안의 정렬 자리다.
+        let flow_box = if flow_parent == cb_owner && cb_borders {
+            (container_w, container_h)
+        } else {
+            self.get(flow_parent).map(|n| (n.layout.width, n.layout.height)).unwrap_or_default()
+        };
+        // grid 가 스스로 containing block 이면 `auto` 라인의 영역은 padding box 다 (css-grid-1 §9.1).
+        let in_padding_box = flow_parent == cb_owner
+            && cb_borders
+            && matches!(flow_style.display.as_deref().map(str::trim), Some("grid") | Some("inline-grid"));
+        let (static_start, static_size) = if in_padding_box {
+            ((border_start_x, border_start_y), (cb_w, cb_h))
+        } else {
+            (
+                (pb_start_x, pb_start_y),
+                (
+                    (flow_box.0 - axis_pad_border(&flow_style, &parent_ctx, true)).max(0.0),
+                    (flow_box.1 - axis_pad_border(&flow_style, &parent_ctx, false)).max(0.0),
+                ),
+            )
+        };
+
         // static position (E11 ②) — inset 무지정 시 정상 흐름 위치를 유지한다.
         //   block 흐름 근사: static_y = 문서 순서상 선행 in-flow 형제들의 누적 하단,
         //   static_x = content 원점(pb_start_x). display:none/out-of-flow 는 흐름 비참여.
@@ -3366,11 +3388,15 @@ impl LayoutTree {
                 resolve_signed(cstyle.margin_bottom.as_deref(), &ctx_y)
             };
 
-            let (sx, sy) = static_pos
-                .iter()
-                .find(|&&(h, _, _)| h == c)
-                .map(|&(_, x, y)| (x, y))
-                .unwrap_or((pb_start_x, pb_start_y));
+            let aligned_static = static_alignment(&flow_style, &cstyle);
+            let (sx, sy) = match aligned_static {
+                Some(_) => static_start,
+                None => static_pos
+                    .iter()
+                    .find(|&&(h, _, _)| h == c)
+                    .map(|&(_, x, y)| (x, y))
+                    .unwrap_or((pb_start_x, pb_start_y)),
+            };
 
             // 축별 배치 — x/y 대칭 (stretch / margin auto / static 을 한 함수로).
             // min/max 는 containing block 기준 (%) — used size 는 clamp 뒤 값이다
@@ -3387,6 +3413,22 @@ impl LayoutTree {
                 border_start_y, cb_h, top, bottom, h, size_fixed_h, (min_h, max_h), mt, mb, mt_auto,
                 mb_auto, sy, align_y, false,
             );
+            // 정렬 자리는 used size 가 정해진 뒤에 나온다 (넘치면 음수 — flex · grid 의 위치 정렬과 같다).
+            let (x, y) = match aligned_static {
+                Some((fx, fy)) => (
+                    if left.is_none() && right.is_none() {
+                        x + fx * (static_size.0 - nw - ml - mr)
+                    } else {
+                        x
+                    },
+                    if top.is_none() && bottom.is_none() {
+                        y + fy * (static_size.1 - nh - mt - mb)
+                    } else {
+                        y
+                    },
+                ),
+                None => (x, y),
+            };
 
             // 늘이기 (양측 inset · auto 축) 로 상자가 solve 결과와 달라졌으면, 늘어난 크기를 고정한 채
             //   상자를 다시 푼다 — in-flow 자식이 그 크기 안에 배치된다 (Blink `out_of_flow_layout_part.cc`
@@ -8526,6 +8568,48 @@ fn style_is_positioned(position: Option<&str>) -> bool {
     )
 }
 
+/// 위치 없는 absolute 자식의 static position 정렬 — (가로, 세로) 여유의 앞쪽 몫 (0 시작 · 0.5 가운데 · 1 끝).
+/// flex 는 혼자인 item 의 자리 (css-flexbox-1 §4.1), grid 는 content box 만 한 영역에 혼자인 item 의 자리
+/// (css-grid-1 §9.2 — grid 가 containing block 이면 padding box, §9.1). 그 밖의 부모 (block 흐름) 는 `None` — 앞 형제 아래.
+///
+/// **Why (2026-12-31)**: 모든 부모를 block 으로 봐 페이지 Body (flex column) 의 absolute 제목이 Canvas 에서만
+/// 마지막 Slot 아래로 갔다 (Preview 는 맨 위) — parity `absoluteStaticPosition`.
+fn static_alignment(parent: &NodeStyle, child: &NodeStyle) -> Option<(f32, f32)> {
+    let word = |v: Option<&str>| {
+        v.map(|v| v.trim().to_ascii_lowercase()).filter(|v| !v.is_empty() && v != "auto")
+    };
+    // `reversed` = flex-start / flex-end 가 뒤집힌 축. start · end 는 뒤집히지 않는다.
+    let share = |value: Option<String>, reversed: bool| -> f32 {
+        let value = value.unwrap_or_default();
+        let value = value.trim_start_matches("safe ").trim_start_matches("unsafe ").trim();
+        let flip = |v: f32| if reversed { 1.0 - v } else { v };
+        match value {
+            "center" | "space-around" | "space-evenly" => 0.5,
+            "end" | "self-end" | "right" => 1.0,
+            "start" | "self-start" | "left" => 0.0,
+            "flex-end" => flip(1.0),
+            // normal · stretch · baseline · space-between = flex-start.
+            _ => flip(0.0),
+        }
+    };
+    let align = word(child.align_self.as_deref()).or_else(|| word(parent.align_items.as_deref()));
+    match parent.display.as_deref().map(str::trim) {
+        Some("flex") | Some("inline-flex") => {
+            let direction = word(parent.flex_direction.as_deref()).unwrap_or_default();
+            let main = share(word(parent.justify_content.as_deref()), direction.ends_with("-reverse"));
+            let wrap = word(parent.flex_wrap.as_deref());
+            let cross = share(align, wrap.as_deref() == Some("wrap-reverse"));
+            Some(if direction.starts_with("column") { (cross, main) } else { (main, cross) })
+        }
+        Some("grid") | Some("inline-grid") => {
+            let justify =
+                word(child.justify_self.as_deref()).or_else(|| word(parent.justify_items.as_deref()));
+            Some((share(justify, false), share(align, false)))
+        }
+        _ => None,
+    }
+}
+
 /// absolute 배치 한 축의 (위치, 크기) 산출 (CSS §10.3.7 / §10.6.4 근사).
 ///
 /// - 양측 inset + 크기 auto → **stretch**: size = cb − start − end − margins (E11 ①).
@@ -13100,6 +13184,31 @@ mod tests {
         let c = tree.get_layout(handles[1]);
         assert_eq!(c.x, 0.0, "static x = content 원점");
         assert_eq!(c.y, 30.0, "static y = 선행 in-flow 형제(30) 하단");
+    }
+
+    /// flex · grid 부모에서는 혼자인 item 의 자리다 — 앞 형제 아래가 아니다 (Chrome 표는 parity
+    /// `absoluteStaticPosition`).
+    #[test]
+    fn absolute_static_position_in_flex_and_grid_is_the_sole_items() {
+        for (parent, expected) in [
+            (r#""display":"flex","flexDirection":"column""#, (0.0, 0.0)),
+            (r#""display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"flex-end""#, (90.0, 80.0)),
+            (r#""display":"flex","flexDirection":"row-reverse""#, (180.0, 0.0)),
+            (r#""display":"grid","justifyItems":"end","alignItems":"center""#, (180.0, 40.0)),
+        ] {
+            let mut tree = LayoutTree::new();
+            let json = format!(
+                r#"[
+                {{"style":{{"display":"block","height":"30px"}},"children":[]}},
+                {{"style":{{"position":"absolute","width":"20px","height":"20px"}},"children":[]}},
+                {{"style":{{{parent},"position":"relative","width":"200px","height":"100px"}},"children":[0,1]}}
+            ]"#
+            );
+            let handles = tree.build_tree_batch(&json).unwrap();
+            tree.compute_layout(handles[2], 400.0, 400.0);
+            let l = tree.get_layout(handles[1]);
+            assert_eq!((l.x, l.y), expected, "{parent}");
+        }
     }
 
     /// E11 ③: margin auto + 양측 inset + 명시 크기 → 잉여 공간 균등 분배(중앙).
