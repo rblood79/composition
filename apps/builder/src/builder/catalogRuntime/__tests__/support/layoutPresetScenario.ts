@@ -77,7 +77,16 @@ export interface LooseSpec {
 }
 /** A8 — 작성자가 직접 바꾼 배치. */
 export type AuthorChange =
-  "none" | "tracks" | "evenTracks" | "mainMoved" | "reordered" | "mainHeight";
+  | "none"
+  | "tracks"
+  | "evenTracks"
+  | "mainMoved"
+  | "reordered"
+  | "panelTracks"
+  | "mainHeight"
+  | "mainHeightMobile"
+  | "mainHeightFull"
+  | "mainMinScreen";
 /** A7 — 적용 뒤 본문에서 하는 조작. */
 export type AfterOp =
   | { kind: "add"; loose: LooseSpec }
@@ -125,7 +134,11 @@ const authorChange: fc.Arbitrary<AuthorChange> = fc.oneof(
       "evenTracks",
       "mainMoved",
       "reordered",
+      "panelTracks",
       "mainHeight",
+      "mainHeightMobile",
+      "mainHeightFull",
+      "mainMinScreen",
     ),
   },
 );
@@ -224,8 +237,31 @@ const FRAME = "lib:definition:type-frame";
 const BUTTON = "lib:definition:origin-component-button";
 const SIDE_PANEL = "lib:definition:origin-component-sidenavpanel";
 const PAINT = "#ff0000";
-/** The height the author gives the content area (A8 `mainHeight`). */
+/** The height the author gives the content area (A8 `mainHeight…`). */
 const AUTHOR_HEIGHT = 500;
+const MAIN_HEIGHTS: Partial<
+  Record<
+    AuthorChange,
+    {
+      key: "height" | "minHeight";
+      value: string | number;
+      /** The widths it is that high at (another one keeps the preset's). */
+      at?: readonly BreakpointName[];
+      layer?: "mobile";
+    }
+  >
+> = {
+  mainHeight: { key: "height", value: AUTHOR_HEIGHT, at: SCENARIO_BREAKPOINTS },
+  mainHeightMobile: {
+    key: "height",
+    value: AUTHOR_HEIGHT,
+    at: ["mobile"],
+    layer: "mobile",
+  },
+  // (What the slot fills anyway · the value the panel starts `vh` with, which the preset writes too.)
+  mainHeightFull: { key: "height", value: "100%" },
+  mainMinScreen: { key: "minHeight", value: "100vh" },
+};
 /** Presets whose `main` is one card of a grid (an `auto` row), not what fills the frame. */
 const MAIN_IS_A_CARD = ["content-dashboard", "content-settings"];
 const EPSILON = 0.5;
@@ -686,7 +722,9 @@ export async function runPresetScenario(
   /** The columns as the author sized them (A8 `tracks` · `evenTracks`): no later operation in the body drops that. */
   let sized: string | undefined;
   /** The main slot the author gave a height (A8 `mainHeight`): no preset or operation drops it. */
-  let heightOf: NodeId | undefined;
+  let heights: (NonNullable<(typeof MAIN_HEIGHTS)[AuthorChange]> & {
+    main: NodeId;
+  })[] = [];
   /** A8 — returns whether the frame is no longer a preset's. */
   const authorChange = (
     change: AuthorChange,
@@ -721,12 +759,44 @@ export async function runPresetScenario(
         fail("N8", "작성자가 맨 앞으로 옮긴 main 이 같은 조작에서 되돌려졌다");
       return true;
     }
-    if (change === "mainHeight") {
-      style(main, { height: AUTHOR_HEIGHT });
-      heightOf = main;
+    const height = MAIN_HEIGHTS[change];
+    if (height) {
+      // (While something is under `main` its minimum is that already: nothing to tell the author's by.)
+      if (
+        height.key === "minHeight" &&
+        JSON.stringify(node(main).visual).includes("100vh")
+      )
+        return false;
+      workspace.execute(
+        setFields({
+          targets: [{ kind: "node", id: main }],
+          ...(height.layer ? { breakpoint: height.layer } : {}),
+          ...catalogStyleWritesOf({ [height.key]: height.value }),
+        } as Parameters<typeof setFields>[0]),
+      );
+      heights = heights.filter(
+        (item) =>
+          item.main !== main ||
+          item.key !== height.key ||
+          item.layer !== height.layer,
+      );
+      heights.push({ ...height, main });
       return false;
     }
     if (layoutOf(rootId).display !== "grid" || !columns.length) return false;
+    if (change === "panelTracks") {
+      // (As the Grid panel writes a Fill track.)
+      const fill = (value: unknown) =>
+        String(value).replace(/(?<!, )\b1fr/g, "minmax(0, 1fr)");
+      const { gridTemplateColumns, gridTemplateRows } = layoutOf(rootId);
+      style(rootId, {
+        gridTemplateColumns: fill(gridTemplateColumns),
+        ...(gridTemplateRows
+          ? { gridTemplateRows: fill(gridTemplateRows) }
+          : {}),
+      });
+      return true;
+    }
     if (change === "tracks" || change === "evenTracks") {
       // (A length a preset never writes, or sizes it does write — in another column.)
       sized = (
@@ -738,7 +808,13 @@ export async function runPresetScenario(
       // (Tracks of another size are still the preset's — but applying it again sizes them back.)
       return true;
     }
-    style(rootId, { gridTemplateColumns: [...columns, "1fr"].join(" ") });
+    style(rootId, {
+      gridTemplateColumns: [
+        ...columns.slice(0, -1),
+        "minmax(0, 1fr)",
+        "1fr",
+      ].join(" "),
+    });
     style(main, {
       gridColumnStart: `${columns.length + 1}`,
       gridColumnEnd: `${columns.length + 2}`,
@@ -808,14 +884,26 @@ export async function runPresetScenario(
       } else if (layoutOf(id).justifyContent !== "center")
         fail("N1", `Slot ${id} 의 안쪽 정렬이 없다`);
     }
-    if (heightOf) {
-      const { height } = catalogAuthoredValues(node(heightOf).sizing) as {
-        height?: unknown;
-      };
-      if (Number.parseFloat(String(height)) !== AUTHOR_HEIGHT)
-        fail("N1", `작성자가 정한 main 의 높이가 ${String(height)} 이 됐다`);
+    for (const { main, key, value, layer } of heights) {
+      const held = (layer ? node(main).responsive?.[layer] : node(main)) ?? {};
+      const now = {
+        ...catalogAuthoredValues(held.visual ?? {}),
+        ...catalogAuthoredValues(held.sizing ?? {}),
+      } as Record<string, unknown>;
+      if (
+        Number.parseFloat(String(now[key])) !== Number.parseFloat(String(value))
+      )
+        fail(
+          "N1",
+          `작성자가 정한 main 의 ${key} ${value} 가 ${String(now[key])} 이 됐다`,
+        );
     }
   };
+  /** Whether the author's height is the one `main` has at a width. */
+  const setHeight = (breakpoint: BreakpointName) =>
+    // (A minimum of the author's own goes first.)
+    !heights.some((item) => item.key === "minHeight") &&
+    heights.some((item) => item.at?.includes(breakpoint));
   const overlap = (a: Box, b: Box) =>
     Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > EPSILON &&
     Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > EPSILON;
@@ -943,16 +1031,24 @@ export async function runPresetScenario(
               `main 의 x · 폭 ${Math.round(mainBox.x)},${Math.round(mainBox.width)} ≠ 새 프리셋 ${fresh.x},${fresh.width}`,
             );
         }
-        // … and gives none of its height to what stands under it.
-        const under = flow.some(
-          (item) =>
-            !names.has(item.id) &&
-            children().indexOf(item.id) > children().indexOf(main),
+        // … and gives none of its height to what stands under it: an element, or an area that is a row
+        // there on a tablet.
+        const under = flow.some((item) =>
+          names.has(item.id)
+            ? breakpoint === "tablet" &&
+              item.name !== "footer" &&
+              !LAYOUT_PRESETS[at.preset!]!.slots.some(
+                (slot) => slot.name === item.name,
+              ) &&
+              !!mainBox &&
+              !!item.box &&
+              item.box.y >= mainBox.y + mainBox.height - EPSILON
+            : children().indexOf(item.id) > children().indexOf(main),
         );
         if (
           mainBox &&
           under &&
-          !heightOf &&
+          !setHeight(breakpoint) &&
           !MAIN_IS_A_CARD.includes(at.preset)
         ) {
           const { height } = options.fresh(at.preset)[breakpoint];
@@ -966,7 +1062,7 @@ export async function runPresetScenario(
       }
       // N1 — the height the author gave it is the one it has.
       if (
-        heightOf &&
+        setHeight(breakpoint) &&
         mainBox &&
         at.preset &&
         Math.abs(mainBox.height - AUTHOR_HEIGHT) > EPSILON
@@ -1162,6 +1258,21 @@ export async function runPresetScenario(
       )
         fail("N1", `꾸미기만 한 빈 Slot ${slot.slotName} 을 묻는다`);
     }
+  /** The author's 100vh while something is under `main` is also what is written there: no telling any more. */
+  const dropSharedMinimum = () => {
+    if (
+      // (With a height of the author's nothing is written: the minimum is theirs.)
+      !heights.some(
+        (item) => item.key === "height" && item.at && !item.layer,
+      ) &&
+      ledger.loose.some(
+        (id) =>
+          !isOver(id) &&
+          children().indexOf(id) > children().indexOf(mainSlot()!),
+      )
+    )
+      heights = heights.filter((item) => item.key !== "minHeight");
+  };
   let applied = false;
   oneStep(() => {
     applied = apply(scenario.to, scenario.mode, { into });
@@ -1175,7 +1286,7 @@ export async function runPresetScenario(
     ledger.arranged.length = 0;
     ledger.painted.length = 0;
     ledger.aligned.length = 0;
-    heightOf = undefined;
+    heights = [];
   }
   /** A slot was left over (kept as an area, or its content moved): `main` is not as in a new preset. */
   const extra = slots().filter(
@@ -1213,6 +1324,7 @@ export async function runPresetScenario(
     sameAgain(scenario.to);
   }
 
+  dropSharedMinimum();
   const own = authorChange(scenario.authorAfter, scenario.to, placed);
   if (own && placed)
     await checkPlaces({ preset: undefined, sides: true, note: true });
@@ -1229,7 +1341,13 @@ export async function runPresetScenario(
       JSON.stringify(
         [rootId, ...children()]
           .filter((id) => id !== addedId)
-          .map((id) => [node(id).layout, node(id).responsive].map(sorted)),
+          .map((id) =>
+            [
+              node(id).layout,
+              node(id).responsive?.tablet?.layout,
+              node(id).responsive?.mobile?.layout,
+            ].map((layout) => sorted(layout) ?? null),
+          ),
       );
     let addedId: NodeId | undefined;
     const stood = styles();
@@ -1277,6 +1395,29 @@ export async function runPresetScenario(
       );
       if (op.loose.at === "append" && end! >= 0 && at! > end!)
         fail("N8", "자리를 지정하지 않고 넣은 요소가 바닥글 뒤에 있다");
+      if (own && scenario.authorAfter === "panelTracks") {
+        for (const breakpoint of SCENARIO_BREAKPOINTS) {
+          workspace.setBreakpoint(breakpoint);
+          const [added, main] = [box(addedId)!, box(mainSlot()!)!];
+          const least = options.fresh(scenario.to)[breakpoint].height;
+          if (added.x + added.width > box(rootId)!.width + EPSILON)
+            fail(
+              "N3",
+              `${breakpoint} · 패널이 쓴 열에 넣은 요소 (${round(added)}) 가 본문 밖`,
+            );
+          if (
+            sideOf(op.loose.at) === "after" &&
+            !heights.length &&
+            !MAIN_IS_A_CARD.includes(scenario.to) &&
+            main.height < least - 1
+          )
+            fail(
+              "N4",
+              `${breakpoint} · 패널이 쓴 행에서 main 의 높이 ${main.height} < ${least}`,
+            );
+        }
+        workspace.setBreakpoint("desktop");
+      }
       if (own && scenario.authorAfter === "mainMoved") {
         if (styles() !== stood)
           fail("N1", "직접 짠 배치에 넣으니 있던 것의 자리가 바뀌었다");
@@ -1312,6 +1453,7 @@ export async function runPresetScenario(
         `작성자가 고친 열 크기가 없어졌다 (${String(layoutOf(rootId).gridTemplateColumns)})`,
       );
     if (!own) sameAgain(scenario.to);
+    dropSharedMinimum();
   }
   return violations;
 

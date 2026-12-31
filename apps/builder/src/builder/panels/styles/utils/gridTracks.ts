@@ -82,6 +82,18 @@ function topLevelTokens(template: string): string[] {
   return tokens;
 }
 
+/** The tracks of a template as text, one each: `repeat(2, minmax(0, 1fr))` is two. */
+export function gridTrackTokens(template: string): string[] {
+  return topLevelTokens(template).flatMap((token) => {
+    const repeat = /^repeat\(\s*(\d+)\s*,\s*(.+)\)$/.exec(token);
+    return repeat
+      ? Array.from({ length: Number(repeat[1]) }, () =>
+          gridTrackTokens(repeat[2]!),
+        ).flat()
+      : token;
+  });
+}
+
 /**
  * The tracks of a template — `[]` when empty; null for a template the list cannot show (`%`,
  * `auto-fill`, a `minmax` with a length minimum, named lines …): the field keeps it as text.

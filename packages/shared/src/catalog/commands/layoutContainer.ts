@@ -5,7 +5,7 @@ import type {
   NodeId,
 } from "../document/types";
 
-const FRAME_DEFINITION = "lib:definition:type-frame";
+export const FRAME_DEFINITION = "lib:definition:type-frame";
 
 /**
  * The layout a node belongs to, and whether it is the layout's template root (a preset applies to

@@ -57,7 +57,8 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  * | A6   | 자리 없는 Slot           | 따로 유지 · 고를 수 있는 Slot 중 하나로 옮김                                                        |
  * | A7   | 적용 뒤 조작 (0 ~ 3)     | 추가 · 이동 (본문 안 · main 안으로) · 삭제 · `absolute` 로 바꿈                                     |
  * | A8   | 작성자가 직접 바꾼 배치  | 없음 · 첫 열을 300px 로 · 모든 열을 1fr 로 · main 을 새 열로 옮김 · main 을 맨 앞으로 (적용 전 ·    |
- * |      |                          | 적용 뒤 각각) · main 의 높이를 500 으로                                                                                       |
+ * |      |                          | 적용 뒤 각각) · main 의 높이를 500 (전체 ·
+ * |      |                          | mobile 만) · 100% 로 · 최소 높이를 100vh 로 · 트랙을 Grid 패널 문법으로                                                                                       |
  *
  * 축과 불변식이 만나지 않는 칸 (재지 않는 것과 그 이유)
  *
@@ -75,6 +76,8 @@ import { nodeLayoutEngine } from "./support/nodeLayoutEngine";
  *   요소만 페이지를 늘린다 (사용자 결정 2027-01-01) — 그때 `main` 의 최소 높이는 화면 높이 (`100vh`) 라
  *   머리글이 있으면 그만큼 (56) 높아진다. Slot 안쪽에 적용한 프리셋의 `main` 은 화면을 채우는 것이 아니라
  *   대상이 아니고, 격자의 카드 하나인 `main` (Dashboard · Settings content) 도 아니다.
+ * - 뒤에 요소가 있는 동안 작성자가 고른 최소 높이 100vh × N1: 프리셋이 쓴 값과 같아 가릴 수 없다 — 요소가
+ *   없어지면 60 으로 돌아간다. 요소가 없을 때 정한 100vh 는 남는다.
  * - 작성자가 직접 바꾼 배치 (A8, 적용 뒤) × N4 · N7 · N8: 프리셋의 자리가 아니라 작성자의 자리다. 거기
  *   넣은 요소는 전체 폭의 새 줄로 맨 아래에 놓이고 있던 것은 움직이지 않는다 (사용자 결정 2027-01-01 —
  *   `mainMoved` 에서 폭 · 있던 것의 자리를 잰다). 새로 겹치는 것이 없는지 (N2) · 바꾼 것이 남는지와 N1 ·
@@ -262,6 +265,31 @@ const FOUND: Record<string, Partial<PresetScenario>> = {
   "N1 — the author's height of main in a column (and where a row stacks)": {
     to: "list-detail",
     authorBefore: "mainHeight",
+  },
+  "N1 — a minimum of the author's that is the value written under an element": {
+    authorBefore: "mainMinScreen",
+    to: "content-index",
+    after: [{ kind: "add", loose: { ...band, at: "first" } }],
+  },
+  "N4 — a height set for the phone only": {
+    to: "app-header",
+    authorAfter: "mainHeightMobile",
+    after: [{ kind: "add", loose: { ...band, at: "append", height: 800 } }],
+  },
+  "N4 — a height of 100% in a column": {
+    to: "app-header",
+    authorAfter: "mainHeightFull",
+    after: [{ kind: "add", loose: { ...band, at: "append", height: 800 } }],
+  },
+  "N4 — tracks as the Grid panel writes them": {
+    to: "app-shell",
+    authorAfter: "panelTracks",
+    after: [{ kind: "add", loose: { ...band, at: "append", height: 800 } }],
+  },
+  "N4 — a high area that is a row under main on a tablet": {
+    from: "holy-grail",
+    to: "sidebar-left",
+    slots: ["asPreset", "asPreset", "asPreset", "innerPreset", "asPreset"],
   },
   "N8 — without a place: before the footer": {
     to: "holy-grail",

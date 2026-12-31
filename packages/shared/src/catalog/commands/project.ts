@@ -29,6 +29,7 @@ import type { CatalogCommand } from "./compose";
 import { CommandDraft, definitionTypeName, fail, sameAddress } from "./context";
 import { designSystemAvailability } from "../designSystem/registry";
 import { BODY_DEFINITION, isLayoutDefinition } from "../../domain/predicates";
+import { FRAME_DEFINITION } from "./layoutContainer";
 import type { NewId } from "./materialize";
 import { removeWithReferrers, subtree } from "./structure";
 import {
@@ -500,7 +501,6 @@ function bodyLayout(draft: CommandDraft, definition: DefinitionEntry): boolean {
     : undefined;
   return root?.kind === "node" && root.definitionId === BODY_DEFINITION;
 }
-const FRAME_DEFINITION = "lib:definition:type-frame";
 /** A component's hand-declared slot, and what older layouts named their content slot. */
 const CONTENT_SLOT_NAME = "content";
 /**

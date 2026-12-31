@@ -44,6 +44,7 @@ import {
   PRESET_SURFACE_CONTAINER_KEYS,
   normalizeFramePresetContainerStyle,
 } from "../panels/properties/editors/LayoutPresetSelector/presetStyle";
+import { gridTrackTokens } from "../panels/styles/utils/gridTracks";
 import type {
   LayoutPreset,
   ResponsiveStyleSet,
@@ -225,6 +226,9 @@ const OWNED_CONTAINER_KEYS = [
   "gridTemplateRows",
 ];
 const BREAKPOINTS = ["tablet", "mobile"] as const;
+/** The base, and the breakpoints over it. */
+const LAYERS = [undefined, ...BREAKPOINTS] as const;
+type Layer = (typeof LAYERS)[number];
 
 /**
  * A preset style as typed-field CSS: `gridArea` names go (every grid slot also carries its numeric
@@ -544,7 +548,7 @@ function authorFields(
 /** Whether the author painted the slot or arranged its inside: what it has is not just a preset's. */
 const styledByAuthor = (node: NodeEntry): boolean =>
   !!node.fills?.length ||
-  [undefined, ...BREAKPOINTS].some((breakpoint) =>
+  LAYERS.some((breakpoint) =>
     (["visual", "layout"] as const).some(
       (group) => Object.keys(authorFields(node, group, breakpoint)).length > 0,
     ),
@@ -592,7 +596,7 @@ const INNER_LAYOUT_KEYS: ReadonlySet<string> = new Set([
  * and a column without its direction is a row.
  */
 const arrangedByAuthor = (node: NodeEntry, slot: PresetSlot | undefined) =>
-  [undefined, ...BREAKPOINTS].some((breakpoint) => {
+  LAYERS.some((breakpoint) => {
     const held = (breakpoint ? node.responsive?.[breakpoint] : node) ?? {};
     const next = slotLayerCss(slot, breakpoint);
     const own = {
@@ -1027,14 +1031,7 @@ type PresetFrame = Pick<
   LayoutPreset,
   "slots" | "containerStyle" | "responsiveContainerStyle"
 >;
-/** A layer: the base, or a breakpoint over it. */
-type Width = (typeof BREAKPOINTS)[number] | undefined;
-/** A track list's or an areas template's rows — a preset writes no function with a space in it. */
-const trackList = (value: unknown) =>
-  String(value ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+const trackList = (value: unknown) => gridTrackTokens(String(value ?? ""));
 const areaRows = (value: unknown) =>
   [...String(value ?? "").matchAll(/"([^"]*)"/g)].map((row) => row[1]!);
 
@@ -1291,14 +1288,14 @@ function withBands(
   const lineAt = (
     name: string,
     key: "gridRowStart" | "gridRowEnd",
-    at: Width,
+    at: Layer,
   ) =>
     Number(
       (at && named(name)?.responsiveStyle?.[at]?.[key]) ??
         named(name)?.defaultStyle?.[key],
     );
   /** Each one with the line it goes in at, in a layer (`at`) of `rows` rows. */
-  const inserts = (rows: number, at: Width) => [
+  const inserts = (rows: number, at: Layer) => [
     ...across.top.map((id) => ({ id, line: 1 })),
     ...across.underHeader.map((id) => ({
       id,
@@ -1317,7 +1314,7 @@ function withBands(
     list: readonly string[],
     row: string,
     rows: number,
-    at: Width,
+    at: Layer,
   ) => {
     const out = [...list];
     for (const { line } of inserts(rows, at).reverse())
@@ -1326,7 +1323,7 @@ function withBands(
   };
   const banded = <T extends CSSProperties | undefined>(
     styles: T,
-    at?: Width,
+    at?: Layer,
   ): T => {
     if (!styles) return styles;
     const rows = trackList(styles.gridTemplateRows);
@@ -1356,7 +1353,7 @@ function withBands(
   };
   const shifted = <T extends CSSProperties | undefined>(
     styles: T,
-    at?: Width,
+    at?: Layer,
   ): T => {
     if (!styles) return styles;
     const lines = inserts(Infinity, at).map(({ line }) => line);
@@ -1377,14 +1374,14 @@ function withBands(
     set: ResponsiveStyleSet | undefined,
     change: (
       styles: CSSProperties | undefined,
-      at: Width,
+      at: Layer,
     ) => CSSProperties | undefined,
   ) =>
     set &&
     (Object.fromEntries(
       Object.entries(set).map(([breakpoint, styles]) => [
         breakpoint,
-        change(styles as CSSProperties | undefined, breakpoint as Width),
+        change(styles as CSSProperties | undefined, breakpoint as Layer),
       ]),
     ) as ResponsiveStyleSet);
   const shiftedSlot = (slot: PresetSlot): PresetSlot => ({
@@ -1405,7 +1402,7 @@ function withBands(
   for (const [id, place] of places) places.set(id, shiftedSlot(place));
 
   /** Its place at one layer: every free column, its row counted in that layer's tracks. */
-  const acrossPlace = (styles: CSSProperties, at: number, width?: Width) => {
+  const acrossPlace = (styles: CSSProperties, at: number, width?: Layer) => {
     const { id, line } = inserts(rowsOf(styles), width)[at]!;
     const row = line + at;
     const last = trackList(styles.gridTemplateColumns).length + 1;
@@ -1440,7 +1437,7 @@ function withBands(
             acrossPlace(
               { ...base, ...styles } as CSSProperties,
               at,
-              breakpoint as Width,
+              breakpoint as Layer,
             ),
           ]),
       ) as ResponsiveStyleSet,
@@ -1531,6 +1528,10 @@ const GRID_LINES = [
   "gridRowEnd",
 ] as const;
 
+/** An area `withBands` gave a row of its own on a tablet, under a row preset's columns (no preset writes this). */
+const isTabletRow = (node: NodeEntry) =>
+  sameFields(heldFields(node.responsive?.tablet ?? {}, "width", "100%"));
+
 /** What stands in the container beside its slots, in flow. */
 function looseNodes(
   graph: CatalogReader,
@@ -1555,7 +1556,7 @@ function looseCommands(
   return ids.flatMap((id) => {
     const node = graph.getEntry(id);
     if (node?.kind !== "node") return [];
-    return [undefined, ...BREAKPOINTS].flatMap((breakpoint) => {
+    return LAYERS.flatMap((breakpoint) => {
       const held = catalogAuthoredValues(
         (breakpoint ? node.responsive?.[breakpoint]?.layout : node.layout) ??
           {},
@@ -1868,7 +1869,7 @@ export function catalogLayoutPresetCommand(
   }
   if (input.mode === "replace" && order)
     commands.push(orderCommand(root, order, added, input.newId));
-  if (input.mode !== "merge") commands.push(mainHeight(input.rootId));
+  if (input.mode !== "merge") commands.push(mainHeight(input.rootId, graph));
   // The body stays selected (its Slots list shows the result); the new slots are not selected.
   return () => {
     const plan = composeCommands(graph, "Apply layout preset", commands);
@@ -1940,6 +1941,7 @@ function rearrangeCommands(
     name === undefined
       ? undefined
       : (match.kept.get(name)?.nodeId ?? input.added.get(name));
+  const page = mainOfPage(graph, root.id);
   const place = (
     item: CatalogLayoutSlot,
     slot: PresetSlot | undefined,
@@ -1949,7 +1951,7 @@ function rearrangeCommands(
     const node = graph.getEntry(item.nodeId);
     if (node?.kind !== "node") return;
     const arranged = arrangedByAuthor(node, slot);
-    for (const breakpoint of [undefined, ...BREAKPOINTS]) {
+    for (const breakpoint of LAYERS) {
       const styles = rearrangedStyle(node, item.slotName, slot, breakpoint, {
         ...inner,
         arranged,
@@ -1961,12 +1963,7 @@ function rearrangeCommands(
           slot?.defaultStyle?.gridColumnStart !== "1" &&
           slotLayerCss(slot, breakpoint).width === undefined &&
           // (`100%` on a tablet: the row it had under a row preset's columns — `withBands`.)
-          !(
-            breakpoint === "tablet" &&
-            sameFields(
-              heldFields(node.responsive?.tablet ?? {}, "width", "100%"),
-            )
-          )
+          !(breakpoint === "tablet" && isTabletRow(node))
         )
           delete styles.width;
         if (!breakpoint && item.definitionId === FRAME_DEFINITION) {
@@ -1977,7 +1974,12 @@ function rearrangeCommands(
       // (The height the author gave the content area stays its height in the new preset.)
       if (slot && slot === mainOf(presetSlots))
         for (const key of ["height", "minHeight"] as const)
-          if (authorHeight(node, breakpoint, key)) delete styles[key];
+          if (
+            key === "height"
+              ? sizeAt(node, breakpoint, key) !== undefined
+              : ownMinHeight(page, node, LAYERS.indexOf(breakpoint))
+          )
+            delete styles[key];
       commands.push(
         setFields({
           targets: [{ kind: "node", id: item.nodeId }],
@@ -2120,31 +2122,15 @@ const PRESET_MAIN_MIN_HEIGHTS = new Set(
       (mainOf(slots)?.defaultStyle?.minHeight as string | number) ?? [],
   ),
 );
-const LAYERS = [undefined, ...BREAKPOINTS] as const;
-type Layer = Width;
-/** The main slot's `minHeight` while something stands under it (`mainHeight`): it does not give that its height. */
+/** The main slot's `minHeight` while something stands under it (`mainHeight`). */
 const MAIN_SCREEN_HEIGHT = "100vh";
-const hasStyle = (held: object, key: string, value: string | number) =>
-  sameFields(heldFields(held, key, value));
-/** Whether the author set the main slot's height (or its minimum) at a layer: no preset writes that value. */
-function authorHeight(
-  node: NodeEntry,
-  layer: Layer,
-  key: "height" | "minHeight",
-): boolean {
+/** A size of the node's own at a layer, as authored (a px length and one in another unit are two fields). */
+function sizeAt(node: NodeEntry, layer: Layer, key: "height" | "minHeight") {
   const held = (layer ? node.responsive?.[layer] : node) ?? {};
-  return (
-    // (A px length and one in another unit are two typed fields.)
-    [1, MAIN_SCREEN_HEIGHT].some((value) =>
-      heldFields(held, key, value).some(
-        ([now]) => (now as { kind?: string } | undefined)?.kind === "set",
-      ),
-    ) &&
-    (key === "height" ||
-      ![MAIN_SCREEN_HEIGHT, ...PRESET_MAIN_MIN_HEIGHTS].some((value) =>
-        hasStyle(held, key, value),
-      ))
-  );
+  return {
+    ...(catalogAuthoredValues(held.visual ?? {}) as Record<string, unknown>),
+    ...(catalogAuthoredValues(held.sizing ?? {}) as Record<string, unknown>),
+  }[key];
 }
 const layoutAt = (node: NodeEntry, layer: Layer) =>
   catalogAuthoredValues(
@@ -2409,11 +2395,12 @@ function goneFromFlow(
   before: CatalogReader,
   after: CatalogReader,
   loose: readonly NodeId[],
-  stays: (id: NodeId) => boolean,
+  stay: readonly NodeId[],
 ): NodeEntry[] {
   return loose.flatMap((id) => {
     const [old, now] = [before.getEntry(id), after.getEntry(id)];
-    if (stays(id) || old?.kind !== "node" || now?.kind !== "node") return [];
+    if (stay.includes(id) || old?.kind !== "node" || now?.kind !== "node")
+      return [];
     const linesOf = (node: NodeEntry) =>
       JSON.stringify(
         LAYERS.map((layer) => pick(layoutAt(node, layer), GRID_LINES)),
@@ -2480,56 +2467,105 @@ function ownArrangementCommands(
   );
 }
 
-/** How the main slot stands in a column with a height of the author's: no preset writes these on it. */
+/** How the main slot stands in a column from where a height of the author's holds. */
 const OWN_HEIGHT_FLEX = { flexGrow: "0", flexBasis: "auto" };
-const isOwnHeightFlex = (layout: Record<string, unknown>) =>
-  String(layout.flexGrow) === OWN_HEIGHT_FLEX.flexGrow &&
-  layout.flexBasis === OWN_HEIGHT_FLEX.flexBasis;
+
+/** The main slot of a page's frame, and what its height is to be at each layer. */
+function mainOfPage(reader: CatalogReader, id: NodeId) {
+  const root = reader.getEntry(id);
+  if (root?.kind !== "node" || !layoutContainerOf(reader, id)?.isRoot)
+    return undefined;
+  const existing = catalogLayoutSlots(reader, id);
+  const direct = existing
+    .filter((slot) => root.children.includes(slot.nodeId))
+    .map((slot) => ({ name: slot.slotName, id: slot.nodeId }));
+  const main = mainOf(direct);
+  const node = main && reader.getEntry(main.id);
+  if (node?.kind !== "node") return undefined;
+  const frame = layoutAt(root, undefined);
+  const own = layoutAt(node, undefined);
+  const isGrid = frame.display === "grid";
+  /** The author's height at a layer; `100%` is what the slot fills anyway, another share only a grid gives. */
+  const heights = LAYERS.map((layer) => sizeAt(node, layer, "height"));
+  const isShare = (height: unknown) => String(height).endsWith("%");
+  const sizedFrom = heights.findIndex(
+    (height) =>
+      height !== undefined &&
+      !(isShare(height) && (!isGrid || height === "100%")),
+  );
+  // In a column a filling slot is as high as what is left, whatever its own height.
+  const columnFrom = LAYERS.findIndex(
+    (layer) =>
+      valueAt(root, layer, "display") === "flex" &&
+      valueAt(root, layer, "flexDirection") === "column",
+  );
+  const lengthFrom = heights.findIndex(
+    (height) => height !== undefined && !isShare(height),
+  );
+  const ownFlexFrom =
+    lengthFrom < 0 || columnFrom < 0 ? -1 : Math.max(lengthFrom, columnFrom);
+  const fills = isGrid
+    ? trackList(frame.gridTemplateRows)
+        .slice(Number(own.gridRowStart) - 1, Number(own.gridRowEnd) - 1)
+        .some((track) => track.includes("fr"))
+    : columnFrom === 0 && (Number(own.flexGrow) > 0 || ownFlexFrom === 0);
+  const isUnder = (other: NodeId) =>
+    isGrid
+      ? Number(
+          layoutAt(reader.getEntry(other) as NodeEntry, undefined).gridRowStart,
+        ) >= Number(own.gridRowEnd)
+      : root.children.indexOf(other) > root.children.indexOf(node.id);
+  const areas = direct.filter(({ name }) => name !== "footer");
+  const under =
+    looseNodes(reader, root, existing).some(isUnder) ||
+    areas.some((slot) => isUnder(slot.id));
+  // (An area beside it that is a row under it on a tablet — `withBands`.)
+  const underOnTablet = areas.some((slot) =>
+    isTabletRow(reader.getEntry(slot.id) as NodeEntry),
+  );
+  return {
+    node,
+    /** As high as the screen: it fills the frame, something is under it and the author gave no height. */
+    screen: LAYERS.map(
+      (layer, at) =>
+        fills &&
+        (under || (!!layer && underOnTablet)) &&
+        (sizedFrom < 0 || at < sizedFrom),
+    ),
+    ownFlexFrom,
+  };
+}
+type MainOfPage = ReturnType<typeof mainOfPage>;
+/** Whether the main slot's `minHeight` at a layer is the author's: no preset's, nor what `mainHeight` wrote (`main`: the page then). */
+function ownMinHeight(main: MainOfPage, node: NodeEntry, at: number) {
+  const value = sizeAt(node, LAYERS[at], "minHeight");
+  return (
+    value !== undefined &&
+    !(PRESET_MAIN_MIN_HEIGHTS as ReadonlySet<unknown>).has(value) &&
+    !(
+      value === MAIN_SCREEN_HEIGHT &&
+      main?.node.id === node.id &&
+      main.screen[at]
+    )
+  );
+}
+
 /**
  * The main slot of a page's frame keeps the height of the screen while something other than a footer
  * stands under it: the page gets longer. Without this, what is put there took its height from `main`
  * (1024 → 271 under a table). Only a main that fills what the frame leaves, as high as a preset made it —
- * a height the author gave it is theirs.
+ * a height the author gave it is theirs, from the layer it is set at. `before`: the document before the
+ * step, which tells what this wrote from the same value of the author's.
  */
 const mainHeight =
-  (id: NodeId): CatalogCommand =>
+  (id: NodeId, before: CatalogReader): CatalogCommand =>
   (reader) => {
     const none = { label: "Main height", ops: [] };
-    const root = reader.getEntry(id);
-    if (root?.kind !== "node" || !layoutContainerOf(reader, id)?.isRoot)
-      return none;
-    const existing = catalogLayoutSlots(reader, id);
-    const direct = existing
-      .filter((slot) => root.children.includes(slot.nodeId))
-      .map((slot) => ({ name: slot.slotName, id: slot.nodeId }));
-    const main = mainOf(direct);
-    const node = main && reader.getEntry(main.id);
-    if (node?.kind !== "node") return none;
-    // (Under a minimum as high as the screen a height the author gives it would do nothing.)
-    const sized = LAYERS.findIndex((layer) =>
-      authorHeight(node, layer, "height"),
-    );
-    const frame = layoutAt(root, undefined);
-    const own = layoutAt(node, undefined);
-    const isGrid = frame.display === "grid";
-    const [start, end] = [Number(own.gridRowStart), Number(own.gridRowEnd)];
-    const fills = isGrid
-      ? trackList(frame.gridTemplateRows)
-          .slice(start - 1, end - 1)
-          .some((track) => track.includes("fr"))
-      : frame.flexDirection === "column" &&
-        (Number(own.flexGrow) > 0 || isOwnHeightFlex(own));
-    const under = [
-      ...looseNodes(reader, root, existing),
-      ...direct.filter(({ name }) => name !== "footer").map((slot) => slot.id),
-    ].some((other) =>
-      isGrid
-        ? Number(
-            layoutAt(reader.getEntry(other) as NodeEntry, undefined)
-              .gridRowStart,
-          ) >= end
-        : root.children.indexOf(other) > root.children.indexOf(node.id),
-    );
+    const main = mainOfPage(reader, id);
+    if (!main) return none;
+    const { node, screen, ownFlexFrom } = main;
+    const was = mainOfPage(before, id);
+    const same = was?.node.id === node.id ? was : undefined;
     const commands: CatalogCommand[] = [];
     const write = (layer: Layer, styles: Record<string, string | number>) =>
       commands.push(
@@ -2539,26 +2575,33 @@ const mainHeight =
           ...catalogStyleWritesOf(styles),
         } as Parameters<typeof setFields>[0]),
       );
-    const [from, to] =
-      fills && under && sized < 0
-        ? [EMPTY_SLOT_MIN_HEIGHT, MAIN_SCREEN_HEIGHT]
-        : [MAIN_SCREEN_HEIGHT, EMPTY_SLOT_MIN_HEIGHT];
-    // (Another minimum is the author's.)
-    if (hasStyle(node, "minHeight", from)) write(undefined, { minHeight: to });
-    // In a column a filling slot has the height that is left, whatever its own: from where the frame is a
-    // column and the author's height holds, it is as high as they said.
-    const column = LAYERS.findIndex(
-      (layer) =>
-        valueAt(root, layer, "display") === "flex" &&
-        valueAt(root, layer, "flexDirection") === "column",
-    );
-    const ownFrom = sized < 0 || column < 0 ? -1 : Math.max(sized, column);
+    for (const [at, layer] of LAYERS.entries()) {
+      const now = sizeAt(node, layer, "minHeight");
+      // (The author's holds from here on — unless it is what is to be written; a slot made by hand has none.)
+      if (
+        (ownMinHeight(was, node, at) &&
+          !(now === MAIN_SCREEN_HEIGHT && screen[at])) ||
+        (!layer && now !== EMPTY_SLOT_MIN_HEIGHT && now !== MAIN_SCREEN_HEIGHT)
+      )
+        break;
+      const next =
+        layer && screen[at] === screen[at - 1]
+          ? undefined
+          : screen[at]
+            ? MAIN_SCREEN_HEIGHT
+            : EMPTY_SLOT_MIN_HEIGHT;
+      if (next !== now) write(layer, { minHeight: next ?? "" });
+    }
     LAYERS.forEach((layer, at) => {
-      const now = layoutAt(node, layer);
-      if (at === ownFrom) {
+      if (at === ownFlexFrom) {
         if (Number(valueAt(node, layer, "flexGrow")) > 0)
           write(layer, OWN_HEIGHT_FLEX);
-      } else if (isOwnHeightFlex(now))
+      } else if (
+        at === same?.ownFlexFrom &&
+        Object.entries(OWN_HEIGHT_FLEX).every(
+          ([key, value]) => layoutAt(node, layer)[key] === value,
+        )
+      )
         write(
           layer,
           layer
@@ -2612,29 +2655,21 @@ function looseContentCommands(
     return [];
   // (The slots in the order the step left them in: moving one is the author's.)
   const arranged = arrangedFrame(before, old, had, root.children);
-  const gone = goneFromFlow(
-    before,
-    after,
+  const [hadLoose, loose] = [
     looseNodes(before, old, had),
-    (left) => looseNodes(after, root, existing).includes(left),
-  );
+    looseNodes(after, root, existing),
+  ];
+  const gone = goneFromFlow(before, after, hadLoose, loose);
   if (!arranged)
     return [
       ...gone.flatMap((node) =>
         LAYERS.flatMap((layer) => layerChange(node, layer, GRID_LINES, {})),
       ),
-      ...ownArrangementCommands(
-        after,
-        root,
-        existing,
-        new Set(looseNodes(before, old, had)),
-      ),
+      ...ownArrangementCommands(after, root, existing, new Set(hadLoose)),
     ];
 
   // (The last one across a row is gone: a row again, as the preset applied to it gives.)
-  const row = looseNodes(after, root, existing).length
-    ? undefined
-    : arranged.row;
+  const row = loose.length ? undefined : arranged.row;
   const placed = withBands(
     after,
     row ?? arranged.frame,
@@ -2722,8 +2757,7 @@ export function catalogLooseContentPlaces(
         now.slot &&
         LAYERS.some(
           (layer) =>
-            authorHeight(old, layer, "height") !==
-            authorHeight(now, layer, "height"),
+            sizeAt(old, layer, "height") !== sizeAt(now, layer, "height"),
         )
       )
         touched.add(owner as NodeId);
@@ -2732,7 +2766,7 @@ export function catalogLooseContentPlaces(
     for (const id of touched)
       for (const change of [
         ...looseContentCommands(reader, stage, id, newId),
-        mainHeight(id),
+        mainHeight(id, reader),
       ]) {
         const next = change(stage);
         stage.apply(next.ops);

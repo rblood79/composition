@@ -9,7 +9,7 @@
  * 두 쪽에서 같은 높이다.
  *
  * 실행: `pnpm -F @composition/builder exec vitest run --project parity tests/parity/layoutPresetRearrange.property.browser.test.ts`
- * 다시 점검: `VITE_PRESET_TABLE_SEED=<숫자> VITE_PRESET_TABLE_RUNS=200`.
+ * 다시 점검: `VITE_PRESET_TABLE_SEED=<숫자> VITE_PRESET_TABLE_RUNS=200`, 한 경우: `VITE_PRESET_TABLE_CASE='<JSON>'`.
  */
 import { createRoot, type Root } from "react-dom/client";
 import fc from "fast-check";
@@ -40,6 +40,7 @@ import {
 
 const SEED = Number(import.meta.env.VITE_PRESET_TABLE_SEED ?? 20270101);
 const RUNS = Number(import.meta.env.VITE_PRESET_TABLE_RUNS ?? 40);
+const CASE = import.meta.env.VITE_PRESET_TABLE_CASE as string | undefined;
 /** A box the two consumers may differ by (sub-pixel rounding of fractional tracks). */
 const TOLERANCE = 1;
 
@@ -163,10 +164,10 @@ async function run(scenario: PresetScenario) {
 
 it("Canvas and Preview place the body's children the same in every case (N5)", async () => {
   const failures: string[] = [];
-  for (const scenario of fc.sample(presetScenario(), {
-    seed: SEED,
-    numRuns: RUNS,
-  })) {
+  const cases = CASE
+    ? [JSON.parse(CASE) as PresetScenario]
+    : fc.sample(presetScenario(), { seed: SEED, numRuns: RUNS });
+  for (const scenario of cases) {
     const violations = (await run(scenario)).filter(
       (item) => item.invariant === "N5",
     );
@@ -174,5 +175,5 @@ it("Canvas and Preview place the body's children the same in every case (N5)", a
   }
   expect(failures.slice(0, 5).join("\n\n")).toBe("");
   expect(failures).toHaveLength(0);
-  expect(compared).toBeGreaterThan(RUNS * 9);
+  expect(compared).toBeGreaterThan(cases.length * 9);
 }, 600_000);
