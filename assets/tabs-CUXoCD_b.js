@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./tabs-DCUTW_9t.js";

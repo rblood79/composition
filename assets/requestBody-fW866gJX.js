@@ -1,0 +1,1 @@
+import{d as e}from"./apiServerAddress-DhYAmNZK.js";function t(t){return/^\s*[{["]/.test(t)?`json`:t.includes(`=`)&&!/^\s*</.test(t)&&e(``,t)!==`credential`?`form`:`text`}export{t};
