@@ -1657,6 +1657,34 @@ impl LayoutTree {
         }
     }
 
+    /// grid 아이템의 **열 최소 기여** (margin-box) — `row_minimum_contribution` 의 인라인 축 짝. min 자리가
+    /// `auto` 인 트랙 (`auto` · `fr` · `fit-content()`) 의 base 다: 선호 폭이 `auto` 처럼 동작하면 명시
+    /// `min-width`, 없으면 자동 최소 크기 (scroll container 는 padding · border 만). `outer` = min-content
+    /// 기여 (margin 포함 · 아이템 clamp 반영).
+    ///
+    /// **Why (2026-12-31)**: 휴대폰 폭 앱 헤더 (`1fr auto 1fr`, 양 끝 `min-width: 0`) 가 Canvas 에서만 내용
+    /// 폭까지 벌어져 126 / 200 이었다 (Chrome 163 / 163) — parity `gridColumnMinimum`.
+    fn col_minimum_contribution(&self, child: usize, outer: f32, container_w: f32) -> f32 {
+        let Some(node) = self.get(child) else {
+            return outer;
+        };
+        let style = &node.style;
+        if !preferred_size_behaves_as_auto(style.width.as_deref()) {
+            return outer;
+        }
+        // `%` margin · padding 은 구하는 크기 자신이 기준이라 0 이다 (`col_contribution` 과 같다).
+        let zero = self.ctx_for(0.0);
+        let margin = resolve_signed(style.margin_left.as_deref(), &zero)
+            + resolve_signed(style.margin_right.as_deref(), &zero);
+        let edges = axis_pad_border(style, &zero, true);
+        match resolve_dimension_opt(style.min_width.as_deref(), &self.ctx_for(container_w.max(0.0))) {
+            // (border-box 라 padding + border 가 바닥이다.)
+            Some(min) => (min.max(edges) + margin).min(outer),
+            None if is_scroll_container(style) => (edges + margin).min(outer),
+            None => outer,
+        }
+    }
+
     /// 자식의 **인라인 축** content 기여 `(min-content, max-content)`.
     ///
     /// CSS-GRID-1 §12.5 의 트랙 기여값이다. 두 값이 갈려야 `auto` 트랙이 base(min-content)
@@ -5723,9 +5751,12 @@ impl LayoutTree {
             // 트랙별 (min-content, max-content) 기여 — 그 열 자식들의 최댓값.
             let mut col_min: Vec<f32> = vec![0.0; col_tokens.len()];
             let mut col_max: Vec<f32> = vec![0.0; col_tokens.len()];
+            // min 자리가 `auto` 인 트랙의 base (§12.5 minimum contribution).
+            let mut col_minimum: Vec<f32> = vec![0.0; col_tokens.len()];
             // 여러 열을 걸친 아이템은 시작 열 하나의 기여가 아니다 (§12.5.1) — 아래에서 따로.
             let mut col_spanning_min: Vec<(usize, usize, f32)> = Vec::new();
             let mut col_spanning_max: Vec<(usize, usize, f32)> = Vec::new();
+            let mut col_spanning_minimum: Vec<(usize, usize, f32)> = Vec::new();
             for (i, &c) in children.iter().enumerate() {
                 let col = placed_cells.get(i).map(|p| p.1).unwrap_or(i % col_count);
                 let col_span = placed_cells.get(i).map_or(1, |p| p.3.max(1));
@@ -5734,14 +5765,23 @@ impl LayoutTree {
                     .and_then(|t| track_fixed_max(t, container_w));
                 let (mn, mx) =
                     self.col_contribution(c, container_w, container_h, fixed_max);
+                let minimum = self.col_minimum_contribution(c, mn, container_w);
                 if col_span > 1 {
+                    col_spanning_minimum.push((col, col_span, minimum));
                     col_spanning_min.push((col, col_span, mn));
                     col_spanning_max.push((col, col_span, mx));
                 } else if col < col_min.len() {
+                    col_minimum[col] = col_minimum[col].max(minimum);
                     col_min[col] = col_min[col].max(mn);
                     col_max[col] = col_max[col].max(mx);
                 }
             }
+            spread_spanning_contributions(
+                &col_tokens,
+                &mut col_minimum,
+                &col_spanning_minimum,
+                col_gap,
+            );
             spread_spanning_contributions(&col_tokens, &mut col_min, &col_spanning_min, col_gap);
             spread_spanning_contributions(&col_tokens, &mut col_max, &col_spanning_max, col_gap);
             col_auto_idx = col_tokens
@@ -5756,7 +5796,15 @@ impl LayoutTree {
                 .map(|(cidx, tok)| {
                     let mn = col_min.get(cidx).copied().unwrap_or(0.0);
                     let mx = col_max.get(cidx).copied().unwrap_or(0.0);
-                    resolve_track_with_contribution(tok, mn, mx)
+                    // min 자리가 `auto` 인 트랙만 최소 기여를 읽는다 (행과 같다). 상한이 `min-content` 면
+                    // 그 상한이 내용 기여라 base 도 그대로 둔다.
+                    let sizing = split_track_sizing(tok);
+                    let min = if sizing.0 == SizingFn::Auto && sizing.1 != SizingFn::MinContent {
+                        col_minimum.get(cidx).copied().unwrap_or(0.0).min(mn)
+                    } else {
+                        mn
+                    };
+                    resolve_track_with_contribution(tok, min, mx)
                 })
                 .collect::<Vec<_>>()
                 .join(" ")
@@ -11751,6 +11799,31 @@ mod tests {
             "1fr row = 남은 높이 300 - 60"
         );
         assert_eq!(tree.get_layout(handles[1]).y, 60.0, "row1 y = row0 높이");
+    }
+
+    /// `fr` · `auto` 열의 base 는 최소 기여다 — `min-width: 0` · scroll container 는 내용 아래로 준다
+    /// (Chrome 표는 parity `gridColumnMinimum`).
+    #[test]
+    fn grid_column_shrinks_below_content_with_zero_minimum() {
+        for (item, expected) in [
+            (r#""minWidth":"0px""#, 171.0),
+            (r#""overflowX":"hidden","overflowY":"hidden""#, 171.0),
+            (r#""minHeight":"0px""#, 142.0),
+        ] {
+            let mut tree = LayoutTree::new();
+            let json = format!(
+                r#"[
+                {{"style":{{"width":"80px","height":"20px"}},"children":[]}},
+                {{"style":{{"width":"200px","height":"20px"}},"children":[]}},
+                {{"style":{{"display":"flex",{item}}},"children":[0]}},
+                {{"style":{{"display":"flex",{item}}},"children":[1]}},
+                {{"style":{{"display":"grid","width":"358px","columnGap":"16px","gridTemplateColumns":["1fr","1fr"]}},"children":[2,3]}}
+            ]"#
+            );
+            let handles = tree.build_tree_batch(&json).unwrap();
+            tree.compute_layout(handles[4], 358.0, -1.0);
+            assert_eq!(tree.get_layout(handles[2]).width, expected, "{item}");
+        }
     }
 
     /// auto **column** 도 같은 계약 — 빈 자식의 `min-width` 가 트랙 기여값.

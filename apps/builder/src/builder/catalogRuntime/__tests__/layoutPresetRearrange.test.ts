@@ -593,6 +593,141 @@ describe("Layout preset — rearrange", () => {
     }
   });
 
+  it("a header and footer that stay run across, and the preset's slots are as without them", async () => {
+    const o = await open();
+    const project = o.graph.getEntry(o.graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    o.workspace.showDefinition(project.definitionIds[0]!);
+    const boxes = () =>
+      Object.fromEntries(
+        o.slots().flatMap(({ slotName, nodeId }) => {
+          const record = o.workspace.recordsOfNode(nodeId)[0];
+          const box =
+            record && o.workspace.root.getGeometry([record]).get(record);
+          return box ? [[slotName, box]] : [];
+        }),
+      );
+    for (const presetKey of PRESET_ORDER)
+      for (const breakpoint of ["desktop", "tablet", "mobile"] as const) {
+        const at = `${presetKey} · ${breakpoint}`;
+        o.workspace.setBreakpoint(breakpoint);
+        o.apply(presetKey, { mode: "replace" });
+        const fresh = boxes();
+        const width = { desktop: 1920, tablet: 768, mobile: 390 }[breakpoint];
+        o.apply("holy-grail", { mode: "replace" });
+        const own = [
+          o.put(o.slot("header"), `h-${presetKey}-${breakpoint}`),
+          o.put(o.slot("footer"), `f-${presetKey}-${breakpoint}`),
+        ];
+        const steps = o.workspace.history.getSnapshot().applied;
+        o.apply(presetKey);
+        expect(o.workspace.history.getSnapshot().applied, at).toBe(steps + 1);
+        const now = boxes();
+        expect(
+          own.map((id) => o.graph.getEntry(id)?.kind),
+          at,
+        ).toEqual(["node", "node"]);
+        const rest = Object.entries(now).filter(([name]) => name !== "footer");
+        expect(now.footer, at).toMatchObject({ x: 0, width });
+        for (const [name, box] of rest)
+          expect(now.footer!.y, `${at} · ${name}`).toBeGreaterThanOrEqual(
+            // (A side panel of the full screen's height runs past its row.)
+            box.y + (name === "nav" ? 0 : box.height) - 0.5,
+          );
+        if (!("header" in fresh)) {
+          expect(now.header, at).toMatchObject({ x: 0, y: 0, width });
+          for (const [name, box] of rest)
+            if (name !== "header")
+              expect(box.y, `${at} · ${name}`).toBeGreaterThanOrEqual(
+                now.header!.height - 0.5,
+              );
+        }
+        for (const [name, box] of Object.entries(fresh))
+          if (name !== "header")
+            expect(
+              [now[name]!.x, now[name]!.width].map(Math.round),
+              `${at} · ${name}`,
+            ).toEqual([box.x, box.width].map(Math.round));
+      }
+  }, 60_000);
+
+  it("in a grid preset any other area that stays is a row of its own, above the footer", async () => {
+    const o = await open();
+    const project = o.graph.getEntry(o.graph.projectId);
+    if (project?.kind !== "project") throw new Error("project");
+    o.workspace.showDefinition(project.definitionIds[0]!);
+    const box = (name: string) => {
+      const record = o.workspace.recordsOfNode(o.slot(name))[0]!;
+      return o.workspace.root.getGeometry([record]).get(record)!;
+    };
+    let count = 0;
+    for (const [presetKey, stays] of [
+      ["app-shell", "aside"],
+      ["app-shell-sub", "aside"],
+      ["dashboard", "aside"],
+      ["content-settings", "aside"],
+      ["content-dashboard", "nav"],
+    ] as const)
+      for (const footer of [true, false])
+        for (const breakpoint of ["desktop", "tablet", "mobile"] as const) {
+          const at = `${presetKey} · ${footer} · ${breakpoint}`;
+          o.workspace.setBreakpoint(breakpoint);
+          o.apply(presetKey, { mode: "replace" });
+          const fresh = box("main");
+          // (Its width in the preset before is not kept across the frame.)
+          o.apply("sidebar-right", { mode: "replace" });
+          o.apply("holy-grail");
+          o.put(o.slot(stays), `stays-${count}`);
+          if (footer) o.put(o.slot("footer"), `footer-${count}`);
+          count += 1;
+          o.apply(presetKey);
+          const width = { desktop: 1920, tablet: 768, mobile: 390 }[breakpoint];
+          const [area, main] = [box(stays), box("main")];
+          expect(area, at).toMatchObject({ x: 0, width });
+          expect(area.y, at).toBeGreaterThanOrEqual(main.y + main.height - 0.5);
+          expect([main.x, main.width], at).toEqual([fresh.x, fresh.width]);
+          if (footer) {
+            expect(box("footer"), at).toMatchObject({ x: 0, width });
+            expect(box("footer").y, at).toBeGreaterThanOrEqual(
+              area.y + area.height - 0.5,
+            );
+          }
+        }
+  }, 60_000);
+
+  it("a row with a kept header takes another area as a column, and is a row again without it", async () => {
+    const o = await open();
+    o.apply("holy-grail");
+    const header = o.put(o.slot("header"), "own-header");
+    const aside = o.slot("aside");
+    o.put(aside, "own-aside");
+    o.apply("sidebar-left");
+    expect(o.names()).toEqual(["header", "nav", "main", "aside"]);
+    expect(o.node(o.rootId).layout).toMatchObject({
+      display: set("grid"),
+      gridTemplateColumns: set("auto 1fr auto"),
+      gridTemplateRows: set("auto 1fr"),
+    });
+    expect(o.node(aside).layout).toMatchObject({
+      gridColumnStart: set("3"),
+      gridRowStart: set("2"),
+    });
+    const again = JSON.stringify(o.node(o.rootId));
+    o.apply("sidebar-left");
+    expect(JSON.stringify(o.node(o.rootId))).toBe(again);
+    o.apply("sidebar-left", {
+      into: { [o.slot("header")]: "main", [aside]: "main" },
+    });
+    expect(o.graph.getEntry(header)).toBeDefined();
+    expect(o.names()).toEqual(["nav", "main"]);
+    expect(o.node(o.rootId).layout).toMatchObject({
+      display: set("flex"),
+      flexDirection: set("row"),
+    });
+    expect(o.node(o.rootId).layout).not.toHaveProperty("gridTemplateRows");
+    expect(o.node(o.slot("main")).layout).not.toHaveProperty("gridRowStart");
+  });
+
   it("a side panel kept in a Frame's grid area fills it, and takes an app frame's width again", async () => {
     const o = await open();
     o.apply("app-shell");
