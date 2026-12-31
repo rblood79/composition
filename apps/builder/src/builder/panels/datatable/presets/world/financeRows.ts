@@ -13,6 +13,7 @@ import {
   HOUR,
   isoDay,
   isoTime,
+  noteSource,
   numberer,
   oncePerWorld,
 } from "./rowText";
@@ -107,6 +108,8 @@ const PHASES: readonly SampleText[] = [
 ];
 
 interface Invoice {
+  /** The order it is of. */
+  readonly of?: readonly [field: "purchaseOrder" | "salesOrder", id: unknown];
   readonly partner: unknown;
   readonly direction: "sales" | "purchase";
   readonly account: Account;
@@ -356,6 +359,7 @@ function invoicesOf(
   for (const order of purchaseOrders!)
     if (order.status === "done")
       add({
+        of: ["purchaseOrder", order.id],
         partner: order.supplier,
         direction: "purchase",
         account: "material",
@@ -376,6 +380,7 @@ function invoicesOf(
     for (const order of salesOrders!)
       if (order.status === "done")
         add({
+          of: ["salesOrder", order.id],
           partner: order.customer,
           direction: "sales",
           account: "office",
@@ -521,7 +526,8 @@ function paymentRows(
   };
   const rows = invoices.map((invoice, index): SampleRow => {
     const id = invoiceId();
-    const { direction, amount, issuedOn } = invoice;
+    const { direction, amount, issuedOn, of } = invoice;
+    if (of) noteSource(world, `invoices.${of[0]}`, id, of[1]);
     const dueOn = dueDays[index]!;
     // (Most are settled about the day they are due, a few customers let it pass; one in eight in two
     //  parts. The latest of those that are due is not settled yet: someone always owes.)
@@ -684,6 +690,16 @@ function contractRows(
           String(a[0]!.partner).localeCompare(String(b[0]!.partner)),
       ),
   );
+  /** A customer's first opportunity that was won. */
+  const wonFrom = new Map<unknown, SampleRow>();
+  if (sampleHasCustomers(world))
+    for (const row of salesRows(world).opportunities!) {
+      if (row.status !== "won" || dayAt(row.closeOn) > now) continue;
+      const held = wonFrom.get(row.customer);
+      if (!held || String(row.closeOn) < String(held.closeOn))
+        wonFrom.set(row.customer, row);
+    }
+  const of = new Map<SampleRow, unknown>();
   const turn: Invoice[][] = [];
   for (let index = 0; byKind.some((list) => list[index]); index += 1)
     for (const list of byKind) if (list[index]) turn.push(list[index]!);
@@ -691,10 +707,12 @@ function contractRows(
     if (made.length >= counts.contracts) break;
     const partner = partners.get(list[0]!.partner)!;
     const [, , families] = KINDS[partner.kind as keyof typeof KINDS];
-    const first = Math.max(
-      dayAt(partner.firstDealOn),
-      start - random.int(0, 300) * DAY,
-    );
+    // (With a customer, now and then from the day an opportunity was won: it is the contract of that.)
+    const won = random.bool(0.7) ? wonFrom.get(partner.code) : undefined;
+    const before = start - random.int(0, 300) * DAY;
+    const first = won
+      ? dayAt(won.closeOn)
+      : Math.max(dayAt(partner.firstDealOn), before);
     // (From a day someone whose work it is was there: a small world may have one or two.)
     let from = first;
     while (
@@ -706,6 +724,7 @@ function contractRows(
       from += DAY;
     const year = (day: number) => String(new Date(day).getUTCFullYear());
     add(list, from, year(from), random.float(0.9, 1.4));
+    if (won) of.set(made.at(-1)!, won.id);
     // (One that has run out was followed by another; one that is to, may be in talks.)
     const end = dayAt(made.at(-1)!.end);
     const { owner } = made.at(-1)!;
@@ -716,7 +735,12 @@ function contractRows(
   const id = numberer("CT");
   return made
     .sort((a, b) => String(a.start).localeCompare(String(b.start)))
-    .map((row) => ({ id: id(), ...row }));
+    .map((row) => {
+      const contract = id();
+      if (of.has(row))
+        noteSource(world, "contracts.opportunity", contract, of.get(row));
+      return { id: contract, ...row };
+    });
 }
 
 function projectRows(

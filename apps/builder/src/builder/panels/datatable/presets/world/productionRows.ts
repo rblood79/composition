@@ -15,6 +15,7 @@ import {
   HOUR,
   isoDay,
   isoTime,
+  noteSource,
   numberer,
   oncePerWorld,
 } from "./rowText";
@@ -30,6 +31,8 @@ import {
 
 type PlanStatus = "planned" | "confirmed" | "active" | "done";
 interface Need {
+  /** The receipt on the shelves. */
+  readonly doc?: unknown;
   readonly item: SampleRow;
   readonly quantity: number;
   /** The day it left the line for the customer or the shelves. */
@@ -40,6 +43,7 @@ interface Need {
   readonly site?: number;
 }
 interface Plan {
+  readonly docs?: readonly unknown[];
   readonly item: SampleRow;
   readonly line: WorldLocation;
   readonly status: PlanStatus;
@@ -132,6 +136,8 @@ function makeProductionRows(world: SampleWorld): SampleRows {
     to: number;
     planned: number;
   }[] = [];
+  /** The whole orders a receipt is of. */
+  const jobsOf = new Map<unknown, string[]>();
   let isFlawed = false;
   let running = 0;
 
@@ -188,6 +194,7 @@ function makeProductionRows(world: SampleWorld): SampleRows {
 
     // ── the work orders
     const whole = jobId();
+    for (const doc of plan.docs ?? []) pushTo(jobsOf, doc, whole);
     const at = jobOrders.length;
     const order = (value: {
       readonly name: SampleText;
@@ -433,6 +440,10 @@ function makeProductionRows(world: SampleWorld): SampleRows {
   };
   const results = inOrder(outputs, numberer("PR"));
   const checks = inOrder(qualityChecks, numberer("QC"));
+  // (A receipt of several items may be of several orders: then no one of them is its order.)
+  for (const [doc, jobs] of jobsOf)
+    if (new Set(jobs).size === 1)
+      noteSource(world, "stockDocs.jobOrder", doc, jobs[0]);
   return {
     productionPlans,
     jobOrders,
@@ -641,6 +652,7 @@ function plansOf(world: SampleWorld, lines: readonly WorldLocation[]): Plan[] {
       day >= yearStart
       ? [
           {
+            doc: doc.id,
             item: items.get(line.item)!,
             quantity: line.quantity as number,
             day,
@@ -700,6 +712,7 @@ function plansOf(world: SampleWorld, lines: readonly WorldLocation[]): Plan[] {
           : Math.max(5, Math.round((end - first.since) / DAY) - 1);
       const length = Math.min(most, 7 + Math.min(9, Math.ceil(quantity / 8)));
       plans.push({
+        docs: group.flatMap(({ doc }) => (doc === undefined ? [] : [doc])),
         item: first.item,
         line: lineOf(first.item, first.site),
         status: "done",

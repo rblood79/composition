@@ -17,7 +17,9 @@ import { limitLevelOptions } from "../../../../../../../../packages/shared/src/c
 import { isDerivedField } from "../../../../../../../../packages/shared/src/collections/derivedField";
 import { SAMPLE_CONCEPTS } from "./concepts";
 import { sampleContent } from "./industries";
+import { SAMPLE_LINES, SAMPLE_LINKS, type SampleLink } from "./links";
 import { keyLabel } from "./modelFields";
+import { SAMPLE_MODELS } from "./models";
 import {
   type FoundSampleWorld,
   sampleFieldId,
@@ -271,6 +273,39 @@ export function buildSampleChange(
   if (existing)
     for (const name of Object.keys(SAMPLE_CONCEPTS.tables))
       documentTables[name] = existing.found.tables[name]!;
+  // The references between two models (§5): of the tables that are now both there, one of them new.
+  const newTables = new Set(
+    Object.keys(tables).filter((name) => !isShared(name)),
+  );
+  const isNew = (name: string) => newTables.has(name);
+  const isHeld = (name: string) =>
+    !isNew(name) && !!existing && Object.hasOwn(existing.found.tables, name);
+  const links = SAMPLE_LINKS.filter(
+    ({ table, target }) =>
+      (isNew(table) && (isNew(target) || isHeld(target))) ||
+      (isHeld(table) && isNew(target)),
+  );
+  /** The definition of a table as it was made: its own fields, without those to be added now. */
+  const madeFields: Record<string, SampleTable["fields"]> = Object.fromEntries(
+    Object.entries(SAMPLE_CONCEPTS.tables).map(([name, { fields }]) => [
+      name,
+      fields,
+    ]),
+  );
+  for (const name of new Set(
+    links.flatMap(({ table, target }) => [table, target]),
+  ))
+    if (isHeld(name)) {
+      tables[name] = modelOf(name).tables[name]!;
+      madeFields[name] = tables[name]!.fields;
+      documentTables[name] = existing!.found.tables[name]!;
+    }
+  for (const { table, key, field } of links) {
+    const own = tables[table]!;
+    if (Object.hasOwn(own.fields, key))
+      throw new SampleDefinitionError("FIELD_DUPLICATE", `${table}.${key}`);
+    tables[table] = { ...own, fields: { ...own.fields, [key]: field } };
+  }
   /** The shared fields the change's names point at. */
   const pointedAt = new Set<string>();
   const names = new Names(
@@ -522,8 +557,11 @@ export function buildSampleChange(
   };
 
   const rows: SampleRows = {};
-  if (input.size !== "structure") {
-    const made = createSampleWorld(input);
+  const madeRows: SampleRows = {};
+  const madeWorld =
+    input.size === "structure" ? undefined : createSampleWorld(input);
+  if (madeWorld) {
+    const made = madeWorld;
     Object.assign(rows, SAMPLE_CONCEPTS.rows(made));
     for (const model of models)
       for (const [name, list] of Object.entries(model.rows(made))) {
@@ -535,7 +573,21 @@ export function buildSampleChange(
           );
         rows[name] = list;
       }
+    // (What the tables in the document were made with — compared, never written again.)
+    for (const name of Object.keys(madeFields))
+      if (!isShared(name)) Object.assign(madeRows, modelOf(name).rows(made));
   }
+
+  const linked = links.map((link) => ({
+    link,
+    of: new Map(
+      madeWorld
+        ? [...link.values(madeWorld)].map(
+            ([row, source]) => [String(row), String(source)] as const,
+          )
+        : [],
+    ),
+  }));
 
   const documentOf = new Map(
     [...(existing?.tables ?? [])].map((table) => [table.id, table]),
@@ -560,12 +612,40 @@ export function buildSampleChange(
   const built: Record<string, BuiltSampleTable> = {};
   const added: DataOp[] = [];
   const mine = new Set<string>();
+  // The values: in the rows that are made now, and written into those a document has.
+  const linkedTo = existing
+    ? linkTargets({
+        linked,
+        documentOf,
+        tables,
+        madeRows,
+        isHeld,
+        found: existing.found,
+        world,
+        fieldOf,
+      })
+    : undefined;
+
+  for (const { link, of } of linked) {
+    if (!isNew(link.table)) continue;
+    const key = tables[link.table]!.keyField.split(".")[1]!;
+    const lost = linkedTo?.lost.get(link);
+    rows[link.table] = (rows[link.table] ?? []).map((row) => {
+      const source = of.get(String(row[key]));
+      return source === undefined || lost?.has(source)
+        ? row
+        : { ...row, [link.key]: source };
+    });
+  }
   const ops = Object.entries(tables).flatMap(([name, table]): DataOp[] => {
     if (Object.hasOwn(documentTables, name)) {
       const collectionId = documentTables[name]!;
-      const own = SAMPLE_CONCEPTS.tables[name]!.fields;
+      const own = madeFields[name]!;
       const fields = Object.entries(table.fields)
-        .filter(([key]) => !Object.hasOwn(own, key))
+        .filter(
+          ([key]) =>
+            !Object.hasOwn(own, key) && !linkedTo?.kept.has(`${name}.${key}`),
+        )
         .map(([key, field]) => fieldOf(name, key, field));
       for (const field of fields) {
         mine.add(`${name}.${field.key}`);
@@ -575,7 +655,7 @@ export function buildSampleChange(
       built[name] = {
         collectionId,
         name: document?.name ?? "",
-        shared: true,
+        shared: isShared(name),
         created: false,
         rowCount: document?.mockData.length ?? 0,
         added: fields.map((field) => field.label!),
@@ -637,7 +717,7 @@ export function buildSampleChange(
       },
     ];
   });
-  ops.push(...added);
+  ops.push(...added, ...(linkedTo?.cells ?? []));
   const uses = [
     ...(SAMPLE_CONCEPTS.uses ?? []),
     ...models.flatMap((model) => model.uses ?? []),
@@ -677,7 +757,7 @@ export function buildSampleChange(
   const left = leftName({ ops, uses });
   if (left) throw new SampleDefinitionError("NAME_LEFT", left);
   if (existing) {
-    const mismatches = appendMismatches({
+    const own = appendMismatches({
       found: existing.found,
       documentOf,
       models,
@@ -687,6 +767,10 @@ export function buildSampleChange(
       fieldOf,
       world,
     });
+    // (A model that is there already says that, and nothing more.)
+    const mismatches = own.some(({ kind }) => kind === "present")
+      ? own
+      : [...own, ...linkedTo!.mismatches];
     if (mismatches.length) throw new SampleAppendError(mismatches);
   }
   return { ops, world, tables: built, uses };
@@ -742,6 +826,211 @@ function numberedNames(
 
 const isBlank = (value: unknown) =>
   value === undefined || value === null || value === "";
+
+const modelOf = (table: string) =>
+  SAMPLE_MODELS.find((model) => Object.hasOwn(model.tables, table))!;
+/** Whether a value a sample made is another now. */
+const isChanged = (made: unknown, now: unknown) =>
+  isBlank(made) ? !isBlank(now) : made !== now;
+
+/**
+ * Breakdown §5 — the references between models where one of the two tables is a document's: the cells
+ * to write in its rows, found by their keys as they stand. A row a person took away has no reference,
+ * and none is written to it; one there twice, or changed in what the two rows agree on — their lines
+ * too — is refused.
+ */
+function linkTargets(input: {
+  readonly linked: readonly {
+    readonly link: SampleLink;
+    readonly of: ReadonlyMap<string, string>;
+  }[];
+  readonly documentOf: ReadonlyMap<string, SampleDocumentTable>;
+  readonly tables: Readonly<Record<string, SampleTable>>;
+  readonly madeRows: SampleRows;
+  readonly isHeld: (name: string) => boolean;
+  readonly found: FoundSampleWorld;
+  readonly world: string;
+  readonly fieldOf: (
+    table: string,
+    key: string,
+    field: SampleField,
+  ) => DataField;
+}): {
+  readonly mismatches: readonly SampleMismatch[];
+  readonly cells: readonly DataOp[];
+  readonly lost: ReadonlyMap<SampleLink, ReadonlySet<string>>;
+  /** Fields that are there from before (`table.key`): the other model was taken away and is back. */
+  readonly kept: ReadonlySet<string>;
+} {
+  const { linked, documentOf, tables, madeRows, isHeld, found, world } = input;
+  // (One line a table and field, whichever of the references asks: the most rows.)
+  const lines = new Map<string, SampleMismatch>();
+  const refuse = (item: SampleMismatch) => {
+    const at = `${item.kind} ${item.table} ${item.field ?? ""}`;
+    if ((lines.get(at)?.rows ?? -1) < (item.rows ?? 0)) lines.set(at, item);
+  };
+  const cells: DataOp[] = [];
+  const lost = new Map<SampleLink, Set<string>>();
+  const kept = new Set<string>();
+  for (const { link, of } of linked) {
+    const isFrom = isHeld(link.table);
+    const name = isFrom ? link.table : link.target;
+    if (!isHeld(name)) continue;
+    const table = documentOf.get(found.tables[name]!)!;
+    const now = (key: string) =>
+      table.schema.find(
+        (field) => field.id === sampleFieldId(world, name, key),
+      );
+    const key = tables[name]!.keyField.split(".")[1]!;
+    const keyField = now(key);
+    if (!keyField || table.keyField !== keyField.id) {
+      refuse({ kind: "table", table: table.name });
+      continue;
+    }
+    const before = isFrom ? now(link.key) : undefined;
+    if (isFrom) {
+      const taken = table.schema.find(
+        (field) => field.key === link.key && field !== before,
+      );
+      if (taken)
+        refuse({
+          kind: "keyTaken",
+          table: table.name,
+          field: taken.label ?? taken.key,
+        });
+      if (before) {
+        kept.add(`${name}.${link.key}`);
+        if (!sameDeclaration(input.fieldOf(name, link.key, link.field), before))
+          refuse({
+            kind: "declaration",
+            table: table.name,
+            field: before.label ?? before.key,
+          });
+      }
+    }
+    // (The rows this one is about: those that get a value, or those that are pointed at.)
+    const wanted = new Set(isFrom ? of.keys() : of.values());
+    const at = new Map<string, number[]>();
+    table.mockData.forEach((row, index) => {
+      const value = String(row[keyField.key]);
+      if (wanted.has(value)) at.set(value, [...(at.get(value) ?? []), index]);
+    });
+    const twice = [...at].find(([, list]) => list.length > 1);
+    if (twice) {
+      refuse({
+        kind: "key",
+        table: table.name,
+        field: keyField.label ?? keyField.key,
+        key: twice[0],
+        rows: twice[1].length,
+      });
+      continue;
+    }
+    const made = new Map(
+      (madeRows[name] ?? []).map((row) => [String(row[key]), row]),
+    );
+    for (const rest of link.rests) {
+      const [owner, field] = rest.slice(1).split(".") as [string, string];
+      if (owner !== name) continue;
+      const defined = tables[name]!.fields[field];
+      if (!defined) throw new SampleDefinitionError("NAME_UNKNOWN", rest);
+      const own = now(field);
+      const declared = input.fieldOf(name, field, defined);
+      if (!own || !sameDeclaration(declared, own)) {
+        refuse({
+          kind: own ? "declaration" : "field",
+          table: table.name,
+          field: own?.label ?? declared.label,
+        });
+        continue;
+      }
+      const rows = [...at].filter(([value, [index]]) =>
+        isChanged(made.get(value)?.[field], table.mockData[index!]![own.key]),
+      ).length;
+      if (rows)
+        refuse({
+          kind: "value",
+          table: table.name,
+          field: own.label ?? own.key,
+          rows,
+        });
+    }
+    changedLines(input, name, new Set(at.keys())).forEach(refuse);
+    if (isFrom)
+      for (const [value, [index]] of at) {
+        // (What a field from before says already is a person's to keep.)
+        if (before && !isBlank(table.mockData[index!]![before.key])) continue;
+        cells.push({
+          op: "set_cell",
+          collectionId: found.tables[name]!,
+          rowIndex: index!,
+          fieldId: sampleFieldId(world, name, link.key),
+          value: of.get(value)!,
+        } as DataOp);
+      }
+    else lost.set(link, new Set([...wanted].filter((value) => !at.has(value))));
+  }
+  return { mismatches: [...lines.values()], cells, lost, kept };
+}
+
+/** Of these documents, those whose lines are not as they were made — one changed, added or gone. */
+function changedLines(
+  input: Pick<
+    Parameters<typeof linkTargets>[0],
+    "documentOf" | "madeRows" | "found" | "world"
+  >,
+  name: string,
+  documents: ReadonlySet<string>,
+): SampleMismatch[] {
+  const lines = SAMPLE_LINES[name];
+  const table =
+    lines && input.documentOf.get(input.found.tables[lines.table] ?? "");
+  if (!table) return [];
+  const keyOf = (key: string) =>
+    table.schema.find(
+      (field) => field.id === sampleFieldId(input.world, lines.table, key),
+    );
+  const parent = keyOf(lines.parent);
+  const label = (key: string) =>
+    text(modelOf(lines.table).tables[lines.table]!.fields[key]!.label);
+  const text = (value: SampleText) =>
+    value[input.found.input.locale === "ko" ? 1 : 0];
+  if (!parent)
+    return [{ kind: "field", table: table.name, field: label(lines.parent) }];
+  /** A document's key → its lines' values of a field, in no order. */
+  const valuesOf = (rows: readonly SampleRow[], of: string, key: string) => {
+    const values = new Map<string, unknown[]>();
+    for (const row of rows) {
+      const document = String(row[of]);
+      if (documents.has(document))
+        values.set(document, [...(values.get(document) ?? []), row[key]]);
+    }
+    return values;
+  };
+  return lines.rests.flatMap((rest): SampleMismatch[] => {
+    const own = keyOf(rest);
+    if (!own) return [{ kind: "field", table: table.name, field: label(rest) }];
+    const [made, now] = [
+      valuesOf(input.madeRows[lines.table] ?? [], lines.parent, rest),
+      valuesOf(table.mockData, parent.key, own.key),
+    ];
+    const plain = (values: unknown[] | undefined) =>
+      JSON.stringify((values ?? []).map(String).sort());
+    const rows = [...documents].filter(
+      (document) => plain(made.get(document)) !== plain(now.get(document)),
+    ).length;
+    return rows
+      ? [
+          {
+            kind: "value",
+            table: table.name,
+            field: own.label ?? own.key,
+            rows,
+          },
+        ]
+      : [];
+  });
+}
 
 /**
  * Breakdown §3.4 — whether the models' rows fit the shared tables as they are now. The data check
@@ -899,7 +1188,7 @@ function appendMismatches(input: {
       const differs = [...keys].filter((key) => {
         const made = madeRows.get(name)!.get(key)![field.key];
         const value = held.get(key)![0]![now.key];
-        return isBlank(made) ? !isBlank(value) : made !== value;
+        return isChanged(made, value);
       });
       if (differs.length)
         out.push({

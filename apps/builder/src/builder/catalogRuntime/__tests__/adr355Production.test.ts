@@ -11,7 +11,7 @@ import {
   applyOps,
   buildWorld,
   joinWorld,
-  storedRows,
+  worldRows,
   type Create,
 } from "./support/sampleWorldBuild";
 import {
@@ -208,6 +208,6 @@ describe("ADR-355 G4 — a document someone edited", () => {
     const joined = joinWorld([PRODUCTION]);
     await applyOps(joined.ops);
     expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
-    expect(productionFacts(storedRows(joined), REF)).toEqual([]);
+    expect(productionFacts(worldRows(), REF)).toEqual([]);
   });
 });

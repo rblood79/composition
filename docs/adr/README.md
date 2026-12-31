@@ -30,7 +30,7 @@
 
 #### [355](355-sample-data-business-models.md) — 샘플 데이터를 하나의 업무 세계로
 
-- **상태** Accepted. Phase 0 ~ 3 을 닫았다 (2026-12-31 — 공유 개념 14 표 · 방위산업과 제조업 · 운용과 정비 8 표 · 재고와 물류 9 표 · 이어 붙이기 · 생성 화면의 처음 판). Phase 4 는 조직과 인력 7 표, 구매와 자재 5 표, 요청과 승인 3 표, 판매와 고객 7 표, 생산과 품질 7 표, 재무와 경영 8 표, 공통 11 표를 마쳤고 모델 사이의 문서 연결이 남았다. 2026-12-30 에 공유 개념 7개와 업무 모델 9개로 다시 썼다. 설계 리뷰 Round 1 (codex — HIGH 6 · MEDIUM 5) 과 Round 2 (수리 검증 — 남은 HIGH 1 · MEDIUM 3) 의 지적을 2026-12-31 에 반영했고, 수리 확인에서 모두 닫혔다 (fixed 14 · pending 0). 설계 리뷰는 끝났다. 사용자 결정 7 (크기 넷) 과 10 (방위산업과 제조업 먼저) · 11 (모델 사이의 문서 연결) 을 2026-12-31 에 확정했고 둘 (8 · 9) 이 남아 있다.
+- **상태** Accepted. Phase 0 ~ 3 을 닫았다 (2026-12-31 — 공유 개념 14 표 · 방위산업과 제조업 · 운용과 정비 8 표 · 재고와 물류 9 표 · 이어 붙이기 · 생성 화면의 처음 판). Phase 4 는 조직과 인력 7 표, 구매와 자재 5 표, 요청과 승인 3 표, 판매와 고객 7 표, 생산과 품질 7 표, 재무와 경영 8 표, 공통 11 표와 모델 사이의 문서 연결을 마쳤다 (G4 통과, 2027-01-01). 2026-12-30 에 공유 개념 7개와 업무 모델 9개로 다시 썼다. 설계 리뷰 Round 1 (codex — HIGH 6 · MEDIUM 5) 과 Round 2 (수리 검증 — 남은 HIGH 1 · MEDIUM 3) 의 지적을 2026-12-31 에 반영했고, 수리 확인에서 모두 닫혔다 (fixed 14 · pending 0). 설계 리뷰는 끝났다. 사용자 결정 7 (크기 넷) 과 10 (방위산업과 제조업 먼저) · 11 (모델 사이의 문서 연결) 을 2026-12-31 에 확정했고 둘 (8 · 9) 이 남아 있다.
 - **범위** 조직·사람·품목·자산 같은 공유 개념을 한 번만 만들고 업무 모델과 산업별 내용을 얹는다. 기존 프리셋 28개를 모두 다시 만든다. [상세 설계](design/355-sample-data-business-models-breakdown.md)
 
 #### [346](346-one-source-three-targets-platform-adapter.md) — 웹·Chrome 확장·Electron의 공통 실행 경계
@@ -68,7 +68,7 @@
 | 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정                                                                                       |
 | 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                                                                             |
 | 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                                                                                            |
-| 5    | [355](355-sample-data-business-models.md)               | Phase 4 를 진행 중이다. 남은 모델은 상세 설계 §16 에 있다. 남은 사용자 결정 둘은 Phase 5 전에 정한다                               |
+| 5    | [355](355-sample-data-business-models.md)               | Phase 4 까지 마쳤다. 다음은 Phase 5 다                                                                                             |
 | 6    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 착수 요청 후 Phase 0 기준선과 임시 문서 확인. 첫 출시의 조건은 아니다                                                              |
 | 7    | [358](358-builder-agent-api-one-contract.md)            | 읽는 면 (Phase 0 ~ 2) 은 357 과 나란히 시작할 수 있다. 쓰는 면 (Phase 3 부터) 은 357 의 G1 · G2 · G3 뒤다. 첫 출시의 조건은 아니다 |
 

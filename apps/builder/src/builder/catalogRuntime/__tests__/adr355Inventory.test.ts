@@ -20,6 +20,7 @@ import {
   buildWorld,
   joinWorld,
   storedRows,
+  worldRows,
   worldInput,
   worlds,
   type Create,
@@ -385,7 +386,7 @@ describe("ADR-355 G3 — a document someone edited", () => {
     const joined = joinWorld([INVENTORY]);
     await applyOps(joined.ops);
     expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
-    expect(inventoryFacts(storedRows(joined), REF)).toEqual([]);
+    expect(inventoryFacts(worldRows(), REF)).toEqual([]);
   });
 
   it("what the model does not rest on may differ: an item's name, a partner's address", async () => {
@@ -401,7 +402,7 @@ describe("ADR-355 G3 — a document someone edited", () => {
     ]);
     const joined = joinWorld([INVENTORY]);
     await applyOps(joined.ops);
-    expect(inventoryFacts(storedRows(joined), REF)).toEqual([]);
+    expect(inventoryFacts(worldRows(), REF)).toEqual([]);
   });
 
   it("controls: without the comparison another unit passes the relations' check and leaves a grade unknown; a copied key is ambiguous", async () => {

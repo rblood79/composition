@@ -2,7 +2,13 @@
 import type { DataOp } from "@composition/shared";
 import { buildSampleChange } from "../../../panels/datatable/presets/world/build";
 import { SAMPLE_CONCEPT_TABLES } from "../../../panels/datatable/presets/world/concepts";
-import { findSampleWorlds } from "../../../panels/datatable/presets/world/mark";
+import { SAMPLE_CONCEPTS } from "../../../panels/datatable/presets/world/concepts";
+import { SAMPLE_LINKS } from "../../../panels/datatable/presets/world/links";
+import {
+  findSampleWorlds,
+  sampleFieldId,
+} from "../../../panels/datatable/presets/world/mark";
+import { SAMPLE_MODELS } from "../../../panels/datatable/presets/world/models";
 import type {
   SampleModel,
   SampleRows,
@@ -70,5 +76,36 @@ export function storedRows(made: {
       ];
     }),
   );
+}
+/** The same of every table of the document's world, whichever change made it. */
+export function worldRows(at = 0): SampleRows {
+  const { world, tables: found } = worlds()[at]!;
+  const defined = [SAMPLE_CONCEPTS, ...SAMPLE_MODELS];
+  return storedRows({
+    tables: Object.fromEntries(
+      Object.entries(found).map(([name, collectionId]) => {
+        const keys = [
+          ...defined.flatMap((one) =>
+            Object.keys(one.tables[name]?.fields ?? {}),
+          ),
+          ...SAMPLE_MODELS.flatMap((one) =>
+            Object.keys(one.sharedFields?.[name] ?? {}),
+          ),
+          ...SAMPLE_LINKS.flatMap((link) =>
+            link.table === name ? [link.key] : [],
+          ),
+        ];
+        return [
+          name,
+          {
+            collectionId,
+            fieldIds: Object.fromEntries(
+              keys.map((key) => [key, sampleFieldId(world, name, key)]),
+            ),
+          },
+        ];
+      }),
+    ),
+  });
 }
 export { applyOps };

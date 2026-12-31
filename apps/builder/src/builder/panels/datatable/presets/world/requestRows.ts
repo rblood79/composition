@@ -15,11 +15,13 @@ import {
   HOUR,
   isoDay,
   isoTime,
+  noteSource,
   numberer,
   oncePerWorld,
 } from "./rowText";
 import type { SampleRow, SampleRows, SampleText } from "./types";
 import { workforceRows } from "./workforceRows";
+import { workIssues } from "./workIssues";
 import {
   DAY,
   type SampleWorld,
@@ -36,6 +38,8 @@ interface Line {
 }
 /** What a request asks for, and what became of it. */
 interface Need {
+  /** What it led to: the field that says so, and that row. */
+  readonly led?: readonly [field: string, row: unknown];
   readonly kind: Kind;
   readonly status: RequestStatus;
   readonly lines: readonly Line[];
@@ -71,10 +75,17 @@ const REPAIR_REASONS: Readonly<Record<string, readonly SampleText[]>> = {
 };
 const ANY_REPAIR = Object.values(REPAIR_REASONS).flat();
 const ISSUE_REASONS: readonly SampleText[] = [
-  ["For the periodic check", "정기 점검에 사용"],
+  ["To have at hand at the bench", "작업대에 비치"],
   ["To refill the bench stock", "작업대 비치분 보충"],
-  ["For a repair under way", "진행 중인 보수에 사용"],
+  ["For maintenance work", "정비 작업에 사용"],
 ];
+/** What went out for a work says so, and only that does. */
+const issueReason = (drawn: SampleText, isForWork: boolean): SampleText =>
+  isForWork
+    ? ISSUE_REASONS[2]!
+    : drawn === ISSUE_REASONS[2]
+      ? ISSUE_REASONS[1]!
+      : drawn;
 const DIRECT_REASONS: readonly SampleText[] = [
   ["Not kept in stock", "재고에 두지 않는 품목"],
   ["For the work planned next", "다음 예정 작업에 사용"],
@@ -139,6 +150,7 @@ function makeRequestRows(world: SampleWorld): SampleRows {
   };
 
   interface Made {
+    readonly led: Need["led"];
     readonly row: SampleRow;
     readonly at: number;
     readonly lines: readonly Line[];
@@ -217,6 +229,7 @@ function makeRequestRows(world: SampleWorld): SampleRows {
       at,
       lines,
       steps,
+      led: need.led,
       row: {
         title: titleOf(need),
         kind,
@@ -251,8 +264,9 @@ function makeRequestRows(world: SampleWorld): SampleRows {
   const requests: SampleRow[] = [];
   const requestLines: SampleRow[] = [];
   const approvals: SampleRow[] = [];
-  for (const { row, lines, steps } of made) {
+  for (const { row, lines, steps, led } of made) {
     const request = id();
+    if (led) noteSource(world, led[0], led[1], request);
     requests.push({ id: request, ...row });
     for (const { item, quantity } of lines)
       requestLines.push({
@@ -391,6 +405,7 @@ function needsOf(world: SampleWorld, now: number): Need[] {
     const isKept = kept.has(lines[0]!.item);
     return [
       {
+        led: ["purchaseOrders.request", order.id],
         kind: "buy",
         status: isDone
           ? "done"
@@ -429,6 +444,7 @@ function needsOf(world: SampleWorld, now: number): Need[] {
     const day = dayAt(doc.date);
     return [
       {
+        led: ["stockDocs.request", doc.id],
         kind: "issue",
         status: isDone
           ? "done"
@@ -440,7 +456,10 @@ function needsOf(world: SampleWorld, now: number): Need[] {
         ...before(dayOf(doc.registeredAt)),
         neededOn: isDone ? met(day) : () => now + random.int(-2, 6) * DAY,
         ...(isDone ? { doneOn: day } : {}),
-        reason: random.pick(ISSUE_REASONS),
+        reason: issueReason(
+          random.pick(ISSUE_REASONS),
+          workIssues(world).has(doc.id),
+        ),
         families: ["maintenance", "production"],
         not: doc.owner,
       },
@@ -465,6 +484,7 @@ function needsOf(world: SampleWorld, now: number): Need[] {
     if (!wasInUse(asset, window.asked[0], window.decidedBy)) return [];
     return [
       {
+        led: ["workOrders.request", work.id],
         kind: "repair",
         status: isDone ? "done" : "active",
         lines: [],

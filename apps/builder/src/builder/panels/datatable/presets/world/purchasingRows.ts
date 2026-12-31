@@ -13,6 +13,7 @@ import {
   HOUR,
   isoDay,
   isoTime,
+  noteSource,
   numberer,
   oncePerWorld,
 } from "./rowText";
@@ -22,6 +23,8 @@ import { DAY, type SampleWorld, type WorldPerson } from "./world";
 type OrderStatus =
   "draft" | "approved" | "ordered" | "partial" | "done" | "cancelled";
 interface Delivery {
+  /** The receipt that put it on the shelf. */
+  readonly doc?: unknown;
   readonly day: number;
   readonly received: number;
   readonly accepted: number;
@@ -104,7 +107,7 @@ function makePurchasingRows(world: SampleWorld): SampleRows {
   const lineId = numberer("PL");
   const purchaseOrders: SampleRow[] = [];
   const purchaseLines: SampleRow[] = [];
-  const checks: { row: SampleRow; day: number }[] = [];
+  const checks: { row: SampleRow; day: number; doc: unknown }[] = [];
   for (const order of orders) {
     const id = orderId();
     // (Written before it was placed; what is not placed yet was written these days.)
@@ -138,7 +141,7 @@ function makePurchasingRows(world: SampleWorld): SampleRows {
         unit,
         price,
       });
-      for (const { day, received, accepted } of line.deliveries) {
+      for (const { day, received, accepted, doc } of line.deliveries) {
         if (!checkers.has(day))
           checkers.set(
             day,
@@ -146,6 +149,7 @@ function makePurchasingRows(world: SampleWorld): SampleRows {
           );
         checks.push({
           day,
+          doc,
           row: {
             line: at,
             checker: checkers.get(day)!.id,
@@ -178,7 +182,12 @@ function makePurchasingRows(world: SampleWorld): SampleRows {
     purchaseLines,
     receiptChecks: checks
       .sort((a, b) => a.day - b.day)
-      .map(({ row }) => ({ id: checkId(), ...row })),
+      .map(({ row, doc }) => {
+        const id = checkId();
+        if (doc !== undefined)
+          noteSource(world, "receiptChecks.stockDoc", id, doc);
+        return { id, ...row };
+      }),
     supplierScores: scoreRows(
       world,
       [...groupBy(placed, (order) => order.supplier).values()]
@@ -246,6 +255,7 @@ function stockedOrders(
             );
           if (doc.status === "done")
             line.deliveries.push({
+              doc: doc.id,
               day: dayAt(doc.date),
               received: quantity,
               accepted: quantity,

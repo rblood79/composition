@@ -14,6 +14,7 @@ import {
   HOUR,
   isoDay,
   isoTime,
+  noteSource,
   numberer,
   oncePerWorld,
 } from "./rowText";
@@ -47,6 +48,8 @@ interface Line {
   readonly arrivedAt?: number;
 }
 interface Order {
+  /** The issues that sent it. */
+  readonly docs?: readonly unknown[];
   readonly customer: SampleRow;
   readonly status: OrderStatus;
   readonly orderedOn: number;
@@ -260,6 +263,8 @@ function makeSalesRows(world: SampleWorld): SampleRows {
   const salesLines: SampleRow[] = [];
   const salesOrders = orders.map((order): SampleRow => {
     const id = orderId();
+    for (const doc of order.docs ?? [])
+      noteSource(world, "stockDocs.salesOrder", doc, id);
     for (const { item, quantity, shippedOn } of order.lines)
       salesLines.push({
         id: lineId(),
@@ -437,6 +442,7 @@ function ordersOf(
       );
       const isWaiting = last.status !== "done" && last.status !== "cancelled";
       orders.push({
+        docs: together.map((one) => one.id),
         customer,
         status:
           last.status === "cancelled"

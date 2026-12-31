@@ -17,6 +17,7 @@ import {
   buildWorld,
   joinWorld,
   storedRows,
+  worldRows,
   worldInput,
   worlds,
   type Create,
@@ -301,7 +302,7 @@ describe("ADR-355 G2 — a document someone edited (breakdown §3.4)", () => {
     const joined = joinWorld([OPERATIONS]);
     await applyOps(joined.ops);
     expect(tables()).toHaveLength(22);
-    expect(operationFacts(storedRows(joined), REF)).toEqual([]);
+    expect(operationFacts(worldRows(), REF)).toEqual([]);
   });
 
   it("control: joined without the comparison, the copied key leaves references unread", async () => {
@@ -358,7 +359,7 @@ describe("ADR-355 G2 — a document someone edited (breakdown §3.4)", () => {
     const joined = joinWorld([OPERATIONS]);
     await applyOps(joined.ops);
     expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
-    expect(operationFacts(storedRows(joined), REF)).toEqual([]);
+    expect(operationFacts(worldRows(), REF)).toEqual([]);
     expect(joined.tables.assets).toMatchObject({
       name: "우리 항공기",
       created: false,
@@ -481,6 +482,6 @@ describe("ADR-355 G2 — a document someone edited (breakdown §3.4)", () => {
     const joined = joinWorld([OPERATIONS]);
     await applyOps(joined.ops);
     expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
-    expect(operationFacts(storedRows(joined), REF)).toEqual([]);
+    expect(operationFacts(worldRows(), REF)).toEqual([]);
   });
 });

@@ -6,13 +6,13 @@ import { workforceFacts } from "../../panels/datatable/presets/world/__tests__/s
 import { SampleAppendError } from "../../panels/datatable/presets/world/build";
 import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
 import { sampleModelsOf } from "../../panels/datatable/presets/world/models";
-import type { SampleRows } from "../../panels/datatable/presets/world/types";
 import { WORKFORCE } from "../../panels/datatable/presets/world/workforce";
 import {
   applyOps,
   buildWorld,
   joinWorld,
   storedRows,
+  worldRows,
   type Create,
 } from "./support/sampleWorldBuild";
 import {
@@ -75,12 +75,10 @@ describe.each(SAMPLE_READY_INDUSTRIES)(
           const base = buildWorld({ industry, size }, []);
           await applyOps(base.ops);
           const before = storedRows(base);
-          const rows: SampleRows = {};
           for (const model of order) {
-            const joined = joinWorld([model]);
-            await applyOps(joined.ops);
-            Object.assign(rows, storedRows(joined));
+            await applyOps(joinWorld([model]).ops);
           }
+          const rows = worldRows();
           expect(rows).toEqual(expected);
           for (const [table, list] of Object.entries(before))
             expect(rows[table]).toEqual(list);
@@ -221,6 +219,6 @@ describe("ADR-355 G4 — a document someone edited", () => {
     const joined = joinWorld([WORKFORCE]);
     await applyOps(joined.ops);
     expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
-    expect(workforceFacts(storedRows(joined), REF)).toEqual([]);
+    expect(workforceFacts(worldRows(), REF)).toEqual([]);
   });
 });
