@@ -76,6 +76,16 @@ export interface SampleCounts {
   /** Each has three phases besides. */
   readonly projects: number;
   readonly projectMembers: number;
+  // ── the common model's own rows (reviews and files are as many as its contents have)
+  readonly contentCategories: number;
+  readonly contents: number;
+  readonly tags: number;
+  readonly contentTags: number;
+  readonly comments: number;
+  readonly weeklyVisits: number;
+  readonly auditLogs: number;
+  readonly todos: number;
+  readonly commonCodes: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -135,6 +145,15 @@ export const SAMPLE_COUNTS: Readonly<
     contracts: 6,
     projects: 2,
     projectMembers: 20,
+    contentCategories: 6,
+    contents: 14,
+    tags: 8,
+    contentTags: 30,
+    comments: 24,
+    weeklyVisits: 80,
+    auditLogs: 60,
+    todos: 12,
+    commonCodes: 30,
   },
   medium: {
     orgs: 30,
@@ -190,6 +209,15 @@ export const SAMPLE_COUNTS: Readonly<
     contracts: 40,
     projects: 6,
     projectMembers: 120,
+    contentCategories: 14,
+    contents: 90,
+    tags: 24,
+    contentTags: 220,
+    comments: 240,
+    weeklyVisits: 720,
+    auditLogs: 400,
+    todos: 80,
+    commonCodes: 80,
   },
   large: {
     orgs: 60,
@@ -245,5 +273,14 @@ export const SAMPLE_COUNTS: Readonly<
     contracts: 170,
     projects: 15,
     projectMembers: 400,
+    contentCategories: 30,
+    contents: 400,
+    tags: 60,
+    contentTags: 960,
+    comments: 900,
+    weeklyVisits: 990,
+    auditLogs: 990,
+    todos: 300,
+    commonCodes: 160,
   },
 };

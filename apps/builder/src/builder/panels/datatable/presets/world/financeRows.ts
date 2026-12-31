@@ -4,7 +4,6 @@
  * the other models' rows, whether or not they are in the document. What was bought and carried is
  * spent of the budget of the department that did it, and the months are the sums of both.
  */
-import type { SeededRandom } from "@composition/sample-data";
 import { conceptRows, moneyOf } from "./conceptRows";
 import { inventoryRows } from "./inventoryRows";
 import { operationRows } from "./operationRows";
@@ -136,7 +135,7 @@ const dayOf = (value: unknown) => dayAt(String(value).slice(0, 10));
 export const financeRows = oncePerWorld(makeFinanceRows);
 
 function makeFinanceRows(world: SampleWorld): SampleRows {
-  const { now, start } = world;
+  const { start } = world;
   const say = (value: SampleText) => value[world.input.locale === "ko" ? 1 : 0];
   const deptOf = departmentsOf(world);
   const invoices = invoicesOf(world, deptOf);
@@ -778,7 +777,6 @@ function projectRows(
   );
   const names = random.shuffle(PROJECTS);
   for (let index = 0; index < counts.projects; index += 1) {
-    const org = departments[index % departments.length]!;
     const lengths = [
       random.int(30, 50),
       random.int(80, 120),
@@ -797,6 +795,34 @@ function projectRows(
               random.int(260, 420),
             ])) *
         DAY;
+    /** One of a department then, of the first of these grades that has someone with time left. */
+    const leadOf = (
+      org: WorldOrg,
+      from: number,
+      to: number,
+      load: number,
+      not?: WorldPerson,
+    ) => {
+      const own = freeOn(world, from).filter(
+        (person) =>
+          person !== not && deptOf(person.id, Math.min(from, now)) === org,
+      );
+      return [3, 2, 1]
+        .map((grade) =>
+          own.filter(
+            (person) =>
+              person.grade >= grade && loadOf(person, from, to) + load <= 100,
+          ),
+        )
+        .find((list) => list.length);
+    };
+    // (The departments in turn; one that has no one for it leaves it to the next.)
+    const over = begin + total(lengths, (length) => length) * DAY;
+    const org =
+      departments
+        .map((_, at) => departments[(index + at) % departments.length]!)
+        .find((one) => leadOf(one, begin, over, 20)) ??
+      departments[index % departments.length]!;
     const isLate = index === 0 || (begin <= now && random.bool(0.2));
     const whole = projectId();
     const at = projects.length;
@@ -848,26 +874,12 @@ function projectRows(
     });
     const start = phases[0]!.start;
     const end = phases.at(-1)!.end;
-    /** One of the department then, of the first of these grades that has someone with time left. */
     const leadFor = (
       from: number,
       to: number,
       load: number,
       not?: WorldPerson,
-    ) => {
-      const own = freeOn(world, from).filter(
-        (person) =>
-          person !== not && deptOf(person.id, Math.min(from, now)) === org,
-      );
-      return [3, 2, 1]
-        .map((grade) =>
-          own.filter(
-            (person) =>
-              person.grade >= grade && loadOf(person, from, to) + load <= 100,
-          ),
-        )
-        .find((list) => list.length);
-    };
+    ) => leadOf(org, from, to, load, not);
     const owner = random.pick(leadFor(start, end, 20) ?? freeOn(world, start));
     const statuses = phases.map(({ row }) => row.status);
     // (One that begins after the budget is over is paid from the next, which is not there yet.)

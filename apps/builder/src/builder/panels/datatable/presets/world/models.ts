@@ -1,4 +1,5 @@
 /** ADR-355 — the business models that are ready, in the order of the work (docs/PRODUCT.md). */
+import { COMMON } from "./common";
 import { FINANCE } from "./finance";
 import { INVENTORY } from "./inventory";
 import { OPERATIONS } from "./operations";
@@ -18,6 +19,7 @@ export const SAMPLE_MODELS: readonly SampleModel[] = [
   SALES,
   OPERATIONS,
   FINANCE,
+  COMMON,
 ];
 
 /** The models an industry has (breakdown §3.5). */

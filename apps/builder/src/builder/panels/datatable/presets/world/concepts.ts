@@ -218,6 +218,19 @@ const roles: SampleTable = {
   },
 };
 
+/** The business areas a permission is of and the log is about. */
+export const SAMPLE_AREAS = [
+  option("people", ["People", "조직 · 인력"]),
+  option("purchasing", ["Purchasing", "구매 · 자재"]),
+  option("production", ["Production", "생산"]),
+  option("quality", ["Quality", "품질"]),
+  option("inventory", ["Inventory", "재고 · 물류"]),
+  option("sales", ["Sales", "판매 · 고객"]),
+  option("operations", ["Operations", "운용 · 정비"]),
+  option("requests", ["Requests", "요청 · 승인"]),
+  option("finance", ["Finance", "재무 · 경영"]),
+  option("common", ["Common", "공통"]),
+];
 const permissions: SampleTable = {
   name: ["Permissions", "권한"],
   description: ["Business area × action", "대상 업무와 동작"],
@@ -226,21 +239,7 @@ const permissions: SampleTable = {
   fields: {
     code: code(["Permission code", "권한 코드"]),
     name: text(["Name", "이름"], { required: true }),
-    area: choice(
-      ["Business area", "대상 업무"],
-      [
-        option("people", ["People", "조직 · 인력"]),
-        option("purchasing", ["Purchasing", "구매 · 자재"]),
-        option("production", ["Production", "생산"]),
-        option("quality", ["Quality", "품질"]),
-        option("inventory", ["Inventory", "재고 · 물류"]),
-        option("sales", ["Sales", "판매 · 고객"]),
-        option("operations", ["Operations", "운용 · 정비"]),
-        option("requests", ["Requests", "요청 · 승인"]),
-        option("finance", ["Finance", "재무 · 경영"]),
-        option("common", ["Common", "공통"]),
-      ],
-    ),
+    area: choice(["Business area", "대상 업무"], SAMPLE_AREAS),
     action: choice(
       ["Action", "동작"],
       [

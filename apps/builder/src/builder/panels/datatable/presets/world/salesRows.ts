@@ -462,7 +462,9 @@ function ordersOf(
   for (const order of lastSent) {
     const more = random
       .shuffle(orders.flatMap(({ lines }) => lines))
-      .find(({ item }) => order.lines.every((line) => line.item !== item))!;
+      .find(({ item }) => order.lines.every((line) => line.item !== item));
+    // (A small world may have sent all it keeps in that one.)
+    if (!more) continue;
     orders[orders.indexOf(order)] = {
       ...order,
       status: "partial",

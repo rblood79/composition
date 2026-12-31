@@ -450,6 +450,7 @@ export const DEFENSE: SampleContent = {
     "§expenses.org": ["Unit", "부대"],
     "§invoices.org": ["Owning unit", "귀속 부대"],
     "§projects.org": ["Lead unit", "주관 부대"],
+    "§auditLogs.org": ["Unit", "부대"],
     "§monthlyFinance": ["Monthly spending", "월별 예산 집행"],
     "§monthlyFinance.org": ["Unit", "부대"],
     "§receiptChecks.line": ["Procurement order line", "조달 발주 줄"],

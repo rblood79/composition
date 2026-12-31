@@ -43,6 +43,10 @@ const WORK: readonly (readonly [
   ["contracts", "owner", "start"],
   ["projects", "owner", "start"],
   ["projectMembers", "person", "start"],
+  ["contents", "author", "updatedAt"],
+  ["reviews", "reviewer", "at"],
+  ["comments", "writer", "writtenAt"],
+  ["todos", "owner", "doneAt"],
   // (Of the model's own tables, a long leave only: a course may end in a check.)
   ["assignments", "person", "start"],
   ["personSkills", "person", "checkedOn"],
@@ -80,6 +84,15 @@ export function absenceFacts(rows: SampleRows): string[] {
       const found = clash ?? during;
       if (found) out.push(`${table} ${JSON.stringify([row, found])}`);
     }
+  // What was done in the system — but for a sign-in — was not done by someone away.
+  const holder = new Map(rows.users!.map((row) => [row.id, row.person]));
+  for (const log of rows.auditLogs ?? []) {
+    if (log.action === "login") continue;
+    const found = (away.get(holder.get(log.actor)) ?? []).find(
+      (item) => day(item.start) <= day(log.at) && day(log.at) < day(item.end),
+    );
+    if (found) out.push(`auditLogs ${JSON.stringify([log, found])}`);
+  }
   // A run is within the shift of that day.
   for (const run of rows.opSchedules ?? []) {
     if (run.status === "cancelled") continue;

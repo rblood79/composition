@@ -143,6 +143,18 @@ describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
   });
 });
 
+it("worlds that could not be made, or had a project led from elsewhere", () => {
+  for (const [industry, seed, refDate] of [
+    ["manufacturing", 695232985, "2026-04-28"],
+    ["defense", 982141538, "2028-03-22"],
+    ["defense", 930466558, "2028-01-27"],
+  ] as const)
+    expect([
+      seed,
+      financeFacts(make({ industry, seed, refDate }), refDate),
+    ]).toEqual([seed, []]);
+});
+
 it("the facts read no shared field the model does not name (`dependsOn`)", () => {
   const read = new Set<string>();
   const rows = make({ size: "medium" });

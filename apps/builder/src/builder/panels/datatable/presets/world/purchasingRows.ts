@@ -383,7 +383,7 @@ function directOrders(
     // (The last three: one on its way in two parts, one approved, one only written.)
     const isSplit = left === 3;
     const isAhead = left <= 2;
-    const orderedOn = isAhead
+    let orderedOn = isAhead
       ? now + random.int(1, 10) * DAY
       : isSplit
         ? now - 35 * DAY
@@ -394,9 +394,20 @@ function directOrders(
       list.filter(({ supplier }) => dayAt(supplier.firstDealOn) <= orderedOn);
     // (The main ones take turns, so that a score has something to say most months.)
     const often = random.bool(0.8) ? known(main) : [];
+    let spotOffers = known(offers);
+    if (!often.length && !spotOffers.length) {
+      // (No supplier was known yet: the first order is on the day the first one was.)
+      const [first] = [...offers].sort((a, b) =>
+        String(a.supplier.firstDealOn).localeCompare(
+          String(b.supplier.firstDealOn),
+        ),
+      );
+      spotOffers = [first!];
+      orderedOn = dayAt(first!.supplier.firstDealOn);
+    }
     const { supplier, list } = often.length
       ? often[(turn += 1) % often.length]!
-      : random.pick(known(offers));
+      : random.pick(spotOffers);
     const most = Math.max(
       1,
       Math.min(list.length, 8, Math.floor((2 * room) / left - 1)),
