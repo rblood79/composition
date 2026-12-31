@@ -70,7 +70,7 @@ import {
   pickApiServer,
   type PickedApiServer,
 } from "../../../../utils/data/apiServer";
-import { writtenCredentials } from "../../../../utils/data/vaultCredentials";
+import { writtenCredentials } from "../../../../utils/data/vaultAuth";
 import { readPastedRequest, storeTakenSecrets } from "../utils/pastedRequest";
 import {
   looksLikeCurl,

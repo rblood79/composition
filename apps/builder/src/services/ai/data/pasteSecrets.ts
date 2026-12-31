@@ -4,7 +4,7 @@ import {
   getProjectSecrets,
   setSecret,
 } from "../../../builder/panels/datatable/utils/secretVault";
-import type { TakenSecret } from "../../../utils/data/vaultCredentials";
+import type { TakenSecret } from "../../../utils/data/vaultAuth";
 
 /** What the proposal reads of the project: its servers and the names the vault has. */
 export async function pasteServerContext() {

@@ -12,7 +12,7 @@ import { pickApiServer } from "../../../utils/data/apiServer";
 import {
   vaultCredentials,
   type TakenSecret,
-} from "../../../utils/data/vaultCredentials";
+} from "../../../utils/data/vaultAuth";
 import type { ApiServer } from "../../../types/builder/data.types";
 import type { DataOp } from "@composition/shared";
 import {

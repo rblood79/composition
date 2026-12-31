@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { buildPasteProposal } from "../../services/ai/data/pasteProposal";
 import { substituteBodySecrets } from "../../builder/panels/datatable/utils/secretVault";
-import { vaultCredentials, writtenCredentials } from "./vaultCredentials";
+import { vaultCredentials, writtenCredentials } from "./vaultAuth";
 
 const paste = (curl: string) => {
   const built = buildPasteProposal(curl, { collections: [], name: "orders" });

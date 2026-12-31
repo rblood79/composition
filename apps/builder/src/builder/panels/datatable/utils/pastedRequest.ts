@@ -5,7 +5,7 @@
 import {
   vaultCredentials,
   type TakenSecret,
-} from "../../../../utils/data/vaultCredentials";
+} from "../../../../utils/data/vaultAuth";
 import { getProjectSecrets, setSecret } from "./secretVault";
 
 /** An address's `user:password@` as the header it is sent as. */
