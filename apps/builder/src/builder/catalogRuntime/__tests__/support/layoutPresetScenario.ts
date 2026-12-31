@@ -1286,7 +1286,8 @@ export async function runPresetScenario(
       )
         fail("N1", `손대지 않은 빈 Slot ${slot.slotName} 이 남았다`);
   // (An origin part — an App header, as wide as its own content — moved into a side slot may not fit
-  // there, nor several leftovers side by side in a `main` the author made a row.)
+  // there, nor several leftovers side by side in a `main` the author made a row — or one between a grid's fixed
+  // side columns.)
   const movedAsks = asks.filter((ask) => into[ask.nodeId]);
   const intoMain = [
     ...movedAsks.filter((ask) => into[ask.nodeId] === "main"),
@@ -1295,7 +1296,10 @@ export async function runPresetScenario(
     ),
   ];
   const columns =
-    intoMain.length > 1 ||
+    intoMain.length >
+      (LAYOUT_PRESETS[scenario.to]!.containerStyle?.display === "grid"
+        ? 0
+        : 1) ||
     movedAsks.some(
       (ask) =>
         into[ask.nodeId] !== "main" &&
