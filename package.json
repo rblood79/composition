@@ -10,7 +10,7 @@
     "build": "turbo run build",
     "build:all": "turbo run build:all",
     "build:specs": "pnpm -F @composition/rendering generate:theme-colors && pnpm generate:palette && pnpm generate:css",
-    "dev:specs": "pnpm -F @composition/rendering exec tsc --noEmit --watch",
+    "dev:specs": "pnpm -F @composition/rendering exec node ../../scripts/tsc-native.mjs --noEmit --watch",
     "gate:catalog-errors": "node apps/builder/scripts/catalog-error-sweep.mjs",
     "docs:stale-symbols": "python3 -I scripts/check-stale-doc-symbols.py",
     "docs:rule-size": "python3 -I scripts/check-rule-size.py",
@@ -77,7 +77,7 @@
     "gray-matter": "^4.0.3",
     "prettier": "^3.9.6",
     "turbo": "^2.11.17",
-    "typescript-native": "npm:typescript@7.0.2"
+    "typescript-native": "npm:typescript@7.1.2"
   },
   "engines": {
     "node": ">=24.22.1 <25"

@@ -10,7 +10,8 @@ export default defineConfig([
       "vanilla/index": "src/vanilla/index.ts",
     },
     format: ["esm", "cjs"],
-    dts: true,
+    // tsup 8 의 d.ts 빌드가 `baseUrl` 을 스스로 넣는다 — TypeScript 6 은 그것을 오류 (TS5101) 로 본다.
+    dts: { compilerOptions: { ignoreDeprecations: "6.0" } },
     clean: true,
     sourcemap: true,
     target: "es2020",
