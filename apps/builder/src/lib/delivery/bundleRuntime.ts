@@ -55,19 +55,23 @@ export async function readBundleRuntime(
   const files = new Map<string, Uint8Array>();
   const queue = [...listed];
   let done = 0;
+  let stopped = false;
   const work = async () => {
     for (let file = queue.shift(); file; file = queue.shift()) {
-      // (`index.html` keeps its name between builds — an old copy in the cache would not match)
+      // (outside `assets/` a name stays between builds — an old copy in the cache would not match)
       const response = await fetch(new URL(file.path, entry).href, {
-        cache: file.path === "index.html" ? "no-store" : "default",
+        cache: file.path.startsWith("assets/") ? "default" : "no-store",
       }).catch(() => null);
       const bytes = response?.ok
         ? new Uint8Array(await response.arrayBuffer())
         : null;
       if (!bytes || (await sha256Hex(bytes)) !== file.sha256) {
+        stopped = true;
         queue.length = 0;
         throw new BundleRuntimeError("changed", file.path);
       }
+      // (another file failed meanwhile: the export is over, and its progress with it)
+      if (stopped) return;
       files.set(file.path, bytes);
       onProgress?.(++done, listed.length);
     }

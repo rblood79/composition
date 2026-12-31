@@ -91,8 +91,11 @@ export default function DeliveryBundleDialog({
           mode: "readwrite",
           id: "composition-delivery",
         });
-      } catch {
-        return; // closed
+      } catch (error) {
+        // (closed without a choice — anything else is told)
+        if (!(error instanceof DOMException && error.name === "AbortError"))
+          setState({ kind: "failed", prepared, error });
+        return;
       }
     setState({
       kind: "working",
@@ -101,15 +104,19 @@ export default function DeliveryBundleDialog({
       done: 0,
       total: 0,
     });
+    let over = false;
     try {
       const result = await exportDelivery(prepared, {
         ...(root ? { folder: pickedFolderTarget(root) } : {}),
+        // (what comes after the end would lock the dialog as if it still ran)
         onProgress: (stage, done, total) =>
-          setState({ kind: "working", prepared, stage, done, total }),
+          over || setState({ kind: "working", prepared, stage, done, total }),
       });
+      over = true;
       if (result.zip) saveZip(result.zip);
       setState({ kind: "done", prepared, result });
     } catch (error) {
+      over = true;
       setState({ kind: "failed", prepared, error });
     }
   };

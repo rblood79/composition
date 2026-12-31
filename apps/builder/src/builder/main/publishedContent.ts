@@ -48,7 +48,16 @@ export async function publishedContent(
     ...collected,
     document,
     ...(designSystem ? { designSystem } : {}),
-    fontRegistry: fonts.registry,
+    fontRegistry: {
+      ...fonts.registry,
+      // (the uploaded file's own name on the author's computer is not for a visitor)
+      faces: fonts.registry.faces.map(
+        ({ source: { originalFileName: _, ...source }, ...face }) => ({
+          ...face,
+          source,
+        }),
+      ),
+    },
   };
   // The Publish app carries no full icon set (gzip 98 kB): the path data of the icons this site
   //   names ships with it — any string of the content that is an icon's name. A name that only

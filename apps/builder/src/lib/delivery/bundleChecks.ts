@@ -209,10 +209,11 @@ export function checkBundle(input: BundleCheckInput): BundleChecks {
       bodyType: endpoint.bodyType,
       bodyTemplate: endpoint.bodyTemplate,
     });
-    const inServerConfig = bodyCredentials(
-      JSON.stringify(endpoint.serverConfig ?? {}),
-    );
-    for (const name of [...written.credentials, ...inServerConfig])
+    for (const name of [
+      ...written.credentials,
+      ...bodyCredentials(endpoint.bodyTemplate ?? ""),
+      ...bodyCredentials(JSON.stringify(endpoint.serverConfig ?? {})),
+    ])
       add(blocked, "credential", at(name), target);
     for (const name of written.suspects)
       add(notices, "suspect", at(name), target);
@@ -271,7 +272,7 @@ export function checkBundle(input: BundleCheckInput): BundleChecks {
       for (const row of entry.mockData)
         for (const value of Object.values(row))
           if (typeof value === "string" && IMAGE_ADDRESS.test(value))
-            addresses.add(new URL(value.trim(), "https://x").host);
+            addresses.add(shownAddress(value).split("/")[0]!);
       if (addresses.size)
         add(
           notices,

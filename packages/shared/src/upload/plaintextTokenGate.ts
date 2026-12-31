@@ -88,18 +88,20 @@ const SUSPECT_NAME = /token|secret|key|password|auth|session|signature/i;
 /**
  * ADR-356 §6.4 — 이름과 값으로 본 등급. `credential` 은 문서에 글자로 둘 수 없는 인증 값이고
  * `suspect` 는 그렇게 보일 뿐이다 (알림). `template` — 값의 `{{ }}` 가 풀리는 자리 (query) 면 템플릿
- * 하나인 값은 글자가 아니다.
+ * 하나인 값은 글자가 아니다. `body` — 요청 본문: 이름 `key` 만으로는 인증 값이 아니다 (정렬 · 필터의 흔한
+ * 이름이고, 인증 탭과 가리기가 `key` 를 아는 자리는 query 다). 그래도 `suspect` 로 보인다.
  */
 export function credentialGrade(
   name: string,
   value: string,
-  options: { template?: boolean } = {},
+  options: { template?: boolean; body?: boolean } = {},
 ): "credential" | "suspect" | undefined {
   const v = value.trim();
   if (!v || isVaultPlaceholder(v)) return undefined;
   if (options.template && /^\{\{[^{}]*\}\}$/.test(v)) return undefined;
-  if (isAuthName(name) || TOKEN_VALUE.test(v) || JWT_VALUE.test(v))
-    return "credential";
+  const named =
+    isAuthName(name) && !(options.body && name.trim().toLowerCase() === "key");
+  if (named || TOKEN_VALUE.test(v) || JWT_VALUE.test(v)) return "credential";
   return SUSPECT_NAME.test(name) || classifyValue(v) ? "suspect" : undefined;
 }
 

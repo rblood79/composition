@@ -241,7 +241,11 @@ try {
         family,
         format: "woff2",
         weight: "400",
-        source: { type: "project-asset", url },
+        source: {
+          type: "project-asset",
+          url,
+          originalFileName: "author-secret-name.woff2",
+        },
         createdAt: "",
         updatedAt: "",
       });
@@ -505,9 +509,12 @@ try {
   // ── 3) 폴더 (OPFS) ──
   await page.evaluate(() => {
     window.showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle("site", {
-        create: true,
-      });
+      (await navigator.storage.getDirectory()).getDirectoryHandle(
+        window.__at ?? "site",
+        {
+          create: true,
+        },
+      );
     window.__folder = async () => {
       const root = await window.showDirectoryPicker();
       const out = {};
@@ -655,6 +662,39 @@ try {
     (await whole(["their-notes.txt"])) &&
       (await read("index.html")).includes("<title>Fourth version</title>"),
   );
+  // 새 폴더에 쓰다 멈춘다 — 브라우저는 내용보다 빈 파일을 먼저 만든다
+  for (const [at, stop] of [
+    ["stop-record", 0],
+    ["stop-config", 1],
+    ["stop-file", 40],
+  ]) {
+    await page.evaluate(
+      ([at, stop]) => {
+        window.__at = at;
+        const { write } = FileSystemWritableFileStream.prototype;
+        let count = 0;
+        FileSystemWritableFileStream.prototype.write = async function (data) {
+          if (count++ < stop) return write.call(this, data);
+          FileSystemWritableFileStream.prototype.write = write;
+          throw new DOMException("full", "QuotaExceededError");
+        };
+      },
+      [at, stop],
+    );
+    const said = await toFolder();
+    const left = Object.values(await folder()).filter((hash) =>
+      hash.startsWith("e3b0c44298fc"),
+    ).length;
+    await toFolder();
+    check(
+      `쓰다 멈춘 새 폴더 (${at} — 빈 파일 ${left}) 를 다음 내보내기가 끝낸다`,
+      /Writing stopped at/.test(said) &&
+        left === 1 &&
+        (await whole()) &&
+        (await read("config.json")).includes('"main"'),
+      { said, left },
+    );
+  }
   check("Builder 의 page error 0", errors.length === 0, errors);
 } catch (error) {
   check("Builder 를 끝까지 돌았다", false, String(error).slice(0, 900));

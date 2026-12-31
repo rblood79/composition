@@ -39,11 +39,12 @@ describe("막음", () => {
       { bodyType: "none", bodyTemplate: `client_secret=${SECRET}&a=1` },
     ],
     ["서버 설정", { serverConfig: { token: SECRET } }],
+    ["본문 전체", { bodyType: "json", bodyTemplate: `Bearer ${SECRET}` }],
   ])("글자로 적힌 인증 값 — %s", (_name, own) => {
     const checks = check({ s: server(), e: endpoint(own) });
     const found = checks.blocked.find(({ id }) => id === "credential");
     expect(found?.items[0]).toMatchObject({
-      label: expect.stringMatching(/^Orders · /),
+      label: expect.stringMatching(/^Orders/),
       target: { kind: "endpoint", id: "e" },
     });
     // 어느 항목에도 값은 없다
@@ -169,6 +170,35 @@ describe("알림", () => {
     });
     expect(labels(notices, "suspect")).toEqual(["Orders · X-Session-Name"]);
     expect(labels(notices, "plain")).toEqual(["Orders · Accept, size"]);
+  });
+
+  it("본문의 key 는 막지 않는다 — 정렬 · 필터의 흔한 이름이다. 토큰 모양의 값은 막는다", () => {
+    const at = (bodyTemplate: string) =>
+      check({ s: server(), e: endpoint({ bodyType: "json", bodyTemplate }) });
+    const plain = at(`{"sort":{"key":"name"}}`);
+    expect(plain.blocked).toEqual([]);
+    expect(labels(plain.notices, "suspect")).toEqual(["Orders · key"]);
+    expect(
+      labels(at(`{"key":"Bearer ${SECRET}"}`).blocked, "credential"),
+    ).toEqual(["Orders · key"]);
+    expect(
+      labels(
+        check({ s: server(), e: endpoint({ queryParams: [row("key", "x")] }) })
+          .blocked,
+        "credential",
+      ),
+    ).toEqual(["Orders · key"]);
+  });
+
+  it("표에 적힌 틀린 이미지 주소가 점검을 멈추지 않는다", () => {
+    const { notices } = check({
+      c: {
+        kind: "collection",
+        name: "People",
+        mockData: [{ photo: "http://192.168.0.256/a.png" }],
+      },
+    });
+    expect(labels(notices, "outsideAddress")).toHaveLength(1);
   });
 
   it("API 서버의 목록", () => {

@@ -35,6 +35,8 @@ class Folder implements BundleFolderTarget {
     return this.files.get(path) ?? null;
   }
   async write(path: string, bytes: Uint8Array) {
+    // (as the browser's: the file is made, empty, before its content is written)
+    if (!this.files.has(path)) this.files.set(path, new Uint8Array());
     this.step(`write ${path}`);
     this.files.set(path, bytes);
   }
@@ -75,6 +77,24 @@ describe("새 폴더", () => {
     expect(folder.files.get("config.json")).toEqual(bundle.config);
     expect(folder.log[0]).toBe("write bundle.json");
     expect(folder.log.at(-1)).toBe("write index.html");
+  });
+
+  it("어느 쓰기에서 멈춰 빈 파일이 남아도 다음 내보내기가 끝낸다 — config.json 도 채운다", async () => {
+    const bundle = await bundleOf(v1);
+    await writeBundleFolder(folder, bundle);
+    const writes = folder.log.length;
+    for (let stop = 0; stop < writes; stop += 1) {
+      folder = new Folder();
+      let count = 0;
+      folder.fail = (action) => !action.startsWith("read ") && count++ === stop;
+      await expect(writeBundleFolder(folder, bundle)).rejects.toBeInstanceOf(
+        BundleWriteError,
+      );
+      folder.fail = () => false;
+      await writeBundleFolder(folder, bundle);
+      expectWhole(bundle);
+      expect(folder.files.get("config.json")).toEqual(bundle.config);
+    }
   });
 
   it("묶음이 쓸 자리에 다른 파일이 있으면 아무것도 쓰지 않는다", async () => {

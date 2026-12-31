@@ -108,15 +108,19 @@ function mapJsonText(
 
 function visit<T extends Request>(
   request: T,
-  take: (name: string, value: string, template: boolean) => string | undefined,
+  take: (
+    name: string,
+    value: string,
+    place: { template: boolean; body?: boolean },
+  ) => string | undefined,
 ): T {
   const next: T = { ...request };
   next.headers = request.headers?.map((row) => {
-    const reference = take(row.key, row.value, false);
+    const reference = take(row.key, row.value, { template: false });
     return reference === undefined ? row : { ...row, value: reference };
   });
   next.queryParams = request.queryParams?.map((row) => {
-    const reference = take(row.key, row.value, true);
+    const reference = take(row.key, row.value, { template: true });
     return reference === undefined ? row : { ...row, value: reference };
   });
   const at = request.path.indexOf("?");
@@ -126,7 +130,7 @@ function visit<T extends Request>(
     const hash = request.path.indexOf("#", at);
     const end = hash < 0 ? request.path.length : hash;
     const query = mapQuery(request.path.slice(at + 1, end), (name, value) => {
-      const reference = take(name, value, true);
+      const reference = take(name, value, { template: true });
       if (reference === undefined) return value;
       moved.push({
         key: name,
@@ -143,7 +147,8 @@ function visit<T extends Request>(
   }
   const body = request.bodyTemplate;
   if (body) {
-    const read = (name: string, value: string) => take(name, value, true);
+    const read = (name: string, value: string) =>
+      take(name, value, { template: true, body: true });
     if (/^\s*[{[]/.test(body)) next.bodyTemplate = mapJsonText(body, read);
     else if (body.includes("=") && !/^\s*</.test(body))
       next.bodyTemplate = mapQuery(
@@ -156,8 +161,8 @@ function visit<T extends Request>(
 
 export function writtenCredentials(request: Request): WrittenCredentials {
   const out: WrittenCredentials = { credentials: [], suspects: [] };
-  visit(request, (name, value, template) => {
-    const grade = credentialGrade(name, value, { template });
+  visit(request, (name, value, place) => {
+    const grade = credentialGrade(name, value, place);
     if (grade)
       out[grade === "credential" ? "credentials" : "suspects"].push(name);
     return undefined;
@@ -175,8 +180,8 @@ export function vaultCredentials<T extends Request & { name?: string }>(
 ): { request: T & Pick<ApiEndpointDraft, "auth">; secrets: TakenSecret[] } {
   const names = new Set(options.taken);
   const secrets: TakenSecret[] = [];
-  const next = visit(request, (key, value, template) => {
-    const grade = credentialGrade(key, value, { template });
+  const next = visit(request, (key, value, place) => {
+    const grade = credentialGrade(key, value, place);
     if (!grade || (grade === "suspect" && !options.suspects)) return undefined;
     const scheme =
       /^\s*(bearer|basic|token|apikey|api-key|digest)\s+(\S[\s\S]*)$/i.exec(

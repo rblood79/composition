@@ -7,6 +7,10 @@
  *
  * The record goes first, with the earlier files not cleared yet (`pending`), so an export that stops halfway
  * leaves a folder the next one still knows; it is written once more without them at the end.
+ *
+ * An empty file at one of the bundle's paths is what a stopped write leaves (the browser makes the file
+ * before its content) — nothing is lost with it, so it is the bundle's; an empty record or `config.json`
+ * counts as none.
  */
 import { sha256Hex } from "@composition/shared/assets";
 import type { Bundle } from "./buildBundle";
@@ -78,7 +82,11 @@ export async function writeBundleFolder(
   const next = new Map(bundle.record.files.map((file) => [file.path, file]));
 
   // ── Judged before anything is written ──
-  const earlierBytes = await target.read(BUNDLE_RECORD);
+  const content = async (path: string) => {
+    const bytes = await target.read(path);
+    return bytes?.byteLength ? bytes : null;
+  };
+  const earlierBytes = await content(BUNDLE_RECORD);
   const earlier = earlierBytes && parseBundleRecord(earlierBytes);
   if (earlierBytes && !earlier)
     throw new BundleConflictError("record", [BUNDLE_RECORD]);
@@ -90,8 +98,10 @@ export async function writeBundleFolder(
       file.path,
       (own.get(file.path) ?? new Set<string>()).add(file.sha256),
     );
-  const isOurs = (path: string, sha256: string) =>
-    own.get(path)?.has(sha256) || next.get(path)?.sha256 === sha256;
+  const isOurs = (path: string, bytes: Uint8Array, sha256: string) =>
+    bytes.byteLength === 0 ||
+    own.get(path)?.has(sha256) ||
+    next.get(path)?.sha256 === sha256;
 
   const pending: BundleFile[] = [];
   const current = new Set<string>();
@@ -107,13 +117,13 @@ export async function writeBundleFolder(
     }
     if (!bytes) continue;
     const sha256 = await sha256Hex(bytes);
-    if (!isOurs(path, sha256)) conflicts.push(path);
+    if (!isOurs(path, bytes, sha256)) conflicts.push(path);
     else if (next.get(path)?.sha256 === sha256) current.add(path);
     else pending.push({ path, bytes: bytes.byteLength, sha256 });
   }
   if (conflicts.length)
     throw new BundleConflictError("files", conflicts.sort());
-  const config = await target.read(BUNDLE_CONFIG);
+  const config = await content(BUNDLE_CONFIG);
 
   // ── Written ──
   const writes = [...bundle.files.keys()]
@@ -139,7 +149,7 @@ export async function writeBundleFolder(
   /** Changed by someone since it was judged: theirs now. */
   const recheck = async (path: string) => {
     const bytes = await target.read(path);
-    if (bytes && !isOurs(path, await sha256Hex(bytes)))
+    if (bytes && !isOurs(path, bytes, await sha256Hex(bytes)))
       throw new BundleConflictError("files", [path]);
     return bytes !== null;
   };
