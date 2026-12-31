@@ -5,7 +5,7 @@ import { loadFormulaEngine } from "../../../../../../packages/shared/src/collect
 import { workforceFacts } from "../../panels/datatable/presets/world/__tests__/support/workforceFacts";
 import { SampleAppendError } from "../../panels/datatable/presets/world/build";
 import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
-import { SAMPLE_MODELS } from "../../panels/datatable/presets/world/models";
+import { sampleModelsOf } from "../../panels/datatable/presets/world/models";
 import type { SampleRows } from "../../panels/datatable/presets/world/types";
 import { WORKFORCE } from "../../panels/datatable/presets/world/workforce";
 import {
@@ -63,9 +63,7 @@ describe.each(SAMPLE_READY_INDUSTRIES)(
     );
 
     it("every model there is gives the same rows at once, one by one, and the other way round", async () => {
-      const models = SAMPLE_MODELS.filter((model) =>
-        model.industries.includes(industry),
-      );
+      const models = sampleModelsOf(industry);
       for (const size of ["small", "large"] as const) {
         await openWorkspace("adr355-all-at-once");
         const all = buildWorld({ industry, size }, models);

@@ -83,7 +83,7 @@ it("the derived cells read as the rows say", async () => {
     "purchaseLines",
     "receiptChecks",
   ].map(read) as [Row[], Row[], Row[]];
-  // (Of no rows: a sum of stored numbers is blank, a sum of a formula 0.)
+  // (Of no rows, a quantity with its unit in the row is blank, an amount 0.)
   const sum = (rows: Row[], of: (row: Row) => number) =>
     rows.length ? rows.reduce((total, row) => total + of(row), 0) : null;
   const amount = (row: Row) => (row.quantity as number) * (row.price as number);

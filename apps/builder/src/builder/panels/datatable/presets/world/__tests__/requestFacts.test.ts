@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
 import { SAMPLE_READY_INDUSTRIES } from "../industries";
-import { SAMPLE_MODELS } from "../models";
+import { sampleModelsOf } from "../models";
 import { REQUESTS } from "../requests";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
 import { createSampleWorld } from "../world";
@@ -21,7 +21,10 @@ const make = (overrides: Partial<SampleWorldInput> = {}): SampleRows => {
   });
   return structuredClone({
     ...SAMPLE_CONCEPTS.rows(world),
-    ...Object.assign({}, ...SAMPLE_MODELS.map((model) => model.rows(world))),
+    ...Object.assign(
+      {},
+      ...sampleModelsOf(world.input.industry).map((model) => model.rows(world)),
+    ),
   });
 };
 const SEEDS = [1, 2, 3, 20261231, 987654321];

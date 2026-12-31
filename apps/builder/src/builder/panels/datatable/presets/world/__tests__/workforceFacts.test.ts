@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
 import { SAMPLE_READY_INDUSTRIES } from "../industries";
-import { SAMPLE_MODELS } from "../models";
+import { sampleModelsOf } from "../models";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
 import { WORKFORCE } from "../workforce";
 import { createSampleWorld } from "../world";
@@ -124,7 +124,9 @@ describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
         const world = worldOf({ industry, size, seed });
         const rows = Object.assign(
           { ...SAMPLE_CONCEPTS.rows(world) },
-          ...SAMPLE_MODELS.map((model) => model.rows(world)),
+          ...sampleModelsOf(world.input.industry).map((model) =>
+            model.rows(world),
+          ),
         ) as SampleRows;
         expect([size, seed, absenceFacts(rows).slice(0, 2)]).toEqual([
           size,

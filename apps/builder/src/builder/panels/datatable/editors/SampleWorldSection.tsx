@@ -23,7 +23,7 @@ import {
 import { SAMPLE_CONCEPT_TABLES } from "../presets/world/concepts";
 import { SAMPLE_READY_INDUSTRIES } from "../presets/world/industries";
 import { findSampleWorlds } from "../presets/world/mark";
-import { SAMPLE_MODELS } from "../presets/world/models";
+import { SAMPLE_MODELS, sampleModelsOf } from "../presets/world/models";
 import {
   SAMPLE_SIZES,
   type SampleIndustryId,
@@ -93,9 +93,7 @@ export default function SampleWorldSection({
   const shownSize = world?.input.size ?? size;
   const nameOf = (id: string | undefined) =>
     id === undefined ? "" : (collections.get(id)?.name ?? "");
-  const models = SAMPLE_MODELS.filter((model) =>
-    model.industries.includes(shownIndustry),
-  );
+  const models = sampleModelsOf(shownIndustry);
   const isThere = (model: (typeof SAMPLE_MODELS)[number]) =>
     !!world &&
     Object.keys(model.tables).some((name) => Object.hasOwn(world.tables, name));

@@ -108,7 +108,7 @@ it("the derived cells read as the rows say", async () => {
     );
   for (const item of read("items")) {
     const own = lines.filter((row) => row.item === item.code);
-    // (Of no rows, a sum of stored numbers is blank.)
+    // (Of no rows, a quantity with its unit in the row is blank.)
     expect(item.requestedTotal).toBe(
       own.length ? sum(own, (row) => row.quantity as number) : null,
     );

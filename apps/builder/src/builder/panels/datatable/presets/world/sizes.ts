@@ -63,6 +63,11 @@ export interface SampleCounts {
   readonly purchaseLines: number;
   // ── the requests model's own rows
   readonly requests: number;
+  // ── the sales model's own rows
+  readonly opportunities: number;
+  readonly activities: number;
+  readonly salesOrders: number;
+  readonly inquiries: number;
 }
 
 export const SAMPLE_COUNTS: Readonly<
@@ -113,6 +118,10 @@ export const SAMPLE_COUNTS: Readonly<
     purchaseOrders: 20,
     purchaseLines: 50,
     requests: 20,
+    opportunities: 20,
+    activities: 40,
+    salesOrders: 12,
+    inquiries: 12,
   },
   medium: {
     orgs: 30,
@@ -159,6 +168,10 @@ export const SAMPLE_COUNTS: Readonly<
     purchaseOrders: 120,
     purchaseLines: 360,
     requests: 140,
+    opportunities: 160,
+    activities: 420,
+    salesOrders: 85,
+    inquiries: 120,
   },
   large: {
     orgs: 60,
@@ -205,5 +218,9 @@ export const SAMPLE_COUNTS: Readonly<
     purchaseOrders: 300,
     purchaseLines: 900,
     requests: 400,
+    opportunities: 700,
+    activities: 990,
+    salesOrders: 190,
+    inquiries: 500,
   },
 };

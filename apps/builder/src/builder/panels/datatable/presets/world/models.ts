@@ -3,7 +3,8 @@ import { INVENTORY } from "./inventory";
 import { OPERATIONS } from "./operations";
 import { PURCHASING } from "./purchasing";
 import { REQUESTS } from "./requests";
-import type { SampleModel } from "./types";
+import { SALES } from "./sales";
+import type { SampleIndustryId, SampleModel } from "./types";
 import { WORKFORCE } from "./workforce";
 
 export const SAMPLE_MODELS: readonly SampleModel[] = [
@@ -11,5 +12,10 @@ export const SAMPLE_MODELS: readonly SampleModel[] = [
   REQUESTS,
   PURCHASING,
   INVENTORY,
+  SALES,
   OPERATIONS,
 ];
+
+/** The models an industry has (breakdown §3.5). */
+export const sampleModelsOf = (industry: SampleIndustryId) =>
+  SAMPLE_MODELS.filter((model) => model.industries.includes(industry));
