@@ -81,6 +81,7 @@ export type AuthorChange =
   | "tracks"
   | "evenTracks"
   | "mainMoved"
+  | "mainDragged"
   | "reordered"
   | "panelTracks"
   | "mainHeight"
@@ -133,6 +134,7 @@ const authorChange: fc.Arbitrary<AuthorChange> = fc.oneof(
       "tracks",
       "evenTracks",
       "mainMoved",
+      "mainDragged",
       "reordered",
       "panelTracks",
       "mainHeight",
@@ -761,12 +763,6 @@ export async function runPresetScenario(
     }
     const height = MAIN_HEIGHTS[change];
     if (height) {
-      // (While something is under `main` its minimum is that already: nothing to tell the author's by.)
-      if (
-        height.key === "minHeight" &&
-        JSON.stringify(node(main).visual).includes("100vh")
-      )
-        return false;
       workspace.execute(
         setFields({
           targets: [{ kind: "node", id: main }],
@@ -818,7 +814,9 @@ export async function runPresetScenario(
     });
     style(main, {
       gridColumnStart: `${columns.length + 1}`,
-      gridColumnEnd: `${columns.length + 2}`,
+      // (Dragged into a cell on the Canvas it has the start lines only.)
+      gridColumnEnd: change === "mainDragged" ? "" : `${columns.length + 2}`,
+      ...(change === "mainDragged" ? { gridRowEnd: "" } : {}),
     });
     return true;
   };
@@ -891,9 +889,7 @@ export async function runPresetScenario(
         ...catalogAuthoredValues(held.visual ?? {}),
         ...catalogAuthoredValues(held.sizing ?? {}),
       } as Record<string, unknown>;
-      if (
-        Number.parseFloat(String(now[key])) !== Number.parseFloat(String(value))
-      )
+      if (String(now[key]) !== String(value))
         fail(
           "N1",
           `작성자가 정한 main 의 ${key} ${value} 가 ${String(now[key])} 이 됐다`,
@@ -1260,21 +1256,6 @@ export async function runPresetScenario(
       )
         fail("N1", `꾸미기만 한 빈 Slot ${slot.slotName} 을 묻는다`);
     }
-  /** The author's 100vh while something is under `main` is also what is written there: no telling any more. */
-  const dropSharedMinimum = () => {
-    if (
-      // (With a height of the author's nothing is written: the minimum is theirs.)
-      !heights.some(
-        (item) => item.key === "height" && item.at && !item.layer,
-      ) &&
-      ledger.loose.some(
-        (id) =>
-          !isOver(id) &&
-          children().indexOf(id) > children().indexOf(mainSlot()!),
-      )
-    )
-      heights = heights.filter((item) => item.key !== "minHeight");
-  };
   let applied = false;
   oneStep(() => {
     applied = apply(scenario.to, scenario.mode, { into });
@@ -1332,9 +1313,7 @@ export async function runPresetScenario(
     sameAgain(scenario.to);
   }
 
-  dropSharedMinimum();
   const own = authorChange(scenario.authorAfter, scenario.to, placed);
-  dropSharedMinimum();
   if (own && placed)
     await checkPlaces({ preset: undefined, sides: true, note: true });
   for (const [index, op] of scenario.after.entries()) {
@@ -1427,7 +1406,7 @@ export async function runPresetScenario(
         }
         workspace.setBreakpoint("desktop");
       }
-      if (own && scenario.authorAfter === "mainMoved") {
+      if (own && ["mainMoved", "mainDragged"].includes(scenario.authorAfter)) {
         if (styles() !== stood)
           fail("N1", "직접 짠 배치에 넣으니 있던 것의 자리가 바뀌었다");
         for (const breakpoint of SCENARIO_BREAKPOINTS) {
@@ -1462,7 +1441,6 @@ export async function runPresetScenario(
         `작성자가 고친 열 크기가 없어졌다 (${String(layoutOf(rootId).gridTemplateColumns)})`,
       );
     if (!own) sameAgain(scenario.to);
-    dropSharedMinimum();
   }
   return violations;
 

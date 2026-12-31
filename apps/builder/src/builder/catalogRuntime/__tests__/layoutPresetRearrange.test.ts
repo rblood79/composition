@@ -1043,14 +1043,14 @@ describe("Layout preset — rearrange", () => {
       }).minHeight;
     const fresh = minHeight();
     const under = o.put(o.rootId, "under");
-    expect(minHeight()).toEqual(set("100vh"));
+    expect(minHeight()).toEqual(set("100.0vh"));
     // A height of the author's is not held open by that minimum.
     o.style(main, { height: 400 });
     expect(minHeight()).toEqual(fresh);
     o.apply("dashboard");
     expect(o.node(main).sizing.height).toEqual(set(400));
     o.style(main, { height: "" });
-    expect(minHeight()).toEqual(set("100vh"));
+    expect(minHeight()).toEqual(set("100.0vh"));
     o.workspace.execute(
       removeTargets({ targets: [{ kind: "node", id: under }] }),
     );

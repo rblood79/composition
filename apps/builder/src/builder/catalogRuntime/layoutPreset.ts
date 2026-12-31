@@ -1941,7 +1941,6 @@ function rearrangeCommands(
     name === undefined
       ? undefined
       : (match.kept.get(name)?.nodeId ?? input.added.get(name));
-  const page = mainOfPage(graph, root.id);
   const place = (
     item: CatalogLayoutSlot,
     slot: PresetSlot | undefined,
@@ -1977,7 +1976,7 @@ function rearrangeCommands(
           if (
             key === "height"
               ? sizeAt(node, breakpoint, key) !== undefined
-              : ownMinHeight(page, node, LAYERS.indexOf(breakpoint))
+              : ownMinHeight(node, breakpoint)
           )
             delete styles[key];
       commands.push(
@@ -2122,8 +2121,11 @@ const PRESET_MAIN_MIN_HEIGHTS = new Set(
       (mainOf(slots)?.defaultStyle?.minHeight as string | number) ?? [],
   ),
 );
-/** The main slot's `minHeight` while something stands under it (`mainHeight`). */
-const MAIN_SCREEN_HEIGHT = "100vh";
+/**
+ * The main slot's `minHeight` while something stands under it (`mainHeight`): the screen, spelled as no
+ * author does, so that a `100vh` of theirs is not taken for it and cleared with what stood under `main`.
+ */
+const MAIN_SCREEN_HEIGHT = "100.0vh";
 /** A size of the node's own at a layer, as authored (a px length and one in another unit are two fields). */
 function sizeAt(node: NodeEntry, layer: Layer, key: "height" | "minHeight") {
   const held = (layer ? node.responsive?.[layer] : node) ?? {};
@@ -2141,6 +2143,20 @@ const valueAt = (node: NodeEntry, layer: Layer, key: string) =>
   LAYERS.slice(0, LAYERS.indexOf(layer) + 1)
     .map((at) => layoutAt(node, at)[key])
     .findLast((value) => value !== undefined);
+/**
+ * The lines a node stands between in a grid at a layer (`Row` · `Column`). A cell it was dragged into has
+ * only the start line, a spanning one `span 2`. NaN = it has no place of its own there.
+ */
+function linesAt(node: NodeEntry, layer: Layer, axis: "Row" | "Column") {
+  const start = Number(valueAt(node, layer, `grid${axis}Start`));
+  const end = String(valueAt(node, layer, `grid${axis}End`) ?? "auto");
+  const span = /^span\s+(\d+)$/.exec(end.trim());
+  const line = Number(end);
+  return {
+    start,
+    end: span ? start + Number(span[1]) : Number.isNaN(line) ? start + 1 : line,
+  };
+}
 const pick = (from: Record<string, unknown>, keys: readonly string[]) =>
   Object.fromEntries(
     keys.flatMap((key) => (from[key] === undefined ? [] : [[key, from[key]]])),
@@ -2428,10 +2444,11 @@ function ownArrangementCommands(
     !fresh.length ||
     layoutAt(root, undefined).display !== "grid" ||
     !direct.length ||
-    !direct.every(({ nodeId }) => {
-      const held = layoutAt(node(nodeId), undefined);
-      return GRID_LINES.every((key) => held[key] !== undefined);
-    })
+    !direct.every(({ nodeId }) =>
+      (["Row", "Column"] as const).every((axis) =>
+        Number.isFinite(linesAt(node(nodeId), undefined, axis).start),
+      ),
+    )
   )
     return [];
   const others = [
@@ -2440,17 +2457,17 @@ function ownArrangementCommands(
   ].map(node);
   const placeAt = (layer: Layer, at: number) => {
     /** The line after the last track, or after what stands past it. */
-    const last = (template: string, end: string) =>
+    const last = (axis: "Row" | "Column") =>
       Math.max(
-        trackList(valueAt(root, layer, template)).length + 1,
+        trackList(valueAt(root, layer, `gridTemplate${axis}s`)).length + 1,
         ...others
-          .map((entry) => Number(valueAt(entry, layer, end)))
+          .map((entry) => linesAt(entry, layer, axis).end)
           .filter(Number.isFinite),
       );
-    const row = last("gridTemplateRows", "gridRowEnd") + at;
+    const row = last("Row") + at;
     return {
       gridColumnStart: "1",
-      gridColumnEnd: `${last("gridTemplateColumns", "gridColumnEnd")}`,
+      gridColumnEnd: `${last("Column")}`,
       gridRowStart: `${row}`,
       gridRowEnd: `${row + 1}`,
     };
@@ -2504,16 +2521,16 @@ function mainOfPage(reader: CatalogReader, id: NodeId) {
   );
   const ownFlexFrom =
     lengthFrom < 0 || columnFrom < 0 ? -1 : Math.max(lengthFrom, columnFrom);
+  const rows = linesAt(node, undefined, "Row");
   const fills = isGrid
     ? trackList(frame.gridTemplateRows)
-        .slice(Number(own.gridRowStart) - 1, Number(own.gridRowEnd) - 1)
+        .slice(rows.start - 1, rows.end - 1)
         .some((track) => track.includes("fr"))
     : columnFrom === 0 && (Number(own.flexGrow) > 0 || ownFlexFrom === 0);
   const isUnder = (other: NodeId) =>
     isGrid
-      ? Number(
-          layoutAt(reader.getEntry(other) as NodeEntry, undefined).gridRowStart,
-        ) >= Number(own.gridRowEnd)
+      ? linesAt(reader.getEntry(other) as NodeEntry, undefined, "Row").start >=
+        rows.end
       : root.children.indexOf(other) > root.children.indexOf(node.id);
   const areas = direct.filter(({ name }) => name !== "footer");
   const under =
@@ -2535,18 +2552,13 @@ function mainOfPage(reader: CatalogReader, id: NodeId) {
     ownFlexFrom,
   };
 }
-type MainOfPage = ReturnType<typeof mainOfPage>;
-/** Whether the main slot's `minHeight` at a layer is the author's: no preset's, nor what `mainHeight` wrote (`main`: the page then). */
-function ownMinHeight(main: MainOfPage, node: NodeEntry, at: number) {
-  const value = sizeAt(node, LAYERS[at], "minHeight");
+/** Whether the main slot's `minHeight` at a layer is the author's: no preset's, nor what `mainHeight` wrote. */
+function ownMinHeight(node: NodeEntry, layer: Layer): boolean {
+  const value = sizeAt(node, layer, "minHeight");
   return (
     value !== undefined &&
-    !(PRESET_MAIN_MIN_HEIGHTS as ReadonlySet<unknown>).has(value) &&
-    !(
-      value === MAIN_SCREEN_HEIGHT &&
-      main?.node.id === node.id &&
-      main.screen[at]
-    )
+    value !== MAIN_SCREEN_HEIGHT &&
+    !(PRESET_MAIN_MIN_HEIGHTS as ReadonlySet<unknown>).has(value)
   );
 }
 
@@ -2555,7 +2567,7 @@ function ownMinHeight(main: MainOfPage, node: NodeEntry, at: number) {
  * stands under it: the page gets longer. Without this, what is put there took its height from `main`
  * (1024 → 271 under a table). Only a main that fills what the frame leaves, as high as a preset made it —
  * a height the author gave it is theirs, from the layer it is set at. `before`: the document before the
- * step, which tells what this wrote from the same value of the author's.
+ * step — with a height there, the column's flex values were written for it.
  */
 const mainHeight =
   (id: NodeId, before: CatalogReader): CatalogCommand =>
@@ -2578,11 +2590,8 @@ const mainHeight =
     let isOwn = false;
     for (const [at, layer] of LAYERS.entries()) {
       const now = sizeAt(node, layer, "minHeight");
-      // (The author's, unless it is what is to be written: it holds from here on, nothing is written over it.)
-      if (
-        ownMinHeight(was, node, at) &&
-        !(now === MAIN_SCREEN_HEIGHT && screen[at])
-      ) {
+      // (The author's holds from here on: nothing is written over it.)
+      if (ownMinHeight(node, layer)) {
         isOwn = true;
         continue;
       }
