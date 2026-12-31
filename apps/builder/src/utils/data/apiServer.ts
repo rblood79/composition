@@ -137,10 +137,15 @@ export function apiServerAt(
 ): { key: string; create?: ApiServerDraft } {
   // (One the rules refuse — a template, a relative name — is the page's origin; the author edits it.)
   const baseUrl = address && !apiServerAddressProblem(address) ? address : "/";
-  const plain = (text: string) => text.replace(/\/+$/, "").toLowerCase();
-  const same = servers.find(
-    (server) => plain(server.baseUrl) === plain(baseUrl),
-  );
+  // Only the origin folds case. A page-relative server must stay relative when deployed.
+  const wanted = apiScopeOf(baseUrl);
+  const same = servers.find((server) => {
+    if (apiServerAddressProblem(server.baseUrl)) return false;
+    if (/^https?:/i.test(server.baseUrl) !== /^https?:/i.test(baseUrl))
+      return false;
+    const scope = apiScopeOf(server.baseUrl);
+    return scope.origin === wanted.origin && scope.prefix === wanted.prefix;
+  });
   if (same) return { key: same.key };
   const key = suggestApiServerKey(baseUrl, servers);
   return {

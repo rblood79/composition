@@ -9,10 +9,11 @@
  * leaves a folder the next one still knows; it is written once more without them at the end.
  *
  * An empty file at one of the bundle's paths is what a stopped write leaves (the browser makes the file
- * before its content) — nothing is lost with it, so it is the bundle's; an empty record or `config.json`
- * counts as none.
+ * before its content). For the customer's config.json only an unfinished creation recorded by this
+ * project lets the next export fill an empty file.
  */
 import { sha256Hex } from "@composition/shared/assets";
+import { parseBundleConfig } from "../../../../../packages/shared/src/collections/bundleConfig";
 import type { Bundle } from "./buildBundle";
 import {
   BUNDLE_CONFIG,
@@ -35,6 +36,8 @@ export type BundleConflictReason =
   | "files"
   /** The folder holds another project's bundle. */
   | "project"
+  /** The existing config.json would prevent Publish from opening the site. */
+  | "config"
   /** `bundle.json` is not a record this product reads. */
   | "record";
 
@@ -82,13 +85,11 @@ export async function writeBundleFolder(
   const next = new Map(bundle.record.files.map((file) => [file.path, file]));
 
   // ── Judged before anything is written ──
-  const content = async (path: string) => {
-    const bytes = await target.read(path);
-    return bytes?.byteLength ? bytes : null;
-  };
-  const earlierBytes = await content(BUNDLE_RECORD);
-  const earlier = earlierBytes && parseBundleRecord(earlierBytes);
-  if (earlierBytes && !earlier)
+  const earlierBytes = await target.read(BUNDLE_RECORD);
+  const earlier = earlierBytes?.byteLength
+    ? parseBundleRecord(earlierBytes)
+    : null;
+  if (earlierBytes?.byteLength && !earlier)
     throw new BundleConflictError("record", [BUNDLE_RECORD]);
   if (earlier && earlier.project.id !== bundle.record.project.id)
     throw new BundleConflictError("project", [BUNDLE_RECORD]);
@@ -123,14 +124,20 @@ export async function writeBundleFolder(
   }
   if (conflicts.length)
     throw new BundleConflictError("files", conflicts.sort());
-  const config = await content(BUNDLE_CONFIG);
+  const config = await target.read(BUNDLE_CONFIG);
+  const recovering =
+    config?.byteLength === 0 && earlier?.pendingConfig === true;
+  const createConfig = config === null || recovering;
+  const configMissing = createConfig
+    ? []
+    : missingServers(config, bundle.serverKeys);
 
   // ── Written ──
   const writes = [...bundle.files.keys()]
     .filter((path) => !current.has(path))
     .sort((a, b) => FIXED_LAST.indexOf(a) - FIXED_LAST.indexOf(b));
   const removes = pending.filter(({ path }) => !next.has(path));
-  const total = writes.length + removes.length + (config ? 0 : 1) + 1;
+  const total = writes.length + removes.length + (createConfig ? 2 : 0) + 1;
   let done = 0;
   const step = async (path: string, run: () => Promise<void>) => {
     try {
@@ -154,17 +161,31 @@ export async function writeBundleFolder(
     return bytes !== null;
   };
 
-  const record = encodeJson({
+  const record = {
     ...bundle.record,
     ...(pending.length ? { pending } : {}),
-  });
+  };
   try {
-    await write(BUNDLE_RECORD, record);
+    await write(
+      BUNDLE_RECORD,
+      encodeJson(createConfig ? { ...record, pendingConfig: true } : record),
+    );
   } catch (cause) {
     throw new BundleWriteError(BUNDLE_RECORD, 0, total, { cause });
   }
-  if (!config)
-    await step(BUNDLE_CONFIG, () => write(BUNDLE_CONFIG, bundle.config));
+  if (createConfig) {
+    await step(BUNDLE_CONFIG, async () => {
+      const current = await target.read(BUNDLE_CONFIG);
+      if (current && !(recovering && current.byteLength === 0)) {
+        // The customer placed a file here since the check. It is not ours to recover.
+        await write(BUNDLE_RECORD, encodeJson(record));
+        throw new BundleConflictError("config", [BUNDLE_CONFIG]);
+      }
+      await write(BUNDLE_CONFIG, bundle.config);
+    });
+    // A later failure writing site files must never allow a customer setting to be replaced.
+    await step(BUNDLE_RECORD, () => write(BUNDLE_RECORD, encodeJson(record)));
+  }
   for (const path of writes)
     await step(path, async () => {
       await recheck(path);
@@ -181,19 +202,17 @@ export async function writeBundleFolder(
   return {
     written: writes.length,
     removed: removes.length,
-    configKept: config !== null,
-    configMissing: config ? missingServers(config, bundle.serverKeys) : [],
+    configKept: !createConfig,
+    configMissing,
   };
 }
 
 function missingServers(config: Uint8Array, keys: string[]): string[] {
   try {
-    const { apiServers } = JSON.parse(new TextDecoder().decode(config)) as {
-      apiServers?: object;
-    };
-    return keys.filter((key) => !Object.hasOwn(apiServers ?? {}, key));
+    const servers = parseBundleConfig(new TextDecoder().decode(config));
+    return keys.filter((key) => !Object.hasOwn(servers, key));
   } catch {
-    return keys;
+    throw new BundleConflictError("config", [BUNDLE_CONFIG]);
   }
 }
 

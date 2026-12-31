@@ -10,7 +10,11 @@ import type {
   HttpResponse,
   UploadError,
 } from "@composition/upload";
-import { inApiScope, type ApiScope } from "../collections/apiServerAddress";
+import {
+  apiFetchPolicy,
+  inApiScope,
+  type ApiScope,
+} from "../collections/apiServerAddress";
 
 const failure = (
   code: string,
@@ -44,8 +48,9 @@ export function createApiServerUploadDriver(scope: ApiScope): HttpDriver {
           method: request.method,
           headers: request.headers,
           body: request.body ?? undefined,
-          credentials: request.withCredentials ? "include" : "same-origin",
-          redirect: "manual",
+          ...apiFetchPolicy(
+            request.withCredentials ? "include" : "same-origin",
+          ),
           signal: request.signal,
         });
       } catch (error) {

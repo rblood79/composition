@@ -357,6 +357,12 @@ export function FileUpload(input: FileUploadProps): ReactNode {
   );
 
   const run = state.run;
+  // The engine keeps its initial transport. Even for the same URL, a changed cookie rule,
+  // scope or header needs a new queue. An equivalent projection must keep the current one.
+  const transportKey =
+    run && !run.config.dryRun
+      ? JSON.stringify(run.config.resolution)
+      : undefined;
   const renderProps = useRenderProps({
     className,
     style,
@@ -385,6 +391,7 @@ export function FileUpload(input: FileUploadProps): ReactNode {
             {partitioned.input}
             {run ? (
               <run.Active
+                key={transportKey}
                 mod={run.engine}
                 config={run.config}
                 pending={state.pending}

@@ -2839,6 +2839,8 @@ const catalog: TranslationKeys = {
       redirects: "주소 넘기기",
     },
     conflict: {
+      config:
+        "폴더의 config.json 이 비어 있거나 올바르지 않습니다. 아무것도 쓰지 않았습니다. 파일 형식과 API 주소, 쿠키 설정을 확인한 뒤 다시 내보내세요.",
       files:
         "폴더에 직접 고쳤거나 따로 둔 파일이 있습니다. 아무것도 쓰지 않았습니다. 다른 폴더를 고르거나 ZIP 으로 받아 옮기세요.",
       project:

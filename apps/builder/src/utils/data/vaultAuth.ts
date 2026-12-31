@@ -4,6 +4,7 @@
  */
 import type { ApiEndpointDraft } from "@composition/shared";
 import { credentialGrade } from "../../../../../packages/shared/src/upload/plaintextTokenGate";
+import { requestBodyFormat } from "./requestBody";
 import { detectAuthPreset } from "../../builder/panels/datatable/editors/authPreset";
 
 export interface TakenSecret {
@@ -149,12 +150,14 @@ function visit<T extends Request>(
   if (body) {
     const read = (name: string, value: string) =>
       take(name, value, { template: true, body: true });
-    if (/^\s*[{[]/.test(body)) next.bodyTemplate = mapJsonText(body, read);
-    else if (body.includes("=") && !/^\s*</.test(body))
+    const format = requestBodyFormat(body);
+    if (format === "json") next.bodyTemplate = mapJsonText(body, read);
+    else if (format === "form")
       next.bodyTemplate = mapQuery(
         body,
         (name, value) => read(name, value) ?? value,
       );
+    else next.bodyTemplate = read("", body) ?? body;
   }
   return next;
 }

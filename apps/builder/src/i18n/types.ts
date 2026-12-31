@@ -1994,6 +1994,7 @@ export interface TranslationKeys {
       redirects: string;
     };
     conflict: {
+      config: string;
       files: string;
       project: string;
       record: string;

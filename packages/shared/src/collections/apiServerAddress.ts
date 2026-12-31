@@ -56,6 +56,11 @@ export const API_CREDENTIALS = ["same-origin", "include"] as const;
 /** Whether a request to a server carries cookies: only to the page's origin, or always. */
 export type ApiCredentials = (typeof API_CREDENTIALS)[number];
 
+/** A browser's HTTP cache can reuse a response across credentials modes at the same URL. */
+export function apiFetchPolicy(credentials: ApiCredentials = "same-origin") {
+  return { credentials, redirect: "manual", cache: "no-store" } as const;
+}
+
 /** Where a server's requests may go: its origin, and the path prefix (no trailing `/`; `""` = all). */
 export interface ApiScope {
   origin: string;

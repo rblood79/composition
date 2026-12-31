@@ -1,6 +1,7 @@
 import type { ApiEndpointDefinition } from "../types/collection.types";
 import { readsVault } from "../upload/plaintextTokenGate";
 import {
+  apiFetchPolicy,
   assertNoApiRedirect,
   joinApiAddress,
   nextApiAddress,
@@ -298,8 +299,7 @@ export function buildEndpointRequest(
     headers,
     method,
     signal: requestSignal,
-    credentials: endpoint.credentials ?? ("same-origin" as const),
-    redirect: "manual" as const,
+    ...apiFetchPolicy(endpoint.credentials),
   };
 }
 

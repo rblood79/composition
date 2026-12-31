@@ -13,11 +13,13 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildBundle } from "../buildBundle";
+import { checkBundle } from "../bundleChecks";
 import { bundleEntryHtml } from "../bundleEntry";
 import { isBundlePath, parseBundleRecord, encodeJson } from "../bundleRecord";
 import { bundleZip } from "../bundleZip";
 import {
   contentOf,
+  endpoint,
   ENTRY_HTML,
   hashOf,
   runtimeOf,
@@ -36,6 +38,38 @@ const build = (own: Partial<Parameters<typeof buildBundle>[0]> = {}) =>
 const text = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
 
 describe("묶음", () => {
+  it.each(["endpoint", "interaction"])(
+    "최상위 JSON 문자열 인증값은 내보내지 않는다 — %s",
+    async (kind) => {
+      const body = JSON.stringify("Bearer MOCK-STRING");
+      const content = contentOf({
+        s: server(),
+        e: endpoint(
+          kind === "endpoint" ? { bodyType: "json", bodyTemplate: body } : {},
+        ),
+        ...(kind === "interaction"
+          ? {
+              rule: {
+                kind: "interaction",
+                actions: [{ opcode: "callEndpoint", endpointId: "e", body }],
+              },
+            }
+          : {}),
+      });
+      const checks = checkBundle({
+        content,
+        missingAssets: new Set(),
+        outsideFonts: [],
+        unsetRules: 0,
+      });
+      expect(checks.blocked.map(({ id }) => id)).toEqual(["credential"]);
+      expect(JSON.stringify(checks)).not.toContain("MOCK-STRING");
+      await expect(build({ content, checks })).rejects.toThrow(
+        "BUNDLE_BLOCKED",
+      );
+    },
+  );
+
   it("기록의 파일이 모두 있고 해시가 같다 — 기록 자신과 config.json 은 목록에 없다", async () => {
     const bundle = await build();
     expect(bundle.record.files.map(({ path }) => path)).toEqual(

@@ -336,7 +336,9 @@ export function ApiEndpointEditor({
 
   /** Credentials written as text in the request (typed by hand, or from before). */
   const written = writtenCredentials(endpoint);
-  const writtenNames = [...written.credentials, ...written.suspects];
+  const writtenNames = [...written.credentials, ...written.suspects].map(
+    (name) => name || dt("body"),
+  );
   const moveWritten = async () => {
     try {
       const { request, secrets } = await readPastedRequest(

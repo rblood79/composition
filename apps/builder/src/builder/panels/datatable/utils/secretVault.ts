@@ -1,4 +1,5 @@
 import { translateStored } from "../../../../i18n/loadMessages";
+import { requestBodyFormat } from "../../../../utils/data/requestBody";
 /**
  * 프로젝트 로컬 secret vault — ADR-212 Phase 4 P4 (HC6).
  *
@@ -37,11 +38,13 @@ export function substituteBodySecrets(
   bodyType: string | undefined,
   secrets: ReadonlyMap<string, string>,
 ): string {
-  const write = /^\s*[{[]/.test(body)
-    ? (value: string) => JSON.stringify(value).slice(1, -1)
-    : bodyType === "x-www-form-urlencoded"
-      ? encodeURIComponent
-      : (value: string) => value;
+  const format = requestBodyFormat(body);
+  const write =
+    format === "json"
+      ? (value: string) => JSON.stringify(value).slice(1, -1)
+      : format === "form" && bodyType === "x-www-form-urlencoded"
+        ? encodeURIComponent
+        : (value: string) => value;
   return substituteSecrets(
     body,
     new Map([...secrets].map(([name, value]) => [name, write(value)])),

@@ -98,11 +98,18 @@ function apiHandler(label, prefix) {
           .end();
       return void res.writeHead(204, tus).end();
     }
-    res.writeHead(200, { "content-type": "application/json", ...cors });
+    // 같은 주소에서 쿠키 설정만 달라지는 경우를 캐시가 살아 있는 브라우저로 본다.
+    const cached = req.url === "/cache/staff";
+    const rowLabel = cached ? (req.headers.cookie ? "Member" : "Guest") : label;
+    res.writeHead(200, {
+      "content-type": "application/json",
+      ...(cached ? { "cache-control": "private, max-age=3600" } : {}),
+      ...cors,
+    });
     res.end(
       JSON.stringify({
         items: [
-          { id: "s1", name: `${label} Bora` },
+          { id: "s1", name: `${rowLabel} Bora` },
           { id: "s2", name: `${label} Chan` },
         ],
         next: state.next,
@@ -223,6 +230,8 @@ try {
   one.reset();
   const path = editor.locator(".datatable-api-url");
   for (const [curl, secret] of [
+    [`-d '"Bearer MOCK-SCALAR"'`, "MOCK-SCALAR"],
+    [`-d 'Bearer MOCK-TEXT'`, "MOCK-TEXT"],
     [`-H 'X-Auth-Token: MOCK-HEADER'`, "MOCK-HEADER"],
     [`-u user:MOCK-USER`, "MOCK-USER"],
     [
@@ -582,6 +591,22 @@ if (existsSync(join(OUT, "bundle/index.html"))) {
         two.state.got.every((item) => item.headers.cookie === "sid=COOKIE"),
       { one: urls(one), two: two.state.got },
     );
+
+    for (const credentials of ["include", "same-origin", "include"]) {
+      await open({ main: { baseUrl: at(one, "/cache"), credentials } });
+      const member = credentials === "include";
+      const row = member ? "Member Bora" : "Guest Bora";
+      check(
+        name(`같은 주소에서 쿠키 설정 ${credentials} — ${row}를 새로 조회한다`),
+        (await tab.getByText(row).count()) > 0 &&
+          one.state.got.some(
+            (item) =>
+              item.url === "/cache/staff" &&
+              (item.headers.cookie === "sid=COOKIE") === member,
+          ),
+        one.state.got,
+      );
+    }
 
     await open({ main: { baseUrl: "/erp" } });
     check(

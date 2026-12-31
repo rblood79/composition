@@ -70,3 +70,70 @@ it("a text that is a font's name is not reported as a use of it", () => {
   expect(fonts.outside).toEqual([]);
   expect(fonts.removed).toBe(0);
 });
+
+it("a face in another project is not delivered when only ordinary text or data name it", () => {
+  for (const url of ["asset:missing", "data:font/woff2;base64,AA"]) {
+    const fonts = publishedFontRegistry(
+      { version: 2, faces: [face("Revenue", "project-asset", url)] },
+      {
+        document: {
+          entries: {
+            n: {
+              kind: "node",
+              props: { children: { kind: "set", value: "Revenue" } },
+              visual: {},
+            },
+            c: { kind: "collection", mockData: [{ fontFamily: "Revenue" }] },
+            v: {
+              kind: "projectVariable",
+              name: "font",
+              defaultValue: "Revenue",
+            },
+          },
+        },
+      },
+    );
+    expect(fonts.registry.faces).toEqual([]);
+  }
+});
+
+it("retains font-family writes, their referenced tokens, and the theme's named type tokens", () => {
+  const names = ["Revenue", "Display", "Body", "Code", "Unused"];
+  const fonts = publishedFontRegistry(
+    {
+      version: 2,
+      faces: names.map((family) =>
+        face(family, "project-asset", "asset:" + family),
+      ),
+    },
+    {
+      document: {
+        entries: {
+          n: {
+            kind: "node",
+            visual: {
+              fontFamily: {
+                kind: "set",
+                value: { kind: "token", tokenId: "t1" },
+              },
+            },
+            responsive: {
+              mobile: {
+                visual: { fontFamily: { kind: "set", value: "Display" } },
+              },
+            },
+          },
+          t1: { kind: "token", name: "heading", value: "Revenue" },
+          t2: {
+            kind: "token",
+            name: "typography.base-font-family",
+            value: "Body",
+          },
+          t3: { kind: "token", name: "typography.mono", value: "Code" },
+          t4: { kind: "token", name: "unused", value: "Unused" },
+        },
+      },
+    },
+  );
+  expect(fonts.registry.faces.map((f) => f.family)).toEqual(names.slice(0, -1));
+});

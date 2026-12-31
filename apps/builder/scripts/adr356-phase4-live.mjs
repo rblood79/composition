@@ -583,7 +583,9 @@ try {
       own.files.map(({ path, sha256 }) => [path, sha256]),
     );
     return (
-      !own.pending && same(now, listed, ["bundle.json", "config.json", ...more])
+      !own.pending &&
+      !own.pendingConfig &&
+      same(now, listed, ["bundle.json", "config.json", ...more])
     );
   };
 
@@ -600,6 +602,21 @@ try {
   );
 
   const custom = `{"formatVersion":1,"apiServers":{"main":{"baseUrl":"/erp"}}}`;
+  for (const [name, config] of [
+    ["빈 파일", ""],
+    ["주소 오류", custom.replace("/erp", "prod.example/api")],
+  ]) {
+    await put("config.json", config);
+    const before = await folder();
+    const response = await toFolder();
+    check(
+      `갱신: 고객의 config.json 이 잘못되면 쓰기 전에 멈춘다 (${name})`,
+      /Not exported/.test(response) &&
+        /config\.json is empty or invalid/.test(response) &&
+        same(before, await folder()),
+      response,
+    );
+  }
   await put("config.json", custom);
   await put("their-notes.txt", "keep");
   await setTitle("Second version");

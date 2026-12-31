@@ -16,6 +16,7 @@ import {
 } from "../../../utils/data/apiServer";
 import {
   ApiAddressError,
+  apiFetchPolicy,
   assertNoApiRedirect,
   joinApiAddress,
 } from "../../../../../../packages/shared/src/collections/apiServerAddress";
@@ -784,8 +785,7 @@ export const createExecuteApiEndpointAction =
         headers: fetchHeaders,
         body: fetchBody,
         signal: controller.signal,
-        credentials: endpoint.server.credentials,
-        redirect: "manual",
+        ...apiFetchPolicy(endpoint.server.credentials),
       }).catch((error: unknown) => {
         if (!carriesSecret || (error as Error).name === "AbortError")
           throw error;

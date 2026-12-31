@@ -1,8 +1,9 @@
 /** ADR-356 §9 — `bundle.json`: what a delivered folder holds, for a person or a tool that checks it. */
 import { sha256Hex } from "@composition/shared/assets";
+import { BUNDLE_CONFIG_SOURCE } from "../../../../../packages/shared/src/collections/bundleConfig";
 
 export const BUNDLE_RECORD = "bundle.json";
-export const BUNDLE_CONFIG = "config.json";
+export const BUNDLE_CONFIG = BUNDLE_CONFIG_SOURCE;
 export const BUNDLE_CONFIG_EXAMPLE = "config.example.json";
 
 export interface BundleFile {
@@ -21,6 +22,8 @@ export interface BundleRecord {
   files: BundleFile[];
   /** While a folder is being written: earlier files not cleared yet. A finished bundle has none. */
   pending?: BundleFile[];
+  /** Only while creating config.json in a folder that had none. Never part of a finished record. */
+  pendingConfig?: true;
 }
 
 /**
@@ -56,6 +59,7 @@ export function parseBundleRecord(bytes: Uint8Array): BundleRecord | null {
       typeof value.project?.id === "string" &&
       Array.isArray(value.files) &&
       value.files.every(isFile) &&
+      (value.pendingConfig === undefined || value.pendingConfig === true) &&
       (value.pending === undefined ||
         (Array.isArray(value.pending) && value.pending.every(isFile)))
       ? (value as BundleRecord)

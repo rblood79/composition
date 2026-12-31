@@ -183,6 +183,12 @@ describe("cookies", () => {
       "same-origin",
       "include",
     ]);
+    // An HTTP cache may reuse the earlier response for the same URL across cookie modes.
+    expect(sent.map((item) => item.init.cache)).toEqual([
+      "no-store",
+      "no-store",
+      "no-store",
+    ]);
     expect(endpointRequestKey(authored, undefined)).not.toBe(
       endpointRequestKey(plain, undefined),
     );

@@ -68,6 +68,7 @@ describe("createApiServerUploadDriver", () => {
     for (const { init } of sent) {
       expect(init.redirect).toBe("manual");
       expect(init.credentials).toBe("same-origin");
+      expect(init.cache).toBe("no-store");
     }
   });
 

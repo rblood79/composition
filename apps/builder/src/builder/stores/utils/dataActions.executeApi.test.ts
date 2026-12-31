@@ -88,6 +88,19 @@ describe("executeApiEndpoint — 응답 행 추출 (D1)", () => {
     await expect(run("api_1")).resolves.toEqual(users);
   });
 
+  it("같은 API의 쿠키 설정을 바꾼 뒤에도 Send는 HTTP 캐시를 쓰지 않는다", async () => {
+    for (const credentials of ["include", "same-origin"] as const) {
+      const { set, get } = makeStore(
+        endpoint(onServer("https://erp.test", { credentials })),
+      );
+      await createExecuteApiEndpointAction(set, get)("api_1");
+      expect(fetch).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.objectContaining({ credentials, cache: "no-store" }),
+      );
+    }
+  });
+
   it('종전 기본값 "data" 가 남아 있어도 최상위 배열을 돌려준다 (undefined 금지)', async () => {
     const { set, get } = makeStore(
       endpoint({ responseMapping: { dataPath: "data" } }),

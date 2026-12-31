@@ -73,6 +73,26 @@ describe("pickApiServer (ADR-356)", () => {
     expect(apiServerAt("", []).create?.baseUrl).toBe("/");
   });
 
+  it("OpenAPI reuses a normalized origin but preserves the server path's case", () => {
+    const existing = testApiServer("https://erp.test/app", {
+      key: "app",
+      credentials: "include",
+    });
+    const servers = [existing, page];
+    for (const baseUrl of ["https://erp.test/App", "/API"]) {
+      expect(apiServerAt(baseUrl, servers).create).toMatchObject({
+        baseUrl,
+        credentials: "same-origin",
+      });
+    }
+    expect(apiServerAt("HTTPS://ERP.test:443/app/", servers)).toEqual({
+      key: "app",
+    });
+    expect(apiServerAt("http://localhost/api", servers).create?.baseUrl).toBe(
+      "http://localhost/api",
+    );
+  });
+
   it("requestEndpoint resolves the server and keeps nothing else of it", () =>
     expect(
       requestEndpoint({

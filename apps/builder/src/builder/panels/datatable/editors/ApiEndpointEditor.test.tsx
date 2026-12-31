@@ -91,6 +91,24 @@ const fieldGroup = (name: string) =>
     .find((el) => !el.classList.contains("section-content"))!;
 
 describe("ApiEndpointEditor (ADR-212 Phase 4)", () => {
+  it("필드 이름이 없는 본문 인증값은 값 대신 본문 위치를 알린다", () => {
+    render(
+      wrap(
+        <ApiEndpointEditor
+          endpoint={{
+            ...endpoint,
+            bodyType: "json",
+            bodyTemplate: '"Bearer MOCK-STRING"',
+          }}
+          onClose={() => {}}
+        />,
+      ),
+    );
+    const warning = screen.getByText(/Credentials are written as text/);
+    expect(warning.textContent).toContain("Body");
+    expect(warning.textContent).not.toContain("MOCK-STRING");
+  });
+
   it("요청 바 — Method/URL/Send, Send 는 executeApiEndpoint 호출", async () => {
     const { getByRole } = render(
       wrap(<ApiEndpointEditor endpoint={endpoint} onClose={() => {}} />),

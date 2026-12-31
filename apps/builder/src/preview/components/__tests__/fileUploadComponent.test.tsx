@@ -1,8 +1,7 @@
 /**
  * ADR-201 Phase 3 — shared `FileUpload` DOM consumer 단위 (jsdom).
  *
- * 엔진은 fake 모듈 (dryRun 진행률 시뮬레이션) 을 `loadEngine` 으로 주입한다 — 실제
- * `@composition/upload` 는 이 worktree 에 없다 (통합 후 실배선 live 가 대신 확인).
+ * dryRun 진행률은 fake 모듈을 `loadEngine` 으로 주입해 본다. 서버 설정 변경은 실제 엔진으로 본다.
  * 확인하는 것:
  *   1) idle: host 가 넘긴 canonical 자식 (입력 표면 + 샘플 행) 을 그대로 그린다
  *   2) 파일 유입 → 엔진 lazy 로드 → 샘플 행이 런타임 행 (GridList + ProgressBar) 으로 바뀐다
@@ -26,7 +25,10 @@ import { csrfHeadersFromCookie } from "@composition/shared/components/FileUpload
 import type { UploadReactModule } from "@composition/shared";
 import { useFileUploadIntake } from "@composition/shared";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 type Item = ReturnType<UploadReactModule["useUploadQueue"]>["items"][number];
 
@@ -315,6 +317,73 @@ describe("FileUpload — DOM consumer", () => {
     );
     expect(loadEngine).not.toHaveBeenCalled();
     expect(container.querySelectorAll(".sample-row")).toHaveLength(2);
+  });
+
+  it("활성 큐는 같은 URL에서도 변경된 쿠키 정책과 API 서버 범위를 따른다", async () => {
+    const sent: [string, RequestCredentials | undefined][] = [];
+    vi.stubGlobal("fetch", async (_url: URL, init: RequestInit) => {
+      const method = init.method!;
+      sent.push([method, init.credentials]);
+      return new Response(null, {
+        status: method === "POST" ? 201 : 204,
+        headers: {
+          "Tus-Resumable": "1.0.0",
+          Location: "/tmp/1",
+          "Upload-Offset": "3",
+        },
+      });
+    });
+    const view = (credentials: "same-origin" | "include", narrow = false) => (
+      <CollectionDataContext.Provider
+        value={{
+          apiEndpointService: {
+            getApiEndpoints: () => [
+              {
+                id: "files",
+                name: "Files",
+                baseUrl: narrow
+                  ? "https://files.test/api"
+                  : "https://files.test",
+                path: narrow ? "/tus" : "/api/tus",
+                credentials,
+                uploadDryRun: false,
+              },
+            ],
+          },
+        }}
+      >
+        <FileUpload
+          endpoint="files"
+          chunkSize={1024}
+          parallelUploads={1}
+          retryDelays={[0]}
+          inputSurface={<FakeTrigger files={[new File(["abc"], "a.txt")]} />}
+        />
+      </CollectionDataContext.Provider>
+    );
+    const { container, rerender } = render(view("include"));
+    const send = async (status: string) => {
+      sent.length = 0;
+      await act(async () => screen.getByText("Select files").click());
+      await waitFor(() => {
+        expect(sent.some(([method]) => method === "POST")).toBe(true);
+        expect(
+          container.querySelector(`[data-status="${status}"]`),
+        ).toBeTruthy();
+      });
+    };
+    await send("done");
+    expect(sent).toContainEqual(["PATCH", "include"]);
+    rerender(view("include"));
+    expect(container.querySelector('[data-status="done"]')).toBeTruthy();
+    rerender(view("same-origin"));
+    await send("done");
+    expect(sent).toContainEqual(["POST", "same-origin"]);
+    expect(sent).toContainEqual(["PATCH", "same-origin"]);
+    rerender(view("same-origin", true));
+    await send("error");
+    expect(sent).toContainEqual(["POST", "same-origin"]);
+    expect(sent.some(([method]) => method === "PATCH")).toBe(false);
   });
 
   it("dryRun=false + endpoint 미지정 → E_NO_ENDPOINT", async () => {

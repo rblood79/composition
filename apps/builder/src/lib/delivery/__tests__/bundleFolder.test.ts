@@ -50,6 +50,8 @@ class Folder implements BundleFolderTarget {
 
 const v1 = { "assets/old-1.js": "old", "assets/app-1.js": "app one" };
 const v2 = { "assets/new-2.js": "new" };
+const config = (apiServers: unknown) =>
+  encodeJson({ formatVersion: 1, apiServers });
 let folder: Folder;
 
 /** The folder is exactly the bundle, `config.json` aside. */
@@ -108,6 +110,68 @@ describe("새 폴더", () => {
     expect(folder.files).toEqual(before);
     expect(folder.log).toEqual([]);
   });
+
+  it("기존 기록이 없는 폴더의 빈 설정도 덮어쓰지 않는다", async () => {
+    folder.files.set("config.json", text(""));
+    await expect(
+      writeBundleFolder(folder, await bundleOf(v1)),
+    ).rejects.toMatchObject({
+      reason: "config",
+      paths: ["config.json"],
+    });
+    expect(folder.log).toEqual([]);
+  });
+
+  it("설정을 처음 만들다 중단된 경우만 빈 파일을 채우고 생성 표시를 지운다", async () => {
+    folder.fail = (action) => action === "write config.json";
+    await expect(
+      writeBundleFolder(folder, await bundleOf(v1)),
+    ).rejects.toBeInstanceOf(BundleWriteError);
+    expect(folder.files.get("config.json")).toEqual(text(""));
+    expect(folder.record()).toMatchObject({ pendingConfig: true });
+    folder.fail = (action) => action === "write index.html";
+    const next = await bundleOf(v2);
+    await expect(writeBundleFolder(folder, next)).rejects.toBeInstanceOf(
+      BundleWriteError,
+    );
+    expect(folder.files.get("config.json")).toEqual(next.config);
+    expect(folder.record()).not.toHaveProperty("pendingConfig");
+    folder.files.set("config.json", text(""));
+    folder.fail = () => false;
+    await expect(writeBundleFolder(folder, next)).rejects.toMatchObject({
+      reason: "config",
+    });
+  });
+
+  it("설정 생성이 중단된 뒤 고객이 채운 설정은 재시도 때 보존한다", async () => {
+    folder.fail = (action) => action === "write config.json";
+    await expect(
+      writeBundleFolder(folder, await bundleOf(v1)),
+    ).rejects.toBeInstanceOf(BundleWriteError);
+    const customer = config({ main: { baseUrl: "/erp" } });
+    folder.files.set("config.json", customer);
+    folder.fail = () => false;
+    const next = await bundleOf(v2);
+    await expect(writeBundleFolder(folder, next)).resolves.toMatchObject({
+      configKept: true,
+      configMissing: [],
+    });
+    expect(folder.files.get("config.json")).toEqual(customer);
+    expectWhole(next);
+  });
+
+  it("판정과 최초 쓰기 사이에 고객이 추가한 설정은 덮어쓰지 않는다", async () => {
+    const customer = config({ main: { baseUrl: "/erp" } });
+    const write = folder.write.bind(folder);
+    folder.write = async (path, bytes) => {
+      await write(path, bytes);
+      if (path === "bundle.json") folder.files.set("config.json", customer);
+    };
+    await expect(
+      writeBundleFolder(folder, await bundleOf(v1)),
+    ).rejects.toMatchObject({ path: "config.json" });
+    expect(folder.files.get("config.json")).toEqual(customer);
+  });
 });
 
 describe("다시 쓰기", () => {
@@ -117,7 +181,8 @@ describe("다시 쓰기", () => {
   });
 
   it("없어진 파일을 지우고, 고객의 config.json 과 따로 둔 파일은 그대로 둔다", async () => {
-    folder.files.set("config.json", text('{"apiServers":{"other":{}}}'));
+    const customer = config({ other: { baseUrl: "/erp" } });
+    folder.files.set("config.json", customer);
     folder.files.set("assets/theirs.js", text("x"));
     const next = await bundleOf(v2);
     const result = await writeBundleFolder(folder, next);
@@ -126,12 +191,32 @@ describe("다시 쓰기", () => {
       configMissing: ["main"],
       removed: 1,
     });
-    expect(folder.files.get("config.json")).toEqual(
-      text('{"apiServers":{"other":{}}}'),
-    );
+    expect(folder.files.get("config.json")).toEqual(customer);
     expect(folder.files.get("assets/theirs.js")).toEqual(text("x"));
     folder.files.delete("assets/theirs.js");
     expectWhole(next);
+  });
+
+  it.each([
+    ["빈 파일", text("")],
+    ["손상된 JSON", text("{")],
+    ["버전 없음", encodeJson({ apiServers: { main: { baseUrl: "/" } } })],
+    ["주소 오류", config({ main: { baseUrl: "prod.example/api" } })],
+    [
+      "쿠키 설정 오류",
+      config({ main: { baseUrl: "/erp", credentials: "omit" } }),
+    ],
+  ])("열 수 없는 고객 설정이면 쓰기 전에 멈춘다 — %s", async (_name, bytes) => {
+    folder.files.set("config.json", bytes);
+    const before = folder.snapshot();
+    await expect(
+      writeBundleFolder(folder, await bundleOf(v2)),
+    ).rejects.toMatchObject({
+      reason: "config",
+      paths: ["config.json"],
+    });
+    expect(folder.log).toEqual([]);
+    expect(folder.files).toEqual(before);
   });
 
   it("같은 묶음이면 기록만 다시 쓴다", async () => {

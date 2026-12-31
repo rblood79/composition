@@ -21,6 +21,9 @@ describe("a pasted cURL", () => {
     [`-d '{"password":"MOCK-6","a":1}'`, "MOCK-6"],
     [`-d 'password=MOCK-7&a=1'`, "MOCK-7"],
     [`-H 'X-Trace: Bearer MOCK-8'`, "MOCK-8"],
+    [`-d '"Bearer MOCK-STRING"'`, "MOCK-STRING"],
+    [`-d 'Bearer MOCK-TEXT'`, "MOCK-TEXT"],
+    [`-d 'Basic MOCK+PAD=='`, "MOCK+PAD=="],
   ])("%s goes to the vault", (part, secret) => {
     const { built, text } = paste(`curl https://erp.test/o ${part}`);
     expect(text).not.toContain("MOCK");
@@ -78,6 +81,8 @@ describe("a body's credential comes back as it was written", () => {
     );
   };
   it.each([
+    ['  "Bearer a\\"b\\\\c"  ', "json"],
+    ["Basic MOCK+PAD==", "x-www-form-urlencoded"],
     [`{"password":"a\\"b\\\\c","id":9007199254740993, "n": 1.0}`, "json"],
     [`{"a":[{"token":"x&y=z"}],"b":"token"}`, "json"],
     [`{"password":123456,"id":1}`, "json"],
@@ -89,6 +94,23 @@ describe("a body's credential comes back as it was written", () => {
 });
 
 describe("vaultCredentials", () => {
+  it("checks decoded JSON strings and never treats references as new credentials", () => {
+    const request = {
+      path: "/o",
+      bodyTemplate: '"\\u0042earer MOCK-STRING"',
+      bodyType: "json" as const,
+    };
+    expect(writtenCredentials(request).credentials).toHaveLength(1);
+    const moved = vaultCredentials(request);
+    expect(moved.request.bodyTemplate).toBe('"Bearer {{secret.SECRET}}"');
+    expect(writtenCredentials(moved.request).credentials).toEqual([]);
+    expect(vaultCredentials(moved.request).secrets).toEqual([]);
+    expect(
+      writtenCredentials({ ...request, bodyTemplate: '"an ordinary string"' })
+        .credentials,
+    ).toEqual([]);
+  });
+
   it("a credential in the path moves to the query rows; the rest of the path stays as written", () => {
     const { request, secrets } = vaultCredentials(
       { path: "/o/{{ id }}?a=x%20y&token=MOCK%2D1#h", queryParams: [] },

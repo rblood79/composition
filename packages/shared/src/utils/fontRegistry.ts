@@ -14,6 +14,8 @@ import type {
   FontFormat,
 } from "../types/font.types";
 import { FONT_LIMITS } from "../types/font.types";
+import type { CatalogDocument } from "../catalog/document/types";
+import { BASE_TYPOGRAPHY_TOKEN_KEYS } from "../theme/themesCollection";
 
 // ============================================
 // Storage Key
@@ -161,13 +163,18 @@ const REMOVED_FAMILIES = new Set([
   "adobe-clean-spectrum-srf-vf",
 ]);
 
+// The family tokens read by resolveThemeSnapshot. Other string tokens matter only when
+// a fontFamily write refers to them.
+const FAMILY_TOKENS = new Set([
+  BASE_TYPOGRAPHY_TOKEN_KEYS.fontFamily,
+  "typography.sans",
+  "typography.mono",
+]);
+
 /**
  * The fonts a site is published with, and what to tell its author. The registry is the browser's, shared
- * by every project: only the faces `content` names go with the site. A family counts as named when any
- * string of the content is a font-family list that has it — wherever it is written (a node, a breakpoint,
- * a theme, a component), so a used font is not left out. What the author is told is read only from places
- * that hold a font (a key with `font` · `typography` above the string): a text that happens to be a font's
- * name is no use of it.
+ * by every project. Read family declarations (including breakpoints, state rules, overrides and the
+ * theme) for both inclusion and warnings. Ordinary text and data can also spell an installed family.
  *
  * - `registry` — the faces to send (one whose bytes are missing stays in: publishing reports it)
  * - `outside` — families left out: their file is at an outside address
@@ -183,25 +190,44 @@ export function publishedFontRegistry(
       .trim()
       .replace(/^["']|["']$/g, "")
       .toLowerCase();
-  const known = new Set(faces.map((face) => nameOf(face.family)));
+  const entries = (content as { document?: CatalogDocument } | null)?.document
+    ?.entries;
   const used = new Set<string>();
-  const drawn = new Set<string>();
   let removed = 0;
-  const visit = (value: unknown, font: boolean): void => {
+  const family = (value: unknown): void => {
     if (typeof value === "string") {
       const names = value.split(",").map(nameOf);
-      for (const name of names)
-        if (known.has(name)) {
-          used.add(name);
-          if (font) drawn.add(name);
-        }
-      if (font && names.some((name) => REMOVED_FAMILIES.has(name)))
-        removed += 1;
-    } else if (value && typeof value === "object")
-      for (const [key, item] of Object.entries(value))
-        visit(item, font || /font|typography/i.test(key));
+      for (const name of names) used.add(name);
+      if (names.some((name) => REMOVED_FAMILIES.has(name))) removed += 1;
+    } else if (Array.isArray(value)) value.forEach(family);
+    else if (value && typeof value === "object") {
+      const write = value as Record<string, unknown>;
+      if (write.kind === "token" && typeof write.tokenId === "string") {
+        const token = entries?.[write.tokenId];
+        if (token?.kind === "token") family(token.value);
+      } else family(write.value);
+    }
   };
-  visit(content, false);
+  const visit = (value: unknown): void => {
+    if (!value || typeof value !== "object") return;
+    const record = value as Record<string, unknown>;
+    if (record.kind === "token") {
+      if (typeof record.name === "string" && FAMILY_TOKENS.has(record.name))
+        family(record.value);
+      return;
+    }
+    for (const [key, item] of Object.entries(record)) {
+      if (
+        key === "fontFamily" ||
+        key === "font-family" ||
+        FAMILY_TOKENS.has(key) ||
+        (key === "typography" && Array.isArray(item))
+      )
+        family(item);
+      else if (key !== "mockData" && key !== "defaultValue") visit(item);
+    }
+  };
+  visit(content);
   const kept = faces.filter((face) => used.has(nameOf(face.family)));
   const sorted = sortFontFacesForBundle(
     { version: 2, faces: kept },
@@ -209,13 +235,7 @@ export function publishedFontRegistry(
   );
   return {
     registry: { version: 2, faces: sorted.bundled },
-    outside: [
-      ...new Set(
-        sorted.outside
-          .map((face) => face.family.trim())
-          .filter((family) => drawn.has(nameOf(family))),
-      ),
-    ],
+    outside: [...new Set(sorted.outside.map((face) => face.family.trim()))],
     removed,
   };
 }

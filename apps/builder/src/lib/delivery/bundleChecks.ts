@@ -12,6 +12,10 @@ import type {
   NodeEntry,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { catalogActionsDeep } from "../../../../../packages/shared/src/catalog/document/interactionActions";
+import { isPropVar } from "../../../../../packages/shared/src/catalog/document/valueType";
+import { catalogPropVarValue } from "../../../../../packages/shared/src/catalog/runtime/stateTemplate";
+import { initialValues } from "./bundleInitialValues";
+import { resolveStateTemplate } from "../../../../../packages/shared/src/state/template";
 import { apiServerAddressProblem } from "../../../../../packages/shared/src/collections/apiServerAddress";
 import {
   credentialGrade,
@@ -97,21 +101,42 @@ function shownAddress(address: string): string {
   }
 }
 
-function outsideAddresses(value: unknown): string[] {
+function outsideAddresses(
+  node: NodeEntry,
+  values: ReturnType<typeof initialValues>,
+): string[] {
   const found = new Set<string>();
-  const visit = (current: unknown, requested: boolean): void => {
-    if (typeof current === "string") {
-      if (requested && OUTSIDE.test(current)) found.add(shownAddress(current));
-      for (const match of current.matchAll(CSS_OUTSIDE))
-        found.add(shownAddress(match[1]!));
+  const collect = (text: string, requested?: string) => {
+    if (requested && OUTSIDE.test(text)) found.add(shownAddress(text));
+    for (const match of text.matchAll(CSS_OUTSIDE))
+      found.add(shownAddress(match[1]!));
+  };
+  const visit = (current: unknown, requested?: string): void => {
+    if (requested && isPropVar(current)) {
+      for (const env of values(node.id)) {
+        const resolved = catalogPropVarValue(requested, current, env);
+        if (typeof resolved === "string") collect(resolved, requested);
+      }
+    } else if (typeof current === "string") {
+      if (requested && current.includes("{{")) {
+        for (const env of values(node.id))
+          collect(resolveStateTemplate(current, env), requested);
+      } else collect(current, requested);
     } else if (Array.isArray(current)) {
       for (const item of current) visit(item, requested);
     } else if (current && typeof current === "object")
       for (const [key, item] of Object.entries(current))
         // (a write is `{ kind, value }` — it is under its prop's name)
-        visit(item, REQUESTED_KEY.test(key) || (requested && key === "value"));
+        visit(
+          item,
+          REQUESTED_KEY.test(key)
+            ? key
+            : key === "value"
+              ? requested
+              : undefined,
+        );
   };
-  visit(value, false);
+  visit(node);
   return [...found];
 }
 
@@ -121,6 +146,7 @@ export function checkBundle(input: BundleCheckInput): BundleChecks {
   const { content } = input;
   const document = content.document as CatalogDocument;
   const entries = Object.values(document.entries);
+  const values = initialValues(document);
   const blocked = new Map<BundleBlockId, BundleCheckItem[]>();
   const notices = new Map<BundleNoticeId, BundleCheckItem[]>();
   const add = <Id extends string>(
@@ -211,7 +237,6 @@ export function checkBundle(input: BundleCheckInput): BundleChecks {
     });
     for (const name of [
       ...written.credentials,
-      ...bodyCredentials(endpoint.bodyTemplate ?? ""),
       ...bodyCredentials(JSON.stringify(endpoint.serverConfig ?? {})),
     ])
       add(blocked, "credential", at(name), target);
@@ -287,7 +312,7 @@ export function checkBundle(input: BundleCheckInput): BundleChecks {
     }
     if (entry.kind === "node") {
       const { label, target } = place(entry);
-      for (const address of outsideAddresses(entry))
+      for (const address of outsideAddresses(entry, values))
         add(notices, "outsideAddress", `${label} — ${address}`, target);
       // (the upload's endpoint: a page at another address sends no cookie with `same-origin`)
       //   (the prop holds the API's store id — the document's without its prefix)
@@ -335,7 +360,6 @@ export function checkBundle(input: BundleCheckInput): BundleChecks {
 
 /** The names of the written credentials in a request body (`""`: the body itself is one). */
 function bodyCredentials(body: string): string[] {
-  if (credentialGrade("", body) === "credential") return [""];
   return writtenCredentials({
     path: "",
     headers: [],

@@ -35,11 +35,12 @@ export function bundleReadme(name: string): string {
 
 5. 새 버전으로 바꾸기
    새 폴더의 파일을 덮어쓰고 config.json 은 그대로 둡니다. config.example.json 에 새 항목이 있으면 옮겨 적습니다.
+   기존 config.json 이 비었거나 형식이 잘못되면 같은 폴더에 다시 내보내기 전에 운영 설정을 복구하세요.
    이 폴더의 다른 파일을 직접 고쳐 두면 같은 폴더에 다시 내보낼 때 멈춥니다.
 
 6. 파일 확인
    bundle.json 에 파일마다 크기와 SHA-256 이 있습니다. bundle.json 자신과 config.json 은 목록에 없습니다.
-   bundle.json 에 pending 이 있으면 내보내기가 끝나지 않은 폴더입니다. 다시 내보내세요.
+   bundle.json 에 pending 또는 pendingConfig 가 있으면 내보내기가 끝나지 않은 폴더입니다. 다시 내보내세요.
 
 7. 라이선스
    licenses/ 에 함께 실은 서체와 오픈소스의 문서가 있습니다. 화면을 만든 쪽이 올린 서체의 사용 권한은 만든 쪽이 확인합니다.
@@ -84,11 +85,12 @@ Installation
 
 5. Updating
    Overwrite the files with the new folder's and keep config.json. Copy over any new entry in
-   config.example.json. If other files in this folder were edited, exporting into it again stops.
+   config.example.json. If config.json is empty or invalid, restore the production settings before
+   exporting to this folder again. Editing other files in this folder also stops the export.
 
 6. Checking the files
    bundle.json lists the size and SHA-256 of every file, except bundle.json itself and config.json.
-   If bundle.json has "pending", the export did not finish: export again.
+   If bundle.json has "pending" or "pendingConfig", the export did not finish. Export again.
 
 7. Licenses
    licenses/ holds the documents of the bundled fonts and open source software. The right to use fonts

@@ -258,6 +258,131 @@ describe("알림", () => {
     expect(JSON.stringify(notices)).not.toContain(SECRET);
   });
 
+  it("이미지 주소는 요소·페이지·프로젝트 변수의 기본값으로 풀고 주소를 쓰는 요소에 알린다", () => {
+    const image = (name: string, value: unknown) =>
+      node({ name, props: { src: { kind: "set", value } } });
+    const { notices, blocked } = check({
+      p: { kind: "page", children: ["box", "sibling", "projectImage", "byId"] },
+      box: node({ children: ["first", "second"] }),
+      first: image("첫째", "{{ picture }}"),
+      second: image("둘째", "{{ cdn.base }}/logo.png?key=" + SECRET),
+      sibling: image("다른 요소", "{{ cdn.base }}"),
+      projectImage: image("프로젝트", "{{ globalImage }}"),
+      byId: image("참조", { kind: "var", ref: "!var.v1" }),
+      other: { kind: "page", children: ["otherImage"] },
+      otherImage: image("다른 페이지", "{{ picture }}"),
+      v1: {
+        kind: "stateVariable",
+        ownerId: "p",
+        name: "picture",
+        valueType: "string",
+        defaultValue: "https://cdn.example/avatar.png",
+      },
+      v2: {
+        kind: "stateVariable",
+        ownerId: "box",
+        name: "cdn",
+        valueType: "object",
+        defaultValue: { base: "//media.example" },
+      },
+      v3: {
+        kind: "projectVariable",
+        name: "globalImage",
+        valueType: "string",
+        defaultValue: "https://global.example/logo",
+      },
+      v4: {
+        kind: "stateVariable",
+        ownerId: "other",
+        name: "picture",
+        valueType: "string",
+        defaultValue: "/local.png",
+      },
+    });
+    expect(blocked).toEqual([]);
+    expect(notices.find(({ id }) => id === "outsideAddress")?.items).toEqual([
+      {
+        label: "첫째 — cdn.example/avatar.png",
+        target: { kind: "node", id: "first" },
+      },
+      {
+        label: "둘째 — media.example/logo.png",
+        target: { kind: "node", id: "second" },
+      },
+      {
+        label: "프로젝트 — global.example/logo",
+        target: { kind: "node", id: "projectImage" },
+      },
+      {
+        label: "참조 — cdn.example/avatar.png",
+        target: { kind: "node", id: "byId" },
+      },
+    ]);
+    expect(JSON.stringify(notices)).not.toContain(SECRET);
+  });
+
+  it("컴포넌트 원본의 이미지는 인스턴스마다 전달한 입력으로 주소를 확인한다", () => {
+    const definitionId = "project:definition:card";
+    const root = "project:node:card";
+    const literal = "project:node:literal";
+    const reference = "project:node:reference";
+    const instance = (value: string) =>
+      node({
+        definitionId,
+        props: { picture: { kind: "set", value } },
+      });
+    const { notices } = check({
+      page: { kind: "page", children: [literal, reference] },
+      [definitionId]: {
+        kind: "definition",
+        mode: "composite",
+        templateRootId: root,
+      },
+      [root]: node({ children: ["img"] }),
+      img: node({ props: { src: { kind: "set", value: "{{ picture }}" } } }),
+      input: {
+        kind: "stateVariable",
+        ownerId: root,
+        name: "picture",
+        valueType: "string",
+        input: { propertyKey: "picture" },
+        defaultValue: "https://unused.example/default.png",
+      },
+      "project:stateVariable:avatar": {
+        kind: "stateVariable",
+        ownerId: "page",
+        name: "avatar",
+        valueType: "string",
+        defaultValue: "https://page.example/avatar.png?private=1",
+      },
+      [literal]: instance("https://direct.example/avatar.png"),
+      [reference]: instance("!var.project:stateVariable:avatar"),
+    });
+    expect(labels(notices, "outsideAddress")?.sort()).toEqual([
+      "Hero — direct.example/avatar.png",
+      "Hero — page.example/avatar.png",
+    ]);
+  });
+
+  it("쓰지 않는 주소, 리터럴, 텍스트, 링크는 외부 이미지로 세지 않는다", () => {
+    const { notices } = check({
+      n: node({
+        props: {
+          src: { kind: "set", value: "\\{{ image }}" },
+          href: { kind: "set", value: "{{ image }}" },
+          children: { kind: "set", value: "{{ image }}" },
+        },
+      }),
+      v: {
+        kind: "projectVariable",
+        name: "image",
+        valueType: "string",
+        defaultValue: "https://cdn.example/icon.png",
+      },
+    });
+    expect(labels(notices, "outsideAddress")).toBeUndefined();
+  });
+
   it("변수의 기본값 · 사이트 설정 · 서체 · 대상 없는 규칙", () => {
     const { notices } = check(
       {

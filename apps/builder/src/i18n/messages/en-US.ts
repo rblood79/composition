@@ -2851,6 +2851,8 @@ const catalog: TranslationKeys = {
       redirects: "Redirects",
     },
     conflict: {
+      config:
+        "The folder’s config.json is empty or invalid. Nothing was written. Check the file format, API addresses and cookie settings, then export again.",
       files:
         "The folder has files that were edited or added by someone. Nothing was written. Choose another folder, or download the ZIP and copy it yourself.",
       project:
