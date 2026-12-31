@@ -1470,6 +1470,11 @@ export interface CatalogRootOptions {
     consume: CatalogStepConsumer,
   ) => ReturnType<CatalogStepConsumer>;
   breakpoint?: BreakpointName;
+  /**
+   * The DOM's viewport is not the breakpoint's screen (Compare Mode's iframe is as tall as the page):
+   * viewport units go out in the screen's px (`screenUnits.ts`). Absent = the units as written.
+   */
+  screenUnits?: boolean;
   /** Product layout: pages as frames on the page container grid (ADR-232). */
   pageFrames?: boolean;
   /**
@@ -2869,6 +2874,8 @@ export class CatalogCompositionRoot {
   readonly breakpoint: BreakpointName;
   /** Product layout: each page a frame on the ADR-232 page container grid. */
   private readonly pageFrames: boolean;
+  /** The screen the DOM's viewport units are of, when its viewport is another (`screenUnits`). */
+  readonly screen?: { readonly width: number; readonly height: number };
   private screenWidth: number | undefined;
   /** Theme color mode (a switch builds a new root, like a breakpoint switch). */
   readonly colorMode: "light" | "dark";
@@ -3119,6 +3126,7 @@ export class CatalogCompositionRoot {
     this.imageSize = options.imageSize;
     this.breakpoint = options.breakpoint ?? "desktop";
     this.pageFrames = options.pageFrames === true;
+    if (options.screenUnits) this.screen = CANVAS_VIEWPORT[this.breakpoint];
     this.screenWidth = options.screenWidth;
     this.colorMode = options.colorMode ?? "light";
     const rows = options.rows;

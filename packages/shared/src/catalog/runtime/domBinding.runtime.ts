@@ -178,6 +178,7 @@ import {
   catalogVisualWithBackground,
   isTypedCatalogColor,
 } from "./authoredStyle";
+import { catalogScreenUnitsCss } from "./screenUnits";
 
 import {
   CATALOG_BINDING_VISUAL_KEYS,
@@ -4783,6 +4784,7 @@ export function authoredStyle(
     if (node.derivedProps._fieldPartHeight !== undefined)
       style.height = Number(node.derivedProps._fieldPartHeight);
   }
+  catalogScreenUnitsCss(style, root.screen, node.parentId === "catalog:root");
   return style;
 }
 
@@ -6249,6 +6251,8 @@ export function renderNode(
     // Label skips stylesheet generation. Its typed part defaults (including inline/flex
     // baseline participation) must reach DOM as well as authored edits, just as Canvas reads them.
     Object.assign(bound, catalogLayoutCss(node.layout));
+  if (bound)
+    catalogScreenUnitsCss(bound, root.screen, node.parentId === "catalog:root");
   // Hint states belong to their catalog sheet; a resolved resting color inline would
   // override disabled. Explicitly authored text colors still win, and so does an owner-derived
   // one (2026-11-09: an InlineAlert boldFill description is white on both consumers — deleting it

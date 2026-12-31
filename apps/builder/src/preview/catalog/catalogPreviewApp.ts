@@ -65,10 +65,10 @@ function registerCatalogPreviewSelectClick(
  * snapshot and its page.
  */
 async function startCatalogPreview(): Promise<void> {
-  if (
+  const compare =
     window.parent !== window &&
-    new URLSearchParams(location.search).get("compare") === "1"
-  )
+    new URLSearchParams(location.search).get("compare") === "1";
+  if (compare)
     document.documentElement.setAttribute("data-catalog-compare", "");
   // (ADR-345 2c — the default set's prepared library: another set's arrives with the Builder's
   //  `CATALOG_DESIGN_SYSTEM` and the theme install switches to it.)
@@ -87,6 +87,8 @@ async function startCatalogPreview(): Promise<void> {
     locale: navigator.language,
     theme: catalogThemeState,
     applyTheme: applyCatalogPreviewTheme,
+    // (The compare iframe is as tall as the page, not the screen.)
+    ...(compare ? { root: { screenUnits: true } } : {}),
   });
   window.addEventListener("message", (event) => {
     if (event.origin !== origin || event.source !== window.parent) return;
