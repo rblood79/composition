@@ -2765,6 +2765,93 @@ const catalog: TranslationKeys = {
     pageItemAuto: "자동: {name}",
     pageItemAutoNone: "자동: 없음",
   },
+  delivery: {
+    menu: "납품 묶음 내보내기",
+    title: "납품 묶음 내보내기",
+    checking: "묶음에서 동작하지 않을 것을 확인하는 중입니다.",
+    intro:
+      "고객의 웹서버에 올릴 파일을 만듭니다. 내보내기 전에 아래 내용을 확인하세요.",
+    blocked: "아래 빨간 항목을 고치면 내보낼 수 있습니다.",
+    toZip: "ZIP 내려받기",
+    toFolder: "폴더에 쓰기…",
+    notExported: "내보내지 못했습니다",
+    document: "열리지 않는 문서",
+    documentHint: "문서 검증에서 실패했습니다.",
+    credential: "글자로 적힌 인증 값",
+    credentialHint:
+      "묶음의 파일은 누구나 받을 수 있습니다. API 편집기에서 비밀 값으로 옮기거나 지우세요.",
+    serverRun: "서버에서 실행하는 API",
+    serverRunHint: "묶음에는 서버가 없어 실행되지 않습니다.",
+    vaultBody: "경로나 본문에 비밀 값을 쓰는 API",
+    vaultBodyHint: "묶음에는 비밀 값이 없어 요청을 만들 수 없습니다.",
+    serverAddress: "형식이 틀린 API 서버 주소",
+    serverAddressHint:
+      "http(s) 주소나 / 로 시작하는 경로여야 하고, 계정이나 ? 뒤의 값은 쓸 수 없습니다.",
+    missingAsset: "파일이 없는 이미지나 글꼴",
+    missingAssetHint:
+      "이 브라우저에 파일이 없습니다. 다시 올리거나 다른 것으로 바꾸세요.",
+    servers: "API 서버",
+    serversHint: "고객이 config.json 에서 자기 환경의 주소로 고칩니다.",
+    vault: "비밀 값을 쓰는 API",
+    vaultHint:
+      "비밀 값이 든 항목은 요청에서 빠집니다. 고객 API 의 로그인 세션으로 확인해야 합니다.",
+    suspect: "인증 값으로 보이는 항목",
+    suspectHint: "글자 그대로 실립니다. 비밀이면 비밀 값으로 옮기세요.",
+    plain: "글자 그대로 실리는 요청 항목",
+    plainHint: "누구나 볼 수 있습니다.",
+    variables: "인증 값으로 보이는 변수",
+    variablesHint: "기본값이 글자 그대로 실립니다.",
+    uploadCookies: "쿠키가 가지 않는 파일 업로드",
+    uploadCookiesHint:
+      "다른 주소로 올리는데 쿠키를 같은 주소에만 보냅니다. 로그인이 필요하면 API 서버의 쿠키 설정을 바꾸세요.",
+    outsideAddress: "다른 주소의 이미지나 파일",
+    outsideAddressHint:
+      "화면이 열릴 때 이 주소로 요청합니다. 인터넷이 막힌 곳에서는 보이지 않습니다.",
+    ownFonts: "올린 글꼴",
+    ownFontsHint:
+      "글꼴 파일이 묶음에 실립니다. 배포할 수 있는 라이선스인지 확인하세요.",
+    outsideFonts: "다른 주소의 글꼴",
+    outsideFontsHint:
+      "묶음에 싣지 않아 기본 글꼴로 나옵니다. 글꼴 파일을 올리면 실립니다.",
+    removedFont: "더 이상 제공하지 않는 글꼴",
+    removedFontHint: "기본 글꼴로 나옵니다.",
+    unsetRules: "대상이 없는 규칙의 수",
+    unsetRulesHint: "이 규칙은 아무 일도 하지 않습니다.",
+    siteSettings: "묶음에 적용되지 않는 사이트 설정",
+    siteSettingsHint: "고객의 웹서버에서 설정해야 합니다.",
+    configKept: "config.json 은 그대로 두었습니다.",
+    configMissing: "config.json 에 빠진 API 서버",
+    configMissingHint:
+      "이대로면 화면이 열리지 않습니다. config.example.json 의 항목을 옮겨 적으세요.",
+    fonts: "글꼴 파일",
+    writeFailed:
+      "쓰는 중에 멈췄습니다: {path} ({done} / {total}). 같은 폴더에 다시 내보내면 이어서 정리합니다.",
+    failed: "{message}",
+    done: "파일 {files}개, {size}를 내보냈습니다.",
+    folderDone: "쓴 파일 {written}개, 지운 파일 {removed}개.",
+    stage: {
+      runtime: "화면 파일을 모으는 중입니다.",
+      write: "폴더에 쓰는 중입니다.",
+    },
+    siteSetting: {
+      access: "접근 제한",
+      redirects: "주소 넘기기",
+    },
+    conflict: {
+      files:
+        "폴더에 직접 고쳤거나 따로 둔 파일이 있습니다. 아무것도 쓰지 않았습니다. 다른 폴더를 고르거나 ZIP 으로 받아 옮기세요.",
+      project:
+        "다른 프로젝트의 묶음이 있는 폴더입니다. 아무것도 쓰지 않았습니다.",
+      record:
+        "bundle.json 을 읽을 수 없는 폴더입니다. 아무것도 쓰지 않았습니다.",
+    },
+    runtime: {
+      absent:
+        "이 Builder 에는 납품할 화면 파일이 없습니다. 배포한 Builder 에서 내보내세요.",
+      changed:
+        "Builder 가 새 버전으로 바뀌었습니다. 새로고침한 뒤 다시 내보내세요.",
+    },
+  },
   headerMenu: {
     file: "파일",
     view: "보기",
@@ -5444,6 +5531,7 @@ const semanticLabels: Record<string, string> = {
   "editor.palette.Split Signal": "갈라진 보색",
   "editor.palette.One Material": "한 가지 색",
   "agentConfirm.commandText.data.runEndpoint": "API 실행",
+  "agentConfirm.commandText.delivery.export": "납품 묶음 내보내기",
   "agentConfirm.commandText.designSystem.import": "디자인 시스템 가져오기",
   "agentConfirm.commandText.data.openTable": "테이블 열기",
   "agentConfirm.commandText.data.openEndpoint": "API 열기",
@@ -5598,6 +5686,13 @@ const formattedMessages: Record<
     `프로젝트를 불러오지 못했습니다: ${String(args?.message ?? "")}`,
   "header.exportProjectFailed": (args) =>
     `프로젝트를 저장하지 못했습니다: ${String(args?.message ?? "")}`,
+  "delivery.writeFailed": (args) =>
+    `쓰는 중에 멈췄습니다: ${String(args?.path ?? "")} (${String(args?.done ?? "")} / ${String(args?.total ?? "")}). 같은 폴더에 다시 내보내면 이어서 정리합니다.`,
+  "delivery.failed": (args) => `${String(args?.message ?? "")}`,
+  "delivery.done": (args) =>
+    `파일 ${String(args?.files ?? "")}개, ${String(args?.size ?? "")}를 내보냈습니다.`,
+  "delivery.folderDone": (args) =>
+    `쓴 파일 ${String(args?.written ?? "")}개, 지운 파일 ${String(args?.removed ?? "")}개.`,
   "header.publishFontsOutside": (args) =>
     `외부 주소의 글꼴은 게시 화면에 싣지 않아 기본 글꼴로 나옵니다: ${String(args?.names ?? "")}. 글꼴 파일을 올리면 실립니다.`,
   "header.publishFontsRemoved": (args) =>

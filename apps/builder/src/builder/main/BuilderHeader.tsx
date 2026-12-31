@@ -71,6 +71,8 @@ export interface BuilderHeaderProps {
   onExportProject: () => void | Promise<void>;
   /** ADR-235 — v1 JSON (자산 인라인) 내보내기. 기본 내보내기는 v2 zip */
   onExportProjectJson: () => void | Promise<void>;
+  /** ADR-356 — 납품 묶음 내보내기 (점검 대화상자를 연다) */
+  onExportDelivery: () => void;
   /** ADR-235 Phase 6 — 프로젝트를 폴더에 연결 (Chromium File System Access) */
   onConnectFolder: () => void | Promise<void>;
   /** ADR-248 4e-6-32 — 열린 catalog 프로젝트의 스냅샷 만들기 (없으면 옛 store) */
@@ -93,6 +95,7 @@ export const BuilderHeader: React.FC<BuilderHeaderProps> = ({
   onImportProject,
   onExportProject,
   onExportProjectJson,
+  onExportDelivery,
   onConnectFolder,
   snapshotActions,
   directoryLink,
@@ -141,6 +144,7 @@ export const BuilderHeader: React.FC<BuilderHeaderProps> = ({
       onImportProject: () => importInputRef.current?.click(),
       onExportProject: () => void onExportProject(),
       onExportProjectJson: () => void onExportProjectJson(),
+      onExportDelivery,
       onConnectFolder: () => void onConnectFolder(),
       snapshotActions,
       onDeleteProject: () => setIsDeleteConfirmOpen(true),
@@ -151,6 +155,7 @@ export const BuilderHeader: React.FC<BuilderHeaderProps> = ({
       projectId,
       onExportProject,
       onExportProjectJson,
+      onExportDelivery,
       onConnectFolder,
       snapshotActions,
       resetWorkspaceLayout,

@@ -30,6 +30,7 @@ const SKIP_DIRS = new Set(["node_modules", "dist", "__snapshots__"]);
  * - `services/ai/`: 모델에게 보내는 프롬프트 · 도구 설명
  * - `services/api/mocks/`: 샘플 데이터
  * - `panels/datatable/presets/`: preset 데이터 (사용자가 만든 테이블 내용)
+ * - `lib/delivery/bundleReadme.ts`: 묶음에 싣는 설치 안내 — 한국어와 영어를 한 파일에 함께 담는다 (ADR-356 §10)
  * - `types/`, layout `engines/`: 타입 주석 · 디버그 채널
  */
 const EXCLUDED = [
@@ -39,6 +40,7 @@ const EXCLUDED = [
   /^builder\/panels\/datatable\/presets\//,
   /^builder\/workspace\/canvas\/layout\/engines\//,
   /^preview\/components\/renderFacetDeclaration\.ts$/,
+  /^lib\/delivery\/bundleReadme\.ts$/,
 ];
 
 /** (a) 사람이 읽는 prop 값. */

@@ -39,8 +39,13 @@ import {
   DESIGN_SYSTEM_COMMAND_META,
   isDesignSystemAgentCommandId,
   type DesignSystemAgentCommandId,
-  type DesignSystemCommandArgs,
 } from "../../builder/config/designSystemCommandMeta";
+import {
+  DELIVERY_AGENT_COMMAND_ID,
+  DELIVERY_COMMAND_META,
+  type DeliveryAgentCommandId,
+} from "../../builder/config/deliveryCommandMeta";
+import type { PreconditionResult } from "../../builder/config/commandMeta";
 import { useDataStore } from "../../builder/stores/data";
 import { recordAgentCommand } from "./recordAgentCommand";
 import type {
@@ -60,7 +65,10 @@ import { DESIGN_SYSTEM_AGENT_COMMANDS } from "./designSystemAgentCommands";
 
 /** agent 명령 id — 단축키 allowlist (ADR-196) + `data.*` (ADR-213). */
 export type AgentCommandId =
-  ShortcutId | DataAgentCommandId | DesignSystemAgentCommandId;
+  | ShortcutId
+  | DataAgentCommandId
+  | DesignSystemAgentCommandId
+  | DeliveryAgentCommandId;
 
 export interface AgentConfirmRequest {
   id: AgentCommandId;
@@ -151,7 +159,13 @@ export function listAgentCommands(): AgentCommandDescriptor[] {
       };
     },
   );
-  return [...shortcuts, ...data, ...designSystem];
+  const { description, mutation, undo, confirm } = DELIVERY_COMMAND_META;
+  return [
+    ...shortcuts,
+    ...data,
+    ...designSystem,
+    { id: DELIVERY_AGENT_COMMAND_ID, description, mutation, undo, confirm },
+  ];
 }
 
 /** `data.*` precondition 이 읽는 모델 — 패널 handler 와 같은 데이터 store. */
@@ -225,15 +239,48 @@ export async function executeAgentCommand(
     return { status, id, reason, durationMs };
   };
 
+  const host = getAgentCommandHost();
   if (isDesignSystemAgentCommandId(id)) {
-    return executeDesignSystemAgentCommand(
-      id,
-      asArgs(args),
+    const meta = DESIGN_SYSTEM_COMMAND_META[id];
+    const adapter = DESIGN_SYSTEM_AGENT_COMMANDS[id];
+    const own = asArgs(args);
+    return executeOwnTableCommand(
+      {
+        id,
+        meta,
+        check: meta.precondition(
+          { projectOpen: !!host?.importDesignSystem },
+          own,
+        ),
+        ...(adapter ? { run: () => adapter(own) } : {}),
+      },
+      own,
       ctx,
       started,
       finishDenied,
     );
   }
+  if (id === DELIVERY_AGENT_COMMAND_ID)
+    return executeOwnTableCommand(
+      {
+        id,
+        meta: DELIVERY_COMMAND_META,
+        check: DELIVERY_COMMAND_META.precondition({
+          projectOpen: !!host?.exportDelivery,
+        }),
+        // (the project may have been closed while the author was asked)
+        run: async () =>
+          (await getAgentCommandHost()?.exportDelivery?.()) ?? {
+            ok: false,
+            status: "error",
+            reason: "no-project",
+          },
+      },
+      asArgs(args),
+      ctx,
+      started,
+      finishDenied,
+    );
 
   if (isDataAgentCommandId(id)) {
     return executeDataAgentCommand(
@@ -259,7 +306,6 @@ export async function executeAgentCommand(
   }
   // 2. precondition — the open Builder's host plans document · selection commands (ADR-248 4e-5);
   // a view command (zoom, panels) is its adapter and `COMMAND_META` precondition.
-  const host = getAgentCommandHost();
   const planned = host?.plan(canonicalId);
   if (planned && !("run" in planned))
     return finishDenied("precondition-failed", planned.reason, meta.mutation);
@@ -420,12 +466,22 @@ async function executeDataAgentCommand(
 }
 
 /**
- * ADR-345 Phase 4 — `designSystem.import`: the same gate (allowlist → precondition → confirm →
- * adapter → one record); the history step is the host's `createDesignSystem` command.
+ * A command with a table of its own (`designSystem.import` — ADR-345 Phase 4 · `delivery.export` —
+ * ADR-356): the same gate (allowlist → precondition → confirm → adapter → one record).
  */
-async function executeDesignSystemAgentCommand(
-  id: DesignSystemAgentCommandId,
-  args: DesignSystemCommandArgs,
+async function executeOwnTableCommand(
+  command: {
+    id: DesignSystemAgentCommandId | DeliveryAgentCommandId;
+    meta: Pick<CommandMeta, "mutation" | "undo" | "confirm"> & {
+      description: string;
+    };
+    check: PreconditionResult;
+    run?: () => Promise<
+      | { ok: true; historyIndex?: number }
+      | { ok: false; status: "declined" | "error"; reason: string }
+    >;
+  },
+  args: Record<string, unknown>,
   ctx: AgentExecutionContext,
   started: number,
   finishDenied: (
@@ -434,13 +490,8 @@ async function executeDesignSystemAgentCommand(
     mutation: AgentCommandLogEntry["mutation"],
   ) => AgentExecutionResult,
 ): Promise<AgentExecutionResult> {
-  const meta = DESIGN_SYSTEM_COMMAND_META[id];
-  const adapter = DESIGN_SYSTEM_AGENT_COMMANDS[id];
-  if (!adapter) return finishDenied("denied", "adapter-missing", meta.mutation);
-  const check = meta.precondition(
-    { projectOpen: !!getAgentCommandHost()?.importDesignSystem },
-    args,
-  );
+  const { id, meta, check, run } = command;
+  if (!run) return finishDenied("denied", "adapter-missing", meta.mutation);
   if (!check.ok)
     return finishDenied("precondition-failed", check.reason, meta.mutation);
   if (meta.confirm) {
@@ -453,9 +504,9 @@ async function executeDesignSystemAgentCommand(
     if (!approved)
       return finishDenied("declined", "user-declined", meta.mutation);
   }
-  let outcome: Awaited<ReturnType<typeof adapter>>;
+  let outcome: Awaited<ReturnType<typeof run>>;
   try {
-    outcome = await adapter(args);
+    outcome = await run();
   } catch (error) {
     return finishDenied(
       "error",

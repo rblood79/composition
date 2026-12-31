@@ -10,20 +10,14 @@ import type { EntryId } from "../../../../../packages/shared/src/catalog/documen
 import { useI18n } from "../../i18n";
 import { CatalogStorage, CatalogStorageError } from "../catalogRuntime/storage";
 import type { CatalogWorkspace } from "../catalogRuntime/workspace";
-import {
-  type FontRegistryV2,
-  mergeFontRegistry,
-  publishedFontRegistry,
-} from "@composition/shared";
+import { mergeFontRegistry } from "@composition/shared";
 import { loadFontRegistry, saveRegistryAndNotify } from "../fonts/customFonts";
 import { useDataStore } from "../stores/data";
 import { useToastStore } from "../stores/toast";
 import DirectoryLinkButton from "./DirectoryLinkButton";
-import { withoutApiSampleRows } from "../../../../../packages/shared/src/catalog/document/apiSampleRows";
-import { withoutComponentPages } from "../../../../../packages/shared/src/catalog/document/componentPages";
-import type { CatalogDocument } from "../../../../../packages/shared/src/catalog/document/types";
 import { openCatalogPublish } from "./openCatalogPublish";
-import { catalogUnsetTargetRuleCount } from "../catalogRuntime/targetRef";
+import { publishedContent } from "./publishedContent";
+import { useDeliveryBundle } from "./useDeliveryBundle";
 import { TOAST_REASON_MS } from "../components/feedback/toastDurations";
 import {
   DIRECTORY_LINK_EVENT,
@@ -128,63 +122,32 @@ export function useCatalogProjectFiles(options: {
 
   const openPublish = useCallback(async () => {
     const collected = collectContent();
-    // (Publish runs the app: the Components tab's pages are not part of it — ADR-282 Phase 3 — nor
-    //  the design sample rows of the collections an API fills. An exported file keeps both.)
-    const content = collected && {
-      ...collected,
-      document: withoutApiSampleRows(
-        withoutComponentPages(collected.document as CatalogDocument),
-      ),
-    };
-    if (!content) {
+    if (!collected) {
       toast("error", t("header.projectFileUnavailable"));
       return;
     }
-    // ADR-283 R7: rules left without a target are reported, not blocking.
-    const unset = catalogUnsetTargetRuleCount(
-      content.document as CatalogDocument,
-    );
-    if (unset > 0)
-      toast("warning", t("interactions.publishTargetsUnset", { count: unset }));
     try {
-      // ADR-345 Phase 4 — the site draws with the active theme's set: it ships with the site (the
-      //   Publish app has no generator). The default set ships nothing.
-      const open = workspaceRef.current;
-      const { publishedDesignSystemFor } =
-        await import("../catalogRuntime/designSystem");
-      const designSystem = open
-        ? await publishedDesignSystemFor(open.runtime.graph)
-        : undefined;
-      const drawn = designSystem ? { ...content, designSystem } : content;
-      // ADR-356 결정 4 — only the fonts this site uses go with it; one whose file is at another address
-      //   does not (a published page asks no other host for a font), and the author is told.
-      const fonts = publishedFontRegistry(
-        content.fontRegistry as FontRegistryV2,
-        { document: content.document, designSystem },
-      );
-      if (fonts.outside.length > 0)
+      const { content, outsideFonts, removedFonts, unsetRules } =
+        await publishedContent(collected, workspaceRef.current);
+      // ADR-283 R7: rules left without a target are reported, not blocking.
+      if (unsetRules > 0)
         toast(
           "warning",
-          t("header.publishFontsOutside", { names: fonts.outside.join(", ") }),
-          TOAST_REASON_MS,
+          t("interactions.publishTargetsUnset", { count: unsetRules }),
         );
-      if (fonts.removed > 0)
+      if (outsideFonts.length > 0)
         toast(
           "warning",
-          t("header.publishFontsRemoved", { count: fonts.removed }),
+          t("header.publishFontsOutside", { names: outsideFonts.join(", ") }),
           TOAST_REASON_MS,
         );
-      const shipped = { ...drawn, fontRegistry: fonts.registry };
-      // The Publish app carries no full icon set (gzip 98 kB): the path data of the icons this
-      //   site names ships with it — any string of the content that is an icon's name. A name
-      //   that only shows up while the site runs (an API's value) is fetched there, then drawn.
-      const { catalogProjectIcons } =
-        await import("../../../../../packages/shared/src/catalog/runtime/projectIcons");
-      const icons = catalogProjectIcons(shipped);
-      await openCatalogPublish(
-        icons ? { ...shipped, icons } : shipped,
-        readStoredAsset,
-      );
+      if (removedFonts > 0)
+        toast(
+          "warning",
+          t("header.publishFontsRemoved", { count: removedFonts }),
+          TOAST_REASON_MS,
+        );
+      await openCatalogPublish(content, readStoredAsset);
     } catch (error) {
       exportFailed(error);
     }
@@ -226,6 +189,13 @@ export function useCatalogProjectFiles(options: {
       exportFailed(error);
     }
   }, [collectContent, exportFailed, t, toast]);
+
+  const delivery = useDeliveryBundle({
+    workspace,
+    collectContent,
+    save: download,
+    unavailable: () => toast("error", t("header.projectFileUnavailable")),
+  });
 
   /** Apply a file's content to this project (a local file, or the linked folder's generation). */
   const applyContent = useCallback(
@@ -436,6 +406,7 @@ export function useCatalogProjectFiles(options: {
     openPublish,
     exportZip,
     exportJson,
+    ...delivery,
     importFile,
     connectFolder,
     directoryLink,

@@ -22,6 +22,8 @@ export interface HeaderMenuHost {
   onImportProject: () => void;
   onExportProject: () => void;
   onExportProjectJson: () => void;
+  /** ADR-356 — the delivered folder's checks and export (a dialog). */
+  onExportDelivery: () => void;
   onConnectFolder: () => void;
   /**
    * ADR-248 4e-6-32 — 열린 프로젝트의 스냅샷. `subscribe` = 만들 수 있는지가 바뀔 때 (목록 갱신).
@@ -39,6 +41,7 @@ export type HeaderMenuActionId =
   | "importProject"
   | "exportProject"
   | "exportProjectJson"
+  | "exportDelivery"
   | "connectFolder"
   | "createSnapshot"
   | "deleteProject"
@@ -89,6 +92,11 @@ export const HEADER_MENU_ACTIONS: Readonly<
   exportProjectJson: {
     labelKey: "header.exportProjectJson",
     run: (host) => host.onExportProjectJson(),
+  },
+  exportDelivery: {
+    labelKey: "delivery.menu",
+    opensDialog: true,
+    run: (host) => host.onExportDelivery(),
   },
   connectFolder: {
     // 라벨 원문이 이미 `…` 로 끝난다 ("폴더에 연결…")

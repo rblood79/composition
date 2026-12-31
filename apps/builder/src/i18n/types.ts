@@ -1932,6 +1932,77 @@ export interface TranslationKeys {
     pageItemAutoNone: string;
   };
   /** ADR-249 전체 메뉴 — 기존 어휘에 없는 분류 · 도움말 자리 항목만 (나머지는 재사용) */
+  delivery: {
+    menu: string;
+    title: string;
+    checking: string;
+    intro: string;
+    blocked: string;
+    toZip: string;
+    toFolder: string;
+    notExported: string;
+    document: string;
+    documentHint: string;
+    credential: string;
+    credentialHint: string;
+    serverRun: string;
+    serverRunHint: string;
+    vaultBody: string;
+    vaultBodyHint: string;
+    serverAddress: string;
+    serverAddressHint: string;
+    missingAsset: string;
+    missingAssetHint: string;
+    servers: string;
+    serversHint: string;
+    vault: string;
+    vaultHint: string;
+    suspect: string;
+    suspectHint: string;
+    plain: string;
+    plainHint: string;
+    variables: string;
+    variablesHint: string;
+    uploadCookies: string;
+    uploadCookiesHint: string;
+    outsideAddress: string;
+    outsideAddressHint: string;
+    ownFonts: string;
+    ownFontsHint: string;
+    outsideFonts: string;
+    outsideFontsHint: string;
+    removedFont: string;
+    removedFontHint: string;
+    unsetRules: string;
+    unsetRulesHint: string;
+    siteSettings: string;
+    siteSettingsHint: string;
+    configKept: string;
+    configMissing: string;
+    configMissingHint: string;
+    fonts: string;
+    writeFailed: string;
+    failed: string;
+    done: string;
+    folderDone: string;
+    stage: {
+      runtime: string;
+      write: string;
+    };
+    siteSetting: {
+      access: string;
+      redirects: string;
+    };
+    conflict: {
+      files: string;
+      project: string;
+      record: string;
+    };
+    runtime: {
+      absent: string;
+      changed: string;
+    };
+  };
   headerMenu: {
     file: string;
     view: string;

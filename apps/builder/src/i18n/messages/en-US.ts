@@ -2775,6 +2775,93 @@ const catalog: TranslationKeys = {
     pageItemAuto: "Auto: {name}",
     pageItemAutoNone: "Auto: none",
   },
+  delivery: {
+    menu: "Export for delivery",
+    title: "Export for delivery",
+    checking: "Checking what would not work in the delivered site.",
+    intro:
+      "This makes the files for your customer's web server. Review the items below before you export.",
+    blocked: "Fix the items in red to export.",
+    toZip: "Download ZIP",
+    toFolder: "Write to folder…",
+    notExported: "Not exported",
+    document: "The document does not open",
+    documentHint: "The document failed validation.",
+    credential: "Written credentials",
+    credentialHint:
+      "Anyone can download the delivered files. In the API editor, move the value to a secret or remove it.",
+    serverRun: "APIs that run on a server",
+    serverRunHint: "A delivered site has no server to run them.",
+    vaultBody: "APIs with a secret in the path or body",
+    vaultBodyHint:
+      "A delivered site has no secrets, so the request cannot be made.",
+    serverAddress: "API server addresses that are not valid",
+    serverAddressHint:
+      "Use an http(s) address or a path starting with /, without a user name or anything after ?.",
+    missingAsset: "Images or fonts whose file is missing",
+    missingAssetHint:
+      "The file is not in this browser. Upload it again or choose another.",
+    servers: "API servers",
+    serversHint: "Your customer sets these addresses in config.json.",
+    vault: "APIs that use a secret",
+    vaultHint:
+      "The items with a secret are left out of the request. Your customer's API must check its own sign-in session.",
+    suspect: "Items that look like credentials",
+    suspectHint:
+      "They are delivered as written. If one is secret, move it to a secret.",
+    plain: "Request items delivered as written",
+    plainHint: "Anyone can see them.",
+    variables: "Variables that look like credentials",
+    variablesHint: "Their default values are delivered as written.",
+    uploadCookies: "File uploads without cookies",
+    uploadCookiesHint:
+      "They upload to another address, but cookies go to the same address only. If sign-in is needed, change the API server's cookie setting.",
+    outsideAddress: "Images or files at other addresses",
+    outsideAddressHint:
+      "The site asks these addresses when it opens. They do not show where the internet is blocked.",
+    ownFonts: "Uploaded fonts",
+    ownFontsHint:
+      "The font files are delivered. Make sure their license allows it.",
+    outsideFonts: "Fonts at other addresses",
+    outsideFontsHint:
+      "They are not delivered and show in the default font. Upload the font file to include it.",
+    removedFont: "Fonts no longer available",
+    removedFontHint: "They show in the default font.",
+    unsetRules: "Rules without a target",
+    unsetRulesHint: "These rules do nothing.",
+    siteSettings: "Site settings that do not apply",
+    siteSettingsHint: "Set these on your customer's web server.",
+    configKept: "config.json was kept as it was.",
+    configMissing: "API servers missing from config.json",
+    configMissingHint:
+      "The site does not open without them. Copy the entries from config.example.json.",
+    fonts: "Font files",
+    writeFailed:
+      "Writing stopped at {path} ({done} of {total}). Export to the same folder again to finish.",
+    failed: "{message}",
+    done: "Exported {files} files, {size}.",
+    folderDone: "{written} files written, {removed} removed.",
+    stage: {
+      runtime: "Collecting the site files.",
+      write: "Writing to the folder.",
+    },
+    siteSetting: {
+      access: "Access restriction",
+      redirects: "Redirects",
+    },
+    conflict: {
+      files:
+        "The folder has files that were edited or added by someone. Nothing was written. Choose another folder, or download the ZIP and copy it yourself.",
+      project:
+        "This folder holds another project's delivery. Nothing was written.",
+      record: "The folder's bundle.json cannot be read. Nothing was written.",
+    },
+    runtime: {
+      absent:
+        "This Builder has no site files to deliver. Export from a deployed Builder.",
+      changed: "The Builder was updated. Reload it and export again.",
+    },
+  },
   headerMenu: {
     file: "File",
     view: "View",
@@ -5467,6 +5554,7 @@ const semanticLabels: Record<string, string> = {
   "editor.palette.Split Signal": "Split Signal",
   "editor.palette.One Material": "One Material",
   "agentConfirm.commandText.data.runEndpoint": "Run an API endpoint",
+  "agentConfirm.commandText.delivery.export": "Export for delivery",
   "agentConfirm.commandText.designSystem.import": "Import a design system",
   "agentConfirm.commandText.data.openTable": "Open a table",
   "agentConfirm.commandText.data.openEndpoint": "Open an API",
@@ -5632,6 +5720,13 @@ const formattedMessages: Record<
     `Could not load the project: ${String(args?.message ?? "")}`,
   "header.exportProjectFailed": (args) =>
     `Could not save the project: ${String(args?.message ?? "")}`,
+  "delivery.writeFailed": (args) =>
+    `Writing stopped at ${String(args?.path ?? "")} (${String(args?.done ?? "")} of ${String(args?.total ?? "")}). Export to the same folder again to finish.`,
+  "delivery.failed": (args) => `${String(args?.message ?? "")}`,
+  "delivery.done": (args) =>
+    `Exported ${String(args?.files ?? "")} files, ${String(args?.size ?? "")}.`,
+  "delivery.folderDone": (args) =>
+    `${String(args?.written ?? "")} files written, ${String(args?.removed ?? "")} removed.`,
   "header.publishFontsOutside": (args) =>
     `Fonts at an outside address are not published and show in the default font: ${String(args?.names ?? "")}. Upload the font file to include it.`,
   "header.publishFontsRemoved": (args) =>

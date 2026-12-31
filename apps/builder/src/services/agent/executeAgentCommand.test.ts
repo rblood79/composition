@@ -448,15 +448,16 @@ describe("executeAgentCommand — data.* (ADR-213 Phase 5) 같은 게이트", ()
 });
 
 describe("listAgentCommands — descriptor", () => {
-  it("allowlist 40 + data.* 4 + designSystem.import 1, external 0, confirm 필드 노출", () => {
+  it("allowlist 40 + data.* 4 + designSystem.import · delivery.export, external 0, confirm 필드 노출", () => {
     const list = listAgentCommands();
-    expect(list).toHaveLength(45);
+    expect(list).toHaveLength(46);
     expect(list.slice(40).map((d) => d.id)).toEqual([
       "data.openTable",
       "data.openEndpoint",
       "data.runEndpoint",
       "data.importPaste",
       "designSystem.import",
+      "delivery.export",
     ]);
     expect(list.find((d) => d.id === "designSystem.import")).toMatchObject({
       confirm: true,

@@ -442,6 +442,7 @@ export function CatalogBuilderCore() {
     setOpenCount((count) => count + 1);
   }, []);
   const files = useCatalogProjectFiles({ workspace, routeId, reopen });
+  const { exportDeliveryZip } = files;
   // History snapshots (4e-6-32): one list per project route, kept across a reopen (a restore).
   const snapshots = useMemo(
     () => new CatalogSnapshots(catalogProjectIdOf(routeId) ?? routeId),
@@ -655,9 +656,13 @@ export function CatalogBuilderCore() {
   useEffect(() => {
     if (!workspace) return;
     return setAgentCommandHost(
-      createCatalogAgentCommandHost(workspace, handleSceneError),
+      createCatalogAgentCommandHost(
+        workspace,
+        handleSceneError,
+        exportDeliveryZip,
+      ),
     );
-  }, [workspace, handleSceneError]);
+  }, [workspace, handleSceneError, exportDeliveryZip]);
   // The AI panel's tools, compiler and suggestions read and write this workspace (ADR-248 4e-5).
   useEffect(() => {
     if (!workspace) return;
@@ -829,6 +834,7 @@ export function CatalogBuilderCore() {
       onImportProject={files.importFile}
       onExportProject={files.exportZip}
       onExportProjectJson={files.exportJson}
+      onExportDelivery={files.openDelivery}
       onConnectFolder={files.connectFolder}
       snapshotActions={snapshotActions}
       directoryLink={files.directoryLink}
@@ -861,6 +867,7 @@ export function CatalogBuilderCore() {
 
   return (
     <BuilderViewport className={presented ? "app" : "app builder-booting"}>
+      {files.deliveryDialog}
       {state.kind === "failed" ? (
         <div className="loading-overlay">
           <div className="loading-error" role="alert">

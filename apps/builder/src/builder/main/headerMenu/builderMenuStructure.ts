@@ -82,6 +82,7 @@ export const BUILDER_MENU_ROOT: readonly BuilderMenuNode[] = [
     action("importProject"),
     action("exportProject"),
     action("exportProjectJson"),
+    action("exportDelivery"),
     action("connectFolder"),
     separator,
     action("createSnapshot"),

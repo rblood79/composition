@@ -69,10 +69,12 @@ const EMPTY_REASON: Partial<Record<ShortcutId, string>> = {
 export function createCatalogAgentCommandHost(
   workspace: CatalogWorkspace,
   onError: (error: unknown) => void = () => {},
+  exportDelivery?: AgentCommandHost["exportDelivery"],
 ): AgentCommandHost {
   // (ADR-345 Phase 4 — `designSystem.import`: one writer per host, so imports run one at a time)
   const designSystems = createStoredDesignSystemOps(workspace);
   return {
+    ...(exportDelivery ? { exportDelivery } : {}),
     async importDesignSystem(text) {
       return (await designSystems.importText(text))
         ? { ok: true, historyIndex: workspace.runtime.historyDepth.undo }

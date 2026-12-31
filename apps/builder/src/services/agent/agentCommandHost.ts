@@ -33,6 +33,13 @@ export interface AgentCommandHost {
     | { ok: true; historyIndex?: number }
     | { ok: false; status: "declined" | "error"; reason: string }
   >;
+  /**
+   * ADR-356 — `delivery.export`: the project checked and downloaded as a delivery zip, as the File
+   * menu's dialog does. Absent = no project is open.
+   */
+  exportDelivery?(): Promise<
+    { ok: true } | { ok: false; status: "error"; reason: string }
+  >;
 }
 
 export const { get: getAgentCommandHost, set: setAgentCommandHost } =

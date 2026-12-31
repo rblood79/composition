@@ -27,6 +27,7 @@ function context(overrides: Partial<MenuModelContext> = {}): MenuModelContext {
       onImportProject: vi.fn(),
       onExportProject: vi.fn(),
       onExportProjectJson: vi.fn(),
+      onExportDelivery: vi.fn(),
       onConnectFolder: vi.fn(),
       onDeleteProject: vi.fn(),
       onResetPanelLayout: vi.fn(),

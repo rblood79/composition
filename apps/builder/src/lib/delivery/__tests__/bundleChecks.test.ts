@@ -1,0 +1,289 @@
+/** ADR-356 §7 · G4 — every item of the pre-export check has a document that raises it, and one that does not. */
+import { describe, expect, it } from "vitest";
+import { checkBundle, type BundleCheckInput } from "../bundleChecks";
+import { contentOf, endpoint, node, row, server } from "./deliveryFixture";
+
+const SECRET = "MOCK-9f3k";
+const VAULT = "{{secret.TOKEN}}";
+type Entries = Parameters<typeof contentOf>[0];
+
+const check = (
+  entries: Entries,
+  own: Partial<BundleCheckInput> = {},
+  project?: Record<string, unknown>,
+) =>
+  checkBundle({
+    content: contentOf(entries, project),
+    missingAssets: new Set(),
+    outsideFonts: [],
+    unsetRules: 0,
+    ...own,
+  });
+const labels = (
+  groups: { id: string; items: { label: string }[] }[],
+  id: string,
+) => groups.find((group) => group.id === id)?.items.map(({ label }) => label);
+
+describe("막음", () => {
+  it.each([
+    ["header", { headers: [row("Authorization", `Bearer ${SECRET}`)] }],
+    ["header (꺼 둔 행)", { headers: [row("X-Auth-Token", SECRET, false)] }],
+    ["query", { queryParams: [row("token", SECRET)] }],
+    ["경로의 query", { path: `/orders?token=${SECRET}` }],
+    [
+      "JSON 본문",
+      { bodyType: "json", bodyTemplate: `{"a":{"password":"${SECRET}"}}` },
+    ],
+    [
+      "쓰지 않는 본문",
+      { bodyType: "none", bodyTemplate: `client_secret=${SECRET}&a=1` },
+    ],
+    ["서버 설정", { serverConfig: { token: SECRET } }],
+  ])("글자로 적힌 인증 값 — %s", (_name, own) => {
+    const checks = check({ s: server(), e: endpoint(own) });
+    const found = checks.blocked.find(({ id }) => id === "credential");
+    expect(found?.items[0]).toMatchObject({
+      label: expect.stringMatching(/^Orders · /),
+      target: { kind: "endpoint", id: "e" },
+    });
+    // 어느 항목에도 값은 없다
+    expect(JSON.stringify(checks)).not.toContain(SECRET);
+  });
+
+  it("비밀 값 참조로 둔 인증 값은 막지 않고 알린다", () => {
+    const checks = check({
+      s: server(),
+      e: endpoint({
+        headers: [row("Authorization", `Bearer ${VAULT}`)],
+        queryParams: [row("api_key", VAULT)],
+      }),
+    });
+    expect(checks.blocked).toEqual([]);
+    expect(labels(checks.notices, "vault")).toEqual(["Orders"]);
+    expect(labels(checks.notices, "plain")).toBeUndefined();
+  });
+
+  it("규칙의 API 호출 본문 — toast 의 버튼에 든 것도 본다", () => {
+    const call = (body: string) => ({
+      opcode: "callEndpoint",
+      endpointId: "e",
+      body,
+    });
+    const checks = check({
+      s: server(),
+      e: endpoint(),
+      r: {
+        kind: "interaction",
+        actions: [
+          {
+            opcode: "toast",
+            message: "m",
+            onAction: [call(`{"password":"${SECRET}"}`)],
+          },
+        ],
+      },
+      r2: { kind: "interaction", actions: [call(`{"a":"${VAULT}"}`)] },
+      r3: { kind: "interaction", actions: [call("!event.formData")] },
+    });
+    expect(labels(checks.blocked, "credential")).toEqual(["Orders · password"]);
+    expect(labels(checks.blocked, "vaultBody")).toEqual(["Orders"]);
+  });
+
+  it("본문 · 경로의 비밀 값 참조", () => {
+    for (const own of [
+      { bodyType: "json", bodyTemplate: `{"a":"${VAULT}"}` },
+      { path: `/t/${VAULT}` },
+    ])
+      expect(
+        labels(check({ s: server(), e: endpoint(own) }).blocked, "vaultBody"),
+      ).toEqual(["Orders"]);
+  });
+
+  it("서버 실행 API", () => {
+    expect(
+      labels(
+        check({ s: server(), e: endpoint({ executionMode: "server" }) })
+          .blocked,
+        "serverRun",
+      ),
+    ).toEqual(["Orders"]);
+  });
+
+  it("형식이 틀린 API 서버 주소 — 주소의 계정은 보이지 않는다", () => {
+    const checks = check({
+      s: server({ baseUrl: `https://user:${SECRET}@erp.example` }),
+    });
+    expect(labels(checks.blocked, "serverAddress")).toEqual(["ERP (main)"]);
+    expect(JSON.stringify(checks)).not.toContain(SECRET);
+  });
+
+  it("바이트가 없는 자산 — 쓰는 요소와 서체를 보인다", () => {
+    const ref = `asset:sha256-${"a".repeat(64)}`;
+    const font = `asset:sha256-${"b".repeat(64)}`;
+    const content = contentOf(
+      { n: node({ props: { src: { kind: "set", value: ref } } }) },
+      {},
+      {
+        fontRegistry: {
+          version: 2,
+          faces: [{ id: "f", family: "Own", source: { url: font } }],
+        },
+      },
+    );
+    const checks = checkBundle({
+      content,
+      missingAssets: new Set([ref, font]),
+      outsideFonts: [],
+      unsetRules: 0,
+    });
+    expect(checks.blocked).toEqual([
+      {
+        id: "missingAsset",
+        items: [
+          { label: "Hero", target: { kind: "node", id: "n" } },
+          { label: "Own" },
+        ],
+      },
+    ]);
+  });
+
+  it("문서 검증 실패", () => {
+    expect(
+      labels(check({}, { documentError: "UNOWNED_ENTRY" }).blocked, "document"),
+    ).toEqual(["UNOWNED_ENTRY"]);
+  });
+});
+
+describe("알림", () => {
+  it("깨끗한 문서에는 아무것도 없다", () => {
+    expect(check({ n: node() })).toEqual({ blocked: [], notices: [] });
+  });
+
+  it("인증 값으로 보이는 것과 그 밖의 글자 값을 가른다", () => {
+    const { notices } = check({
+      s: server(),
+      e: endpoint({
+        headers: [row("X-Session-Name", "abc"), row("Accept", "text/csv")],
+        queryParams: [row("size", "20"), row("page", "{{page}}")],
+      }),
+    });
+    expect(labels(notices, "suspect")).toEqual(["Orders · X-Session-Name"]);
+    expect(labels(notices, "plain")).toEqual(["Orders · Accept, size"]);
+  });
+
+  it("API 서버의 목록", () => {
+    expect(labels(check({ s: server() }).notices, "servers")).toEqual([
+      "main — https://dev.example/api · same-origin",
+    ]);
+  });
+
+  it("다른 주소로 올리는 파일 업로드 — 쿠키가 가면 알리지 않는다", () => {
+    const upload = node({
+      name: "Files",
+      props: { endpoint: { kind: "set", value: "files" } },
+    });
+    const at = (own: Record<string, unknown>) =>
+      labels(
+        check({
+          s: server(own),
+          "data:endpoint:files": endpoint(),
+          n: upload,
+        }).notices,
+        "uploadCookies",
+      );
+    expect(at({})).toEqual(["Files · Orders"]);
+    expect(at({ credentials: "include" })).toBeUndefined();
+    expect(at({ baseUrl: "/api" })).toBeUndefined();
+  });
+
+  it("다른 주소의 이미지 — 링크와 글은 아니다. query 는 보이지 않는다", () => {
+    const { notices } = check({
+      n: node({
+        props: {
+          src: { kind: "set", value: `https://cdn.example/a.png?k=${SECRET}` },
+          href: { kind: "set", value: "https://link.example/" },
+          children: { kind: "set", value: "https://text.example/" },
+        },
+        fills: [{ kind: "image", url: "//img.example/b.jpg" }],
+      }),
+      c: {
+        kind: "collection",
+        name: "People",
+        mockData: [
+          { photo: "https://faces.example/1.webp", site: "https://x.y" },
+        ],
+      },
+    });
+    expect(labels(notices, "outsideAddress")).toEqual(
+      [
+        "Hero — img.example/b.jpg",
+        "Hero — cdn.example/a.png",
+        "People — faces.example",
+      ].sort(
+        (a, b) =>
+          labels(notices, "outsideAddress")!.indexOf(a) -
+          labels(notices, "outsideAddress")!.indexOf(b),
+      ),
+    );
+    expect(JSON.stringify(notices)).not.toContain(SECRET);
+  });
+
+  it("변수의 기본값 · 사이트 설정 · 서체 · 대상 없는 규칙", () => {
+    const { notices } = check(
+      {
+        v: { kind: "projectVariable", name: "apiKey", defaultValue: SECRET },
+        w: { kind: "stateVariable", name: "count", defaultValue: 3 },
+        o: {
+          kind: "projectVariable",
+          name: "config",
+          defaultValue: { token: SECRET },
+        },
+        n: node({
+          visual: {
+            fontFamily: { kind: "set", value: "adobe-clean-spectrum-vf" },
+          },
+        }),
+      },
+      { outsideFonts: ["Far"], unsetRules: 2 },
+      {
+        site: {
+          access: { kind: "password" },
+          redirects: [{ from: "/a", to: "/b", permanent: false }],
+        },
+      },
+    );
+    expect(labels(notices, "variables")).toEqual(["apiKey", "config"]);
+    expect(labels(notices, "siteSettings")).toEqual(["access", "redirects"]);
+    expect(labels(notices, "outsideFonts")).toEqual(["Far"]);
+    expect(labels(notices, "unsetRules")).toEqual(["2"]);
+    expect(labels(notices, "removedFont")).toEqual(["Hero"]);
+    expect(JSON.stringify(notices)).not.toContain(SECRET);
+  });
+
+  it("올린 서체", () => {
+    const content = contentOf(
+      {},
+      {},
+      {
+        fontRegistry: {
+          version: 2,
+          faces: [
+            {
+              id: "f",
+              family: "Own",
+              weight: "700",
+              source: { url: `asset:sha256-${"c".repeat(64)}` },
+            },
+          ],
+        },
+      },
+    );
+    const { notices } = checkBundle({
+      content,
+      missingAssets: new Set(),
+      outsideFonts: [],
+      unsetRules: 0,
+    });
+    expect(labels(notices, "ownFonts")).toEqual(["Own 700"]);
+  });
+});
