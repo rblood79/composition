@@ -7,15 +7,19 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { commands as browser } from "vitest/browser";
 import type { Surface } from "canvaskit-wasm";
 import { setBorderSnapRatio } from "@composition/rendering";
+import type { SceneItem } from "@composition/rendering/illustrations/scene";
 import { sceneToSvg } from "@composition/rendering/illustrations/svg";
 import { commandScene } from "@/builder/illustrations/canvasIllustrationScene";
 import { skiaFontManager } from "@/builder/workspace/canvas/skia/fontManager";
 import { getCanvasKit } from "@/builder/workspace/canvas/skia/initCanvasKit";
 import {
+  buildRenderCommandStream,
   detachedNodeCommands,
   executeRenderCommands,
+  withStillNodes,
 } from "@/builder/workspace/canvas/skia/renderCommands";
 import type { SkiaNodeData } from "@/builder/workspace/canvas/skia/nodeRendererTypes";
+import { specShapesToSkia } from "@/builder/workspace/canvas/skia/specShapeConverter";
 import { installFieldScene } from "../adr248-g3/fieldScene";
 import {
   comparePixels,
@@ -79,9 +83,9 @@ const flat = {
  * path that is turned with coarser antialiasing than Chrome's (the same path unturned agrees — "clip
  * ellipse"), and draws stripes by erasing what is between them.
  */
-const KNOWN: Readonly<Record<string, number>> = {
-  "transform and clip": 60,
-  "path pattern stripes": 160,
+const KNOWN: Readonly<Record<string, { off: number; longest: number }>> = {
+  "transform and clip": { off: 60, longest: 15 },
+  "path pattern stripes": { off: 160, longest: 31 },
 };
 
 const CASES: Record<string, SkiaNodeData> = {
@@ -277,6 +281,10 @@ const CASES: Record<string, SkiaNodeData> = {
       clipPath: { type: "ellipse", rx: 50, ry: 25, cx: 60, cy: 30 },
     },
   ),
+  transform: box(
+    { fillColor: BLUE },
+    { transform: Float32Array.of(0.8, -0.5, 20, 0.5, 0.8, -10, 0, 0, 1) },
+  ),
   "clip ellipse": box(
     { fillColor: BLUE },
     { clipPath: { type: "ellipse", rx: 50, ry: 25, cx: 60, cy: 30 } },
@@ -414,11 +422,69 @@ describe("ADR-311 G1 — node fields the palette does not use", () => {
       );
     expect(result.ink).toBeGreaterThan(500);
     const known = KNOWN[name];
-    if (known) expect(result.off).toBeLessThanOrEqual(known);
-    else {
+    if (known) {
+      expect.soft(result.off).toBeLessThanOrEqual(known.off);
+      expect.soft(result.longest).toBeLessThanOrEqual(known.longest);
+    } else {
       expect.soft(result.longest).toBeLessThan(STROKE_RUN);
       expect.soft(result.share).toBeLessThanOrEqual(0.001);
     }
+  });
+
+  it("a group of shapes keeps the part it is (a Gantt's links: no palette sample has one)", () => {
+    const cell = specShapesToSkia(
+      [
+        {
+          type: "container",
+          x: 0,
+          y: 0,
+          width: 100,
+          height: 40,
+          clip: true,
+          part: "link",
+          children: [
+            {
+              type: "line",
+              x1: 0,
+              y1: 10,
+              x2: 90,
+              y2: 10,
+              stroke: "#3b63fb",
+              strokeWidth: 2,
+            },
+          ],
+        },
+      ],
+      "light",
+      120,
+      60,
+      "cell",
+    );
+    const stream = withStillNodes(
+      () => cell,
+      () =>
+        buildRenderCommandStream(
+          ["cell"],
+          new Map(),
+          new Map([["cell", { x: 0, y: 0, width: 120, height: 60 } as never]]),
+          {},
+          undefined,
+          { syncSpatialIndexSnapshot: false, publishBoundsSnapshot: false },
+        ),
+    );
+    const named: SceneItem[] = [];
+    const visit = (item: SceneItem) => {
+      if (item.part) named.push(item);
+      if (item.kind === "group") item.children.forEach(visit);
+    };
+    commandScene(stream.commands, {
+      ck: getCanvasKit(),
+      fontMgr: skiaFontManager.getFontMgr()!,
+    }).forEach(visit);
+    expect(named).toMatchObject([
+      { kind: "group", part: "link", clip: { kind: "rect" } },
+    ]);
+    expect(JSON.stringify(named)).toContain('"kind":"line"');
   });
 
   it("a picture is its place, never its pixels", () => {

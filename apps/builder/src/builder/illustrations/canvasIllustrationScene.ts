@@ -1,7 +1,7 @@
 /**
  * ADR-311 — a composed root as an illustration scene: the command stream the Canvas would draw it
  * with (`catalogStillScene` — order, clips, layers, composed parts), each draw written as shapes.
- * Nothing live is registered or read, and no picture is loaded.
+ * Nothing live is registered or read, and no picture or data file is loaded.
  */
 import type { CanvasKit, FontMgr } from "canvaskit-wasm";
 import type {
@@ -125,6 +125,7 @@ function groupProps(
   return {
     kind: "group",
     ...(begin.elementId ? { id: begin.elementId } : {}),
+    ...(begin.part ? { part: begin.part } : {}),
     matrix,
     ...(clip ? { clip } : {}),
     ...(begin.blendMode && begin.blendMode !== "normal"

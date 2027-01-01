@@ -59,6 +59,19 @@ describe("sceneToSvg", () => {
     expect(two).toBe(one.replaceAll("one-", "two-"));
   });
 
+  it("shares no id with a drawing whose prefix goes on in digits", () => {
+    const clips = Array.from({ length: 11 }, (_, index) =>
+      group([rect()], { clip: { kind: "circle", cx: index, cy: 0, r: 9 } }),
+    );
+    const ids = ["card-1", "card-11"].flatMap((prefix) =>
+      [...svg(clips, prefix).matchAll(/id="([^"]+)"/g)].map(
+        (match) => match[1],
+      ),
+    );
+    expect(ids).toHaveLength(22);
+    expect(new Set(ids).size).toBe(22);
+  });
+
   it("writes one definition for the same content", () => {
     const clip = { kind: "circle", cx: 5, cy: 5, r: 5 } as const;
     const out = svg([group([rect()], { clip }), group([rect()], { clip })]);
@@ -190,6 +203,38 @@ describe("exportIllustration", () => {
     const out = file([rect(), edge]);
     expect(out.match(/<rect/g)).toHaveLength(1);
     expect(out).toContain('fill="none"');
+  });
+
+  it("keeps two lines that cross in one box, and draws the same line once", () => {
+    const line = (from: [number, number], to: [number, number]) =>
+      rect({
+        role: "mark",
+        fill: undefined,
+        geometry: { kind: "line", from, to },
+        stroke: { paint: { kind: "solid", color: [0, 0, 0, 1] }, width: 1 },
+      });
+    const out = file([
+      line([0, 0], [100, 60]),
+      line([0, 60], [100, 0]),
+      line([100, 60], [0, 0]),
+    ]);
+    expect(out.match(/<line/g)).toHaveLength(2);
+    // (The same outline turned over is another one.)
+    const path = rect({
+      geometry: { kind: "path", d: "M0 0L80 32", bounds: [0, 0, 80, 32] },
+    });
+    const turned = file([
+      path,
+      group([path], { matrix: [-1, 0, 0, 1, 80, 0] }),
+    ]);
+    expect(turned.match(/<path/g)).toHaveLength(2);
+  });
+
+  it("leaves out what is not seen: a group faded to nothing", () => {
+    const hidden = group([rect(), words], {
+      effects: [{ kind: "opacity", value: 0 }],
+    });
+    expect(file([edge, hidden])).toBe(file([edge]));
   });
 
   it("draws a fill cut to a form as the form, with what stands in it", () => {

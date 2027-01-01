@@ -494,7 +494,8 @@ let unread = false;
 /**
  * Build node data with no picture read (ADR-311 — an illustration draws a picture's place): for the
  * synchronous span of `run` a look-up finds none, loads none and touches no entry's age, so the data
- * is the same whether or not the live Canvas has the picture.
+ * is the same whether or not the live Canvas has the picture. A Chart's data file is held the same way
+ * (`chartFileDrawing`).
  */
 export function withPicturesUnread<T>(run: () => T): T {
   const previous = unread;

@@ -7,16 +7,21 @@ import { chartFileIndex } from "../../../../../packages/shared/src/components/ch
 import { readChartFile } from "../../../../../packages/shared/src/components/chart/source/fileStore";
 import { CHART_FILE_TEXT } from "../../../../../packages/shared/src/components/chart/source/fileText";
 import { componentLocaleOf } from "../../../../../packages/shared/src/i18n/chartStateText";
-import { noteImageRead } from "../workspace/canvas/skia/imageCache";
+import {
+  noteImageRead,
+  picturesUnread,
+} from "../workspace/canvas/skia/imageCache";
 
 export function chartFileDrawing(
   props: Readonly<Record<string, unknown>>,
   locale?: string,
 ): { index: ChartLargeIndex } | { text: string } {
   const ref = String(props.dataAsset);
+  const text = CHART_FILE_TEXT[componentLocaleOf(locale)];
+  // (An illustration reads no file and says so the same way each time — ADR-311.)
+  if (picturesUnread()) return { text: text.pending };
   noteImageRead(ref);
   const file = readChartFile(ref);
-  const text = CHART_FILE_TEXT[componentLocaleOf(locale)];
   if (file.status !== "ready")
     return { text: text[file.status === "failed" ? file.reason : "pending"] };
   const index = chartFileIndex(props, file.rows);

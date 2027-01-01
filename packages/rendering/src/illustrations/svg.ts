@@ -149,7 +149,8 @@ class SvgWriter {
     const key = body("");
     const found = this.known.get(key);
     if (found) return found;
-    const id = `${this.prefix}${this.known.size + 1}`;
+    // (Set apart from the prefix: `card-1` · 11 and `card-11` · 1 are two ids.)
+    const id = `${this.prefix}-${this.known.size + 1}`;
     this.known.set(key, id);
     this.defs.push(body(id));
     return id;

@@ -286,6 +286,8 @@ interface ElementBeginCmd {
   layoutY?: number;
   /** A layer of its own: the grid starts again at its origin, rounded (`layerOrigin`). */
   ownLayer?: boolean;
+  /** ADR-311: the part a group of shapes is of its node (`SkiaNodeData.part`); not read to draw. */
+  part?: string;
 }
 
 interface DrawCmd {
@@ -2419,6 +2421,8 @@ function emitInternalChildDraw(
     clipPath: node.clipPath,
     blendMode: node.blendMode,
     effects: node.effects,
+    // (What holds other shapes draws nothing of its own to carry its name.)
+    ...(node.part && node.children?.length ? { part: node.part } : {}),
   });
 
   if (node.type !== "container") {

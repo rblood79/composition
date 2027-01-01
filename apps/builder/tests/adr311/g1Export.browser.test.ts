@@ -24,6 +24,11 @@ import {
   skiaNodes,
 } from "@/builder/workspace/canvas/skia/useSkiaNode";
 import {
+  primeChartFile,
+  releaseCanvasChartFiles,
+  subscribeChartFiles,
+} from "../../../../packages/shared/src/components/chart/source/fileStore";
+import {
   cardProps,
   compose,
   documentOf,
@@ -65,6 +70,8 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
+  // (A run of a few tests by name makes no files.)
+  if (!files.length) return;
   const [columns, cell] = [16, 150];
   const rows = Math.ceil(files.length / columns);
   const sheet = new OffscreenCanvas(columns * cell, rows * (cell + 14));
@@ -129,6 +136,55 @@ describe("ADR-311 G1 — pictures", () => {
     } finally {
       globalThis.fetch = own;
     }
+  });
+});
+
+describe("ADR-311 G1 — a chart's data file", () => {
+  it("a scene starts no read of it and is the same once the Canvas has it", async () => {
+    const ref = `asset:sha256-${"3".repeat(64)}`;
+    const told: string[] = [];
+    const stop = subscribeChartFiles((given) => told.push(given));
+    const item = PALETTE_COMPONENTS.find(({ type }) => type === "chart-line")!;
+    const props = { ...(await cardProps(item)), dataAsset: ref };
+    const scene = () => JSON.stringify(sceneOf(documentOf("Chart", props)));
+    try {
+      const before = scene();
+      await new Promise((done) => setTimeout(done, 200));
+      expect(told).toEqual([]);
+      primeChartFile(ref, {
+        rows: [
+          { id: 1, name: "a", value: 3 },
+          { id: 2, name: "b", value: 5 },
+        ],
+        columns: ["id", "name", "value"],
+      });
+      expect(scene()).toBe(before);
+    } finally {
+      stop();
+      releaseCanvasChartFiles();
+    }
+  });
+});
+
+describe("ADR-311 G1 — the parts drawn in a node", () => {
+  const partsIn = (items: readonly SceneItem[]): string[] =>
+    items.flatMap((item) => [
+      ...(item.part ? [item.part] : []),
+      ...(item.kind === "group" ? partsIn(item.children) : []),
+    ]);
+  it.each([
+    ["Calendar", "weekday day"],
+    ["DateField", "segment literal"],
+    ["ProgressCircle", "track value"],
+    ["OtpInput", "cell"],
+    ["Rating", "star"],
+    ["EventCalendar", "event"],
+  ])("%s: %s", async (type, wanted) => {
+    const item = PALETTE_COMPONENTS.find((own) => own.type === type)!;
+    const parts = partsIn(sceneOf(documentOf(type, await cardProps(item))));
+    expect([...new Set(parts)]).toEqual(
+      expect.arrayContaining(wanted.split(" ")),
+    );
   });
 });
 

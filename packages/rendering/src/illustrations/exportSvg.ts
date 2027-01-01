@@ -69,13 +69,25 @@ const scaleOf = ([a, b, c, d]: SceneMatrix) =>
   Math.sqrt(Math.abs(a * d - b * c)) || 1;
 
 /** What a set of stacked outlines looks like where they are one line. */
-const outlineKey = (geometry: SceneGeometry, matrix: SceneMatrix): string =>
-  `${geometry.kind === "path" ? geometry.d : geometry.kind}|${mapBounds(
-    geometryBounds(geometry),
-    matrix,
-  )
+function outlineKey(geometry: SceneGeometry, matrix: SceneMatrix): string {
+  const [a, b, c, d, e, f] = matrix;
+  if (geometry.kind === "line")
+    // (Its ends, either way round: two lines that cross have one box.)
+    return `line|${[geometry.from, geometry.to]
+      .map(
+        ([x, y]) =>
+          `${Math.round(a * x + c * y + e)} ${Math.round(b * x + d * y + f)}`,
+      )
+      .sort()
+      .join(" ")}`;
+  const form =
+    geometry.kind === "path"
+      ? `${geometry.d}|${[a, b, c, d].map((value) => value.toFixed(3)).join(" ")}`
+      : geometry.kind;
+  return `${form}|${mapBounds(geometryBounds(geometry), matrix)
     .map((value) => Math.round(value))
     .join(" ")}`;
+}
 
 /** Every edge of `inner` within a line's width of `outer`'s: the same line twice. */
 const sameFrame = (left: SceneBounds, right: SceneBounds) =>
@@ -167,6 +179,12 @@ function outlined(
       if (item.kind === "text")
         return textBars(item).flatMap((bar) => shapeOf(bar, matrix) ?? []);
       if (item.kind === "shape") return [shapeOf(item, matrix) ?? []].flat();
+      if (
+        item.effects?.some(
+          (effect) => effect.kind === "opacity" && effect.value <= 0,
+        )
+      )
+        return [];
       const inner = item.matrix ? multiply(matrix, item.matrix) : matrix;
       // (A fill cut to a form — a ring, an oval — has that form's outline, not its own.)
       const form =

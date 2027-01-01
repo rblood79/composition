@@ -567,8 +567,8 @@ CPU ×4 의 첫 열기에는 이미 123 ms 짜리 작업이 하나 있다. 첫 �
 - **글자 줄은 Canvas 의 `renderText` 가 직접 알려 준다.** 그리기 호출의 자리만 적는 대역 canvas 를 넘긴다. 줄바꿈 · 정렬 · 말줄임 · token 상자를 따로 계산하지 않는다.
 - **회색 단계**는 설치된 색에서 token 을 되찾아 같은 token 의 기본 테마 색의 휘도로 정한다 (`toneTable`). 노드 데이터에 색 token 이름을 싣지 않는다. 같은 색을 쓰는 token 이 둘이면 이름순 첫째를 따른다.
 - **conic gradient** 는 120개 조각으로 그리고, 자르기 대신 마스크로 덮는다. 자르기는 조각마다 따로 적용돼 겹친 가장자리가 두 번 칠해진다 (ColorWheel 1.4 % → 기준 안).
-- **그림**은 원본을 읽지 않고 자리만 그린다. 노드 데이터를 만드는 길이 그림을 불러오고 있어 장면을 만드는 동안 막았다 (`withPicturesUnread`) — live Canvas 가 그 그림을 이미 가졌는지와 상관없이 같은 장면이 나온다. mesh gradient 와 이미지 mask 는 생성 실패다.
-- **부품 key**: Chart `grid` · `mark` · `axis` · `legend`, 달력 `weekday` · `day` · `range` · `selected` · `today`, 날짜 입력 `segment` · `literal`, ProgressCircle `track` · `value`, OtpInput `cell`, Rating `star`, 단계 표시 `marker`, EventCalendar `event`, Gantt `today` · `bar` · `link`. Color 조작기는 노드마다 모양이 하나라 붙이지 않았다. 표본에 선택된 날이 없어 `range` · `selected` 는 아직 나온 적이 없다 — Phase 2 의 날짜 표본이 확인한다.
+- **그림**은 원본을 읽지 않고 자리만 그린다. 노드 데이터를 만드는 길이 그림을 불러오고 있어 장면을 만드는 동안 막았다 (`withPicturesUnread`) — live Canvas 가 그 그림을 이미 가졌는지와 상관없이 같은 장면이 나온다. Chart 의 데이터 파일도 읽지 않고 읽는 중 문구를 그린다. mesh gradient 와 이미지 mask 는 생성 실패다.
+- **부품 key**: Chart `grid` · `mark` · `axis` · `legend`, 달력 `weekday` · `day` · `range` · `selected` · `today`, 날짜 입력 `segment` · `literal`, ProgressCircle `track` · `value`, OtpInput `cell`, Rating `star`, 단계 표시 `marker`, EventCalendar `event`, Gantt `today` · `bar` · `link`. Color 조작기는 노드마다 모양이 하나라 붙이지 않았다. 표본에 선택된 날이 없어 `range` · `selected` 는 아직 나온 적이 없다 — Phase 2 의 날짜 표본이 확인한다. 팔레트의 Gantt 에는 의존선이 없어 `link` 는 합성 표본이 확인한다. 도형 묶음의 이름은 장면의 묶음에 붙는다.
 
 ### 11.3 G1 결과
 
@@ -584,7 +584,7 @@ CPU ×4 의 첫 열기에는 이미 123 ms 짜리 작업이 하나 있다. 첫 �
 | Canvas 노드 데이터                 | 부품 key 전후로 key 말고 차이 0 (160개)                                                                                                                             |
 | Publish 수신 JS                    | 전체 팔레트 1,481,349 B → 1,481,349 B. key 가 Canvas 전용 코드에만 들어가 늘지 않았다. ADR-353 허용치까지 2,710 B                                                   |
 
-**G1 의 픽셀 기준을 넘지만 획이 빠진 것은 아닌 예외** (하니스의 `KNOWN` 에 상한을 고정했다):
+**G1 의 픽셀 기준을 넘지만 획이 빠진 것은 아닌 예외** (하니스의 `KNOWN` 에 픽셀 수와 이어진 길이의 상한을 고정했다. 합성 표본 둘은 이어진 길이 8 px 기준도 넘는다):
 
 | 항목                                 | 남은 차이                               | 까닭                                                                                          |
 | ------------------------------------ | --------------------------------------- | --------------------------------------------------------------------------------------------- |
@@ -608,4 +608,5 @@ CPU ×4 의 첫 열기에는 이미 123 ms 짜리 작업이 하나 있다. 첫 �
 - 지도 셋 (Map · Route map · Bubble map) 은 파일당 146 ~ 159 KB 다. 159개 합은 1.4 MB 이고 압축 전 값이다.
 - Dialog 류는 trigger 와 본체가 화면에서처럼 멀리 떨어져 작게 나온다. 배치는 Phase 2 의 표현 프로필이 정한다.
 - **화면 배율을 고정해야 한다.** 테두리와 상자는 기기 픽셀에 맞춰지므로 (`setBorderSnapRatio` · root 의 `devicePixelRatio`) 배율이 다르면 장면이 조금 달라진다. G1 은 모두 2배로 쟀다. 생성기 (Phase 3) 와 요청 시 생성 (Phase 4) 이 같은 배율을 쓰거나 기하 key 에 넣는다.
+- 정지 장면에 live root 를 그대로 넘기지 않는다. Carousel 의 점은 그릴 때 root 에 쪽 수를 적는다 (`setCarouselPageCount`).
 - `toneTable` 은 아직 부르는 곳이 없다. 요청 시 생성 (Phase 4) 이 쓴다.
