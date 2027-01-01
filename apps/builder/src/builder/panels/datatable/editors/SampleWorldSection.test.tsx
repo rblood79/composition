@@ -17,6 +17,7 @@ import {
   buildWorld,
   worlds,
 } from "../../../catalogRuntime/__tests__/support/sampleWorldBuild";
+import { openConnect } from "../../../catalogRuntime/__tests__/support/sampleConnect";
 import {
   collectionsOf,
   openWorkspace,
@@ -24,7 +25,6 @@ import {
 } from "../../../catalogRuntime/__tests__/support/sampleWorldHarness";
 import { useDataPanelStatusStore } from "../stores/dataPanelStatusStore";
 import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
-import type { QuickConnectTarget } from "../types/editorTypes";
 import {
   QuickConnectHostContext,
   type QuickConnectHost,
@@ -45,11 +45,11 @@ afterEach(() => {
   cleanup();
   useDataPanelStatusStore.setState({ status: null });
 });
-const show = (connect?: QuickConnectTarget) =>
+const show = () =>
   render(
     <I18nProvider initialLocale="ko-KR">
       <QuickConnectHostContext.Provider value={HOST}>
-        <DataTableCreator projectId="p" onClose={() => {}} connect={connect} />
+        <DataTableCreator projectId="p" onClose={() => {}} />
       </QuickConnectHostContext.Provider>
     </I18nProvider>,
   );
@@ -184,13 +184,91 @@ describe("ADR-355 — a business world from the creation screen", () => {
     );
   });
 
-  it("is not offered while connecting a component (Phase 5)", async () => {
-    show({
-      elementId: "e",
-      elementLabel: "Table 1",
-      binding: {},
-    } as QuickConnectTarget);
-    await new Promise((done) => setTimeout(done, 50));
-    expect(screen.queryByText("업무 세계")).toBeNull();
+  describe("opened from a component", () => {
+    const connected = async (type: string) => {
+      const site = await openConnect("adr355-screen-connect");
+      workspace = site.workspace;
+      const id = site.add(type);
+      render(
+        <I18nProvider initialLocale="ko-KR">
+          <QuickConnectHostContext.Provider value={site.host}>
+            <DataTableCreator
+              projectId="adr355-screen-connect"
+              onClose={() => {}}
+              connect={site.target(id)}
+            />
+          </QuickConnectHostContext.Provider>
+        </I18nProvider>,
+      );
+      return { ...site, id };
+    };
+    const button = () => screen.getByRole("button", { name: "만들고 연결" });
+
+    it("a table that fits is chosen: its model is made and the component reads it", async () => {
+      const user = userEvent.setup();
+      const { id, owner } = await connected("Gantt");
+      const fit = await screen.findByRole("group", {
+        name: "이 컴포넌트에 맞는 표",
+      });
+      expect(button()).toHaveProperty("disabled", true);
+      await user.click(within(fit).getByRole("button", { name: /정비 작업/ }));
+      expect(
+        document
+          .querySelector('[data-world-model="operations"]')!
+          .getAttribute("aria-pressed"),
+      ).toBe("true");
+      await screen.findByText(/만들 표 — 22개/);
+      const revision = workspace.runtime.graph.revision;
+      await user.click(button());
+      await waitFor(() => expect(collectionsOf(workspace)).toHaveLength(22));
+      expect(workspace.runtime.graph.revision).toBe(revision + 1);
+      const table = worlds()[0]!.tables.workOrders!;
+      expect(owner(id).binding!.collectionId).toBe(`data:collection:${table}`);
+      expect(useDataPanelStatusStore.getState().status?.message).toMatch(
+        /만들어 .* 에 연결했습니다/,
+      );
+      expect(JSON.stringify(useDataTableEditorStore.getState())).toContain(
+        table,
+      );
+    });
+
+    it("a table that is there is connected and none is made", async () => {
+      const user = userEvent.setup();
+      const { host, id } = await connected("Tree");
+      cleanup();
+      await applyOps(buildWorld({ size: "small" }, []).ops);
+      render(
+        <I18nProvider initialLocale="ko-KR">
+          <QuickConnectHostContext.Provider value={host}>
+            <DataTableCreator
+              projectId="adr355-screen-connect"
+              onClose={() => {}}
+              connect={host.capture(workspace.root.recordsOfSource(id)[0]!)!}
+            />
+          </QuickConnectHostContext.Provider>
+        </I18nProvider>,
+      );
+      const fit = await screen.findByRole("group", {
+        name: "이 컴포넌트에 맞는 표",
+      });
+      await user.click(
+        within(fit).getAllByRole("button", { name: /조직|부대/ })[0]!,
+      );
+      await screen.findByText("있는 표에 연결합니다");
+      await user.click(button());
+      const table = worlds()[0]!.tables.orgs!;
+      await waitFor(() => expect(host.readBack(id, table)).toBe(true));
+      expect(collectionsOf(workspace)).toHaveLength(14);
+      expect(useDataPanelStatusStore.getState().status?.message).toMatch(
+        /을\(를\) .* 에 연결했습니다/,
+      );
+    });
+
+    it("a component with no such table is not offered the worlds", async () => {
+      await connected("Calendar");
+      await new Promise((done) => setTimeout(done, 100));
+      expect(screen.queryByText("업무 세계")).toBeNull();
+      expect(document.querySelector(".preset-card")).not.toBeNull();
+    });
   });
 });

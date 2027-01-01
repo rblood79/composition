@@ -3505,6 +3505,10 @@ const catalog: TranslationKeys = {
     worldRefused: "Cannot join this world",
     worldRefusedHint:
       "Your tables are left as they are. Choose “A new world” to make a separate set.",
+    worldFit: "Tables for this component",
+    worldMoreModels:
+      "The chosen table's business model is made with it. You can add others too.",
+    worldConnectOnly: "Connects a table that is already there",
     worldGone: "The sample world is no longer in this project.",
     methodPreset: "Preset",
     dropFileHint: "Drop a CSV or JSON file, or click",
@@ -3539,6 +3543,7 @@ const catalog: TranslationKeys = {
     continueWithoutConnect: "Continue without connecting",
     connectHandoffUnsupported:
       "Not available in connect mode. Continuing hands off to normal creation — {name} will not be connected automatically.",
+    tableConnected: 'Connected table "{name}" to {target}.',
     tableCreatedAndConnected:
       'Created table "{name}" and connected it to {target}.',
     connectTargetMissing: "The target element is gone — nothing was created.",
@@ -5878,6 +5883,8 @@ const formattedMessages: Record<
     `The new table will be connected to ${String(args?.name ?? "")}.`,
   "datatable.connectHandoffUnsupported": (args) =>
     `Not available in connect mode. Continuing hands off to normal creation — ${String(args?.name ?? "")} will not be connected automatically.`,
+  "datatable.tableConnected": (args) =>
+    `Connected table "${String(args?.name ?? "")}" to ${String(args?.target ?? "")}.`,
   "datatable.tableCreatedAndConnected": (args) =>
     `Created table "${String(args?.name ?? "")}" and connected it to ${String(args?.target ?? "")}.`,
   "datatable.connectColumnsKept": (args) =>

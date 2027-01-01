@@ -41,6 +41,8 @@ export interface QuickConnectTarget {
   elementType: string;
   /** 표시용 — customId 우선, 없으면 type */
   elementLabel: string;
+  /** A Chart's kind (ADR-355 — the sample tables that fit it). */
+  chartType?: string;
   binding: { props?: unknown; extension?: unknown };
 }
 

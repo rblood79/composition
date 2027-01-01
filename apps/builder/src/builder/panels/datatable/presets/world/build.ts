@@ -85,10 +85,6 @@ export const SAMPLE_NAME_PLACES = [
   "periods.id",
   "periods.start",
   "periods.end",
-  "use.table",
-  "use.roles",
-  "use.template",
-  "use.groupBy",
 ] as const;
 export type SampleNamePlace = (typeof SAMPLE_NAME_PLACES)[number];
 
@@ -132,18 +128,11 @@ export interface BuiltSampleTable {
   readonly added: readonly string[];
   readonly fieldIds: Readonly<Record<string, string>>;
 }
-export interface BuiltSampleUse {
-  readonly component: string;
-  readonly collectionId: string;
-  readonly roles: Readonly<Record<string, string | readonly string[]>>;
-  readonly template?: Readonly<Record<string, readonly string[]>>;
-  readonly groupBy?: string;
-}
 export interface BuiltSampleChange {
   readonly ops: DataOp[];
   readonly world: string;
+  readonly input: SampleWorldInput;
   readonly tables: Readonly<Record<string, BuiltSampleTable>>;
-  readonly uses: readonly BuiltSampleUse[];
 }
 
 const LEVEL_LABELS = {
@@ -718,43 +707,7 @@ export function buildSampleChange(
     ];
   });
   ops.push(...added, ...(linkedTo?.cells ?? []));
-  const uses = [
-    ...(SAMPLE_CONCEPTS.uses ?? []),
-    ...models.flatMap((model) => model.uses ?? []),
-  ].map((use): BuiltSampleUse => {
-    const at = `use ${use.component} ${use.table}`;
-    const all = (
-      place: SampleNamePlace,
-      value: SampleName | readonly SampleName[],
-    ) =>
-      typeof value === "string"
-        ? names.field(place, value, at)
-        : value.map((name) => names.field(place, name, at));
-    return {
-      component: use.component,
-      collectionId: names.table("use.table", use.table, at),
-      roles: Object.fromEntries(
-        Object.entries(use.roles).map(([role, value]) => [
-          role,
-          all("use.roles", value),
-        ]),
-      ),
-      ...(use.template
-        ? {
-            template: Object.fromEntries(
-              Object.entries(use.template).map(([part, value]) => [
-                part,
-                all("use.template", value) as string[],
-              ]),
-            ),
-          }
-        : {}),
-      ...(use.groupBy
-        ? { groupBy: names.field("use.groupBy", use.groupBy, at) }
-        : {}),
-    };
-  });
-  const left = leftName({ ops, uses });
+  const left = leftName({ ops });
   if (left) throw new SampleDefinitionError("NAME_LEFT", left);
   if (existing) {
     const own = appendMismatches({
@@ -773,7 +726,7 @@ export function buildSampleChange(
       : [...own, ...linkedTo!.mismatches];
     if (mismatches.length) throw new SampleAppendError(mismatches);
   }
-  return { ops, world, tables: built, uses };
+  return { ops, world, input, tables: built };
 }
 
 /** The first definition name still in a value (its path); undefined = none. */

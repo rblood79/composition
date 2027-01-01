@@ -28,8 +28,10 @@ import type {
   NodeId,
   TemplateId,
 } from "../../../../../packages/shared/src/catalog/document/types";
+import { readTargetProp } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import {
   childPositions,
+  nodePosition,
   type CatalogPosition,
 } from "../../../../../packages/shared/src/catalog/resolution/positions";
 import { catalogSiteLanguage } from "../../../../../packages/shared/src/catalog/document/templateLocalizedProps";
@@ -52,13 +54,23 @@ export function catalogRowTemplateId(
   ownerId: NodeId,
 ): TemplateId | NodeId | undefined {
   const owner = reader.getEntry(ownerId);
-  if (owner?.kind !== "node" || !owner.binding) return undefined;
+  return owner?.kind === "node" && owner.binding
+    ? repeatedItemId(reader, ownerId)
+    : undefined;
+}
+/** The same, whether the owner is bound now or not. */
+function repeatedItemId(
+  reader: CatalogReader,
+  ownerId: NodeId,
+  accepts: (position: CatalogPosition) => boolean = () => true,
+): TemplateId | NodeId | undefined {
   for (const group of catalogRowItemGroups(reader, ownerId))
     for (const position of group) {
       const entry = position.sourceId.startsWith("lib:")
         ? undefined
         : reader.getEntry(position.sourceId);
-      if (entry?.kind === "node" && entry.repeat) return position.sourceId;
+      if (entry?.kind === "node" && entry.repeat && accepts(position))
+        return position.sourceId;
     }
   return undefined;
 }
@@ -239,6 +251,28 @@ function slotOf(reader: CatalogReader, position: CatalogPosition): unknown {
     : slot;
 }
 
+const isBound = (reader: CatalogReader, { target }: CatalogPosition) => {
+  const node = target.kind === "node" ? reader.getEntry(target.id) : undefined;
+  return node?.kind === "node" && !!node.binding;
+};
+/** The nearest position below one that `is` (depth ≤ 8). */
+function positionBelow(
+  reader: CatalogReader,
+  start: CatalogPosition,
+  is: (position: CatalogPosition) => boolean,
+): CatalogPosition | undefined {
+  let level = childPositions(reader, start);
+  for (let depth = 0; level.length && depth < 8; depth += 1) {
+    const found = level.find(is);
+    if (found) return found;
+    // (Under a node that reads a table of its own, the texts are that one's.)
+    level = level.flatMap((child) =>
+      isBound(reader, child) ? [] : childPositions(reader, child),
+    );
+  }
+  return undefined;
+}
+
 /**
  * The card fields of a bound collection position: each content prop a row fills on the row
  * template's descendants (document order, depth ≤ 8). The row template may sit under a part
@@ -253,13 +287,11 @@ export function catalogCardFields(
   if (owner?.kind !== "node" || !owner.binding) return undefined;
   const rowTemplate = catalogRowTemplateId(reader, owner.id);
   if (!rowTemplate) return undefined;
-  let item: CatalogPosition | undefined;
-  for (
-    let level = childPositions(reader, position), depth = 0;
-    level.length && !item && depth < 8;
-    level = level.flatMap((child) => childPositions(reader, child)), depth += 1
-  )
-    item = level.find((child) => child.sourceId === rowTemplate);
+  const item = positionBelow(
+    reader,
+    position,
+    (child) => child.sourceId === rowTemplate,
+  );
   if (!item) return undefined;
   const itemType = definitionTypeName(reader, item.definitionId);
   const fields: CatalogCardField[] = [];
@@ -301,6 +333,102 @@ export function catalogCardFields(
   visit(item, 0);
   return { binding: owner.binding, fields };
 }
+
+/** Where an item's title and description are: a prop of the item, or its Text by its slot. */
+const ITEM_TEXTS = {
+  title: { prop: "label", slots: ["title", "label"] },
+  description: { prop: "description", slots: ["description"] },
+} as const;
+export type CatalogItemTexts = Readonly<
+  Partial<Record<keyof typeof ITEM_TEXTS, string>>
+>;
+
+/** The title and description places of the owner's repeated item — the owner itself where it reads one row. */
+function itemTextPlaces(
+  reader: CatalogReader,
+  ownerId: NodeId,
+  oneRow: boolean,
+): { part: keyof typeof ITEM_TEXTS; target: EditTarget; key: string }[] {
+  const start = nodePosition(reader, ownerId);
+  // (An item over a table of its own is a run of that table's rows — ADR-310.)
+  const itemId = repeatedItemId(reader, ownerId, (at) => !isBound(reader, at));
+  const item = itemId
+    ? positionBelow(reader, start, (at) => at.sourceId === itemId)
+    : oneRow
+      ? start
+      : undefined;
+  // (An instance shows its component's item and repeats no rows of its own: writing there would leave
+  //  the field as it is written — or, on the original, in every other instance.)
+  if (item?.target.kind !== "node") return [];
+  const definition = reader.library.definitions.get(
+    item.definitionId as never,
+  ) as { accepts?: Record<string, unknown> } | undefined;
+  return (["title", "description"] as const).flatMap((part) => {
+    const { prop, slots } = ITEM_TEXTS[part];
+    if (definition?.accepts && Object.hasOwn(definition.accepts, prop))
+      return [{ part, target: item.target, key: prop }];
+    const text = positionBelow(reader, item, (at) =>
+      (slots as readonly unknown[]).includes(slotOf(reader, at)),
+    );
+    return text ? [{ part, target: text.target, key: "children" }] : [];
+  });
+}
+
+/** ADR-355 — the texts of a bound collection's item, written on the item it owns. */
+export const catalogItemTextsCommand =
+  (ownerId: NodeId, texts: CatalogItemTexts): CatalogCommand =>
+  (reader) => {
+    const owner = reader.getEntry(ownerId);
+    const oneRow = owner?.kind === "node" && owner.binding?.key !== undefined;
+    return {
+      label: "Bind data",
+      ops: itemTextPlaces(reader, ownerId, oneRow).flatMap(
+        ({ part, target, key }) =>
+          texts[part] === undefined
+            ? []
+            : setFields({
+                targets: [target],
+                props: { [key]: { kind: "set", value: texts[part] } },
+              })(reader).ops,
+      ),
+    };
+  };
+
+/**
+ * A `{#field}` the item's title or description kept from the table it was connected to `before` reads
+ * nothing in the next one (undefined = none: unbound): it goes, and the row's own label and
+ * description show again. A field of any other table there is not this connection's to take.
+ */
+export const catalogItemTextsReset =
+  (
+    ownerId: NodeId,
+    oneRow: boolean,
+    before: readonly { readonly id?: string }[],
+    next: readonly { readonly id?: string }[] | undefined,
+  ): CatalogCommand =>
+  (reader) => {
+    const kept = new Set(next?.map((field) => field.id));
+    const gone = before.flatMap(({ id }) => (id && !kept.has(id) ? [id] : []));
+    // (`{#id}` · `{#id.path}` · `{#id.#field}` · `{#id|format}`)
+    const isLost = (value: unknown) =>
+      typeof value === "string" &&
+      [...value.matchAll(/\{#([^{}|]+)/g)].some(([, name]) =>
+        gone.some((id) => name === id || name!.startsWith(`${id}.`)),
+      );
+    return {
+      label: "Bind data",
+      ops: !gone.length
+        ? []
+        : itemTextPlaces(reader, ownerId, oneRow).flatMap(({ target, key }) =>
+            isLost(readTargetProp(reader, target, key))
+              ? setFields({
+                  targets: [target],
+                  props: { [key]: { kind: "remove" } },
+                })(reader).ops
+              : [],
+          ),
+    };
+  };
 
 /** Write a card field: the owner's patch at the position (empty = back to the template's). */
 export function catalogCardFieldCommand(

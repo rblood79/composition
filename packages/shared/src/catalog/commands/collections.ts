@@ -2080,7 +2080,16 @@ export const insertTableColumns =
         entries: [
           ...cell.entries.map((entry) =>
             entry.id === cell.rootId
-              ? { ...entry, children: [node.rootId] }
+              ? {
+                  ...entry,
+                  children: [node.rootId],
+                  // (The token is the node's: a row template's cell would show the value twice.)
+                  props: Object.fromEntries(
+                    Object.entries(entry.props).filter(
+                      ([key]) => key !== "children",
+                    ),
+                  ),
+                }
               : entry,
           ),
           ...node.entries,

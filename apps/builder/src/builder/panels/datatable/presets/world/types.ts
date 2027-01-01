@@ -5,6 +5,7 @@
  * names into the document's ids. `§` stands in no real value, so a name left behind is found by
  * looking for it.
  */
+import type { ChartType } from "@composition/rendering";
 import type { DataField } from "../../../../../types/builder/data.types";
 import type {
   FieldOptionColor,
@@ -163,22 +164,38 @@ export interface SampleTable {
   readonly fields: Readonly<Record<string, SampleField>>;
 }
 
-/** Breakdown §8 — what a component reads of a table: roles hold one field, templates follow paths. */
+/** A field, or one read through a reference: the reference field, then its target's field. */
+export type SamplePath = SampleName | readonly [SampleName, SampleName];
+
+/** Breakdown §8 — how a component reads a table; the creation screen offers and connects these. */
 export interface SampleUse {
+  /** The component's type (`Gantt`) — with `charts`, a Chart of one of these kinds. */
   readonly component: string;
+  readonly charts?: readonly ChartType[];
   readonly table: SampleName;
-  readonly roles: Readonly<Record<string, SampleName | readonly SampleName[]>>;
-  /** Item text by part (`title` · `description`): a path of fields (`reference → its field`). */
-  readonly template?: Readonly<Record<string, readonly SampleName[]>>;
-  readonly groupBy?: SampleName;
+  readonly roles?: Readonly<Record<string, SamplePath>>;
+  /** A Chart's list roles (`pathFields` · `valueFields`). */
+  readonly lists?: Readonly<Record<string, readonly SamplePath[]>>;
+  /** A Chart's own settings the roles stand on (`dataMode`). */
+  readonly props?: Readonly<Record<string, string>>;
+  /** The item's texts where a role would show a reference's key: a field read as its name, or several. */
+  readonly template?: Readonly<
+    Partial<Record<SampleTextPart, SampleName | readonly SampleName[]>>
+  >;
+  /** The latest first: the Canvas reads the first rows of a long table. No date yet = before them. */
+  readonly latest?: SampleName;
+  /** The rows it shows: a field's value. */
+  readonly where?: readonly [field: SampleName, value: string];
+  /** One row by its key, or the longest way down the hierarchy — of the rows `where` leaves. */
+  readonly take?: "first" | "path";
 }
+export type SampleTextPart = "title" | "description";
 
 export type SampleRow = Record<string, unknown>;
 export type SampleRows = Record<string, SampleRow[]>;
 
 export interface SampleTables {
   readonly tables: Readonly<Record<string, SampleTable>>;
-  readonly uses?: readonly SampleUse[];
 }
 export interface SampleConcepts extends SampleTables {
   /** Stored fields only. */

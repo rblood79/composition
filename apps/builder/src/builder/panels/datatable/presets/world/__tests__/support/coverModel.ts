@@ -107,15 +107,6 @@ export const COVER_MODEL: SampleModel = {
     },
   },
   dependsOn: ["§items.unit"],
-  uses: [
-    {
-      component: "Timeline",
-      table: "§tasks",
-      roles: { start: "§tasks.start", value: ["§tasks.asset", "§assets.name"] },
-      template: { title: ["§tasks.item", "§items.name"] },
-      groupBy: "§tasks.unit",
-    },
-  ],
   rows: (world) => ({
     tasks: world.assets.flatMap((asset, index) =>
       [0, 1].map((turn) => ({

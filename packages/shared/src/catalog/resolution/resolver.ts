@@ -4821,6 +4821,8 @@ export function resolveCatalogNode(
       limitKeys = bindRowLimit(ownedType, props, ownedRow, (key) =>
         wroteKey(node.props, key),
       );
+      // (Asked before the fields are read: an author's `{kind}` in a Card's description is no sample.)
+      const labelField = rowLabelField(ownedRowing?.rowLabel, props, ownedType);
       // As on a row template position: only content props read the row (ADR-162 allowlist).
       const empty = ownedRowing?.inControl
         ? catalogEmptyControlProps(library, node)
@@ -4831,7 +4833,6 @@ export function resolveCatalogNode(
       bindRowVariant(ownedType, props, ownedRow);
       bindTreeIssue(ownedType, props, ownedRow);
       if (ownedRowing?.rowStart) keyRowItem(ownedType, props, ownedRow);
-      const labelField = rowLabelField(ownedRowing?.rowLabel, props, ownedType);
       if (labelField)
         props.children = String(ownedRow.values[labelField] ?? "");
       if (isSlideLabel(node))
@@ -6160,6 +6161,11 @@ export function resolveCatalogNode(
           wroteKey(patch?.props, key) ||
           (propertyWrite?.props ? key in propertyWrite.props : false),
       );
+      const labelField = rowLabelField(
+        rowing?.rowLabel,
+        props,
+        templateTypeName(templateId),
+      );
       // Only content props read the row (ADR-162 allowlist): a user's `{…}` text elsewhere stays.
       for (const key of ROW_TEMPLATE_BINDABLE_PROP_KEYS)
         if (key in props && !emptyPlace(key))
@@ -6169,11 +6175,6 @@ export function resolveCatalogNode(
       // The row is the item: its collection key is the row's.
       if (rowing?.rowStart)
         keyRowItem(templateTypeName(templateId), props, row);
-      const labelField = rowLabelField(
-        rowing?.rowLabel,
-        props,
-        templateTypeName(templateId),
-      );
       if (labelField) props.children = String(row.values[labelField] ?? "");
       if ("kind" in template && isSlideLabel(template))
         props.children = String(row.values.label ?? row.key);

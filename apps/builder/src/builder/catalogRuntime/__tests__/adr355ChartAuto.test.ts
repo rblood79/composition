@@ -168,25 +168,34 @@ describe("ADR-355 — a new Chart connected in a document", () => {
               op.keyField = op.schema[key % numbers.length]!.id;
             return op as never;
           };
+          const end = tables.length - 1;
           const run = async (order: readonly number[]) => {
             const { workspace, connect } = await start({ chartType });
             await applyOps(tables.map((one, at) => make(one, `t${at}`)));
-            let last;
+            let last: ReturnType<typeof connect> | undefined;
             for (const at of order)
               last = connect({
                 collectionId: collectionsOf(workspace).find((one) =>
                   one.id.endsWith(`t${at}`),
                 )!.id,
               });
-            return last;
+            // (No name and the default column's id are one column: what is read is compared.)
+            const own = (name: string, value: unknown) =>
+              value ??
+              (name === "category" || tables[end]!.numbers.includes(name)
+                ? `#t${end}-n-${name}`
+                : undefined);
+            return {
+              metric: own("value", last!.metric),
+              dimension: own("category", last!.dimension),
+            };
           };
-          const end = tables.length - 1;
           const direct = await run([end]);
           expect(await run(tables.map((_, at) => at))).toEqual(direct);
           expect(await run([...tables.keys(), end])).toEqual(direct);
         },
       ),
-      { numRuns: 60 },
+      { numRuns: Number(process.env.RUNS ?? 60) },
     );
   }, 60_000);
 

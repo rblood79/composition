@@ -206,26 +206,6 @@ describe("ADR-355 G1 — names become ids", () => {
     )!;
     const place = task.schema.find((field) => field.key === "place")!;
     expect(place.titleField).toBe(place.children![0]!.id);
-    expect(made.uses).toEqual([
-      {
-        component: "Timeline",
-        collectionId: made.tables.tasks!.collectionId,
-        roles: {
-          start: made.tables.tasks!.fieldIds.start,
-          value: [
-            made.tables.tasks!.fieldIds.asset,
-            made.tables.assets!.fieldIds.name,
-          ],
-        },
-        template: {
-          title: [
-            made.tables.tasks!.fieldIds.item,
-            made.tables.items!.fieldIds.name,
-          ],
-        },
-        groupBy: made.tables.tasks!.fieldIds.unit,
-      },
-    ]);
   });
 
   it("an unknown name · another table's field · a derived value stops it before anything is made", () => {

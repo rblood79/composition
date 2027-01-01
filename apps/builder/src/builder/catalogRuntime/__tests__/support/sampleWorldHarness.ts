@@ -10,6 +10,7 @@ import { catalogLimitCheckInputs } from "../../../../../../../packages/shared/sr
 import type { DataTable } from "../../../../types/builder/data.types";
 import { dataCheck } from "../../../panels/datatable/utils/dataCheck";
 import { useDataStore } from "../../../stores/data";
+import { catalogBuilderBoundRows } from "../../catalogDataRead";
 import { bindCatalogDataStore } from "../../catalogDataStore";
 import { newCatalogProjectDocument } from "../../project";
 import { CatalogStorage } from "../../storage";
@@ -20,9 +21,9 @@ export const TIME_ZONE = "Asia/Seoul";
 
 export async function openWorkspace(
   name: string,
-  options: { storage?: CatalogStorage; bind?: boolean } = {},
+  options: { storage?: CatalogStorage; bind?: boolean; rows?: boolean } = {},
 ) {
-  const workspace = new CatalogWorkspace(
+  const workspace: CatalogWorkspace = new CatalogWorkspace(
     new CatalogGraph(
       newCatalogProjectDocument({
         projectId: `project:project:${name}` as EntryId<"project">,
@@ -36,6 +37,21 @@ export async function openWorkspace(
       engine: await nodeLayoutEngine(),
       viewport: { width: 1200, height: 800 },
       autosaveSchedule: () => {},
+      // (The Builder's row source — the document's collections, as `CatalogBuilderCore` wires it.)
+      ...(options.rows
+        ? {
+            root: {
+              rows: (binding, kind, ownerId, _path, slices) =>
+                catalogBuilderBoundRows(
+                  workspace.runtime.graph,
+                  binding,
+                  kind,
+                  ownerId,
+                  slices,
+                ),
+            },
+          }
+        : {}),
     },
   );
   if (options.bind !== false) {

@@ -3492,6 +3492,10 @@ const catalog: TranslationKeys = {
     worldRefused: "이 세계에 이어 붙일 수 없습니다",
     worldRefusedHint:
       "지금 표는 그대로 둡니다. 「새 벌로 만들기」 를 고르면 따로 만듭니다.",
+    worldFit: "이 컴포넌트에 맞는 표",
+    worldMoreModels:
+      "고른 표의 업무 모델이 함께 만들어집니다. 다른 모델을 더 골라도 됩니다.",
+    worldConnectOnly: "있는 표에 연결합니다",
     worldGone: "샘플 세계를 이 프로젝트에서 찾지 못했습니다.",
     methodPreset: "프리셋",
     dropFileHint: "CSV · JSON 파일을 끌어다 놓거나 클릭",
@@ -3524,6 +3528,7 @@ const catalog: TranslationKeys = {
     continueWithoutConnect: "연결 없이 계속",
     connectHandoffUnsupported:
       "연결 모드에서는 지원하지 않습니다. 계속하면 일반 생성으로 넘어가며 {name} 에 자동 연결되지 않습니다.",
+    tableConnected: '테이블 "{name}" 을(를) {target} 에 연결했습니다.',
     tableCreatedAndConnected:
       '테이블 "{name}" 을(를) 만들어 {target} 에 연결했습니다.',
     connectTargetMissing: "대상 요소가 없어 연결하지 않았습니다. 변경 없음.",
@@ -5841,6 +5846,8 @@ const formattedMessages: Record<
     `만든 테이블을 ${String(args?.name ?? "")} 에 연결합니다.`,
   "datatable.connectHandoffUnsupported": (args) =>
     `연결 모드에서는 지원하지 않습니다. 계속하면 일반 생성으로 넘어가며 ${String(args?.name ?? "")} 에 자동 연결되지 않습니다.`,
+  "datatable.tableConnected": (args) =>
+    `테이블 "${String(args?.name ?? "")}" 을(를) ${String(args?.target ?? "")} 에 연결했습니다.`,
   "datatable.tableCreatedAndConnected": (args) =>
     `테이블 "${String(args?.name ?? "")}" 을(를) 만들어 ${String(args?.target ?? "")} 에 연결했습니다.`,
   "datatable.connectColumnsKept": (args) =>

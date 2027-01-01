@@ -114,11 +114,13 @@ import { parsePastedRows, pastedRowsSource } from "../utils/pasteRows";
 import {
   targetHasBinding,
   unmatchedColumnKeys,
+  type QuickConnectMade,
   type QuickConnectPrecheck,
 } from "../utils/quickConnectPlan";
 import { ToggleButton } from "react-aria-components/ToggleButton";
 import { Input } from "react-aria-components/Input";
 import { TextArea } from "react-aria-components/TextArea";
+import type { DataTableCreate } from "../../../../types/builder/data.types";
 import type { SampleWorldDraft } from "./SampleWorldSection";
 import "./DataTableCreator.css";
 import { iconEditProps, iconProps } from "../../../../utils/ui/uiConstants";
@@ -476,6 +478,55 @@ export function DataTableCreator({
     }
   })();
 
+  /**
+   * 연결 모드 — 만들기와 연결 한 step (ADR-013). 실행 직전 대상 · 문맥 · 바인딩 무변경을 보고 하나라도 어긋나면 아무것도
+   * 만들지 않는다. 연결된 표를 돌려준다 (undefined = 알리고 멈췄다).
+   */
+  const connectNow = useCallback(
+    async (
+      run: { input: DataTableCreate } | { make: () => QuickConnectMade },
+    ) => {
+      if (!connect) return undefined;
+      const precheck = quickConnect.precheck(connect, projectId);
+      if (!precheck.ok) {
+        globalToast.error(localize(PRECHECK_MESSAGE_KEY[precheck.reason], ""));
+        return undefined;
+      }
+      const table = await quickConnect.execute({
+        ...run,
+        target: connect,
+        projectId,
+        replaceColumns,
+      });
+      if (!mountedRef.current) return undefined;
+      if (!quickConnect.readBack(connect.elementId, table.id)) {
+        // 적용기는 성공했는데 대상이 새 collection 을 가리키지 않는다 — 성공으로 알리지 않는다
+        globalToast.error(localize("connectReadBackFailed", ""));
+        return undefined;
+      }
+      announceDataPanelStatus(
+        t(
+          // (The tables as they were when this began.)
+          "make" in run && collections.has(table.id)
+            ? "tableConnected"
+            : "tableCreatedAndConnected",
+          { name: table.name, target: connect.elementLabel },
+        ),
+        { tone: "success" },
+      );
+      return table;
+    },
+    [
+      connect,
+      quickConnect,
+      projectId,
+      replaceColumns,
+      collections,
+      localize,
+      t,
+    ],
+  );
+
   // 생성 핸들러
   const handleCreate = useCallback(async () => {
     if (isSubmitting) return;
@@ -494,16 +545,24 @@ export function DataTableCreator({
         onClose();
         return;
       }
-      if (method === "preset" && worldDraft && !connect) {
+      if (method === "preset" && worldDraft && connect) {
+        setIsSubmitting(true);
+        const table = await connectNow({
+          make: () => worldDraft.build().connection!,
+        });
+        if (table) openTableEditor(table.id);
+        return;
+      }
+      if (method === "preset" && worldDraft) {
         setIsSubmitting(true);
         // (Made from the document now, and again if it changed while the formula engine loaded.)
-        let made = worldDraft.build();
+        let made = worldDraft.build().made;
         const change = () => ({
           change: { ops: made.ops, origin: "user" as const },
         });
         await applyDataChange(change().change, {
           rebuild: () => {
-            made = worldDraft.build();
+            made = worldDraft.build().made;
             return change();
           },
         });
@@ -618,46 +677,15 @@ export function DataTableCreator({
         return;
       }
       const input = { ...draft, project_id: projectId, useMockData: true };
-
-      let created: { id: string; name: string };
-      if (connect) {
-        // 실행 직전 — 대상 존재 · 페이지/프로젝트 문맥 · 바인딩 무변경. 하나라도 어긋나면
-        // 아무것도 만들지 않는다. 저장 뒤 commit 경계의 같은 검사는 적용기 (`expectBindings`).
-        const precheck = quickConnect.precheck(connect, projectId);
-        if (!precheck.ok) {
-          globalToast.error(
-            localize(PRECHECK_MESSAGE_KEY[precheck.reason], ""),
-          );
-          return;
-        }
-        setIsSubmitting(true);
-        created = await quickConnect.execute({
-          input,
-          target: connect,
-          projectId,
-          replaceColumns,
-        });
-        if (!mountedRef.current) return;
-        if (!quickConnect.readBack(connect.elementId, created.id)) {
-          // 적용기는 성공했는데 대상이 새 collection 을 가리키지 않는다 — 성공으로 알리지 않는다
-          globalToast.error(localize("connectReadBackFailed", ""));
-          return;
-        }
-        announceDataPanelStatus(
-          t("tableCreatedAndConnected", {
-            name: created.name,
-            target: connect.elementLabel,
-          }),
-          { tone: "success" },
-        );
-      } else {
-        setIsSubmitting(true);
-        created = await createDataTable(input);
-        if (!mountedRef.current) return;
+      setIsSubmitting(true);
+      const created = connect
+        ? await connectNow({ input })
+        : await createDataTable(input);
+      if (!created || !mountedRef.current) return;
+      if (!connect)
         announceDataPanelStatus(t("tableCreated", { name: created.name }), {
           tone: "success",
         });
-      }
       // 만들면 이 자리가 편집기로 바뀐다 (Main 아트보드)
       openTableEditor(created.id);
     } catch (error) {
@@ -689,8 +717,7 @@ export function DataTableCreator({
     aiDescription,
     projectId,
     connect,
-    replaceColumns,
-    quickConnect,
+    connectNow,
     createDataTable,
     openApiCreator,
     openTableEditor,
@@ -717,11 +744,13 @@ export function DataTableCreator({
   const draftSchemaForPlan: readonly { key: string }[] | null =
     method === "preset" && selectedPreset
       ? selectedPreset.schema
-      : method === "paste" || method === "file"
-        ? (imported?.schema ?? null)
-        : method === "empty"
-          ? [{ key: "id" }]
-          : null;
+      : method === "preset" && worldDraft
+        ? worldDraft.fields
+        : method === "paste" || method === "file"
+          ? (imported?.schema ?? null)
+          : method === "empty"
+            ? [{ key: "id" }]
+            : null;
 
   return (
     <div className="datatable-creator" data-method={method}>
@@ -857,15 +886,13 @@ export function DataTableCreator({
           // 카테고리는 절 헤더 32 가 아니라 절 하나 안의 그룹 (legend 18 + 카운트) — 종전
           //   카테고리마다 절 32 + 카드 144 가 15 preset 에 1,000px
           <>
-            {/* (Connecting a world's table to a component is Phase 5's.) */}
-            {!connect && (
-              <PartBoundary>
-                <SampleWorldSection
-                  cleared={worldCleared}
-                  onDraft={handleWorldDraft}
-                />
-              </PartBoundary>
-            )}
+            <PartBoundary>
+              <SampleWorldSection
+                cleared={worldCleared}
+                connect={connect}
+                onDraft={handleWorldDraft}
+              />
+            </PartBoundary>
             <Section
               id="creator-presets"
               title={localize("methodPreset", "Preset")}

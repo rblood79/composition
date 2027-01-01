@@ -45,6 +45,7 @@ import type {
   NodeId,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { catalogPaletteDefinitionId } from "./paletteDefinition";
+import { catalogItemTextsReset } from "./rowTemplate";
 import { chartBindingRolesCommand } from "./chartRoleReconcile";
 import {
   CATALOG_EMPTY_STATE_COLLECTIONS,
@@ -537,6 +538,14 @@ export const catalogBindingCommand = (
       } catch {
         type = "";
       }
+      const held = reader.getEntry(target.id);
+      const old = held?.kind === "node" ? held.binding : undefined;
+      const [from, to] = [old, binding].map((one) => {
+        const source = one && stage.getEntry(one.collectionId);
+        return source?.kind === "collection" ? source.schema : undefined;
+      });
+      if (old && from && old.collectionId !== binding?.collectionId)
+        run(catalogItemTextsReset(target.id, old.key !== undefined, from, to));
       if (CATALOG_REPEAT_TYPES.has(type)) {
         run(setOwnRows(target.id, !!binding && binding.key === undefined));
         if (CATALOG_SECTION_TYPES.has(type))

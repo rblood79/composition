@@ -1,11 +1,15 @@
 import type { DataChange, DataOp } from "@composition/shared";
 import {
   insertTableColumns,
+  setFields,
   tableHeaderColumns,
   tableHeaderPosition,
 } from "../../../../../../../packages/shared/src/catalog/commands";
 import { type CatalogCommand } from "../../../../../../../packages/shared/src/catalog/commands/compose";
+import { readTargetProp } from "../../../../../../../packages/shared/src/catalog/resolution/fieldSource";
+import { catalogItemTextsCommand } from "../../../catalogRuntime/rowTemplate";
 import type {
+  DataFieldId,
   NodeEntry,
   NodeId,
   NodeParent,
@@ -13,6 +17,7 @@ import type {
 import type {
   DataField,
   DataTable,
+  DataTableCreate,
 } from "../../../../types/builder/data.types";
 import {
   catalogCollectionId,
@@ -34,6 +39,7 @@ import type { QuickConnectTarget } from "../types/editorTypes";
 import {
   resolveColumnMode,
   targetHasBinding,
+  type QuickConnectMade,
   type TableColumnPlan,
 } from "../utils/quickConnectPlan";
 import type { QuickConnectHost } from "./quickConnectHost";
@@ -44,7 +50,11 @@ const COLUMN_ORIGIN =
 interface DataStoreAccess {
   apply(
     change: DataChange,
-    options: { projectId?: string; document?: readonly unknown[] },
+    options: {
+      projectId?: string;
+      document?: readonly unknown[];
+      rebuild?: () => { change: DataChange; document?: readonly unknown[] };
+    },
   ): Promise<{ applied: DataOp[]; inverse: DataOp[] }>;
   collection(id: string): DataTable | undefined;
 }
@@ -73,6 +83,14 @@ export function createCatalogQuickConnectHost(
   const bindingSnapshot = (id: string) => ({
     props: catalogTargetBinding(graph(), { kind: "node", id: id as NodeId }),
   });
+  const chartTypeOf = (id: string) =>
+    String(
+      readTargetProp(
+        graph(),
+        { kind: "node", id: id as NodeId },
+        "chartType",
+      ) ?? "bar",
+    );
   const header = (target: QuickConnectTarget): NodeParent | undefined =>
     target.elementType === "Table"
       ? tableHeaderPosition(graph(), target.elementId as NodeId)
@@ -95,6 +113,109 @@ export function createCatalogQuickConnectHost(
     };
   };
 
+  /** A Table's columns, the binding, a Chart's roles and the item's texts — in one step. */
+  const connectCommands = (
+    target: QuickConnectTarget,
+    made: QuickConnectMade,
+    replaceColumns: boolean,
+  ): CatalogCommand[] => {
+    const position = header(target);
+    const mode = resolveColumnMode(
+      plan(target),
+      replaceColumns,
+      targetHasBinding(target),
+    );
+    const commands: CatalogCommand[] = [];
+    if (position && (mode === "create" || mode === "replace"))
+      commands.push(
+        insertTableColumns({
+          header: position,
+          // (ADR-341 사용자 결정 10 · 6 — a hidden field has no column, a detail-only · audit field a
+          //  hidden one, a choice with a color · grade a StatusLight.)
+          columns: made.schema.flatMap((field) => {
+            const { visibility } = fieldVisibilityOf(field);
+            if (visibility === "hidden") return [];
+            const choices = fieldOptionsOf(field);
+            return [
+              {
+                key: field.key,
+                label: field.label ?? field.key,
+                ...(visibility === "detail" ? { hidden: true } : {}),
+                ...(choices?.options.some(
+                  (option) => option.tone || option.color,
+                )
+                  ? { display: "statusLight" as const }
+                  : {}),
+              },
+            ];
+          }),
+          replace: mode === "replace",
+          buildColumn: () => {
+            const id = workspace.newId("node") as NodeId;
+            return {
+              entries: [column(id, COLUMN_ORIGIN)],
+              rootId: id,
+            };
+          },
+          buildDisplay: catalogCellDisplayBuild(
+            workspace.runtime.graph,
+            workspace.newId,
+          ),
+          buildCell: () => {
+            const id = workspace.newId("node") as NodeId;
+            return {
+              entries: [
+                column(
+                  id,
+                  catalogPaletteDefinitionId(
+                    workspace.runtime.graph.library,
+                    "Cell",
+                  ) as NodeEntry["definitionId"],
+                ),
+              ],
+              rootId: id,
+            };
+          },
+          newId: workspace.newId,
+        }),
+      );
+    const node = { kind: "node" as const, id: target.elementId as NodeId };
+    // (Before the binding: what the Chart is given stands as written — `reconcileChartRoles`.)
+    if (made.chart)
+      commands.push(
+        setFields({
+          targets: [node],
+          props: Object.fromEntries(
+            Object.entries(made.chart).map(([key, value]) => [
+              key,
+              value === undefined
+                ? { kind: "remove" as const }
+                : { kind: "set" as const, value },
+            ]),
+          ),
+        }),
+      );
+    commands.push(
+      catalogBindingCommand(
+        [node],
+        {
+          collectionId: catalogCollectionId(made.collectionId),
+          fieldMap: Object.fromEntries(
+            Object.entries(made.roles).map(([role, id]) => [
+              role,
+              `data:field:${id}` as DataFieldId,
+            ]),
+          ),
+          ...(made.view ? { view: made.view } : {}),
+          ...(made.itemKey !== undefined ? { key: made.itemKey } : {}),
+        },
+        workspace.newId,
+      ),
+    );
+    if (made.texts) commands.push(catalogItemTextsCommand(node.id, made.texts));
+    return commands;
+  };
+
   const host: QuickConnectHost = {
     capture(identity) {
       const target = workspace.itemOfRecord(identity)?.target;
@@ -107,6 +228,7 @@ export function createCatalogQuickConnectHost(
         pageId: pageOf(node.id),
         elementType: type,
         elementLabel: node.name || type,
+        ...(type === "Chart" ? { chartType: chartTypeOf(node.id) } : {}),
         binding: bindingSnapshot(node.id),
       };
     },
@@ -119,113 +241,37 @@ export function createCatalogQuickConnectHost(
         return { ok: false, reason: "context" };
       if (
         JSON.stringify(bindingSnapshot(target.elementId)) !==
-        JSON.stringify(target.binding)
+          JSON.stringify(target.binding) ||
+        (target.chartType !== undefined &&
+          chartTypeOf(target.elementId) !== target.chartType)
       )
         return { ok: false, reason: "binding-changed" };
       return { ok: true };
     },
     planColumns: plan,
-    async execute({ input, target, projectId, replaceColumns = false }) {
-      const collectionId = crypto.randomUUID();
-      const schema = withOwnTable(
-        ((input.schema ?? []) as DataField[]).map((field) => ({
-          ...field,
-          id: field.id || crypto.randomUUID(),
-        })),
-        collectionId,
-      );
-      const recheck = host.precheck(target, projectId);
-      if (!recheck.ok) throw new Error(`QUICK_CONNECT_${recheck.reason}`);
-      const position = header(target);
-      const mode = resolveColumnMode(
-        plan(target),
-        replaceColumns,
-        targetHasBinding(target),
-      );
-      const commands: CatalogCommand[] = [];
-      if (position && (mode === "create" || mode === "replace"))
-        commands.push(
-          insertTableColumns({
-            header: position,
-            // (ADR-341 사용자 결정 10 · 6 — a hidden field has no column, a detail-only · audit field a
-            //  hidden one, a choice with a color · grade a StatusLight.)
-            columns: schema.flatMap((field) => {
-              const { visibility } = fieldVisibilityOf(field);
-              if (visibility === "hidden") return [];
-              const choices = fieldOptionsOf(field);
-              return [
-                {
-                  key: field.key,
-                  label: field.label ?? field.key,
-                  ...(visibility === "detail" ? { hidden: true } : {}),
-                  ...(choices?.options.some(
-                    (option) => option.tone || option.color,
-                  )
-                    ? { display: "statusLight" as const }
-                    : {}),
-                },
-              ];
-            }),
-            replace: mode === "replace",
-            buildColumn: () => {
-              const id = workspace.newId("node") as NodeId;
-              return {
-                entries: [column(id, COLUMN_ORIGIN)],
-                rootId: id,
-              };
-            },
-            buildDisplay: catalogCellDisplayBuild(
-              workspace.runtime.graph,
-              workspace.newId,
-            ),
-            buildCell: () => {
-              const id = workspace.newId("node") as NodeId;
-              return {
-                entries: [
-                  column(
-                    id,
-                    catalogPaletteDefinitionId(
-                      workspace.runtime.graph.library,
-                      "Cell",
-                    ) as NodeEntry["definitionId"],
-                  ),
-                ],
-                rootId: id,
-              };
-            },
-            newId: workspace.newId,
-          }),
-        );
-      commands.push(
-        catalogBindingCommand(
-          [{ kind: "node", id: target.elementId as NodeId }],
-          {
-            collectionId: catalogCollectionId(collectionId),
-            fieldMap: presetQuickConnectRoles(target.elementType, schema),
+    async execute(run) {
+      const { target, projectId, replaceColumns = false } = run;
+      const make = "make" in run ? run.make : newTableOf(run.input, target);
+      let made!: QuickConnectMade;
+      const step = (): {
+        change: DataChange;
+        document: readonly CatalogCommand[];
+      } => {
+        const recheck = host.precheck(target, projectId);
+        if (!recheck.ok) throw new Error(`QUICK_CONNECT_${recheck.reason}`);
+        made = make();
+        return {
+          change: {
+            ops: [...made.ops],
+            origin: "user",
+            ...(made.ops.length ? { label: label(made.name) } : {}),
           },
-          workspace.newId,
-        ),
-      );
-      await store.apply(
-        {
-          ops: [
-            {
-              op: "create_collection",
-              id: collectionId,
-              projectId: input.project_id,
-              name: input.name,
-              schema,
-              rows: input.mockData ?? [],
-              source: (input.useMockData ?? true) ? "manual" : "api",
-              ...(input.keyField ? { keyField: input.keyField } : {}),
-            },
-          ],
-          origin: "user",
-          label: label(input.name),
-        },
-        { projectId, document: commands },
-      );
-      const table = store.collection(collectionId);
+          document: connectCommands(target, made, replaceColumns),
+        };
+      };
+      const { change, document } = step();
+      await store.apply(change, { projectId, document, rebuild: step });
+      const table = store.collection(made.collectionId);
       if (!table) throw new Error("QUICK_CONNECT_COLLECTION_MISSING");
       return table;
     },
@@ -237,6 +283,44 @@ export function createCatalogQuickConnectHost(
     },
   };
   return host;
+}
+
+/** One new table with what was read or picked: its roles are its fields' names. */
+function newTableOf(
+  input: DataTableCreate,
+  target: QuickConnectTarget,
+): () => QuickConnectMade {
+  const collectionId = crypto.randomUUID();
+  const schema = withOwnTable(
+    ((input.schema ?? []) as DataField[]).map((field) => ({
+      ...field,
+      id: field.id || crypto.randomUUID(),
+    })),
+    collectionId,
+  );
+  const roles = Object.fromEntries(
+    Object.entries(presetQuickConnectRoles(target.elementType, schema)).map(
+      ([role, id]) => [role, id.replace(/^data:field:/, "")],
+    ),
+  );
+  return () => ({
+    ops: [
+      {
+        op: "create_collection",
+        id: collectionId,
+        projectId: input.project_id,
+        name: input.name,
+        schema,
+        rows: input.mockData ?? [],
+        source: (input.useMockData ?? true) ? "manual" : "api",
+        ...(input.keyField ? { keyField: input.keyField } : {}),
+      },
+    ],
+    collectionId,
+    name: input.name,
+    schema,
+    roles,
+  });
 }
 
 function column(

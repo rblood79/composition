@@ -3,6 +3,8 @@
  * plan and its mode, and the run input. The catalog host and the Creator read these; the old
  * store execution (`quickConnect.ts`) re-exports them.
  */
+import type { DataOp } from "@composition/shared";
+import type { ViewQuery } from "../../../../../../../packages/shared/src/catalog/document/types";
 import type {
   DataField,
   DataTableCreate,
@@ -61,10 +63,32 @@ export function targetHasBinding(
   return target.binding.props != null;
 }
 
-export interface ExecuteQuickConnectInput {
-  input: DataTableCreate;
+/** ADR-355 — tables to make (none = they are there) and how the target reads one of them. */
+export interface QuickConnectMade {
+  readonly ops: readonly DataOp[];
+  readonly collectionId: string;
+  /** Names the history entry of what is made. */
+  readonly name: string;
+  /** The connected table's fields (a Table's columns). */
+  readonly schema: readonly DataField[];
+  /** Role → field id. */
+  readonly roles: Readonly<Record<string, string>>;
+  readonly view?: ViewQuery;
+  /** One row's key. */
+  readonly itemKey?: string;
+  /** A Chart's roles and settings, every one of its kind (`undefined` = none). */
+  readonly chart?: Readonly<Record<string, string | string[] | undefined>>;
+  /** The item's texts (`{#field}`); those not named let another table's fields go. */
+  readonly texts?: Readonly<{ title?: string; description?: string }>;
+}
+
+export type ExecuteQuickConnectInput = {
   target: QuickConnectTarget;
   projectId: string;
   /** Table 재연결 — 기존 컬럼을 새 schema 로 전면 교체 (명시적 선택일 때만 true) */
   replaceColumns?: boolean;
-}
+} & (
+  | { input: DataTableCreate }
+  /** Made from the document as it is when called (again if it changed while the engine loaded). */
+  | { make: () => QuickConnectMade }
+);

@@ -302,6 +302,14 @@ export function chartBindingRolesCommand(
       sameValue(base[key], chartRoleDef(key)?.defaultField)
     )
       delete base[key];
+  // (필수 칸의 해제는 앞의 표에 고를 열이 없었다는 뜻이다 — 이 표에서는 기본 열 이름부터 다시 본다.)
+  for (const key of CHART_ROLE_KEYS)
+    if (
+      (base[key] === "" ||
+        (Array.isArray(base[key]) && !(base[key] as unknown[]).length)) &&
+      chartRoleUse(base as never, key)?.required
+    )
+      delete base[key];
   const patch = reconcileChartRoles({
     props: base as never,
     columns,
