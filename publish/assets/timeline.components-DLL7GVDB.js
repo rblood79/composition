@@ -1,1 +1,0 @@
-import{fo as t,yo as n}from"./publish-C2HObe-p.js";import{Tt as e}from"./publish-rac-shared-BubYoJYt.js";var r=t(),i={en:{completed:`Completed`,current:`In progress`,upcoming:`Upcoming`},ko:{completed:`완료`,current:`진행 중`,upcoming:`예정`}};function a(t){let a=n(i)[t.status];return a?(0,r.jsx)(e,{children:a}):null}export{a as CatalogTimelineStatus};
