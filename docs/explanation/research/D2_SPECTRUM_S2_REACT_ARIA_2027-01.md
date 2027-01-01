@@ -18,6 +18,8 @@
 
 **상태 디자인은 실행 부품과 함께 정의할 필요가 있다.** [상태 조사](#12-상태-디자인-전수조사)에서는 219종을 검토해 592개 조합을 분류했다. SliderThumb의 키보드 포커스와 일반 Group의 상태 전달에서 우선 확인할 문제를 발견했다. [권장 아키텍처](#13-상태-디자인-권장-아키텍처)는 원본 하나에서 상태를 바꿔 보고 디자인 차이만 편집하는 방식이다. [타입별 판정표](#14-컴포넌트별-상태-판정표)에는 하위 부품과 자체 구현도 포함했다.
 
+**편집 비용은 갱신 범위에 따라 달라진다.** [Builder 측정](#15-builder-편집-비용과-조합-컴포넌트의-재사용-효과)에서 Button 100개에 같은 Hover 색을 공유하면 문서 JSON 증가량은 7,600바이트에서 344바이트로 줄었지만 재수정 시 resolver 방문 수는 같았다. [상태 편집의 갱신 범위](#상태-편집의-갱신-범위)에서는 공통 부품의 디자인 공유와 재계산을 줄이는 방법을 나눠 제안한다.
+
 ## 2. 현재 S2에 의존하는 지점
 
 [Builder 패키지](../../../apps/builder/package.json#L46)는 RAC와 React Stately를 실행 의존성으로, S2와 Spectrum Design Data를 개발 의존성으로 선언한다. 앱과 패키지의 제품 소스에서 테스트와 fixture 등을 제외한 TS·JS·CSS 3,196개를 조사했을 때 S2 패키지를 직접 가져오는 곳은 0개였다. 이 수치는 S2에서 가져온 값이나 동작 규칙의 수를 나타내지 않는다.
@@ -1275,6 +1277,26 @@ Chrome에서 [실제 DOM 렌더링 경로](../../../apps/builder/src/builder/cat
 
 우선 SliderThumb의 키보드 포커스와 일반 Group의 상태 전달을 바로잡고, 나머지 무변화 사례는 의도한 표현인지 결정한다. 이후 상태와 부품의 연결, 저장 모델, Library 편집, 렌더러 대조, AI의 계약 조회 순으로 검증하는 방안을 권장한다. 이 순서는 연구 결과에 따른 제안이다.
 
+### 상태 편집의 갱신 범위
+
+[§15의 측정](#15-builder-편집-비용과-조합-컴포넌트의-재사용-효과)을 바탕으로 **미리보기와 저장을 분리하고, 실제로 달라지는 값과 부품에 맞춰 갱신 범위를 정하는 방식**을 권장한다. 같은 Hover라도 배경색만 달라질 때와 padding까지 바뀔 때의 비용이 다르다.
+
+| 변경의 영향           | 권장 처리                                                                          | 유지할 조건                                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 칠만 변경             | 선택한 부품의 기존 배치를 사용해 색·배경·배치에 영향을 주지 않는 링을 다시 그린다. | 글자색을 상속받는 자식과 이전·다음 그리기 영역을 함께 갱신한다. 미리보기 선택은 문서, History, 저장 대기열에 쓰지 않는다. |
+| 치수·글자 측정 변경   | 크기, 여백, 글꼴 등이 바뀌면 영향받는 배치 영역을 다시 계산한다.                   | 부모 크기, 줄바꿈, 뒤따르는 형제의 위치까지 확인한다.                                                                     |
+| 부품의 표시·구조 변경 | 오류 문구, 선택 열, 펼침 패널, 팝오버의 표시 조건을 다시 평가한다.                 | 실제 표시할 자식과 오버레이 위치를 확인한 후 필요한 배치를 갱신한다.                                                      |
+| 원본 편집 확정        | 변경값을 한 명령으로 기록하고, 해당 원본을 사용하는 인스턴스와 중첩 부품을 찾는다. | 개별 지정과 명시적인 동일값, 초기화·상속, 실행 취소를 보존한다. 미리보기만 취소하면 문서 변경은 없다.                     |
+
+조합 컴포넌트는 **공통 규칙과 부품 경로**를 공유한다. 최종 색과 위치를 정할 때는 부모의 선택 상태, 테마, 변형과 인스턴스별 재정의를 함께 읽는다. 예를 들어 [SliderThumb의 위치](../../../packages/shared/src/catalog/runtime/presence.ts#L2342)는 손잡이 순서와 값에 따라 달라지고, [필드의 Button](../../../packages/shared/src/catalog/runtime/presence.ts#L3858)은 부모의 열림·비활성 상태를 받는다. 타입과 상태 이름만으로 최종 결과를 재사용하면 이런 차이를 잃는다.
+
+권장 적용 순서는 다음과 같다.
+
+1. 배치가 유지되는 상태의 미리보기부터 그리기만 갱신하고, 편집 확정 시 기존 문서 명령을 실행한다. 배치·구조에 영향을 주는 변경은 기존 계산 경로를 유지한다.
+2. [그래프의 기존 의존 관계](../../../packages/shared/src/catalog/document/graph.ts#L2708)를 활용해 원본과 템플릿 위치에서 실제 렌더 레코드를 찾는 역방향 색인을 검토한다. 일반 페이지의 전체 검색과 Library의 전체 재해석을 각각 줄일 수 있는지 본다. 삽입·삭제·원본 교체·실행 취소 때 색인을 유지하는 비용도 잰다.
+3. [기존 조건 트리 캐시](../../../packages/shared/src/catalog/rule/conditionTree.ts#L173)를 재사용하고, 기본 부품의 상태별 디자인을 공유한다. 문서에는 작성한 차이만 남긴다. §14의 592개 조합은 조사 목록이며 개별 인스턴스에 복제할 데이터가 아니다.
+4. Properties와 AI가 반복해서 읽는 고정 생성 계약은 디자인 시스템 버전과 라이브러리 범위별로 캐시할 수 있는지 확인한다. [AI의 계약 조회](../../../apps/builder/src/services/ai/compiler/builderHost.ts#L25) 중 현재 선택, 문서값, 상속 결과와 실행 직전의 [문서 일치 확인](../../../apps/builder/src/services/ai/compiler/runtime.ts#L121)은 계속 최신 상태를 읽는다. 이 항목의 성능 효과는 아직 측정하지 않았다.
+
 ## 14. 컴포넌트별 상태 판정표
 
 [조사 방법과 한계](#조사-방법과-검증-한계) · [9건의 실측 결과](#실제-입력으로-화면-변화가-없었던-9건) · [Group의 전달 누락](#일반-group의-상태-전달-누락-2건) · [권장 아키텍처](#13-상태-디자인-권장-아키텍처)
@@ -1548,3 +1570,102 @@ Chrome에서 [실제 DOM 렌더링 경로](../../../apps/builder/src/builder/cat
 | [SwitchIndicator](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L98)       | DOM·자체            | —                  | 상위 SwitchButton의 손잡이 위치      |
 | [Timeline](../../../packages/shared/src/catalog/runtime/dom/delegated.schedule.ts#L139)               | DOM·자체            | —                  | —                                    |
 | [TimelineItem](../../../packages/shared/src/catalog/runtime/dom/delegated.schedule.ts#L190)           | DOM·자체            | —                  | —                                    |
+
+## 15. Builder 편집 비용과 조합 컴포넌트의 재사용 효과
+
+**상태별 디자인을 공유하면 반복되는 저장값을 줄일 수 있다. 원본을 수정할 때의 재계산 범위는 별도로 줄여야 한다.** S2는 이미 [개발 의존성](../../../apps/builder/package.json#L54)이고, [팔레트 삽입](../../../apps/builder/src/builder/catalogRuntime/paletteInsert.ts#L96)은 원본과 다른 값만 기록한다. [Library 카드](../../../apps/builder/src/builder/catalogRuntime/componentsPage.ts#L1412)도 상태마다 인스턴스를 만들지 않는다. D2의 기준을 RAC로 변경하는 것만으로 초기 로딩이나 번들 크기, Canvas 프레임 시간이 개선된다는 근거는 이번 조사에서 얻지 못했다.
+
+Composition `e96c086a00`의 기본 디자인 시스템 `spectrum2`에서 새 임시 문서와 실제 [CatalogWorkspace](../../../apps/builder/src/builder/catalogRuntime/workspace.ts#L1205), [Rust 레이아웃 WASM](../../../apps/builder/src/builder/catalogRuntime/__tests__/support/nodeLayoutEngine.ts#L64)을 사용했다. 아래는 현재 경로의 측정과 [§13의 갱신 방식](#상태-편집의-갱신-범위)을 일부 모사한 실험이다. 권장 아키텍처 전체를 구현한 뒤의 성능은 미측정이다.
+
+### Hover 색을 미리 보고 복원하는 비용
+
+한 버튼의 Hover 배경색을 보여 준 뒤 원래 상태로 돌아오는 **한 쌍**을 비교했다. 두 경로 모두 적용과 복원 때 [Button의 도형](../../../apps/builder/src/builder/catalogRuntime/ruleShapes.ts#L322)을 각각 계산했다.
+
+- **범용 미리보기** — 크기와 간격 변경도 지원하는 [`previewRecord`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L9399)에 색을 임시로 적용하고 다시 해제했다.
+- **칠만 계산한 실험** — 같은 레코드의 `stateVisual.hover`를 기존 작성값에 겹쳐 도형을 계산하고, 복원 시 원래 입력을 사용했다. 레이아웃은 그대로 두었다.
+
+| 대상                       | 현재 뷰 레코드 | 레이아웃 호출 수 | Rust 레이아웃 방문 수 | 범용 경로 중앙값 | 칠만 계산한 중앙값 |
+| -------------------------- | -------------: | ---------------: | --------------------: | ---------------: | -----------------: |
+| Library의 Button / Primary |          3,613 |            6 → 0 |               804 → 0 |         2.202 ms |           0.031 ms |
+| ButtonGroup 내부 Button    |            308 |            2 → 0 |                 2 → 0 |         0.070 ms |           0.036 ms |
+| Select의 트리거 Button     |            353 |            2 → 0 |                 2 → 0 |         0.065 ms |           0.031 ms |
+
+Library 표본은 Button을 하나 배치한 뒤 원본을 열고 잠금을 풀어 카드의 Primary 인스턴스를 골랐다. 일반 페이지 두 표본에는 각각 관련 없는 Switch 50개도 배치했다. 세 표본 모두 두 경로의 적용·복원 도형 배열이 일치했고 버튼의 상자 위치와 크기, 문서 JSON과 History 길이가 유지됐다.
+
+이 비교는 **상태 편집용 미리보기를 어떻게 구현할지** 판단하기 위한 것이다. 현재 Canvas에서 마우스가 진입할 때마다 범용 미리보기를 호출한다고 가정할 수 없다. 칠만 계산한 실험은 UI 상태 전파, 구독자 통지, 전체 자식 갱신, Skia 재합성, GPU 출력까지 포함하지 않는다.
+
+### 원본 변경이 전파되는 범위
+
+잠금을 푼 Library에서 [`setLibraryDefault`](../../../packages/shared/src/catalog/commands/components.ts#L76)의 `stateRules`를 통해 Button의 Hover 배경색 하나를 지정하고 다시 바꿨다. 두 번째 쓰기는 문서 항목 1개와 History 1건을 변경했다. Button 레코드 124개 중 81개에서 해당 Hover 색이 바뀌었다. 그런데 [Components 뷰는 증분 처리에서 빠지고](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L11824) [두 뷰의 루트를 다시 처리](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L11934)해 Library·Local의 레코드 3,613개를 모두 다시 해석했다. 레이아웃 호출은 3회, Rust 레이아웃 방문은 402회였다.
+
+잠금 해제로 복사된 원본 루트의 기본 배경색을 직접 수정한 대조군에서도 3,613개를 다시 해석했다. 한편 Hover 재정의는 카드의 변형 인스턴스에 도달했으나 복사된 원본 루트 자체에서는 같은 `stateVisual.hover`를 확인하지 못했다. 상태 편집을 구현할 때 두 위치를 따로 검증해야 한다. 81개는 그 색이 바뀐 레코드 수다. 자식의 색 상속과 배치 의존성까지 포함한 최소 갱신 수는 추가로 확인해야 한다.
+
+일반 페이지에서는 독립 Button 1개와 ButtonGroup 10개에 든 Button 20개를 유지하고 관련 없는 Switch만 늘렸다. 두 번째 원본 수정 시 [의존성 검사](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L10031)와 [레이아웃 입력 방문](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L11911)을 구분해 셌다.
+
+| 추가 Switch | 현재 레코드 | 원본 의존성 검사 | Hover 색이 바뀐 Button | 레이아웃 입력 방문 |
+| ----------: | ----------: | ---------------: | ---------------------: | -----------------: |
+|           0 |          74 |               74 |                     21 |                 74 |
+|          30 |         254 |              254 |                     21 |                 74 |
+|          90 |         614 |              614 |                     21 |                 74 |
+
+세 표본 모두 Hover 색이 바뀐 Button은 21개였고, 레이아웃 입력 방문은 74회였다. 개발 카운터 `overrideDependentsScanned`로 확인한 검색 범위는 74개에서 614개로 늘었다. 이 경우에는 이미 갱신 대상이 제한되어 있고, 원본을 참조하는 위치를 찾는 검색 비용에 개선 여지가 있다.
+
+### 동일한 상태값을 공유할 때의 저장량
+
+일반 페이지에 같은 기본 Button을 배치하고 Hover 배경색 한 값을 [원본 재정의](../../../packages/shared/src/catalog/commands/components.ts#L76)에 한 번 쓰거나, 모든 노드의 `stateRules`에 개별 지정했다. 개별 지정은 비교를 위해 하나의 트랜잭션에 여러 `put`을 묶었다. 두 경로 모두 최초 지정과 재수정을 각각 한 명령으로 실행하고, 전체 대상의 Hover 값과 실행 취소 결과를 확인했다.
+
+| Button 수 | 원본에 첫 지정 | 개별 노드에 첫 지정 | 재수정 시 변경 항목 수 (원본 / 개별) |
+| --------: | -------------: | ------------------: | -----------------------------------: |
+|         1 |         +344 B |               +76 B |                                1 / 1 |
+|        30 |         +344 B |            +2,280 B |                               1 / 30 |
+|       100 |         +344 B |            +7,600 B |                              1 / 100 |
+|       300 |         +344 B |           +22,800 B |                              1 / 300 |
+
+수치는 [문서 내보내기 결과](../../../packages/shared/src/catalog/document/graph.ts#L2749)를 압축 전 UTF-8 JSON으로 직렬화했을 때의 **증가량**이다. 첫 원본 쓰기에는 재정의 항목과 프로젝트 참조를 만드는 비용이 있어 Button 1개에서는 개별 지정이 작았다. Button 100개에서는 같은 값을 공유해 증가량을 약 95.5% 줄였다. 실제 IndexedDB 쓰기량, 전체 프로젝트 크기, 메모리, 게시 번들의 절감률은 이 실험으로 알 수 없다.
+
+Button 100개의 Hover 색을 다시 바꿀 때 resolver 방문 수는 두 경로 모두 401회였고 레이아웃 입력 방문은 원본 301회, 개별 100회였다. [현재 트랜잭션 판정](../../../packages/shared/src/catalog/transactions/transaction.ts#L244)은 `stateRules`에 쓰면 색만 바뀌어도 배치에 영향을 주는 것으로 처리한다. 이 사례에서 저장 항목 수를 줄여도 다시 해석하는 작업까지 줄어들지는 않았다.
+
+### 조합 컴포넌트의 공통 부품 재사용
+
+[§12의 Library 카드](#library-표본과-편집-범위) 107종에서 각 기본 원본의 자식과 중첩 원본을 한 번씩 전개해 부품의 등장 위치를 셌다. 숨겨진 조건부 부품과 아직 열지 않은 본문을 포함한 정적 수치다. 같은 자리가 여러 행에 걸치므로 합산하지 않는다.
+
+| 재사용 단위              | 포함 카드 수 | 등장 위치 수 |
+| ------------------------ | -----------: | -----------: |
+| Button primitive         |           43 |          155 |
+| Button 공통 원본 참조    |           34 |          108 |
+| FieldButton 원본 참조    |            9 |           25 |
+| CheckboxButton primitive |           23 |          149 |
+| SliderThumb primitive    |            2 |            3 |
+
+**여러 조합이 같은 부품의 상태 디자인을 공유하면 한 곳에서 규칙을 수정할 수 있다.** 예를 들어 [SliderThumb의 키보드 포커스](#실제-입력으로-화면-변화가-없었던-9건)는 Slider와 RangeSlider의 손잡이 세 곳에서 공통으로 검증할 수 있다. 다만 같은 primitive를 사용해도 원본이 다르면 변경 전파 범위가 달라진다.
+
+| 한 번에 하나씩 배치한 대상 | 내부 Button 수 | Button 원본의 새 Hover 색을 받은 수 |
+| -------------------------- | -------------: | ----------------------------------: |
+| ButtonGroup                |              2 |                                   2 |
+| Select                     |              1 |                                   1 |
+| ComboBox                   |              1 |                                   1 |
+| DatePicker                 |              3 |                                   1 |
+| DateRangePicker            |              3 |                                   1 |
+
+[Select](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L6767)는 Button 원본을 직접 사용한다. [DatePicker](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L8563)는 [FieldButton을 거쳐](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L10082) Button을 참조하지만, 내부 달력의 두 버튼은 별도 경로로 만들어진다. 따라서 공통 원본의 한 번의 변경이 위 155자리 모두에 전달된다고 볼 수 없다.
+
+### 배치를 다시 계산해야 하는 조건
+
+각 표본에서 대상 컴포넌트 뒤에 Switch를 두고 [문서 명령](../../../apps/builder/src/builder/catalogRuntime/workspace.ts#L1205)으로 값을 변경했다. [`getGeometry`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3638)의 `x`, `y`, `width`, `height` 중 하나 이상이 달라진 레코드와 기준선(`baseline`) 변화까지 포함한 레코드를 구분했다.
+
+| 상태·속성 변경                                  | 위치·크기 변화 | 기준선 포함 변화 | 관찰                                    |
+| ----------------------------------------------- | -------------: | ---------------: | --------------------------------------- |
+| Button 비활성화                                 |              0 |                0 | 기본 표본에서 배치 유지                 |
+| Checkbox 선택                                   |              0 |                0 | 기본 표본에서 배치 유지                 |
+| Button 크기 M → L                               |              3 |                4 | 버튼 높이 32 → 40px                     |
+| 오류 문구가 있는 TextField의 `isInvalid` 활성화 |              3 |                4 | 뒤의 Switch가 아래로 이동               |
+| Accordion의 펼친 항목 닫기                      |              6 |                7 | 패널이 접히면서 뒤의 Switch가 위로 이동 |
+| Select 열기                                     |             14 |               14 | 팝오버와 내부 항목의 배치 변화          |
+
+기본 표본에서 배치가 유지된 상태도 사용자가 여백이나 글자 크기를 바꾸면 결과가 달라질 수 있다. [표시할 오류 부품](../../../packages/shared/src/catalog/runtime/presence.ts#L1509)이나 [오버레이](../../../packages/shared/src/catalog/runtime/overlayState.ts#L69)가 바뀔 때도 같은 점을 고려한다.
+
+### 측정 조건과 다음 검증
+
+Node·Vitest에서 자동 저장 스케줄링을 끄고, 원본 편집·저장량 실험과 미리보기의 호출·방문 수를 각각 두 차례 확인했다. 시간은 미리보기 경로별로 준비 실행 8쌍을 거쳐 순서를 교대한 12개 묶음에서 측정했다. 묶음마다 각 경로를 20쌍 실행한 평균을 구하고 그 12개 값의 중앙값을 보고했다.
+
+다음 검증에서는 실제 Builder에서 상태 선택과 편집 확정을 따로 측정한다. 의존성 검사 수, 다시 해석한 레코드 수, 구독자 갱신 수와 프레임 시간 p50·p95·p99를 비교하고, 원본·인스턴스·중첩 부품에서 Canvas와 Preview 결과 및 실행 취소가 일치하는지 확인한다.
