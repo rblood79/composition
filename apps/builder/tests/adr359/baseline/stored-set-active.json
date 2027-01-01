@@ -1,0 +1,46 @@
+{
+  "nothing (control)": {
+    "opens": "as written",
+    "replaced": 1
+  },
+  "CardPreview's class": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V3", "V7"],
+    "replaced": 0
+  },
+  "TextArea's receiver": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V9"],
+    "replaced": 0
+  },
+  "Input's class aliases": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V9"],
+    "replaced": 0
+  },
+  "Card's element": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V6"],
+    "replaced": 0
+  },
+  "Card generates no CSS": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V9"],
+    "replaced": 0
+  },
+  "Card's archetype": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V6"],
+    "replaced": 0
+  },
+  "Card has no structure": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V6", "V7"],
+    "replaced": 0
+  },
+  "Card's box is drawn by hand": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V1"],
+    "replaced": 0
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "now": {
+    "S-true": {
+      "width": 8,
+      "height": 8,
+      "minWidth": 8,
+      "minHeight": 8,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    "S-false": {
+      "width": "fit-content",
+      "minHeight": 24,
+      "paddingX": 9,
+      "paddingY": 3
+    },
+    "M-true": {
+      "width": 10,
+      "height": 10,
+      "minWidth": 10,
+      "minHeight": 10,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    "M-false": {
+      "width": "fit-content",
+      "minHeight": 32,
+      "paddingX": 12,
+      "paddingY": 6
+    },
+    "L-true": {
+      "width": 12,
+      "height": 12,
+      "minWidth": 12,
+      "minHeight": 12,
+      "paddingX": 0,
+      "paddingY": 0
+    },
+    "L-false": {
+      "width": "fit-content",
+      "minHeight": 40,
+      "paddingX": 15,
+      "paddingY": 9
+    }
+  },
+  "renamed": {
+    "S-true": {
+      "width": "fit-content",
+      "minHeight": 24,
+      "paddingX": 9,
+      "paddingY": 3
+    },
+    "S-false": {
+      "width": "fit-content",
+      "minHeight": 24,
+      "paddingX": 9,
+      "paddingY": 3
+    },
+    "M-true": {
+      "width": "fit-content",
+      "minHeight": 32,
+      "paddingX": 12,
+      "paddingY": 6
+    },
+    "M-false": {
+      "width": "fit-content",
+      "minHeight": 32,
+      "paddingX": 12,
+      "paddingY": 6
+    },
+    "L-true": {
+      "width": "fit-content",
+      "minHeight": 40,
+      "paddingX": 15,
+      "paddingY": 9
+    },
+    "L-false": {
+      "width": "fit-content",
+      "minHeight": 40,
+      "paddingX": 15,
+      "paddingY": 9
+    }
+  }
+}

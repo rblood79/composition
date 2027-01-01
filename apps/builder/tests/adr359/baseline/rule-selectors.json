@@ -1,0 +1,5134 @@
+{
+  "rules": 187,
+  "all": {
+    "types": 107,
+    "places": 1177
+  },
+  "racClass": {
+    "types": 83,
+    "places": 783
+  },
+  "data": {
+    "types": 60,
+    "places": 438
+  },
+  "slot": {
+    "types": 39,
+    "places": 270
+  },
+  "any": {
+    "types": 96,
+    "places": 1020
+  },
+  "byPlace": {
+    "delegation.states": 11,
+    "named": 223,
+    "partStateStyles": 198,
+    "rootSelectors": 294,
+    "rootSelectors.nested": 22,
+    "sizeSelectors": 181,
+    "staticSelectors": 91
+  },
+  "rows": [
+    {
+      "type": "ActionBar",
+      "place": "staticSelectors",
+      "selector": "> div:not(.react-aria-ActionButtonGroup)"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "place": "rootSelectors",
+      "selector": "&[data-selection-mode=\"single\"] [slot=\"selection\"]"
+    },
+    {
+      "type": "SelectBox",
+      "place": "named",
+      "selector": "> [slot=\"label\"]"
+    },
+    {
+      "type": "SelectBox",
+      "place": "named",
+      "selector": "> [slot=\"illustration\"]"
+    },
+    {
+      "type": "SelectBox",
+      "place": "named",
+      "selector": "> [slot=\"label\"]"
+    },
+    {
+      "type": "SelectBox",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "SelectBox",
+      "place": "named",
+      "selector": "&:has([slot=\"label\"]):not(:has([slot=\"description\"])) > [slot=\"illustration\"]"
+    },
+    {
+      "type": "SelectBox",
+      "place": "named",
+      "selector": "&:not(:has([slot=\"illustration\"]))"
+    },
+    {
+      "type": "SelectBox",
+      "place": "rootSelectors",
+      "selector": "& > .react-aria-Text.react-aria-Text"
+    },
+    {
+      "type": "SelectBox",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"] [slot=\"description\"]"
+    },
+    {
+      "type": "SelectBox",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] [slot=\"selection\"]"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "AvatarGroup",
+      "place": "named",
+      "selector": "> .react-aria-Avatar"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge]:not([data-dot])"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge] > .badge-text"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-overflow-mode=\"wrap\"]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-overflow-mode=\"truncate\"]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-dot]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-dot][data-size=\"XS\"]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-dot][data-size=\"S\"]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-dot][data-size=\"M\"]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-dot][data-size=\"L\"]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-dot][data-size=\"XL\"]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-pulsing]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge]"
+    },
+    {
+      "type": "Badge",
+      "place": "rootSelectors",
+      "selector": "&[data-badge][data-fill-style=\"outline\"]"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Breadcrumb > .react-aria-Link%"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Breadcrumb"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Breadcrumb > .react-aria-Icon"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Breadcrumb > .react-aria-Icon svg"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Breadcrumb > .react-aria-Link"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "rootSelectors",
+      "selector": "& :is(.breadcrumb-link, .breadcrumb-current, .react-aria-Breadcrumb > .react-aria-Link) .react-aria-Text"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] :is(.breadcrumb-link, .react-aria-Breadcrumb > .react-aria-Link)"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Breadcrumb"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Breadcrumb"
+    },
+    {
+      "type": "Breadcrumbs",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Breadcrumb"
+    },
+    {
+      "type": "Button",
+      "place": "partStateStyles",
+      "selector": "&:not([slot='chevron'], [slot='drag'], [slot='trigger'])%"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Button",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "Calendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarCell%"
+    },
+    {
+      "type": "Calendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarCell%::before"
+    },
+    {
+      "type": "Calendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarCell%::after"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header .react-aria-Select"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header .react-aria-Select .react-aria-Button"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header :is(.react-aria-Heading, .react-aria-CalendarHeading)"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button[data-hovered]"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button[data-pressed]"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button[data-disabled]"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button > .react-aria-Icon"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell:where([data-hovered])"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell:where([data-today])::after"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell[data-outside-month]"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell:where([data-pressed])"
+    },
+    {
+      "type": "Calendar",
+      "place": "rootSelectors",
+      "selector": "& > .react-aria-FieldError"
+    },
+    {
+      "type": "CalendarGrid",
+      "place": "rootSelectors",
+      "selector": "&:where([data-catalog-id])"
+    },
+    {
+      "type": "CalendarGrid",
+      "place": "rootSelectors",
+      "selector": "&:where([data-catalog-id]) .react-aria-CalendarGridHeader th"
+    },
+    {
+      "type": "CalendarGrid",
+      "place": "rootSelectors",
+      "selector": "&:where([data-catalog-id]) :where(.react-aria-CalendarGridBody) td"
+    },
+    {
+      "type": "CalendarGrid",
+      "place": "rootSelectors",
+      "selector": "&:where([data-catalog-id]) :where(.react-aria-CalendarGridBody) td .react-aria-CalendarCell"
+    },
+    {
+      "type": "Card",
+      "place": "partStateStyles",
+      "selector": "&% .react-aria-CardPreview"
+    },
+    {
+      "type": "Card",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-Content"
+    },
+    {
+      "type": "Card",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-Footer"
+    },
+    {
+      "type": "Card",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"title\"]"
+    },
+    {
+      "type": "Card",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-Image[slot=\"thumbnail\"]"
+    },
+    {
+      "type": "Card",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Footer"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"title\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Image[slot=\"thumbnail\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Footer"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"title\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Image[slot=\"thumbnail\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Footer"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"title\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Image[slot=\"thumbnail\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Footer"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"title\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Image[slot=\"thumbnail\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Footer"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"title\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Card",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Image[slot=\"thumbnail\"]"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"horizontal\"]::after"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"]::after"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-nested]::after"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-variant=\"pill\"]::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"horizontal\"][data-variant=\"pill\"]::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"][data-variant=\"pill\"]::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"horizontal\"][data-variant=\"pill\"]:not([aria-disabled=\"true\"]):hover::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"][data-variant=\"pill\"]:not([aria-disabled=\"true\"]):hover::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"horizontal\"][data-variant=\"pill\"][data-pressed]:not([aria-disabled=\"true\"])::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"][data-variant=\"pill\"][data-pressed]:not([aria-disabled=\"true\"])::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-reduced-motion]::before"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"horizontal\"] > .resizable-grip"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"] > .resizable-grip"
+    },
+    {
+      "type": "ResizableHandle",
+      "place": "rootSelectors",
+      "selector": "&[data-variant=\"pill\"][data-pressed]:not([aria-disabled=\"true\"])::before"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& > .gantt-list-resizer .react-aria-ColumnResizer"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& > .gantt-list-resizer .react-aria-ColumnResizer::before"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& > .gantt-list-resizer .react-aria-ColumnResizer:is([data-hovered], :active, [data-resizing])::before"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& > .gantt-list-resizer .react-aria-ColumnResizer[data-resizing]::before"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& > .gantt-list-resizer .react-aria-ColumnResizer[data-focus-visible]"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "&[data-handle-variant=\"pill\"] > .gantt-list-resizer .react-aria-ColumnResizer::before"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "&[data-handle-variant=\"pill\"] > .gantt-list-resizer .react-aria-ColumnResizer[data-hovered]::before"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "&[data-handle-variant=\"pill\"] > .gantt-list-resizer .react-aria-ColumnResizer:is(:active, [data-resizing])::before"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& :is([data-gantt-bar], [data-gantt-outside-label], [data-gantt-row-key], [data-gantt-baseline], [data-gantt-link])"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar=\"summary\"]:hover)) [data-gantt-bar]:not([data-gantt-lit], [data-gantt-bar=\"summary\"]:hover)"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar=\"summary\"]:hover)) [data-gantt-bar]:not([data-gantt-lit]) + [data-gantt-outside-label]"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar=\"summary\"]:hover)) .react-aria-Row:not(:has([data-gantt-bar][data-gantt-lit], [data-gantt-bar=\"summary\"]:hover)) :is([data-gantt-row-key], [data-gantt-baseline])"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& [data-gantt-body]:not([data-gantt-dragging]):is([data-gantt-active], :has(.react-aria-Row[data-hovered] [data-gantt-bar=\"summary\"]:hover)) [data-gantt-link]:not([data-gantt-lit])"
+    },
+    {
+      "type": "Gantt",
+      "place": "rootSelectors",
+      "selector": "& [data-gantt-body]:not([data-gantt-dragging]) [data-gantt-link][data-gantt-lit]"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-time-column[data-schedule-weekend]"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-time-column[data-schedule-today] .schedule-column-title"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-time-event[data-schedule-band]"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-cell[data-schedule-weekend]"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-cell[data-outside-month] .schedule-day"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-cell[data-hovered] .schedule-day"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-cell[data-selected] .schedule-day"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-cell[data-schedule-today] .schedule-day::after"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& .schedule-cell[data-schedule-today][data-selected] .schedule-day::after"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& :is(.schedule-cell, .schedule-time-event)[data-focus-visible]"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& :is(.schedule-band, .schedule-time-event)[data-continues-before]"
+    },
+    {
+      "type": "EventCalendarView",
+      "place": "rootSelectors",
+      "selector": "& :is(.schedule-band, .schedule-time-event)[data-continues-after]"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"date\"]"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"date\"]"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"date\"]"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "rootSelectors",
+      "selector": "&[data-status]:not([data-status=\"upcoming\"]) > .timeline-marker"
+    },
+    {
+      "type": "TimelineItem",
+      "place": "rootSelectors",
+      "selector": "&[data-status=\"completed\"] > .timeline-connector"
+    },
+    {
+      "type": "Step",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Step",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Step",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Step",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "Step",
+      "place": "rootSelectors",
+      "selector": "& > .step-link[data-disabled]"
+    },
+    {
+      "type": "Step",
+      "place": "rootSelectors",
+      "selector": "& > .step-link[data-focus-visible]"
+    },
+    {
+      "type": "Step",
+      "place": "rootSelectors",
+      "selector": "&[data-step-state=\"completed\"] > .step-track"
+    },
+    {
+      "type": "Step",
+      "place": "rootSelectors",
+      "selector": "&[data-step-state]:not([data-step-state=\"incomplete\"]) .step-visual"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "& .rating-star[data-fill=\"full\"] > .rating-star-outline"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "& .rating-star[data-fill=\"empty\"] > .rating-star-filled"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "& .rating-star[data-fill=\"half\"] > .rating-star-filled"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "&:not([data-disabled]) .rating-track > *"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "&:has(.rating-thumb[data-focus-visible])"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "&:not([data-disabled]) .rating-track:has(:hover) .rating-star-filled"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "&:not([data-disabled]) .rating-track:has(:hover) .rating-star-outline"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "&:not([data-disabled]) .rating-star:hover ~ * > .rating-star-filled"
+    },
+    {
+      "type": "Rating",
+      "place": "rootSelectors",
+      "selector": "&:not([data-disabled]) .rating-star:hover ~ * > .rating-star-outline"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"XS\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"S\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"M\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"L\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"XL\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"XS\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"S\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"M\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"L\"]"
+    },
+    {
+      "type": "CardView",
+      "place": "named",
+      "selector": "&[data-size=\"XL\"]"
+    },
+    {
+      "type": "Checkbox",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CheckboxButton%"
+    },
+    {
+      "type": "Checkbox",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CheckboxButton% .checkbox"
+    },
+    {
+      "type": "Checkbox",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CheckboxButton% .checkbox svg"
+    },
+    {
+      "type": "Checkbox",
+      "place": "staticSelectors",
+      "selector": ".react-aria-CheckboxButton"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"] .react-aria-CheckboxButton .checkbox"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"] .react-aria-CheckboxButton .checkbox svg"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"] .react-aria-CheckboxButton .checkbox"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"] .react-aria-CheckboxButton .checkbox svg"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"] .react-aria-CheckboxButton .checkbox"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"] .react-aria-CheckboxButton .checkbox svg"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"] .react-aria-CheckboxButton .checkbox"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"] .react-aria-CheckboxButton .checkbox svg"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CheckboxButton .checkbox"
+    },
+    {
+      "type": "Checkbox",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CheckboxButton .checkbox svg"
+    },
+    {
+      "type": "Checkbox",
+      "place": "named",
+      "selector": ".react-aria-CheckboxButton"
+    },
+    {
+      "type": "Checkbox",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "CheckboxGroup",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "ColorArea",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] .react-aria-ColorThumb"
+    },
+    {
+      "type": "ColorField",
+      "place": "staticSelectors",
+      "selector": ":is(.react-aria-Text[slot=\"prefix\"], .react-aria-Icon[slot=\"prefix\"])"
+    },
+    {
+      "type": "ColorField",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ColorField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ColorField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ColorField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ColorField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ColorField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ColorField",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "ColorField",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "ColorField",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "ColorField",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "staticSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "staticSelectors",
+      "selector": ".react-aria-SliderTrack"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "named",
+      "selector": ".react-aria-SliderTrack"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "named",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "named",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "named",
+      "selector": ".react-aria-SliderTrack"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"horizontal\"] .react-aria-ColorThumb"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"] .react-aria-ColorThumb"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] .react-aria-SliderTrack"
+    },
+    {
+      "type": "ColorSlider",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] .react-aria-ColorThumb"
+    },
+    {
+      "type": "ColorSwatch",
+      "place": "named",
+      "selector": ".react-aria-ColorSwatchPicker > .react-aria-ColorSwatchPickerItem"
+    },
+    {
+      "type": "ColorSwatchPicker",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-ColorSwatchPickerItem%"
+    },
+    {
+      "type": "ColorWheel",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] .react-aria-ColorWheelTrack"
+    },
+    {
+      "type": "ColorWheel",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] .react-aria-ColorThumb"
+    },
+    {
+      "type": "ColorWheel",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] .color-wheel-inner-ring"
+    },
+    {
+      "type": "ComboBox",
+      "place": "staticSelectors",
+      "selector": ":is(.react-aria-Text[slot=\"prefix\"], .react-aria-Icon[slot=\"prefix\"])"
+    },
+    {
+      "type": "ComboBox",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"ComboBox\"][data-catalog-id]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"ComboBox\"]"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": ".react-aria-ListBox"
+    },
+    {
+      "type": "ComboBox",
+      "place": "named",
+      "selector": ".react-aria-Button"
+    },
+    {
+      "type": "DateField",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "DateField",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "DateField",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "DateField",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "DateField",
+      "place": "named",
+      "selector": ".react-aria-Group"
+    },
+    {
+      "type": "DateInput",
+      "place": "named",
+      "selector": ".react-aria-DateSegment"
+    },
+    {
+      "type": "DateInput",
+      "place": "delegation.states",
+      "selector": "[data-type=\"literal\"]"
+    },
+    {
+      "type": "DateInput",
+      "place": "delegation.states",
+      "selector": "[data-placeholder]"
+    },
+    {
+      "type": "DateInput",
+      "place": "delegation.states",
+      "selector": "[data-disabled]"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"DatePicker\"]"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": ".react-aria-Calendar"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": ".react-aria-DatePicker-time-field"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": ".react-aria-Group"
+    },
+    {
+      "type": "DatePicker",
+      "place": "delegation.states",
+      "selector": "[data-focus-within]:has(.react-aria-Button[data-focused])"
+    },
+    {
+      "type": "DatePicker",
+      "place": "delegation.states",
+      "selector": "[data-focus-within][data-invalid]:has(.react-aria-Button[data-focused])"
+    },
+    {
+      "type": "DatePicker",
+      "place": "delegation.states",
+      "selector": "[data-focus-visible]:has(.react-aria-Button[data-focused])"
+    },
+    {
+      "type": "DatePicker",
+      "place": "named",
+      "selector": ".react-aria-Button"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"DateRangePicker\"]"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": ".react-aria-RangeCalendar"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": ".react-aria-DateRangePicker-start-time"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": ".react-aria-DateRangePicker-end-time"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": ".react-aria-Group"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "delegation.states",
+      "selector": "[data-focus-within]:has(.react-aria-Button[data-focused])"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "delegation.states",
+      "selector": "[data-focus-within][data-invalid]:has(.react-aria-Button[data-focused])"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "delegation.states",
+      "selector": "[data-focus-visible]:has(.react-aria-Button[data-focused])"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": ".react-aria-Group > .react-aria-Text"
+    },
+    {
+      "type": "DateRangePicker",
+      "place": "named",
+      "selector": ".react-aria-Button"
+    },
+    {
+      "type": "SheetOverlay",
+      "place": "rootSelectors",
+      "selector": "&[data-exiting]"
+    },
+    {
+      "type": "SheetBackdrop",
+      "place": "rootSelectors",
+      "selector": "&[data-entering]"
+    },
+    {
+      "type": "Sheet",
+      "place": "rootSelectors",
+      "selector": "&[data-swipe-direction='bottom'] > .sheet-handle"
+    },
+    {
+      "type": "Sheet",
+      "place": "rootSelectors",
+      "selector": "&[data-swipe-direction='vertical'] > .sheet-handle"
+    },
+    {
+      "type": "Sheet",
+      "place": "rootSelectors",
+      "selector": "&[data-swipe-direction='top'] > .sheet-handle"
+    },
+    {
+      "type": "Sheet",
+      "place": "rootSelectors",
+      "selector": "&[data-swipe-direction='left'] > .sheet-handle"
+    },
+    {
+      "type": "Sheet",
+      "place": "rootSelectors",
+      "selector": "&[data-swipe-direction='horizontal'] > .sheet-handle"
+    },
+    {
+      "type": "Sheet",
+      "place": "rootSelectors",
+      "selector": "&[data-swipe-direction='right'] > .sheet-handle"
+    },
+    {
+      "type": "Sheet",
+      "place": "rootSelectors",
+      "selector": "&[data-has-descendants] > .sheet-handle"
+    },
+    {
+      "type": "SheetContent",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-ButtonGroup"
+    },
+    {
+      "type": "Dialog",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-ButtonGroup"
+    },
+    {
+      "type": "Dialog",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-ButtonGroup"
+    },
+    {
+      "type": "Dialog",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-ButtonGroup"
+    },
+    {
+      "type": "Dialog",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-ButtonGroup"
+    },
+    {
+      "type": "Dialog",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-ButtonGroup"
+    },
+    {
+      "type": "Dialog",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-ButtonGroup"
+    },
+    {
+      "type": "Dialog",
+      "place": "rootSelectors",
+      "selector": "& > .dialog-close-button[data-pressed]"
+    },
+    {
+      "type": "Dialog",
+      "place": "rootSelectors",
+      "selector": "& > .dialog-close-button:is([data-hovered], [data-pressed], [data-focus-visible])"
+    },
+    {
+      "type": "Dialog",
+      "place": "rootSelectors",
+      "selector": "& > .dialog-close-button[data-focus-visible]"
+    },
+    {
+      "type": "Disclosure",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-DisclosurePanel"
+    },
+    {
+      "type": "Disclosure",
+      "place": "named",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "named",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "named",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-DisclosurePanel > div"
+    },
+    {
+      "type": "Disclosure",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-DisclosurePanel > div"
+    },
+    {
+      "type": "Disclosure",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-DisclosurePanel > div"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-DisclosureHeader"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Heading"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger']"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'] > .react-aria-Text"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'][data-hovered]"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'][data-pressed]"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'][data-focus-visible]"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'][data-disabled]"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'] > .react-aria-Icon"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'] .react-aria-Icon svg"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Button[slot='trigger'][aria-expanded='true'] .react-aria-Icon[data-icon='chevron-right'] svg"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-DisclosurePanel > div"
+    },
+    {
+      "type": "Disclosure",
+      "place": "staticSelectors",
+      "selector": ".react-aria-DisclosurePanel > div > .react-aria-Text"
+    },
+    {
+      "type": "DropZone",
+      "place": "rootSelectors",
+      "selector": "&[data-drop-target] .react-aria-Illustration"
+    },
+    {
+      "type": "DropZone",
+      "place": "rootSelectors",
+      "selector": "&[data-drop-target] .dropzone-replace"
+    },
+    {
+      "type": "FieldLabel",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "ImageCropper",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-ImageCropper-preview"
+    },
+    {
+      "type": "ImageCropper",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-Slider"
+    },
+    {
+      "type": "ImageCropper",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-ImageCropper-actions"
+    },
+    {
+      "type": "FileUpload",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-FileUpload-list"
+    },
+    {
+      "type": "FileUpload",
+      "place": "staticSelectors",
+      "selector": ".react-aria-FileUpload-item"
+    },
+    {
+      "type": "FileUpload",
+      "place": "staticSelectors",
+      "selector": ".react-aria-FileUpload-item[data-focus-visible]"
+    },
+    {
+      "type": "FileUpload",
+      "place": "staticSelectors",
+      "selector": ".react-aria-FileUpload-row"
+    },
+    {
+      "type": "FileUpload",
+      "place": "staticSelectors",
+      "selector": ".react-aria-FileUpload-row > .react-aria-ProgressBar"
+    },
+    {
+      "type": "FileUpload",
+      "place": "staticSelectors",
+      "selector": ".react-aria-FileUpload-thumb"
+    },
+    {
+      "type": "GridList",
+      "place": "partStateStyles",
+      "selector": "& > .react-aria-GridListSection%"
+    },
+    {
+      "type": "GridList",
+      "place": "partStateStyles",
+      "selector": "& > .react-aria-GridListSection > .react-aria-GridListHeader%"
+    },
+    {
+      "type": "GridList",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-GridListHeader%"
+    },
+    {
+      "type": "GridList",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-DropIndicator%"
+    },
+    {
+      "type": "GridListItem",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Button[slot=\"drag\"]%"
+    },
+    {
+      "type": "GridListItem",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "GridListItem",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "GridListItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Image"
+    },
+    {
+      "type": "GridListItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon"
+    },
+    {
+      "type": "GridListItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-CheckboxField[slot=\"selection\"]"
+    },
+    {
+      "type": "GridListItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "&[data-dragging]"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "&[data-href]"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Image"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Icon"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CheckboxField[slot=\"selection\"]"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Text"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "GridListItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Button[slot=\"drag\"]"
+    },
+    {
+      "type": "Header",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Heading"
+    },
+    {
+      "type": "Header",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "IllustratedMessage",
+      "place": "named",
+      "selector": "> .react-aria-Illustration"
+    },
+    {
+      "type": "IllustratedMessage",
+      "place": "named",
+      "selector": "> .react-aria-Heading"
+    },
+    {
+      "type": "IllustratedMessage",
+      "place": "named",
+      "selector": "> .react-aria-Content"
+    },
+    {
+      "type": "IllustratedMessage",
+      "place": "named",
+      "selector": "> .react-aria-Illustration"
+    },
+    {
+      "type": "IllustratedMessage",
+      "place": "named",
+      "selector": "> .react-aria-Heading"
+    },
+    {
+      "type": "IllustratedMessage",
+      "place": "named",
+      "selector": "> .react-aria-Content"
+    },
+    {
+      "type": "InlineAlert",
+      "place": "named",
+      "selector": "> .react-aria-Heading"
+    },
+    {
+      "type": "InlineAlert",
+      "place": "named",
+      "selector": "> .react-aria-Heading"
+    },
+    {
+      "type": "InlineAlert",
+      "place": "named",
+      "selector": "> .react-aria-Heading"
+    },
+    {
+      "type": "InlineAlert",
+      "place": "named",
+      "selector": "> .react-aria-Heading"
+    },
+    {
+      "type": "Input",
+      "place": "rootSelectors",
+      "selector": "&[data-authored-color]::placeholder"
+    },
+    {
+      "type": "Label",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"label-content\"]"
+    },
+    {
+      "type": "Label",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"necessity-label\"]"
+    },
+    {
+      "type": "Label",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"necessity-space\"]"
+    },
+    {
+      "type": "Label",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Icon[slot=\"necessity-icon\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "ListBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "ListBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "ListBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "ListBox",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Header"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors",
+      "selector": "&:not(.react-aria-Popover *)"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem:not(:last-child)::after"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-selected]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-selected]:has(+ [data-selected])"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-selected] + [data-selected]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-focus-visible]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-selected][data-focus-visible]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-selected][data-pressed]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem [slot=\"label\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem [slot=\"description\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem:not([data-selected]) [slot=\"description\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-disabled] [slot=\"description\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxSection .react-aria-Header"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id]:is(.react-aria-Popover *)"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-Header"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors",
+      "selector": "&:is(.react-aria-Popover *)"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem:not([data-selection-mark])"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-selected]:not([data-selection-mark])::before"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem [slot=\"label\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem [slot=\"description\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-ListBoxItem[data-disabled] [slot=\"description\"]"
+    },
+    {
+      "type": "ListBox",
+      "place": "rootSelectors.nested",
+      "selector": ".react-aria-Header"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "&[data-dragging]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "& [slot=\"label\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "& [slot=\"description\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "& [slot=\"icon\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "& [slot=\"icon\"] > svg"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "&:not([data-selection-mark]):has(> [slot=\"icon\"])"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "&:not([data-selection-mark]):has(> [slot=\"icon\"]) > [slot=\"icon\"]"
+    },
+    {
+      "type": "ListBoxItem",
+      "place": "rootSelectors",
+      "selector": "&:not([data-selection-mark]):has(> [slot=\"icon\"]) > :not([slot=\"icon\"])"
+    },
+    {
+      "type": "Menu",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "Menu",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "Menu",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "Menu",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Separator"
+    },
+    {
+      "type": "Menu",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"MenuTrigger\"][data-size]"
+    },
+    {
+      "type": "Menu",
+      "place": "named",
+      "selector": "> .react-aria-Menu"
+    },
+    {
+      "type": "Menu",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"SubmenuTrigger\"][data-size]"
+    },
+    {
+      "type": "Menu",
+      "place": "named",
+      "selector": "> .react-aria-Menu"
+    },
+    {
+      "type": "MenuItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"single\"]::before"
+    },
+    {
+      "type": "MenuItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"multiple\"]::before"
+    },
+    {
+      "type": "MenuItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"multiple\"]%::before"
+    },
+    {
+      "type": "MenuItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"single\"]%::before"
+    },
+    {
+      "type": "MenuItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mark][data-selection-mode]::before"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "MenuItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Keyboard"
+    },
+    {
+      "type": "MenuItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Icon[slot=\"descriptor\"]"
+    },
+    {
+      "type": "Meter",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "Meter",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"white\"]"
+    },
+    {
+      "type": "Meter",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"white\"] .bar"
+    },
+    {
+      "type": "Meter",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"white\"] :is(.react-aria-Label, .value)"
+    },
+    {
+      "type": "Meter",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"black\"]"
+    },
+    {
+      "type": "Meter",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"black\"] .bar"
+    },
+    {
+      "type": "Meter",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"black\"] :is(.react-aria-Label, .value)"
+    },
+    {
+      "type": "Modal",
+      "place": "named",
+      "selector": "> .react-aria-Dialog"
+    },
+    {
+      "type": "Modal",
+      "place": "named",
+      "selector": "> .react-aria-Dialog"
+    },
+    {
+      "type": "Modal",
+      "place": "named",
+      "selector": "> .react-aria-Dialog"
+    },
+    {
+      "type": "Modal",
+      "place": "named",
+      "selector": "> .react-aria-Dialog"
+    },
+    {
+      "type": "Modal",
+      "place": "named",
+      "selector": "> .react-aria-Dialog"
+    },
+    {
+      "type": "Modal",
+      "place": "named",
+      "selector": "> .react-aria-Dialog"
+    },
+    {
+      "type": "NumberField",
+      "place": "staticSelectors",
+      "selector": ":is(.react-aria-Text[slot=\"prefix\"], .react-aria-Icon[slot=\"prefix\"])"
+    },
+    {
+      "type": "NumberField",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "NumberField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "NumberField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "NumberField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "NumberField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "NumberField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "NumberField",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "NumberField",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "NumberField",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "NumberField",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "NumberField",
+      "place": "named",
+      "selector": ".react-aria-Button"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-entering]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-exiting]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-open]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"top\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"bottom\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"right\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"left\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"top\"]:has(.react-aria-OverlayArrow)"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"bottom\"]:has(.react-aria-OverlayArrow)"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"right\"]:has(.react-aria-OverlayArrow)"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"left\"]:has(.react-aria-OverlayArrow)"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"bottom\"] .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"right\"] .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"left\"] .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id][data-entering]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id][data-exiting]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id][data-placement=\"top\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id][data-placement=\"bottom\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id][data-placement=\"left\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id][data-placement=\"right\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id][data-trigger=\"SubmenuTrigger\"]"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "&[data-catalog-id] .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "& > .catalog-edit-cell-body > .react-aria-Form"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "& .catalog-edit-cell-button:is([data-hovered], [data-pressed], [data-focus-visible])"
+    },
+    {
+      "type": "Popover",
+      "place": "rootSelectors",
+      "selector": "& .catalog-edit-cell-button[data-focus-visible]"
+    },
+    {
+      "type": "ProgressBar",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "ProgressBar",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"white\"]"
+    },
+    {
+      "type": "ProgressBar",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"white\"] :is(.react-aria-Label, .value)"
+    },
+    {
+      "type": "ProgressBar",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"black\"]"
+    },
+    {
+      "type": "ProgressBar",
+      "place": "rootSelectors",
+      "selector": "&[data-static-color=\"black\"] :is(.react-aria-Label, .value)"
+    },
+    {
+      "type": "Radio",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-RadioButton%"
+    },
+    {
+      "type": "Radio",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-RadioButton% .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "staticSelectors",
+      "selector": ".react-aria-RadioButton"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"][data-selected] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"][data-selected] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"][data-selected] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"][data-selected] .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-RadioButton .indicator"
+    },
+    {
+      "type": "Radio",
+      "place": "named",
+      "selector": ".react-aria-RadioButton"
+    },
+    {
+      "type": "Radio",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Radio"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Radio"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Radio"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Radio"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "RadioGroup",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-start])::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):first-child::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> [data-outside-month]) + td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-end])::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):last-child::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(+ td > [data-outside-month])::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarCell%"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarCell%::before"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-CalendarCell%::after"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header .react-aria-Select"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header .react-aria-Select .react-aria-Button"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header :is(.react-aria-Heading, .react-aria-CalendarHeading)"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button[data-hovered]"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button[data-pressed]"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button[data-disabled]"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& header > .month > .react-aria-Button > .react-aria-Icon"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell:where([data-hovered])"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell:where([data-today])::after"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell[data-outside-month]"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-CalendarCell:where([data-pressed])"
+    },
+    {
+      "type": "RangeCalendar",
+      "place": "rootSelectors",
+      "selector": "& > .react-aria-FieldError"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": ".react-aria-Group > .react-aria-Button"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": ".react-aria-Group > .react-aria-Button"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": ".react-aria-Input::-webkit-search-cancel-button"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": ".react-aria-Group > .react-aria-Icon"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": ".react-aria-Group > .react-aria-Icon svg"
+    },
+    {
+      "type": "SearchField",
+      "place": "named",
+      "selector": ".react-aria-Group > .react-aria-Button"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"Select\"][data-catalog-id]"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"Select\"]"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": ".react-aria-ListBox"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": ".react-aria-Button"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": ".react-aria-SelectValue"
+    },
+    {
+      "type": "Select",
+      "place": "delegation.states",
+      "selector": "[data-placeholder]"
+    },
+    {
+      "type": "Select",
+      "place": "named",
+      "selector": ".react-aria-SelectValue [slot=\"description\"]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"Cascader\"]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-Dialog"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-CascaderItem:where([data-hovered]:not([data-disabled]))"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-CascaderItem[data-level]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-CascaderItem .react-aria-Button[slot=\"chevron\"]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-CascaderItem[data-expanded] .react-aria-Button[slot=\"chevron\"] .react-aria-Icon"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": "[slot=\"back\"][data-cascader-top]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-CascaderItem:not([data-has-child-items]) .react-aria-Button[slot=\"chevron\"]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-Popover[data-trigger=\"Cascader\"]:has([data-cascader-results]) :is(.react-aria-Breadcrumbs, [slot=\"back\"])"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-CascaderItem .react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-Button"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-SelectValue"
+    },
+    {
+      "type": "Cascader",
+      "place": "delegation.states",
+      "selector": "[data-placeholder]"
+    },
+    {
+      "type": "Cascader",
+      "place": "named",
+      "selector": ".react-aria-SelectValue [slot=\"description\"]"
+    },
+    {
+      "type": "Slider",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SliderThumb%"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "Slider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "Slider",
+      "place": "named",
+      "selector": ".react-aria-SliderLabelContainer"
+    },
+    {
+      "type": "SliderFill",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled]"
+    },
+    {
+      "type": "SliderTrackBar",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled]"
+    },
+    {
+      "type": "Slot",
+      "place": "named",
+      "selector": ".react-aria-Slot > .react-aria-Slot-placeholder"
+    },
+    {
+      "type": "Slot",
+      "place": "named",
+      "selector": ".react-aria-Slot .react-aria-Slot-icon"
+    },
+    {
+      "type": "Slot",
+      "place": "named",
+      "selector": ".react-aria-Slot .react-aria-Slot-info"
+    },
+    {
+      "type": "Switch",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SwitchButton%"
+    },
+    {
+      "type": "Switch",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SwitchButton% .indicator"
+    },
+    {
+      "type": "Switch",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SwitchButton% .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "staticSelectors",
+      "selector": ".react-aria-SwitchButton"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"] .react-aria-SwitchButton .indicator"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"][data-selected] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"] .react-aria-SwitchButton .indicator"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"][data-selected] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"] .react-aria-SwitchButton .indicator"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"][data-selected] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"] .react-aria-SwitchButton .indicator"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"][data-selected] .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-SwitchButton .indicator"
+    },
+    {
+      "type": "Switch",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-SwitchButton .indicator::before"
+    },
+    {
+      "type": "Switch",
+      "place": "named",
+      "selector": ".react-aria-SwitchButton"
+    },
+    {
+      "type": "Switch",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "Tab",
+      "place": "named",
+      "selector": "&[data-density=\"compact\"]"
+    },
+    {
+      "type": "Tab",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "Tab",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-SelectionIndicator"
+    },
+    {
+      "type": "Tab",
+      "place": "rootSelectors",
+      "selector": "&[data-disabled] .react-aria-SelectionIndicator"
+    },
+    {
+      "type": "Tab",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Text.react-aria-Text"
+    },
+    {
+      "type": "TabList",
+      "place": "named",
+      "selector": "&[data-density=\"compact\"]"
+    },
+    {
+      "type": "TabList",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"horizontal\"] .react-aria-Tab .react-aria-SelectionIndicator"
+    },
+    {
+      "type": "TabList",
+      "place": "rootSelectors",
+      "selector": "&[data-orientation=\"vertical\"] .react-aria-Tab .react-aria-SelectionIndicator"
+    },
+    {
+      "type": "Cell",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "Cell",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "Cell",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "Cell",
+      "place": "named",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row:where([data-striped])%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row:where([data-sync-active])%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe=\"on\"])%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe=\"off\"])%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-gantt-body] .react-aria-Row:where(:not([data-selected]))%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row[data-selected] .react-aria-Cell%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row%:has(+ [data-selected])"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row%:has(+ .react-aria-DropIndicator + [data-selected])"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row[data-selected] + .react-aria-Row%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row[data-selected] + .react-aria-DropIndicator + .react-aria-Row%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row% .react-aria-Checkbox"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row:not(:hover, :focus-within) .react-aria-Cell:not([data-editing]) [slot=\"edit\"]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Cell%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Column%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row [slot=\"drag\"]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-ColumnResizer%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-ColumnResizer%::before"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-style=\"highlight\"] .react-aria-Row%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-style=\"highlight\"] .react-aria-Row%:has(+ [data-selected])"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-style=\"highlight\"] .react-aria-Row[data-selected] + .react-aria-Row%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Cell:is([data-row-edit=\"new\"], [data-row-edit=\"unlinked\"])%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Cell[data-row-edit=\"dirty\"]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Cell[data-edited]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Cell:is([data-row-edit=\"conflict\"], [data-row-edit=\"failed\"])%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Cell[data-row-edit=\"pending\"]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Row:is([data-edit-status=\"conflict\"], [data-edit-status=\"failed\"]) .react-aria-Cell[data-edited]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Cell [data-edit-note]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-cell-selection]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-cell-selection] .react-aria-Cell%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-cell-selection] .react-aria-Cell[data-fill-corner]%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-cell-selection] .table-fill-handle%"
+    },
+    {
+      "type": "Table",
+      "place": "partStateStyles",
+      "selector": "&[data-cell-selection] .react-aria-Cell[data-fill-target]%"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-label-position=\"side\"])"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-label-position=\"side\"]) > :is(.react-aria-Label, .react-aria-FieldLabel)"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-label-position=\"side\"]) > :not(.react-aria-Label, .react-aria-FieldLabel)"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-label-align=\"end\"])"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"])"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"])"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"])"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"])"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"])"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .tag-list-wrapper"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .tag-list-wrapper"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .tag-list-wrapper"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .tag-list-wrapper"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .tag-list-wrapper"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag:first-child"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag .react-aria-Text.react-aria-Text"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag[data-href]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-variant=\"primary\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-variant=\"secondary\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-variant=\"tertiary\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-variant=\"error\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-variant=\"surface\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"XS\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"XS\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .tag-show-all-btn"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"S\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"S\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .tag-show-all-btn"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"M\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"M\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .tag-show-all-btn"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"L\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"L\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .tag-show-all-btn"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"XL\"]) .react-aria-Tag"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TagList:where([data-tag-size=\"XL\"]) .react-aria-Tag[data-allows-removing]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .tag-show-all-btn"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag .tag-leading-icon"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag > .react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag > .react-aria-Icon[slot=\"icon\"] > svg"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag > .react-aria-Avatar[slot=\"avatar\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag .tag-leading-avatar"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag .tag-remove-btn"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag .react-aria-Button[slot=\"remove\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag > .react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag .tag-leading-icon"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag > .react-aria-Avatar[slot=\"avatar\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag .tag-leading-avatar"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag .react-aria-Button[slot=\"remove\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XS\"]) .react-aria-Tag .tag-remove-btn svg"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag > .react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag .tag-leading-icon"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag > .react-aria-Avatar[slot=\"avatar\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag .tag-leading-avatar"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag .react-aria-Button[slot=\"remove\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"S\"]) .react-aria-Tag .tag-remove-btn svg"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag > .react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag .tag-leading-icon"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag > .react-aria-Avatar[slot=\"avatar\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag .tag-leading-avatar"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag .react-aria-Button[slot=\"remove\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"M\"]) .react-aria-Tag .tag-remove-btn svg"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag > .react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag .tag-leading-icon"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag > .react-aria-Avatar[slot=\"avatar\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag .tag-leading-avatar"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag .react-aria-Button[slot=\"remove\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"L\"]) .react-aria-Tag .tag-remove-btn svg"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag > .react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag .tag-leading-icon"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag > .react-aria-Avatar[slot=\"avatar\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag .tag-leading-avatar"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag .react-aria-Button[slot=\"remove\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&:where([data-tag-size=\"XL\"]) .react-aria-Tag .tag-remove-btn svg"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& [slot=\"description\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& [slot=\"errorMessage\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag%"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag% .tag-remove-btn"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag .tag-remove-btn%"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-Tag .react-aria-Button[slot=remove]%"
+    },
+    {
+      "type": "TagGroup",
+      "place": "partStateStyles",
+      "selector": "&[data-emphasized] .react-aria-Tag%"
+    },
+    {
+      "type": "TagGroup",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "TagGroup",
+      "place": "named",
+      "selector": "> .react-aria-TagList"
+    },
+    {
+      "type": "TagGroup",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "TagGroup",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "TextArea",
+      "place": "staticSelectors",
+      "selector": ":is(.react-aria-Text[slot=\"prefix\"], .react-aria-Icon[slot=\"prefix\"])"
+    },
+    {
+      "type": "TextArea",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextArea",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextArea",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextArea",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextArea",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextArea",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextArea",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "TokenField",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "TokenField",
+      "place": "named",
+      "selector": "> .react-aria-Label:has(~ .react-aria-FieldBox > .react-aria-TokenInput)"
+    },
+    {
+      "type": "TokenField",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "TokenField",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "TokenField",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "TokenInput",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Token[data-selected]"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "& [data-otp-control]"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "& [data-otp-cells]"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "& [data-otp-cell]"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "& [data-otp-active]"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "& [data-otp-caret]::after"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "& [data-otp-control] > input.react-aria-Input"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "& [data-otp-control]:focus-within [data-otp-cells]"
+    },
+    {
+      "type": "OtpInput",
+      "place": "staticSelectors",
+      "selector": "&[data-disabled] [data-otp-cell]"
+    },
+    {
+      "type": "TextField",
+      "place": "staticSelectors",
+      "selector": ":is(.react-aria-Text[slot=\"prefix\"], .react-aria-Icon[slot=\"prefix\"])"
+    },
+    {
+      "type": "TextField",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextField",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"prefix\"]"
+    },
+    {
+      "type": "TextField",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "TextField",
+      "place": "named",
+      "selector": "> .react-aria-Label:has(~ .react-aria-TextArea, ~ .react-aria-FieldBox > .react-aria-TextArea)"
+    },
+    {
+      "type": "TextField",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "TextField",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "TextField",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "TextField",
+      "place": "named",
+      "selector": ".react-aria-Button"
+    },
+    {
+      "type": "TimeField",
+      "place": "named",
+      "selector": "> .react-aria-Label"
+    },
+    {
+      "type": "TimeField",
+      "place": "named",
+      "selector": "> :not(.react-aria-Label, .react-aria-FieldError, [slot=\"description\"])"
+    },
+    {
+      "type": "TimeField",
+      "place": "named",
+      "selector": "> .react-aria-FieldError"
+    },
+    {
+      "type": "TimeField",
+      "place": "named",
+      "selector": "> [slot=\"description\"]"
+    },
+    {
+      "type": "TimeField",
+      "place": "named",
+      "selector": ".react-aria-Group"
+    },
+    {
+      "type": "Toast",
+      "place": "rootSelectors",
+      "selector": "& > .toast-close-button[data-pressed]"
+    },
+    {
+      "type": "Toast",
+      "place": "rootSelectors",
+      "selector": "& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])"
+    },
+    {
+      "type": "Toast",
+      "place": "rootSelectors",
+      "selector": "& > .toast-close-button[data-focus-visible]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-in-group]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-justified]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-in-group][data-orientation=\"vertical\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"]:first-child"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"]:last-child"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"horizontal\"]:first-child"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"vertical\"]:last-child"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"horizontal\"]:last-child"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"vertical\"]:first-child"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XS\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge[data-notification=\"double\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge[data-notification=\"double\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge[data-notification=\"double\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge[data-notification=\"double\"]"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge"
+    },
+    {
+      "type": "ActionButton",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Badge[data-notification=\"double\"]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-in-group]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-justified]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-in-group][data-orientation=\"vertical\"]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"]:first-child"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"]:last-child"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"horizontal\"]:first-child"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"vertical\"]:last-child"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"horizontal\"]:last-child"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-density=\"compact\"][data-orientation=\"vertical\"]:first-child"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XS\"]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"S\"]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"M\"]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"L\"]"
+    },
+    {
+      "type": "ToggleButton",
+      "place": "rootSelectors",
+      "selector": "&[data-size=\"XL\"]"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "place": "named",
+      "selector": ".react-aria-ToggleButton"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "place": "staticSelectors",
+      "selector": "&[data-indicator=\"true\"] .react-aria-ToggleButton"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "place": "staticSelectors",
+      "selector": "&[data-indicator=\"true\"] .react-aria-ToggleButton[data-pressed]"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "place": "staticSelectors",
+      "selector": ".react-aria-ToggleButton > span"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "place": "staticSelectors",
+      "selector": "&[data-indicator=\"true\"] .react-aria-ToggleButton[data-pressed] > span"
+    },
+    {
+      "type": "Toolbar",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Group"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-entering]"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-exiting]"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"top\"]"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"bottom\"]"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"right\"]"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"left\"]"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"bottom\"] .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"right\"] .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Tooltip",
+      "place": "rootSelectors",
+      "selector": "&[data-placement=\"left\"] .react-aria-OverlayArrow svg"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"multiple\"]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "&[data-allows-dragging]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem[data-allows-dragging]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem[data-dragging]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem .react-aria-Button[slot=\"chevron\"]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem .react-aria-Button[slot=\"chevron\"] .react-aria-Icon%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem .react-aria-Button[slot=\"chevron\"] svg%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem[data-has-child-items] .react-aria-Button[slot=\"chevron\"]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem[data-expanded] .react-aria-Button[slot=\"chevron\"] .react-aria-Icon[data-icon=\"chevron-right\"] svg%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem% .react-aria-Button"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem .react-aria-Button:not([slot])%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem% .react-aria-Text"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem% .react-aria-Button[slot=\"chevron\"] .react-aria-Icon"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem [slot=\"drag\"]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem .react-aria-Checkbox%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem .react-aria-Checkbox[slot=\"selection\"]%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem%:has(+ [data-selected])"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-TreeItem[data-selected] + .react-aria-TreeItem%"
+    },
+    {
+      "type": "Tree",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-DropIndicator%"
+    },
+    {
+      "type": "SideNavPanel",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SideNavItem .react-aria-Text%"
+    },
+    {
+      "type": "SideNavPanel",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SideNavItem .react-aria-Button[slot=\"chevron\"]%"
+    },
+    {
+      "type": "SideNavPanel",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SideNavHeader%"
+    },
+    {
+      "type": "SideNavPanel",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SideNavItem%"
+    },
+    {
+      "type": "SideNavPanel",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SideNavItem .react-aria-Icon%"
+    },
+    {
+      "type": "SideNavPanel",
+      "place": "staticSelectors",
+      "selector": ".react-aria-SideNav"
+    },
+    {
+      "type": "SideNav",
+      "place": "staticSelectors",
+      "selector": ".react-aria-SideNavItem:not(:first-child)"
+    },
+    {
+      "type": "SideNav",
+      "place": "staticSelectors",
+      "selector": ".react-aria-SideNavSection:not(:first-child)"
+    },
+    {
+      "type": "SideNavItem",
+      "place": "rootSelectors",
+      "selector": "& > [role=gridcell] > .react-aria-Icon"
+    },
+    {
+      "type": "SideNavItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Text"
+    },
+    {
+      "type": "SideNavItem",
+      "place": "rootSelectors",
+      "selector": "& > [role=gridcell] > .react-aria-SideNavItemLink"
+    },
+    {
+      "type": "SideNavItem",
+      "place": "rootSelectors",
+      "selector": "& > [role=gridcell] > .react-aria-Text"
+    },
+    {
+      "type": "SideNavItem",
+      "place": "rootSelectors",
+      "selector": "& > [role=gridcell] > .react-aria-Button[slot=\"chevron\"]"
+    },
+    {
+      "type": "SideNavItem",
+      "place": "rootSelectors",
+      "selector": "&:not([data-has-child-items]) > [role=gridcell] > .react-aria-Button[slot=\"chevron\"]"
+    },
+    {
+      "type": "SideNavItem",
+      "place": "rootSelectors",
+      "selector": "&[data-expanded] > [role=gridcell] > .react-aria-Button[slot=\"chevron\"] .react-aria-Icon"
+    },
+    {
+      "type": "SideNavItemLink",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-Icon"
+    },
+    {
+      "type": "SideNavItemLink",
+      "place": "staticSelectors",
+      "selector": "> .react-aria-Text"
+    },
+    {
+      "type": "SideNavHeader",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Text"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"single\"]::before"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"multiple\"]::before"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"multiple\"]%::before"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mode=\"single\"]%::before"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "partStateStyles",
+      "selector": "&[data-selection-mark][data-selection-mode]::before"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Icon[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Checkbox[slot=\"selection\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Icon[slot=\"icon\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"label\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"description\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Keyboard"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Icon[slot=\"descriptor\"]"
+    },
+    {
+      "type": "CascaderItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text[slot=\"count\"]"
+    },
+    {
+      "type": "LabeledValue",
+      "place": "rootSelectors",
+      "selector": "& > .react-aria-Text"
+    },
+    {
+      "type": "LabeledValue",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Text[slot=\"value\"]"
+    },
+    {
+      "type": "LabeledValue",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Text[slot=\"value\"]"
+    },
+    {
+      "type": "LabeledValue",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Text[slot=\"value\"]"
+    },
+    {
+      "type": "LabeledValue",
+      "place": "sizeSelectors",
+      "selector": "> .react-aria-Text[slot=\"value\"]"
+    },
+    {
+      "type": "LinkButton",
+      "place": "partStateStyles",
+      "selector": "&:not([slot='chevron'], [slot='drag'], [slot='trigger'])%"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "LinkButton",
+      "place": "named",
+      "selector": ".react-aria-Icon svg"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "partStateStyles",
+      "selector": "& .react-aria-SliderThumb%"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-Label"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "sizeSelectors",
+      "selector": ".react-aria-SliderOutput"
+    },
+    {
+      "type": "RangeSlider",
+      "place": "named",
+      "selector": ".react-aria-SliderLabelContainer"
+    },
+    {
+      "type": "SegmentedControl",
+      "place": "rootSelectors",
+      "selector": "&[data-justified] > .react-aria-SegmentedControlItem"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "place": "partStateStyles",
+      "selector": "&% .react-aria-SelectionIndicator"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "place": "staticSelectors",
+      "selector": ".react-aria-Text"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "place": "rootSelectors",
+      "selector": "&[data-selected]"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "place": "rootSelectors",
+      "selector": "& > div:not(.react-aria-SelectionIndicator)"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "place": "rootSelectors",
+      "selector": "&[data-pressed] > div:not(.react-aria-SelectionIndicator)"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-Text"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "place": "rootSelectors",
+      "selector": "& .react-aria-SelectionIndicator"
+    }
+  ]
+}

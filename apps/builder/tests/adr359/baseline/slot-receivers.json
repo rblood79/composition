@@ -1,0 +1,17 @@
+{
+  "now": {
+    "definitions": 137,
+    "templates": 235,
+    "built": "ok"
+  },
+  "withoutMenu": {
+    "definitions": 135,
+    "templates": 234,
+    "built": "ok"
+  },
+  "withoutAny": {
+    "definitions": 32,
+    "templates": 231,
+    "built": "lib:template:component-eventcalendar__title.slot"
+  }
+}

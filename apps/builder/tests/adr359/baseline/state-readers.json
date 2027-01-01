@@ -1,0 +1,5588 @@
+{
+  "declarations": {
+    "canvas": 122,
+    "dom only": 165,
+    "unknown": 642
+  },
+  "types": 91,
+  "partFocusRings": {
+    "all": 24,
+    "read": 3
+  },
+  "rows": [
+    {
+      "type": "ActionBar",
+      "path": "structure.stateStyles.--neutral-content",
+      "when": "isEmphasized",
+      "reader": "unknown"
+    },
+    {
+      "type": "ActionBar",
+      "path": "structure.stateStyles.--neutral-content-hover",
+      "when": "isEmphasized",
+      "reader": "unknown"
+    },
+    {
+      "type": "ActionBar",
+      "path": "structure.stateStyles.--disabled-content",
+      "when": "isEmphasized",
+      "reader": "unknown"
+    },
+    {
+      "type": "SelectBox",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "SelectBox",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "SelectBox",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "SelectBox",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "SelectBox",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Badge",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "body",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumb",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumb",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .breadcrumb-link%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .breadcrumb-link%.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .breadcrumb-link%.textDecoration",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .breadcrumb-link%.textDecoration",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .breadcrumb-link%.textDecoration",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .breadcrumb-link%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .breadcrumb-link%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.textDecoration",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.textDecoration",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.textDecoration",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Breadcrumbs",
+      "path": "partStateStyles.& .react-aria-Breadcrumb > .react-aria-Link%.opacity",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fillStyle.outline",
+      "reader": "canvas"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "variant.premium",
+      "reader": "canvas"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "variant.genai",
+      "reader": "canvas"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "forcedColors.isPicker",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isQuiet.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isQuiet.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fillStyle.outline",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "variant.premium",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "variant.genai",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.accent",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.primary",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.secondary",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.negative",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.premium",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.genai",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.isPicker",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.isSearchFieldPart",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.S",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.M",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.L",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-S",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-M",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-L",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-S",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-M",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-L",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-S",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-M",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-L",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.outlineColor",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.outline",
+      "when": "isPicker.isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.outline",
+      "when": "isSearchFieldPart.isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isSearchFieldPart",
+      "reader": "canvas"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingLeft",
+      "when": "isPicker.isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "structure.stateStyles.paddingRight",
+      "when": "isPicker.isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "Button",
+      "path": "partStateStyles.&:not([slot='chevron'], [slot='drag'], [slot='trigger'])%.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "ButtonGroup",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Calendar",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Calendar",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isInvalid.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isInvalid.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isInvalid.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isInvalid.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isUnavailable.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isSelected.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.cursor",
+      "when": "isUnavailable",
+      "reader": "dom only"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.outlineOffset",
+      "when": "isFocusVisible.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.outlineOffset",
+      "when": "isFocusVisible.isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.content",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.position",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.top",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.left",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.right",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.height",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.transform",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.borderRadius",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.background",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.pointerEvents",
+      "when": "isUnavailable",
+      "reader": "dom only"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isSelected.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "Calendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.willChange",
+      "when": "variant.quiet",
+      "reader": "dom only"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.transform",
+      "when": "isPressed.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.transform",
+      "when": "isPressed.variant.quiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "variant.tertiary",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "variant.quiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "partStateStyles.&% .react-aria-CardPreview.willChange",
+      "when": "variant.quiet",
+      "reader": "dom only"
+    },
+    {
+      "type": "Card",
+      "path": "partStateStyles.&% .react-aria-CardPreview.transform",
+      "when": "variant.quiet.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "partStateStyles.&% .react-aria-CardPreview.transition",
+      "when": "variant.quiet",
+      "reader": "dom only"
+    },
+    {
+      "type": "Card",
+      "path": "partStateStyles.&% .react-aria-CardPreview.boxShadow",
+      "when": "variant.quiet.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "partStateStyles.&% .react-aria-CardPreview.boxShadow",
+      "when": "variant.quiet.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Card",
+      "path": "partStateStyles.&% .react-aria-CardPreview.boxShadow",
+      "when": "variant.quiet.isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Content",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ResizableHandle",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Footer",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "CardPreview",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "CardView",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Checkbox",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Checkbox",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "Checkbox",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton%.color",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton%.color",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton%.color",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isInvalid.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isInvalid.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isInvalid.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isInvalid.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.borderColor",
+      "when": "isIndeterminate",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isEmphasized.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isEmphasized.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isEmphasized.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isEmphasized.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isInvalid.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isInvalid.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isInvalid.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isInvalid.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isSelected.isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isEmphasized.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isEmphasized.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isEmphasized.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isEmphasized.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isInvalid.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isInvalid.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isInvalid.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isInvalid.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.background",
+      "when": "isIndeterminate.isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox svg.strokeDashoffset",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox svg.strokeDashoffset",
+      "when": "isIndeterminate",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox svg.visibility",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Checkbox",
+      "path": "partStateStyles.& .react-aria-CheckboxButton% .checkbox svg.visibility",
+      "when": "isIndeterminate",
+      "reader": "unknown"
+    },
+    {
+      "type": "CheckboxGroup",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "CheckboxGroup",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Code",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorArea",
+      "path": "structure.stateStyles.background",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorField",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorField",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ColorSwatch",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorSwatch",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "ColorSwatch",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ColorSwatch",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ColorSwatchPicker",
+      "path": "partStateStyles.& .react-aria-ColorSwatchPickerItem%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorSwatchPicker",
+      "path": "partStateStyles.& .react-aria-ColorSwatchPickerItem%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorSwatchPicker",
+      "path": "partStateStyles.& .react-aria-ColorSwatchPickerItem%.opacity",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorThumb",
+      "path": "structure.stateStyles.width",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ColorThumb",
+      "path": "structure.stateStyles.height",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ComboBox",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "ComboBox",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.background",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isInvalid.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isInvalid.isHovered",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isInvalid.isPressed",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocused.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocused.isInvalid",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocusWithin.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocusWithin.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottom",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isHovered",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isPressed",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isInvalid.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isInvalid.isHovered",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isInvalid.isPressed",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocused.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocused.isInvalid",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocusWithin.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocusWithin.isInvalid",
+      "reader": "canvas"
+    },
+    {
+      "type": "DateInput",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Description",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Dialog",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Disclosure",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Disclosure",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Disclosure",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Disclosure",
+      "path": "structure.stateStyles.borderTopWidth",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "Disclosure",
+      "path": "structure.stateStyles.borderBottomWidth",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "Disclosure",
+      "path": "structure.stateStyles.borderBottomWidth",
+      "when": "inGroup",
+      "reader": "canvas"
+    },
+    {
+      "type": "Accordion",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Accordion",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Accordion",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "DropZone",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "DropZone",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "DropZone",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "DropZone",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "DropZone",
+      "path": "structure.stateStyles.background",
+      "when": "isDropTarget",
+      "reader": "dom only"
+    },
+    {
+      "type": "DropZone",
+      "path": "structure.stateStyles.color",
+      "when": "isDropTarget",
+      "reader": "dom only"
+    },
+    {
+      "type": "DropZone",
+      "path": "structure.stateStyles.borderStyle",
+      "when": "isDropTarget",
+      "reader": "dom only"
+    },
+    {
+      "type": "FieldLabel",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "FileUpload",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Form",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.&%.forcedColorAdjust",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.&%.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.&%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.&%.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.&%.outlineOffset",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.& .react-aria-DropIndicator%.display",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.& .react-aria-DropIndicator%.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.& .react-aria-DropIndicator%.outlineOffset",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.& .react-aria-DropIndicator%.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridList",
+      "path": "partStateStyles.& .react-aria-DropIndicator%.borderRadius",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "GridListItem",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "GridListItem",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "GridListItem",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.&%::before.content",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.&%::before.position",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.&%::before.inset",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.&%::before.zIndex",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.&%::before.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.&%::before.outlineOffset",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.&%::before.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.& .react-aria-Button[slot=\"drag\"]%.borderRadius",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "GridListItem",
+      "path": "partStateStyles.& .react-aria-Button[slot=\"drag\"]%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Header",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Heading",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Icon",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Icon",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Icon",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Icon",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "IllustratedMessage",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "InlineAlert",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.color",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.color",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.color",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.background",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isInvalid.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isInvalid.isHovered",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isInvalid.isPressed",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocused.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocused.isInvalid",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocusWithin.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isFocusWithin.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderColor",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottom",
+      "when": "isQuiet",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isHovered",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isPressed",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isInvalid.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isInvalid.isHovered",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isInvalid.isPressed",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocused.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocused.isInvalid",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocusWithin.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isFocusWithin.isInvalid",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.borderBottomColor",
+      "when": "isQuiet.isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.WebkitTextFillColor",
+      "when": "isAutofilled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.WebkitBoxShadow",
+      "when": "isAutofilled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Input",
+      "path": "structure.stateStyles.caretColor",
+      "when": "isAutofilled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Kbd",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Keyboard",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.color",
+      "when": "forcedColors.isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.textDecoration",
+      "when": "isStandalone.isQuiet.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.textDecoration",
+      "when": "isStandalone.isQuiet.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.textDecoration",
+      "when": "isStandalone.isQuiet.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.fontWeight",
+      "when": "isStandalone",
+      "reader": "unknown"
+    },
+    {
+      "type": "Link",
+      "path": "structure.stateStyles.fontWeight",
+      "when": "isCurrent",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.display",
+      "when": "inPopover",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.overflow",
+      "when": "inPopover",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.border",
+      "when": "inPopover",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.padding",
+      "when": "inPopover",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.background",
+      "when": "inPopover",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "inPopover",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.minHeight",
+      "when": "inPopover.isEmpty",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.--lb-control-h",
+      "when": "inPopover.isCatalogNode.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.--lb-control-h",
+      "when": "inPopover.isCatalogNode.size.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.--lb-control-h",
+      "when": "inPopover.isCatalogNode.size.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.--lb-control-h",
+      "when": "inPopover.isCatalogNode.size.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBox",
+      "path": "structure.stateStyles.--lb-control-h",
+      "when": "inPopover.isCatalogNode.size.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "inPopover.size.XS",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "inPopover.size.S",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "inPopover.size.M",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "inPopover.size.L",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "inPopover.size.XL",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.textDecoration",
+      "when": "isLink",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible.isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible.inPopover",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.willChange",
+      "when": "inPopover",
+      "reader": "dom only"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.transform",
+      "when": "isPressed.inPopover",
+      "reader": "unknown"
+    },
+    {
+      "type": "ListBoxItem",
+      "path": "structure.stateStyles.transition",
+      "when": "inPopover",
+      "reader": "dom only"
+    },
+    {
+      "type": "Menu",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Menu",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Menu",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Menu",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.background",
+      "when": "isFocused",
+      "reader": "unknown"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.background",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.textDecoration",
+      "when": "isLink",
+      "reader": "unknown"
+    },
+    {
+      "type": "MenuItem",
+      "path": "structure.stateStyles.color",
+      "when": "isLink",
+      "reader": "unknown"
+    },
+    {
+      "type": "MenuItem",
+      "path": "partStateStyles.&[data-selection-mode=\"multiple\"]%::before.content",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "MenuItem",
+      "path": "partStateStyles.&[data-selection-mode=\"single\"]%::before.content",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Meter",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Meter",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Meter",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Meter",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "MeterTrack",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "MeterTrack",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Modal",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Modal",
+      "path": "structure.stateStyles.position",
+      "when": "isDialogTrigger",
+      "reader": "unknown"
+    },
+    {
+      "type": "Modal",
+      "path": "structure.stateStyles.maxHeight",
+      "when": "isDialogTrigger",
+      "reader": "unknown"
+    },
+    {
+      "type": "NumberField",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "NumberField",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Paragraph",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ProgressBar",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ProgressBar",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "ProgressBar",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ProgressBar",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ProgressBarTrack",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "ProgressBarTrack",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Radio",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Radio",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton%.color",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton%.color",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton%.color",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isSelected.isEmphasized.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isSelected.isEmphasized.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isSelected.isEmphasized.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isSelected.isEmphasized.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isInvalid.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isInvalid.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isInvalid.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isInvalid.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.borderColor",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Radio",
+      "path": "partStateStyles.& .react-aria-RadioButton% .indicator.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "RadioGroup",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "RadioGroup",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])).position",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.content",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.position",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.zIndex",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.inset",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.background",
+      "when": "isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.background",
+      "when": "isSelected.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.border",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.borderInlineWidth",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.borderColor",
+      "when": "isSelected.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-start])::before.insetInlineStart",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-start])::before.borderInlineStartWidth",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-start])::before.borderStartStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-start])::before.borderEndStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):first-child::before.insetInlineStart",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):first-child::before.borderInlineStartWidth",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):first-child::before.borderStartStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):first-child::before.borderEndStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> [data-outside-month]) + td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.insetInlineStart",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> [data-outside-month]) + td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.borderInlineStartWidth",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> [data-outside-month]) + td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.borderStartStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> [data-outside-month]) + td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before.borderEndStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-end])::before.insetInlineEnd",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-end])::before.borderInlineEndWidth",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-end])::before.borderStartEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(> [data-selection-end])::before.borderEndEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):last-child::before.insetInlineEnd",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):last-child::before.borderInlineEndWidth",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):last-child::before.borderStartEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):last-child::before.borderEndEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(+ td > [data-outside-month])::before.insetInlineEnd",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(+ td > [data-outside-month])::before.borderInlineEndWidth",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(+ td > [data-outside-month])::before.borderStartEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end])):has(+ td > [data-outside-month])::before.borderEndEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isHovered.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelected.isHovered.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.isInvalid.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.isInvalid.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.isInvalid.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionStart.isInvalid.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.isInvalid.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.isInvalid.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.isInvalid.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isSelectionEnd.isInvalid.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.background",
+      "when": "isUnavailable.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isSelectionStart.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isSelectionStart.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isSelectionEnd.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isSelectionEnd.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.cursor",
+      "when": "isUnavailable",
+      "reader": "dom only"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.outlineOffset",
+      "when": "isFocusVisible.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.outlineOffset",
+      "when": "isFocusVisible.isSelectionStart",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.outlineOffset",
+      "when": "isFocusVisible.isSelectionEnd",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.content",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.position",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.top",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.left",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.right",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.height",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.transform",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.borderRadius",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.background",
+      "when": "isUnavailable",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::before.pointerEvents",
+      "when": "isUnavailable",
+      "reader": "dom only"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isSelected.isSelectionStart.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isSelected.isSelectionStart.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isSelected.isSelectionEnd.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isSelected.isSelectionEnd.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeCalendar",
+      "path": "partStateStyles.& .react-aria-CalendarCell%::after.background",
+      "when": "isToday.isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "SearchField",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "SearchField",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Select",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Cascader",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Slider",
+      "path": "partStateStyles.& .react-aria-SliderThumb%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Slider",
+      "path": "partStateStyles.& .react-aria-SliderThumb%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Slider",
+      "path": "partStateStyles.& .react-aria-SliderThumb%.transform",
+      "when": "isDragging",
+      "reader": "unknown"
+    },
+    {
+      "type": "SliderFill",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "SliderOutput",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Slot",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Switch",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton%.color",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton%.color",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton%.color",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.borderColor",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.borderColor",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.borderColor",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.borderColor",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.borderColor",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isEmphasized.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isEmphasized.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isEmphasized.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isEmphasized.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.background",
+      "when": "isSelected.isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator::before.background",
+      "when": "isHovered",
+      "reader": "canvas"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator::before.background",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator::before.background",
+      "when": "isPressed",
+      "reader": "canvas"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator::before.background",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator::before.background",
+      "when": "isSelected",
+      "reader": "canvas"
+    },
+    {
+      "type": "Switch",
+      "path": "partStateStyles.& .react-aria-SwitchButton% .indicator::before.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tab",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tab",
+      "path": "structure.stateStyles.textDecoration",
+      "when": "isLink",
+      "reader": "unknown"
+    },
+    {
+      "type": "TabPanel",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TabPanels",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TabPanels",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "TabPanels",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "TabPanels",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Row",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&%.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&%.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&%.outlineOffset",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.--catalog-row-text",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.background",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.background",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.background",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.outlineOffset",
+      "when": "isFocusVisible.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%.outlineOffset",
+      "when": "isFocusVisible.isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-gantt-body] .react-aria-Row:where(:not([data-selected]))%.background",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-gantt-body] .react-aria-Row:where(:not([data-selected]))%.background",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row[data-selected] .react-aria-Cell%.outlineColor",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row[data-selected] .react-aria-Cell%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%:has(+ [data-selected]).--radius-bottom",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row%:has(+ .react-aria-DropIndicator + [data-selected]).--radius-bottom",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row[data-selected] + .react-aria-Row%.--radius-top",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row[data-selected] + .react-aria-DropIndicator + .react-aria-Row%.--radius-top",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row% .react-aria-Checkbox.--selected-color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row% .react-aria-Checkbox.--checkmark-color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Cell%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Cell%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Column%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Column%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row [slot=\"drag\"]%.borderRadius",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-Row [slot=\"drag\"]%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-ColumnResizer%.display",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-ColumnResizer%::before.width",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.& .react-aria-ColumnResizer%::before.background",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%.--row-highlight-top",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%.--row-highlight-bottom",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%.background",
+      "when": "isSelected.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%.background",
+      "when": "isSelected.isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%.background",
+      "when": "isSelected.isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%.color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%.boxShadow",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row%:has(+ [data-selected]).--row-highlight-bottom",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-selection-style=\"highlight\"] .react-aria-Row[data-selected] + .react-aria-Row%.--row-highlight-top",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Table",
+      "path": "partStateStyles.&[data-cell-selection] .react-aria-Cell%.background",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Chart",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.border-color",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.border-color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.background",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.--tag-color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.--tag-text",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.--tag-border",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.scale",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag%.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag% .tag-remove-btn.color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag .tag-remove-btn%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag .tag-remove-btn%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag .tag-remove-btn%.scale",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag .tag-remove-btn%.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.& .react-aria-Tag .react-aria-Button[slot=remove]%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.&[data-emphasized] .react-aria-Tag%.--tag-color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.&[data-emphasized] .react-aria-Tag%.--tag-text",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "TagGroup",
+      "path": "partStateStyles.&[data-emphasized] .react-aria-Tag%.--tag-border",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Text",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "TextArea",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "TextArea",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "TokenField",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "TokenField",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "TextField",
+      "path": "structure.stateStyles.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "TextField",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.padding",
+      "when": "variant.neutral",
+      "reader": "canvas"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.padding",
+      "when": "variant.info",
+      "reader": "canvas"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.padding",
+      "when": "variant.positive",
+      "reader": "canvas"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.padding",
+      "when": "variant.negative",
+      "reader": "canvas"
+    },
+    {
+      "type": "Toast",
+      "path": "structure.stateStyles.paddingLeft",
+      "when": "variant.neutral",
+      "reader": "canvas"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.staticColor.black",
+      "reader": "canvas"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.staticColor.white",
+      "reader": "canvas"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.default",
+      "reader": "dom only"
+    },
+    {
+      "type": "ActionButton",
+      "path": "structure.stateStyles.outlineColor",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.staticColor.black",
+      "reader": "canvas"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.staticColor.white",
+      "reader": "canvas"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.default",
+      "reader": "dom only"
+    },
+    {
+      "type": "ToggleButton",
+      "path": "structure.stateStyles.outlineColor",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tooltip",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tooltip",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "Tooltip",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tooltip",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.&%.forcedColorAdjust",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.&%.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.&%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.&%.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.&%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.&%.outlineOffset",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.forcedColorAdjust",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.background",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.background",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.background",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.background",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.background",
+      "when": "forcedColors.isSelected",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.color",
+      "when": "forcedColors.isSelected",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.outlineOffset",
+      "when": "isFocusVisible.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.outlineOffset",
+      "when": "isFocusVisible.isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%.outlineColor",
+      "when": "forcedColors.isFocusVisible",
+      "reader": "dom only"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem% .react-aria-Button.color",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem .react-aria-Button:not([slot])%.background",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem .react-aria-Button:not([slot])%.background",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem% .react-aria-Text.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem% .react-aria-Button[slot=\"chevron\"] .react-aria-Icon.color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem [slot=\"drag\"]%.borderRadius",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem [slot=\"drag\"]%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%:has(+ [data-selected]).borderEndStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem%:has(+ [data-selected]).borderEndEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem[data-selected] + .react-aria-TreeItem%.borderStartStartRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-TreeItem[data-selected] + .react-aria-TreeItem%.borderStartEndRadius",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-DropIndicator%.outline",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "Tree",
+      "path": "partStateStyles.& .react-aria-DropIndicator%.marginLeft",
+      "when": "isDropTarget",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavPanel",
+      "path": "structure.stateStyles.width",
+      "when": "isCollapsed",
+      "reader": "canvas"
+    },
+    {
+      "type": "SideNavPanel",
+      "path": "partStateStyles.& .react-aria-SideNavItem .react-aria-Text%.display",
+      "when": "isCollapsed",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavPanel",
+      "path": "partStateStyles.& .react-aria-SideNavItem .react-aria-Button[slot=\"chevron\"]%.display",
+      "when": "isCollapsed",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavPanel",
+      "path": "partStateStyles.& .react-aria-SideNavHeader%.display",
+      "when": "isCollapsed",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavPanel",
+      "path": "partStateStyles.& .react-aria-SideNavItem%.paddingInlineEnd",
+      "when": "isCollapsed",
+      "reader": "canvas"
+    },
+    {
+      "type": "SideNavPanel",
+      "path": "partStateStyles.& .react-aria-SideNavItem .react-aria-Icon%.marginInlineEnd",
+      "when": "isCollapsed",
+      "reader": "canvas"
+    },
+    {
+      "type": "SideNav",
+      "path": "partStateStyles.&%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNav",
+      "path": "partStateStyles.&%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavItem",
+      "path": "structure.stateStyles.fontWeight",
+      "when": "isCurrent",
+      "reader": "canvas"
+    },
+    {
+      "type": "SideNavItem",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "SideNavItem",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "SideNavItem",
+      "path": "partStateStyles.&%::before.display",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavItem",
+      "path": "partStateStyles.&%::before.display",
+      "when": "isCurrent",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavItem",
+      "path": "partStateStyles.&%::before.background",
+      "when": "isHovered",
+      "reader": "unknown"
+    },
+    {
+      "type": "SideNavItem",
+      "path": "partStateStyles.&%::before.background",
+      "when": "isCurrent",
+      "reader": "canvas"
+    },
+    {
+      "type": "SideNavItemLink",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.background",
+      "when": "isFocused",
+      "reader": "unknown"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.background",
+      "when": "isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.opacity",
+      "when": "isDisabled",
+      "reader": "canvas"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.textDecoration",
+      "when": "isLink",
+      "reader": "unknown"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "structure.stateStyles.color",
+      "when": "isLink",
+      "reader": "unknown"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "partStateStyles.&[data-selection-mode=\"multiple\"]%::before.content",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "CascaderItem",
+      "path": "partStateStyles.&[data-selection-mode=\"single\"]%::before.content",
+      "when": "isSelected",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.picker-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.sm-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderRadius",
+      "when": "fieldButton.full-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fillStyle.outline",
+      "reader": "canvas"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "variant.premium",
+      "reader": "canvas"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "variant.genai",
+      "reader": "canvas"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.picker-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.sm-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "fieldButton.full-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.borderWidth",
+      "when": "forcedColors.isPicker",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isInvalid",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isQuiet.default",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isQuiet.isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.boxShadow",
+      "when": "isPicker.isDisabled",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fillStyle.outline",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "variant.premium",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "variant.genai",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.picker-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.sm-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.--catalog-button-border-width",
+      "when": "fieldButton.full-XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.accent",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.primary",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.secondary",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.negative",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.premium",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.variant.genai",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.isPicker",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.isSearchFieldPart",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.S",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.M",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.L",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-S",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-M",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-L",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.picker-XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-S",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-M",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-L",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.sm-XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-XS",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-S",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-M",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-L",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.forcedColorAdjust",
+      "when": "forcedColors.fieldButton.full-XL",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.outlineColor",
+      "when": "forcedColors",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingTop",
+      "when": "size.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.XS",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.S",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.M",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.L",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingBottom",
+      "when": "size.XL",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.focusRing",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.cursor",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.pointerEvents",
+      "when": "isDisabled",
+      "reader": "dom only"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isPicker.isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.outline",
+      "when": "isSearchFieldPart.isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isSearchFieldPart",
+      "reader": "canvas"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingLeft",
+      "when": "isPicker.isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "structure.stateStyles.paddingRight",
+      "when": "isPicker.isQuiet",
+      "reader": "unknown"
+    },
+    {
+      "type": "LinkButton",
+      "path": "partStateStyles.&:not([slot='chevron'], [slot='drag'], [slot='trigger'])%.transform",
+      "when": "isPressed",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeSlider",
+      "path": "partStateStyles.& .react-aria-SliderThumb%.outline",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeSlider",
+      "path": "partStateStyles.& .react-aria-SliderThumb%.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "unknown"
+    },
+    {
+      "type": "RangeSlider",
+      "path": "partStateStyles.& .react-aria-SliderThumb%.transform",
+      "when": "isDragging",
+      "reader": "unknown"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.default",
+      "reader": "canvas"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.staticColor.black",
+      "reader": "canvas"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "path": "structure.stateStyles.outline",
+      "when": "isFocusVisible.staticColor.white",
+      "reader": "canvas"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "path": "structure.stateStyles.outlineOffset",
+      "when": "isFocusVisible",
+      "reader": "canvas"
+    },
+    {
+      "type": "SegmentedControlItem",
+      "path": "partStateStyles.&% .react-aria-SelectionIndicator.border-color",
+      "when": "isDisabled",
+      "reader": "unknown"
+    }
+  ]
+}

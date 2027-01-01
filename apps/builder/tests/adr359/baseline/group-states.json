@@ -1,0 +1,17 @@
+{
+  "isInvalid": {
+    "canvasShowsMark": true,
+    "domShowsMark": false,
+    "attributes": []
+  },
+  "isReadOnly": {
+    "canvasShowsMark": true,
+    "domShowsMark": true,
+    "attributes": []
+  },
+  "isDisabled": {
+    "canvasShowsMark": true,
+    "domShowsMark": true,
+    "attributes": ["data-disabled"]
+  }
+}

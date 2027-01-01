@@ -1,0 +1,44 @@
+{
+  "origin": "lib:definition:origin-component-colorpicker--shared",
+  "colorAlone": {
+    "opened": {},
+    "afterAnotherEdit": {},
+    "callersCopy": "changed",
+    "whenFrozen": "TypeError"
+  },
+  "colorAndShares": {
+    "opened": {
+      "defaultValue": {
+        "kind": "set",
+        "value": "#1247bb"
+      },
+      "sharesColor": {
+        "kind": "set",
+        "value": true
+      }
+    },
+    "afterAnotherEdit": {
+      "defaultValue": {
+        "kind": "set",
+        "value": "#1247bb"
+      },
+      "sharesColor": {
+        "kind": "set",
+        "value": true
+      }
+    },
+    "callersCopy": "kept",
+    "whenFrozen": "opens"
+  },
+  "onTheInstance": {
+    "defaultValue": {
+      "kind": "set",
+      "value": "#1247bb"
+    }
+  },
+  "command": "LOAD_REWRITES_VALUE",
+  "stored": {
+    "callersCopy": {},
+    "reopened": {}
+  }
+}

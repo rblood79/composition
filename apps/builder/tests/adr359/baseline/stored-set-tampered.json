@@ -1,0 +1,32 @@
+{
+  "a selector of its own": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V3", "V7"],
+    "replaced": 0
+  },
+  "a condition no one reads": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V3"],
+    "replaced": 0
+  },
+  "another element": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V6"],
+    "replaced": 0
+  },
+  "another archetype": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V6"],
+    "replaced": 0
+  },
+  "half of a shared root": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V9"],
+    "replaced": 0
+  },
+  "no CSS generated": {
+    "refused": "INVALID_DESIGN_SYSTEM",
+    "checks": ["V9"],
+    "replaced": 0
+  }
+}

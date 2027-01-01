@@ -1,0 +1,1196 @@
+{
+  "environment": {
+    "chrome": "159",
+    "webkit": "27.2",
+    "pageWidth": 1920,
+    "deviceScaleFactor": 1,
+    "locale": "en-US",
+    "timeZone": "Asia/Seoul",
+    "designSystem": "spectrum2"
+  },
+  "canvas": {
+    "button": {
+      "box": [64.1, 32],
+      "statedColor": "#ffffff",
+      "buttonsInside": []
+    },
+    "button-off": {
+      "box": [52, 32],
+      "statedColor": "#c6c6c6",
+      "buttonsInside": []
+    },
+    "button-state": {
+      "box": [74.8, 32],
+      "statedColor": "#ffffff",
+      "buttonsInside": []
+    },
+    "toggle": {
+      "box": [67.2, 32],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "text": {
+      "box": [1920, 82],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "otp": {
+      "box": [212, 54],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "number-end": {
+      "box": [1920, 57],
+      "statedColor": null,
+      "buttonsInside": ["on", "on"]
+    },
+    "number-read": {
+      "box": [1920, 57],
+      "statedColor": null,
+      "buttonsInside": ["on", "on"]
+    },
+    "combo": {
+      "box": [1920, 57],
+      "statedColor": null,
+      "buttonsInside": ["on"]
+    },
+    "date": {
+      "box": [1920, 57],
+      "statedColor": null,
+      "buttonsInside": ["on"]
+    },
+    "range": {
+      "box": [1920, 50],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "checks": {
+      "box": [1920, 80],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "radios": {
+      "box": [1920, 80],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "group": {
+      "box": [1920, 0],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "tabs": {
+      "box": [1920, 52],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "segments": {
+      "box": [100.4, 32],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "dot": {
+      "box": [8, 8],
+      "statedColor": null,
+      "buttonsInside": []
+    }
+  },
+  "canvasShadcn": {
+    "button": {
+      "box": [52.1, 36],
+      "statedColor": "#ffffff",
+      "buttonsInside": []
+    },
+    "button-off": {
+      "box": [40, 36],
+      "statedColor": "#c6c6c6",
+      "buttonsInside": []
+    },
+    "button-state": {
+      "box": [62.8, 36],
+      "statedColor": "#ffffff",
+      "buttonsInside": []
+    },
+    "toggle": {
+      "box": [63.2, 36],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "text": {
+      "box": [1920, 90],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "otp": {
+      "box": [236, 58],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "number-end": {
+      "box": [1920, 63],
+      "statedColor": null,
+      "buttonsInside": ["on", "on"]
+    },
+    "number-read": {
+      "box": [1920, 63],
+      "statedColor": null,
+      "buttonsInside": ["on", "on"]
+    },
+    "combo": {
+      "box": [1920, 63],
+      "statedColor": null,
+      "buttonsInside": ["on"]
+    },
+    "date": {
+      "box": [1920, 63],
+      "statedColor": null,
+      "buttonsInside": ["on"]
+    },
+    "range": {
+      "box": [1920, 50],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "checks": {
+      "box": [1920, 84],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "radios": {
+      "box": [1920, 84],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "group": {
+      "box": [1920, 0],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "tabs": {
+      "box": [1920, 52],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "segments": {
+      "box": [100.4, 32],
+      "statedColor": null,
+      "buttonsInside": []
+    },
+    "dot": {
+      "box": [8, 8],
+      "statedColor": null,
+      "buttonsInside": []
+    }
+  },
+  "preview": {
+    "dom": {
+      "button": {
+        "box": [64.1, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "button-off": {
+        "box": [52, 32],
+        "paint": [
+          "rgb(198, 198, 198)",
+          "rgb(233, 233, 233)",
+          "rgb(233, 233, 233)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-disabled"]
+      },
+      "button-state": {
+        "box": [74.8, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "toggle": {
+        "box": [67.2, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-selected"]
+      },
+      "text": {
+        "box": [1920, 82],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-invalid", "data-required"]
+      },
+      "otp": {
+        "box": [212, 54],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "number-end": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["on", "off"],
+        "states": []
+      },
+      "number-read": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off", "off"],
+        "states": ["data-readonly"]
+      },
+      "combo": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off"],
+        "states": ["data-readonly"]
+      },
+      "date": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off"],
+        "states": ["data-readonly"]
+      },
+      "range": {
+        "box": [1920, 50],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "checks": {
+        "box": [1920, 80],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "radios": {
+        "box": [1920, 80],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "group": {
+        "box": [1920, 0],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "tabs": {
+        "box": [1920, 52],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "segments": {
+        "box": [100.4, 32],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgb(233, 233, 233)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["on", "on"],
+        "states": []
+      },
+      "dot": {
+        "box": [8, 8],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "1px",
+          "1",
+          "12px"
+        ],
+        "buttons": [],
+        "states": []
+      }
+    },
+    "names": {
+      "button": ["- button \"Save\""],
+      "button-off": ["- button \"Off\" [disabled]"],
+      "button-state": ["- button \"Stated\""],
+      "toggle": ["- button \"Toggle\" [pressed]"],
+      "text": [
+        "- text: Name",
+        "- textbox \"Name\" [invalid]:",
+        "  - /placeholder: Enter text...",
+        "- text: Enter a name."
+      ],
+      "otp": [
+        "- text: One-time code",
+        "- textbox \"One-time code\":",
+        "  - /placeholder: Enter text...",
+        "  - text: \"123456\""
+      ],
+      "number-end": [
+        "- text: Amount",
+        "- group:",
+        "  - textbox \"Amount\": \"100\"",
+        "  - button \"Decrease Amount\"",
+        "  - button \"Increase Amount\" [disabled]"
+      ],
+      "number-read": [
+        "- text: Fixed",
+        "- group:",
+        "  - textbox \"Fixed\": \"50\"",
+        "  - button \"Decrease Fixed\" [disabled]",
+        "  - button \"Increase Fixed\" [disabled]"
+      ],
+      "combo": [
+        "- text: City",
+        "- group:",
+        "  - combobox \"City\"",
+        "  - button \"Show suggestions City\" [disabled]"
+      ],
+      "date": [
+        "- text: Day",
+        "- group \"Day\":",
+        "  - spinbutton \"month, Day\": mm",
+        "  - spinbutton \"day, Day\": dd",
+        "  - spinbutton \"year, Day\": yyyy",
+        "  - button \"Calendar Day\" [disabled]"
+      ],
+      "range": [
+        "- group \"Range\":",
+        "  - text: Range",
+        "  - status: 25–75",
+        "  - slider \"Minimum Range\": \"25\"",
+        "  - slider \"Maximum Range\": \"75\""
+      ],
+      "checks": [
+        "- group \"Options\":",
+        "  - text: Options",
+        "  - checkbox \"Option 1\"",
+        "  - text: Option 1",
+        "  - checkbox \"Option 2\"",
+        "  - text: Option 2"
+      ],
+      "radios": [
+        "- radiogroup \"Plan\":",
+        "  - text: Plan",
+        "  - radio \"Option 1\"",
+        "  - text: Option 1",
+        "  - radio \"Option 2\"",
+        "  - text: Option 2"
+      ],
+      "group": ["- group"],
+      "tabs": [
+        "- tablist \"Tabs\":",
+        "  - tab \"Tab 1\" [selected]",
+        "  - tab \"Tab 2\"",
+        "- tabpanel \"Tab 1\""
+      ],
+      "segments": [
+        "- radiogroup \"View\":",
+        "  - radio \"List\" [checked]",
+        "  - radio \"Grid\""
+      ],
+      "dot": [""]
+    }
+  },
+  "publish": {
+    "dom": {
+      "button": {
+        "box": [64.1, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "button-off": {
+        "box": [52, 32],
+        "paint": [
+          "rgb(198, 198, 198)",
+          "rgb(233, 233, 233)",
+          "rgb(233, 233, 233)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-disabled"]
+      },
+      "button-state": {
+        "box": [74.8, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "toggle": {
+        "box": [67.2, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-selected"]
+      },
+      "text": {
+        "box": [1920, 82],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-invalid", "data-required"]
+      },
+      "otp": {
+        "box": [212, 54],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "number-end": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["on", "off"],
+        "states": []
+      },
+      "number-read": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off", "off"],
+        "states": ["data-readonly"]
+      },
+      "combo": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off"],
+        "states": ["data-readonly"]
+      },
+      "date": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off"],
+        "states": ["data-readonly"]
+      },
+      "range": {
+        "box": [1920, 50],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "checks": {
+        "box": [1920, 80],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "radios": {
+        "box": [1920, 80],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "group": {
+        "box": [1920, 0],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "tabs": {
+        "box": [1920, 52],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "segments": {
+        "box": [100.4, 32],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgb(233, 233, 233)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["on", "on"],
+        "states": []
+      },
+      "dot": {
+        "box": [8, 8],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "1px",
+          "1",
+          "12px"
+        ],
+        "buttons": [],
+        "states": []
+      }
+    },
+    "names": {
+      "button": ["- button \"Save\""],
+      "button-off": ["- button \"Off\" [disabled]"],
+      "button-state": ["- button \"Stated\""],
+      "toggle": ["- button \"Toggle\" [pressed]"],
+      "text": [
+        "- text: Name",
+        "- textbox \"Name\" [invalid]:",
+        "  - /placeholder: Enter text...",
+        "- text: Enter a name."
+      ],
+      "otp": [
+        "- text: One-time code",
+        "- textbox \"One-time code\":",
+        "  - /placeholder: Enter text...",
+        "  - text: \"123456\""
+      ],
+      "number-end": [
+        "- text: Amount",
+        "- group:",
+        "  - textbox \"Amount\": \"100\"",
+        "  - button \"Decrease Amount\"",
+        "  - button \"Increase Amount\" [disabled]"
+      ],
+      "number-read": [
+        "- text: Fixed",
+        "- group:",
+        "  - textbox \"Fixed\": \"50\"",
+        "  - button \"Decrease Fixed\" [disabled]",
+        "  - button \"Increase Fixed\" [disabled]"
+      ],
+      "combo": [
+        "- text: City",
+        "- group:",
+        "  - combobox \"City\"",
+        "  - button \"Show suggestions City\" [disabled]"
+      ],
+      "date": [
+        "- text: Day",
+        "- group \"Day\":",
+        "  - spinbutton \"month, Day\": mm",
+        "  - spinbutton \"day, Day\": dd",
+        "  - spinbutton \"year, Day\": yyyy",
+        "  - button \"Calendar Day\" [disabled]"
+      ],
+      "range": [
+        "- group \"Range\":",
+        "  - text: Range",
+        "  - status: 25–75",
+        "  - slider \"Minimum Range\": \"25\"",
+        "  - slider \"Maximum Range\": \"75\""
+      ],
+      "checks": [
+        "- group \"Options\":",
+        "  - text: Options",
+        "  - checkbox \"Option 1\"",
+        "  - text: Option 1",
+        "  - checkbox \"Option 2\"",
+        "  - text: Option 2"
+      ],
+      "radios": [
+        "- radiogroup \"Plan\":",
+        "  - text: Plan",
+        "  - radio \"Option 1\"",
+        "  - text: Option 1",
+        "  - radio \"Option 2\"",
+        "  - text: Option 2"
+      ],
+      "group": ["- group"],
+      "tabs": [
+        "- tablist \"Tabs\":",
+        "  - tab \"Tab 1\" [selected]",
+        "  - tab \"Tab 2\"",
+        "- tabpanel \"Tab 1\""
+      ],
+      "segments": [
+        "- radiogroup \"View\":",
+        "  - radio \"List\" [checked]",
+        "  - radio \"Grid\""
+      ],
+      "dot": [""]
+    },
+    "operated": {
+      "tabOrder": [
+        "s-button button",
+        "s-button-state button",
+        "s-toggle button",
+        "s-text input:text",
+        "s-otp input:text",
+        "s-number-end input:text",
+        "s-number-read input:text",
+        "s-combo combobox",
+        "s-date spinbutton",
+        "s-date spinbutton",
+        "s-date spinbutton",
+        "s-range input:range",
+        "s-range input:range",
+        "s-checks input:checkbox",
+        "s-checks input:checkbox",
+        "s-radios input:radio",
+        "s-tabs tab",
+        "s-tabs tabpanel",
+        "s-segments radio"
+      ],
+      "shiftTabReturnsTo": "s-button button",
+      "statedHover": ["rgb(0, 170, 0)", "rgb(101, 67, 33)"],
+      "toggle": {
+        "selected": ["rgb(255, 255, 255)", "rgb(41, 41, 41)"],
+        "selectedHover": ["rgb(255, 255, 255)", "rgb(19, 19, 19)"],
+        "hover": ["rgb(19, 19, 19)", "rgb(225, 225, 225)"],
+        "resting": ["rgb(41, 41, 41)", "rgb(233, 233, 233)"]
+      },
+      "number": {
+        "start": ["100", ["on", "off"]],
+        "up": ["100", ["on", "off"]],
+        "down": ["99", ["on", "on"]]
+      },
+      "tabs": {
+        "start": ["true", "false"],
+        "right": ["false", "true"]
+      },
+      "range": {
+        "start": ["25", "75"],
+        "secondRight": ["25", "76"],
+        "rings": ["none", "2px"]
+      }
+    }
+  },
+  "publishWebkit": {
+    "dom": {
+      "button": {
+        "box": [64.1, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "button-off": {
+        "box": [52, 32],
+        "paint": [
+          "rgb(198, 198, 198)",
+          "rgb(233, 233, 233)",
+          "rgb(233, 233, 233)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-disabled"]
+      },
+      "button-state": {
+        "box": [74.8, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "toggle": {
+        "box": [67.3, 32],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-selected"]
+      },
+      "text": {
+        "box": [1920, 82],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": ["data-invalid", "data-required"]
+      },
+      "otp": {
+        "box": [212, 54],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "number-end": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["on", "off"],
+        "states": []
+      },
+      "number-read": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off", "off"],
+        "states": ["data-readonly"]
+      },
+      "combo": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off"],
+        "states": ["data-readonly"]
+      },
+      "date": {
+        "box": [1920, 57],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["off"],
+        "states": ["data-readonly"]
+      },
+      "range": {
+        "box": [1920, 50],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "checks": {
+        "box": [1920, 80],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "radios": {
+        "box": [1920, 80],
+        "paint": [
+          "rgb(80, 80, 80)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(80, 80, 80)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "group": {
+        "box": [1920, 0],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "16px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "tabs": {
+        "box": [1920, 52],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": [],
+        "states": []
+      },
+      "segments": {
+        "box": [100.4, 32],
+        "paint": [
+          "rgb(41, 41, 41)",
+          "rgb(233, 233, 233)",
+          "rgb(41, 41, 41)",
+          "0px",
+          "1",
+          "14px"
+        ],
+        "buttons": ["on", "on"],
+        "states": []
+      },
+      "dot": {
+        "box": [8, 8],
+        "paint": [
+          "rgb(255, 255, 255)",
+          "rgb(41, 41, 41)",
+          "rgba(0, 0, 0, 0)",
+          "1px",
+          "1",
+          "12px"
+        ],
+        "buttons": [],
+        "states": []
+      }
+    },
+    "names": {
+      "button": ["- button \"Save\""],
+      "button-off": ["- button \"Off\" [disabled]"],
+      "button-state": ["- button \"Stated\""],
+      "toggle": ["- button \"Toggle\" [pressed]"],
+      "text": [
+        "- text: Name",
+        "- textbox \"Name\" [invalid]:",
+        "  - /placeholder: Enter text...",
+        "- text: Enter a name."
+      ],
+      "otp": [
+        "- text: One-time code",
+        "- textbox \"One-time code\":",
+        "  - /placeholder: Enter text...",
+        "  - text: \"123456\""
+      ],
+      "number-end": [
+        "- text: Amount",
+        "- group:",
+        "  - textbox \"Amount\": \"100\"",
+        "  - button \"Decrease Amount\"",
+        "  - button \"Increase Amount\" [disabled]"
+      ],
+      "number-read": [
+        "- text: Fixed",
+        "- group:",
+        "  - textbox \"Fixed\": \"50\"",
+        "  - button \"Decrease Fixed\" [disabled]",
+        "  - button \"Increase Fixed\" [disabled]"
+      ],
+      "combo": [
+        "- text: City",
+        "- group:",
+        "  - combobox \"City\"",
+        "  - button \"Show suggestions City\" [disabled]"
+      ],
+      "date": [
+        "- text: Day",
+        "- group \"Day\":",
+        "  - spinbutton \"month, Day\": mm",
+        "  - spinbutton \"day, Day\": dd",
+        "  - spinbutton \"year, Day\": yyyy",
+        "  - button \"Calendar Day\" [disabled]"
+      ],
+      "range": [
+        "- group \"Range\":",
+        "  - text: Range",
+        "  - status: 25–75",
+        "  - slider \"Minimum Range\": \"25\"",
+        "  - slider \"Maximum Range\": \"75\""
+      ],
+      "checks": [
+        "- group \"Options\":",
+        "  - text: Options",
+        "  - checkbox \"Option 1\"",
+        "  - text: Option 1",
+        "  - checkbox \"Option 2\"",
+        "  - text: Option 2"
+      ],
+      "radios": [
+        "- radiogroup \"Plan\":",
+        "  - text: Plan",
+        "  - radio \"Option 1\"",
+        "  - text: Option 1",
+        "  - radio \"Option 2\"",
+        "  - text: Option 2"
+      ],
+      "group": ["- group"],
+      "tabs": [
+        "- tablist \"Tabs\":",
+        "  - tab \"Tab 1\" [selected]",
+        "  - tab \"Tab 2\"",
+        "- tabpanel \"Tab 1\""
+      ],
+      "segments": [
+        "- radiogroup \"View\":",
+        "  - radio \"List\" [checked]",
+        "  - radio \"Grid\""
+      ],
+      "dot": [""]
+    },
+    "operated": {
+      "tabOrder": [
+        "s-button button",
+        "s-button-state button",
+        "s-toggle button",
+        "s-text input:text",
+        "s-otp input:text",
+        "s-number-end input:text",
+        "s-number-read input:text",
+        "s-combo combobox",
+        "s-date spinbutton",
+        "s-date spinbutton",
+        "s-date spinbutton",
+        "s-range input:range",
+        "s-range input:range",
+        "s-checks input:checkbox",
+        "s-checks input:checkbox",
+        "s-radios input:radio",
+        "s-tabs tab",
+        "s-tabs tabpanel",
+        "s-segments radio"
+      ],
+      "shiftTabReturnsTo": "s-button button",
+      "statedHover": ["rgb(0, 170, 0)", "rgb(101, 67, 33)"],
+      "toggle": {
+        "selected": ["rgb(255, 255, 255)", "rgb(41, 41, 41)"],
+        "selectedHover": ["rgb(255, 255, 255)", "rgb(19, 19, 19)"],
+        "hover": ["rgb(19, 19, 19)", "rgb(225, 225, 225)"],
+        "resting": ["rgb(41, 41, 41)", "rgb(233, 233, 233)"]
+      },
+      "number": {
+        "start": ["100", ["on", "off"]],
+        "up": ["100", ["on", "off"]],
+        "down": ["99", ["on", "on"]]
+      },
+      "tabs": {
+        "start": ["true", "false"],
+        "right": ["false", "true"]
+      },
+      "range": {
+        "start": ["25", "75"],
+        "secondRight": ["25", "76"],
+        "rings": ["none", "2px"]
+      }
+    }
+  }
+}

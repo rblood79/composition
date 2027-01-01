@@ -1,0 +1,114 @@
+{
+  "21 Buttons, 0 Switches": {
+    "rewrite": {
+      "records": 74,
+      "resolverVisits": 105,
+      "layoutInputVisits": 74,
+      "overrideDependentsScanned": 74,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 74,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 21
+    }
+  },
+  "21 Buttons, 30 Switches": {
+    "rewrite": {
+      "records": 254,
+      "resolverVisits": 375,
+      "layoutInputVisits": 74,
+      "overrideDependentsScanned": 254,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 74,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 21
+    }
+  },
+  "21 Buttons, 90 Switches": {
+    "rewrite": {
+      "records": 614,
+      "resolverVisits": 915,
+      "layoutInputVisits": 74,
+      "overrideDependentsScanned": 614,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 74,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 21
+    }
+  },
+  "1 Buttons": {
+    "rewrite": {
+      "records": 4,
+      "resolverVisits": 4,
+      "layoutInputVisits": 4,
+      "overrideDependentsScanned": 4,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 4,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 1
+    }
+  },
+  "30 Buttons": {
+    "rewrite": {
+      "records": 91,
+      "resolverVisits": 121,
+      "layoutInputVisits": 91,
+      "overrideDependentsScanned": 91,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 91,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 30
+    }
+  },
+  "100 Buttons": {
+    "rewrite": {
+      "records": 301,
+      "resolverVisits": 401,
+      "layoutInputVisits": 301,
+      "overrideDependentsScanned": 301,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 301,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 100
+    }
+  },
+  "300 Buttons": {
+    "rewrite": {
+      "records": 901,
+      "resolverVisits": 1201,
+      "layoutInputVisits": 901,
+      "overrideDependentsScanned": 901,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 901,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 300
+    }
+  }
+}

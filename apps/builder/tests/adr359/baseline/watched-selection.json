@@ -1,0 +1,28 @@
+{
+  "ListBox": [
+    {
+      "event": {
+        "Set": ["one", "two"]
+      },
+      "watched": ["one", "two"]
+    },
+    {
+      "event": "all",
+      "watched": ["one", "two"]
+    }
+  ],
+  "Select": [
+    {
+      "event": ["a", "b"],
+      "watched": "a,b"
+    },
+    {
+      "event": ["a,b"],
+      "watched": "a,b"
+    },
+    {
+      "event": ["a", "b"],
+      "watched": "a,b"
+    }
+  ]
+}

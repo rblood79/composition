@@ -1,0 +1,14 @@
+{
+  "single, the key": {
+    "ok": true,
+    "value": "First"
+  },
+  "single, a set of it": {
+    "ok": true,
+    "value": "ALL"
+  },
+  "several, every row": {
+    "ok": true,
+    "value": ["First", "ALL"]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "frame": {
+    "props": {
+      "elementType": {
+        "kind": "set",
+        "value": "main"
+      }
+    },
+    "visual": {
+      "height": {
+        "kind": "set",
+        "value": "100vh"
+      }
+    },
+    "element": "main"
+  },
+  "100vh at 800, 600 and no page": ["800px", "600px", "100vh"],
+  "newIdWithoutABrowser": true
+}

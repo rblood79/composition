@@ -1,0 +1,86 @@
+{
+  "the Library's Button": {
+    "on": {
+      "records": 3613,
+      "resolverVisits": 0,
+      "layoutInputVisits": 0,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 3,
+      "solveVisits": 402,
+      "queuedBytes": 0,
+      "newRecords": 1,
+      "entriesChanged": 0,
+      "history": 0,
+      "revision": 0
+    },
+    "off": {
+      "records": 3613,
+      "resolverVisits": 0,
+      "layoutInputVisits": 0,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 3,
+      "solveVisits": 402,
+      "queuedBytes": 0,
+      "newRecords": 1,
+      "entriesChanged": 0,
+      "history": 0,
+      "revision": 0
+    }
+  },
+  "a Button of a group": {
+    "on": {
+      "records": 8,
+      "resolverVisits": 0,
+      "layoutInputVisits": 0,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 0,
+      "newRecords": 1,
+      "entriesChanged": 0,
+      "history": 0,
+      "revision": 0
+    },
+    "off": {
+      "records": 8,
+      "resolverVisits": 0,
+      "layoutInputVisits": 0,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 0,
+      "newRecords": 1,
+      "entriesChanged": 0,
+      "history": 0,
+      "revision": 0
+    }
+  },
+  "a Select's button": {
+    "on": {
+      "records": 53,
+      "resolverVisits": 0,
+      "layoutInputVisits": 0,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 0,
+      "newRecords": 1,
+      "entriesChanged": 0,
+      "history": 0,
+      "revision": 0
+    },
+    "off": {
+      "records": 53,
+      "resolverVisits": 0,
+      "layoutInputVisits": 0,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 0,
+      "newRecords": 1,
+      "entriesChanged": 0,
+      "history": 0,
+      "revision": 0
+    }
+  }
+}

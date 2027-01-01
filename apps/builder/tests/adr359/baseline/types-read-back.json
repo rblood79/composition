@@ -1,0 +1,60 @@
+{
+  "placed": {
+    "opens": 106
+  },
+  "oldGroupKeys": [
+    {
+      "kind": "node",
+      "id": "project:node:trial",
+      "definitionId": "lib:definition:origin-component-actionbuttongroup",
+      "children": [],
+      "props": {
+        "catalogMenubar": {
+          "kind": "set",
+          "value": true
+        },
+        "menubarLoop": {
+          "kind": "set",
+          "value": true
+        }
+      },
+      "visual": {},
+      "sizing": {},
+      "descendantOverrides": []
+    },
+    {
+      "kind": "node",
+      "id": "project:node:trial",
+      "definitionId": "lib:definition:origin-component-actionbuttongroup",
+      "children": [],
+      "props": {
+        "catalogMenubar": {
+          "kind": "set",
+          "value": true
+        },
+        "menubarLoop": {
+          "kind": "set",
+          "value": false
+        }
+      },
+      "visual": {},
+      "sizing": {},
+      "descendantOverrides": []
+    }
+  ],
+  "unlistedSize": {
+    "kind": "node",
+    "id": "project:node:trial",
+    "definitionId": "lib:definition:origin-component-button",
+    "children": [],
+    "props": {
+      "size": {
+        "kind": "set",
+        "value": "XXL"
+      }
+    },
+    "visual": {},
+    "sizing": {},
+    "descendantOverrides": []
+  }
+}

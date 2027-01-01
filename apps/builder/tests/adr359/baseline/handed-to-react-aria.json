@@ -1,0 +1,203 @@
+{
+  "calls": 474,
+  "withAnUntypedSpread": 389,
+  "counts": {
+    "another type": 31,
+    "not declared": 1
+  },
+  "files": 11,
+  "rows": [
+    {
+      "file": "catalog/runtime/catalogVirtualizer.components.tsx",
+      "to": "Virtualizer",
+      "key": "layout",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/catalogVirtualizer.components.tsx",
+      "to": "Virtualizer",
+      "key": "layout",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/catalogVirtualizer.components.tsx",
+      "to": "Virtualizer",
+      "key": "layoutOptions",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/catalogVirtualizer.components.tsx",
+      "to": "Virtualizer",
+      "key": "layoutOptions",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/commandMenu.components.tsx",
+      "to": "Menu",
+      "key": "items",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/bindings.fieldparts.ts",
+      "to": "Label",
+      "key": "elementType",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/bindings.picker.ts",
+      "to": "RAC.SelectValue",
+      "key": "style",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateField",
+      "key": "defaultValue",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateField",
+      "key": "granularity",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateField",
+      "key": "hourCycle",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateField",
+      "key": "placeholderValue",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDatePicker",
+      "key": "defaultValue",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDatePicker",
+      "key": "granularity",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDatePicker",
+      "key": "hourCycle",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDatePicker",
+      "key": "pageBehavior",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDatePicker",
+      "key": "placeholderValue",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDatePicker",
+      "key": "validationBehavior",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateRangePicker",
+      "key": "defaultValue",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateRangePicker",
+      "key": "granularity",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateRangePicker",
+      "key": "hourCycle",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateRangePicker",
+      "key": "pageBehavior",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateRangePicker",
+      "key": "placeholderValue",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.date.ts",
+      "to": "AriaDateRangePicker",
+      "key": "validationBehavior",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.picker.ts",
+      "to": "AriaSelect",
+      "key": "selectionMode",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.textfield.ts",
+      "to": "AriaSearchField",
+      "key": "enterKeyHint",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.textfield.ts",
+      "to": "AriaSearchField",
+      "key": "inputMode",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.textfield.ts",
+      "to": "AriaTextField",
+      "key": "enterKeyHint",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.textfield.ts",
+      "to": "AriaTextField",
+      "key": "inputMode",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.tokenfield.ts",
+      "to": "CatalogToken",
+      "key": "slot",
+      "why": "not declared"
+    },
+    {
+      "file": "catalog/runtime/domBinding.components.tsx",
+      "to": "RAC.CalendarCell",
+      "key": "children",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/sideNav.components.tsx",
+      "to": "NavigationTreeItem",
+      "key": "render",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/tokenField.components.tsx",
+      "to": "TokenField",
+      "key": "value",
+      "why": "another type"
+    }
+  ]
+}

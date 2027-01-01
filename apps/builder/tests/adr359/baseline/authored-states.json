@@ -1,0 +1,285 @@
+{
+  "rows": [
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": true,
+      "state": "as the page asks",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": true,
+      "state": "selected",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#aa0000",
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": true,
+      "state": "hover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#0000bb",
+      "backgroundColor": "#654321",
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": true,
+      "state": "selectedHover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": false,
+      "state": "as the page asks",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": false
+    },
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": false,
+      "state": "selected",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#aa0000",
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": false,
+      "state": "hover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#0000bb",
+      "backgroundColor": "#654321",
+      "ruleSeesSelected": false
+    },
+    {
+      "definitionId": "lib:definition:type-ToggleButton",
+      "isSelected": false,
+      "state": "selectedHover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": true,
+      "state": "as the page asks",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": true,
+      "state": "selected",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#aa0000",
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": true,
+      "state": "hover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#0000bb",
+      "backgroundColor": "#654321",
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": true,
+      "state": "selectedHover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": false,
+      "state": "as the page asks",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": false
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": false,
+      "state": "selected",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#aa0000",
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": false,
+      "state": "hover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": "#0000bb",
+      "backgroundColor": "#654321",
+      "ruleSeesSelected": false
+    },
+    {
+      "definitionId": "lib:definition:origin-component-togglebutton",
+      "isSelected": false,
+      "state": "selectedHover",
+      "stated": {
+        "selected": {
+          "color": "#aa0000"
+        },
+        "hover": {
+          "color": "#0000bb",
+          "backgroundColor": "#654321"
+        }
+      },
+      "color": null,
+      "backgroundColor": null,
+      "ruleSeesSelected": true
+    }
+  ],
+  "domOrder": [
+    "hover",
+    "focus-visible",
+    "pressed",
+    "selected",
+    "selected-hover",
+    "selected-pressed",
+    "disabled"
+  ]
+}

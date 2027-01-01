@@ -1,0 +1,34 @@
+{
+  "withoutReact": {
+    "app:builder/components/reusablePropsSchemas": "hooks/useCollectionData.tsx -> react",
+    "app:builder/catalogRuntime/editContract": "react-stately -> react",
+    "app:builder/catalogRuntime/creationContract": "hooks/useCollectionData.tsx -> react",
+    "app:services/ai/catalog/componentCatalog": "hooks/useCollectionData.tsx -> react",
+    "document/graph": "react-stately -> react",
+    "document/codeCatalogLibrary": "react-stately -> react",
+    "resolution/resolver": "react-stately -> react",
+    "resolution/dialogSample": "react-aria -> react",
+    "runtime/presence": "react-stately -> react",
+    "runtime/runtimeStateProps": "react-stately -> react",
+    "runtime/valueBindings": "react-stately -> react",
+    "runtime/compositionRoot": "react-stately -> react",
+    "bindings/index": "loads",
+    "document/types": "loads"
+  },
+  "withoutReactAria": {
+    "app:builder/components/reusablePropsSchemas": "components/DropZone.tsx -> react-aria-components/DropZone",
+    "app:builder/catalogRuntime/editContract": "components/DropZone.tsx -> react-aria-components/DropZone",
+    "app:builder/catalogRuntime/creationContract": "components/DropZone.tsx -> react-aria-components/DropZone",
+    "app:services/ai/catalog/componentCatalog": "components/DropZone.tsx -> react-aria-components/DropZone",
+    "document/graph": "loads",
+    "document/codeCatalogLibrary": "loads",
+    "resolution/resolver": "loads",
+    "resolution/dialogSample": "catalog/runtime/localizedStrings.ts -> react-aria-components/I18nProvider",
+    "runtime/presence": "catalog/runtime/staticBackdrop.ts -> react-aria-components/ColorPicker",
+    "runtime/runtimeStateProps": "components/catalogSlotContexts.ts -> react-aria-components",
+    "runtime/valueBindings": "loads",
+    "runtime/compositionRoot": "catalog/runtime/staticBackdrop.ts -> react-aria-components/ColorPicker",
+    "bindings/index": "loads",
+    "document/types": "loads"
+  }
+}

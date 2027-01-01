@@ -1,0 +1,14 @@
+{
+  "named": {
+    "shows": true
+  },
+  "unnamed": {
+    "shows": false,
+    "move": "STATE_OWNER_UNLINKED",
+    "document": "kept"
+  },
+  "again": {
+    "move": "moved",
+    "shows": true
+  }
+}

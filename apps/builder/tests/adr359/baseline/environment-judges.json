@@ -1,0 +1,11 @@
+{
+  "date": {
+    "withoutTheZone": "DEFAULT_VALUE_TYPE",
+    "here": "ok"
+  },
+  "server": {
+    "withoutUrl": "INVALID_API_SERVER_ADDRESS",
+    "here": "ok"
+  },
+  "relativeAddressWithoutAPage": "http://localhost/api/orders"
+}

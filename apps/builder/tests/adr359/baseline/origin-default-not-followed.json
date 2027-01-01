@@ -1,0 +1,1101 @@
+{
+  "counts": {
+    "differs": 49,
+    "states the old default": 13
+  },
+  "rows": [
+    {
+      "type": "LabeledValue",
+      "key": "value",
+      "origin": "trial",
+      "placedBefore": {
+        "stated": null,
+        "panel": "trial",
+        "canvas": "Value",
+        "dom": "Value"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "trial",
+        "canvas": "Value",
+        "dom": "Value"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LabeledValue",
+      "key": "formatOptions",
+      "origin": {
+        "style": "percent"
+      },
+      "placedBefore": {
+        "stated": null,
+        "panel": {
+          "style": "percent"
+        }
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": {
+          "style": "percent"
+        }
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LabeledValue",
+      "key": "labelPosition",
+      "origin": "side",
+      "placedBefore": {
+        "stated": null,
+        "panel": "side",
+        "canvas": "top",
+        "dom": "top"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "side",
+        "canvas": "top",
+        "dom": "top"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LabeledValue",
+      "key": "labelAlign",
+      "origin": "end",
+      "placedBefore": {
+        "stated": null,
+        "panel": "end",
+        "canvas": "start",
+        "dom": "start"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "end",
+        "canvas": "start",
+        "dom": "start"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ActionBar",
+      "key": "selectedItemCount",
+      "origin": 2,
+      "placedBefore": {
+        "stated": null,
+        "panel": 2,
+        "canvas": 1,
+        "dom": 1
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": 2,
+        "canvas": 1,
+        "dom": 1
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ActionBar",
+      "key": "isEmphasized",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "defaultSelectedKeys",
+      "origin": ["two"],
+      "placedBefore": {
+        "stated": null,
+        "panel": ["two"],
+        "canvas": ["one"],
+        "dom": ["one"]
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": ["two"],
+        "canvas": ["one"],
+        "dom": ["one"]
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "disabledKeys",
+      "origin": ["two"],
+      "placedBefore": {
+        "stated": null,
+        "panel": ["two"]
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": ["two"]
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "autoFocus",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "orientation",
+      "origin": "horizontal",
+      "placedBefore": {
+        "stated": null,
+        "panel": "horizontal",
+        "canvas": "vertical",
+        "dom": "vertical"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "horizontal",
+        "canvas": "vertical",
+        "dom": "vertical"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "selectionMode",
+      "origin": "multiple",
+      "placedBefore": {
+        "stated": null,
+        "panel": "multiple",
+        "canvas": "single",
+        "dom": "single"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "multiple",
+        "canvas": "single",
+        "dom": "single"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "isDisabled",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "disallowEmptySelection",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "InlineAlert",
+      "key": "fillStyle",
+      "origin": "subtleFill",
+      "placedBefore": {
+        "stated": null,
+        "panel": "subtleFill",
+        "canvas": "border",
+        "dom": "border"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "subtleFill",
+        "canvas": "border",
+        "dom": "border"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Card",
+      "key": "variant",
+      "origin": "secondary",
+      "placedBefore": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "primary"
+        },
+        "panel": "primary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "Card",
+      "key": "size",
+      "origin": "L",
+      "placedBefore": {
+        "stated": null,
+        "panel": "L",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "M"
+        },
+        "panel": "M",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "Card",
+      "key": "density",
+      "origin": "compact",
+      "placedBefore": {
+        "stated": null,
+        "panel": "compact",
+        "canvas": "regular",
+        "dom": "regular"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "compact",
+        "canvas": "regular",
+        "dom": "regular"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "AssetCard",
+      "key": "variant",
+      "origin": "secondary",
+      "placedBefore": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "UserCard",
+      "key": "variant",
+      "origin": "secondary",
+      "placedBefore": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "UserCard",
+      "key": "size",
+      "origin": "L",
+      "placedBefore": {
+        "stated": null,
+        "panel": "L",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "L",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ProductCard",
+      "key": "variant",
+      "origin": "secondary",
+      "placedBefore": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "CollectionCard",
+      "key": "variant",
+      "origin": "secondary",
+      "placedBefore": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "CollectionCard",
+      "key": "size",
+      "origin": "L",
+      "placedBefore": {
+        "stated": null,
+        "panel": "L",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "L",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "CollectionCard",
+      "key": "density",
+      "origin": "compact",
+      "placedBefore": {
+        "stated": null,
+        "panel": "compact",
+        "canvas": "regular",
+        "dom": "regular"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "compact",
+        "canvas": "regular",
+        "dom": "regular"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Pagination",
+      "key": "controls",
+      "origin": "simple",
+      "placedBefore": {
+        "stated": null,
+        "panel": "simple",
+        "canvas": "default",
+        "dom": "default"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "simple",
+        "canvas": "default",
+        "dom": "default"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Pagination",
+      "key": "showRowsPerPage",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Pagination",
+      "key": "pageRange",
+      "origin": 3,
+      "placedBefore": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 5,
+        "dom": 5
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 5,
+        "dom": 5
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Button",
+      "key": "variant",
+      "origin": "accent",
+      "placedBefore": {
+        "stated": null,
+        "panel": "accent",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "primary"
+        },
+        "panel": "primary",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "Button",
+      "key": "size",
+      "origin": "XS",
+      "placedBefore": {
+        "stated": null,
+        "panel": "XS",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "M"
+        },
+        "panel": "M",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "Button",
+      "key": "fillStyle",
+      "origin": "outline",
+      "placedBefore": {
+        "stated": null,
+        "panel": "outline",
+        "canvas": "fill",
+        "dom": "fill"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "fill"
+        },
+        "panel": "fill",
+        "canvas": "fill",
+        "dom": "fill"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "Button",
+      "key": "staticColor",
+      "origin": "white",
+      "placedBefore": {
+        "stated": null,
+        "panel": "white"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "white"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Button",
+      "key": "type",
+      "origin": "submit",
+      "placedBefore": {
+        "stated": null,
+        "panel": "submit",
+        "canvas": "button",
+        "dom": "button"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "button"
+        },
+        "panel": "button",
+        "canvas": "button",
+        "dom": "button"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "Button",
+      "key": "isPending",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": false
+        },
+        "panel": false,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "Button",
+      "key": "isDisabled",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": false
+        },
+        "panel": false,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "LinkButton",
+      "key": "variant",
+      "origin": "accent",
+      "placedBefore": {
+        "stated": null,
+        "panel": "accent",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "accent",
+        "canvas": "primary",
+        "dom": "primary"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LinkButton",
+      "key": "size",
+      "origin": "XS",
+      "placedBefore": {
+        "stated": null,
+        "panel": "XS",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "XS",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LinkButton",
+      "key": "staticColor",
+      "origin": "white",
+      "placedBefore": {
+        "stated": null,
+        "panel": "white"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "white"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LinkButton",
+      "key": "href",
+      "origin": "https://example.org/",
+      "placedBefore": {
+        "stated": null,
+        "panel": "https://example.org/",
+        "canvas": "#",
+        "dom": "#"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "https://example.org/",
+        "canvas": "#",
+        "dom": "#"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LinkButton",
+      "key": "target",
+      "origin": "_blank",
+      "placedBefore": {
+        "stated": null,
+        "panel": "_blank"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "_blank"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LinkButton",
+      "key": "rel",
+      "origin": "noopener",
+      "placedBefore": {
+        "stated": null,
+        "panel": "noopener"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "noopener"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LinkButton",
+      "key": "isDisabled",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "LinkButton",
+      "key": "fillStyle",
+      "origin": "outline",
+      "placedBefore": {
+        "stated": null,
+        "panel": "outline",
+        "canvas": "fill",
+        "dom": "fill"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "outline",
+        "canvas": "fill",
+        "dom": "fill"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ActionButton",
+      "key": "size",
+      "origin": "XS",
+      "placedBefore": {
+        "stated": null,
+        "panel": "XS",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "M"
+        },
+        "panel": "M",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "ActionButton",
+      "key": "staticColor",
+      "origin": "white",
+      "placedBefore": {
+        "stated": null,
+        "panel": "white"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "white"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ActionButton",
+      "key": "isPending",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ActionButton",
+      "key": "isDisabled",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ActionButton",
+      "key": "isQuiet",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ToggleButton",
+      "key": "size",
+      "origin": "XS",
+      "placedBefore": {
+        "stated": null,
+        "panel": "XS",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": "M"
+        },
+        "panel": "M",
+        "canvas": "M",
+        "dom": "M"
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "ToggleButton",
+      "key": "isEmphasized",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": false
+        },
+        "panel": false,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "ToggleButton",
+      "key": "isQuiet",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": false
+        },
+        "panel": false,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "ToggleButton",
+      "key": "staticColor",
+      "origin": "white",
+      "placedBefore": {
+        "stated": null,
+        "panel": "white"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "white"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ToggleButton",
+      "key": "isDisabled",
+      "origin": true,
+      "placedBefore": {
+        "stated": null,
+        "panel": true,
+        "canvas": false,
+        "dom": false
+      },
+      "placedAfter": {
+        "stated": {
+          "kind": "set",
+          "value": false
+        },
+        "panel": false,
+        "canvas": false,
+        "dom": false
+      },
+      "newNode": "states the old default"
+    },
+    {
+      "type": "OtpInput",
+      "key": "name",
+      "origin": "field",
+      "placedBefore": {
+        "stated": null,
+        "panel": "field"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "field"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "OtpInput",
+      "key": "value",
+      "origin": "123456",
+      "placedBefore": {
+        "stated": null,
+        "panel": "123456"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "123456"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "TokenField",
+      "key": "mentionSuggestions",
+      "origin": ["trial"],
+      "placedBefore": {
+        "stated": null,
+        "panel": ["trial"]
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": ["trial"]
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "TokenField",
+      "key": "tagSuggestions",
+      "origin": ["trial"],
+      "placedBefore": {
+        "stated": null,
+        "panel": ["trial"]
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": ["trial"]
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ColorPicker",
+      "key": "sharesColor",
+      "origin": false,
+      "placedBefore": {
+        "stated": null,
+        "panel": false,
+        "canvas": true,
+        "dom": true
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": false,
+        "canvas": true,
+        "dom": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Tooltip",
+      "key": "placement",
+      "origin": "bottom",
+      "placedBefore": {
+        "stated": null,
+        "panel": "bottom",
+        "canvas": "top",
+        "dom": "top"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "bottom",
+        "canvas": "top",
+        "dom": "top"
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Tooltip",
+      "key": "offset",
+      "origin": 3,
+      "placedBefore": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 0,
+        "dom": 0
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 0,
+        "dom": 0
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Tooltip",
+      "key": "crossOffset",
+      "origin": 3,
+      "placedBefore": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 0,
+        "dom": 0
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 0,
+        "dom": 0
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Tooltip",
+      "key": "shouldFlip",
+      "origin": false,
+      "placedBefore": {
+        "stated": null,
+        "panel": false,
+        "canvas": true,
+        "dom": true
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": false,
+        "canvas": true,
+        "dom": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "Tooltip",
+      "key": "containerPadding",
+      "origin": 3,
+      "placedBefore": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 12,
+        "dom": 12
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": 3,
+        "canvas": 12,
+        "dom": 12
+      },
+      "newNode": "differs"
+    }
+  ]
+}

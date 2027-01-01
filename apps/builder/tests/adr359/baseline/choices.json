@@ -1,0 +1,3475 @@
+{
+  "counts": {
+    "lists": 347,
+    "types": 92,
+    "list": {
+      "closed": 327,
+      "open": 20
+    },
+    "judged": 4,
+    "unlisted": {
+      "refused:NESTING_NOT_ALLOWED": 21,
+      "refused:PROP_CHOICE_MISMATCH": 4,
+      "refused:PROP_COMBINATION_MISMATCH": 3,
+      "refused:PROP_TYPE_MISMATCH": 3,
+      "saved": 316
+    }
+  },
+  "rows": [
+    {
+      "type": "Button",
+      "key": "fillStyle",
+      "list": "closed",
+      "values": ["fill", "outline"],
+      "judged": ["fill", "outline"],
+      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+    },
+    {
+      "type": "Button",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Button",
+      "key": "type",
+      "list": "closed",
+      "values": ["button", "submit", "reset"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "LinkButton",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "LinkButton",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "LinkButton",
+      "key": "fillStyle",
+      "list": "closed",
+      "values": ["fill", "outline"],
+      "judged": ["fill", "outline"],
+      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+    },
+    {
+      "type": "ActionButton",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ActionButtonGroup",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ActionButtonGroup",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ActionButtonGroup",
+      "key": "density",
+      "list": "closed",
+      "values": ["regular", "compact"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ToggleButton",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ToggleButtonGroup",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ButtonGroup",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ButtonGroup",
+      "key": "align",
+      "list": "closed",
+      "values": ["start", "center", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Toolbar",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Toolbar",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Toolbar",
+      "key": "density",
+      "list": "closed",
+      "values": ["regular", "compact"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Link",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Link",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Separator",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Separator",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Badge",
+      "key": "fillStyle",
+      "list": "closed",
+      "values": ["bold", "subtle", "outline"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Badge",
+      "key": "overflowMode",
+      "list": "closed",
+      "values": ["wrap", "truncate"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Text",
+      "key": "elementType",
+      "list": "closed",
+      "values": ["span", "p", "h1", "h2", "h3", "h4", "h5", "h6"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Input",
+      "key": "type",
+      "list": "closed",
+      "values": ["text", "email", "password", "search", "tel", "url", "number"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "FileTrigger",
+      "key": "defaultCamera",
+      "list": "closed",
+      "values": ["user", "environment"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ImageCropper",
+      "key": "aspectRatio",
+      "list": "closed",
+      "values": [
+        "source",
+        "square",
+        "standard",
+        "wide",
+        "portrait",
+        "photo",
+        "custom"
+      ],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "ImageCropper",
+      "key": "cropMode",
+      "list": "closed",
+      "values": ["frame", "box"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "ImageCropper",
+      "key": "cropShape",
+      "list": "closed",
+      "values": ["rectangle", "circle"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Pagination",
+      "key": "controls",
+      "list": "closed",
+      "values": ["default", "simple", "iconsOnly"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Disclosure",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular", "spacious"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Carousel",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Carousel",
+      "key": "align",
+      "list": "closed",
+      "values": ["start", "center", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Accordion",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular", "spacious"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "InlineAlert",
+      "key": "fillStyle",
+      "list": "closed",
+      "values": ["border", "subtleFill", "boldFill"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "IllustratedMessage",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["vertical", "horizontal"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "LabeledValue",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "LabeledValue",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "StatusLight",
+      "key": "role",
+      "list": "closed",
+      "values": ["status"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Avatar",
+      "key": "size",
+      "list": "closed",
+      "values": [
+        "16",
+        "20",
+        "24",
+        "28",
+        "32",
+        "36",
+        "40",
+        "44",
+        "48",
+        "56",
+        "64",
+        "80",
+        "96",
+        "112"
+      ],
+      "judged": null,
+      "unlisted": "refused:PROP_TYPE_MISMATCH"
+    },
+    {
+      "type": "ProgressCircle",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CalendarMonthPicker",
+      "key": "format",
+      "list": "closed",
+      "values": ["numeric", "2-digit", "long", "short", "narrow"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Card",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular", "spacious"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Card",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ResizablePanelGroup",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ResizablePanelGroup",
+      "key": "handleVariant",
+      "list": "closed",
+      "values": ["line", "pill"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "AvatarGroup",
+      "key": "size",
+      "list": "closed",
+      "values": ["16", "20", "24", "28", "32", "36", "40"],
+      "judged": null,
+      "unlisted": "refused:PROP_TYPE_MISMATCH"
+    },
+    {
+      "type": "CardView",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular", "spacious"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CardView",
+      "key": "layout",
+      "list": "closed",
+      "values": ["grid", "waterfall"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CardView",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CardView",
+      "key": "selectionStyle",
+      "list": "closed",
+      "values": ["checkbox", "highlight"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "shape",
+      "list": "closed",
+      "values": [
+        "arc",
+        "semi",
+        "ring",
+        "ticks",
+        "custom",
+        "none",
+        "tall",
+        "thin",
+        "area",
+        "line",
+        "bar",
+        "dots",
+        "step",
+        "box",
+        "violin",
+        "both",
+        "layered"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "arcWidth",
+      "list": "closed",
+      "values": ["full", "thin", "medium", "thick", "custom"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandColors",
+      "list": "closed",
+      "values": ["none", "rising", "falling"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "sort",
+      "list": "closed",
+      "values": ["none", "descending", "ascending"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "rateBase",
+      "list": "closed",
+      "values": ["previous", "first"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "funnelOrientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "stageLabelPosition",
+      "list": "closed",
+      "values": ["top", "middle", "bottom", "split", "center"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "streamOffset",
+      "list": "closed",
+      "values": ["wiggle", "silhouette"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "texture",
+      "list": "closed",
+      "values": ["front", "all", "none"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "frontRate",
+      "list": "closed",
+      "values": ["label", "strip", "none"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "calendarView",
+      "list": "closed",
+      "values": ["year", "month"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "nodeAlign",
+      "list": "closed",
+      "values": ["justify", "left", "center", "right"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "projection",
+      "list": "closed",
+      "values": ["mercator", "naturalEarth"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "nodeSort",
+      "list": "closed",
+      "values": ["auto", "input", "value"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "nodeLabelPosition",
+      "list": "closed",
+      "values": ["outside", "inside"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tileLabelAlign",
+      "list": "closed",
+      "values": ["start", "middle", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "rangeLinePosition",
+      "list": "closed",
+      "values": ["top", "bottom"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "barListType",
+      "list": "closed",
+      "values": ["count", "percent"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "itemLabelPosition",
+      "list": "closed",
+      "values": ["top", "start", "end", "bottom", "none"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "itemValuePosition",
+      "list": "closed",
+      "values": ["start", "end", "bottom"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "valueLabelPosition",
+      "list": "closed",
+      "values": ["top", "center", "bottom"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "vennLayout",
+      "list": "closed",
+      "values": ["size", "fixed"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "vennLabel",
+      "list": "closed",
+      "values": ["value", "sets"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "dotPosition",
+      "list": "closed",
+      "values": ["all", "first", "last", "ends"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "plotPattern",
+      "list": "closed",
+      "values": ["none", "lines", "dots"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "fillPattern",
+      "list": "closed",
+      "values": [
+        "solid",
+        "stripes",
+        "lines",
+        "dots",
+        "grid",
+        "checks",
+        "crosses",
+        "waves",
+        "dashes"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "edgeFade",
+      "list": "closed",
+      "values": ["none", "start", "end", "both"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "fit",
+      "list": "closed",
+      "values": ["none", "linear"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandFrom",
+      "list": "closed",
+      "values": ["start", "forecast"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "brush",
+      "list": "closed",
+      "values": ["none", "select", "zoom"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "syncRange",
+      "list": "closed",
+      "values": ["none", "detail", "overview"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "liveMode",
+      "list": "closed",
+      "values": ["none", "latest", "history"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "exportAs",
+      "list": "closed",
+      "values": ["none", "svg", "png", "both"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "cellStat",
+      "list": "closed",
+      "values": ["count", "sum", "mean"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "treeLayout",
+      "list": "closed",
+      "values": ["horizontal", "vertical", "radial"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "mapRegion",
+      "list": "closed",
+      "values": [
+        "world",
+        "data",
+        "africa",
+        "asia",
+        "europe",
+        "northAmerica",
+        "southAmerica",
+        "oceania"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "graticule",
+      "list": "closed",
+      "values": ["none", "10", "20", "30"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "markerShape",
+      "list": "closed",
+      "values": ["circle", "pin", "square", "diamond", "triangle", "auto"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "coordinates",
+      "list": "closed",
+      "values": ["plain", "geographic"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["vertical", "horizontal"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "stackType",
+      "list": "closed",
+      "values": ["dodged", "stacked", "expand", "centered"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "curve",
+      "list": "closed",
+      "values": ["linear", "monotone", "step"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "labelKey",
+      "list": "closed",
+      "values": ["value", "category"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "palette",
+      "list": "closed",
+      "values": ["categorical", "mono"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "colorBy",
+      "list": "closed",
+      "values": ["series", "category"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "gridType",
+      "list": "closed",
+      "values": ["polygon", "circle"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "hoverStyle",
+      "list": "closed",
+      "values": ["default", "spotlight", "grow"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tooltipPlacement",
+      "list": "closed",
+      "values": ["pointer", "top"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "guideLine",
+      "list": "closed",
+      "values": ["auto", "none", "solid", "plain", "dashed", "point"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "hoverPoint",
+      "list": "closed",
+      "values": ["auto", "none", "dot", "ring"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "axisBadge",
+      "list": "closed",
+      "values": ["auto", "none", "category", "value", "both"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tooltipCompare",
+      "list": "closed",
+      "values": ["none", "previous", "previousDay"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tooltipMotion",
+      "list": "closed",
+      "values": ["instant", "eased", "spring"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "centerValue",
+      "list": "closed",
+      "values": ["total", "active", "share"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "gridLine",
+      "list": "closed",
+      "values": ["none", "dashed", "solid"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tickLabelAxis",
+      "list": "closed",
+      "values": ["both", "x", "y"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "xAxisPosition",
+      "list": "closed",
+      "values": ["end", "start", "center"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "yAxisPosition",
+      "list": "closed",
+      "values": ["start", "end", "center"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tickRotation",
+      "list": "closed",
+      "values": ["auto", "none", "30", "45", "60", "90"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "secondaryAxis",
+      "list": "closed",
+      "values": ["none", "x", "y", "both"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tickDensity",
+      "list": "closed",
+      "values": ["auto", "few"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "gridDirection",
+      "list": "closed",
+      "values": ["all", "x", "y"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "legendPosition",
+      "list": "closed",
+      "values": ["bottom", "top", "left", "right"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "legendValues",
+      "list": "closed",
+      "values": ["none", "value", "share", "both"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "valueLabelEnds",
+      "list": "closed",
+      "values": ["end", "both"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "pieSpan",
+      "list": "closed",
+      "values": ["full", "half"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "valueLabelFit",
+      "list": "closed",
+      "values": ["all", "auto"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "barShape",
+      "list": "closed",
+      "values": ["solid", "blocks"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandSource",
+      "list": "closed",
+      "values": ["fields", "bollinger", "confidence"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandShape",
+      "list": "closed",
+      "values": ["area", "whiskers"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandFill",
+      "list": "closed",
+      "values": ["solid", "gradient", "stripes"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandUpperLine",
+      "list": "closed",
+      "values": ["none", "solid", "dashed", "dotted"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandLowerLine",
+      "list": "closed",
+      "values": ["none", "solid", "dashed", "dotted"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "bandCenterLine",
+      "list": "closed",
+      "values": ["none", "solid", "dashed", "dotted"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "itemLayout",
+      "list": "closed",
+      "values": ["rows", "columns"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "rankOrder",
+      "list": "closed",
+      "values": ["descending", "ascending"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "betterWhen",
+      "list": "closed",
+      "values": ["higher", "lower"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "needle",
+      "list": "closed",
+      "values": ["none", "line", "gradient", "triangle", "polygon"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "needleTip",
+      "list": "closed",
+      "values": ["inner", "outer", "edge"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "gaugeScale",
+      "list": "closed",
+      "values": ["none", "inside", "outside"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "scaleLabels",
+      "list": "closed",
+      "values": ["none", "ends", "all"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "sectorFill",
+      "list": "closed",
+      "values": ["none", "conic", "radial", "stripes"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "previousPattern",
+      "list": "closed",
+      "values": [
+        "solid",
+        "stripes",
+        "lines",
+        "dots",
+        "grid",
+        "checks",
+        "crosses",
+        "waves",
+        "dashes"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "quarterSplit",
+      "list": "closed",
+      "values": ["none", "gap", "solid", "dashed"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "weekdayLabels",
+      "list": "closed",
+      "values": ["short", "narrow", "none"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "legendStyle",
+      "list": "closed",
+      "values": ["steps", "gradient"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "linkColor",
+      "list": "closed",
+      "values": ["gradient", "source", "target", "single"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "nodeLabelAngle",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "tileLayout",
+      "list": "closed",
+      "values": ["squarify", "binary", "slice"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "cellShape",
+      "list": "closed",
+      "values": ["square", "circle"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Chart",
+      "key": "animationEasing",
+      "list": "closed",
+      "values": ["linear", "ease", "ease-in", "ease-out", "ease-in-out"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Column",
+      "key": "columnKind",
+      "list": "closed",
+      "values": ["text", "timeline"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Column",
+      "key": "align",
+      "list": "closed",
+      "values": ["start", "center", "end"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Column",
+      "key": "sortFirstDirection",
+      "list": "closed",
+      "values": ["ascending", "descending"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Column",
+      "key": "sortEmptyValues",
+      "list": "closed",
+      "values": ["last", "first"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Column",
+      "key": "aggregate",
+      "list": "closed",
+      "values": [
+        "none",
+        "count",
+        "sum",
+        "mean",
+        "median",
+        "min",
+        "max",
+        "extent",
+        "unique",
+        "uniqueCount",
+        "first",
+        "last"
+      ],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Column",
+      "key": "treeTotals",
+      "list": "closed",
+      "values": ["leaves", "top", "all"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Column",
+      "key": "defaultPinned",
+      "list": "closed",
+      "values": ["none", "start", "end"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Row",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Cell",
+      "key": "align",
+      "list": "closed",
+      "values": ["start", "center", "end"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "TokenField",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TokenField",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TokenField",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TextField",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TextField",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TextField",
+      "key": "type",
+      "list": "closed",
+      "values": ["text", "email", "password", "search", "tel", "url"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TextField",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "OtpInput",
+      "key": "pattern",
+      "list": "closed",
+      "values": ["digits", "letters", "alphanumeric", "custom"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "OtpInput",
+      "key": "inputMode",
+      "list": "closed",
+      "values": ["decimal", "none", "numeric", "tel", "text"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "OtpInput",
+      "key": "textAlign",
+      "list": "closed",
+      "values": ["start", "center", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TextArea",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TextArea",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TextArea",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "NumberField",
+      "key": "commitBehavior",
+      "list": "closed",
+      "values": ["snap", "validate"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "NumberField",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "NumberField",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "NumberField",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "NumberField",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SearchField",
+      "key": "type",
+      "list": "closed",
+      "values": ["search", "text", "url", "tel", "email", "password"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SearchField",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SearchField",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SearchField",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateField",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateField",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateField",
+      "key": "granularity",
+      "list": "closed",
+      "values": ["day", "hour", "minute", "second"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateField",
+      "key": "hourCycle",
+      "list": "closed",
+      "values": ["12", "24"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateField",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateField",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateField",
+      "key": "calendarSystem",
+      "list": "closed",
+      "values": [
+        "",
+        "gregory",
+        "buddhist",
+        "ethiopic",
+        "ethioaa",
+        "coptic",
+        "hebrew",
+        "indian",
+        "islamic-civil",
+        "islamic-tbla",
+        "islamic-umalqura",
+        "japanese",
+        "persian",
+        "roc"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TimeField",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TimeField",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TimeField",
+      "key": "hourCycle",
+      "list": "closed",
+      "values": ["12", "24"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TimeField",
+      "key": "granularity",
+      "list": "closed",
+      "values": ["hour", "minute", "second"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TimeField",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TimeField",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorField",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorField",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorField",
+      "key": "channel",
+      "list": "closed",
+      "values": [
+        "hue",
+        "saturation",
+        "brightness",
+        "lightness",
+        "red",
+        "green",
+        "blue",
+        "alpha"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorField",
+      "key": "colorSpace",
+      "list": "closed",
+      "values": ["rgb", "hsl", "hsb"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorField",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Form",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Form",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Form",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Form",
+      "key": "validationBehavior",
+      "list": "closed",
+      "values": ["native", "aria"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Field",
+      "key": "type",
+      "list": "closed",
+      "values": [
+        "string",
+        "number",
+        "email",
+        "url",
+        "date",
+        "boolean",
+        "image"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CheckboxGroup",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["vertical", "horizontal"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CheckboxGroup",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CheckboxGroup",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "CheckboxGroup",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeSlider",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeSlider",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeSlider",
+      "key": "trackStyle",
+      "list": "closed",
+      "values": ["thin", "thick"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeSlider",
+      "key": "thumbStyle",
+      "list": "closed",
+      "values": ["default", "precise"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SegmentedControl",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RadioGroup",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["vertical", "horizontal"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RadioGroup",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RadioGroup",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RadioGroup",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Slider",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Slider",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Slider",
+      "key": "trackStyle",
+      "list": "closed",
+      "values": ["thin", "thick"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Slider",
+      "key": "thumbStyle",
+      "list": "closed",
+      "values": ["default", "precise"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ProgressBar",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ProgressBar",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Meter",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Meter",
+      "key": "staticColor",
+      "list": "closed",
+      "values": ["", "auto", "white", "black"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["vertical", "horizontal"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SelectBoxGroup",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ListBox",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ListBoxItem",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "MenuSection",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Select",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Select",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Select",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Select",
+      "key": "direction",
+      "list": "closed",
+      "values": ["bottom", "top"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Select",
+      "key": "align",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Select",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "formValue",
+      "list": "closed",
+      "values": ["key", "text"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "direction",
+      "list": "closed",
+      "values": ["bottom", "top"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "align",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "defaultFilter",
+      "list": "closed",
+      "values": ["contains", "startsWith"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "menuTrigger",
+      "list": "closed",
+      "values": ["input", "focus", "manual"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ComboBox",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Cascader",
+      "key": "mode",
+      "list": "closed",
+      "values": ["drill", "columns", "tree"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Cascader",
+      "key": "searchScope",
+      "list": "closed",
+      "values": ["level", "deep", "global"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Cascader",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Cascader",
+      "key": "displayMode",
+      "list": "closed",
+      "values": ["path", "leaf"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Cascader",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Cascader",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Cascader",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Tabs",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Tabs",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Tabs",
+      "key": "labelBehavior",
+      "list": "closed",
+      "values": ["show", "hide"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Tabs",
+      "key": "keyboardActivation",
+      "list": "closed",
+      "values": ["automatic", "manual"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Tab",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "TagGroup",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TagGroup",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TagGroup",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TagGroup",
+      "key": "selectionBehavior",
+      "list": "closed",
+      "values": ["toggle", "replace"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Tag",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "GridList",
+      "key": "layout",
+      "list": "closed",
+      "values": ["stack", "grid", "waterfall"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "GridList",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "GridList",
+      "key": "selectionStyle",
+      "list": "closed",
+      "values": ["checkbox", "highlight"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "GridList",
+      "key": "overflowMode",
+      "list": "closed",
+      "values": ["truncate", "wrap"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "GridListItem",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "EventCalendar",
+      "key": "timeZone",
+      "list": "open",
+      "values": [
+        "",
+        "UTC",
+        "Pacific/Honolulu",
+        "America/Anchorage",
+        "America/Los_Angeles",
+        "America/Denver",
+        "America/Chicago",
+        "America/New_York",
+        "America/Toronto",
+        "America/Mexico_City",
+        "America/Bogota",
+        "America/Sao_Paulo",
+        "America/Argentina/Buenos_Aires",
+        "Atlantic/Reykjavik",
+        "Europe/London",
+        "Europe/Lisbon",
+        "Europe/Madrid",
+        "Europe/Paris",
+        "Europe/Berlin",
+        "Europe/Rome",
+        "Europe/Amsterdam",
+        "Europe/Stockholm",
+        "Europe/Warsaw",
+        "Europe/Athens",
+        "Europe/Istanbul",
+        "Europe/Moscow",
+        "Africa/Cairo",
+        "Africa/Lagos",
+        "Africa/Johannesburg",
+        "Asia/Jerusalem",
+        "Asia/Dubai",
+        "Asia/Karachi",
+        "Asia/Kolkata",
+        "Asia/Dhaka",
+        "Asia/Bangkok",
+        "Asia/Jakarta",
+        "Asia/Singapore",
+        "Asia/Hong_Kong",
+        "Asia/Shanghai",
+        "Asia/Taipei",
+        "Asia/Seoul",
+        "Asia/Tokyo",
+        "Australia/Perth",
+        "Australia/Sydney",
+        "Pacific/Auckland"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "EventCalendar",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "EventCalendar",
+      "key": "calendarSystem",
+      "list": "closed",
+      "values": [
+        "",
+        "gregory",
+        "buddhist",
+        "ethiopic",
+        "ethioaa",
+        "coptic",
+        "hebrew",
+        "indian",
+        "islamic-civil",
+        "islamic-tbla",
+        "islamic-umalqura",
+        "japanese",
+        "persian",
+        "roc"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "EventCalendar",
+      "key": "firstDayOfWeek",
+      "list": "closed",
+      "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "defaultScale",
+      "list": "closed",
+      "values": ["day", "week", "month", "quarter", "year"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "timeZone",
+      "list": "open",
+      "values": [
+        "",
+        "UTC",
+        "Pacific/Honolulu",
+        "America/Anchorage",
+        "America/Los_Angeles",
+        "America/Denver",
+        "America/Chicago",
+        "America/New_York",
+        "America/Toronto",
+        "America/Mexico_City",
+        "America/Bogota",
+        "America/Sao_Paulo",
+        "America/Argentina/Buenos_Aires",
+        "Atlantic/Reykjavik",
+        "Europe/London",
+        "Europe/Lisbon",
+        "Europe/Madrid",
+        "Europe/Paris",
+        "Europe/Berlin",
+        "Europe/Rome",
+        "Europe/Amsterdam",
+        "Europe/Stockholm",
+        "Europe/Warsaw",
+        "Europe/Athens",
+        "Europe/Istanbul",
+        "Europe/Moscow",
+        "Africa/Cairo",
+        "Africa/Lagos",
+        "Africa/Johannesburg",
+        "Asia/Jerusalem",
+        "Asia/Dubai",
+        "Asia/Karachi",
+        "Asia/Kolkata",
+        "Asia/Dhaka",
+        "Asia/Bangkok",
+        "Asia/Jakarta",
+        "Asia/Singapore",
+        "Asia/Hong_Kong",
+        "Asia/Shanghai",
+        "Asia/Taipei",
+        "Asia/Seoul",
+        "Asia/Tokyo",
+        "Australia/Perth",
+        "Australia/Sydney",
+        "Pacific/Auckland"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "firstDayOfWeek",
+      "list": "closed",
+      "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "scheduleMode",
+      "list": "closed",
+      "values": ["single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "overlapPolicy",
+      "list": "closed",
+      "values": ["allow", "clamp", "reject"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "barLabel",
+      "list": "closed",
+      "values": ["inside", "outside", "auto"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "timelineLines",
+      "list": "closed",
+      "values": ["vertical", "both", "none"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "hiddenFeatures",
+      "list": "closed",
+      "values": [
+        "summary",
+        "dependencies",
+        "baseline",
+        "indicators",
+        "labels",
+        "grid",
+        "pan",
+        "move",
+        "resize",
+        "create",
+        "today",
+        "weekends",
+        "reorder",
+        "zoomControl",
+        "hints",
+        "infinite"
+      ],
+      "judged": null,
+      "unlisted": "refused:PROP_TYPE_MISMATCH"
+    },
+    {
+      "type": "Gantt",
+      "key": "handleVariant",
+      "list": "closed",
+      "values": ["line", "pill"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Gantt",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular", "spacious"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Timeline",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["vertical", "horizontal"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Timeline",
+      "key": "position",
+      "list": "closed",
+      "values": ["end", "start", "alternate"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TimelineItem",
+      "key": "status",
+      "list": "closed",
+      "values": ["completed", "current", "upcoming"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "StepList",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Menu",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "MenuTrigger",
+      "key": "trigger",
+      "list": "closed",
+      "values": ["press", "longPress", "contextMenu"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "MenuTrigger",
+      "key": "direction",
+      "list": "closed",
+      "values": ["bottom", "top", "left", "right", "start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "MenuTrigger",
+      "key": "align",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "FilterBar",
+      "key": "variant",
+      "list": "closed",
+      "values": ["chips", "builder"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "FilterBar",
+      "key": "size",
+      "list": "closed",
+      "values": ["S", "M", "L"],
+      "judged": ["S", "M", "L"],
+      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+    },
+    {
+      "type": "Tree",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Tree",
+      "key": "selectionStyle",
+      "list": "closed",
+      "values": ["checkbox", "highlight"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TreeItem",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Group",
+      "key": "role",
+      "list": "closed",
+      "values": ["group", "region", "presentation"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SideNavItem",
+      "key": "target",
+      "list": "open",
+      "values": ["_self", "_blank", "_parent", "_top"],
+      "judged": null,
+      "unlisted": "refused:NESTING_NOT_ALLOWED"
+    },
+    {
+      "type": "Table",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular", "spacious"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Table",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["none", "single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Table",
+      "key": "searchMatch",
+      "list": "closed",
+      "values": ["contains", "fuzzy"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Table",
+      "key": "selectionStyle",
+      "list": "closed",
+      "values": ["checkbox", "highlight"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Table",
+      "key": "overflowMode",
+      "list": "closed",
+      "values": ["truncate", "wrap"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Table",
+      "key": "treeTotals",
+      "list": "closed",
+      "values": ["leaves", "top", "all"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SheetOverlay",
+      "key": "position",
+      "list": "closed",
+      "values": ["bottom", "top", "left", "right", "start", "end", "center"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "SheetOverlay",
+      "key": "swipeDirection",
+      "list": "closed",
+      "values": [
+        "bottom",
+        "top",
+        "vertical",
+        "left",
+        "right",
+        "start",
+        "end",
+        "horizontal"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Dialog",
+      "key": "padding",
+      "list": "closed",
+      "values": ["default", "none"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Dialog",
+      "key": "role",
+      "list": "closed",
+      "values": ["dialog", "alertdialog"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Modal",
+      "key": "size",
+      "list": "closed",
+      "values": ["S", "M", "L", "XL", "fullscreen", "fullscreenTakeover"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Popover",
+      "key": "placement",
+      "list": "closed",
+      "values": [
+        "top",
+        "bottom",
+        "start",
+        "end",
+        "left",
+        "right",
+        "bottom left",
+        "bottom right",
+        "bottom start",
+        "bottom end",
+        "top left",
+        "top right",
+        "top start",
+        "top end",
+        "left top",
+        "left bottom",
+        "start top",
+        "start bottom",
+        "right top",
+        "right bottom",
+        "end top",
+        "end bottom"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ContextualHelp",
+      "key": "placement",
+      "list": "closed",
+      "values": [
+        "bottom",
+        "bottom start",
+        "bottom end",
+        "top",
+        "top start",
+        "top end",
+        "left",
+        "left top",
+        "left bottom",
+        "start",
+        "start top",
+        "start bottom",
+        "right",
+        "right top",
+        "right bottom",
+        "end",
+        "end top",
+        "end bottom"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ContextualHelp",
+      "key": "variant",
+      "list": "closed",
+      "values": ["help", "info"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ContextualHelp",
+      "key": "size",
+      "list": "closed",
+      "values": ["XS", "S"],
+      "judged": ["XS", "S"],
+      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+    },
+    {
+      "type": "TooltipTrigger",
+      "key": "trigger",
+      "list": "closed",
+      "values": ["hover", "focus"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "TooltipTrigger",
+      "key": "placement",
+      "list": "closed",
+      "values": ["top", "bottom", "left", "right", "start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Calendar",
+      "key": "selectionAlignment",
+      "list": "closed",
+      "values": ["start", "center", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Calendar",
+      "key": "selectionMode",
+      "list": "closed",
+      "values": ["single", "multiple"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Calendar",
+      "key": "pageBehavior",
+      "list": "closed",
+      "values": ["visible", "single"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Calendar",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Calendar",
+      "key": "calendarSystem",
+      "list": "closed",
+      "values": [
+        "",
+        "gregory",
+        "buddhist",
+        "ethiopic",
+        "ethioaa",
+        "coptic",
+        "hebrew",
+        "indian",
+        "islamic-civil",
+        "islamic-tbla",
+        "islamic-umalqura",
+        "japanese",
+        "persian",
+        "roc"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "Calendar",
+      "key": "firstDayOfWeek",
+      "list": "closed",
+      "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeCalendar",
+      "key": "selectionAlignment",
+      "list": "closed",
+      "values": ["start", "center", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeCalendar",
+      "key": "pageBehavior",
+      "list": "closed",
+      "values": ["visible", "single"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeCalendar",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeCalendar",
+      "key": "calendarSystem",
+      "list": "closed",
+      "values": [
+        "",
+        "gregory",
+        "buddhist",
+        "ethiopic",
+        "ethioaa",
+        "coptic",
+        "hebrew",
+        "indian",
+        "islamic-civil",
+        "islamic-tbla",
+        "islamic-umalqura",
+        "japanese",
+        "persian",
+        "roc"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "RangeCalendar",
+      "key": "firstDayOfWeek",
+      "list": "closed",
+      "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "granularity",
+      "list": "closed",
+      "values": ["day", "hour", "minute", "second"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "hourCycle",
+      "list": "closed",
+      "values": ["12", "24"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "pageBehavior",
+      "list": "closed",
+      "values": ["visible", "single"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "calendarSystem",
+      "list": "closed",
+      "values": [
+        "",
+        "gregory",
+        "buddhist",
+        "ethiopic",
+        "ethioaa",
+        "coptic",
+        "hebrew",
+        "indian",
+        "islamic-civil",
+        "islamic-tbla",
+        "islamic-umalqura",
+        "japanese",
+        "persian",
+        "roc"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DatePicker",
+      "key": "firstDayOfWeek",
+      "list": "closed",
+      "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "labelPosition",
+      "list": "closed",
+      "values": ["top", "side"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "labelAlign",
+      "list": "closed",
+      "values": ["start", "end"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "granularity",
+      "list": "closed",
+      "values": ["day", "hour", "minute", "second"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "necessityIndicator",
+      "list": "closed",
+      "values": ["icon", "label"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "hourCycle",
+      "list": "closed",
+      "values": ["12", "24"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "pageBehavior",
+      "list": "closed",
+      "values": ["visible", "single"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "locale",
+      "list": "open",
+      "values": [
+        "",
+        "ar-AE",
+        "bg-BG",
+        "cs-CZ",
+        "da-DK",
+        "de-DE",
+        "el-GR",
+        "en-GB",
+        "en-US",
+        "es-ES",
+        "et-EE",
+        "fi-FI",
+        "fr-FR",
+        "he-IL",
+        "hr-HR",
+        "hu-HU",
+        "it-IT",
+        "ja-JP",
+        "ko-KR",
+        "lt-LT",
+        "lv-LV",
+        "nb-NO",
+        "nl-NL",
+        "pl-PL",
+        "pt-BR",
+        "pt-PT",
+        "ro-RO",
+        "ru-RU",
+        "sk-SK",
+        "sl-SI",
+        "sr-SP",
+        "sv-SE",
+        "th-TH",
+        "tr-TR",
+        "uk-UA",
+        "zh-CN",
+        "zh-TW"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "calendarSystem",
+      "list": "closed",
+      "values": [
+        "",
+        "gregory",
+        "buddhist",
+        "ethiopic",
+        "ethioaa",
+        "coptic",
+        "hebrew",
+        "indian",
+        "islamic-civil",
+        "islamic-tbla",
+        "islamic-umalqura",
+        "japanese",
+        "persian",
+        "roc"
+      ],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "DateRangePicker",
+      "key": "firstDayOfWeek",
+      "list": "closed",
+      "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorSwatch",
+      "key": "rounding",
+      "list": "closed",
+      "values": ["default", "none", "full"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorArea",
+      "key": "colorSpace",
+      "list": "closed",
+      "values": ["rgb", "hsl", "hsb"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorArea",
+      "key": "xChannel",
+      "list": "closed",
+      "values": [
+        "hue",
+        "saturation",
+        "brightness",
+        "lightness",
+        "red",
+        "green",
+        "blue"
+      ],
+      "judged": null,
+      "unlisted": "refused:PROP_COMBINATION_MISMATCH"
+    },
+    {
+      "type": "ColorArea",
+      "key": "yChannel",
+      "list": "closed",
+      "values": [
+        "hue",
+        "saturation",
+        "brightness",
+        "lightness",
+        "red",
+        "green",
+        "blue"
+      ],
+      "judged": null,
+      "unlisted": "refused:PROP_COMBINATION_MISMATCH"
+    },
+    {
+      "type": "ColorSlider",
+      "key": "channel",
+      "list": "closed",
+      "values": [
+        "hue",
+        "saturation",
+        "brightness",
+        "lightness",
+        "red",
+        "green",
+        "blue",
+        "alpha"
+      ],
+      "judged": null,
+      "unlisted": "refused:PROP_COMBINATION_MISMATCH"
+    },
+    {
+      "type": "ColorSlider",
+      "key": "colorSpace",
+      "list": "closed",
+      "values": ["rgb", "hsl", "hsb"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorSlider",
+      "key": "orientation",
+      "list": "closed",
+      "values": ["horizontal", "vertical"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorSwatchPicker",
+      "key": "density",
+      "list": "closed",
+      "values": ["compact", "regular", "spacious"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorSwatchPicker",
+      "key": "rounding",
+      "list": "closed",
+      "values": ["none", "default", "full"],
+      "judged": null,
+      "unlisted": "saved"
+    },
+    {
+      "type": "ColorSwatchPicker",
+      "key": "layout",
+      "list": "closed",
+      "values": ["grid", "stack"],
+      "judged": null,
+      "unlisted": "saved"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "a form without FormData": {
+    "outcome": {
+      "ok": true,
+      "kind": "setState"
+    },
+    "trace": [
+      {
+        "body": "nothing"
+      },
+      {
+        "then": "OK"
+      }
+    ]
+  },
+  "a press without a target": {
+    "outcome": {
+      "ok": true,
+      "kind": "setState"
+    },
+    "trace": [
+      {
+        "body": "nothing"
+      },
+      {
+        "then": "OK"
+      }
+    ]
+  },
+  "a press with one (control)": {
+    "outcome": {
+      "ok": true,
+      "kind": "setState"
+    },
+    "trace": [
+      {
+        "body": "BUTTON"
+      },
+      {
+        "then": "OK"
+      }
+    ]
+  }
+}

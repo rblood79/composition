@@ -1,0 +1,112 @@
+[
+  {
+    "origin": "lib:definition:origin-component-actionbutton",
+    "root": "ActionButton",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-inline-alert",
+    "root": "InlineAlert",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-toast",
+    "root": "Toast",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-card",
+    "root": "Card",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-card",
+    "root": "Card",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-button",
+    "root": "Button",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-button",
+    "root": "Button",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-button",
+    "root": "Button",
+    "key": "fillStyle"
+  },
+  {
+    "origin": "lib:definition:origin-component-togglebutton",
+    "root": "ToggleButton",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-label",
+    "root": "Label",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-linkbutton",
+    "root": "LinkButton",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-linkbutton",
+    "root": "LinkButton",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-linkbutton",
+    "root": "LinkButton",
+    "key": "fillStyle"
+  },
+  {
+    "origin": "lib:definition:origin-component-labeledvalue",
+    "root": "LabeledValue",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-assetcard",
+    "root": "Card",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-assetcard",
+    "root": "Card",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-usercard",
+    "root": "Card",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-usercard",
+    "root": "Card",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-productcard",
+    "root": "Card",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-productcard",
+    "root": "Card",
+    "key": "size"
+  },
+  {
+    "origin": "lib:definition:origin-component-collectioncard",
+    "root": "Card",
+    "key": "variant"
+  },
+  {
+    "origin": "lib:definition:origin-component-collectioncard",
+    "root": "Card",
+    "key": "size"
+  }
+]

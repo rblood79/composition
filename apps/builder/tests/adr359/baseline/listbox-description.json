@@ -1,0 +1,12 @@
+{
+  "now": {
+    "disabled": "{color.disabled-content}",
+    "resting": "{color.neutral-subdued}",
+    "hoveredDisabled": "{color.disabled-content}"
+  },
+  "renamed": {
+    "disabled": "{color.neutral-subdued}",
+    "resting": "{color.neutral-subdued}",
+    "hoveredDisabled": "{color.neutral-subdued}"
+  }
+}

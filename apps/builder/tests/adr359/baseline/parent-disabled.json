@@ -1,0 +1,346 @@
+{
+  "ButtonGroup > Button": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": true,
+        "dom": true
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  },
+  "ButtonGroup > frame > Button": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": true,
+        "dom": true
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  },
+  "ButtonGroup > LinkButton": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": true,
+        "dom": true
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  },
+  "ButtonGroup > frame > LinkButton": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": true,
+        "dom": true
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  },
+  "ActionButtonGroup > ActionButton": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  },
+  "ActionButtonGroup > frame > ActionButton": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  },
+  "Toolbar > ActionButton": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  },
+  "Toolbar > frame > ActionButton": {
+    "disabled": {
+      "omitted": {
+        "canvas": true,
+        "dom": true
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": true,
+        "dom": true
+      }
+    },
+    "enabled": {
+      "omitted": {
+        "canvas": false,
+        "dom": false
+      },
+      "true": {
+        "canvas": true,
+        "dom": true
+      },
+      "false": {
+        "canvas": false,
+        "dom": false
+      },
+      "reset": {
+        "canvas": false,
+        "dom": false
+      }
+    },
+    "disabledAgain": {
+      "canvas": true,
+      "dom": true
+    },
+    "saved": null
+  }
+}

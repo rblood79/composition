@@ -1,0 +1,39 @@
+{
+  "a file": {
+    "now": {
+      "class": "File",
+      "name": "sample.txt",
+      "text": "[object File]"
+    },
+    "afterRestart": {
+      "class": "Object",
+      "text": "[object Object]"
+    }
+  },
+  "a file's name and size (control)": {
+    "now": {
+      "class": "Object",
+      "name": "sample.txt",
+      "text": "[object Object]"
+    },
+    "afterRestart": {
+      "class": "Object",
+      "name": "sample.txt",
+      "text": "[object Object]"
+    }
+  },
+  "a date in an object": {
+    "now": {
+      "class": "the library's",
+      "text": "2027-01-01"
+    },
+    "afterRestart": {
+      "class": "Object",
+      "text": "[object Object]"
+    }
+  },
+  "a date in a date (control)": {
+    "now": "2027-01-01",
+    "afterRestart": "2027-01-01"
+  }
+}

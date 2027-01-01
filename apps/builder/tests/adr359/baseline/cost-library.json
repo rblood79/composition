@@ -1,0 +1,50 @@
+{
+  "0 components of the project": {
+    "rewrite": {
+      "records": 3613,
+      "resolverVisits": 3613,
+      "layoutInputVisits": 3613,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 3,
+      "solveVisits": 402,
+      "queuedBytes": 534,
+      "newRecords": 3613,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 81
+    }
+  },
+  "50 components of the project": {
+    "rewrite": {
+      "records": 3813,
+      "resolverVisits": 3813,
+      "layoutInputVisits": 3813,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 3,
+      "solveVisits": 402,
+      "queuedBytes": 534,
+      "newRecords": 3813,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 81
+    }
+  },
+  "200 components of the project": {
+    "rewrite": {
+      "records": 4413,
+      "resolverVisits": 4413,
+      "layoutInputVisits": 4413,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 3,
+      "solveVisits": 402,
+      "queuedBytes": 534,
+      "newRecords": 4413,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 81
+    }
+  }
+}

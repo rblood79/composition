@@ -75,6 +75,7 @@
 - **Canvas 의 상태 입력.** `canvasBinding.ts` 가 `catalogNodeState(node.displayState, root.state)` 를 넘긴다. `root.state` 는 비어 있다. `rulePaint.ts` 는 그 이름에서 조건을 만든다 (`isHovered: state === "hover" || state === "selectedHover"`). `ruleShapes.ts` 는 `stateVisual[state]` 하나만 읽는다.
 - **prop 으로 켜진 상태** (이번 확인 — Node · Vitest, 실제 `CatalogWorkspace`). `type-ToggleButton` 과 `origin-component-togglebutton` 노드에 `props.isSelected = true`, `stateRules.selected.color = #aa0000` 을 두었다. record 의 `stateVisual.selected.color` 는 `#aa0000`, `visual.color` 는 비어 있었다. `resolveCatalogNode(graph, id)` 도 비어 있고 `"selected"` 를 넘겨야 그 색이 나왔다. 화면 픽셀은 보지 않았다.
 - **DOM 의 작성 상태 순서.** `stateStyles.ts` `STATES` 의 순서 (hover → focusVisible → pressed → selected → selectedHover → selectedPressed → disabled) 로 규칙을 낸다. 규칙은 특이성이 같고 `!important` 라 뒤가 이긴다. hover · pressed 의 조건은 비활성을 뺀다. selected 의 조건은 빼지 않는다.
+- **상태값이 DOM 에 닿지 않는 type** (Phase 0 에서 찾음). 위 순서는 상태 표시가 붙은 요소에만 적용된다. 홀로 놓은 ToggleButton 은 `SelfToggleButton` 이 `data-catalog-*` 와 style 을 버튼에 넘기지 않아 작성 상태값이 DOM 에도 없다. Chrome 159 와 WebKit 27.2 의 게시 화면에서 확인했다. 팔레트 106종 가운데 17종이 같은 결과다 (§15.3).
 - **표본 상태.** `displayState` 는 저장되는 필드다. 해석에서 prop 을 켜고 (`displayStateProps.ts` — selected · unselected · disabled · collapsed) 칠 상태 이름으로 바뀐다 (`resolver.ts` `DISPLAY_PAINT_STATE` — selected · disabled · hover · pressed · focusVisible).
 - **라이브러리의 기본 상태값.** `reusableOriginLibrary.ts` 에 값이 든 `stateRules` 는 없다. 작성 상태값은 사용자가 쓴 것뿐이다.
 - **배치 판정.** `transaction.ts` `operationAffectsLayout` 은 `patchDefinitionOverride` 의 `scope` 가 `visual` 이 아니면 배치에 영향을 준다고 본다. `stateRules` 에 색을 써도 그렇다.
@@ -298,7 +299,7 @@ CSS 생성기 (`generate-css.ts`) 와 S2 대조 fixture 는 D3 의 것이라 바
 
 ### 3.6 허용값과 크기
 
-**닫힌 목록과 열린 목록.** `options` 를 가진 속성은 기본이 닫힌 목록이다. 목록 밖 값이 실행에서 유효한 속성만 열린 목록으로 적는다 (`locale` 8건이 그렇다). 조건에 따라 숨긴 선택지와 별칭은 목록 안의 값이다.
+**닫힌 목록과 열린 목록.** `options` 를 가진 속성은 기본이 닫힌 목록이다. 목록 밖 값이 실행에서 유효한 속성만 열린 목록으로 적는다. Phase 0 이 센 것은 20건이다 — `target` 10 (이름 붙인 창) · `locale` 8 · `timeZone` 2. 나머지 327건이 닫힌 목록이다. 조건에 따라 숨긴 선택지와 별칭은 목록 안의 값이다.
 
 ```ts
 interface PropContract {
@@ -553,7 +554,7 @@ function effectiveStateOf(record, context): EffectiveState {
 | `{hovered}` (선택 해제) | hover                                    | `#0000bb`                              | `#654321` |
 | `{selected, hovered}`   | hover · selected · selectedHover (빈 행) | `#aa0000` (뒤 행인 selected 가 이긴다) | `#654321` |
 
-- 지금 DOM 은 셋째 줄을 이 값으로 그린다 (시트의 규칙 순서로 판정했다). 지금 Canvas 는 `selectedHover` 이름으로 풀어 두 값을 모두 잃는다. 첫째 줄도 지금 Canvas 는 잃는다 (§2.3).
+- 지금 시트의 규칙 순서로는 셋째 줄이 이 값이 된다. 실제 DOM 은 그리지 않는다 — 홀로 놓은 ToggleButton 에는 상태 표시가 붙지 않는다 (§2.3 · §15.3). Phase 4 는 Canvas 와 함께 이 전달도 고친다. 지금 Canvas 는 `selectedHover` 이름으로 풀어 두 값을 모두 잃는다. 첫째 줄도 지금 Canvas 는 잃는다 (§2.3).
 - 「범위 먼저」 를 고르면 셋째 줄의 글자색이 `#0000bb` 가 된다.
 - `{selected, disabled}` 는 disabled 행이 마지막이라 그 값이 이긴다. `{disabled, hovered}` 는 hover 행이 비활성에서 빠진다.
 
@@ -1229,12 +1230,114 @@ flowchart TD
 - 전수조사에서 일부 패키지 차단과 의미 차이를 재현했다. G8의 독립 해석 통과, Rust·Skia 네이티브 재사용, 실제 패키지 교체·앱 출력과 Builder 이식은 미검증이다.
 - §2.4는 조사 보고서와 선택적 재실행을 구분한다. 최초 D2 연구의 시점이 서로 다르므로 Phase 0에서 동일 판의 기준선을 만든다. Round 3의 합성 대조와 추가 재현은 §2.5의 범위다. 최소 복귀판 확보와 실환경 검증은 남아 있다.
 - prop 으로 켜진 상태의 작성값이 Canvas 에 닿지 않는 것은 record 와 해석 결과로 확인했다. 화면 픽셀은 보지 않았다.
-- 어댑터 전체에 타입을 걸면 오류가 몇 건인지 모른다. Phase 0 이 센다.
+- 어댑터의 타입 오류는 32건을 셌지만 하한이다. RAC 에 넘기는 474곳 중 389곳이 타입 없는 값을 펼쳐 넣어 그 키는 판정하지 못했다 (§15.2).
 - 상태 조합 592건의 Canvas 표시.
 - ComboBox · 두 날짜 선택기의 읽기 전용 조건은 조사의 Preview 관찰이다. 설치 소스의 식은 NumberField 만 읽었다.
 - 필드 안 Group 이 일반 Group 과 같은 전달 누락을 갖는지.
 - Components 뷰가 값 전용 처리에서 빠진 이유는 코드 주석으로만 읽었다. 다른 이유가 있는지 이력을 보지 않았다.
-- 프로젝트 가져오기와 Code 편집의 목록 밖 값 처리는 Phase 0에서 판독·신규 쓰기로 나누어 재현하고 Phase 1·3에서 각각 검증한다.
-- 실제 Builder 의 프레임과 Skia · DOM 의 갱신 수.
+- 목록 밖 크기는 명령 · AI · Code 편집이 모두 저장하고 파일도 그대로 열린다 (Phase 0 재현). Phase 1·3에서 판독과 신규 쓰기로 나누어 검증한다.
+- Skia · DOM 의 갱신 수. 실제 Builder 의 프레임은 §15.4 에 적었다.
 - ADR-358 의 `ComponentDescription` 필드는 그 문서에 정의가 없다. 이 ADR 의 조회 결과와 맞추는 일은 358 의 Phase 1 에서 정해진다.
 - 기존 ADR 의 breakdown 은 248 · 253 의 일부만 읽었다.
+
+## 15. Phase 0 기록 (2027-01-01)
+
+제품 코드는 바꾸지 않았다. 시험과 기준 파일, 이 문서만 더했다. 기준 커밋은 `be599cf52c`, 문서 계약은 121이다.
+
+### 15.1 자리와 재실행
+
+| 위치                                            | 내용                                                                                                      |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `apps/builder/tests/adr359/*.test.ts`           | 집계 · 실패 표본 · 대조군 48건. 제목이 `FAILS NOW (Phase N, GN)` 인 것은 지금의 오동작을 고정한 것이다    |
+| `apps/builder/tests/adr359/baseline/*.json`     | 승인 전 결과. 실행은 이 파일을 고치지 않는다                                                              |
+| `apps/builder/tests/adr359/receivers.ts`        | type → RAC 수신 부품 119종. 설치 타입에 `satisfies` 로 묶었다                                             |
+| `apps/builder/scripts/adr359-baseline-live.mjs` | 빌드한 Builder 에서 Canvas · Preview · 게시 화면 (Chrome · WebKit) 을 읽고 `baseline/live.json` 과 견준다 |
+
+```bash
+pnpm test:adr359                                  # 약 25초
+ADR359_RECORD=1 pnpm test:adr359                  # 기준을 새로 쓴다 — 차이를 승인한 뒤에만
+```
+
+- 담당 Phase 가 오동작을 고치면 해당 시험이 실패한다. 결과를 이 문서의 목표와 견주고 승인 근거를 적은 뒤 기준을 새로 쓰고 제목의 `FAILS NOW` 를 뗀다.
+- 감도: 공유 색 판정, Group 의 오류 전달, 「모두」 키 해석을 하나씩 바꿔 세 시험이 각각 실패하는 것을 보고 바이트까지 되돌렸다.
+- pre-push 연결은 Phase 1 이 한다.
+
+### 15.2 집계
+
+| 항목                      | 결과                                                                                                           | 조사와의 차이  |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------- |
+| 팔레트 · 속성             | 106종 · 속성 있는 104종 · 공개 1,333 · 숨김 353                                                                | 같다           |
+| 정의                      | primitive 201 · 정의 411 · template 1,380                                                                      | 같다           |
+| 수신 부품                 | 119종 모두 설치본에 있다                                                                                       | 같다           |
+| 선택지                    | 347건 (92종): 닫힘 327 · 열림 20. 문서가 검사하는 것 4. 목록 밖 값 저장 316 · 거절 10 · 놓을 수 없어 미시험 21 | 저장 315 → 316 |
+| 루트의 선택지를 잃는 원본 | 13개 · 22쌍                                                                                                    | 같다           |
+| DOM 표기를 쓰는 규칙      | 96종 1,020곳 (클래스 783 · `data-*` 438 · slot 270)                                                            | 같다           |
+| 상태 선언의 판독          | 929건 (91종): Canvas 가 읽음 122 · DOM 전용으로 등록 165 · 등록된 판독자 없음 642                              | 처음 셌다      |
+| 부품 포커스 링            | 24개 중 3개를 읽는다                                                                                           | 같다           |
+| RAC 에 넘기는 값          | 474곳. 선언되지 않은 키 1 (`CatalogToken.slot`) · 값 타입 불일치 31. 389곳은 타입 없는 값을 펼쳐 넣는다        | 처음 셌다      |
+| 웹 관련 후보              | 86종 333쌍                                                                                                     | 같다           |
+
+「등록된 판독자 없음」 은 Canvas 에서 빠졌다는 뜻이 아니다. 다른 자리의 칠이나 크기를 CSS 에 옮겨 적은 선언이 섞여 있다 (`stateConsumers.ts` 머리말). Phase 4 가 부품마다 가른다.
+
+타입 오류 32건은 Phase 3 의 작업량이 아니다. 펼쳐 넣는 389곳의 공통 값 (`marker` · `renderAll` · `catalogS2RacProps`) 부터 타입을 좁혀야 나머지가 드러난다.
+
+### 15.3 실패 표본
+
+| 표본 (기준 파일)                                                 | 지금                                                                                                                           | 목표                                           | 담당    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- | ------- |
+| 공유 색 (`shared-picker-color`)                                  | 원본에 쓴 색이 로드 · 저장소 생성 · 재열기에서 사라진다. 호출자의 객체도 바뀌고 동결 입력은 TypeError 다                       | 쓴 색과 입력 객체가 그대로다                   | 1 · G9  |
+| 저장 디자인 시스템 (`stored-set-held` · `-active`)               | 실행판 선언 8가지를 하나씩 바꾸면 같은 파일이 V1 · V3 · V6 · V7 · V9 로 거절된다                                               | 파일은 열리고 실행 연결만 따로 판정한다        | 1 · G9  |
+| 원본 기본값 (`origin-default-not-followed`)                      | 18종 62쌍에서 기록이 원본을 따르지 않는다. 새 배치는 49쌍 불일치 · 13쌍은 옛 값을 명시한다                                     | 생략한 키는 원본을 따른다                      | 2 · G10 |
+| 생성 안내 (`creation-told-and-made`)                             | 생략한 9쌍과 생성이 글자를 명시하는 2쌍 (ProgressBar · Meter 의 `label`) 의 안내가 실제와 다르다                               | 안내가 실제 값과 같다                          | 2 · G10 |
+| 같은 값 명시 (`stated-as-the-origin`)                            | 명령은 명시를 남기고 AI 생성과 패널은 버린다                                                                                   | 결정 10                                        | 2 · G10 |
+| 목록 밖 크기 (`unlisted-size-by-way-in`)                         | 명령 · AI · Code 편집이 모두 저장한다                                                                                          | 새로 쓰기는 거절하고 파일의 값은 보존한다      | 3 · G1  |
+| 실행 이름 · 슬롯 · 상태 주체 (`implementation-names` 외 2)       | 이름 하나로 10종 생성 실패 · TextArea 부품 규칙 140 → 125 · 슬롯을 받는 정의 137 → 135 · 조건부 Text 소실                      | 정의와 이동 결과가 그대로다                    | 3 · G11 |
+| DOM 표기 (`rule-spelling` · `badge-dot` · `listbox-description`) | 클래스만 바꾸면 부품 규칙 2,337 → 1,806. Badge 점은 10×10 을, 비활성 설명은 색을 잃는다                                        | 치수와 칠이 그대로다                           | 4 · G2  |
+| 작성 상태값 — Canvas (`authored-states`)                         | prop 으로 선택한 상태와 선택 + Hover 에서 쓴 값이 빠진다                                                                       | §4.4 의 표                                     | 4 · G2  |
+| 작성 상태값 — DOM (`state-values-in-the-dom`)                    | 106종 중 85종은 닿고 17종은 닿지 않는다. 4종은 표본이 요소를 그리지 않았다                                                     | 상태를 받는 부품의 요소에 닿는다               | 4 · G2  |
+| Group · 필드 버튼 (`group-states` · `field-buttons`)             | 오류 · 읽기 전용이 Group 요소에 없다. NumberField 등의 버튼은 DOM 만 비활성이다                                                | 두 소비자가 같다                               | 4 · G3  |
+| 이벤트와 변수 (`array-variables` 외 4)                           | 단일 키 · 전체 선택 · FileList 가 배열 변수에 들어가지 않는다. 값 없는 요청이 나가고 저장한 파일 · 날짜가 다른 값으로 돌아온다 | §3.8                                           | 5 · G12 |
+| 모듈과 환경 (`entries-without-a-package` · `environment-judges`) | 진입점 14개 중 RAC 없이 8개, React 없이 12개가 실패한다. 시간대나 `URL` 이 없으면 옳은 값을 틀렸다고 한다                      | 공통 경로가 독립으로 돌고 환경 오류를 구분한다 | 5 · G8  |
+
+**새로 찾은 것 — DOM 쪽 상태값 누락.** 닿지 않는 17종은 ActionBar · Menu · Disclosure · ActionMenu · ToggleButton · Autocomplete · FileTrigger · Dialog · Command · AlertDialog · CustomDialog · FullscreenDialog · Sheet · Popover · PreviewTrigger · ContextualHelp · Tooltip 이다. 자기 상자가 없는 묶음 (여는 버튼과 본체) 이 섞여 있어 17종 모두가 결함은 아니다. ToggleButton 은 결함이다. 그룹 안의 ToggleButton 도 같은 모양의 `GroupToggleFrame` 을 지나므로 Phase 4 가 함께 확인한다. 지금은 상태값을 쓰는 화면이 없어 명령과 AI 로 쓴 문서에서만 드러난다.
+
+부모의 비활성과 자식의 명시값 (`parent-disabled`) 은 §5.3 의 행렬과 같고 두 소비자가 일치했다. 중간에 Frame 을 둔 경우도 같다. 이 결과는 지켜야 할 기준이다.
+
+### 15.4 성능 기준선
+
+같은 장면을 새 workspace 에서 두 번 돌려 카운트가 같았다. Node · 실제 Rust 배치 · Apple Silicon · 부하 평균 약 2. 시간은 방향만 본다.
+
+| 장면 (Button 원본의 Hover 배경을 다시 쓴다) | record | resolver 방문 | 배치 입력 | 의존 탐색 | 배치 호출 · Rust 방문 | 시간 (ms) |
+| ------------------------------------------- | -----: | ------------: | --------: | --------: | --------------------- | --------- |
+| Library                                     |  3,613 |         3,613 |     3,613 |         0 | 3 · 402               | 295 · 287 |
+| Library + 관계없는 컴포넌트 50              |  3,813 |         3,813 |     3,813 |         0 | 3 · 402               | 288 · 286 |
+| Library + 관계없는 컴포넌트 200             |  4,413 |         4,413 |     4,413 |         0 | 3 · 402               | 303 · 304 |
+| Button 21                                   |     74 |           105 |        74 |        74 | 1 · 1                 | 21 · 17   |
+| Button 21 + Switch 30                       |    254 |           375 |        74 |       254 | 1 · 1                 | 19 · 18   |
+| Button 21 + Switch 90                       |    614 |           915 |        74 |       614 | 1 · 1                 | 22 · 21   |
+| Button 300                                  |    901 |         1,201 |       901 |       901 | 1 · 1                 | 96 · 91   |
+| Library 에서 되돌리기 · 다시 실행           |  3,613 |         3,613 |     3,613 |         0 | 3 · 402               | 272 · 273 |
+
+- Library 에서 다시 그려야 하는 record 는 81개다. 관계없는 컴포넌트를 더하면 방문이 그만큼 는다.
+- 일반 페이지의 시간은 관계없는 Switch 를 더해도 거의 같다. 색인의 이득은 작을 수 있다 (§7.2).
+- 미리보기 (`previewRecord`) 를 켜고 끄는 데 배치 호출은 Library 6 · 그룹 안 Button 2 · Select 의 버튼 2 이고 문서 · History · 저장은 그대로다.
+- **실제 Builder** (production 빌드, Chrome 159, DPR 1, CPU 제한 없음, 보이는 창): 20회 쓰기의 frame p50 16.7 · p95 133 ~ 134 · p99 133 ~ 151 ms, 명령 중앙값 141 ~ 145 ms. 쓰기마다 한 프레임이 길다. 사용자 Chrome 의 4배 제한에서는 재지 않았다.
+
+### 15.5 G7 · G8 의 기준
+
+- **환경**: Chrome 159 · WebKit 27.2 · page 폭 1,920 · DPR 1 · en-US · Asia/Seoul · `spectrum2`. RAC 는 `^1.22.1` 로 요청해 1.22.1 이 설치됐고 patch 셋의 sha256 은 `baseline/installed.json` 에 있다.
+- **원본과 조작**: §13 에서 고른 17개 표본을 고정 id 로 놓는다. 편집 → 되돌리기 → 다시 실행, `shadcn` 전환과 복귀, IndexedDB 재열기 뒤 문서가 같았다. 게시 화면에서 Tab · Shift+Tab, Hover, NumberField 의 위 · 아래 키, Tabs 의 방향키, RangeSlider 의 둘째 손잡이를 조작했다.
+- **허용차**: 상자는 1 CSS px. 색 · 이름과 역할 · 상태 · 포커스 순서 · 조작 결과는 같아야 한다.
+- **지금의 결과**: Preview 와 게시 화면이 같고 화면 오류는 0이다. 상자는 Canvas · Chrome · WebKit 이 허용차 안에서 같다. 다른 것은 위 표의 필드 버튼과 ToggleButton 상태값이다. 두 번째 실행도 기준과 같았다.
+- **G8 표본**: DOM 없는 Node 에서 1,686쌍을 왕복해 공개 1,333쌍이 모두 같았다. 숨김 셋 (`Checkbox` · `Switch` · `Tree` 의 `variant="emphasized"`) 은 옛 값 전환이다. 문서 층 351개 파일이 직접 부르는 UI 패키지는 `document/colorValue.ts` 의 `react-stately` 하나다. 브라우저 전역은 `crypto` · `btoa` · `navigator` 셋이 환경에 따라 없을 수 있다.
+
+### 15.6 G0 판정
+
+**통과 (2027-01-01).** 모집단 · 대조군 · 실패 표본과 담당 단계 · G7 · G8 기준을 고정했고 성능 카운트는 두 번 같았다. 사용자 결정은 셋 모두 권장안이다 — 1 역할로 나눔 · 5 열린 20건을 빼고 327건을 닫음 · 7 미지원 버전 거절 유지. Phase 1 앞에는 결정 2 (RAC 버전 고정) 가 남았다.
+
+### 15.7 남은 것
+
+- 표본에 없는 §13 의 항목: Table · Tree · Chart · Calendar 의 실제 화면 조작, SelectBox, 화면 읽기 프로그램, 실제 기기.
+- Canvas 픽셀은 이 기준에 넣지 않았다. G3 하니스 (`pnpm gate:g3-ratchet`) 가 본다.
+- 최소 복귀판은 Phase 1 이 지정한다.
+- 이 Phase 의 산출물은 독립 판독을 받지 않았다.

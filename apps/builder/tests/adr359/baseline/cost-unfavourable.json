@@ -1,0 +1,76 @@
+{
+  "a hover padding (layout)": {
+    "rewrite": {
+      "records": 4,
+      "resolverVisits": 4,
+      "layoutInputVisits": 4,
+      "overrideDependentsScanned": 4,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 229,
+      "newRecords": 4,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1
+    }
+  },
+  "a hover text color (a child takes it)": {
+    "rewrite": {
+      "records": 4,
+      "resolverVisits": 4,
+      "layoutInputVisits": 4,
+      "overrideDependentsScanned": 4,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 230,
+      "newRecords": 4,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1
+    }
+  },
+  "Buttons inside other origins": {
+    "rewrite": {
+      "records": 476,
+      "resolverVisits": 656,
+      "layoutInputVisits": 271,
+      "overrideDependentsScanned": 476,
+      "layoutCalls": 1,
+      "solveVisits": 1,
+      "queuedBytes": 240,
+      "newRecords": 271,
+      "entriesChanged": 1,
+      "history": 1,
+      "revision": 1,
+      "shown": 10
+    }
+  },
+  "undo and redo in the Library": {
+    "undo": {
+      "records": 3613,
+      "resolverVisits": 3613,
+      "layoutInputVisits": 3613,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 3,
+      "solveVisits": 402,
+      "queuedBytes": 534,
+      "newRecords": 3613,
+      "entriesChanged": 1,
+      "history": 0,
+      "revision": 1
+    },
+    "redo": {
+      "records": 3613,
+      "resolverVisits": 3613,
+      "layoutInputVisits": 3613,
+      "overrideDependentsScanned": 0,
+      "layoutCalls": 3,
+      "solveVisits": 402,
+      "queuedBytes": 534,
+      "newRecords": 3613,
+      "entriesChanged": 1,
+      "history": 0,
+      "revision": 1
+    }
+  }
+}

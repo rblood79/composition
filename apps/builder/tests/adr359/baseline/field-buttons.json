@@ -1,0 +1,348 @@
+{
+  "NumberField: value 0": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": true
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": false
+    }
+  ],
+  "NumberField: value 50": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": false
+    }
+  ],
+  "NumberField: value 100": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": true
+    }
+  ],
+  "NumberField: no value": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": false
+    }
+  ],
+  "NumberField: value 50, read only": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": true
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": true
+    }
+  ],
+  "NumberField: value 50, disabled": [
+    {
+      "part": "decrement",
+      "canvas": true,
+      "dom": true
+    },
+    {
+      "part": "increment",
+      "canvas": true,
+      "dom": true
+    }
+  ],
+  "NumberField: value 50, max 50": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": true
+    }
+  ],
+  "NumberField: no range": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": false
+    }
+  ],
+  "NumberField: value 99.5": [
+    {
+      "part": "decrement",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "increment",
+      "canvas": false,
+      "dom": true
+    }
+  ],
+  "ComboBox: resting": [
+    {
+      "part": "button",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "ComboBox: readOnly": [
+    {
+      "part": "button",
+      "canvas": false,
+      "dom": true
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "ComboBox: disabled": [
+    {
+      "part": "button",
+      "canvas": true,
+      "dom": true
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "DatePicker: resting": [
+    {
+      "part": "button",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "previous",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "next",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "DatePicker: readOnly": [
+    {
+      "part": "button",
+      "canvas": false,
+      "dom": true
+    },
+    {
+      "part": "previous",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "next",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "DatePicker: disabled": [
+    {
+      "part": "button",
+      "canvas": true,
+      "dom": true
+    },
+    {
+      "part": "previous",
+      "canvas": true,
+      "dom": "no button"
+    },
+    {
+      "part": "next",
+      "canvas": true,
+      "dom": "no button"
+    }
+  ],
+  "DateRangePicker: resting": [
+    {
+      "part": "button",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "previous",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "next",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "DateRangePicker: readOnly": [
+    {
+      "part": "button",
+      "canvas": false,
+      "dom": true
+    },
+    {
+      "part": "previous",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "next",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "DateRangePicker: disabled": [
+    {
+      "part": "button",
+      "canvas": true,
+      "dom": true
+    },
+    {
+      "part": "previous",
+      "canvas": true,
+      "dom": "no button"
+    },
+    {
+      "part": "next",
+      "canvas": true,
+      "dom": "no button"
+    }
+  ],
+  "Select: resting": [
+    {
+      "part": "button",
+      "canvas": false,
+      "dom": false
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ],
+  "Select: readOnly": "PROP_NOT_ACCEPTED",
+  "Select: disabled": [
+    {
+      "part": "button",
+      "canvas": true,
+      "dom": true
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    },
+    {
+      "part": "checkboxbutton",
+      "canvas": false,
+      "dom": "no button"
+    }
+  ]
+}

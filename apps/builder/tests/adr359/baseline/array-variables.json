@@ -1,0 +1,58 @@
+{
+  "Tabs: one key": {
+    "outcome": {
+      "ok": false,
+      "reason": "type-mismatch"
+    },
+    "held": []
+  },
+  "ComboBox: one key": {
+    "outcome": {
+      "ok": false,
+      "reason": "type-mismatch"
+    },
+    "held": []
+  },
+  "SegmentedControl: one key": {
+    "outcome": {
+      "ok": false,
+      "reason": "type-mismatch"
+    },
+    "held": []
+  },
+  "Select: one key": {
+    "outcome": {
+      "ok": false,
+      "reason": "type-mismatch"
+    },
+    "held": []
+  },
+  "ListBox: some keys": {
+    "outcome": {
+      "ok": true,
+      "kind": "setState"
+    },
+    "held": ["one"]
+  },
+  "ListBox: all": {
+    "outcome": {
+      "ok": false,
+      "reason": "type-mismatch"
+    },
+    "held": []
+  },
+  "FileTrigger: a FileList": {
+    "outcome": {
+      "ok": false,
+      "reason": "type-mismatch"
+    },
+    "held": []
+  },
+  "FileTrigger: an array": {
+    "outcome": {
+      "ok": true,
+      "kind": "setState"
+    },
+    "held": []
+  }
+}

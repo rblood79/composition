@@ -1,0 +1,33 @@
+{
+  "fields": 1686,
+  "different": [
+    {
+      "field": "Checkbox.variant",
+      "hidden": true,
+      "value": "emphasized",
+      "becomes": {
+        "isEmphasized": {
+          "kind": "set",
+          "value": true
+        }
+      }
+    },
+    {
+      "field": "Switch.variant",
+      "hidden": true,
+      "value": "emphasized",
+      "becomes": {
+        "isEmphasized": {
+          "kind": "set",
+          "value": true
+        }
+      }
+    },
+    {
+      "field": "Tree.variant",
+      "hidden": true,
+      "value": "emphasized",
+      "becomes": {}
+    }
+  ]
+}

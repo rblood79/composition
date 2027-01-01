@@ -1,0 +1,42 @@
+{
+  "unchanged": {
+    "partRules": 2337,
+    "definitionsChanged": 0,
+    "templatesKept": true,
+    "of": {
+      "Card": 25,
+      "Select": 23,
+      "Slider": 15
+    }
+  },
+  "class": {
+    "partRules": 1806,
+    "definitionsChanged": 58,
+    "templatesKept": true,
+    "of": {
+      "Card": 0,
+      "Select": 5,
+      "Slider": 5
+    }
+  },
+  "slot": {
+    "partRules": 2127,
+    "definitionsChanged": 31,
+    "templatesKept": true,
+    "of": {
+      "Card": 7,
+      "Select": 22,
+      "Slider": 15
+    }
+  },
+  "data": {
+    "partRules": 2319,
+    "definitionsChanged": 9,
+    "templatesKept": true,
+    "of": {
+      "Card": 25,
+      "Select": 20,
+      "Slider": 15
+    }
+  }
+}

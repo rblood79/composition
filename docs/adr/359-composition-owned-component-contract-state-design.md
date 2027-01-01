@@ -2,11 +2,13 @@
 
 ## Status
 
-Proposed — 2027-01-01
+Accepted — 2027-01-01 (같은 날 Proposed — 사용자 착수 요청 「359 Phase 0 시작」 · 설계 리뷰 종결: Round 4 에서 Round 3 의 HIGH 4 · MEDIUM 2 반영 확인, 미결 0. Phase 0 실행 — 기준선과 실패 표본 고정. 사용자 결정 1 · 5 · 7 확정으로 G0 통과. Phase 1 시작 전)
 
 > [설계 검토 및 보완 확인](reviews/359.md)에서 지적한 판독 범위, 실행 전후 비교, DOM 연결 책임을 HC10과 G7에 반영했다. 구현 및 호환성 시험은 각 Phase에서 수행한다.
 >
 > [Round 3](reviews/359.md#round-3--2027-01-01-reviewer-codex--설계-리뷰)의 HIGH 4건과 MEDIUM 2건은 판독·복귀, 생성·상속, 상태·시각 소비, 이벤트·관찰·저장의 검증 조건에 반영했다. [담당 단계 및 검증 범위](design/359-composition-owned-component-contract-state-design-breakdown.md#25-round-3-검증-범위)는 `7f6d71c1a0`을 기준으로 한다. 구현 전이다. [Round 4](reviews/359.md)는 설계 반영 여부만 확인한다.
+
+> **Phase 0 (2027-01-01)** — 제품 코드 변경 0. 집계와 실패 표본 48건, 성능 · 실제 Builder 기준을 `apps/builder/tests/adr359/` 에 고정했다 ([breakdown §15](design/359-composition-owned-component-contract-state-design-breakdown.md#15-phase-0-기록-2027-01-01)). 조사 수치는 대부분 그대로 재현됐다. 달라진 사실은 셋이다 — 홀로 놓은 ToggleButton 의 작성 상태값은 DOM 에도 닿지 않는다 (아래 문제 4 의 「DOM 은 둘 다 적용한다」 는 시트의 순서이고 이 type 의 실제 DOM 은 아니다), 열린 목록은 `locale` 8건이 아니라 20건이다, RAC 에 넘기는 474곳 중 389곳은 타입 없는 값을 펼쳐 넣는다.
 
 - 사용자 요청: /create-adr (2027-01-01) — 붙여 준 설계 요청서 「Composition 독립 컴포넌트 API 및 상태 디자인 아키텍처」. 방향을 정한 원문은 넷이다.
   - 「Composition은 React 컴포넌트 라이브러리를 편집하는 도구에 한정되지 않는 독립적인 노코드 웹 빌더를 지향한다.」
@@ -265,7 +267,13 @@ flowchart TB
 - 상태 미리보기는 이미 있는 길 (`previewRecord` — 문서 · History · 저장 · DOM 에 닿지 않는 Canvas 전용 미리보기) 의 좁은 판이다. 조사에서 칠만 계산한 실험은 레이아웃 호출 0 · 0.031 ms 였다.
 - 상태값을 쓰는 저장 형식과 명령은 이미 있다. 새 형식이 없어 되돌려도 문서가 유효하다.
 
-### 사용자 결정 10건
+### 사용자 결정 10건 (1 · 5 · 7 확정 · 나머지 열림)
+
+확정 (2027-01-01, 결정 카드 — 셋 모두 권장안):
+
+- **1** 새 속성의 이름은 역할로 나눈다. 값을 그대로 넘기는 동작은 RAC 수신 부품의 이름, 그 밖은 지금 순서를 따른다. 규칙 파일과 게이트는 Phase 3 이 고친다.
+- **5** 선택지 347건 중 `target` · `locale` · `timeZone` 20건을 빼고 327건은 목록에 있는 값만 새로 쓸 수 있다. 기존 값과 옛 ActionButtonGroup 메뉴 키는 판독으로 보존한다.
+- **7** 지원하지 않는 버전은 지금처럼 거절하고 원본을 건드리지 않는다. 지원 종료는 그때 따로 승인받는다.
 
 execute-adr 가 해당 Phase 에 닿을 때 묻는다. 권장안은 [breakdown §10](design/359-composition-owned-component-contract-state-design-breakdown.md#10-사용자-결정-10건) 에 근거와 함께 있다.
 

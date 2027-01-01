@@ -1,0 +1,1346 @@
+{
+  "counts": {
+    "accessibility": 47,
+    "an HTML element": 2,
+    "files and the host": 20,
+    "form": 48,
+    "input and focus": 88,
+    "links and pictures": 32,
+    "locale, dates and numbers": 36,
+    "slot": 60
+  },
+  "rows": [
+    {
+      "group": "an HTML element",
+      "field": "Text.elementType"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "ProgressBar.formatOptions"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Meter.formatOptions"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Avatar.src"
+    },
+    {
+      "group": "accessibility",
+      "field": "Avatar.alt"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "LabeledValue.formatOptions"
+    },
+    {
+      "group": "accessibility",
+      "field": "StatusLight.role"
+    },
+    {
+      "group": "input and focus",
+      "field": "SelectBoxGroup.autoFocus"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Image.src"
+    },
+    {
+      "group": "accessibility",
+      "field": "Image.alt"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Card.href"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Card.target"
+    },
+    {
+      "group": "links and pictures",
+      "field": "AssetCard.href"
+    },
+    {
+      "group": "links and pictures",
+      "field": "AssetCard.target"
+    },
+    {
+      "group": "links and pictures",
+      "field": "UserCard.href"
+    },
+    {
+      "group": "links and pictures",
+      "field": "UserCard.target"
+    },
+    {
+      "group": "links and pictures",
+      "field": "ProductCard.href"
+    },
+    {
+      "group": "links and pictures",
+      "field": "ProductCard.target"
+    },
+    {
+      "group": "links and pictures",
+      "field": "CollectionCard.href"
+    },
+    {
+      "group": "links and pictures",
+      "field": "CollectionCard.target"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "frame.locale"
+    },
+    {
+      "group": "an HTML element",
+      "field": "frame.elementType"
+    },
+    {
+      "group": "input and focus",
+      "field": "Tabs.keyboardActivation"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Link.href"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Link.target"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Link.rel"
+    },
+    {
+      "group": "input and focus",
+      "field": "Link.autoFocus"
+    },
+    {
+      "group": "input and focus",
+      "field": "NavigationMenu.openOnHover"
+    },
+    {
+      "group": "files and the host",
+      "field": "ResizablePanelGroup.rememberSizes"
+    },
+    {
+      "group": "form",
+      "field": "Button.type"
+    },
+    {
+      "group": "input and focus",
+      "field": "Button.autoFocus"
+    },
+    {
+      "group": "links and pictures",
+      "field": "LinkButton.href"
+    },
+    {
+      "group": "links and pictures",
+      "field": "LinkButton.target"
+    },
+    {
+      "group": "links and pictures",
+      "field": "LinkButton.rel"
+    },
+    {
+      "group": "input and focus",
+      "field": "LinkButton.autoFocus"
+    },
+    {
+      "group": "input and focus",
+      "field": "ToggleButton.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "TextField.type"
+    },
+    {
+      "group": "form",
+      "field": "TextField.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextField.pattern"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextField.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "OtpInput.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "OtpInput.pattern"
+    },
+    {
+      "group": "input and focus",
+      "field": "OtpInput.inputMode"
+    },
+    {
+      "group": "input and focus",
+      "field": "OtpInput.autoComplete"
+    },
+    {
+      "group": "form",
+      "field": "OtpInput.form"
+    },
+    {
+      "group": "input and focus",
+      "field": "OtpInput.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "TextArea.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextArea.autoFocus"
+    },
+    {
+      "group": "input and focus",
+      "field": "TokenField.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "NumberField.formatOptions"
+    },
+    {
+      "group": "form",
+      "field": "NumberField.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "NumberField.autoFocus"
+    },
+    {
+      "group": "input and focus",
+      "field": "NumberField.isWheelDisabled"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "NumberField.locale"
+    },
+    {
+      "group": "form",
+      "field": "SearchField.type"
+    },
+    {
+      "group": "form",
+      "field": "SearchField.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "SearchField.pattern"
+    },
+    {
+      "group": "input and focus",
+      "field": "SearchField.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "ColorField.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "ColorField.autoFocus"
+    },
+    {
+      "group": "input and focus",
+      "field": "ColorField.isWheelDisabled"
+    },
+    {
+      "group": "form",
+      "field": "Checkbox.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "Checkbox.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "CheckboxGroup.name"
+    },
+    {
+      "group": "form",
+      "field": "RadioGroup.name"
+    },
+    {
+      "group": "form",
+      "field": "Select.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "Select.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "ComboBox.formValue"
+    },
+    {
+      "group": "form",
+      "field": "ComboBox.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "ComboBox.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "Cascader.name"
+    },
+    {
+      "group": "form",
+      "field": "Switch.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "Switch.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Slider.formatOptions"
+    },
+    {
+      "group": "form",
+      "field": "Rating.name"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "RangeSlider.formatOptions"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileTrigger.acceptedFileTypes"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileTrigger.allowsMultiple"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileTrigger.acceptDirectory"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileTrigger.defaultCamera"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileUpload.endpoint"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileUpload.chunkSize"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileUpload.parallelUploads"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileUpload.retryDelays"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileUpload.maxFileSize"
+    },
+    {
+      "group": "files and the host",
+      "field": "FileUpload.autoProceed"
+    },
+    {
+      "group": "files and the host",
+      "field": "ImageCropper.endpoint"
+    },
+    {
+      "group": "files and the host",
+      "field": "ImageCropper.chunkSize"
+    },
+    {
+      "group": "files and the host",
+      "field": "ImageCropper.parallelUploads"
+    },
+    {
+      "group": "files and the host",
+      "field": "ImageCropper.retryDelays"
+    },
+    {
+      "group": "files and the host",
+      "field": "ImageCropper.maxFileSize"
+    },
+    {
+      "group": "files and the host",
+      "field": "ImageCropper.autoProceed"
+    },
+    {
+      "group": "form",
+      "field": "Form.validationBehavior"
+    },
+    {
+      "group": "files and the host",
+      "field": "FilterBar.rememberFilters"
+    },
+    {
+      "group": "files and the host",
+      "field": "Table.rememberState"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Gantt.timeZone"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Gantt.firstDayOfWeek"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "EventCalendar.timeZone"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "EventCalendar.locale"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "EventCalendar.calendarSystem"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "EventCalendar.firstDayOfWeek"
+    },
+    {
+      "group": "input and focus",
+      "field": "Calendar.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Calendar.visibleDuration"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Calendar.locale"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Calendar.calendarSystem"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Calendar.firstDayOfWeek"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DatePicker.hourCycle"
+    },
+    {
+      "group": "form",
+      "field": "DatePicker.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "DatePicker.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DatePicker.locale"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DatePicker.calendarSystem"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DatePicker.firstDayOfWeek"
+    },
+    {
+      "group": "input and focus",
+      "field": "DateRangePicker.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DateRangePicker.hourCycle"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DateRangePicker.locale"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DateRangePicker.calendarSystem"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DateRangePicker.firstDayOfWeek"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DateField.hourCycle"
+    },
+    {
+      "group": "form",
+      "field": "DateField.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "DateField.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DateField.locale"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "DateField.calendarSystem"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "TimeField.hourCycle"
+    },
+    {
+      "group": "form",
+      "field": "TimeField.name"
+    },
+    {
+      "group": "input and focus",
+      "field": "TimeField.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "TimeField.locale"
+    },
+    {
+      "group": "input and focus",
+      "field": "RangeCalendar.autoFocus"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "RangeCalendar.visibleDuration"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "RangeCalendar.locale"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "RangeCalendar.calendarSystem"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "RangeCalendar.firstDayOfWeek"
+    },
+    {
+      "group": "input and focus",
+      "field": "AlertDialog.autoFocusButton"
+    },
+    {
+      "group": "input and focus",
+      "field": "CustomDialog.isKeyboardDismissDisabled"
+    },
+    {
+      "group": "input and focus",
+      "field": "FullscreenDialog.isKeyboardDismissDisabled"
+    },
+    {
+      "group": "slot",
+      "field": "Text.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Separator.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Badge.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ProgressBar.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Meter.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Avatar.slot"
+    },
+    {
+      "group": "slot",
+      "field": "AvatarGroup.slot"
+    },
+    {
+      "group": "slot",
+      "field": "StatusLight.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ActionBar.slot"
+    },
+    {
+      "group": "slot",
+      "field": "SelectBoxGroup.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "SelectBoxGroup.escapeKeyBehavior"
+    },
+    {
+      "group": "accessibility",
+      "field": "SelectBoxGroup.aria-labelledby"
+    },
+    {
+      "group": "accessibility",
+      "field": "SelectBoxGroup.aria-describedby"
+    },
+    {
+      "group": "accessibility",
+      "field": "SelectBoxGroup.aria-details"
+    },
+    {
+      "group": "accessibility",
+      "field": "SelectBoxGroup.aria-label"
+    },
+    {
+      "group": "slot",
+      "field": "InlineAlert.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "ProgressCircle.aria-label"
+    },
+    {
+      "group": "slot",
+      "field": "ProgressCircle.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Image.slot"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Image.crossOrigin"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Image.decoding"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Image.fetchPriority"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Image.loading"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Image.referrerPolicy"
+    },
+    {
+      "group": "input and focus",
+      "field": "Card.allowsArrowNavigation"
+    },
+    {
+      "group": "input and focus",
+      "field": "Card.focusMode"
+    },
+    {
+      "group": "accessibility",
+      "field": "Card.textValue"
+    },
+    {
+      "group": "input and focus",
+      "field": "AssetCard.allowsArrowNavigation"
+    },
+    {
+      "group": "input and focus",
+      "field": "AssetCard.focusMode"
+    },
+    {
+      "group": "accessibility",
+      "field": "AssetCard.textValue"
+    },
+    {
+      "group": "input and focus",
+      "field": "UserCard.allowsArrowNavigation"
+    },
+    {
+      "group": "input and focus",
+      "field": "UserCard.focusMode"
+    },
+    {
+      "group": "accessibility",
+      "field": "UserCard.textValue"
+    },
+    {
+      "group": "input and focus",
+      "field": "ProductCard.allowsArrowNavigation"
+    },
+    {
+      "group": "input and focus",
+      "field": "ProductCard.focusMode"
+    },
+    {
+      "group": "accessibility",
+      "field": "ProductCard.textValue"
+    },
+    {
+      "group": "input and focus",
+      "field": "CollectionCard.allowsArrowNavigation"
+    },
+    {
+      "group": "input and focus",
+      "field": "CollectionCard.focusMode"
+    },
+    {
+      "group": "accessibility",
+      "field": "CollectionCard.textValue"
+    },
+    {
+      "group": "slot",
+      "field": "Tabs.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Breadcrumbs.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "Link.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "Link.aria-labelledby"
+    },
+    {
+      "group": "accessibility",
+      "field": "Link.aria-describedby"
+    },
+    {
+      "group": "accessibility",
+      "field": "Link.aria-details"
+    },
+    {
+      "group": "slot",
+      "field": "Link.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "Link.aria-current"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Link.download"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Link.hrefLang"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Link.ping"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Link.referrerPolicy"
+    },
+    {
+      "group": "input and focus",
+      "field": "Nav.openOnHover"
+    },
+    {
+      "group": "accessibility",
+      "field": "Nav.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "NavigationMenu.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "SideNavPanel.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "SideNav.aria-label"
+    },
+    {
+      "group": "slot",
+      "field": "SideNav.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Accordion.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Disclosure.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "CardView.escapeKeyBehavior"
+    },
+    {
+      "group": "input and focus",
+      "field": "CardView.shouldSelectOnPressUp"
+    },
+    {
+      "group": "input and focus",
+      "field": "CardView.disallowTypeAhead"
+    },
+    {
+      "group": "slot",
+      "field": "CardView.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Button.slot"
+    },
+    {
+      "group": "form",
+      "field": "Button.name"
+    },
+    {
+      "group": "form",
+      "field": "Button.form"
+    },
+    {
+      "group": "form",
+      "field": "Button.formAction"
+    },
+    {
+      "group": "form",
+      "field": "Button.formMethod"
+    },
+    {
+      "group": "form",
+      "field": "Button.formEncType"
+    },
+    {
+      "group": "form",
+      "field": "Button.formTarget"
+    },
+    {
+      "group": "form",
+      "field": "Button.formNoValidate"
+    },
+    {
+      "group": "input and focus",
+      "field": "Button.excludeFromTabOrder"
+    },
+    {
+      "group": "input and focus",
+      "field": "Button.preventFocusOnPress"
+    },
+    {
+      "group": "accessibility",
+      "field": "LinkButton.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "LinkButton.aria-labelledby"
+    },
+    {
+      "group": "accessibility",
+      "field": "LinkButton.aria-describedby"
+    },
+    {
+      "group": "accessibility",
+      "field": "LinkButton.aria-details"
+    },
+    {
+      "group": "slot",
+      "field": "LinkButton.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "LinkButton.aria-current"
+    },
+    {
+      "group": "links and pictures",
+      "field": "LinkButton.download"
+    },
+    {
+      "group": "links and pictures",
+      "field": "LinkButton.hrefLang"
+    },
+    {
+      "group": "links and pictures",
+      "field": "LinkButton.ping"
+    },
+    {
+      "group": "links and pictures",
+      "field": "LinkButton.referrerPolicy"
+    },
+    {
+      "group": "slot",
+      "field": "ActionButton.slot"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.type"
+    },
+    {
+      "group": "input and focus",
+      "field": "ActionButton.autoFocus"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.name"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.form"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.formAction"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.formMethod"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.formEncType"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.formTarget"
+    },
+    {
+      "group": "form",
+      "field": "ActionButton.formNoValidate"
+    },
+    {
+      "group": "input and focus",
+      "field": "ActionButton.excludeFromTabOrder"
+    },
+    {
+      "group": "input and focus",
+      "field": "ActionButton.preventFocusOnPress"
+    },
+    {
+      "group": "accessibility",
+      "field": "ActionButton.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "ActionButton.aria-current"
+    },
+    {
+      "group": "accessibility",
+      "field": "ActionButtonGroup.aria-label"
+    },
+    {
+      "group": "slot",
+      "field": "ActionButtonGroup.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ToggleButton.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ToggleButtonGroup.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "Toolbar.aria-label"
+    },
+    {
+      "group": "slot",
+      "field": "Toolbar.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ButtonGroup.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextField.autoComplete"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextField.autoCorrect"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextField.inputMode"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextField.enterKeyHint"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextField.spellCheck"
+    },
+    {
+      "group": "slot",
+      "field": "TextField.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextArea.autoComplete"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextArea.autoCorrect"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextArea.inputMode"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextArea.enterKeyHint"
+    },
+    {
+      "group": "input and focus",
+      "field": "TextArea.spellCheck"
+    },
+    {
+      "group": "slot",
+      "field": "TextArea.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "TokenField.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "NumberField.incrementAriaLabel"
+    },
+    {
+      "group": "accessibility",
+      "field": "NumberField.decrementAriaLabel"
+    },
+    {
+      "group": "slot",
+      "field": "NumberField.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "SearchField.aria-label"
+    },
+    {
+      "group": "input and focus",
+      "field": "SearchField.autoComplete"
+    },
+    {
+      "group": "input and focus",
+      "field": "SearchField.autoCorrect"
+    },
+    {
+      "group": "input and focus",
+      "field": "SearchField.inputMode"
+    },
+    {
+      "group": "input and focus",
+      "field": "SearchField.enterKeyHint"
+    },
+    {
+      "group": "input and focus",
+      "field": "SearchField.spellCheck"
+    },
+    {
+      "group": "slot",
+      "field": "SearchField.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "Autocomplete.disableAutoFocusFirst"
+    },
+    {
+      "group": "input and focus",
+      "field": "Autocomplete.disableVirtualFocus"
+    },
+    {
+      "group": "slot",
+      "field": "Autocomplete.slot"
+    },
+    {
+      "group": "form",
+      "field": "ColorField.validationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "ColorField.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ColorArea.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ColorSlider.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ColorWheel.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ColorSwatch.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ColorSwatchPicker.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Checkbox.slot"
+    },
+    {
+      "group": "slot",
+      "field": "CheckboxGroup.slot"
+    },
+    {
+      "group": "slot",
+      "field": "RadioGroup.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "Select.autoComplete"
+    },
+    {
+      "group": "slot",
+      "field": "Select.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "ComboBox.shouldFocusWrap"
+    },
+    {
+      "group": "form",
+      "field": "ComboBox.validationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "ComboBox.slot"
+    },
+    {
+      "group": "slot",
+      "field": "Switch.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "Slider.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "Slider.aria-labelledby"
+    },
+    {
+      "group": "accessibility",
+      "field": "Slider.aria-describedby"
+    },
+    {
+      "group": "accessibility",
+      "field": "Slider.aria-details"
+    },
+    {
+      "group": "slot",
+      "field": "Slider.slot"
+    },
+    {
+      "group": "accessibility",
+      "field": "RangeSlider.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "RangeSlider.aria-labelledby"
+    },
+    {
+      "group": "accessibility",
+      "field": "RangeSlider.aria-describedby"
+    },
+    {
+      "group": "accessibility",
+      "field": "RangeSlider.aria-details"
+    },
+    {
+      "group": "slot",
+      "field": "RangeSlider.slot"
+    },
+    {
+      "group": "form",
+      "field": "RangeSlider.form"
+    },
+    {
+      "group": "accessibility",
+      "field": "SegmentedControl.aria-label"
+    },
+    {
+      "group": "accessibility",
+      "field": "SegmentedControl.aria-labelledby"
+    },
+    {
+      "group": "accessibility",
+      "field": "SegmentedControl.aria-describedby"
+    },
+    {
+      "group": "accessibility",
+      "field": "SegmentedControl.aria-details"
+    },
+    {
+      "group": "slot",
+      "field": "SegmentedControl.slot"
+    },
+    {
+      "group": "slot",
+      "field": "DropZone.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "Form.autoComplete"
+    },
+    {
+      "group": "form",
+      "field": "Form.action"
+    },
+    {
+      "group": "form",
+      "field": "Form.method"
+    },
+    {
+      "group": "form",
+      "field": "Form.encType"
+    },
+    {
+      "group": "links and pictures",
+      "field": "Form.target"
+    },
+    {
+      "group": "input and focus",
+      "field": "Table.escapeKeyBehavior"
+    },
+    {
+      "group": "input and focus",
+      "field": "Table.shouldSelectOnPressUp"
+    },
+    {
+      "group": "input and focus",
+      "field": "Table.keyboardNavigationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "Table.slot"
+    },
+    {
+      "group": "slot",
+      "field": "ListBox.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "GridList.escapeKeyBehavior"
+    },
+    {
+      "group": "input and focus",
+      "field": "GridList.shouldSelectOnPressUp"
+    },
+    {
+      "group": "input and focus",
+      "field": "GridList.keyboardNavigationBehavior"
+    },
+    {
+      "group": "input and focus",
+      "field": "GridList.disallowTypeAhead"
+    },
+    {
+      "group": "slot",
+      "field": "GridList.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "Tree.escapeKeyBehavior"
+    },
+    {
+      "group": "input and focus",
+      "field": "Tree.shouldSelectOnPressUp"
+    },
+    {
+      "group": "input and focus",
+      "field": "Tree.keyboardNavigationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "Tree.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "TagGroup.escapeKeyBehavior"
+    },
+    {
+      "group": "input and focus",
+      "field": "TagGroup.shouldSelectOnPressUp"
+    },
+    {
+      "group": "slot",
+      "field": "TagGroup.slot"
+    },
+    {
+      "group": "locale, dates and numbers",
+      "field": "Chart.valueLocale"
+    },
+    {
+      "group": "files and the host",
+      "field": "Chart.dataAsset"
+    },
+    {
+      "group": "slot",
+      "field": "Calendar.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "DatePicker.autoComplete"
+    },
+    {
+      "group": "form",
+      "field": "DatePicker.validationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "DatePicker.slot"
+    },
+    {
+      "group": "form",
+      "field": "DateRangePicker.validationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "DateRangePicker.slot"
+    },
+    {
+      "group": "input and focus",
+      "field": "DateField.autoComplete"
+    },
+    {
+      "group": "form",
+      "field": "DateField.validationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "DateField.slot"
+    },
+    {
+      "group": "form",
+      "field": "TimeField.validationBehavior"
+    },
+    {
+      "group": "slot",
+      "field": "TimeField.slot"
+    },
+    {
+      "group": "slot",
+      "field": "RangeCalendar.slot"
+    }
+  ]
+}

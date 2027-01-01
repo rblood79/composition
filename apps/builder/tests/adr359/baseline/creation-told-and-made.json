@@ -1,0 +1,118 @@
+[
+  {
+    "type": "ProgressBar",
+    "key": "label",
+    "told": "Progress",
+    "toldToAi": "Progress",
+    "stated": {
+      "kind": "set",
+      "value": "Progress Bar"
+    },
+    "panel": "Progress Bar",
+    "canvas": "Progress Bar",
+    "dom": "Progress Bar"
+  },
+  {
+    "type": "Meter",
+    "key": "label",
+    "told": "Storage",
+    "toldToAi": "Storage",
+    "stated": {
+      "kind": "set",
+      "value": "Meter"
+    },
+    "panel": "Meter",
+    "canvas": "Meter",
+    "dom": "Meter"
+  },
+  {
+    "type": "StatusLight",
+    "key": "variant",
+    "told": "neutral",
+    "toldToAi": "neutral",
+    "stated": null,
+    "panel": "positive",
+    "canvas": "positive",
+    "dom": "positive"
+  },
+  {
+    "type": "ProgressCircle",
+    "key": "value",
+    "told": 0,
+    "toldToAi": 0,
+    "stated": null,
+    "panel": 75,
+    "canvas": 75,
+    "dom": 75
+  },
+  {
+    "type": "ImageCropper",
+    "key": "showPreview",
+    "told": false,
+    "toldToAi": false,
+    "stated": null,
+    "panel": true,
+    "canvas": true,
+    "dom": true
+  },
+  {
+    "type": "ListBox",
+    "key": "selectionMode",
+    "told": "none",
+    "toldToAi": "none",
+    "stated": null,
+    "panel": "single",
+    "canvas": "single",
+    "dom": "single"
+  },
+  {
+    "type": "GridList",
+    "key": "layout",
+    "told": "grid",
+    "toldToAi": "grid",
+    "stated": null,
+    "panel": "stack",
+    "canvas": "stack",
+    "dom": "stack"
+  },
+  {
+    "type": "TagGroup",
+    "key": "selectionMode",
+    "told": "none",
+    "toldToAi": "none",
+    "stated": null,
+    "panel": "multiple",
+    "canvas": "multiple",
+    "dom": "multiple"
+  },
+  {
+    "type": "Chart",
+    "key": "showTooltip",
+    "told": false,
+    "toldToAi": false,
+    "stated": null,
+    "panel": true,
+    "canvas": true,
+    "dom": true
+  },
+  {
+    "type": "Chart",
+    "key": "showLegend",
+    "told": false,
+    "toldToAi": false,
+    "stated": null,
+    "panel": true,
+    "canvas": true,
+    "dom": true
+  },
+  {
+    "type": "Chart",
+    "key": "isAnimationActive",
+    "told": false,
+    "toldToAi": false,
+    "stated": null,
+    "panel": true,
+    "canvas": true,
+    "dom": true
+  }
+]

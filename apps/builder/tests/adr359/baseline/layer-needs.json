@@ -1,0 +1,39 @@
+{
+  "files": 351,
+  "packages": [
+    "bindings/Chart.binding.ts -> @composition/rendering",
+    "document/buttonPending.ts -> @composition/rendering",
+    "document/codeCatalogLibrary.ts -> @composition/rendering",
+    "document/colorSwatchPickerOrigins.ts -> @composition/rendering",
+    "document/colorValue.ts -> react-stately",
+    "document/colorValue.ts -> react-stately (type)",
+    "document/derivedVariantProps.ts -> @composition/rendering",
+    "document/engineLength.ts -> @composition/rendering",
+    "document/libraryTokenScale.ts -> @composition/rendering",
+    "document/manualBoxRules.ts -> @composition/rendering",
+    "document/pickerTrigger.ts -> @composition/rendering",
+    "document/ruleDefinition.ts -> @composition/rendering",
+    "document/rulePartRules.ts -> @composition/rendering",
+    "document/themedToken.ts -> @composition/rendering",
+    "document/validation.ts -> @composition/rendering/primitives/accentPresets",
+    "resolution/dialogSample.ts -> @composition/rendering/renderers/utils/tokenResolver"
+  ],
+  "browserGlobals": [
+    "commands/fields.ts: structuredClone",
+    "commands/instanceProperty.ts: structuredClone",
+    "commands/items.ts: structuredClone",
+    "commands/materialize.ts: structuredClone",
+    "commands/project.ts: structuredClone",
+    "commands/structure.ts: structuredClone",
+    "document/absoluteLayout.ts: structuredClone",
+    "document/clone.ts: structuredClone",
+    "document/codeCatalogLibrary.ts: TextEncoder",
+    "document/entryId.ts: btoa",
+    "document/entryId.ts: crypto",
+    "document/graph.ts: structuredClone",
+    "document/library.ts: structuredClone",
+    "document/s2PropAlignment.ts: structuredClone",
+    "document/templateLocalizedProps.ts: navigator",
+    "transactions/transaction.ts: structuredClone"
+  ]
+}

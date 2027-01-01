@@ -1,0 +1,11 @@
+{
+  "types": 214,
+  "pairs": 45796,
+  "layers": {
+    "allowed": 12263,
+    "html-content": 5601,
+    "pen-structure": 428,
+    "rac-composition": 27504
+  },
+  "ownersOfRequiredParts": 38
+}

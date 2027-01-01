@@ -1,0 +1,23 @@
+{
+  "command": "saved",
+  "ai": "saved",
+  "code": {
+    "answer": {
+      "applied": true,
+      "count": 1,
+      "rejected": []
+    },
+    "holds": {
+      "kind": "set",
+      "value": "XXL"
+    }
+  },
+  "file": {
+    "kind": "set",
+    "value": "XXL"
+  },
+  "afterAnotherFieldIsEdited": {
+    "kind": "set",
+    "value": "XXL"
+  }
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "type": "Button",
+    "key": "component",
+    "refused": "CODE_CATALOG_BUTTON_BINDING_UNSUPPORTED"
+  },
+  {
+    "type": "Icon",
+    "key": "skiaPrimitive",
+    "refused": "CODE_CATALOG_GLYPH_BINDING_UNSUPPORTED:Icon"
+  },
+  {
+    "type": "Text",
+    "key": "renderer",
+    "refused": "CODE_CATALOG_BINDING_UNSUPPORTED:Text"
+  },
+  {
+    "type": "Heading",
+    "key": "renderer",
+    "refused": "CODE_CATALOG_BINDING_UNSUPPORTED:Heading"
+  },
+  {
+    "type": "Paragraph",
+    "key": "renderer",
+    "refused": "CODE_CATALOG_BINDING_UNSUPPORTED:Paragraph"
+  },
+  {
+    "type": "Label",
+    "key": "renderer",
+    "refused": "CODE_CATALOG_BINDING_UNSUPPORTED:Label"
+  },
+  {
+    "type": "Description",
+    "key": "renderer",
+    "refused": "CODE_CATALOG_BINDING_UNSUPPORTED:Description"
+  },
+  {
+    "type": "FieldError",
+    "key": "renderer",
+    "refused": "CODE_CATALOG_BINDING_UNSUPPORTED:FieldError"
+  },
+  {
+    "type": "Illustration",
+    "key": "skiaPrimitive",
+    "refused": "CODE_CATALOG_GLYPH_BINDING_UNSUPPORTED:Illustration"
+  },
+  {
+    "type": "TextArea",
+    "key": "component",
+    "definition": "lib:definition:type-TextArea",
+    "partRules": [140, 125]
+  },
+  {
+    "type": "SelectValue",
+    "key": "renderer",
+    "refused": "CODE_CATALOG_SELECT_VALUE_BINDING_UNSUPPORTED"
+  }
+]
