@@ -18,7 +18,9 @@
 
 **상태 디자인은 실행 부품과 함께 정의할 필요가 있다.** [상태 조사](#12-상태-디자인-전수조사)에서는 219종을 검토해 592개 조합을 분류했다. SliderThumb의 키보드 포커스와 일반 Group의 상태 전달에서 우선 확인할 문제를 발견했다. [권장 아키텍처](#13-상태-디자인-권장-아키텍처)는 원본 하나에서 상태를 바꿔 보고 디자인 차이만 편집하는 방식이다. [타입별 판정표](#14-컴포넌트별-상태-판정표)에는 하위 부품과 자체 구현도 포함했다.
 
-**편집 비용은 갱신 범위에 따라 달라진다.** [Builder 측정](#15-builder-편집-비용과-조합-컴포넌트의-재사용-효과)에서 Button 100개에 같은 Hover 색을 공유하면 문서 JSON 증가량은 7,600바이트에서 344바이트로 줄었지만 재수정 시 resolver 방문 수는 같았다. [상태 편집의 갱신 범위](#상태-편집의-갱신-범위)에서는 공통 부품의 디자인 공유와 재계산을 줄이는 방법을 나눠 제안한다.
+**편집 비용은 갱신 범위에 따라 달라진다.** [Builder 측정](#15-builder-편집-비용과-조합-컴포넌트의-재사용-효과)에서 Button 100개에 같은 Hover 색을 공유하면 기존 원본 재정의 기능으로 문서 JSON 증가량은 7,600바이트에서 344바이트로 줄었지만 재수정 시 resolver 방문 수는 같았다. [상태 편집의 갱신 범위](#상태-편집의-갱신-범위)에서는 공통 부품의 디자인 공유와 재계산을 줄이는 방법을 나눠 제안한다.
+
+[Claude Code 검토와 후속 검증](#16-claude-code-검토와-권장안-보완)을 반영해 변경 범위를 좁혔다. **새 동작 속성을 1대1로 전달할 때는 실제 RAC 수신 부품을 먼저 확인하고, 조립·변환과 시각 속성에는 기존 명명 순서를 유지한다.** 우선 해결할 문제는 [패널과 문서가 허용하는 크기의 차이](#패널의-size와-문서가-받는-값), [겹치는 상태를 합치는 규칙](#복합-상태와-작성값의-우선순위), [Library 원본을 수정할 때의 전체 재해석](#library-원본-편집-확정-시간)이다.
 
 ## 2. 현재 S2에 의존하는 지점
 
@@ -253,6 +255,21 @@
 
 Table을 예로 들면 `selectionStyle`을 RAC의 `selectionBehavior`로 일괄 치환하면 선택 열의 표시 여부를 정할 정보가 사라진다. 저장 형식과 실행 API를 연결하는 변환을 유지해야 한다.
 
+### 조사 분류를 구현에 적용하는 방법
+
+[§3](#components-패널에서-생성하는-타입)의 비숨김 1,334건 중 다섯 범주로 분류한 범위는 **365건(27.4%)**이다. 공통 303건, RAC에만 있는 33건, 양쪽에 동명 키가 없는 633건 등 **969건**에는 이 분류를 적용하지 않았다. 따라서 87건을 D2 전체의 위임 규모로 해석할 수 없다.
+
+§11의 배타적 분류는 조사 결과를 집계할 때만 쓴다. 제품에서는 같은 속성이 여러 곳에서 쓰인다는 사실을 보존한다. 예를 들어 `Table.selectionStyle` 하나로 RAC의 선택 동작과 Composition의 선택 열·강조 표시가 함께 바뀐다. 다음 관계를 각 구현과 검사에서 확인하고 Properties와 AI가 조회하도록 제안한다.
+
+| 확인할 관계   | 근거와 확인 방법                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 동작과 접근성 | 실제 수신 부품·키, 전달 조건, 변환 전후 값과 HTML 속성을 설치 타입 및 실행 결과와 대조한다.                       |
+| 디자인        | D3 조건 트리가 읽는 키와 대상 부품을 찾고, 값에 따라 칠·배치·표시 여부 중 무엇이 바뀌는지 두 렌더러에서 확인한다. |
+| 콘텐츠와 조립 | 원본 템플릿의 바인딩, 자식·슬롯 경로와 표시 조건을 따라간다.                                                      |
+| 자체 처리     | 코드가 조율하는 상태, 동적 수신자, 자동으로 찾기 어려운 변환·예외는 구현 옆에 근거를 두고 실행 검사로 보완한다.   |
+
+나머지 969건도 이 관계를 기준으로 조사한다. 추출할 수 있는 정보는 기존 바인딩·규칙·템플릿에서 읽어 오고, 판정표를 별도로 손으로 동기화하는 일은 피한다.
+
 ## 7. Button에 적용한 전환안
 
 [팔레트 Button의 생성 계약](../../../apps/builder/src/builder/components/reusablePropsSchemas.ts#L13)은 primitive의 `children`을 원본의 `label`과 `icon`으로 바꿔 제공한다. 비숨김 속성 10개를 다음과 같이 나눌 수 있다.
@@ -264,6 +281,8 @@ Table을 예로 들면 `selectionStyle`을 RAC의 `selectionBehavior`로 일괄 
 | Composition 표현 | `variant`, `size`, `fillStyle`, `staticColor`  | D2가 이름과 허용값을 제공하고 D3가 상태별 색, 치수, 모양을 결정한다.                                                                                       |
 
 이 구분은 사용자가 먼저 그린 Frame을 Button으로 전환하는 기능에도 적용할 수 있다. 기존 배경·테두리와 Text를 보존하고 루트에 Button 동작을 연결하는 방식이다. 현재 [Create component](../../../packages/shared/src/catalog/commands/components.ts#L486)는 선택한 노드를 원본 루트로 유지한다. 이름만 Button으로 바꿔도 동작이 연결되는 기능은 없다.
+
+[Frame의 허용 요소](../../../packages/shared/src/catalog/document/frameElementType.ts#L13)와 [중첩 규칙](../../../packages/shared/src/catalog/nesting/nestingRules.ts#L395)을 고려하면 전환 명령은 실제 RAC Button의 수신 위치, 접근성 이름의 출처, 내부 링크·버튼 등 중첩할 수 없는 자식의 처리부터 정해야 한다. 사용자의 기본 외형을 보존하면서 Hover·Pressed·Disabled와 키보드 포커스에 쓸 기본 표현을 제공하고, [상태별 재정의](#13-상태-디자인-권장-아키텍처)를 같은 부품에 적용한다. 이 조건을 충족하는 전환은 상태 편집 UI 전체가 완성되기 전에도 시험할 수 있다. 기본 포커스 표시나 이름을 보장할 수 없는 입력은 전환을 보류하고 사유를 편집기와 AI에 동일하게 돌려준다.
 
 사람과 AI가 같은 편집 계약에서 허용 속성과 전환 가능 여부를 읽도록 하면 모델에 React 콜백이나 라이브러리별 DOM 구조를 전달할 필요가 줄어든다. [ADR-358의 제안](../../adr/358-builder-agent-api-one-contract.md#L114)은 기존 계약을 조회하고 실행하는 범위다. Frame을 Button으로 바꾸는 새 문서 명령이나 구현체 선택은 이 조사에서 구현하거나 검증하지 않았다.
 
@@ -281,9 +300,52 @@ Table을 예로 들면 `selectionStyle`을 RAC의 `selectionBehavior`로 일괄 
 
 설치된 S2 Button은 S·M·L·XL을 선언한다. [기본 Button 규칙](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L1177)은 XS도 제공한다. 이런 차이에는 의도한 확장도 포함된다. 향후 검사에서는 실제 생성 선택지와 확장 근거를 함께 확인해야 한다.
 
+### 디자인 시스템을 바꿀 때 유지하는 값
+
+[ADR-345](../../adr/completed/345-design-system-set-d3-values-and-shape.md#L91)와 [디자인 시스템 검증 V6](../../../packages/shared/src/catalog/designSystem/validate.ts#L675)는 모든 디자인 시스템에서 `sizes`·`variants`의 키 집합과 `defaultSize`·`defaultVariant`가 같아야 한다고 정한다. 원본 데이터로 `validateDesignSystem`을 통과시킨 뒤 메모리에서 Button의 XS 제거, XXL 추가, 기본 M 변경을 각각 시험했다. 앞의 두 변경은 `rules.Button.sizes`, 기본값 변경은 `rules.Button.defaultSize`에서 거절됐다.
+
+따라서 활성 규칙에서 선택지를 읽어도 **저장 가능한 이름과 기본값은 공통 D2 계약에 둔다.** D3는 그 이름에 대응하는 치수·색·모양을 결정한다. 테마별로 저장 가능한 이름까지 달리하려면 기존 문서의 값 변환과 테마를 되돌릴 때의 복원 정책을 포함해 별도로 결정해야 한다.
+
+### 패널의 size와 문서가 받는 값
+
+`d39decf8aa`에서 팔레트 106종의 `catalogCreationEditFields` 중 문자열 선택지를 갖는 비숨김 `size` 필드 68종을 검사했다. 숫자 크기와 선택지가 없는 경우는 제외했다. 여기서는 ‘S2만’ 조건을 적용하지 않아 §6의 55건과 범위가 다르다. 68종 모두 선택지에 `XXL`이 없었다.
+
+각 타입의 팔레트 정의 ID로 임시 문서에 노드를 넣고 `createCatalogGraph`로 읽은 뒤 `exportDocument`에서 작성값을 확인했다. 대조값은 선택지에 M이 있으면 M, 없으면 첫 항목을 사용했다. 실제 패널 조작이나 디스크 저장은 측정 범위에 포함하지 않았다.
+
+| 입력               |      결과 | 대상                                                                                                                                      |
+| ------------------ | --------: | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 선택지 안의 대조값 | 68종 보존 | 검사한 68종 전부                                                                                                                          |
+| 선택지 밖의 `XXL`  | 55종 거절 | 노드의 `size` 검증에서 거절                                                                                                               |
+| 선택지 밖의 `XXL`  | 13종 보존 | LabeledValue, Card, Menu, Button, LinkButton, ActionButton, ActionMenu, ToggleButton, Dialog, AlertDialog, CustomDialog, Popover, Tooltip |
+
+13종은 모두 원본이 `accepts.size`를 문자열로 다시 선언하고 기본값 M을 두며 자체 `propChoices.size`를 지정하지 않는다. [Button 등 12종](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L601)과 [ActionButton](../../../packages/shared/src/catalog/document/selectionCompositesOrigins.ts#L73)에서 확인했다. [원본과 루트 계약을 합칠 때](../../../packages/shared/src/catalog/document/library.ts#L185) 다시 선언한 키의 루트 선택지를 제외하므로 [그래프의 선택지 검사](../../../packages/shared/src/catalog/document/graph.ts#L2473)에 제약이 남지 않는다. 반면 [생성 편집기](../../../apps/builder/src/builder/catalogRuntime/creationContract.ts#L111)는 규칙에서 선택지를 얻을 수 있다.
+
+Button을 따로 대조하면 `lib:definition:type-Button`은 XS를 받고 XXL을 거절했고 `lib:definition:origin-component-button`은 둘 다 보존했다. 원본의 템플릿 루트를 `resolveCatalogNode`로 해석한 결과 M에서 `fontSize=14`, `minHeight=32`였고 XXL에서는 크기 이름만 남고 두 값은 모두 `undefined`였다. 화면에서 실제로 어떤 대체값이 그려지는지는 확인하지 않았다.
+
+**13종에서 확인한 것은 입력 제약의 차이다.** 각 속성이 닫힌 목록인지, 근거가 있는 확장 목록인지, 임의 문자열을 허용하는지 먼저 명시한다. 패널·AI·문서 검증이 이 계약을 공유하고, 허용값마다 두 렌더러가 사용할 표현을 확인한다. 기존 문서의 목록 밖 값을 조사하고 보존·변환 방법을 정한 뒤에 검증을 강화한다.
+
 ## 9. 권장 방향과 검증 범위
 
 D1은 설치된 RAC의 DOM·접근성 계약을 따른다. D2에서는 Composition이 [365건의 편집·저장 계약](#문서-계약과-실행-위임)을 관리하고 동작의 공식 기준으로 React Aria를 사용하는 방안을 권장한다. 전환 시에는 기존 문서를 다시 열어 작성값과 부품 주소가 보존되는지 확인하고, 위임하는 87건은 실제 RAC 수신값과 HTML 속성까지 대조한다. D3의 `spectrum2` 디자인 대조는 별도로 유지한다.
+
+### 현행과 달라지는 검사와 신규 속성 등록
+
+[현행 D2 규칙](../../../.claude/rules/ssot-hierarchy-d2-d3.md#L21)은 이미 동작·상태·데이터 속성에 RAC 이름을 권한다. [출처 목록](../../../packages/shared/src/catalog/document/d2Provenance.ts)에도 RAC가 있다. 다만 [정적 검사](../../../apps/builder/src/builder/catalogRuntime/__tests__/d2S2Alignment.static.test.ts#L191)의 `fromS2 ?? rac.get(entry.type)`은 **컴포넌트 타입 전체**에 한 번 적용된다. S2에 타입이 있으면 거기서 찾지 못한 개별 키는 공통 허용 목록이나 출처 기록으로 설명해야 한다. [문자열 선택지 검사](../../../apps/builder/src/builder/catalogRuntime/__tests__/d2S2Alignment.static.test.ts#L234)는 S2 타입과 명시적 `contract.options`가 있는 경우에만 비교한다.
+
+| 결정 지점             | 권장 변경                                                                                                                                                                    | 보존하거나 검증할 계약                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 새 동작 속성          | 이름과 의미가 같은 값을 1대1로 전달할 때 실제 RAC 수신 부품의 키·타입을 먼저 확인한다.                                                                                       | 팔레트와 수신 부품의 이름이 달라도 상속, 기본값, 제어 방식, 실제 전달 조건을 검사한다.                               |
+| 조립·변환·표현·콘텐츠 | 공개 이름은 S2 → Spectrum Design Data → v3 → Composition 확장 순서를 유지하고 예외의 출처를 남긴다.                                                                          | 기존 이름, 저장값과 부품 주소를 보존한다. 변환이 필요한 경우 입력과 수신값을 각각 검증한다.                          |
+| 채택할 값             | [실제 편집 선택지](#패널의-size와-문서가-받는-값)와 문서 읽기·쓰기, 변환, 수신 타입을 함께 검사한다.                                                                         | `orientation`, `placement`, `selectionMode`처럼 모양에 관여하는 값은 Canvas와 DOM 양쪽이 표현할 수 있을 때 노출한다. |
+| 실행 검사             | [기존 전달 검사](../../../apps/builder/src/builder/catalogRuntime/__tests__/s2RacProps.test.tsx#L507)를 출발점으로 위임 86건의 실제 RAC 수신값과 1건의 HTML 역할을 대조한다. | 기존 테스트 65건과 조사 87건은 단위가 다르다. 타입·키·조건별로 대응시켜 미검사 경로를 찾는다.                        |
+
+이렇게 검사 기준을 나누는 이유는 [ContextualHelp와 단독 Card](#호출-조건에-따라-달라지는-결과)에서 드러난다. S2 타입에 키가 있어도 실행할 때 간격이 8로 고정되거나 링크의 비활성 설정이 빠질 수 있다. Composition이 이미 전달하는 값을 유지하려면 수신 부품과 호출 조건까지 확인해야 한다.
+
+### RAC 버전 관리
+
+S2 1.8.2는 RAC `1.22.1`을 정확히 지정한다. 저장소는 [워크스페이스 범위](../../../pnpm-workspace.yaml#L40)로 `^1.22.1`을 허용하며 [패치](../../../pnpm-workspace.yaml#L59)는 `1.22.1`에 연결된다. 현재 Builder·shared·S2에서 같은 RAC 설치본을 해석하지만 범위 갱신 후에도 같다는 보장은 없다.
+
+공식 동작 API의 지원 버전을 S2와 독립적으로 명시하고 직접 의존성도 검증한 버전에 고정하는 방안을 권장한다. 업그레이드 시 세 경로의 실제 해석 버전과 패치 적용을 확인하고, 수신 타입·DOM 동작·S2 변환 및 기본값·기존 문서 복원을 함께 검사한다. 이 제안으로 패키지 버전이나 현행 검사 자체를 바꾸지는 않았다.
 
 ### 집계 방법
 
@@ -1254,6 +1316,12 @@ Chrome에서 [실제 DOM 렌더링 경로](../../../apps/builder/src/builder/cat
 | 상태별 디자인 · D3       | 활성 디자인 시스템이 기본 표현과 상태 우선순위를 제공한다. 편집한 차이만 원본 또는 인스턴스에 기록한다.         | 포커스 링의 색·두께·간격을 손잡이 규칙에서 정한다.                                                   |
 | Canvas와 Preview·Publish | 두 렌더러가 같은 D3 규칙과 작성값을 읽는다. Canvas는 선택한 상태를 미리 보여 주고 DOM은 실제 RAC 상태를 따른다. | 편집할 때 선택한 손잡이와 실행 중 Tab으로 도달한 손잡이의 링을 비교한다.                             |
 
+### 이전 결정과 Canvas에서의 직접 편집
+
+[ADR-230 대안 B](../../adr/completed/230-base-element-state-variant-origins.md#L59)는 Canvas에 기본 상태만 표시하고 패널 탭에서 상태를 고르는 방식이었다. 2026년 9월 21일 사용자는 Canvas에 상태가 보여야 한다고 결정했다. 반응형 구간과 상태의 조합이 늘어나는 문제도 남았다. [ADR-234 대안 C](../../adr/completed/234-variant-instances-and-slot-filled-collections.md#L65)에서는 원본에 숨겨진 차이값만 두면 변형 노드를 직접 편집할 수 없었다. 이후 [ADR-253](../../adr/completed/253-base-ui-origin-reuse.md#L154)에서 `stateRules` 상속이 도입됐고 12월 15일 결정으로 [Library 카드에서 불필요한 인스턴스](../../../apps/builder/src/builder/catalogRuntime/componentsPage.ts#L1412)를 덜어냈다.
+
+보완안은 **Canvas에서 상태가 적용된 부품을 직접 선택하고 그 자리에서 편집**하게 한다. 비교하려고 연 상태와 선택은 세션에만 둔다. [기존 63개 표본 정의](#library-표본과-편집-범위)는 참조와 `displayState`를 보존하고 필요할 때 비교용으로 사용한다. 상태마다 카드나 원본을 영구 복제하지 않는다. 직접 편집 가능성과 조합 수를 시안에서 확인하고 기존 결정과의 양립 여부를 판단해야 한다. 이 조사로 과거 기각을 철회하지 않았다.
+
 ### 상태의 종류와 조합
 
 현재 [문서의 `StateName`](../../../packages/shared/src/catalog/document/types.ts#L723)은 `hover`, `pressed`, `selected`, `selectedHover`, `selectedPressed`, `disabled`, `focusVisible` 7개다. [정적 표본의 `DisplayStateName`](../../../packages/shared/src/catalog/document/types.ts#L736)은 `selected`, `unselected`, `disabled`, `hover`, `pressed`, `focusVisible`, `collapsed`, `current`, `open` 9개다. 두 목록은 각각 작성할 스타일과 특정 자리에서 보여 줄 표본을 표현한다. [필드의 오류와 포커스](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L471)처럼 이미 D3가 조합하는 상태도 있다.
@@ -1267,15 +1335,41 @@ Chrome에서 [실제 DOM 렌더링 경로](../../../apps/builder/src/builder/cat
 | 진행·데이터·이동 | Pending, Loading, Empty, Dragging, Drop Target         | 진행 표시, 빈 화면, 드래그 중인 항목과 드롭 위치 등 실제 있는 부품만 제공한다.                                                                                    |
 | 복합 상태        | Selected + Hover, Invalid + Focus, Selected + Disabled | 조합별로 값이 달라지는 부분을 확인한다. 기존 [조건 트리의 우선순위](../../adr/completed/297-rule-state-condition-tree-single-priority.md)를 두 렌더러가 공유한다. |
 
+### 상태와 부품의 연결
+
+현재 두 상태 이름 목록에 더해 D3 조건 플래그와 `binding.rac.states`가 있다. Claude Code가 보고한 176개 중 31개는 `*.binding.ts` 파일에서 `states` 선언을 검색하면 재현된다. 여기에는 빈 배열도 포함된다. [컴포넌트 카탈로그](../../../packages/shared/src/catalog/componentCatalog.ts)에서 `kind === "primitive"`인 항목을 직접 세면 201개 중 `binding.rac`가 있는 항목은 35개, 그 안에 비어 있지 않은 `states`가 있는 항목은 26개다. 집계 단위가 달라 두 수치로 누락량을 계산할 수 없다.
+
+[ADR-280의 등록 방식](../../adr/completed/280-interactions-rac-surface-registry-controlled-runtime.md#L116)을 적용해 **상태가 발생하는 부품, 실제 신호, 디자인 대상과 예외**를 한곳에서 연결한다. 설치 선언으로 확인 가능한 키는 타입 검사로 고정하고, 실제 발생 여부는 실행 검사로 확인한다. §12의 RAC 438건은 후보를 고르는 근거다. 부모가 전달하는 상태, 훅·자체 동작, 값이 고정되는 경우는 따로 표시한다. 이 연결에서 작성 가능 상태·표본·D3 조건·AI 선택지를 각 용도에 맞게 도출한다.
+
+[§14](#14-컴포넌트별-상태-판정표)의 592건은 D3 규칙과 DOM 경로 중심의 판정이다. **Canvas 실제 표시 여부는 592건 전수 미검증**이다. 후속 조사에는 같은 원본·부품·상태·테마에 대한 Canvas 판정 열을 추가해 실제 표시, 의도한 무변화, 신호·표현 누락, 미검증을 구분한다. 규칙이 존재한다는 사실만으로 두 화면이 일치한다고 간주하지 않는다.
+
+### 복합 상태와 작성값의 우선순위
+
+[현재 해석기](../../../packages/shared/src/catalog/resolution/resolver.ts#L4094)는 [한 번에 하나의 상태 이름](../../../packages/shared/src/catalog/resolution/resolver.ts#L5339)으로 작성값을 읽는다. 임시 ToggleButton에 `selected.color=#123456`과 `hover.backgroundColor=#654321`을 기록했다. 단독 상태에서는 각각 반영됐지만 `selectedHover`로 해석하면 primitive와 원본 템플릿 루트 양쪽의 최종 `visual`에서 두 작성값이 모두 빠졌다. 개별 `stateVisual`에는 값이 남았다. [DOM 상태 선택자](../../../packages/shared/src/catalog/runtime/stateStyles.ts#L13)는 [속성별 CSS를 생성](../../../packages/shared/src/catalog/runtime/stateStyles.ts#L89)하므로 둘이 동시에 일치할 수 있다. 현재 생성 순서는 Hover → Selected → Selected + Hover다. 따라서 같은 필드에 대한 우선순위를 바꾸기 전에 기존 문서의 표시 결과를 대조해야 한다. 이번 실험에서 최종 픽셀 차이는 확인하지 않았다.
+
+두 렌더러에 공통으로 적용할 우선순위를 다음과 같이 제안한다.
+
+1. 활성 D3 [조건 트리](../../adr/completed/297-rule-state-condition-tree-single-priority.md)의 순서로 기본 상태 표현을 계산한다. 전용 조합 가지가 없으면 기존에 일치한 가지의 값을 유지하고, 일치가 없으면 기본 표현을 쓴다.
+2. 기존 기본 외형과 현재 반응형 구간의 작성값을 반영한다. [`NodeResponsiveLayer`](../../../packages/shared/src/catalog/document/types.ts#L1300)에는 `stateRules`가 없다. 우선 모든 구간에서 같은 상태 차이를 적용하고 구간별 상태 복제는 도입하지 않는다.
+3. 원본에서 인스턴스 순으로 각 범위의 활성 상태 작성값을 **필드별로** 합친다. 서로 다른 필드는 모두 살리고, 같은 필드는 명시된 단일 상태 순서에 이어 해당 조합의 명시값을 마지막에 적용한다. 예를 들어 현행 CSS 순서를 유지해 같은 범위에서 Hover → Selected → Selected + Hover로 합치면 위 두 색을 모두 유지하고 조합에 배경만 지정하면 배경만 바뀐다.
+4. 허용 조합과 같은 필드의 충돌 순서는 부품 계약에서 명시하고 양쪽에 동일하게 적용한다. Invalid + Focus처럼 실제 발생 가능한 조합만 노출한다. 명시적으로 상속값과 같은 값을 기록한 경우도 초기화 전까지 유지한다.
+
+### 편집 범위와 쓰기 위치
+
+[잠금 해제 사본의 노드](../../../packages/shared/src/catalog/commands/originFork.ts#L248)와 [정의 재정의](../../../packages/shared/src/catalog/commands/originFork.ts#L322) 양쪽에 상태값을 담을 수 있다. [원본 전파 실험](#원본-변경이-전파되는-범위)에서 변형 인스턴스와 사본 루트가 서로 다른 값을 읽었다. 두 경로가 존재한다는 사실만으로 현재 UI가 이중으로 쓴다고 결론 내릴 수는 없다.
+
+- Library 전체에 적용하는 편집은 정의의 `setLibraryDefault` 한 곳에 기록하고 사본과 인스턴스가 같은 정의를 읽게 한다. 특정 부품·인스턴스만 바꾸는 편집은 해당 주소에만 쓴다. 잠금, 초기화, 상속, 실행 취소와 다시 열기를 범위별로 검증한다.
+- 새 Hover·Pressed·Focus Visible 편집에서는 우선 글자색·배경색·테두리색 등 배치에 영향이 없는 칠만 허용한다. 너비·여백·글꼴과 구조 변경은 보류한다. [기존 문서에서 가능한 상태별 여백](../../../apps/builder/src/builder/catalogRuntime/__tests__/adr253StateStyleDom.test.ts#L307)은 계속 읽고 필요하면 다시 배치한다. 오류 문구와 펼침 등 자식의 표시 변화는 기존 `presence` 경로로 처리한다.
+
 ### Library에서 편집하는 흐름
 
 1. **원본과 부품을 선택한다.** Navigator → Components → Library에서 컴포넌트를 열고 실제 상태를 받는 부품을 고른다. 원본의 잠금과 [편집·초기화 범위](../../adr/completed/282-library-origin-unlock-fork-and-reset.md)를 유지한다.
 2. **상태를 미리 본다.** 선택한 부품에 적용되는 상태만 제시하고, 필요할 때 여러 상태를 나란히 비교한다. 미리보기 선택은 편집 세션에 둔다. Disabled 미리보기를 닫으면 문서의 `isDisabled`와 실행 중 상태가 그대로 남아야 한다.
-3. **기본값과의 차이만 저장한다.** Fill, Stroke, Radius, Typography, Effect 등을 편집한다. 기본값을 상속하는 항목과 명시적으로 같은 값을 지정한 항목을 구분하고, 재정의를 지우면 다시 상속한다. [기존 상태별 쓰기](../../../packages/shared/src/catalog/document/types.ts#L804)와 [원본·인스턴스 해석](../../../packages/shared/src/catalog/resolution/resolver.ts#L5339)을 확장해 상태마다 전체 원본을 복제하지 않도록 한다.
+3. **작성한 필드만 저장한다.** 선택한 상태와 부품에서 허용하는 칠 항목을 편집한다. 기본값을 상속하는 항목과 명시적으로 같은 값을 지정한 항목을 구분하고, 재정의를 지우면 다시 상속한다. [기존 상태별 쓰기](../../../packages/shared/src/catalog/document/types.ts#L804)와 [원본·인스턴스 해석](../../../packages/shared/src/catalog/resolution/resolver.ts#L5339)을 확장해 상태마다 전체 원본을 복제하지 않도록 한다.
 4. **실제 동작과 비교한다.** 키보드·마우스 조작 후 같은 부품과 조건의 Canvas·Preview·Publish를 대조한다. 예를 들어 선택된 SelectBox의 누름 표현을 확인할 때는 선택 상태를 유지하고 누름만 바꾼다.
 5. **Properties와 AI가 같은 계약을 읽는다.** 컴포넌트, 부품, 가능한 상태와 조합, 상속 출처, 편집 가능한 값과 잠금 여부를 함께 조회한다. 사용자가 직접 디자인한 원본에도 같은 규칙을 적용하는 방향이다.
 
-우선 SliderThumb의 키보드 포커스와 일반 Group의 상태 전달을 바로잡고, 나머지 무변화 사례는 의도한 표현인지 결정한다. 이후 상태와 부품의 연결, 저장 모델, Library 편집, 렌더러 대조, AI의 계약 조회 순으로 검증하는 방안을 권장한다. 이 순서는 연구 결과에 따른 제안이다.
+기존 전달·표현 결함과 상태 편집 기능을 분리하고 [검토 후 제안한 순서](#권장-진행-순서와-결정할-사항)로 검증한다.
 
 ### 상태 편집의 갱신 범위
 
@@ -1290,10 +1384,10 @@ Chrome에서 [실제 DOM 렌더링 경로](../../../apps/builder/src/builder/cat
 
 조합 컴포넌트는 **공통 규칙과 부품 경로**를 공유한다. 최종 색과 위치를 정할 때는 부모의 선택 상태, 테마, 변형과 인스턴스별 재정의를 함께 읽는다. 예를 들어 [SliderThumb의 위치](../../../packages/shared/src/catalog/runtime/presence.ts#L2342)는 손잡이 순서와 값에 따라 달라지고, [필드의 Button](../../../packages/shared/src/catalog/runtime/presence.ts#L3858)은 부모의 열림·비활성 상태를 받는다. 타입과 상태 이름만으로 최종 결과를 재사용하면 이런 차이를 잃는다.
 
-권장 적용 순서는 다음과 같다.
+칠 전용 편집은 작성 범위를 제한하는 설계다. 실제 배치 생략 여부와 추가 최적화는 다음 기준으로 판단한다.
 
-1. 배치가 유지되는 상태의 미리보기부터 그리기만 갱신하고, 편집 확정 시 기존 문서 명령을 실행한다. 배치·구조에 영향을 주는 변경은 기존 계산 경로를 유지한다.
-2. [그래프의 기존 의존 관계](../../../packages/shared/src/catalog/document/graph.ts#L2708)를 활용해 원본과 템플릿 위치에서 실제 렌더 레코드를 찾는 역방향 색인을 검토한다. 일반 페이지의 전체 검색과 Library의 전체 재해석을 각각 줄일 수 있는지 본다. 삽입·삭제·원본 교체·실행 취소 때 색인을 유지하는 비용도 잰다.
+1. 새 미리보기는 최종 값과 자식 표시가 배치에 영향을 주지 않을 때만 그리기를 갱신한다. 편집 확정은 [Library 원본 편집 확정 시간](#library-원본-편집-확정-시간)을 기준으로 Components 뷰의 전체 재해석과 배치 비용부터 분리 측정한다.
+2. 일반 페이지의 614건 검색은 횟수만 확인했다. 검색 시간을 따로 재고, [그래프의 기존 의존 관계](../../../packages/shared/src/catalog/document/graph.ts#L2708)를 활용한 역방향 색인이 삽입·삭제·원본 교체·실행 취소 때의 유지 비용을 포함해 이득일 때 도입한다.
 3. [기존 조건 트리 캐시](../../../packages/shared/src/catalog/rule/conditionTree.ts#L173)를 재사용하고, 기본 부품의 상태별 디자인을 공유한다. 문서에는 작성한 차이만 남긴다. §14의 592개 조합은 조사 목록이며 개별 인스턴스에 복제할 데이터가 아니다.
 4. Properties와 AI가 반복해서 읽는 고정 생성 계약은 디자인 시스템 버전과 라이브러리 범위별로 캐시할 수 있는지 확인한다. [AI의 계약 조회](../../../apps/builder/src/services/ai/compiler/builderHost.ts#L25) 중 현재 선택, 문서값, 상속 결과와 실행 직전의 [문서 일치 확인](../../../apps/builder/src/services/ai/compiler/runtime.ts#L121)은 계속 최신 상태를 읽는다. 이 항목의 성능 효과는 아직 측정하지 않았다.
 
@@ -1575,7 +1669,7 @@ Chrome에서 [실제 DOM 렌더링 경로](../../../apps/builder/src/builder/cat
 
 **상태별 디자인을 공유하면 반복되는 저장값을 줄일 수 있다. 원본을 수정할 때의 재계산 범위는 별도로 줄여야 한다.** S2는 이미 [개발 의존성](../../../apps/builder/package.json#L54)이고, [팔레트 삽입](../../../apps/builder/src/builder/catalogRuntime/paletteInsert.ts#L96)은 원본과 다른 값만 기록한다. [Library 카드](../../../apps/builder/src/builder/catalogRuntime/componentsPage.ts#L1412)도 상태마다 인스턴스를 만들지 않는다. D2의 기준을 RAC로 변경하는 것만으로 초기 로딩이나 번들 크기, Canvas 프레임 시간이 개선된다는 근거는 이번 조사에서 얻지 못했다.
 
-Composition `e96c086a00`의 기본 디자인 시스템 `spectrum2`에서 새 임시 문서와 실제 [CatalogWorkspace](../../../apps/builder/src/builder/catalogRuntime/workspace.ts#L1205), [Rust 레이아웃 WASM](../../../apps/builder/src/builder/catalogRuntime/__tests__/support/nodeLayoutEngine.ts#L64)을 사용했다. 아래는 현재 경로의 측정과 [§13의 갱신 방식](#상태-편집의-갱신-범위)을 일부 모사한 실험이다. 권장 아키텍처 전체를 구현한 뒤의 성능은 미측정이다.
+Composition `e96c086a00`의 기본 디자인 시스템 `spectrum2`에서 새 임시 문서와 실제 [CatalogWorkspace](../../../apps/builder/src/builder/catalogRuntime/workspace.ts#L1205), [Rust 레이아웃 WASM](../../../apps/builder/src/builder/catalogRuntime/__tests__/support/nodeLayoutEngine.ts#L64)을 사용했다. 이 버전에서 기존 경로를 측정하고 [§13의 갱신 방식](#상태-편집의-갱신-범위)을 일부 모사했다. [원본 편집 확정 시간](#library-원본-편집-확정-시간)은 후속 조사에서 따로 측정했다. 권장 아키텍처 전체를 구현한 뒤의 성능은 미측정이다.
 
 ### Hover 색을 미리 보고 복원하는 비용
 
@@ -1610,6 +1704,18 @@ Library 표본은 Button을 하나 배치한 뒤 원본을 열고 잠금을 풀�
 
 세 표본 모두 Hover 색이 바뀐 Button은 21개였고, 레이아웃 입력 방문은 74회였다. 개발 카운터 `overrideDependentsScanned`로 확인한 검색 범위는 74개에서 614개로 늘었다. 이 경우에는 이미 갱신 대상이 제한되어 있고, 원본을 참조하는 위치를 찾는 검색 비용에 개선 여지가 있다.
 
+### Library 원본 편집 확정 시간
+
+Claude Code 검토 후 `d39decf8aa`에서 Button 원본의 Hover 배경색을 **이미 지정한 뒤 다시 바꾸는 시간**을 추가로 측정했다. Node·Vitest에서 실제 CatalogWorkspace와 Rust 레이아웃 WASM을 사용했다. 새 프로젝트 두 개에서 각각 Button을 배치하고 Library의 잠금을 푼 뒤 첫 Hover 값을 설정했다. 각 프로젝트에서 준비 실행 2회를 제외하고 `#127abc`와 `#ab2345`를 번갈아 10회씩 적용했다. 명령 생성과 사후 판독을 제외하고 `performance.now()`로 `workspace.execute(action)` 호출부터 동기 반환까지만 쟀다.
+
+- **20회 중앙값 279.5ms**, 범위 271.7~303.0ms였다. 프로젝트별 10회 중앙값은 280.8ms와 274.8ms였다.
+- 매번 변경 ID는 1개, 새 Hover 색과 일치한 Button은 81개, resolver와 레이아웃 입력 방문은 각각 3,613회였다. 잠금 해제 사본 루트의 Hover 색은 일치하지 않았다.
+- 별도 대조에서 각 프로젝트의 첫 Hover 쓰기와 사본 루트의 기본 배경색 `setFields` 쓰기 모두 레이아웃 호출 3회, Rust 방문 402회였다. 기본 배경색 쓰기는 `impact.layout=false`였는데도 3,613개를 다시 해석했다. 이 호출·방문 수는 20회의 시간 표본과 별도로 기록했다.
+
+[트랜잭션의 배치 판정](../../../packages/shared/src/catalog/transactions/transaction.ts#L244)을 칠 전용 쓰기에 한해 좁히는 안만으로는 Library의 전체 갱신을 해소하기 어렵다. [Components 뷰는 값 전용 처리에서 제외](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L11824)되며 [구조가 바뀐 것으로 처리해 모든 루트를 포함](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L11935)하고 [영향 루트가 있으면 레이아웃을 요청](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L12163)한다.
+
+279.5ms는 이 환경의 동기 명령 전체 시간이다. 자동 저장은 예약하지 않았고 실제 Builder UI·Skia 합성·화면 표시까지 재지 않았다. 앞의 단일 Button 미리보기와 작업량이 달라 두 시간을 나눠 개선 배수를 계산할 수 없다. 해석·배치·의존성 검색·구독 각각이 차지하는 시간과 실제 프레임 영향은 추가 측정이 필요하다.
+
 ### 동일한 상태값을 공유할 때의 저장량
 
 일반 페이지에 같은 기본 Button을 배치하고 Hover 배경색 한 값을 [원본 재정의](../../../packages/shared/src/catalog/commands/components.ts#L76)에 한 번 쓰거나, 모든 노드의 `stateRules`에 개별 지정했다. 개별 지정은 비교를 위해 하나의 트랜잭션에 여러 `put`을 묶었다. 두 경로 모두 최초 지정과 재수정을 각각 한 명령으로 실행하고, 전체 대상의 Hover 값과 실행 취소 결과를 확인했다.
@@ -1621,7 +1727,7 @@ Library 표본은 Button을 하나 배치한 뒤 원본을 열고 잠금을 풀�
 |       100 |         +344 B |            +7,600 B |                              1 / 100 |
 |       300 |         +344 B |           +22,800 B |                              1 / 300 |
 
-수치는 [문서 내보내기 결과](../../../packages/shared/src/catalog/document/graph.ts#L2749)를 압축 전 UTF-8 JSON으로 직렬화했을 때의 **증가량**이다. 첫 원본 쓰기에는 재정의 항목과 프로젝트 참조를 만드는 비용이 있어 Button 1개에서는 개별 지정이 작았다. Button 100개에서는 같은 값을 공유해 증가량을 약 95.5% 줄였다. 실제 IndexedDB 쓰기량, 전체 프로젝트 크기, 메모리, 게시 번들의 절감률은 이 실험으로 알 수 없다.
+수치는 [문서 내보내기 결과](../../../packages/shared/src/catalog/document/graph.ts#L2749)를 압축 전 UTF-8 JSON으로 직렬화했을 때의 **증가량**이다. 첫 원본 쓰기에는 재정의 항목과 프로젝트 참조를 만드는 비용이 있어 Button 1개에서는 개별 지정이 작았다. Button 100개에서 증가량이 약 95.5% 줄어든 것은 **기존 원본 재정의 기능의 효과**다. D2 전환에 따른 추가 절감량은 측정하지 않았다. 실제 IndexedDB 쓰기량, 전체 프로젝트 크기, 메모리, 게시 번들의 절감률은 이 실험으로 알 수 없다.
 
 Button 100개의 Hover 색을 다시 바꿀 때 resolver 방문 수는 두 경로 모두 401회였고 레이아웃 입력 방문은 원본 301회, 개별 100회였다. [현재 트랜잭션 판정](../../../packages/shared/src/catalog/transactions/transaction.ts#L244)은 `stateRules`에 쓰면 색만 바뀌어도 배치에 영향을 주는 것으로 처리한다. 이 사례에서 저장 항목 수를 줄여도 다시 해석하는 작업까지 줄어들지는 않았다.
 
@@ -1666,6 +1772,25 @@ Button 100개의 Hover 색을 다시 바꿀 때 resolver 방문 수는 두 경�
 
 ### 측정 조건과 다음 검증
 
-Node·Vitest에서 자동 저장 스케줄링을 끄고, 원본 편집·저장량 실험과 미리보기의 호출·방문 수를 각각 두 차례 확인했다. 시간은 미리보기 경로별로 준비 실행 8쌍을 거쳐 순서를 교대한 12개 묶음에서 측정했다. 묶음마다 각 경로를 20쌍 실행한 평균을 구하고 그 12개 값의 중앙값을 보고했다.
+Node·Vitest에서 자동 저장 스케줄링을 끄고, 원본 편집·저장량 실험과 미리보기의 호출·방문 수를 각각 두 차례 확인했다. 미리보기 시간은 경로별로 준비 실행 8쌍을 거쳐 순서를 교대한 12개 묶음에서 측정했다. 묶음마다 각 경로를 20쌍 실행한 평균을 구하고 그 12개 값의 중앙값을 보고했다.
 
 다음 검증에서는 실제 Builder에서 상태 선택과 편집 확정을 따로 측정한다. 의존성 검사 수, 다시 해석한 레코드 수, 구독자 갱신 수와 프레임 시간 p50·p95·p99를 비교하고, 원본·인스턴스·중첩 부품에서 Canvas와 Preview 결과 및 실행 취소가 일치하는지 확인한다.
+
+## 16. Claude Code 검토와 권장안 보완
+
+### 검토 범위와 판정
+
+Claude Code는 대조한 범위에서 조사 결과가 일치한다고 판단했다. 다만 D2를 바꾸면 실제로 달라지는 검사와 명명 절차, 과거 상태 편집 결정과의 관계, 최적화 순서를 정할 시간 근거가 부족하다고 지적했다. 이 세 지적을 반영해 §6~9와 §13·15를 보완했다. 검토자가 대조한 내용과 후속 실험을 구분해 기록한다.
+
+- **Claude Code가 대조한 범위**는 §3·5·6·12·15의 산술, §11의 365건과 고유 이름 87개, 설치 S2의 ContextualHelp 오프셋 8 고정·단독 Card 링크 속성 필터·TableView 선택 방식, RAC의 SwitchField·SwitchButton export다. Group 상태 속성 소실, SliderThumb과 포커스 CSS의 대상 차이, 상태 쓰기의 배치 판정, 원본 의존성 검색과 Components 뷰 처리도 코드로 확인했다.
+- **독립 검토에서 재실행하지 않은 범위**는 §10의 나머지 362행, §14의 타입별 판정, Chrome 비교 75쌍과 §15의 기존 성능 실험이다. 이 부분은 앞선 조사 근거를 그대로 사용한다.
+- **추가 검증**은 [디자인 시스템의 키·기본값 제약](#디자인-시스템을-바꿀-때-유지하는-값), [68종의 크기 검증](#패널의-size와-문서가-받는-값), [카탈로그의 상태 연결](#상태와-부품의-연결), [ToggleButton 복합 상태](#복합-상태와-작성값의-우선순위), [Library 동기 명령 시간과 대조군](#library-원본-편집-확정-시간)이다. 제품 코드를 변경하거나 전환 후 속도를 측정한 결과는 없다.
+
+### 권장 진행 순서와 결정할 사항
+
+1. **기존 결함은 분리해 검증한다.** [일반 Group의 Invalid·ReadOnly 전달](#일반-group의-상태-전달-누락-2건)과 [SliderThumb의 키보드 포커스](#실제-입력으로-화면-변화가-없었던-9건)는 D2 정책 결정과 독립적으로 수리할 수 있다. 나머지 화면 무변화 8건은 같은 조건의 설치 S2와 `spectrum2`의 의도적 예외를 대조해 판정한다.
+2. **기존 계약의 차이를 먼저 드러낸다.** primitive·원본·패널·문서의 허용값을 대조하고 위임 87건의 실행 검사를 보강한다. 나머지 969건의 관계와 592건의 Canvas 표현은 미검증 범위를 표시하며 조사한다.
+3. **정책을 확정할 때 변경점을 구분한다.** 새 1대1 동작 속성의 RAC 우선순위와 지원 버전, Canvas 직접 편집 방식과 칠 전용 작성 범위, 복합 상태의 충돌 순서와 저장 위치는 결정이 필요한 제안이다. 기존 D2의 공통 선택지와 기본값은 유지하는 안을 권장한다.
+4. **대표 원본으로 검증한다.** Button·ToggleButton과 하위 부품이 있는 Slider에서 단일 쓰기, 상속·초기화, 복합 상태, 잠금 해제 사본, 실제 키보드 입력을 대조한다. Library 전체 갱신을 줄이는 실험은 같은 결과를 유지한 채 명령 시간과 실제 프레임 시간을 비교한다. [Frame 전환](#7-button에-적용한-전환안)과 AI도 검증된 부품·동작·기본 표현 범위에서 같은 계약을 사용한다.
+
+이 순서는 연구 제안이다. 현행 D1·D2·D3의 권한, 과거 사용자 결정, 문서 형식과 패키지 정책은 그대로 유지된다.
