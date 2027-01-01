@@ -1,5 +1,5 @@
 import "fake-indexeddb/auto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   insertNodes,
   setFields,
@@ -245,6 +245,7 @@ beforeEach(() => {
   process.env.NODE_ENV = "development";
 });
 afterEach(() => {
+  vi.useRealTimers();
   process.env.NODE_ENV = env;
 });
 
@@ -425,6 +426,9 @@ describe("ADR-319 Phase 0 — line oracle (the values this code gives)", () => {
     workspace.dispose();
   });
   it("several virtual grids and a calendar at the Frame's width", async () => {
+    // The calendar draws today's month: 5 weeks in December 2026, 6 in January 2027 (a week taller).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 15, 12));
     const library = await buildCodeCatalogLibrary();
     const grid = (id: string, type: "CardView" | "GridList") =>
       ({

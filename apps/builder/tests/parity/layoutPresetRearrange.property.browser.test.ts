@@ -22,6 +22,7 @@ import type { CatalogGraph } from "../../../../packages/shared/src/catalog/docum
 import type { NodeId } from "../../../../packages/shared/src/catalog/document/types";
 import { CANVAS_VIEWPORT } from "../../../../packages/shared/src/catalog/runtime/canvasBreakpoints";
 import { applyCatalogPreviewTheme } from "../../../../packages/shared/src/catalog/runtime/domView.runtime";
+import { loadCatalogSideNav } from "../../../../packages/shared/src/catalog/runtime/sideNav.lazy";
 import { catalogThemeState } from "../../../../packages/shared/src/catalog/runtime/theme";
 import { initEngineWasm } from "@/builder/workspace/canvas/wasm-bindings/engineWasm";
 import { createLayoutEngine } from "@/builder/workspace/canvas/wasm-bindings/layoutBridge";
@@ -43,6 +44,8 @@ const RUNS = Number(import.meta.env.VITE_PRESET_TABLE_RUNS ?? 40);
 const CASE = import.meta.env.VITE_PRESET_TABLE_CASE as string | undefined;
 /** A box the two consumers may differ by (sub-pixel rounding of fractional tracks). */
 const TOLERANCE = 1;
+/** How long a difference may last before it counts (the Preview's own motion ends well within it). */
+const SETTLE_MS = 2_000;
 
 let host: HTMLDivElement;
 let reactRoot: Root;
@@ -55,6 +58,8 @@ const noTransition = document.createElement("style");
 
 beforeAll(async () => {
   await initEngineWasm();
+  // (Until its chunk loads, the first SideNav draws an empty box — 42px wide, not its content's width.)
+  await loadCatalogSideNav();
   css.textContent = bundleCss;
   document.head.append(css);
   injectPreviewBaseStyles(document);
@@ -117,43 +122,57 @@ async function run(scenario: PresetScenario) {
           renderCatalogDom(workspace.root, workspace.recordsOfNode(rootId)[0]!),
         );
         await frames();
-        const root = elementOf(rootId)?.getBoundingClientRect();
-        if (!root) {
-          fail("본문의 DOM 이 없다");
-          return;
-        }
-        for (const id of [rootId, ...children]) {
-          const canvas = box(id);
-          const rect = elementOf(id)?.getBoundingClientRect();
-          const dom = rect && {
-            x: rect.x - root.x,
-            y: rect.y - root.y,
-            width: rect.width,
-            height: rect.height,
-          };
-          const shown = (value: typeof canvas) =>
-            !!value && value.width > 0.5 && value.height > 0.5;
-          // (Hidden on both sides: `display: none` has no box.)
-          if (!shown(canvas) && !shown(dom)) continue;
-          compared += 1;
-          const keys = ["x", "y", "width", "height"] as const;
-          if (
-            !canvas ||
-            !dom ||
-            keys.some((key) => Math.abs(canvas[key] - dom[key]) > TOLERANCE)
-          ) {
-            const text = (value: typeof canvas) =>
-              value
-                ? keys.map((key) => Math.round(value[key] * 10) / 10).join(",")
-                : "-";
-            const slot = workspace.runtime.graph.getEntry(id);
-            const name =
-              id === rootId
-                ? "본문"
-                : (slot?.kind === "node" && slot.slot?.name) || "직속 요소";
-            fail(`${name}: Canvas ${text(canvas)} ≠ Preview ${text(dom)}`);
+        const keys = ["x", "y", "width", "height"] as const;
+        const shown = (value: ReturnType<typeof box>) =>
+          !!value && value.width > 0.5 && value.height > 0.5;
+        const text = (value: ReturnType<typeof box>) =>
+          value
+            ? keys.map((key) => Math.round(value[key] * 10) / 10).join(",")
+            : "-";
+        const nameOf = (id: NodeId) => {
+          if (id === rootId) return "본문";
+          const slot = workspace.runtime.graph.getEntry(id);
+          return (slot?.kind === "node" && slot.slot?.name) || "직속 요소";
+        };
+        /** The boxes that differ now (and how many were read on both sides). */
+        const compare = () => {
+          const root = elementOf(rootId)?.getBoundingClientRect();
+          if (!root) return { differing: ["본문의 DOM 이 없다"], read: 0 };
+          const differing: string[] = [];
+          let read = 0;
+          for (const id of [rootId, ...children]) {
+            const canvas = box(id);
+            const rect = elementOf(id)?.getBoundingClientRect();
+            const dom = rect && {
+              x: rect.x - root.x,
+              y: rect.y - root.y,
+              width: rect.width,
+              height: rect.height,
+            };
+            // (Hidden on both sides: `display: none` has no box.)
+            if (!shown(canvas) && !shown(dom)) continue;
+            read += 1;
+            if (
+              !canvas ||
+              !dom ||
+              keys.some((key) => Math.abs(canvas[key] - dom[key]) > TOLERANCE)
+            )
+              differing.push(
+                `${nameOf(id)}: Canvas ${text(canvas)} ≠ Preview ${text(dom)}`,
+              );
           }
+          return { differing, read };
+        };
+        // (Where the Preview comes to rest: a side panel that opens again — tablet → desktop — brings
+        //  its content back 200 ms later, S2's motion, and its column is 42px until then.)
+        const deadline = performance.now() + SETTLE_MS;
+        let result = compare();
+        while (result.differing.length && performance.now() < deadline) {
+          await frames();
+          result = compare();
         }
+        compared += result.read;
+        for (const message of result.differing) fail(message);
       },
     });
   } finally {
