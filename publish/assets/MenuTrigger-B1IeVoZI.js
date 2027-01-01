@@ -1,1 +1,0 @@
-import{fo as n}from"./publish-DXLNjw3c.js";import{u as e}from"./publish-rac-shared-Boiow2Rh.js";import{t}from"./OverlayTriggerPress-UsjYfGyv.js";var r=n();function i({isOpen:n,defaultOpen:i,onOpenChange:a,trigger:o,children:s,direction:c,align:l}){return(0,r.jsx)(e,{isOpen:n,defaultOpen:i,onOpenChange:a,trigger:o,children:(0,r.jsx)(t,{children:s})})}export{i as t};

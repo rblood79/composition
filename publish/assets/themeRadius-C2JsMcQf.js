@@ -1,1 +1,0 @@
-import{Km as e}from"./publish-DXLNjw3c.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
