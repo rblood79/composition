@@ -18,9 +18,37 @@ import {
   SampleAppendError,
   type SampleDocumentTable,
 } from "./build";
-import { type FoundSampleWorld, sampleFieldId, sampleTableId } from "./mark";
+import {
+  findSampleWorlds,
+  type FoundSampleWorld,
+  sampleFieldId,
+  sampleTableId,
+} from "./mark";
 import type { SamplePath, SampleRow, SampleText, SampleUse } from "./types";
-import { sampleFieldLabel, sampleUseTable } from "./uses";
+import { sampleFieldLabel, sampleUseNames, sampleUseTable } from "./uses";
+
+/**
+ * The table of a use made by itself (`chartTables.ts`) that is in the document — one that still has
+ * every field the use reads: another is made beside one a person took a field from.
+ */
+export function findChartTable(
+  use: SampleUse,
+  tables: readonly SampleDocumentTable[],
+): FoundSampleWorld | undefined {
+  const { name } = sampleUseTable(use);
+  return findSampleWorlds(tables, [name]).find(({ world, tables: found }) => {
+    const table = tables.find(({ id }) => id === found[name]);
+    return sampleUseNames(use).every((at) => {
+      const key = at.split(".")[1];
+      return (
+        !key ||
+        table?.schema.some(
+          (field) => field.id === sampleFieldId(world, name, key),
+        )
+      );
+    });
+  });
+}
 
 export function connectSample(
   use: SampleUse,

@@ -3505,6 +3505,9 @@ const catalog: TranslationKeys = {
     worldRefused: "Cannot join this world",
     worldRefusedHint:
       "Your tables are left as they are. Choose “A new world” to make a separate set.",
+    worldChartTables: "Tables for a chart",
+    worldChartHint:
+      "A table one kind of chart reads, tied to no other. None of it is real data.",
     worldFit: "Tables for this component",
     worldMoreModels:
       "The chosen table's business model is made with it. You can add others too.",

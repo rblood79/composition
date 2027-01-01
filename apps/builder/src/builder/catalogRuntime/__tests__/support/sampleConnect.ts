@@ -3,20 +3,54 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../../packages/shared/src/catalog/document/types";
-import { connectSample } from "../../../panels/datatable/presets/world/connect";
+import { buildSampleChange } from "../../../panels/datatable/presets/world/build";
+import { SAMPLE_CHART_TABLES } from "../../../panels/datatable/presets/world/chartTables";
+import {
+  connectSample,
+  findChartTable,
+} from "../../../panels/datatable/presets/world/connect";
 import type {
   SampleIndustryId,
   SampleUse,
 } from "../../../panels/datatable/presets/world/types";
-import { sampleUseModels } from "../../../panels/datatable/presets/world/uses";
+import {
+  sampleUseModels,
+  sampleUseTable,
+} from "../../../panels/datatable/presets/world/uses";
 import { createCatalogQuickConnectHost } from "../../../panels/datatable/usage/catalogQuickConnectHost";
 import { useDataStore } from "../../../stores/data";
 import { catalogBindingTarget } from "../../dataBinding";
 import { catalogPaletteInsertCommand } from "../../paletteInsert";
-import { buildWorld, joinWorld, worlds } from "./sampleWorldBuild";
+import { buildWorld, joinWorld, worldInput, worlds } from "./sampleWorldBuild";
 import { openWorkspace, tables } from "./sampleWorldHarness";
 
 export type ConnectSite = Awaited<ReturnType<typeof openConnect>>;
+
+/** What a use needs made — of the document's world, or the one table a chart reads — and what is there. */
+export function sampleFor(use: SampleUse, industry: SampleIndustryId) {
+  const { name } = sampleUseTable(use);
+  const base = SAMPLE_CHART_TABLES[name];
+  const found = base ? findChartTable(use, tables()) : worlds()[0];
+  const existing = found && { found, tables: tables() };
+  if (base)
+    return {
+      existing,
+      made: buildSampleChange(worldInput({ industry }), [], {
+        newId: () => crypto.randomUUID(),
+        takenNames: new Set(tables().map((table) => table.name)),
+        base,
+        ...(existing ? { existing } : {}),
+      }),
+    };
+  const missing = sampleUseModels(use).filter(
+    (model) =>
+      !found || !Object.keys(model.tables).some((table) => found.tables[table]),
+  );
+  return {
+    existing,
+    made: found ? joinWorld(missing) : buildWorld({ industry }, missing),
+  };
+}
 
 export async function openConnect(name: string) {
   const workspace = await openWorkspace(name, { rows: true });
@@ -77,18 +111,8 @@ export async function openConnect(name: string) {
       projectId: name,
       replaceColumns,
       make: () => {
-        const [found] = worlds();
-        const missing = sampleUseModels(use).filter(
-          (model) =>
-            !found ||
-            !Object.keys(model.tables).some((table) => found.tables[table]),
-        );
-        return connectSample(
-          use,
-          at.chartType,
-          found ? joinWorld(missing) : buildWorld({ industry }, missing),
-          found && { found, tables: tables() },
-        );
+        const { made, existing } = sampleFor(use, industry);
+        return connectSample(use, at.chartType, made, existing);
       },
     });
   const node = (id: NodeId) => graph.getEntry(id) as NodeEntry;

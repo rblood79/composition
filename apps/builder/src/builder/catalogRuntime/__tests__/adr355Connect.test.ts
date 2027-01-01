@@ -16,8 +16,7 @@ import {
   SAMPLE_USES,
   sampleUsesOf,
 } from "../../panels/datatable/presets/world/uses";
-import { joinWorld, worlds } from "./support/sampleWorldBuild";
-import { openConnect, shown } from "./support/sampleConnect";
+import { openConnect, sampleFor, shown } from "./support/sampleConnect";
 import { collectionsOf, tables } from "./support/sampleWorldHarness";
 
 /** ADR-355 G5 — each declared connection in a document (breakdown §8 · §12). */
@@ -146,10 +145,15 @@ describe.each(SAMPLE_INDUSTRIES)("ADR-355 connect — %s", (industry) => {
           string,
           { kind: string; value?: unknown } | undefined
         >;
-        const expected = connectSample(use, chartType, joinWorld([]), {
-          found: worlds()[0]!,
-          tables: tables(),
-        }).chart!;
+        const now = sampleFor(use, industry);
+        // (It is there by now: nothing more would be made.)
+        expect([at, now.made.ops]).toEqual([at, []]);
+        const expected = connectSample(
+          use,
+          chartType,
+          now.made,
+          now.existing,
+        ).chart!;
         for (const role of [...CHART_ROLE_KEYS, "dataMode"])
           if (
             JSON.stringify(props[role]?.value) !==

@@ -44,7 +44,7 @@ export interface ScopedLoadSteps<Raw, Loaded> {
     scope: CatalogLibraryScope,
   ): void;
   /** Validate `raw` with `library` (throws with the reason it is refused). */
-  validate(raw: Raw, library: CatalogLibrary): Loaded;
+  validate(raw: Raw, library: CatalogLibrary): Loaded | Promise<Loaded>;
   /**
    * Whether a failed scoped attempt falls back to the whole library. Off (verification · a test of
    * the failure itself): the failure is thrown as it is.
@@ -77,7 +77,7 @@ export async function loadWithScope<Raw, Loaded>(
 ): Promise<ScopedLoadResult<Loaded>> {
   const whole = async (recovered?: ScopedLoadRecovery) => {
     const library = await steps.prepare(undefined);
-    return { loaded: steps.validate(raw, library), library, recovered };
+    return { loaded: await steps.validate(raw, library), library, recovered };
   };
   // (가): nothing of the scoped attempt is kept — the whole library is prepared under its own key
   //   and the file is validated again from the start. A file the whole library refuses is refused
@@ -107,7 +107,7 @@ export async function loadWithScope<Raw, Loaded>(
     stage = "declared-origins";
     steps.checkDeclaredOrigins?.(library, scope);
     stage = "validation";
-    return { loaded: steps.validate(raw, library), library };
+    return { loaded: await steps.validate(raw, library), library };
   } catch (cause) {
     return fallBack(stage, scope, cause);
   }

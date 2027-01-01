@@ -15,6 +15,7 @@
  * the library, before the checks.
  */
 import { prepareDesignSystemLibrary } from "../../../packages/shared/src/catalog/designSystem/library";
+import { withDerivedEngine } from "../../../packages/shared/src/catalog/document/graph";
 import type {
   CatalogDocument,
   CatalogLibrary,
@@ -195,7 +196,10 @@ function openWithLibrary(
     validate: (file, library) => {
       // (a replaced load makes no Blob URLs — the read holds bytes only)
       if (stale()) throw new ScopedLoadSupersededError();
-      return loadedCatalogContent(file.content, library, file.assets);
+      // (a check that reads a computed field waits for the formula engine — not a failed scope)
+      return withDerivedEngine(() =>
+        loadedCatalogContent(file.content, library, file.assets),
+      );
     },
     recover: catalogScopeRecovery(),
     report: ({ stage, scope, cause }) =>

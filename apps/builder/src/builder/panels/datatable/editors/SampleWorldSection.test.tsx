@@ -19,6 +19,7 @@ import {
 } from "../../../catalogRuntime/__tests__/support/sampleWorldBuild";
 import { openConnect } from "../../../catalogRuntime/__tests__/support/sampleConnect";
 import {
+  checked,
   collectionsOf,
   openWorkspace,
   tables,
@@ -184,11 +185,38 @@ describe("ADR-355 — a business world from the creation screen", () => {
     );
   });
 
+  it("a table for a chart is made by itself, beside a world too, as often as asked", async () => {
+    const user = userEvent.setup();
+    await applyOps(
+      buildWorld({ size: "small", refDate: "2026-05-05" }, []).ops,
+    );
+    for (const count of [15, 16]) {
+      show();
+      await user.click(await model());
+      await screen.findByText(/만들 표 — 8개/);
+      await user.click(await screen.findByRole("button", { name: /시세/ }));
+      await screen.findByText(/만들 표 — 1개 · 행 30개/);
+      expect((await model()).getAttribute("aria-pressed")).toBe("false");
+      await user.click(create());
+      await waitFor(() => expect(collectionsOf(workspace)).toHaveLength(count));
+      cleanup();
+    }
+    expect(worlds()).toHaveLength(1);
+    const made = tables().slice(-2);
+    expect(made.map((table) => table.name)).toEqual([
+      "원자재 시세",
+      "원자재 시세 2",
+    ]);
+    // (As of the world's day.)
+    expect(made[0]!.mockData.at(-1)!.date).toBe("2026-05-05");
+    expect(checked().violation).toBe(0);
+  });
+
   describe("opened from a component", () => {
-    const connected = async (type: string) => {
+    const connected = async (type: string, chartType?: string) => {
       const site = await openConnect("adr355-screen-connect");
       workspace = site.workspace;
-      const id = site.add(type);
+      const id = site.add(type, chartType);
       render(
         <I18nProvider initialLocale="ko-KR">
           <QuickConnectHostContext.Provider value={site.host}>
@@ -264,6 +292,61 @@ describe("ADR-355 — a business world from the creation screen", () => {
       expect(useDataPanelStatusStore.getState().status?.message).toMatch(
         /을\(를\) .* 에 연결했습니다/,
       );
+    });
+
+    it("a chart no business table is for: its own table, made once", async () => {
+      const user = userEvent.setup();
+      const { id, host, node } = await connected("Chart", "candlestick");
+      const fit = await screen.findByRole("group", {
+        name: "이 컴포넌트에 맞는 표",
+      });
+      // (There is no world to choose: how many days, and up to which.)
+      expect(screen.queryByText("업무 세계")).toBeNull();
+      expect(screen.queryByRole("button", { name: /산업/ })).toBeNull();
+      expect(document.querySelector("[data-world-model]")).toBeNull();
+      expect(screen.getByRole("button", { name: /보통/ })).toBeTruthy();
+      await user.click(within(fit).getByRole("button", { name: /시세/ }));
+      await screen.findByText(/만들 표 — 1개 · 행 60개/);
+      await user.click(button());
+      await waitFor(() => expect(collectionsOf(workspace)).toHaveLength(1));
+      expect(host.readBack(id, tables()[0]!.id)).toBe(true);
+      expect(Object.keys(node(id).props)).toEqual(
+        expect.arrayContaining(["openField", "highField", "lowField"]),
+      );
+      cleanup();
+      render(
+        <I18nProvider initialLocale="ko-KR">
+          <QuickConnectHostContext.Provider value={host}>
+            <DataTableCreator
+              projectId="adr355-screen-connect"
+              onClose={() => {}}
+              connect={host.capture(workspace.root.recordsOfSource(id)[0]!)!}
+            />
+          </QuickConnectHostContext.Provider>
+        </I18nProvider>,
+      );
+      await user.click(
+        within(
+          await screen.findByRole("group", { name: "이 컴포넌트에 맞는 표" }),
+        ).getByRole("button", { name: /시세/ }),
+      );
+      await screen.findByText("있는 표에 연결합니다");
+      expect(screen.queryByRole("button", { name: /보통/ })).toBeNull();
+      // One a person took a field from is left, and another is made beside it.
+      const [broken] = tables();
+      await applyOps([
+        {
+          op: "remove_field",
+          collectionId: broken!.id,
+          fieldId: broken!.schema.find((field) => field.key === "volume")!.id!,
+        } as never,
+      ]);
+      await screen.findByText(/만들 표 — 1개 · 행 60개/);
+      await user.click(button());
+      await waitFor(() => expect(collectionsOf(workspace)).toHaveLength(2));
+      const other = tables().find((table) => table.id !== broken!.id)!;
+      expect(other.name).toBe("원자재 시세 2");
+      await waitFor(() => expect(host.readBack(id, other.id)).toBe(true));
     });
 
     it("a component with no such table is not offered the worlds", async () => {

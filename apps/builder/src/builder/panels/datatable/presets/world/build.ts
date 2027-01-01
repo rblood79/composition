@@ -30,6 +30,7 @@ import {
 } from "./mark";
 import {
   SAMPLE_NAME_MARK,
+  type SampleConcepts,
   type SampleField,
   type SampleModel,
   type SampleName,
@@ -209,6 +210,8 @@ export interface BuildSampleOptions {
   /** The document's table names: a world's names take one number together. */
   readonly takenNames?: ReadonlySet<string>;
   readonly onPlace?: (place: SampleNamePlace) => void;
+  /** What is made instead of the shared tables: a table of its own (`chartTables.ts`), no models. */
+  readonly base?: SampleConcepts;
   /**
    * Add the models to this world of the document instead of making one: its own five inputs are used,
    * its shared tables' rows stay as they are, and `SampleAppendError` is thrown when the models'
@@ -238,7 +241,8 @@ export function buildSampleChange(
   const world =
     existing?.found.world ?? options.newId().replace(/-/g, "").slice(0, 12);
 
-  const tables: Record<string, SampleTable> = { ...SAMPLE_CONCEPTS.tables };
+  const base = options.base ?? SAMPLE_CONCEPTS;
+  const tables: Record<string, SampleTable> = { ...base.tables };
   for (const model of models) {
     if (!model.industries.includes(input.industry))
       throw new SampleDefinitionError("INDUSTRY_MISMATCH", model.id);
@@ -256,11 +260,10 @@ export function buildSampleChange(
       tables[name] = { ...shared, fields: { ...shared.fields, ...fields } };
     }
   }
-  const isShared = (name: string) =>
-    Object.hasOwn(SAMPLE_CONCEPTS.tables, name);
+  const isShared = (name: string) => Object.hasOwn(base.tables, name);
   const documentTables: Record<string, string> = {};
   if (existing)
-    for (const name of Object.keys(SAMPLE_CONCEPTS.tables))
+    for (const name of Object.keys(base.tables))
       documentTables[name] = existing.found.tables[name]!;
   // The references between two models (§5): of the tables that are now both there, one of them new.
   const newTables = new Set(
@@ -276,10 +279,7 @@ export function buildSampleChange(
   );
   /** The definition of a table as it was made: its own fields, without those to be added now. */
   const madeFields: Record<string, SampleTable["fields"]> = Object.fromEntries(
-    Object.entries(SAMPLE_CONCEPTS.tables).map(([name, { fields }]) => [
-      name,
-      fields,
-    ]),
+    Object.entries(base.tables).map(([name, { fields }]) => [name, fields]),
   );
   for (const name of new Set(
     links.flatMap(({ table, target }) => [table, target]),
@@ -551,7 +551,7 @@ export function buildSampleChange(
     input.size === "structure" ? undefined : createSampleWorld(input);
   if (madeWorld) {
     const made = madeWorld;
-    Object.assign(rows, SAMPLE_CONCEPTS.rows(made));
+    Object.assign(rows, base.rows(made));
     for (const model of models)
       for (const [name, list] of Object.entries(model.rows(made))) {
         // (A model gives its own tables' rows — never a shared table's, never a table it lacks.)
@@ -711,6 +711,7 @@ export function buildSampleChange(
   if (left) throw new SampleDefinitionError("NAME_LEFT", left);
   if (existing) {
     const own = appendMismatches({
+      base,
       found: existing.found,
       documentOf,
       models,
@@ -994,6 +995,7 @@ function changedLines(
  * changed elsewhere is theirs.
  */
 function appendMismatches(input: {
+  readonly base: SampleConcepts;
   readonly found: FoundSampleWorld;
   readonly documentOf: ReadonlyMap<string, SampleDocumentTable>;
   readonly models: readonly SampleModel[];
@@ -1042,7 +1044,7 @@ function appendMismatches(input: {
       }
   if (out.length) return out;
 
-  const sharedNames = Object.keys(SAMPLE_CONCEPTS.tables);
+  const sharedNames = Object.keys(input.base.tables);
   for (const name of sharedNames) {
     const table = documentTable(name);
     if (
@@ -1061,7 +1063,7 @@ function appendMismatches(input: {
   );
   const fields = [...new Set([...restsOn, ...input.pointedAt])].map((name) => {
     const [table, key] = name.split(".") as [string, string];
-    const defined = SAMPLE_CONCEPTS.tables[table]?.fields[key];
+    const defined = input.base.tables[table]?.fields[key];
     if (!defined) throw new SampleDefinitionError("NAME_UNKNOWN", `§${name}`);
     return { table, key, defined, made: fieldOf(table, key, defined) };
   });

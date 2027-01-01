@@ -4,6 +4,7 @@
  * reference. Read by the creation screen only (`connect.ts` turns one into the document's ids).
  */
 import type { ChartType } from "@composition/rendering";
+import { SAMPLE_CHART_TABLES } from "./chartTables";
 import { SAMPLE_CONCEPTS } from "./concepts";
 import { SAMPLE_MODELS } from "./models";
 import type {
@@ -550,10 +551,27 @@ const CHARTS: SampleUse[] = [
   ),
 ];
 
+/** The charts no business table is for. */
+const ALONE: SampleUse[] = [
+  chart(["candlestick"], "§prices", {
+    dimension: "§prices.date",
+    openField: "§prices.open",
+    highField: "§prices.high",
+    lowField: "§prices.low",
+    metric: "§prices.close",
+    volumeField: "§prices.volume",
+  }),
+  chart(["venn"], "§overlaps", {
+    dimension: "§overlaps.sets",
+    metric: "§overlaps.size",
+  }),
+];
+
 export const SAMPLE_USES: readonly SampleUse[] = [
   ...LISTS,
   ...DATES,
   ...CHARTS,
+  ...ALONE,
 ];
 
 /** The names of tables and fields a use reads. */
@@ -603,6 +621,7 @@ export const sampleUseTable = (use: SampleUse) => {
   const name = use.table.slice(1);
   const defined =
     SAMPLE_CONCEPTS.tables[name] ??
+    SAMPLE_CHART_TABLES[name]?.tables[name] ??
     SAMPLE_MODELS.find((model) => Object.hasOwn(model.tables, name))!.tables[
       name
     ]!;
@@ -611,7 +630,11 @@ export const sampleUseTable = (use: SampleUse) => {
 
 /** A field's label in both languages; an unknown name throws (a declaration's mistake). */
 export function sampleFieldLabel(table: string, key: string): SampleText {
-  for (const one of [SAMPLE_CONCEPTS, ...SAMPLE_MODELS]) {
+  for (const one of [
+    SAMPLE_CONCEPTS,
+    ...SAMPLE_MODELS,
+    ...Object.values(SAMPLE_CHART_TABLES),
+  ]) {
     const field =
       one.tables[table]?.fields[key] ??
       (one as Partial<SampleModel>).sharedFields?.[table]?.[key];

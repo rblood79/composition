@@ -3492,6 +3492,9 @@ const catalog: TranslationKeys = {
     worldRefused: "이 세계에 이어 붙일 수 없습니다",
     worldRefusedHint:
       "지금 표는 그대로 둡니다. 「새 벌로 만들기」 를 고르면 따로 만듭니다.",
+    worldChartTables: "차트 전용 표",
+    worldChartHint:
+      "차트 하나가 읽는 표입니다. 다른 표와 이어지지 않고, 실제 데이터가 아닙니다.",
     worldFit: "이 컴포넌트에 맞는 표",
     worldMoreModels:
       "고른 표의 업무 모델이 함께 만들어집니다. 다른 모델을 더 골라도 됩니다.",

@@ -1,7 +1,8 @@
 /**
  * ADR-355 — the 「Business world」 part of the samples (breakdown §12): an industry, a size, a date and
  * the business models → the tables to be made, shown before they are. In a document that holds a
- * world the models join it, or make a second one. Loaded on its own: the definitions are large.
+ * world the models join it, or make a second one. A table only a chart reads is made by itself.
+ * Loaded on its own: the definitions are large.
  */
 import { useEffect, useMemo, useState } from "react";
 import { SelectValue } from "react-aria-components/Select";
@@ -20,13 +21,14 @@ import {
   SampleAppendError,
   type SampleMismatch,
 } from "../presets/world/build";
-import { connectSample } from "../presets/world/connect";
+import { SAMPLE_CHART_TABLES } from "../presets/world/chartTables";
+import { connectSample, findChartTable } from "../presets/world/connect";
 import { SAMPLE_CONCEPT_TABLES } from "../presets/world/concepts";
 import { sampleContent } from "../presets/world/industries";
-import { SAMPLE_INDUSTRIES } from "../presets/world/types";
 import { findSampleWorlds } from "../presets/world/mark";
 import { SAMPLE_MODELS, sampleModelsOf } from "../presets/world/models";
 import {
+  SAMPLE_INDUSTRIES,
   SAMPLE_SIZES,
   type SampleIndustryId,
   type SampleSizeId,
@@ -56,6 +58,7 @@ export interface SampleWorldDraft {
 }
 
 const NEW_WORLD = "new";
+const isChartTable = (name: string) => Object.hasOwn(SAMPLE_CHART_TABLES, name);
 /** Today where the person is (an ISO date is UTC's: yesterday, in the morning in Seoul). */
 const localToday = () => {
   const now = new Date();
@@ -79,13 +82,13 @@ export default function SampleWorldSection({
   const say = (value: readonly [string, string]) =>
     value[locale === "ko" ? 1 : 0];
   const collections = useDataStore((state) => state.collections);
-  const worlds = useMemo(
-    () =>
-      findSampleWorlds(
-        [...collections.values()].filter((table) => !table.system),
-        SAMPLE_CONCEPT_TABLES,
-      ),
+  const all = useMemo(
+    () => [...collections.values()].filter((table) => !table.system),
     [collections],
+  );
+  const worlds = useMemo(
+    () => findSampleWorlds(all, SAMPLE_CONCEPT_TABLES),
+    [all],
   );
   const [target, setTarget] = useState<string>();
   const [industry, setIndustry] = useState<SampleIndustryId>(
@@ -95,11 +98,13 @@ export default function SampleWorldSection({
   const [refDate, setRefDate] = useState(localToday);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [fitTable, setFitTable] = useState<string>();
+  const [chartTable, setChartTable] = useState<string>();
   const [clearedAt, setClearedAt] = useState(cleared);
   if (clearedAt !== cleared) {
     setClearedAt(cleared);
     setChosen(new Set());
     setFitTable(undefined);
+    setChartTable(undefined);
   }
   // (One seed and one id for this visit: what is shown is what is made.)
   const [seed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
@@ -130,12 +135,24 @@ export default function SampleWorldSection({
   const fits = offered.filter(
     ({ name, models: from }) =>
       !world ||
+      isChartTable(name) ||
       Object.hasOwn(world.tables, name) ||
       from.some((model) => !isThere(model)),
   );
   const fit = fits.find(({ use: item }) => item.table === fitTable);
   const use = fit?.use;
   const needed = fit?.models ?? [];
+  /** What is made by itself, if that is what was chosen. */
+  const alone = !connect
+    ? chartTable
+    : fit && isChartTable(fit.name)
+      ? fit.name
+      : undefined;
+  /** A chart no business table is for: there is no world to choose. */
+  const onlyAlone =
+    offered.length > 0 && offered.every(({ name }) => isChartTable(name));
+  /** (Nothing is made: there is no size or day to choose.) */
+  const isAloneThere = !!(alone && use && findChartTable(use, all));
   const picked = models
     .filter(
       (model) =>
@@ -144,13 +161,14 @@ export default function SampleWorldSection({
     .map((model) => model.id)
     .join(" ");
   const worldId = world?.world;
+  const worldInput = world?.input;
   const chartType = connect?.chartType;
 
   const draft = useMemo((): SampleWorldDraft | null => {
     const wanted = SAMPLE_MODELS.filter((model) =>
       picked.split(" ").includes(model.id),
     );
-    if (connect ? !use : !wanted.length) return null;
+    if (connect ? !use : !wanted.length && !alone) return null;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(refDate)) return null;
     const line = (item: SampleMismatch) =>
       item.kind === "key" && !item.rows
@@ -162,23 +180,31 @@ export default function SampleWorldSection({
             rows: item.rows ?? 0,
           });
     const build = () => {
-      const all = [...useDataStore.getState().collections.values()].filter(
+      const current = [...useDataStore.getState().collections.values()].filter(
         (table) => !table.system,
       );
-      const found =
-        worldId === undefined
+      const found = alone
+        ? // (The Data panel makes another; a component reads the one that is there.)
+          use && findChartTable(use, current)
+        : worldId === undefined
           ? undefined
-          : findSampleWorlds(all, SAMPLE_CONCEPT_TABLES).find(
+          : findSampleWorlds(current, SAMPLE_CONCEPT_TABLES).find(
               (item) => item.world === worldId,
             );
-      if (worldId !== undefined && !found) throw new Error(t("worldGone"));
-      const existing = found && { found, tables: all };
+      if (!alone && worldId !== undefined && !found)
+        throw new Error(t("worldGone"));
+      const existing = found && { found, tables: current };
       const made = buildSampleChange(
-        { industry, size, seed, refDate, locale },
-        wanted,
+        // (Beside a world, as of its day and in its language.)
         {
+          ...((alone && worldInput) || { industry, size, refDate, locale }),
+          seed,
+        },
+        alone ? [] : wanted,
+        {
+          ...(alone ? { base: SAMPLE_CHART_TABLES[alone]! } : {}),
           newId: () => newId,
-          takenNames: new Set(all.map((table) => table.name)),
+          takenNames: new Set(current.map((table) => table.name)),
           ...(existing ? { existing } : {}),
         },
       );
@@ -189,7 +215,7 @@ export default function SampleWorldSection({
     return {
       firstTable: use
         ? sampleUseTable(use).name
-        : Object.keys(wanted[0]!.tables)[0]!,
+        : (alone ?? Object.keys(wanted[0]!.tables)[0]!),
       fields: use
         ? Object.keys(sampleUseTable(use).defined.fields).map((key) => ({
             key,
@@ -206,7 +232,9 @@ export default function SampleWorldSection({
     use,
     chartType,
     picked,
+    alone,
     worldId,
+    worldInput,
     industry,
     size,
     seed,
@@ -235,7 +263,10 @@ export default function SampleWorldSection({
   const groups = !created.length
     ? []
     : ([
-        ["worldSharedTables", created.filter((table) => table.shared)],
+        [
+          alone ? "worldChartTables" : "worldSharedTables",
+          created.filter((table) => table.shared),
+        ],
         ["worldModelTables", created.filter((table) => !table.shared)],
         ["worldReusedTables", made.filter((table) => !table.created)],
       ] as const);
@@ -254,7 +285,9 @@ export default function SampleWorldSection({
         >
           <div className="list-group">
             {fits.map(({ use: item, name, defined, models: from }) => {
-              const there = world?.tables[name];
+              const there = isChartTable(name)
+                ? findChartTable(item, all)?.tables[name]
+                : world?.tables[name];
               const missing = from.find((model) => !isThere(model));
               // (As the table will be called: the industry's word for it.)
               const called = there
@@ -278,7 +311,9 @@ export default function SampleWorldSection({
                       ? say(missing.name)
                       : there
                         ? localize("worldModelAdded", "Added")
-                        : localize("worldSharedTables", "Shared tables")}
+                        : isChartTable(name)
+                          ? localize("worldChartTables", "Tables for a chart")
+                          : localize("worldSharedTables", "Shared tables")}
                   </div>
                   <div className="list-item-name">{called}</div>
                   {defined.description[0] !== defined.name[0] && (
@@ -292,140 +327,198 @@ export default function SampleWorldSection({
           </div>
         </Section>
       )}
-      <Section
-        id="creator-world"
-        title={localize("world", "Business world")}
-        className="creator-preset-section"
-        collapsible={false}
-      >
-        <p className="creator-form-hint">
-          {localize(
-            "worldHint",
-            "Connected tables of one made-up organization. None of it is real data.",
-          )}
-        </p>
-        {worlds.length > 0 && (
-          <PropertyFieldset legend={localize("worldTarget", "Add to")}>
-            <PanelSelect
-              aria-label={localize("worldTarget", "Add to")}
-              trigger={<SelectValue />}
-              selectedKey={worldId ?? NEW_WORLD}
-              onSelectionChange={(key) => setTarget(String(key))}
-            >
-              {[
-                ...worlds.map((item) => (
+      {!isAloneThere && (
+        <Section
+          id="creator-world"
+          title={
+            onlyAlone
+              ? localize("worldChartTables", "Tables for a chart")
+              : localize("world", "Business world")
+          }
+          className="creator-preset-section"
+          collapsible={false}
+        >
+          <p className="creator-form-hint">
+            {onlyAlone
+              ? localize(
+                  "worldChartHint",
+                  "A table one kind of chart reads, tied to no other. None of it is real data.",
+                )
+              : localize(
+                  "worldHint",
+                  "Connected tables of one made-up organization. None of it is real data.",
+                )}
+          </p>
+          {worlds.length > 0 && !onlyAlone && (
+            <PropertyFieldset legend={localize("worldTarget", "Add to")}>
+              <PanelSelect
+                aria-label={localize("worldTarget", "Add to")}
+                trigger={<SelectValue />}
+                selectedKey={worldId ?? NEW_WORLD}
+                onSelectionChange={(key) => setTarget(String(key))}
+              >
+                {[
+                  ...worlds.map((item) => (
+                    <PanelSelectItem
+                      key={item.world}
+                      id={item.world}
+                      label={t("worldNamed", {
+                        industry: t(`worldIndustries.${item.input.industry}`),
+                        table: nameOf(item.tables.assets),
+                      })}
+                    />
+                  )),
                   <PanelSelectItem
-                    key={item.world}
-                    id={item.world}
-                    label={t("worldNamed", {
-                      industry: t(`worldIndustries.${item.input.industry}`),
-                      table: nameOf(item.tables.assets),
-                    })}
-                  />
-                )),
-                <PanelSelectItem
-                  key={NEW_WORLD}
-                  id={NEW_WORLD}
-                  label={localize("worldNew", "A new world")}
-                />,
-              ]}
-            </PanelSelect>
-          </PropertyFieldset>
-        )}
-        <div className="fieldset-row creator-generate-options">
-          <PropertyFieldset legend={localize("worldIndustry", "Industry")}>
-            <PanelSelect
-              aria-label={localize("worldIndustry", "Industry")}
-              trigger={<SelectValue />}
-              isDisabled={!!world}
-              selectedKey={shownIndustry}
-              onSelectionChange={(key) => setIndustry(key as SampleIndustryId)}
-            >
-              {SAMPLE_INDUSTRIES.map((id) => (
-                <PanelSelectItem
-                  key={id}
-                  id={id}
-                  label={t(`worldIndustries.${id}`)}
-                />
-              ))}
-            </PanelSelect>
-          </PropertyFieldset>
-          <PropertyFieldset legend={localize("worldSize", "Size")}>
-            <PanelSelect
-              aria-label={localize("worldSize", "Size")}
-              trigger={<SelectValue />}
-              isDisabled={!!world}
-              selectedKey={shownSize}
-              onSelectionChange={(key) => setSize(key as SampleSizeId)}
-            >
-              {SAMPLE_SIZES.map((id) => (
-                <PanelSelectItem
-                  key={id}
-                  id={id}
-                  label={t(`worldSizes.${id}`)}
-                />
-              ))}
-            </PanelSelect>
-          </PropertyFieldset>
-        </div>
-        <PropertyFieldset legend={localize("worldDate", "Today in the data")}>
-          {world ? (
-            <span className="creator-world-date">{world.input.refDate}</span>
-          ) : (
-            <PanelDatePicker
-              aria-label={localize("worldDate", "Today in the data")}
-              value={refDate}
-              onValueChange={setRefDate}
-            />
+                    key={NEW_WORLD}
+                    id={NEW_WORLD}
+                    label={localize("worldNew", "A new world")}
+                  />,
+                ]}
+              </PanelSelect>
+            </PropertyFieldset>
           )}
-        </PropertyFieldset>
-        {connect && (
+          <div className="fieldset-row creator-generate-options">
+            {!onlyAlone && (
+              <PropertyFieldset legend={localize("worldIndustry", "Industry")}>
+                <PanelSelect
+                  aria-label={localize("worldIndustry", "Industry")}
+                  trigger={<SelectValue />}
+                  isDisabled={!!world}
+                  selectedKey={shownIndustry}
+                  onSelectionChange={(key) =>
+                    setIndustry(key as SampleIndustryId)
+                  }
+                >
+                  {SAMPLE_INDUSTRIES.map((id) => (
+                    <PanelSelectItem
+                      key={id}
+                      id={id}
+                      label={t(`worldIndustries.${id}`)}
+                    />
+                  ))}
+                </PanelSelect>
+              </PropertyFieldset>
+            )}
+            <PropertyFieldset legend={localize("worldSize", "Size")}>
+              <PanelSelect
+                aria-label={localize("worldSize", "Size")}
+                trigger={<SelectValue />}
+                isDisabled={!!world}
+                selectedKey={shownSize}
+                onSelectionChange={(key) => setSize(key as SampleSizeId)}
+              >
+                {SAMPLE_SIZES.map((id) => (
+                  <PanelSelectItem
+                    key={id}
+                    id={id}
+                    label={t(`worldSizes.${id}`)}
+                  />
+                ))}
+              </PanelSelect>
+            </PropertyFieldset>
+          </div>
+          <PropertyFieldset legend={localize("worldDate", "Today in the data")}>
+            {world ? (
+              <span className="creator-world-date">{world.input.refDate}</span>
+            ) : (
+              <PanelDatePicker
+                aria-label={localize("worldDate", "Today in the data")}
+                value={refDate}
+                onValueChange={setRefDate}
+              />
+            )}
+          </PropertyFieldset>
+          {connect && !onlyAlone && (
+            <p className="creator-form-hint">
+              {localize(
+                "worldMoreModels",
+                "The chosen table's business model is made with it. You can add others too.",
+              )}
+            </p>
+          )}
+          {!onlyAlone && (
+            <div
+              className="list-group"
+              role="group"
+              aria-label={localize("worldModels", "Business models")}
+            >
+              {models.map((model) => {
+                const there = isThere(model);
+                const isNeeded = needed.includes(model);
+                const isChosen = !there && (isNeeded || chosen.has(model.id));
+                return (
+                  <ToggleButton
+                    key={model.id}
+                    className={`list-item preset-card ${isChosen ? "selected" : ""}`}
+                    data-world-model={model.id}
+                    isDisabled={there || isNeeded}
+                    isSelected={isChosen}
+                    onChange={(selected) => {
+                      setChartTable(undefined);
+                      setChosen((current) => {
+                        const next = new Set(current);
+                        if (selected) next.add(model.id);
+                        else next.delete(model.id);
+                        return next;
+                      });
+                    }}
+                  >
+                    <div className="list-item-meta">
+                      {there
+                        ? localize("worldModelAdded", "Added")
+                        : t("worldTableCount", {
+                            count: Object.keys(model.tables).length,
+                          })}
+                    </div>
+                    <div className="list-item-name">{say(model.name)}</div>
+                    <div className="list-item-desc">
+                      {say(model.description)}
+                    </div>
+                  </ToggleButton>
+                );
+              })}
+            </div>
+          )}
+        </Section>
+      )}
+      {!connect && (
+        <Section
+          id="creator-chart-tables"
+          title={localize("worldChartTables", "Tables for a chart")}
+          className="creator-preset-section"
+          collapsible={false}
+        >
           <p className="creator-form-hint">
             {localize(
-              "worldMoreModels",
-              "The chosen table's business model is made with it. You can add others too.",
+              "worldChartHint",
+              "A table one kind of chart reads, tied to no other. None of it is real data.",
             )}
           </p>
-        )}
-        <div
-          className="list-group"
-          role="group"
-          aria-label={localize("worldModels", "Business models")}
-        >
-          {models.map((model) => {
-            const there = isThere(model);
-            const isNeeded = needed.includes(model);
-            const isChosen = !there && (isNeeded || chosen.has(model.id));
-            return (
+          <div
+            className="list-group"
+            role="group"
+            aria-label={localize("worldChartTables", "Tables for a chart")}
+          >
+            {Object.entries(SAMPLE_CHART_TABLES).map(([name, { tables }]) => (
               <ToggleButton
-                key={model.id}
-                className={`list-item preset-card ${isChosen ? "selected" : ""}`}
-                data-world-model={model.id}
-                isDisabled={there || isNeeded}
-                isSelected={isChosen}
-                onChange={(selected) =>
-                  setChosen((current) => {
-                    const next = new Set(current);
-                    if (selected) next.add(model.id);
-                    else next.delete(model.id);
-                    return next;
-                  })
-                }
+                key={name}
+                className={`list-item preset-card ${name === chartTable ? "selected" : ""}`}
+                data-chart-table={name}
+                isSelected={name === chartTable}
+                onChange={(selected) => {
+                  setChosen(new Set());
+                  setChartTable(selected ? name : undefined);
+                }}
               >
-                <div className="list-item-meta">
-                  {there
-                    ? localize("worldModelAdded", "Added")
-                    : t("worldTableCount", {
-                        count: Object.keys(model.tables).length,
-                      })}
+                <div className="list-item-name">{say(tables[name]!.name)}</div>
+                <div className="list-item-desc">
+                  {say(tables[name]!.description)}
                 </div>
-                <div className="list-item-name">{say(model.name)}</div>
-                <div className="list-item-desc">{say(model.description)}</div>
               </ToggleButton>
-            );
-          })}
-        </div>
-      </Section>
+            ))}
+          </div>
+        </Section>
+      )}
       {shown?.refused && (
         <Section
           id="creator-world-refused"

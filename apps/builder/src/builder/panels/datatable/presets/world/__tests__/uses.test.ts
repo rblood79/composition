@@ -10,6 +10,7 @@ import {
   dateAxisRolesOf,
   isDateAxisComponent,
 } from "../../../../../../../../../packages/shared/src/collections/dateAxisRoles";
+import { SAMPLE_CHART_TABLES } from "../chartTables";
 import { SAMPLE_CONCEPTS } from "../concepts";
 import { SAMPLE_MODELS } from "../models";
 import {
@@ -23,7 +24,11 @@ import { SAMPLE_USES, sampleUseNames, sampleUsesOf } from "../uses";
 /** ADR-355 G5 — the declared connections (breakdown §8), by the definitions alone. */
 const fieldOf = (name: string): SampleField | undefined => {
   const [table, key] = name.slice(1).split(".") as [string, string];
-  return [SAMPLE_CONCEPTS, ...SAMPLE_MODELS]
+  return [
+    SAMPLE_CONCEPTS,
+    ...SAMPLE_MODELS,
+    ...Object.values(SAMPLE_CHART_TABLES),
+  ]
     .map(
       (one) =>
         one.tables[table]?.fields[key] ??
@@ -96,7 +101,7 @@ describe("ADR-355 — declared connections", () => {
         CHART_TYPES.filter(
           (type) => !sampleUsesOf(industry, "Chart", type).length,
         ),
-      ).toEqual(["candlestick", "venn"]); // (Their own tables — Phase 5-D.)
+      ).toEqual([]);
     },
   );
 

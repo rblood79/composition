@@ -17,6 +17,8 @@ import {
 } from "../../panels/datatable/presets/world/uses";
 import { catalogBindingCommand } from "../dataBindingCommand";
 import { catalogItemTextsCommand } from "../rowTemplate";
+import { SAMPLE_CHART_TABLES } from "../../panels/datatable/presets/world/chartTables";
+import { findSampleWorlds } from "../../panels/datatable/presets/world/mark";
 import { applyOps, buildWorld, worlds } from "./support/sampleWorldBuild";
 import { type ConnectSite, openConnect, shown } from "./support/sampleConnect";
 import { tables } from "./support/sampleWorldHarness";
@@ -71,7 +73,13 @@ const OWN = {
 
 /** What is stored of the node and the items under it, without ids. */
 function stored(site: ConnectSite, id: NodeId): unknown {
-  const world = worlds()[0]!.world;
+  // (The document's world, and the tables made by themselves.)
+  const made = [
+    ...worlds(),
+    ...Object.keys(SAMPLE_CHART_TABLES).flatMap((name) =>
+      findSampleWorlds(tables(), [name]),
+    ),
+  ].map(({ world }) => world);
   const read = (at: NodeId): unknown => {
     const {
       definitionId,
@@ -102,7 +110,12 @@ function stored(site: ConnectSite, id: NodeId): unknown {
         ),
     };
   };
-  return JSON.parse(JSON.stringify(read(id)).replaceAll(world, "W"));
+  return JSON.parse(
+    made.reduce(
+      (text, world) => text.replaceAll(world, "W"),
+      JSON.stringify(read(id)),
+    ),
+  );
 }
 
 beforeAll(async () => {
