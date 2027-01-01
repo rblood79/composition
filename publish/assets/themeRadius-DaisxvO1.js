@@ -1,0 +1,1 @@
+import{Km as e}from"./publish-CPEZKwk3.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
