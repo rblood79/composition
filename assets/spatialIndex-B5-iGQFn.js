@@ -1,0 +1,1 @@
+export{i as initSpatialIndex}from"./spatialIndex-DKg2-I7q.js";

@@ -1,1 +1,0 @@
-export{t as registerDesignSystem}from"./register-Chu4mIQ6.js";

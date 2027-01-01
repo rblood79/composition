@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./table-DS-f1N1U.js";

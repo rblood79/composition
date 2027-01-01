@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./tabs-B1l5D-nE.js";
