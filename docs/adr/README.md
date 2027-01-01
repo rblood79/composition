@@ -20,8 +20,8 @@
 
 #### [359](359-composition-owned-component-contract-state-design.md) — 컴포넌트 계약의 소유와 상태 디자인
 
-- **상태** Proposed (2027-01-01). 사용자 결정이 9건 남아 있다. 앞선 결정 셋 (D2 정본 순서, Canvas 의 상태 표시 범위, 상태 선택기) 을 다시 묻는다. [문서 의미 보존 검토](reviews/359.md)에서 지적한 3건을 HC10과 G7에 반영했다. 구현은 시작하지 않았다.
-- **범위** 속성의 편집 · 저장 계약을 Composition 소유로 적고 이름의 기준을 역할로 나눈다. 허용값을 한 곳에서 읽고 RAC 로 넘기는 값을 설치 타입에 묶는다. 상태의 이름과 순서를 표 하나로 모으고 Canvas 가 유효 상태의 집합으로 그린다. 부모 값에서 자식 상태를 파생하고, Library 에서 부품과 상태를 골라 Canvas 에서 편집한다. 원본 수정의 갱신 범위를 줄인다. Phase 7개이고 Phase 3 뒤가 첫 멈춤점이다. [상세 설계](design/359-composition-owned-component-contract-state-design-breakdown.md)
+- **상태** Proposed (2027-01-01). [첫 설계 검토](reviews/359.md)의 3건을 반영한 뒤 [HC10·HC11 전수조사](design/359-composition-owned-component-contract-state-design-breakdown.md#24-hc10hc11-전수조사와-추가-검증)로 범위를 보완했다. 원본과 같은 값의 명시 정책을 포함해 사용자 결정 10건이 남았다. 구현 전이다.
+- **범위** [상세 설계](design/359-composition-owned-component-contract-state-design-breakdown.md#12-phase)는 9단계다. 문서 판독·상속을 먼저 보호하고 정의·슬롯·상태·이벤트를 실행 구현과 분리한다. Phase 5가 끝나면 한 번 멈출 수 있다. 이어 Library 상태 편집, 갱신 최적화, Properties·AI 공통 조회를 검증한다.
 
 #### [358](358-builder-agent-api-one-contract.md) — Builder Agent API 한 벌
 
@@ -70,7 +70,7 @@
 | 4    | [346](346-one-source-three-targets-platform-adapter.md)         | Phase 0 조사와 대상별 권한 및 저장 방식                                                                                            |
 | 5    | [357](357-ai-panel-tool-contract-execution-honesty.md)          | 착수 요청 후 Phase 0 기준선과 임시 문서 확인. 첫 출시의 조건은 아니다                                                              |
 | 6    | [358](358-builder-agent-api-one-contract.md)                    | 읽는 면 (Phase 0 ~ 2) 은 357 과 나란히 시작할 수 있다. 쓰는 면 (Phase 3 부터) 은 357 의 G1 · G2 · G3 뒤다. 첫 출시의 조건은 아니다 |
-| 7    | [359](359-composition-owned-component-contract-state-design.md) | 설계 리뷰와 사용자 결정 1 · 5 · 7. 358 의 Phase 1 과 같은 편집 계약 파일을 고치므로 순서를 맞춘다. 첫 출시의 조건은 아니다         |
+| 7    | [359](359-composition-owned-component-contract-state-design.md) | 개정안 검토와 Phase 0의 결정 1·5·7. Phase 2 전에 결정 10을 확인한다. 358과 편집 계약 변경 순서를 맞춘다. 첫 출시의 조건은 아니다   |
 
 ### 부분 완료와 보류
 
