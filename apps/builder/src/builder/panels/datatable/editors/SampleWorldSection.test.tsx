@@ -211,7 +211,9 @@ describe("ADR-355 — a business world from the creation screen", () => {
         name: "이 컴포넌트에 맞는 표",
       });
       expect(button()).toHaveProperty("disabled", true);
-      await user.click(within(fit).getByRole("button", { name: /정비 작업/ }));
+      await user.click(
+        within(fit).getByRole("button", { name: /유지 보수 작업/ }),
+      );
       expect(
         document
           .querySelector('[data-world-model="operations"]')!

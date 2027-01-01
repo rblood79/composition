@@ -66,6 +66,9 @@ beforeAll(async () => {
 describe("ADR-355 G0 — every declaration, no rows", () => {
   it.each([
     ["manufacturing", 79],
+    ["enterprise", 72],
+    ["logistics", 72],
+    ["infrastructure", 65],
     ["defense", 65],
   ] as const)("%s: %i tables in one step", async (industry, count) => {
     const workspace = await openWorkspace(`adr355-${industry}`);

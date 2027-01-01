@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
-import { SAMPLE_READY_INDUSTRIES } from "../industries";
+import { SALES } from "../sales";
+import { SAMPLE_INDUSTRIES } from "../types";
 import { sampleModelsOf } from "../models";
 import { FINANCE } from "../finance";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
@@ -29,7 +30,7 @@ const make = (overrides: Partial<SampleWorldInput> = {}): SampleRows => {
 };
 const SEEDS = [1, 2, 3, 20261231, 987654321];
 
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
   it.each(
     (["small", "medium", "large"] as const).flatMap((size) =>
       SEEDS.map((seed) => [size, seed] as const),
@@ -97,7 +98,9 @@ describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
         seen("projects", "status"),
         seen("projectMembers", "role"),
       ]).toEqual([7, 4, 2]);
-      expect(seen("payments", "method")).toBe(industry === "defense" ? 2 : 3);
+      expect(seen("payments", "method")).toBe(
+        SALES.industries.includes(industry) ? 3 : 2,
+      );
       // A month with a repair step done, or a transport confirmed, has cost something: the last and
       // the first are no emptier than what happened in them.
       const spent = (account: string, month: string) =>

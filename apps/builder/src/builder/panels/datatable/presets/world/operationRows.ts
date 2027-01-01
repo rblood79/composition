@@ -385,7 +385,7 @@ function makeOperationRows(world: SampleWorld): SampleRows {
     inspected.add(`${asset.code} ${day}`);
     inspections.push({
       id,
-      title: `${say(asset.name)} · ${say(INSPECTION_NAMES[kind])}`,
+      title: `${say(asset.name)} · ${called(`§inspections.kind=${kind}`, INSPECTION_NAMES[kind])}`,
       asset: asset.code,
       kind,
       inspector: pickHired(
@@ -744,13 +744,16 @@ function makeOperationRows(world: SampleWorld): SampleRows {
       status: "waiting",
       start: work.from,
       end: work.to,
-      place: workRandom.pick(
-        world.locations.filter(
-          (item) =>
-            item.kind === "spot" &&
-            item.role === "maintenance" &&
-            item.site === work.asset.home.site,
-        ),
+      place: (work.asset.type.fixed
+        ? work.asset.home
+        : workRandom.pick(
+            world.locations.filter(
+              (item) =>
+                item.kind === "spot" &&
+                item.role === "maintenance" &&
+                item.site === work.asset.home.site,
+            ),
+          )
       ).code,
       planned: workRandom.int(4, 20),
       priority: "low",

@@ -6,7 +6,7 @@ import {
 } from "@composition/rendering";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../../panels/datatable/presets/world/types";
 import { sampleModelsOf } from "../../panels/datatable/presets/world/models";
 import { chartBindingColumns } from "../chartRoleReconcile";
 import type {
@@ -23,7 +23,7 @@ import { applyOps, buildWorld, type Create } from "./support/sampleWorldBuild";
 import { collectionsOf, openWorkspace } from "./support/sampleWorldHarness";
 
 /** ADR-355 G5 — no kind of Chart takes a sample table's key by itself (breakdown §10). */
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 — %s", (industry) => {
   it("every kind over every table: the roles it takes are no key · identifier · audit", () => {
     const { ops } = buildWorld(
       { industry, size: "structure" },

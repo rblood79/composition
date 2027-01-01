@@ -6,7 +6,7 @@ import { CatalogGraph } from "../../../../../../packages/shared/src/catalog/docu
 import { loadFormulaEngine } from "../../../../../../packages/shared/src/collections/formula/engine";
 import { operationFacts } from "../../panels/datatable/presets/world/__tests__/support/operationFacts";
 import { SampleAppendError } from "../../panels/datatable/presets/world/build";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../../panels/datatable/presets/world/types";
 import { OPERATIONS } from "../../panels/datatable/presets/world/operations";
 import { bindCatalogDataStore } from "../catalogDataStore";
 import { CatalogStorage } from "../storage";
@@ -37,7 +37,7 @@ beforeAll(async () => {
   await loadFormulaEngine();
 });
 
-describe.each(SAMPLE_READY_INDUSTRIES)(
+describe.each(SAMPLE_INDUSTRIES)(
   "ADR-355 G2 — %s in a document",
   (industry) => {
     it.each(

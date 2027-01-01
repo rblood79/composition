@@ -5,11 +5,20 @@
 import { option } from "../fields";
 import { node, type SampleContent, type SampleItemNode } from "./content";
 
+/** The two engines are built alike: each part is called after its engine. */
+const ofEngine = (engine: string, part: SampleItemNode): SampleItemNode => ({
+  ...part,
+  name: [
+    `${engine} ${part.name[0][0]!.toLowerCase()}${part.name[0].slice(1)}`,
+    `${engine} ${part.name[1]}`,
+  ],
+  children: part.children.map((child) => ofEngine(engine, child)),
+});
 const engineOf = (type: "f" | "h"): readonly SampleItemNode[] => {
   const small = type === "h";
   const at = (price: number) => (small ? price / 2 : price);
   const life = (hours: number) => (small ? hours * 0.75 : hours);
-  return [
+  const parts = [
     ...(small
       ? []
       : [
@@ -151,6 +160,7 @@ const engineOf = (type: "f" | "h"): readonly SampleItemNode[] => {
       at(88_000),
     ]),
   ];
+  return parts.map((part) => ofEngine(small ? "TS-9" : "TF-20", part));
 };
 
 const FIGHTER = node(

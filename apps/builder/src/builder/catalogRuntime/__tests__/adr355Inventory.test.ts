@@ -11,7 +11,7 @@ import {
   buildSampleChange,
   SampleAppendError,
 } from "../../panels/datatable/presets/world/build";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../../panels/datatable/presets/world/types";
 import { INVENTORY } from "../../panels/datatable/presets/world/inventory";
 import { OPERATIONS } from "../../panels/datatable/presets/world/operations";
 import type { SampleRows } from "../../panels/datatable/presets/world/types";
@@ -42,7 +42,7 @@ beforeAll(async () => {
 type Row = Record<string, unknown>;
 type Made = ReturnType<typeof buildWorld>;
 
-describe.each(SAMPLE_READY_INDUSTRIES)(
+describe.each(SAMPLE_INDUSTRIES)(
   "ADR-355 G3 — %s in a document",
   (industry) => {
     it.each(

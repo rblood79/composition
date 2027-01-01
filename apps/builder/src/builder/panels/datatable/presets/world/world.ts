@@ -121,7 +121,7 @@ export interface WorldAsset {
   /** Tenths of an hour since the last hour-based inspection. */
   sinceInspection: number;
 }
-/** A stay at a maintenance spot (`end` absent = still there). */
+/** A stay at a maintenance spot, or work on a fixed asset where it stands (`end` absent = still on). */
 export interface WorldVisit {
   readonly asset: WorldAsset;
   readonly spot: WorldLocation;
@@ -587,9 +587,16 @@ function makeItems(
   };
   const roots: WorldItem[] = [];
   const structures = [...content.assetTypes, ...content.products];
+  const bought = new Set(
+    content.products
+      .map((product) => product.structure)
+      .filter((structure) => structure.system !== "product"),
+  );
+  // (Several goods may be of one line: their numbers go on.)
+  const numbers = new Map<string, number>();
   for (const { model, structure } of structures) {
     const prefix = `I-${model.slice(0, 3).toUpperCase()}`;
-    let number = 0;
+    let number = numbers.get(prefix) ?? 0;
     const walk = (node: SampleItemNode, parent?: WorldItem) => {
       const item: WorldItem = {
         code: `${prefix}-${pad((number += 1), 3)}`,
@@ -603,16 +610,22 @@ function makeItems(
         price: node.price,
         node,
         // (Whole assets and large assemblies are ordered one by one.)
-        ...(node.kind === "part" ? stock("EA", node.price) : {}),
+        ...(node.kind === "part" ||
+        (bought.has(node) && node.kind === "product")
+          ? stock("EA", node.price)
+          : {}),
       };
       items.push(item);
       if (!parent) roots.push(item);
       for (const child of node.children) walk(child, item);
     };
     walk(structure);
+    numbers.set(prefix, number);
   }
   const hosts = items.filter(
-    (item) => item.kind === "assembly" || item.kind === "module",
+    (item) =>
+      (item.kind === "assembly" || item.kind === "module") &&
+      item.system !== "goods",
   );
   for (const fitting of content.fittings.slice(0, counts.fittings))
     for (const host of hosts) {
@@ -1027,11 +1040,14 @@ function makeVisits(
       )
     )
       return false;
-    const spot = spotsOf("maintenance", asset.home.site).find(
-      (item) =>
-        visits.filter((visit) => visit.spot === item && meets(visit, from, end))
-          .length < item.capacity!,
-    );
+    const spot = asset.type.fixed
+      ? asset.home
+      : spotsOf("maintenance", asset.home.site).find(
+          (item) =>
+            visits.filter(
+              (visit) => visit.spot === item && meets(visit, from, end),
+            ).length < item.capacity!,
+        );
     if (!spot) return false;
     visits.push({
       asset,

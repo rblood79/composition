@@ -121,6 +121,40 @@ export function linkFacts(rows: SampleRows): string[] {
     say("K3 one of each", isMet ? count === 1 : count <= 1, [request, count]);
   }
 
+  // K10 what an own vehicle delivered: on a run of it from there, with whoever drove it
+  const runs = group("opSchedules", "asset");
+  const stays = group("placements", "asset");
+  if (rows.opSchedules)
+    for (const row of rows.shipments ?? []) {
+      if (!has(row.vehicle)) continue;
+      const time = (value: unknown) => Date.parse(`${value}Z`);
+      const run = (runs.get(row.vehicle) ?? []).find(
+        (one) =>
+          one.kind !== "check" &&
+          one.status === (row.status === "done" ? "done" : "planned") &&
+          time(one.start) <= time(row.departAt) &&
+          time(row.arriveAt) <= time(one.end),
+      );
+      say("K10 on a run", run?.operator === row.driver && !!run, [row, run]);
+      // (As long as the way there, less the ten minutes the times are rounded to.)
+      say(
+        "K10 back by the end",
+        !!run &&
+          2 * time(row.arriveAt) - time(row.departAt) - 600_000 <=
+            time(run.end),
+        [row, run],
+      );
+      const stay = (stays.get(row.vehicle) ?? []).find(
+        (one) =>
+          at(one.start) <= at(row.departAt) &&
+          (!has(one.end) || at(row.departAt) < at(one.end)),
+      );
+      say("K10 from its site", siteOf(stay?.spot) === siteOf(row.from), [
+        row,
+        stay,
+      ]);
+    }
+
   // K4 what was sold
   const salesLines = group("salesLines", "order");
   each("stockDocs", "salesOrder", "salesOrders", (doc, order) => {

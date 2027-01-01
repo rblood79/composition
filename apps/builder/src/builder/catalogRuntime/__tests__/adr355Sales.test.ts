@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadFormulaEngine } from "../../../../../../packages/shared/src/collections/formula/engine";
 import { salesFacts } from "../../panels/datatable/presets/world/__tests__/support/salesFacts";
 import { SampleAppendError } from "../../panels/datatable/presets/world/build";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../../panels/datatable/presets/world/types";
 import { INVENTORY } from "../../panels/datatable/presets/world/inventory";
 import { SALES } from "../../panels/datatable/presets/world/sales";
 import {
@@ -31,7 +31,7 @@ type Row = Record<string, unknown>;
 type Made = ReturnType<typeof buildWorld>;
 
 describe.each(
-  SAMPLE_READY_INDUSTRIES.filter((one) => SALES.industries.includes(one)),
+  SAMPLE_INDUSTRIES.filter((one) => SALES.industries.includes(one)),
 )("ADR-355 G4 — %s in a document", (industry) => {
   it.each(
     (["small", "medium", "large"] as const).flatMap((size) =>

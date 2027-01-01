@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
-import { SAMPLE_READY_INDUSTRIES, sampleContent } from "../industries";
+import { sampleContent } from "../industries";
+import { SAMPLE_INDUSTRIES } from "../types";
 import { SAMPLE_COUNTS } from "../sizes";
 import type {
   SampleLocaleId,
@@ -412,11 +413,16 @@ function broken({ world, rows }: ReturnType<typeof createCase>): string[] {
     say("W12 primary", primary.length === 1, partner);
     say("W16 country", !!partner.country, partner);
   }
-  if (world.input.industry === "manufacturing")
+  if (kinds.some(({ kind }) => kind === "customer"))
     say(
       "W16 countries",
       new Set(rows.partners!.map((p) => p.country)).size >= 2,
     );
+  // (A list shows a name alone: two items of one name could not be told apart.)
+  say(
+    "item names",
+    new Set(rows.items!.map((item) => item.name)).size === rows.items!.length,
+  );
   // Every key once
   for (const [name, list] of Object.entries(rows)) {
     const key = SAMPLE_CONCEPTS.tables[name]!.keyField.split(".")[1]!;
@@ -471,7 +477,7 @@ function broken({ world, rows }: ReturnType<typeof createCase>): string[] {
 }
 const createCase = world;
 
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G1 — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 G1 — %s", (industry) => {
   it.each(SIZES.flatMap((size) => SEEDS.map((seed) => [size, seed] as const)))(
     "W1 ~ W16 hold (%s, seed %i)",
     (size, seed) => {
@@ -570,6 +576,41 @@ describe("ADR-355 G1 — what only one industry shows (breakdown §3.6)", () => 
       ).toBe(true);
     expect(rows.partners!.some((p) => p.kind === "customer")).toBe(true);
   });
+  it.each(["enterprise", "logistics"] as const)(
+    "%s: goods bought from suppliers, kept in stock and sold",
+    (industry) => {
+      const { rows } = createCase({ industry });
+      const all = rows.items!.filter((item) => item.system === "goods");
+      const goods = all.filter((item) => item.kind !== "assembly");
+      // (A set is sent by the supplier: no shelf keeps it.)
+      for (const item of all)
+        if (item.kind === "assembly")
+          expect([!!item.supplier, !!item.safetyStock]).toEqual([true, false]);
+      expect(
+        goods.filter((item) => item.kind === "product").length,
+      ).toBeGreaterThanOrEqual(6);
+      for (const item of goods)
+        expect([item.code, !!item.supplier, !!item.safetyStock]).toEqual([
+          item.code,
+          true,
+          true,
+        ]);
+      expect(rows.partners!.some((p) => p.kind === "customer")).toBe(true);
+    },
+  );
+  it("infrastructure: a facility is never anywhere but where it was built", () => {
+    for (const size of SIZES) {
+      const { world, rows } = createCase({ industry: "infrastructure", size });
+      const home = new Map(
+        world.assets.map((asset) => [asset.code, asset.home.code]),
+      );
+      for (const asset of rows.assets!)
+        expect(asset.location).toBe(home.get(String(asset.code)));
+      for (const visit of world.visits)
+        expect(visit.spot).toBe(visit.asset.home);
+      expect(rows.partners!.some((p) => p.kind === "customer")).toBe(false);
+    }
+  });
   it("the year is twelve months, and assets came during it", () => {
     const { world } = createCase({ size: "medium" });
     expect(new Date(world.start).toISOString().slice(0, 10)).toBe("2026-01-01");
@@ -631,6 +672,7 @@ describe("ADR-355 G1 — the facts can fail", () => {
         (rows.items!.find((item) => item.safetyStock)!.reorderPoint = 0),
     ],
     ["W16 country", (rows) => delete rows.partners![0]!.country],
+    ["item names", (rows) => (rows.items![1]!.name = rows.items![0]!.name)],
     ["worst below", (rows) => (rows.components![0]!.worstBelow = "over")],
     [
       "key once",

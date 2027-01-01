@@ -847,7 +847,8 @@ function projectRows(
         .map((_, at) => departments[(index + at) % departments.length]!)
         .find((one) => leadOf(one, begin, over, 20)) ??
       departments[index % departments.length]!;
-    const isLate = index === 0 || (begin <= now && random.bool(0.2));
+    const isLate =
+      index === 0 || (begin <= now && random.bool(0.2) && index !== 1);
     const whole = projectId();
     const at = projects.length;
     let from = begin;

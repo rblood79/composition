@@ -22,10 +22,8 @@ import {
 } from "../presets/world/build";
 import { connectSample } from "../presets/world/connect";
 import { SAMPLE_CONCEPT_TABLES } from "../presets/world/concepts";
-import {
-  SAMPLE_READY_INDUSTRIES,
-  sampleContent,
-} from "../presets/world/industries";
+import { sampleContent } from "../presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../presets/world/types";
 import { findSampleWorlds } from "../presets/world/mark";
 import { SAMPLE_MODELS, sampleModelsOf } from "../presets/world/models";
 import {
@@ -91,7 +89,7 @@ export default function SampleWorldSection({
   );
   const [target, setTarget] = useState<string>();
   const [industry, setIndustry] = useState<SampleIndustryId>(
-    SAMPLE_READY_INDUSTRIES[0]!,
+    SAMPLE_INDUSTRIES[0],
   );
   const [size, setSize] = useState<SampleSizeId>("medium");
   const [refDate, setRefDate] = useState(localToday);
@@ -343,7 +341,7 @@ export default function SampleWorldSection({
               selectedKey={shownIndustry}
               onSelectionChange={(key) => setIndustry(key as SampleIndustryId)}
             >
-              {SAMPLE_READY_INDUSTRIES.map((id) => (
+              {SAMPLE_INDUSTRIES.map((id) => (
                 <PanelSelectItem
                   key={id}
                   id={id}

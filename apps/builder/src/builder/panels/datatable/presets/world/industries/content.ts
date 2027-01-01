@@ -49,6 +49,10 @@ export interface SampleAssetType {
   /** The unit that is taken off and put on another asset, and the part in it that wears out. */
   readonly majorKey: string;
   readonly wearKey: string;
+  /** It stands where it is built: it is repaired there, not taken to a maintenance spot. */
+  readonly fixed?: true;
+  /** It delivers what leaves the shelves, up to so many kilograms. */
+  readonly carries?: number;
   /** What a reading of the major unit says when it is new and when its life is used up. */
   readonly readings: Readonly<
     Record<
@@ -113,7 +117,10 @@ export interface SampleContent {
     readonly parent?: string;
   }[];
   readonly assetTypes: readonly SampleAssetType[];
-  /** What the organization makes (their structure is not tracked by serial number). */
+  /**
+   * What the organization sells (their structure is not tracked by serial number). What it makes
+   * itself is of the system `product`; `goods` it buys from suppliers, and keeps in stock but for sets.
+   */
   readonly products: readonly {
     readonly model: string;
     readonly structure: SampleItemNode;
@@ -167,3 +174,77 @@ export const node = (
   ...extra,
   children,
 });
+
+/** Goods bought to be sold: a line's (`model`) goods and the parts that are sold for them. */
+export const goods = (
+  model: string,
+  category: string,
+  code: string,
+  [en, ko]: SampleText,
+  price: number,
+  parts: readonly (readonly [en: string, ko: string, price: number])[],
+): SampleContent["products"][number] => ({
+  model,
+  structure: node(
+    code,
+    [`${code} ${en}`, `${code} ${ko}`],
+    "product",
+    ["goods", category, price],
+    {},
+    parts.map(([partEn, partKo, partPrice]) =>
+      node(
+        `${code} ${partEn}`,
+        [`${code} ${partEn}`, `${code} ${partKo}`],
+        "part",
+        ["goods", "goods.accessory", partPrice],
+      ),
+    ),
+  ),
+});
+/** A set of goods no shelf keeps: the supplier sends it when it is ordered. */
+export const goodsSet = (
+  model: string,
+  category: string,
+  code: string,
+  [en, ko]: SampleText,
+  price: number,
+): SampleContent["products"][number] => ({
+  model,
+  structure: node(code, [`${code} ${en}`, `${code} ${ko}`], "assembly", [
+    "goods",
+    category,
+    price,
+  ]),
+});
+/** Categories by their codes: `supplies.fluid.oil` stands under `supplies.fluid`. */
+export const categories = (
+  list: readonly (readonly [code: string, en: string, ko: string])[],
+): SampleContent["categories"] =>
+  list.map(([code, en, ko]) => ({
+    code,
+    name: [en, ko],
+    ...(code.includes(".")
+      ? { parent: code.slice(0, code.lastIndexOf(".")) }
+      : {}),
+  }));
+type SupplyLine = readonly [
+  en: string,
+  ko: string,
+  category: string,
+  kind: SampleSupply["kind"],
+  unit: SampleSupply["unit"],
+  price: number,
+  specs: readonly string[],
+];
+export const supplies = (
+  list: readonly SupplyLine[],
+): SampleContent["supplies"] =>
+  list.map(([en, ko, category, kind, unit, price, specs]) => ({
+    name: [en, ko],
+    category,
+    kind,
+    unit,
+    price,
+    specs,
+  }));
+export const NUMBERED = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `No. ${n}`);

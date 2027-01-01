@@ -273,6 +273,7 @@ export function inventoryFacts(
     say("doc owner", inPost(doc.owner, doc.date), doc);
   }
   // L6
+  const vehicles = new Map(rows.assets!.map((row) => [row.code, row]));
   for (const row of rows.shipments!) {
     const doc = docs.get(row.doc)!;
     say("L6 issue", doc.kind === "out" && doc.from === row.from, row);
@@ -285,6 +286,21 @@ export function inventoryFacts(
       );
     say("L6 who", has(row.carrier) !== has(row.driver), row);
     if (has(row.driver)) say("L6 driver", inPost(row.driver, doc.date), row);
+    if (has(row.vehicle)) {
+      const vehicle = vehicles.get(row.vehicle);
+      say("L6 vehicle", has(row.driver) && !!vehicle, row);
+      say(
+        "L6 one delivery at a time",
+        !rows.shipments!.some(
+          (other) =>
+            other !== row &&
+            other.vehicle === row.vehicle &&
+            at(other.departAt) < at(row.arriveAt) &&
+            at(row.departAt) < at(other.arriveAt),
+        ),
+        row,
+      );
+    }
     say(
       "L6 after",
       at(row.departAt) >= at(doc.date) && at(row.arriveAt) > at(row.departAt),

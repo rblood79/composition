@@ -16,10 +16,8 @@ import {
   SAMPLE_CONCEPT_TABLES,
   SAMPLE_CONCEPTS,
 } from "../../panels/datatable/presets/world/concepts";
-import {
-  SAMPLE_READY_INDUSTRIES,
-  sampleContent,
-} from "../../panels/datatable/presets/world/industries";
+import { sampleContent } from "../../panels/datatable/presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../../panels/datatable/presets/world/types";
 import { findSampleWorlds } from "../../panels/datatable/presets/world/mark";
 import { SAMPLE_MODELS } from "../../panels/datatable/presets/world/models";
 import type {
@@ -63,7 +61,7 @@ beforeAll(async () => {
   await loadFormulaEngine();
 });
 
-describe.each(SAMPLE_READY_INDUSTRIES)(
+describe.each(SAMPLE_INDUSTRIES)(
   "ADR-355 G1 — %s in a document",
   (industry) => {
     it.each([
@@ -291,7 +289,7 @@ describe("ADR-355 G1 — names become ids", () => {
         }
       );
     };
-    for (const industry of SAMPLE_READY_INDUSTRIES) {
+    for (const industry of SAMPLE_INDUSTRIES) {
       const { names, options } = sampleContent(industry);
       const unknown = Object.keys(names).filter((name) => {
         const [, table, key, value] =
@@ -364,12 +362,15 @@ describe("ADR-355 G1 — names become ids", () => {
         ).replaceAll(world, "world");
       });
     };
-    expect(shape("defense")).toEqual(shape("manufacturing"));
+    for (const industry of SAMPLE_INDUSTRIES)
+      expect(shape(industry)).toEqual(shape("manufacturing"));
     const names = (industry: SampleWorldInput["industry"]) =>
       (build({ industry, size: "structure" }).ops as Create[]).map(
         (op) => op.name,
       );
-    expect(names("defense")).not.toEqual(names("manufacturing"));
+    expect(
+      new Set(SAMPLE_INDUSTRIES.map((one) => names(one).join("\n"))).size,
+    ).toBe(SAMPLE_INDUSTRIES.length);
   });
 });
 

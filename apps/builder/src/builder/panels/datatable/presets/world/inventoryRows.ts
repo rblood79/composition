@@ -6,6 +6,7 @@
 import type { SeededRandom } from "@composition/sample-data";
 import { conceptRows, moneyOf } from "./conceptRows";
 import { COUNTRY_REGIONS } from "./industries/people";
+import { operationRows } from "./operationRows";
 import {
   dayAt,
   HOUR,
@@ -321,6 +322,7 @@ function makeInventoryRows(world: SampleWorld): SampleRows {
     );
   };
   let drained = 0;
+  const sellsOn = places.some((place) => place.sold && !place.safety);
   const lay = (
     kind: Kind,
     status: DocStatus,
@@ -422,6 +424,8 @@ function makeInventoryRows(world: SampleWorld): SampleRows {
         late &&
         place.safety &&
         whole &&
+        // (Something is left to sell: what has no safety stock is never run down.)
+        (!place.sold || sellsOn || goods.length > 4) &&
         (drained < 2 || random.bool(0.6))
       ) {
         const reorder = place.item.reorderPoint!;
@@ -914,6 +918,7 @@ function shipmentRows(
   const { content, counts, now } = world;
   const random = world.stream("shipments");
   const shipmentId = numberer("SH");
+  const rides = ridesOf(world);
   const isSelling = content.partners.kinds.some(
     (kind) => kind.kind === "customer",
   );
@@ -944,6 +949,35 @@ function shipmentRows(
       Math.round(way(site, goal, 0).distance * (abroad ? 1 : 1.25)),
     );
     const speed = abroad ? random.int(640, 820) : random.int(55, 85);
+    const weight =
+      Math.round(
+        doc.lines.reduce(
+          (sum, { place, quantity }) =>
+            sum +
+            quantity *
+              (place.item.unit === "kg"
+                ? 1
+                : place.item.unit === "L"
+                  ? 0.9
+                  : Math.min(400, 0.05 + place.item.price * 0.02)),
+          0,
+        ) * 10,
+      ) / 10;
+    // (The organization's own vehicle goes there and hands it over on one run.)
+    const length = (distance / speed) * HOUR;
+    const ride =
+      abroad || doc.status === "active"
+        ? undefined
+        : rides.take(
+            spot.site,
+            // (It waits up to a week for one.)
+            doc.status === "done"
+              ? [doc.day, Math.min(now, doc.day + 7 * DAY)]
+              : [now + DAY, now + 8 * DAY],
+            weight,
+            length,
+            doc.day,
+          );
     // (By way of the depots at either end.)
     const hours =
       distance / speed +
@@ -959,50 +993,46 @@ function shipmentRows(
     const route = way(site, goal, progress / 100);
     const round = (time: number) => Math.round(time / (HOUR / 6)) * (HOUR / 6);
     const departAt = round(
-      doc.status === "done"
-        ? doc.day + random.int(0, 1) * DAY + random.int(9, 17) * HOUR
-        : doc.status === "active"
-          ? now - (total * progress) / 100
-          : now + random.int(32, 72) * HOUR,
+      ride
+        ? ride.start + HOUR / 2
+        : doc.status === "done"
+          ? doc.day + random.int(0, 1) * DAY + random.int(9, 17) * HOUR
+          : doc.status === "active"
+            ? now - (total * progress) / 100
+            : now + random.int(32, 72) * HOUR,
     );
-    const arriveAt = round(departAt + total);
-    const receivedAt = round(arriveAt + random.int(1, 18) * (HOUR / 6));
+    const arriveAt = ride
+      ? departAt + Math.max(HOUR / 6, round(length))
+      : round(departAt + total);
+    const receivedAt = round(
+      arriveAt + random.int(1, ride ? 3 : 18) * (HOUR / 6),
+    );
     // (Issued so late that it could not have arrived: the partner came for it.)
     if (doc.status === "done" && receivedAt > now) return [];
-    const weight =
-      Math.round(
-        doc.lines.reduce(
-          (sum, { place, quantity }) =>
-            sum +
-            quantity *
-              (place.item.unit === "kg"
-                ? 1
-                : place.item.unit === "L"
-                  ? 0.9
-                  : Math.min(400, 0.05 + place.item.price * 0.02)),
-          0,
-        ) * 10,
-      ) / 10;
-    // (A carrier takes it, or the organization's own driver.)
+    // (A carrier takes it, or the organization's own driver — with its own vehicle where it has some.)
     const known = by.dealtWith("carrier", doc.day);
-    const isOwn = !known.length || (!abroad && random.bool(0.3));
+    if (rides.any && !ride && !known.length) return [];
+    const isOwn =
+      !rides.any && (!known.length || (!abroad && random.bool(0.3)));
     return [
       {
         id: shipmentId(),
         doc: ids.get(doc)!,
-        ...(isOwn
-          ? {
-              driver: by.pickPerson(
-                random,
-                by.staff,
-                doc.day,
-                false,
-                Math.floor(arriveAt / DAY) * DAY,
-              ).id,
-            }
-          : {
-              carrier: random.pick(known).code,
-            }),
+        ...(ride
+          ? { vehicle: ride.vehicle, driver: ride.driver }
+          : isOwn
+            ? {
+                driver: by.pickPerson(
+                  random,
+                  by.staff,
+                  doc.day,
+                  false,
+                  Math.floor(arriveAt / DAY) * DAY,
+                ).id,
+              }
+            : {
+                carrier: random.pick(known).code,
+              }),
         from: spot.code,
         city: doc.partner ? doc.partner.region : by.say(region.name),
         status:
@@ -1032,6 +1062,75 @@ function shipmentRows(
       },
     ];
   });
+}
+
+/** A run of one of the organization's own vehicles. */
+interface Ride {
+  readonly vehicle: unknown;
+  readonly driver: unknown;
+  readonly start: number;
+}
+/**
+ * The runs that can take a delivery (`SampleAssetType.carries`): what an own vehicle delivers, it
+ * delivers on a run it made or is to make, with whoever drove it. A run takes one delivery.
+ */
+function ridesOf(world: SampleWorld) {
+  const vehicles = new Map(
+    world.assets
+      .filter((asset) => asset.type.carries)
+      .map((asset) => [asset.code as unknown, asset]),
+  );
+  const runs = vehicles.size
+    ? operationRows(world).opSchedules!.flatMap((row) => {
+        const asset = vehicles.get(row.asset);
+        // (A test drive delivers nothing.)
+        return asset && row.status !== "cancelled" && row.kind !== "check"
+          ? [
+              {
+                asset,
+                driver: row.operator,
+                start: Date.parse(`${row.start}Z`),
+                end: Date.parse(`${row.end}Z`),
+              },
+            ]
+          : [];
+      })
+    : [];
+  const hiredOn = new Map<unknown, number>(
+    world.people.map((person) => [person.id, person.hiredOn]),
+  );
+  const taken = new Set<(typeof runs)[number]>();
+  return {
+    any: vehicles.size > 0,
+    take: (
+      site: number,
+      [from, to]: readonly [from: number, to: number],
+      weight: number,
+      /** How long the way there takes. */
+      length: number,
+      /** The day it was issued: the driver was here by then. */
+      issuedOn: number,
+    ): Ride | undefined => {
+      const fits = runs.filter(
+        (one) =>
+          !taken.has(one) &&
+          one.asset.home.site === site &&
+          weight <= one.asset.type.carries! &&
+          hiredOn.get(one.driver)! <= issuedOn &&
+          from <= one.start &&
+          one.start < to &&
+          // (Half an hour to load, half an hour to hand over, and the way back.)
+          one.start + 2 * length + HOUR <= one.end,
+      );
+      if (!fits.length) return undefined;
+      // (The shortest that will do: a long one is for who is far away.)
+      const run = fits.reduce((best, one) =>
+        one.end - one.start < best.end - best.start ? one : best,
+      );
+      taken.add(run);
+      return { vehicle: run.asset.code, driver: run.driver, start: run.start };
+    },
+  };
 }
 
 /** A site's twelve months, added up from what was done and adjusted. */

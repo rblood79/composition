@@ -316,6 +316,7 @@ export const INVENTORY: SampleModel = {
     "§partners.code",
     "§partners.kind",
     "§partners.firstDealOn",
+    "§assets.code",
   ],
   rows: inventoryRows,
 };

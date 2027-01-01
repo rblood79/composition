@@ -9,7 +9,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadFormulaEngine } from "../../../../../../packages/shared/src/collections/formula/engine";
 import { connectSample } from "../../panels/datatable/presets/world/connect";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../../panels/datatable/presets/world/types";
 import type { DataField } from "../../../types/builder/data.types";
 import type { SampleUse } from "../../panels/datatable/presets/world/types";
 import {
@@ -45,7 +45,7 @@ function nameOf(field: DataField): (value: unknown) => string {
     String(target.mockData.find((row) => row[key!] === value)?.[title!] ?? "");
 }
 
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 connect — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 connect — %s", (industry) => {
   const offered = [
     ...new Set(
       SAMPLE_USES.flatMap((use) =>

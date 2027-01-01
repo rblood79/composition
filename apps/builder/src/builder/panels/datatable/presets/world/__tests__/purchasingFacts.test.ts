@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
-import { SAMPLE_READY_INDUSTRIES } from "../industries";
+import { SAMPLE_INDUSTRIES } from "../types";
 import { INVENTORY } from "../inventory";
 import { PURCHASING } from "../purchasing";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
@@ -27,7 +27,7 @@ const make = (overrides: Partial<SampleWorldInput> = {}): SampleRows => {
 };
 const SEEDS = [1, 2, 3, 20261231, 987654321];
 
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
   it.each(
     (["small", "medium", "large"] as const).flatMap((size) =>
       SEEDS.map((seed) => [size, seed] as const),
@@ -106,6 +106,8 @@ describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
   });
 
   it("every state in use, and about as many rows as the design says", () => {
+    // (Who sells what it buys receives more.)
+    const most = ["enterprise", "logistics"].includes(industry) ? 1.5 : 1.3;
     for (const seed of SEEDS) {
       const rows = make({ industry, size: "medium", seed });
       const seen = (table: string, field: string) =>
@@ -127,7 +129,7 @@ describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
         expect([
           table,
           count,
-          count >= about * 0.7 && count <= about * 1.3,
+          count >= about * 0.7 && count <= about * most,
         ]).toEqual([table, count, true]);
       }
       // (A supplier is not due something every month, but a table of blanks says nothing.)

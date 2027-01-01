@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
-import { SAMPLE_READY_INDUSTRIES } from "../industries";
+import { SAMPLE_INDUSTRIES, type SampleIndustryId } from "../types";
 import { INVENTORY } from "../inventory";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
 import { createSampleWorld } from "../world";
@@ -21,7 +21,7 @@ const make = (overrides: Partial<SampleWorldInput> = {}): SampleRows => {
 };
 const SEEDS = [1, 2, 3, 20261231, 987654321];
 
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G3 — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 G3 — %s", (industry) => {
   it.each(
     (["small", "medium", "large"] as const).flatMap((size) =>
       SEEDS.map((seed) => [size, seed] as const),
@@ -127,7 +127,7 @@ describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G3 — %s", (industry) => {
 });
 
 it("the stock is spread over every site", () => {
-  for (const industry of SAMPLE_READY_INDUSTRIES) {
+  for (const industry of SAMPLE_INDUSTRIES) {
     const rows = make({ industry, size: "large" });
     const bySite = [1, 2, 3, 4].map(
       (site) =>
@@ -141,12 +141,28 @@ it("the stock is spread over every site", () => {
 });
 
 it("who sells has customers for its issues; a unit that does not has none", () => {
-  const partnersOf = (industry: "manufacturing" | "defense") =>
+  const partnersOf = (industry: SampleIndustryId) =>
     make({ industry, size: "medium" }).stockDocs!.filter(
       (doc) => doc.kind === "out" && doc.partner,
     ).length;
-  expect(partnersOf("manufacturing")).toBeGreaterThan(20);
+  for (const industry of ["enterprise", "manufacturing", "logistics"] as const)
+    expect(partnersOf(industry)).toBeGreaterThan(20);
+  expect(partnersOf("infrastructure")).toBe(0);
   expect(partnersOf("defense")).toBe(0);
+});
+
+it("who has vehicles that carry goods delivers with them; the others' drivers have none", () => {
+  for (const industry of SAMPLE_INDUSTRIES)
+    for (const size of ["medium", "large"] as const) {
+      const own = make({ industry, size }).shipments!.filter(
+        (row) => row.driver,
+      );
+      const rides = own.filter((row) => row.vehicle);
+      if (industry === "logistics" || industry === "enterprise") {
+        expect(rides.length).toBe(own.length);
+        expect(rides.length).toBeGreaterThan(5);
+      } else expect(rides).toEqual([]);
+    }
 });
 
 it("what is on its way is on the way: between the site and the customer, heading there", () => {
@@ -192,7 +208,8 @@ it("what is on its way is on the way: between the site and the customer, heading
 
 it("the facts read no shared field the model does not name (`dependsOn`)", () => {
   const read = new Set<string>();
-  const rows = make({ size: "medium" });
+  // (A world that has vehicles of its own to deliver with.)
+  const rows = make({ industry: "logistics", size: "medium" });
   for (const table of Object.keys(SAMPLE_CONCEPTS.tables))
     rows[table] = rows[table]!.map(
       (row) =>

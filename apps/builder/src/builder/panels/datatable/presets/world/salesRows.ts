@@ -117,6 +117,18 @@ const INQUIRY_NAMES: Record<string, readonly SampleText[]> = {
     ["{item}: out of tolerance", "{item} 치수 불량"],
   ],
 };
+/** Of goods it did not make: neither their noise nor their size is its own. */
+const GOODS_INQUIRY_NAMES: Record<string, readonly SampleText[]> = {
+  ...INQUIRY_NAMES,
+  service: [
+    INQUIRY_NAMES.service![0]!,
+    ["{item}: does not work as it should", "{item} 사용 중 이상"],
+  ],
+  claim: [
+    INQUIRY_NAMES.claim![0]!,
+    ["{item}: not what was ordered", "{item} 주문과 다른 상품 도착"],
+  ],
+};
 
 const pushTo = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
   const list = map.get(key);
@@ -707,7 +719,9 @@ function inquiryRows(
       isQuick ? ["sales", "admin"] : ["quality", "sales", "admin"],
     );
     // (Only what turns makes a noise.)
-    const names = INQUIRY_NAMES[kind]!;
+    const names = (
+      item.system === "goods" ? GOODS_INQUIRY_NAMES : INQUIRY_NAMES
+    )[kind]!;
     const [en, ko] =
       kind === "service" && item.kind !== "product" && item.kind !== "assembly"
         ? names[0]!

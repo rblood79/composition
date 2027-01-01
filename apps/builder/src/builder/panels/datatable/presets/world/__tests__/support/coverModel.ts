@@ -13,14 +13,14 @@ import {
   rollup,
   text,
 } from "../../fields";
-import type { SampleModel } from "../../types";
+import { SAMPLE_INDUSTRIES, type SampleModel } from "../../types";
 import { DAY } from "../../world";
 
 export const COVER_MODEL: SampleModel = {
   id: "cover",
   name: ["Cover", "시험"],
   description: ["Cover", "시험"],
-  industries: ["defense", "manufacturing"],
+  industries: SAMPLE_INDUSTRIES,
   tables: {
     tasks: {
       name: ["Tasks", "작업"],

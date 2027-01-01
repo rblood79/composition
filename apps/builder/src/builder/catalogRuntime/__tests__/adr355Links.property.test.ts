@@ -21,7 +21,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadFormulaEngine } from "../../../../../../packages/shared/src/collections/formula/engine";
 import { SampleAppendError } from "../../panels/datatable/presets/world/build";
 import { SAMPLE_CONCEPTS } from "../../panels/datatable/presets/world/concepts";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import {
+  SAMPLE_INDUSTRIES,
+  type SampleIndustryId,
+} from "../../panels/datatable/presets/world/types";
 import { SAMPLE_LINKS } from "../../panels/datatable/presets/world/links";
 import {
   SAMPLE_MODELS,
@@ -62,7 +65,7 @@ const snapshot = () =>
   );
 /** The rows of the models made at once: a table's name → a row's key → the row. */
 const atOnce = (
-  industry: "defense" | "manufacturing",
+  industry: SampleIndustryId,
   seed: number,
   size: "small" | "medium" = "small",
 ) => {
@@ -88,7 +91,7 @@ describe("ADR-355 G4 — the references between models, in a document someone wo
   it("I1 ~ I4 · I6 over the order, the joins and the edits", async () => {
     await fc.assert(
       fc.asyncProperty(
-        fc.constantFrom(...SAMPLE_READY_INDUSTRIES),
+        fc.constantFrom(...SAMPLE_INDUSTRIES),
         fc.integer({ min: 1, max: 1_000_000 }),
         fc.shuffledSubarray(
           SAMPLE_MODELS.map((model) => model.id),
@@ -491,41 +494,38 @@ describe("ADR-355 G4 — more of what a document may be", () => {
   }, 60_000);
 });
 
-describe.each(SAMPLE_READY_INDUSTRIES)(
-  "ADR-355 G4 — %s, two by two",
-  (industry) => {
-    it("every pair of models, either first: the same rows and nothing to check", async () => {
-      const models = sampleModelsOf(industry);
-      for (const [index, one] of models.entries())
-        for (const other of models.slice(index + 1)) {
-          await openWorkspace("adr355-pair");
-          const made = buildWorld({ industry }, [one, other]);
-          await applyOps(made.ops);
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 G4 — %s, two by two", (industry) => {
+  it("every pair of models, either first: the same rows and nothing to check", async () => {
+    const models = sampleModelsOf(industry);
+    for (const [index, one] of models.entries())
+      for (const other of models.slice(index + 1)) {
+        await openWorkspace("adr355-pair");
+        const made = buildWorld({ industry }, [one, other]);
+        await applyOps(made.ops);
+        expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
+        const together = storedRows(made);
+        expect(linkFacts(together)).toEqual([]);
+        for (const [first, then] of [
+          [one, other],
+          [other, one],
+        ]) {
+          await openWorkspace("adr355-pair-joined");
+          await applyOps(buildWorld({ industry }, [first!]).ops);
+          await applyOps(joinWorld([then!]).ops);
+          const world = worlds()[0]!;
+          const names = Object.keys(world.tables).filter(
+            (name) => !Object.hasOwn(SAMPLE_CONCEPTS.tables, name),
+          );
+          for (const name of names)
+            expect([name, table(name).mockData]).toEqual([
+              name,
+              together[name],
+            ]);
           expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
-          const together = storedRows(made);
-          expect(linkFacts(together)).toEqual([]);
-          for (const [first, then] of [
-            [one, other],
-            [other, one],
-          ]) {
-            await openWorkspace("adr355-pair-joined");
-            await applyOps(buildWorld({ industry }, [first!]).ops);
-            await applyOps(joinWorld([then!]).ops);
-            const world = worlds()[0]!;
-            const names = Object.keys(world.tables).filter(
-              (name) => !Object.hasOwn(SAMPLE_CONCEPTS.tables, name),
-            );
-            for (const name of names)
-              expect([name, table(name).mockData]).toEqual([
-                name,
-                together[name],
-              ]);
-            expect(checked()).toMatchObject({ violation: 0, unknown: 0 });
-          }
         }
-    }, 180_000);
-  },
-);
+      }
+  }, 180_000);
+});
 
 it("a model alone holds what it says of its months", () => {
   for (const [id, facts] of [

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
-import { SAMPLE_READY_INDUSTRIES } from "../industries";
+import { SAMPLE_INDUSTRIES } from "../types";
 import { sampleModelsOf } from "../models";
 import { SALES } from "../sales";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
@@ -30,7 +30,7 @@ const make = (overrides: Partial<SampleWorldInput> = {}): SampleRows => {
 const SEEDS = [1, 2, 3, 20261231, 987654321];
 
 /** (Defense has no customers.) */
-const INDUSTRIES = SAMPLE_READY_INDUSTRIES.filter((industry) =>
+const INDUSTRIES = SAMPLE_INDUSTRIES.filter((industry) =>
   SALES.industries.includes(industry),
 );
 

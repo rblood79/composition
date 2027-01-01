@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadFormulaEngine } from "../../../../../../packages/shared/src/collections/formula/engine";
 import { requestFacts } from "../../panels/datatable/presets/world/__tests__/support/requestFacts";
 import { SampleAppendError } from "../../panels/datatable/presets/world/build";
-import { SAMPLE_READY_INDUSTRIES } from "../../panels/datatable/presets/world/industries";
+import { SAMPLE_INDUSTRIES } from "../../panels/datatable/presets/world/types";
 import { INVENTORY } from "../../panels/datatable/presets/world/inventory";
 import { REQUESTS } from "../../panels/datatable/presets/world/requests";
 import {
@@ -30,7 +30,7 @@ beforeAll(async () => {
 type Row = Record<string, unknown>;
 type Made = ReturnType<typeof buildWorld>;
 
-describe.each(SAMPLE_READY_INDUSTRIES)(
+describe.each(SAMPLE_INDUSTRIES)(
   "ADR-355 G4 — %s in a document",
   (industry) => {
     it.each(

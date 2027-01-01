@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_CONCEPTS } from "../concepts";
-import { SAMPLE_READY_INDUSTRIES } from "../industries";
+import { SAMPLE_INDUSTRIES } from "../types";
 import { sampleModelsOf } from "../models";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
 import { WORKFORCE } from "../workforce";
@@ -25,7 +25,7 @@ const make = (overrides: Partial<SampleWorldInput> = {}): SampleRows => {
 };
 const SEEDS = [1, 2, 3, 20261231, 987654321];
 
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
   it.each(
     (["small", "medium", "large"] as const).flatMap((size) =>
       SEEDS.map((seed) => [size, seed] as const),

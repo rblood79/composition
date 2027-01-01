@@ -552,6 +552,12 @@ function needsOf(world: SampleWorld, now: number): Need[] {
   const idle = random.shuffle(
     shared.assets!.filter((asset) => asset.status === "available"),
   );
+  /** The kinds that are repaired where they stand. */
+  const fixed = new Set<unknown>(
+    world.content.assetTypes.flatMap(({ kind, fixed }) =>
+      fixed ? [kind] : [],
+    ),
+  );
   const waiting = Math.max(7, Math.round(counts.requests * 0.22));
   const STATES = [
     "review",
@@ -598,7 +604,9 @@ function needsOf(world: SampleWorld, now: number): Need[] {
         kind: "repair",
         lines: [],
         asset,
-        place: benchAt(sites.get(asset.location as string)),
+        place: fixed.has(asset.kind)
+          ? asset.location
+          : benchAt(sites.get(asset.location as string)),
         reason: random.pick(ANY_REPAIR),
         families: ["operations", "maintenance"],
       };

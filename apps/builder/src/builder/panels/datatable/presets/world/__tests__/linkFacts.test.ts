@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DataOp } from "@composition/shared";
 import { buildSampleChange } from "../build";
-import { SAMPLE_READY_INDUSTRIES } from "../industries";
+import { SAMPLE_INDUSTRIES } from "../types";
 import { SAMPLE_LINKS } from "../links";
 import { sampleModelsOf } from "../models";
 import type { SampleRow, SampleRows, SampleWorldInput } from "../types";
@@ -39,7 +39,7 @@ const make = (overrides: Partial<SampleWorldInput> = {}): SampleRows => {
 };
 const SEEDS = [1, 2, 3, 20261231, 987654321];
 
-describe.each(SAMPLE_READY_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
+describe.each(SAMPLE_INDUSTRIES)("ADR-355 G4 — %s", (industry) => {
   it.each(
     (["small", "medium", "large"] as const).flatMap((size) =>
       SEEDS.map((seed) => [size, seed] as const),
@@ -198,6 +198,32 @@ describe("ADR-355 G4 — the facts can fail", () => {
       },
     ],
   ];
+  it.each([
+    ["K10 on a run", "driver"],
+    ["K10 on a run", "departAt"],
+    ["K10 on a run", "kind"],
+    ["K10 back by the end", "end"],
+    ["K10 from its site", "from"],
+  ] as const)("%s (%s)", (fact, key) => {
+    const rows = make({ industry: "logistics", size: "medium" });
+    expect(linkFacts(rows)).toEqual([]);
+    const row = rows.shipments!.find((one) => one.vehicle)!;
+    if (key === "from")
+      row.from = String(row.from).startsWith("L-1") ? "L-2" : "L-1";
+    else if (key === "kind" || key === "end") {
+      const run = rows.opSchedules!.find(
+        (one) =>
+          one.asset === row.vehicle &&
+          String(one.start) <= String(row.departAt) &&
+          String(row.arriveAt) <= String(one.end),
+      )!;
+      run[key] = key === "kind" ? "check" : row.arriveAt;
+    } else row[key] = key === "driver" ? "X" : "2020-01-01T09:00";
+    expect(linkFacts(rows).some((line) => line.startsWith(`${fact} `))).toBe(
+      true,
+    );
+  });
+
   it.each(BREAKS)("%s", (fact, breakIt) => {
     // (A world that has each of them.)
     const rows = SEEDS.map((seed) => make({ seed })).find((world) =>
