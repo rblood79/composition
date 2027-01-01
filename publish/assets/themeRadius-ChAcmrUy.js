@@ -1,0 +1,1 @@
+import{Km as e}from"./publish-D_UunnFY.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};
