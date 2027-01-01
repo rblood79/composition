@@ -6,11 +6,11 @@
 
 ## 1. 결론
 
-**동작과 상태를 정의하는 D2 속성은 RAC를 우선 기준으로 삼을 수 있다.** 실제 실행 경로는 이미 RAC를 폭넓게 사용한다. S2는 어떤 속성과 선택지를 편집기에 제공할지, 기본 디자인을 어떻게 표현할지, 그 결과를 어떻게 검사할지에 영향을 준다.
+**Composition이 조사 대상 365건 전체의 편집·저장 계약을 소유하고, Preview와 Publish에서 그중 87건의 동작과 접근성 처리를 React Aria와 HTML에 위임하는 구조를 권장한다.** React Aria Components(RAC)가 86건의 동작을 처리하고, 브라우저가 나머지 1건인 `StatusLight.role`을 해석한다. [문서 계약과 실행 위임](#문서-계약과-실행-위임)에서 같은 속성이 두 단계에서 어떻게 쓰이는지 설명한다.
 
 처음에 ‘S2만’으로 분류한 365건 가운데 **60건은 다른 RAC 부품이 같은 키로 받았고, 23건은 S2가 키나 값을 바꿔 RAC에 전달했다.** 나머지에도 RAC가 제공하는 슬롯, 자식 컴포넌트, 렌더 상태와 React Aria 훅을 쓰는 사례가 있다. 이 83건은 실제 수신 속성까지 확인한 직접 전달·변환 건수다. 이 수치로 기능의 대체 가능 비율을 계산할 수는 없다.
 
-**[API 분류안](#design-api와-behavior-api-분류)에서는 365건 중 Composition이 디자인 197건, 콘텐츠·슬롯 74건, 자체 상태·동작 7건을 맡는다.** React Aria의 Behavior API를 기준으로 처리할 속성은 86건이고, HTML 요소에 직접 지정할 역할은 1건이다. [컴포넌트별 분류표](#11-컴포넌트별-api-분류표)에서 각 속성의 담당을 확인할 수 있다.
+실행 시 주된 책임을 기준으로 보면 Composition이 디자인 197건, 콘텐츠·슬롯 74건, 자체 상태·동작 7건을 처리한다. 이 **278건(76.2%)**과 외부에 위임하는 **87건(23.8%)**을 합하면 365건이다. 비율의 분모는 ‘S2만’으로 분류했던 속성 조합 365건으로 한정한다. [컴포넌트별 분류표](#11-컴포넌트별-api-분류표)에서 각 조합을 확인할 수 있다.
 
 예를 들어 Button의 `isDisabled`는 RAC가 처리한다. `fillStyle`을 바꾸면 Composition의 디자인 규칙이 배경과 테두리를 결정한다. `label`을 바꾸면 원본의 Text 자식이 바뀐다. 세 속성이 같은 패널에 있어도 각각의 기준과 실행 위치가 다르다.
 
@@ -145,9 +145,28 @@
 
 내용과 안내 관련 키는 `label` 21건, `description` 16건, `errorMessage` 18건, `placeholder` 5건, `necessityIndicator` 14건이다. [TextField 원본](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5901)은 라벨, 설명, 오류와 입력 안내를 각 자식에 연결한다. 필수 표시는 라벨의 표현에도 관여한다. [Properties 패널](../../../apps/builder/src/builder/panels/properties/catalog/CatalogPropertiesPanel.components.tsx#L638)의 `prefix`와 `contextualHelp`처럼 별도 명령으로 자식을 구성하는 기능은 일반 속성 집계만으로 확인하기 어렵다.
 
+### 문서 계약과 실행 위임
+
+제안하는 구조에서 React Aria는 동작의 공식 기준이다. 실행을 위임하는 87건도 문서에 어떤 값을 기록하고 다시 열 때 어떻게 복원할지는 Composition이 정한다.
+
+| 단계                     |       대상 | 책임                                                                                                                                 |
+| ------------------------ | ---------: | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Builder에서 편집         | 365건 전체 | Composition이 컴포넌트별 속성명, 허용값, 기본값과 편집 방법을 제공한다. Properties 패널과 AI는 같은 계약을 조회한다.                 |
+| 문서 저장·복원           | 365건 전체 | Composition은 사용자가 작성한 값과 바인딩, 자식 부품의 연결을 보존한다. 원본에서 상속한 기본값과 직접 지정한 값을 구분한다.          |
+| Preview·Publish에서 실행 |      278건 | Composition이 디자인 규칙을 적용하고 콘텐츠와 부품을 조립하며 자체 상태를 관리한다.                                                  |
+| Preview·Publish에서 실행 |       87건 | Composition이 저장값을 수신 부품에 맞게 변환한다. RAC가 동작 86건을 처리하고 브라우저가 HTML 요소에 지정된 ARIA 역할 1건을 해석한다. |
+
+365건 전체를 관리해도 각 인스턴스에는 필요한 값만 기록한다. 예를 들어 [팔레트에서 요소를 만들 때](../../../apps/builder/src/builder/catalogRuntime/paletteInsert.ts#L96) 원본의 기본값과 다른 값만 속성에 기록한다. 실행에 필요한 함수는 저장된 규칙에서 만들고, 방문자의 일시적인 조작은 작성자가 정한 초기값과 구분한다.
+
+| 속성                                     | Composition이 편집·저장하는 값                                                             | 실행 시 처리                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Switch](#switch)의 `validate`           | [검증 조건과 오류 문구](../../../packages/shared/src/catalog/bindings/validateProp.ts#L9)  | Composition이 [검증 함수](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711)를 만들어 [RAC SwitchField](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L263)에 전달한다.                                                                          |
+| [Accordion](#accordion)의 `expandedKeys` | 처음 펼칠 항목의 키 목록                                                                   | [RAC DisclosureGroup](../../../packages/shared/src/catalog/runtime/dom/delegated.disclosure.ts#L186)이 펼침 동작을 처리한다. Preview에서 사용자가 바꾼 목록은 [세션 상태](../../../packages/shared/src/catalog/runtime/catalogPreviewInteractions.ts#L685)에만 반영해 문서의 초기값을 유지한다. |
+| [StatusLight](#statuslight)의 `role`     | [편집기에서 선택한 역할](../../../packages/shared/src/catalog/bindings/s2RacProps.ts#L269) | Composition이 [루트 요소](../../../packages/shared/src/components/StatusLight.tsx#L132)에 `role="status"`를 지정하면 브라우저가 접근성 트리에 해당 역할을 반영한다.                                                                                                                             |
+
 ### Design API와 Behavior API 분류
 
-이 분류는 **Builder에서 속성의 의미를 정할 때 어느 계약을 기준으로 삼을지**에 대한 제안이다. [§5](#365건의-실제-처리-경로)는 Adobe S2가 속성을 구현한 경로를 기록했다. 여기서는 [§10](#10-컴포넌트별-상세표)의 73종, 87개 속성명, 365개 `(컴포넌트, 속성명)` 조합을 주된 책임에 따라 한 번씩 센다. [§11](#11-컴포넌트별-api-분류표)에서 컴포넌트별 결과를 조회할 수 있다.
+[§5](#365건의-실제-처리-경로)는 Adobe S2가 속성을 구현한 경로를 기록했다. 아래 표는 [§10](#10-컴포넌트별-상세표)의 365개 `(컴포넌트, 속성명)` 조합을 **실행 시 주된 책임**에 따라 한 번씩 분류한 제안이다. 73종에서 쓰인 고유 속성명 87개와 실행을 위임하는 조합 87건은 집계 단위가 다르다. [§11](#11-컴포넌트별-api-분류표)에서 컴포넌트별 결과를 조회할 수 있다.
 
 | 기준                       |    건수 | 속성명 수 | 판단 기준                                                                                               |
 | -------------------------- | ------: | --------: | ------------------------------------------------------------------------------------------------------- |
@@ -158,7 +177,7 @@
 | HTML·ARIA                  |       1 |         1 | 네이티브 요소의 역할을 지정한다.                                                                        |
 | **합계**                   | **365** |    **87** | 속성명 합계는 두 분류에 걸친 5개 이름을 한 번씩만 센 값이다.                                            |
 
-Composition이 관리할 278건 중 **197건만 디자인 옵션**이다. 예를 들어 필드의 `necessityIndicator`는 필수 표시 방법, `label`은 표시할 문구, `isRequired`는 실제 필수 여부를 뜻한다. 문서와 Properties 패널, AI가 이 구분을 공유하면 문구나 표시 방법을 바꿀 때 검증 동작을 유지할 수 있다.
+예를 들어 필드의 `necessityIndicator`는 필수 표시 방법, `label`은 표시할 문구, `isRequired`는 실제 필수 여부를 뜻한다. Composition이 세 값을 모두 편집·저장하고, 실행할 때는 RAC에 `isRequired`를 전달한다. 따라서 문구나 표시 방법을 바꿔도 검증 동작을 유지할 수 있다.
 
 #### 디자인과 콘텐츠의 경계
 
@@ -260,7 +279,7 @@ Table을 예로 들면 `selectionStyle`을 RAC의 `selectionBehavior`로 일괄 
 
 ## 9. 권장 방향과 검증 범위
 
-D1은 설치된 RAC가 계속 담당한다. D2의 동작 속성은 실제 수신자인 RAC 컴포넌트에서 대조하고, 표현 속성·원본 조립·데이터 연결은 Composition의 편집 계약으로 구분하는 방안을 권장한다. 이때 기존 문서의 값과 부품 주소를 보존하고 Properties와 AI가 같은 계약을 읽도록 한다. D3의 `spectrum2` 디자인 대조는 별도로 유지한다.
+D1은 설치된 RAC의 DOM·접근성 계약을 따른다. D2에서는 Composition이 [365건의 편집·저장 계약](#문서-계약과-실행-위임)을 관리하고 동작의 공식 기준으로 React Aria를 사용하는 방안을 권장한다. 전환 시에는 기존 문서를 다시 열어 작성값과 부품 주소가 보존되는지 확인하고, 위임하는 87건은 실제 RAC 수신값과 HTML 속성까지 대조한다. D3의 `spectrum2` 디자인 대조는 별도로 유지한다.
 
 ### 집계 방법
 
@@ -1050,6 +1069,8 @@ S2의 `TreeView`와 비교했다.
 | 365 · `variant`<br>시각·배치        | `S2 Card 스타일 · CardContext`<br>S2 UserCard에서 Card에 전달한다. primary·secondary·tertiary에 한정해 카드의 모양을 고른다.<br>`Card.tsx:749` · `Card.tsx:425` · `Card.tsx:474` · `Card.tsx:526`                                                                                  | Card 원본 루트에 연결한다. 단독 Card와 그리드 항목 모두 data-variant로 시각 규칙을 적용한다.<br>[reusableOriginLibrary.ts:3770](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L3770) · [delegated.card.ts:199](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L199) · [Card.tsx:46](../../../packages/shared/src/components/Card.tsx#L46)                                                                                                            | —                                                                                     |
 
 ## 11. 컴포넌트별 API 분류표
+
+모든 열의 편집·저장은 Composition이 맡는다. **Behavior API**와 **HTML·ARIA** 열은 [실행을 위임할 87건](#문서-계약과-실행-위임)을 표시한다.
 
 컴포넌트 이름을 누르면 [§10](#10-컴포넌트별-상세표)의 구현 근거로 이동한다. [§6의 분류 기준](#design-api와-behavior-api-분류)에 따라 기존 조사 대상 365건만 표시했다. 빈칸 기호 ‘—’는 이 조사 범위에 해당 속성이 없다는 뜻이다. 예를 들어 Button은 여기서 디자인 속성 4건만 나오며, 공통 동작과 콘텐츠를 포함한 생성 계약은 [§7](#7-button에-적용한-전환안)에서 다룬다.
 
