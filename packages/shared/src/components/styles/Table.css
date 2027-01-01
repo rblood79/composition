@@ -880,6 +880,34 @@
     min-width: 0;
     padding-inline-start: calc(var(--table-tree-level, 0) * 16px);
   }
+  /* The cell's words after the button · a Gantt task's name: the box that cuts them with 「…」 (the
+     cell's own `text-overflow` reads its own lines, not a flex line's). One axis: what stands over
+     its top · bottom edge (a focus ring) is the cell's to cut, and its sides keep a ring's room (4 —
+     S2 `cellContent`). What the row says after the words (a save's verdict, a failed branch) is in
+     it too: beside it, a note that does not shrink took the whole width from the name. */
+  .react-aria-Cell .table-tree-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 4px;
+    margin-inline: -4px;
+    overflow-x: clip;
+    text-overflow: ellipsis;
+    & > :is([role="status"], [data-edit-note]) {
+      margin-inline-start: 4px;
+    }
+  }
+  /* (A Gantt task's name cuts itself: its reorder grip stands before this box.) */
+  .react-aria-Cell .table-tree-text:has(> [data-gantt-row-key]) {
+    display: flex;
+    align-items: center;
+    padding-inline: 0;
+    margin-inline: 0;
+    overflow-x: visible;
+    & > [data-gantt-row-key] {
+      flex: 1 0 auto;
+      max-width: 100%;
+    }
+  }
   .react-aria-Cell .table-tree-chevron {
     display: inline-flex;
     flex: none;

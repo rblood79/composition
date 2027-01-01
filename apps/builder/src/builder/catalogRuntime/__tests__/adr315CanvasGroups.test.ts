@@ -393,13 +393,16 @@ describe("ADR-315 Phase 5 — the Canvas draws a Column 「Grouped」 (5b-3)", (
     expect(drawn.map((row) => row.cells[0]!.props._treeCell)).toEqual([
       "closed",
       "closed",
-      undefined,
+      "leaf",
     ]);
     expect(drawn[0]!.cells[1]!.props._treeCell).toBeUndefined();
     expect(catalogBoxModel(drawn[0]!.cells[0]!).padding?.left).toBe(
       16 + 18 + 4,
     );
-    expect(catalogBoxModel(drawn[2]!.cells[0]!).padding?.left).toBe(16);
+    // (Gim has none: RAC's blank keeps the button's room, so the names line up.)
+    expect(catalogBoxModel(drawn[2]!.cells[0]!).padding?.left).toBe(
+      16 + 18 + 4,
+    );
   }, 120_000);
   it("ADR-351 — a Table's authored 「Hierarchy」, not its binding's, is the tree the Canvas draws", async () => {
     const t = await open(true);

@@ -501,8 +501,13 @@ export function CatalogTableCell({
                   className: "table-tree-chevron",
                   "aria-hidden": true,
                 }),
-            children,
-            treeIssue ? createElement(TreeIssue, { issue: treeIssue }) : null,
+            // (The line the cell cuts with 「…」: its own box — a flex line's text has none.)
+            createElement(
+              "span",
+              { className: "table-tree-text" },
+              children,
+              treeIssue ? createElement(TreeIssue, { issue: treeIssue }) : null,
+            ),
           )
         : children,
   });

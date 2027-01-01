@@ -42,6 +42,7 @@ import {
   resolveTableColumnKey,
 } from "../../collections/resolveCollectionItems";
 import type { ViewQuery } from "../document/types";
+import type { CatalogBoundRow } from "./resolver";
 
 import {
   CATALOG_COLUMN_HIDDEN_PROP,
@@ -65,6 +66,10 @@ import {
   CATALOG_CELL_ROW_EDIT_NOTE_PROP,
   CATALOG_ROW_EDITED_FIELDS_PROP,
 } from "../runtime/tableCellMerge";
+import {
+  CATALOG_TREE_CELL_PROP,
+  CATALOG_TREE_DEPTH_PROP,
+} from "../runtime/tableTreeCell";
 import { ganttRowLinesShown } from "../runtime/ganttTrackBackground";
 import {
   CATALOG_CELL_STRIPE_PROP,
@@ -162,6 +167,12 @@ export interface CatalogTableColumnState {
   readonly nested?: boolean;
   /** ADR-315 Phase 5 증분 5e — the rows hold detail rows (`ColumnsNode.rowDetail`). */
   readonly detail?: boolean;
+  /**
+   * The bound rows drawn of a grouping · a tree · a detail Table — the Builder's Canvas: each row's
+   * tree Column cell is marked with its expand button (`CATALOG_TREE_CELL_PROP`). The Preview ·
+   * Publish read RAC's render props and take none.
+   */
+  readonly treeRows?: readonly CatalogBoundRow[];
   readonly hiddenColumns?: readonly string[];
   readonly columnOrder?: readonly string[];
   readonly pinnedColumns?: {
@@ -664,7 +675,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
   const ganttHeights = new Map<string, number>();
   if (axis && boundRows) {
     const zone = resolveScheduleTimeZone(propsOf(columns[axisPlace]!).timeZone);
-    const measure = (rows: readonly import("./resolver").CatalogBoundRow[]) => {
+    const measure = (rows: readonly CatalogBoundRow[]) => {
       for (const row of rows) {
         if ((row.scheduleEvents?.length ?? 0) > 1) {
           const intervals = row.scheduleEvents!.map((event) => ({
@@ -960,19 +971,61 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
       authoredDepth.set(task.key, parent === undefined ? 0 : parent + 1);
     }
   const authoredParentKeys = new Set(authoredGroups);
+  // (Each row's place in its tree, by row key — bound rows as their source read them, an authored
+  //  Gantt's by its tasks. The Columns decide the cell, as RAC's `isTreeColumn` does: what a cell
+  //  holds — a field, a Gantt's 「task」, a sentence — does not.)
+  const treePlaces = new Map<string, { depth: number; expanded?: boolean }>();
+  if (keepHidden && treeKey !== undefined) {
+    const place = (held: readonly CatalogBoundRow[], depth: number) => {
+      for (const row of held) {
+        const own = row.group ?? (row.tree?.parent ? row.tree : undefined);
+        treePlaces.set(row.key, { depth, expanded: own?.expanded });
+        if (row.children) place(row.children, depth + 1);
+      }
+    };
+    place(state?.treeRows ?? [], 0);
+  }
   const ganttGroups = new Set(
     source?.rows.filter((task) => task.summary).map((task) => task.key),
   );
   const openGroups = new Set(expanded);
+  for (const [key, depth] of authoredDepth)
+    treePlaces.set(key, {
+      depth,
+      ...(authoredParentKeys.has(key) ? { expanded: openGroups.has(key) } : {}),
+    });
   // (A Gantt's 「Grid lines」 (`timelineLines`): the row lines only with `both`, and none with the
   //  grid feature hidden — the time axis's ticks follow the same value, `tableTimelineScene`.)
   const ganttRowLines =
     !view ||
     ganttRowLinesShown(view.timelineLines, !!view.hidden?.includes("grid"));
+  /** A tree Column cell's marks: its row's expand button, or the room one takes (`catalogTreeCellGlyph`). */
+  const treeCellProps = (treePlace: { depth: number; expanded?: boolean }) => ({
+    [CATALOG_TREE_CELL_PROP]:
+      treePlace.expanded === undefined
+        ? "leaf"
+        : treePlace.expanded
+          ? "open"
+          : "closed",
+    ...(treePlace.depth ? { [CATALOG_TREE_DEPTH_PROP]: treePlace.depth } : {}),
+  });
+  /** A totals row: RAC's footer cell in the tree Column keeps the button's room too. */
+  const footerRow = (row: T): T =>
+    rebuilt(row, undefined, (held) => {
+      let place = 0;
+      return held.map((cell) => {
+        if (typeOf(cell) !== "Cell") return cell;
+        const column = !selection[place] ? keys[place] : undefined;
+        place += spanOf(propsOf(cell));
+        return column !== undefined && column === treeKey
+          ? rebuilt(cell, treeCellProps({ depth: 0 }))
+          : cell;
+      });
+    });
   const markedRow = (row: T): T => {
     const props = propsOf(row);
     const taskKey = rowKey(row);
-    const depth = authoredDepth.get(taskKey);
+    const treePlace = treePlaces.get(taskKey);
     const up = keyList(props[CATALOG_ROW_MERGE_UP_PROP]);
     const down = keyList(props[CATALOG_ROW_MERGE_DOWN_PROP]);
     // (ADR-317 Phase 4 — a row with an edit not saved: its changed Cells by Column key, its
@@ -1016,19 +1069,10 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
               ...(axis && key === "task"
                 ? {
                     catalogGanttTreeRow: taskKey,
-                    ...(depth !== undefined
-                      ? {
-                          catalogGanttTreeDepth: depth,
-                          ...(authoredParentKeys.has(taskKey)
-                            ? {
-                                _treeCell: openGroups.has(taskKey)
-                                  ? "open"
-                                  : "closed",
-                              }
-                            : {}),
-                        }
-                      : {}),
                   }
+                : {}),
+              ...(treePlace && column !== undefined && column === treeKey
+                ? treeCellProps(treePlace)
                 : {}),
               ...(axis && place - span === axisPlace
                 ? {
@@ -1090,11 +1134,14 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
       (axis ||
         merging ||
         keyed ||
+        treePlaces.size > 0 ||
         propsOf(shown)[CATALOG_ROW_EDIT_PROP] !== undefined ||
         propsOf(shown)[CATALOG_ROW_STRIPE_RUNS_PROP] !== undefined) &&
       body
         ? markedRow(shown)
-        : shown;
+        : treePlaces.size > 0 && !body
+          ? footerRow(shown)
+          : shown;
     return row.rowDetail
       ? detailRow(row)
       : projecting
@@ -1167,6 +1214,7 @@ export function catalogProjectTableColumns<T extends ColumnsNode<T>>(
                 state?.detail ||
                 merging ||
                 keyed ||
+                treePlaces.size > 0 ||
                 tableOwnProps.showEditMarks === true) &&
               bodies.includes(child)
             ? rebuilt(child, undefined, (bodyRows) =>

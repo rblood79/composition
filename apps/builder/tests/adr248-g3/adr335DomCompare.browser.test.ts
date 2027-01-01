@@ -1291,6 +1291,13 @@ function ganttExpected(before: string): string {
   );
   expect(toolbars.length, "Gantt 원본의 머리 툴바 한 곳만 변환한다").toBe(1);
   toolbars[0]!.style.flexWrap = "nowrap";
+  // (2027-01-01: 트리 칸의 이름은 `…` 로 줄이는 상자에 든다 — 펼침 단추 · 빈칸 뒤의 내용.)
+  for (const cell of template.content.querySelectorAll(".table-tree-cell")) {
+    const text = document.createElement("span");
+    text.className = "table-tree-text";
+    text.append(...[...cell.childNodes].slice(1));
+    cell.append(text);
+  }
   return template.innerHTML;
 }
 /**

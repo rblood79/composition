@@ -187,7 +187,6 @@ import {
 import {
   CATALOG_REFERENCE_CELL_PROP,
   CATALOG_REFERENCE_MARK,
-  CATALOG_TREE_CELL_PROP,
   CATALOG_TREE_ISSUE_PROP,
 } from "../runtime/tableTreeCell";
 import {
@@ -2131,8 +2130,6 @@ export function resolveCatalogNode(
    * depth in the window's keys. Rows that all fit (or no window) stay nested — a group's rows
    * read into its record.
    */
-  /** ADR-315 Phase 5 증분 5d — the Canvas tree Column of the Table being resolved (its cells). */
-  let canvasTreeColumn: string | undefined;
   const windowedGroupRows = (
     rowSet: readonly CatalogBoundRow[],
     owner: string,
@@ -4346,6 +4343,7 @@ export function resolveCatalogNode(
      */
     let mergeKeys: readonly string[] = [];
     let timelineTableRows: BoundTableRows | undefined;
+    let treeRows: readonly CatalogBoundRow[] | undefined;
     const finishTable = (rowSlices: CatalogRowSlices | undefined) => {
       if (!rowsRead && nodeBinding && rows) {
         rowSet = rows(nodeBinding, "items", node.id, instancePath, rowSlices);
@@ -4384,6 +4382,8 @@ export function resolveCatalogNode(
             )
           : undefined;
       timelineTableRows = table && ganttAxisRows(table);
+      // (The Builder's Canvas: the rows whose tree Column cells draw the expand button.)
+      treeRows = tableState ? undefined : (table?.shown ?? shownSet);
       groupedBy =
         rowSlices?.groups && rowSet?.[0]?.group
           ? rowSlices.groups.keys
@@ -4414,19 +4414,6 @@ export function resolveCatalogNode(
     };
     // (Each Column's field, read from the Table's header — the Table without rows; the rows'
     //  source filters · sorts · groups by them before its window · page cuts them.)
-    // (ADR-315 Phase 5 증분 5d — the Builder's Canvas: the Column a tree's top rows hold their
-    //  expand button in — the first data Column the author shows, `catalogProjectTableColumns`'s
-    //  rule without a Table state.)
-    const outerTreeColumn = canvasTreeColumn;
-    // (ADR-315 Phase 5 증분 5e — a Table with a detail row: each row's first data cell too.)
-    if (detailNow && !tableState) {
-      const bare = project(undefined);
-      canvasTreeColumn = bare
-        ? headerColumnsOf(bare).find(
-            ({ column }) => column.props.defaultHidden !== true,
-          )?.key
-        : undefined;
-    }
     const firstSlices = stated
       ? tableRowSlices(
           headerState!,
@@ -4481,10 +4468,6 @@ export function resolveCatalogNode(
         nestedRows,
         bindingFields(node.binding, lookupEntry),
       );
-      if (nestedRows && !tableState && bare)
-        canvasTreeColumn = headerColumnsOf(bare).find(
-          ({ column }) => column.props.defaultHidden !== true,
-        )?.key;
       if (slices?.groups || slices?.totals || slices?.tree) {
         rowsRead = false;
         finished = finishTable(
@@ -4502,7 +4485,6 @@ export function resolveCatalogNode(
         );
       }
     }
-    canvasTreeColumn = outerTreeColumn;
     // (ADR-334 — a Gantt's Table reads its axis from the Gantt root.)
     const ganttAxis = ganttParentProps(parent);
     const taskTemplate =
@@ -4525,13 +4507,19 @@ export function resolveCatalogNode(
                 ? ""
                 : lookupDefinition(resolved.definitionId).name,
             groupedBy
-              ? { ...ownTableState, grouping: groupedBy, detail: detailNow }
+              ? {
+                  ...ownTableState,
+                  grouping: groupedBy,
+                  detail: detailNow,
+                  treeRows,
+                }
               : ownTableState?.grouping || nestedNow || detailNow
                 ? {
                     ...ownTableState,
                     grouping: undefined,
                     nested: nestedNow || detailNow,
                     detail: detailNow,
+                    treeRows,
                   }
                 : ownTableState,
             // (No Table state to read: the Builder's Canvas — a hidden Column stays a record
@@ -4914,21 +4902,6 @@ export function resolveCatalogNode(
           props.children = `${CATALOG_REFERENCE_MARK} ${props.children as string}`;
           props[CATALOG_REFERENCE_CELL_PROP] = true;
         }
-        // (The Builder's Canvas: its top group's cell — the tree column's (`_treeColumn`) — draws
-        //  the expand button the DOM's RAC Cell draws (`CatalogTableCell`), closed. The DOM reads
-        //  RAC's render props and takes no mark.)
-        if (!tableState && group?.depth === 0)
-          props[CATALOG_TREE_CELL_PROP] = group.expanded ? "open" : "closed";
-        // (ADR-315 Phase 5 증분 5d — a tree's top row with child rows: its tree Column's cell.)
-        else if (
-          !tableState &&
-          ownedRow.tree?.depth === 0 &&
-          ownedRow.tree.parent &&
-          cellField === canvasTreeColumn
-        )
-          props[CATALOG_TREE_CELL_PROP] = ownedRow.tree.expanded
-            ? "open"
-            : "closed";
       }
       // Gantt 프리셋의 기본 열은 막대와 같은 매핑을 읽는다. 일반 Table과 직접 작성한 다른 필드 식은 기존 해석을 따른다.
       const role = cellField === "task" ? "title" : cellField;
@@ -5148,10 +5121,6 @@ export function resolveCatalogNode(
               // (ADR-342 — a tree row's load issue mark reaches the Cell's root.)
               ...(props[CATALOG_TREE_ISSUE_PROP] !== undefined
                 ? [CATALOG_TREE_ISSUE_PROP]
-                : []),
-              // (ADR-315 Phase 5 — a group row's tree cell mark reaches the Cell's root.)
-              ...(props[CATALOG_TREE_CELL_PROP] !== undefined
-                ? [CATALOG_TREE_CELL_PROP]
                 : []),
               // (ADR-342 — a reference value's mark reaches the Cell's root too.)
               ...(props[CATALOG_REFERENCE_CELL_PROP] !== undefined
@@ -6152,8 +6121,6 @@ export function resolveCatalogNode(
           (key === "dataNotice" && "loadingState" in definition.accepts) ||
           // (ADR-342 — the resolver's own mark: a tree row's load issue.)
           key === CATALOG_TREE_ISSUE_PROP ||
-          // (ADR-315 Phase 5 — the resolver's own mark, no authored prop: a group's tree cell.)
-          key === CATALOG_TREE_CELL_PROP ||
           key === CATALOG_REFERENCE_CELL_PROP ||
           // (ADR-326 — the resolver's own marks: a bound Cascader item's level key · unread branch.)
           CASCADER_ROW_MARKS.includes(key) ||

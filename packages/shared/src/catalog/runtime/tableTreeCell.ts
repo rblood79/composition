@@ -8,8 +8,14 @@
  */
 import type { CatalogConsumerNode } from "./compositionRoot";
 
-/** The resolver's mark on a top group row's tree cell (`"closed"` · `"open"`) — never authored. */
+/**
+ * The column projection's mark on a row's cell in the tree Column (`catalogProjectTableColumns`):
+ * `"closed"` · `"open"` — the row expands; `"leaf"` — it does not, the button's room stays. Never
+ * authored.
+ */
 export const CATALOG_TREE_CELL_PROP = "_treeCell";
+/** The row's level under its tree's top rows (absent = a top row). Never authored. */
+export const CATALOG_TREE_DEPTH_PROP = "_treeDepth";
 /**
  * ADR-342 Decision 2 — the resolver's mark on a parent row's Cell whose value the Table computed
  * (「Sub-aggregates in empty parent cells」): a reference, display only. Never authored.
@@ -42,9 +48,8 @@ export function catalogTreeCellGlyph(
   node: Pick<CatalogConsumerNode, "props" | "visual">,
 ): CatalogTreeCellGlyph | undefined {
   const mark = node.props[CATALOG_TREE_CELL_PROP];
-  const depth = node.props.catalogGanttTreeDepth;
-  const placeholder = mark !== "open" && mark !== "closed";
-  if (placeholder && typeof depth !== "number") return undefined;
+  if (mark !== "open" && mark !== "closed" && mark !== "leaf") return undefined;
+  const depth = node.props[CATALOG_TREE_DEPTH_PROP];
   const fontSize = Number(node.visual.fontSize);
   if (!Number.isFinite(fontSize) || fontSize <= 0) return undefined;
   // (A record's line height is a ratio of its font size — a px text is its length.)
@@ -60,7 +65,7 @@ export function catalogTreeCellGlyph(
     ) / 100;
   return {
     expanded: mark === "open",
-    placeholder,
+    placeholder: mark === "leaf",
     indent: typeof depth === "number" ? depth * 16 : 0,
     fontSize,
     lineHeight,

@@ -50,7 +50,7 @@ export default function GanttTreeRow({
     <span
       data-gantt-row-key={part}
       style={{
-        display: "inline-flex",
+        display: "flex",
         alignItems: "center",
         position: "relative",
       }}
@@ -68,7 +68,7 @@ export default function GanttTreeRow({
           />
         </Button>
       )}
-      {children}
+      <span className="table-tree-text">{children}</span>
     </span>
   );
 }

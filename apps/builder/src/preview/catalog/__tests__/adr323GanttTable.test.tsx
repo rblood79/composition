@@ -389,7 +389,7 @@ it("그룹을 모두 접어도 요약을 유지하며, 일반 작업에 하위 �
     });
     const child = await within(grid()).findByText("Task", {
       exact: true,
-      selector: "[data-gantt-row-key]",
+      selector: "[data-gantt-row-key] > .table-tree-text",
     });
     expect(child.closest('[role="row"]')?.getAttribute("aria-level")).toBe("3");
   } finally {
@@ -420,7 +420,7 @@ it.each(["authored", "tree", "customKey", "children"] as const)(
         return (
           await doc.findByText(title, {
             exact: true,
-            selector: "[data-gantt-row-key]",
+            selector: "[data-gantt-row-key] > .table-tree-text",
           })
         ).closest('[role="row"]')!;
       }
