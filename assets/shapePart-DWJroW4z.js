@@ -1,0 +1,1 @@
+function e(e,t,n=0){for(let r=n;r<e.length;r+=1)e[r].part=t;return e}export{e as t};
