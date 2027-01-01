@@ -1,0 +1,1 @@
+import{Qm as e}from"./publish-BocJZdPi.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

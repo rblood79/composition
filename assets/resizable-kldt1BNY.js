@@ -1,1 +1,0 @@
-export{t as DOM_FAMILY}from"./resizable-D1S6OdH2.js";
