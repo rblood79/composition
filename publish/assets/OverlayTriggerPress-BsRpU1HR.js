@@ -1,1 +1,0 @@
-import{fo as n}from"./publish-D5UTxPGq.js";import{k as e}from"./publish-rac-shared-DVepl8JJ.js";import{t}from"./useOverlayTriggerPress-DxLQ1526.js";var r=n();function i({children:n}){let{isPressed:i,onPressStart:a}=t();return(0,r.jsx)(e,{onPressStart:a,isPressed:i,children:n})}export{i as t};

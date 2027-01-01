@@ -1,0 +1,1 @@
+export{t as validateDesignSystem}from"./validate-Cimv4n6E.js";
