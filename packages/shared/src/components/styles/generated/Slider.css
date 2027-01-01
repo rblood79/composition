@@ -71,7 +71,7 @@
   column-gap: 24px;
 }
 
-.react-aria-Slider.react-aria-Slider:where([data-focus-visible]) {
+.react-aria-Slider.react-aria-Slider .react-aria-SliderThumb:where([data-focus-visible]) {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
 }

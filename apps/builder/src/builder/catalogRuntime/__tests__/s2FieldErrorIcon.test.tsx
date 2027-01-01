@@ -206,3 +206,23 @@ describe("S2 FieldErrorIcon — an invalid field's alert glyph in its box", () =
     expect(html().querySelector("[data-field-error-icon]")).toBeNull();
   });
 });
+
+it("OtpInput shows the saved error only while invalid on Canvas and in Preview", async () => {
+  const { root, html, set } = await place("otpinput", {
+    value: "123456",
+    description: "Enter six digits",
+    errorMessage: "Incorrect code",
+    isInvalid: false,
+  });
+  for (const invalid of [false, true, false]) {
+    set({ isInvalid: invalid });
+    const dom = html();
+    expect(dom.textContent?.includes("Incorrect code")).toBe(invalid);
+    const visible = (type: string) =>
+      [...root.canvasInputs.values()].some(
+        (record) => root.typeOf(record) === type && !record.hidden,
+      );
+    expect(visible("FieldError")).toBe(invalid);
+    expect(visible("Description")).toBe(!invalid);
+  }
+});

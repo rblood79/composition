@@ -74,10 +74,6 @@
   border-radius: var(--catalog-token-radius-none);
 }
 
-.react-aria-SliderTrack.react-aria-SliderTrack:where([data-focus-visible]) {
-  outline: var(--focus-ring-width) solid var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
 
 /* ── Tier 2: Composite Delegation ── */
 

@@ -152,3 +152,20 @@ describe("S2 Slider isEmphasized", () => {
     expect(slider).not.toMatch(/\[data-emphasized\] \.react-aria-SliderThumb/);
   });
 });
+
+describe("Slider keyboard focus", () => {
+  it.each(["Slider", "RangeSlider"])(
+    "%s paints the ring on the thumb carrying RAC's data-focus-visible",
+    (owner) => {
+      const css = readFileSync(`${STYLES}/${owner}.css`, "utf8");
+      const rule = css.match(
+        /\.react-aria-SliderThumb:where\(\[data-focus-visible\]\)\s*\{([^}]+)\}/,
+      )?.[1];
+      expect(rule).toBeDefined();
+      expect(rule).toContain(
+        "outline: var(--focus-ring-width) solid var(--focus-ring)",
+      );
+      expect(rule).toContain("outline-offset: var(--focus-ring-offset)");
+    },
+  );
+});

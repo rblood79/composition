@@ -1453,6 +1453,7 @@ function catalogTabsOfTab(
  */
 export const FIELD_HINT_OWNERS: ReadonlySet<string> = new Set([
   "TextField",
+  "OtpInput",
   "TextArea",
   "NumberField",
   "SearchField",

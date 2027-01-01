@@ -125,7 +125,6 @@ import {
   scaled,
   scaledLengthRef,
   staticOverlayToken,
-  tokenToCSSVar,
   CHART_CATEGORICAL_TOKENS,
   type StaticOverlayStep,
 } from "@composition/rendering";
@@ -13179,6 +13178,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   (`useSliderThumb` style), so the pressed value repeats it and wins with `!important`.
     partStateStyles: {
       "& .react-aria-SliderThumb%": {
+        // RAC marks the thumb that owns the focused input, including each RangeSlider handle.
+        ...CONTROL_FOCUS,
         willChange: CATALOG_PRESS_WILL_CHANGE,
         transform: {
           isDragging: `${catalogPressTransform(SLIDER_THUMB_RAC_TRANSFORM)} !important`,
@@ -13257,10 +13258,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         display: "grid",
         gridTemplateAreas: '"label" "input"',
         gridTemplateColumns: "1fr",
-      },
-      // (S2 dims nothing while disabled — the parts take S2's `disabled` colors.)
-      stateStyles: {
-        ...FOCUS_RING_STATE,
       },
       composition: {
         // (The track row — S2 `track` 24 · 32 · 40 · 48 — is the SliderTrack rule's height, 2026-11-18.)
@@ -13556,9 +13553,6 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         alignItems: "center",
         position: "relative",
         width: "100%",
-      },
-      stateStyles: {
-        ...FOCUS_RING_STATE,
       },
       composition: {
         delegation: [],
