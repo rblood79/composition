@@ -88,11 +88,10 @@ verify · cross-check도 현재 실행 환경에 해당하는 절을 따릅니�
    상한을 적습니다 — 행 상한 `CATALOG_COLLECTION_ROW_LIMIT` (1,000), schema `required`, intake 값 표현 선언. 상한을 찾지 못하면
    그 자체가 발견입니다.
 2. **데이터는 데모 데이터와 같은 길로**: 컴포넌트 · CSS 를 손으로 고쳐 깨짐을 만들지 않습니다.
-   - preset 스키마로 되는 대상: Data 패널 → Add table → preset → 「Worst-case data (dev)」 (dev 서버에서만 보임) → 행 25 이상
-     (카탈로그를 한 바퀴 돈다). 행 수 0 · 1 · 1,000 은 따로 만듭니다.
-   - preset 에 없는 스키마 (Gantt 의 task · start · end 등): Add table → 붙여넣기 (JSON). 값은
-     `packages/sample-data/src/worstCase.ts` 카탈로그에서 고르고, 그 컴포넌트만의 최악 (end < start · 같은 날 시작 · 끝 · 먼 날짜 ·
-     깊은 부모 사슬) 을 더합니다.
+   - 캔들스틱 · 벤: Data 패널 → 새 테이블 → 샘플 → 차트 전용 표 → 「Worst-case data (dev)」 (dev 서버에서만 보임. 숫자 열만 바뀐다).
+   - 그 밖의 대상: 새 테이블 → 붙여넣기 (JSON), 25행 이상. 값은 `packages/sample-data/src/worstCase.ts`
+     카탈로그에서 고르고, 그 컴포넌트만의 최악 (end < start · 같은 날 시작 · 끝 · 먼 날짜 · 깊은 부모 사슬) 을 더합니다.
+     행 수 0 · 1 · 1,000 은 따로 만듭니다.
 3. **관찰은 Canvas 와 Preview 둘 다**: 「둘 다 깨짐」 (컴포넌트 결함) 과 「Canvas ≠ Preview」 (대칭 결함 → `/cross-check`) 를
    나눠 적습니다. 그 영역의 메모리 함정 (가상 스크롤 측정 · Intl.Collator 한글 · Chart 보기 상태) 을 먼저 읽습니다. 같은 checkout 에
    다른 세션의 미커밋 변경이 그 컴포넌트에 있으면 HEAD 와 대조한 뒤 원인을 판정합니다.
