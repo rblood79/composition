@@ -20,7 +20,7 @@
 
 #### [359](359-composition-owned-component-contract-state-design.md) — 컴포넌트 계약의 소유와 상태 디자인
 
-- **상태** Proposed (2027-01-01). [첫 설계 검토](reviews/359.md)의 3건을 반영한 뒤 [HC10·HC11 전수조사](design/359-composition-owned-component-contract-state-design-breakdown.md#24-hc10hc11-전수조사와-추가-검증)로 범위를 보완했다. 원본과 같은 값의 명시 정책을 포함해 사용자 결정 10건이 남았다. 구현 전이다.
+- **상태** Proposed (2027-01-01). [HC10·HC11 전수조사](design/359-composition-owned-component-contract-state-design-breakdown.md#24-hc10hc11-전수조사와-추가-검증)와 [Round 3 검토](reviews/359.md)의 6건을 반영했다. 판독 수정을 유지하는 최소 복귀판을 Phase 1에서 검증한다. 원본과 같은 값의 명시 정책 등 사용자 결정 10건이 남았다. 구현 전이다.
 - **범위** [상세 설계](design/359-composition-owned-component-contract-state-design-breakdown.md#12-phase)는 9단계다. 문서 판독·상속을 먼저 보호하고 정의·슬롯·상태·이벤트를 실행 구현과 분리한다. Phase 5가 끝나면 한 번 멈출 수 있다. 이어 Library 상태 편집, 갱신 최적화, Properties·AI 공통 조회를 검증한다.
 
 #### [358](358-builder-agent-api-one-contract.md) — Builder Agent API 한 벌
