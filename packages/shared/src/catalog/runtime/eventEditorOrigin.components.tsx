@@ -15,7 +15,11 @@ import { EVENT_EDITOR_TEMPLATE } from "../document/dialogIdentity";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import type { DelegatedDomInput } from "./delegatedDom.runtime";
 import { withRuntime, type CatalogDomContext } from "./domBinding.runtime";
-import type { ScheduleDraft, ScheduleTarget } from "./scheduleEditing";
+import type {
+  ScheduleDraft,
+  ScheduleResourceNames,
+  ScheduleTarget,
+} from "./scheduleEditing";
 
 function dateValue(text: string, day: boolean) {
   return !text
@@ -33,6 +37,7 @@ interface Props {
   titleWritable: boolean;
   hasEnd: boolean;
   resourceWritable?: boolean;
+  resources: ScheduleResourceNames;
   remove?: () => boolean;
   save: (draft: ScheduleDraft) => boolean;
   close: () => void;
@@ -46,11 +51,16 @@ export function EventEditorOrigin({
   titleWritable,
   hasEnd,
   resourceWritable,
+  resources,
   remove,
   save,
   close,
 }: Props) {
   const [draft, setDraft] = useState(target.draft);
+  // (The field shows the resource's name; a save writes the value it names — its key.)
+  const [resourceText, setResourceText] = useState(() =>
+    resources.nameOf(target.draft.resource),
+  );
   const [invalid, report] = useState(false);
   function name(part: CatalogConsumerNode) {
     return catalogOwnedPartName(
@@ -59,20 +69,27 @@ export function EventEditorOrigin({
       `${EVENT_EDITOR_TEMPLATE}__`,
     );
   }
+  /** The resource to save; undefined = the text names none (`valueOf`). */
+  function resourceOf(): { resource?: unknown } | undefined {
+    if (resourceText === resources.nameOf(target.draft.resource))
+      return { resource: target.draft.resource };
+    const named = resources.valueOf(resourceText);
+    return named && { resource: named.value };
+  }
   const context: CatalogDomContext = {
     fieldOf(part) {
       const key = name(part);
       if (key === "title" || key === "resource") {
         const title = key === "title";
         return {
-          value: title ? draft.label : String(draft.resource ?? ""),
+          value: title ? draft.label : resourceText,
           autoFocus: title && writable && titleWritable,
           isReadOnly: !writable || !(title ? titleWritable : resourceWritable),
-          onChange: (value) =>
-            setDraft({
-              ...draft,
-              [title ? "label" : "resource"]: String(value),
-            }),
+          onChange: (value) => {
+            const text = String(value);
+            if (title) return setDraft({ ...draft, label: text });
+            setResourceText(text);
+          },
         };
       }
       if (key === "allDay")
@@ -131,7 +148,9 @@ export function EventEditorOrigin({
           return withRuntime(el, {
             onSubmit: (event) => {
               (event as FormEvent).preventDefault();
-              if (writable && save(draft)) close();
+              const resource = resourceOf();
+              if (writable && resource && save({ ...draft, ...resource }))
+                close();
               else if (writable) report(true);
             },
           });

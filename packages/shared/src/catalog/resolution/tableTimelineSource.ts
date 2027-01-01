@@ -447,10 +447,13 @@ export function ganttResourceRows(
         (scope ? scope + "/" + encodeURIComponent(resource) : resource);
       while (keys.has(key)) key = "_" + key;
       keys.add(key);
+      // (Grouped by the stored value — two people may share a name — and named by the shown one.)
+      const named = row.dateAxis?.resource != null ? row : original;
+      const name = named?.scheduleResourceLabel ?? resource;
       result.push({
         key,
-        values: { label: resource, task: resource, title: resource },
-        dateAxis: { title: resource, resource },
+        values: { label: name, task: name, title: name },
+        dateAxis: { title: name, resource },
         scheduleEvents: events,
       });
     }

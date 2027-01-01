@@ -61,6 +61,8 @@ import {
   editScheduleTarget,
   newScheduleTarget,
   scheduleBinding,
+  scheduleResourceNames,
+  withShownResourceName,
   sameScheduleBinding,
   writeSchedule,
   type ScheduleTarget,
@@ -183,7 +185,7 @@ export function EventCalendarRoot({
     if (binding || !Object.keys(edits).length) return source;
     const rows = new Map(source.rows.map((row) => [row.key, row]));
     for (const [key, row] of Object.entries(edits)) {
-      if (row) rows.set(key, row);
+      if (row) rows.set(key, withShownResourceName(row, source.rows));
       else rows.delete(key);
     }
     return { ...source, rows: [...rows.values()] };
@@ -434,6 +436,11 @@ export function EventCalendarRoot({
                 editor.target.row.storeKey !== undefined)
             }
             hasEnd={!access || !!access.roles?.end}
+            resources={scheduleResourceNames(
+              input.schedule?.shownSources(),
+              access,
+              source.rows,
+            )}
             resourceWritable={
               showResource
                 ? !access || access.writable(resourceField)

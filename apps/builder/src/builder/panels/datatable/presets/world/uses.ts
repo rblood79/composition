@@ -39,8 +39,8 @@ const tree = (table: string, key = "parent"): Record<string, Rest> => ({
   [table]: { roles: { parentId: `§${table}.${key}` as SampleName } },
 });
 /**
- * The fields of a table that have a role's name, and those that do not. (No `resource`: the two that
- * read it show the stored key — a person's number — not the name.)
+ * The fields of a table that have a role's name, and those that do not. (No `resource`: a Gantt
+ * would group its rows by it, and a calendar reads it in its 「Resources」 view only.)
  */
 const span = (
   table: string,

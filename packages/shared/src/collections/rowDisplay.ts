@@ -151,6 +151,22 @@ export interface RowDisplayValues {
 }
 const made = new WeakMap<object, RowDisplayValues>();
 
+/** A row's field as `plan` shows it (a reference's target title beside it), or undefined (as stored). */
+export function rowFieldDisplay(
+  plan: RowDisplayPlan,
+  key: string,
+  values: Readonly<Record<string, unknown>>,
+): FieldDisplay | undefined {
+  const titleCell = plan.referenceTitleCells.get(key);
+  return fieldDisplayOf(plan.byKey.get(key), values[key], {
+    row: values,
+    fields: plan.fields,
+    ...(titleCell !== undefined
+      ? { referenceTitle: values[titleCell] ?? "" }
+      : {}),
+  });
+}
+
 /**
  * A registered row's shown and stored values (made once per row values object), or `undefined`
  * (a row no plan marks — read its values as they are).
@@ -168,14 +184,7 @@ export function rowDisplayValues(
   const displays = new Map<string, FieldDisplay>();
   for (const [key, field] of plan.byKey) {
     const value = values[key];
-    const titleCell = plan.referenceTitleCells.get(key);
-    const display = fieldDisplayOf(field, value, {
-      row: values,
-      fields: plan.fields,
-      ...(titleCell !== undefined
-        ? { referenceTitle: values[titleCell] ?? "" }
-        : {}),
-    });
+    const display = rowFieldDisplay(plan, key, values);
     if (!display) continue;
     displays.set(key, display);
     shown[key] = display.text;

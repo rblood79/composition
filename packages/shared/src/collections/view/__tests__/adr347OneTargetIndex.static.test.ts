@@ -20,6 +20,8 @@ const CALLS_THE_RULE: readonly string[] = [
   "packages/shared/src/catalog/runtime/catalogPreviewSession.ts",
   // (「참조하는 행 수」 — the stored shape's key judged by the rule.)
   "packages/shared/src/catalog/runtime/dataBinding.ts",
+  // (A schedule form's resource field: the name of the key it holds.)
+  "packages/shared/src/catalog/runtime/scheduleEditing.ts",
   "apps/builder/src/builder/panels/datatable/grid/DataGrid.runtime.ts",
 ];
 /** Places that read the reference's key field to find a schema field — no row is looked up. */

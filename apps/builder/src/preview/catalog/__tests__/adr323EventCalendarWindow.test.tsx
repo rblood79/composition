@@ -71,7 +71,10 @@ async function calendar(
     key: string;
     type: string;
     formula?: string;
+    reference?: object;
+    options?: object[];
   }> = [],
+  others: object[] = [],
 ) {
   const h = await openAdr280Preview(dates.map(() => "EventCalendar"));
   const requests: { query: string; body?: Record<string, unknown> }[] = [];
@@ -130,6 +133,7 @@ async function calendar(
           runtimeData: [],
           useMockData: mode === "local",
         },
+        ...others,
       ],
       variables: [],
       apiEndpoints:
@@ -1732,6 +1736,155 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
         { room: "Room1" },
         { room: "Room2" },
       ]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  // (The resource of a reference field is its target's key: the column and the form read its name,
+  //  the writes keep the key.)
+  const people = (rows: object[]) => ({
+    id: "people",
+    name: "People",
+    keyField: "p-id",
+    titleField: "p-name",
+    useMockData: true,
+    schema: [
+      { id: "p-id", key: "no", type: "string" },
+      { id: "p-name", key: "name", type: "string" },
+    ],
+    mockData: rows,
+  });
+  const WHO = {
+    id: "who",
+    key: "who",
+    type: "reference",
+    reference: { collectionId: "people", keyField: "p-id", constraints: {} },
+  };
+  const staff = [
+    { no: "E-1", name: "Mina" },
+    { no: "E-2", name: "Joon" },
+    { no: "E-3", name: "Sora" },
+  ];
+  const columnNames = (h: Awaited<ReturnType<typeof calendar>>["h"]) =>
+    [
+      ...h.view.container.querySelectorAll<HTMLElement>(
+        ".react-aria-EventCalendar [role=group][aria-label]",
+      ),
+    ].map((column) => column.getAttribute("aria-label"));
+
+  it.each(["local", "body"] as const)(
+    "%s · 참조로 적은 자원은 열과 편집 폼에 이름으로 보이고 key 로 저장한다",
+    async (mode) => {
+      const { h } = await calendar(
+        mode,
+        2,
+        ["2026-11-23"],
+        "UTC",
+        [
+          { ...bookings[0]!, who: "E-1" },
+          { ...bookings[1]!, who: "E-9" },
+        ] as never,
+        { resource: "who" },
+        [WHO],
+        [people(staff)],
+      );
+      try {
+        await pickView(h, "Resources");
+        await h.view.findByRole("button", { name: /Booking/ });
+        // (E-9 is no row of People: its key is all there is.)
+        expect(columnNames(h)).toEqual(expect.arrayContaining(["Mina", "E-9"]));
+        expect(columnNames(h)).not.toContain("E-1");
+        const form = await openBooking(h);
+        const field = form.getByRole("textbox", { name: "Resource" });
+        expect(field).toHaveProperty("value", "Mina");
+        fireEvent.change(field, { target: { value: "Joon" } });
+        expect(field).toHaveProperty("value", "Joon");
+        fireEvent.click(form.getByRole("button", { name: "Save" }));
+        expect(h.session.itemByStoreKey("events", "A")).toMatchObject({
+          who: "E-2",
+        });
+        await waitFor(() => expect(columnNames(h)).toContain("Joon"));
+      } finally {
+        h.view.unmount();
+      }
+    },
+  );
+
+  it("자원 이름을 그대로 두면 저장하지 않고, 같은 이름이 둘이면 key 를 바꾸지 않는다", async () => {
+    const { h } = await calendar(
+      "local",
+      2,
+      ["2026-11-23"],
+      "UTC",
+      [
+        { ...bookings[0]!, who: "E-1" },
+        { ...bookings[1]!, who: "E-2" },
+      ] as never,
+      { resource: "who" },
+      [WHO],
+      [people([staff[0]!, { no: "E-2", name: "Mina" }])],
+    );
+    try {
+      await pickView(h, "Resources");
+      await h.view.findByRole("button", { name: /Booking/ });
+      expect(columnNames(h).filter((name) => name === "Mina")).toHaveLength(2);
+      const form = await openBooking(h);
+      const field = form.getByRole("textbox", { name: "Resource" });
+      fireEvent.change(field, { target: { value: "Min" } });
+      fireEvent.change(field, { target: { value: "Mina" } });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(h.session.itemByStoreKey("events", "A")).toMatchObject({
+        who: "E-1",
+      });
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it.each([
+    ["실행 중 추가한 사람", "Lena", "E-7"],
+    ["실행 중 바꾼 이름", "Joon Park", "E-2"],
+    ["사번을 그대로 적음", "E-3", "E-3"],
+    ["없는 이름", "Nobody", undefined],
+    ["바꾸기 전 이름", "Joon", undefined],
+    ["두 사람의 이름", "Mina", undefined],
+  ])("자원 · %s 「%s」 → %s", async (_, typed, stored) => {
+    const { h } = await calendar(
+      "local",
+      2,
+      ["2026-11-23"],
+      "UTC",
+      [
+        { ...bookings[0]!, who: "E-3" },
+        { ...bookings[1]!, who: "E-2" },
+      ] as never,
+      { resource: "who" },
+      [WHO],
+      [people([...staff, { no: "E-4", name: "Mina" }])],
+    );
+    try {
+      act(() => {
+        h.session.append("people", { no: "E-7", name: "Lena" });
+        h.session.updateMany("people", [
+          { key: "E-2", fields: { name: "Joon Park" } },
+        ]);
+        h.flush();
+      });
+      await pickView(h, "Resources");
+      await waitFor(() => expect(columnNames(h)).toContain("Joon Park"));
+      const form = await openBooking(h);
+      fireEvent.change(form.getByRole("textbox", { name: "Resource" }), {
+        target: { value: typed },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(h.session.itemByStoreKey("events", "A")).toMatchObject({
+        who: stored ?? "E-3",
+      });
+      // (No one row has it: the form stays open with its error — no key that points at nothing.)
+      if (stored)
+        await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+      else expect(h.view.queryByRole("dialog")).not.toBeNull();
     } finally {
       h.view.unmount();
     }

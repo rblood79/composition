@@ -139,6 +139,11 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
     buckets.set(resource, list);
   }
   if (!buckets.size) buckets.set("", []);
+  const names = new Map<string, string>();
+  if (input.resources)
+    for (const { row } of rows)
+      if (row.resourceLabel)
+        names.set(String(row.resource ?? ""), row.resourceLabel);
   const columns = [...buckets].flatMap(([resource, events]) => {
     const layout = layoutScheduleTimeGrid(events, {
       days: dates,
@@ -180,7 +185,8 @@ export function eventCalendarTimeGrid(input: TimeGridInput) {
         weekend: isWeekend(parseDate(date), locale),
         lines: bands.lines[0] ?? 0,
         label: input.resources
-          ? resource ||
+          ? names.get(resource) ||
+            resource ||
             catalogLocalized(EVENT_CALENDAR_WORDS, locale).unassigned
           : label,
         items: items[index]!,

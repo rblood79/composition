@@ -166,13 +166,16 @@ function Editor({
   };
   if (!access) return null;
   const editable = Object.values(access).some(Boolean);
+  // (A resource's track is named by what shows it — its key is what a save writes.)
   const resources = [
-    ...new Set(
+    ...new Map(
       [...scene.trackOf.values()].flatMap((t) =>
-        t.events && t.resource && !t.readOnly ? [t.resource] : [],
+        t.events && t.resource && !t.readOnly
+          ? [[t.resource, t.title] as const]
+          : [],
       ),
     ),
-  ].map((key) => ({ key, label: key }));
+  ].map(([key, label]) => ({ key, label }));
   // (사용자 결정 5 — all-day is the draft's: the Switch turns its texts into dates or times.)
   const dayRange = scheduleDraftAllDay(draft.start, draft.end || undefined);
   const dates = (start: string, end: string) => set({ ...draft, start, end });

@@ -2,6 +2,7 @@ import { bindsHierarchy } from "../../collections/hierarchy";
 import { isDerivedField } from "../../collections/derivedField";
 import { storeKeyOf } from "./collectionStoreKeys";
 import {
+  fieldHasDisplay,
   fieldOptionsOf,
   scheduleColorOf,
 } from "../../collections/fieldMeaning";
@@ -165,6 +166,10 @@ export function bindLocalCalendar(
     axis.color !== undefined
       ? (resolveField(collection.schema, axis.color) ?? undefined)
       : undefined;
+  const resourceField =
+    axis.resource !== undefined
+      ? resolveField(collection.schema, axis.resource)
+      : undefined;
   const signature = JSON.stringify([
     ref.collectionId,
     roles,
@@ -186,6 +191,8 @@ export function bindLocalCalendar(
     ref.key !== undefined ||
     bindsHierarchy(ref.fieldMap) ||
     ref.fieldMap.children ||
+    // (A resource shown by another name — a reference's title — reads its target's rows.)
+    (!!resourceField && fieldHasDisplay(resourceField)) ||
     collection.schema?.some((f) => isDerivedField(f));
   if (!projected && old?.items === items && old.signature === signature)
     return true;
@@ -198,6 +205,8 @@ export function bindLocalCalendar(
     fields: Readonly<Record<string, unknown>>,
   ) => {
     const { label, start, end, allDay, color, resource } = fields;
+    const resourceLabel = fields.catalogScheduleResourceLabel as
+      string | undefined;
     const old = previous?.get(key);
     const text = String(label ?? key);
     const tone = typeof color === "string" ? color : undefined;
@@ -212,7 +221,8 @@ export function bindLocalCalendar(
       before.label === text &&
       before.allDay === allDay &&
       before.color === tone &&
-      before.resource === resource
+      before.resource === resource &&
+      before.resourceLabel === resourceLabel
     ) {
       entries.set(key, old.source === source ? old : { ...old, source });
       return;
@@ -227,6 +237,7 @@ export function bindLocalCalendar(
       allDay,
       color: tone,
       resource,
+      ...(resourceLabel !== undefined ? { resourceLabel } : {}),
     };
     entries.set(key, {
       source,

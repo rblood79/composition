@@ -335,11 +335,14 @@ function columnSample(
   }
 }
 
-function calendarDraftFields(draft: ScheduleDraft): Record<string, Values> {
+function calendarDraftFields(
+  draft: ScheduleDraft,
+  resourceLabel?: string,
+): Record<string, Values> {
   const granularity = draft.allDay ? "day" : "minute";
   return {
     title: { value: draft.label },
-    resource: { value: String(draft.resource ?? "") },
+    resource: { value: resourceLabel ?? String(draft.resource ?? "") },
     allDay: { isSelected: draft.allDay },
     // (One date, or the start and the end — a day range shows its last day.)
     date: { value: draft.start, granularity },
@@ -676,6 +679,8 @@ export function projectDialogSample(
             end: n.props.end,
             allDay: n.props.allDay,
             resource: n.props.resource,
+            resourceLabel: n.props.catalogScheduleResourceLabel as
+              string | undefined,
             label: String(n.props.label ?? ""),
           }));
         const rows = projected.length
@@ -686,6 +691,7 @@ export function projectDialogSample(
               end: n.end,
               allDay: n.allDay,
               resource: n.resource,
+              resourceLabel: n.resourceLabel,
               label: n.label,
             }));
         const input = catalogEventCalendarInput(
@@ -715,7 +721,7 @@ export function projectDialogSample(
           sample = {
             target: row.id,
             fields: {
-              ...calendarDraftFields(draft),
+              ...calendarDraftFields(draft, row.resourceLabel),
               "edit-heading": { children: row.label },
             },
           };

@@ -331,6 +331,12 @@ export interface CatalogBoundRow {
    * variant); `dateAxis.color` keeps the raw value (Timeline's status).
    */
   scheduleColor?: unknown;
+  /**
+   * A Gantt · EventCalendar `resource` role's shown name (a reference's target title, a choice's
+   * label) — `dateAxis.resource` keeps the stored value: it groups and is written. Absent = the
+   * stored value is the name.
+   */
+  scheduleResourceLabel?: string;
   /** Children whose dates feed a collapsed summary, without creating Table row records. */
   scheduleChildren?: readonly CatalogBoundRow[];
   /** What the row template's `{field}` placeholders read (row fields + label/description/icon/value). */
@@ -1281,6 +1287,8 @@ export function applyCalendarRow(
   props.id = row.key;
   if (row.scheduleStoreKey !== undefined)
     props.catalogScheduleStoreKey = row.scheduleStoreKey;
+  if (row.scheduleResourceLabel !== undefined)
+    props.catalogScheduleResourceLabel = row.scheduleResourceLabel;
   props.label = row.dateAxis?.title ?? row.values.label ?? row.key;
   for (const role of ["start", "end", "allDay", "color", "resource"] as const) {
     const value =

@@ -1553,6 +1553,10 @@ export class CatalogPreviewSession {
     this.shownCache.set(cacheKey, { revision, shape: shape.id, rows });
     return rows;
   }
+  /** The collections as the bound components read them, for a form that names their rows. */
+  shownSources(): readonly CollectionDataSource[] {
+    return this.itemSources();
+  }
   /**
    * ADR-325 Decision 4 — the collections as the bound components read them: each one's rows (its
    * own load's, else the Builder's API rows, else the author's) with its changes laid over them.

@@ -18,6 +18,8 @@ export interface CalendarEventRow {
   allDay?: unknown;
   color?: string;
   resource?: unknown;
+  /** The resource's shown name (`CatalogBoundRow.scheduleResourceLabel`); none = its own text. */
+  resourceLabel?: string;
 }
 
 export interface EventCalendarSource {
@@ -173,6 +175,9 @@ export function eventCalendarSource(
       end,
       allDay,
       resource,
+      ...(typeof node.props.catalogScheduleResourceLabel === "string"
+        ? { resourceLabel: node.props.catalogScheduleResourceLabel }
+        : {}),
       color: typeof color === "string" ? color : undefined,
     });
   }

@@ -4,7 +4,21 @@ import { ROW_KEY_FIELDS } from "./cascaderLevels";
 import { catalogBindingValue } from "./dataBinding";
 import { resolveDateAxisRoles } from "../../collections/dateAxisRoles";
 import { resolveField } from "../../collections/resolveBoundCollection";
-import { resolveFieldRoles } from "../../collections/resolveCollectionItems";
+import {
+  resolveFieldRoles,
+  type CollectionDataSource,
+} from "../../collections/resolveCollectionItems";
+import {
+  viewMatchedRow,
+  viewRunReferences,
+  viewTargetMatch,
+} from "../../collections/view/evaluate";
+import {
+  collectionTitleFieldOf,
+  fieldOptionsOf,
+} from "../../collections/fieldMeaning";
+import { fieldReferenceOf } from "../../collections/fieldReference";
+import { fieldOptionLabelText } from "../document/fieldMeaningValues";
 import {
   readScheduleInstant,
   readScheduleSpan,
@@ -22,6 +36,7 @@ export type ScheduleSession = Pick<
   | "itemByStoreKey"
   | "collections"
   | "collectionItems"
+  | "shownSources"
 > & {
   readonly subscribe?: CatalogPreviewSession["subscribe"];
   readonly tables?: Pick<
@@ -165,6 +180,118 @@ export function scheduleFieldAccess(
     hierarchy,
     writable,
     datesWritable,
+  };
+}
+
+/** A resource field's values by their shown names — a reference's target rows, a field's choices. */
+export interface ScheduleResourceNames {
+  /** A stored value's name (the value's own text when it has none). */
+  nameOf(value: unknown): string;
+  /**
+   * The value a name writes. Undefined = a reference the text names no one row of (none has the name
+   * · the key, or several do): a save would store a key that points at nothing.
+   */
+  valueOf(name: string): { readonly value: unknown } | undefined;
+}
+
+/** The names shown rows carry, by their stored resource. */
+const shownResourceNames = (rows: readonly CalendarEventRow[]) =>
+  new Map(
+    rows.flatMap((row) =>
+      row.resourceLabel
+        ? [[String(row.resource ?? ""), row.resourceLabel] as const]
+        : [],
+    ),
+  );
+
+/**
+ * A row edited here (no collection to read again) with the name its resource has now — the other
+ * rows' (it kept the name of the resource it left).
+ */
+export function withShownResourceName(
+  row: CalendarEventRow,
+  rows: readonly CalendarEventRow[],
+): CalendarEventRow {
+  const { resourceLabel: _left, ...rest } = row;
+  const name = shownResourceNames(rows).get(String(row.resource ?? ""));
+  return name ? { ...rest, resourceLabel: name } : rest;
+}
+
+export function scheduleResourceNames(
+  /** The collections as the calendar's rows are read (`itemSources` — loaded · edited rows too). */
+  collections: readonly CollectionDataSource[] | undefined,
+  access: ReturnType<typeof scheduleBinding>,
+  /** The events drawn — the names when the calendar itself is not bound (its event items are). */
+  rows: readonly CalendarEventRow[],
+): ScheduleResourceNames {
+  const text = (value: unknown) => String(value ?? "");
+  if (!access) {
+    const names = shownResourceNames(rows);
+    return {
+      nameOf: (value) => names.get(text(value)) ?? text(value),
+      valueOf(name) {
+        const named = [...names].filter(([, shown]) => shown === name);
+        return { value: named.length === 1 ? named[0]![0] : name };
+      },
+    };
+  }
+  const resource = access.roles?.resource;
+  const field =
+    resource === undefined
+      ? undefined
+      : resolveField(
+          collections?.find((c) => c.id === access.collectionId)?.schema,
+          resource,
+        );
+  const options = (field && fieldOptionsOf(field)?.options) ?? [];
+  if (options.length)
+    return {
+      nameOf(value) {
+        const option = options.find((one) => one.value === value);
+        return option ? fieldOptionLabelText(option) : text(value);
+      },
+      valueOf(name) {
+        const named = options.filter(
+          (option) => fieldOptionLabelText(option) === name,
+        );
+        return { value: named.length === 1 ? named[0]!.value : name };
+      },
+    };
+  const asTyped: ScheduleResourceNames = {
+    nameOf: text,
+    valueOf: (name) => ({ value: name }),
+  };
+  const reference = field ? fieldReferenceOf(field) : undefined;
+  const source = collections?.find(
+    (c) => c.id === reference?.collectionId.replace(/^data:collection:/, ""),
+  );
+  if (!reference || !source) return asTyped;
+  const target = viewRunReferences(collections!)(reference.collectionId);
+  const title = collectionTitleFieldOf(source, reference.keyField)?.key;
+  const key = resolveField(source.schema, reference.keyField)?.key;
+  const match = target && viewTargetMatch(target, reference.keyField);
+  if (!target || !title || !key || !match) return asTyped;
+  const cell = (row: unknown, name: string) =>
+    (row as Readonly<Record<string, unknown>> | undefined)?.[name];
+  const titleOf = (row: unknown) => text(cell(row, title));
+  return {
+    nameOf: (value) => titleOf(viewMatchedRow(match(value))) || text(value),
+    valueOf(name) {
+      if (!name) return { value: name };
+      const named = target.rows.filter((row) => titleOf(row) === name);
+      // (A key two rows hold points at neither.)
+      const row =
+        named.length === 1
+          ? viewMatchedRow(match(cell(named[0], key)))
+          : named.length
+            ? undefined
+            : viewMatchedRow(match(name));
+      if (row !== undefined) return { value: cell(row, key) };
+      // (Rows not all here: the key may be one that has not come.)
+      return !named.length && (target.loaded === false || target.partial)
+        ? { value: name }
+        : undefined;
+    },
   };
 }
 

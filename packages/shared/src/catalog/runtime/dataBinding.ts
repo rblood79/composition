@@ -69,6 +69,7 @@ import {
 import {
   registerRowDisplay,
   rowDisplayPlan,
+  rowFieldDisplay,
   rowMissingOptions,
   type RowDisplayPlan,
 } from "../../collections/rowDisplay";
@@ -1010,11 +1011,16 @@ export function catalogBoundRows(
       colorField && fieldOptionsOf(colorField)
         ? (value: unknown) => scheduleColorOf(colorField, value)
         : undefined;
+    const resourceKey = dateAxisKeys.resource;
     shown = withDateAxisValues(
       shown,
       dateAxisKeys,
       grouped ? undefined : collectionRowKeyOf(table),
       scheduleColor,
+      resourceKey !== undefined && display?.byKey.has(resourceKey)
+        ? (source) =>
+            rowFieldDisplay(display, resourceKey, source)?.text || undefined
+        : undefined,
     );
   }
   // (S2 `disabledKeys` by a data field — 부록 D.3 2단계, 2026-11-23: the rows it marks, over every
@@ -1154,6 +1160,10 @@ function withDateAxisValues(
    * variant): kept beside the raw role value — Timeline reads that role as a status.
    */
   scheduleColor?: (value: unknown) => unknown,
+  /** The `resource` role as a display place shows it — kept beside the stored value. */
+  resourceLabel?: (
+    source: Readonly<Record<string, unknown>>,
+  ) => string | undefined,
 ): CatalogBoundRows {
   const roles = Object.entries(keys) as [DateAxisRole, string][];
   const withRoles = (row: CatalogBoundRow): CatalogBoundRow => {
@@ -1167,8 +1177,10 @@ function withDateAxisValues(
       dataKey && item && typeof item === "object"
         ? (storeKeyOf(computedRowSource(item)) ?? dataKey(source))
         : undefined;
+    const label = resourceLabel?.(source);
     return {
       ...row,
+      ...(label !== undefined ? { scheduleResourceLabel: label } : {}),
       ...(identity != null ? { scheduleStoreKey: String(identity) } : {}),
       ...(row.children ? { children: row.children.map(withRoles) } : {}),
       ...(row.scheduleChildren
