@@ -3,10 +3,11 @@ import {
   FIELD_BUTTON_ORIGIN_ROOT,
   FIELD_BUTTON_OWNERS,
 } from "../document/derivedVariantProps";
-import { today } from "@internationalized/date";
 import { carouselControlOfTemplate } from "../document/carouselOrigins";
 import { CRUMB_CONTENT } from "../rule/breadcrumbsDom";
 import { CARD_M_IMAGE_MARGINS } from "../rule/card";
+// For EventCalendar, scheduleHeaderTitle gets the reference date and time
+// zone from the same calendar model that computes the visible grid.
 import {
   scheduleGanttOf,
   scheduleHeaderOwnerOf,
@@ -18,7 +19,6 @@ import {
   catalogTimelineDateText,
   catalogTimelineDateTime,
 } from "./timelineDate";
-import { resolveScheduleTimeZone } from "../../collections/scheduleTimeZone";
 import {
   eventCalendarOwnerOf,
   eventCalendarParts,
@@ -4939,7 +4939,7 @@ function ownDerivedPropsBase(
   }
   const labelPart = catalogFieldLabelPart(node, get, typeOf);
   if (labelPart) {
-    const { role, label, field, mode, required, include } = labelPart;
+    const { role, label, field, required, include } = labelPart;
     const ownText = resolveTextSourceText("Text", node.props);
     const text = necessityLabel(
       required,
