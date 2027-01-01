@@ -471,6 +471,12 @@ export type CatalogRowBinding = DataBindingRef & {
    * item a detail page shows, on a Breadcrumbs' Pages rows). Never stored.
    */
   cells?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /**
+   * The date an EventCalendar opens on (its `defaultDate` as its record will read it, `undefined` =
+   * today): the Builder's source reads the rows around it, not the collection's first. The
+   * Preview's source reads the period shown now instead. Set by the resolver; never stored.
+   */
+  opensOn?: { readonly date: unknown };
 };
 /** A binding as a list reads its rows inside a data row: that row travels along for `!row` (ADR-343). */
 const withOuterRow = <B extends NonNullable<NodeEntry["binding"]>>(
@@ -4197,9 +4203,56 @@ export function resolveCatalogNode(
       ? (rootId as TemplateId)
       : undefined;
   };
+  /** The date a calendar with none of its own opens on: its origin's root's (down the composites). */
+  const originOpeningDate = (definitionId: DefinitionId): unknown => {
+    const inherited: Props = {};
+    let definition = lookupDefinition(definitionId);
+    for (
+      let depth = 0;
+      depth < 16 &&
+      definition.mode === "composite" &&
+      definition.templateRootId &&
+      inherited.defaultDate === undefined;
+      depth++
+    ) {
+      const rootId = definition.templateRootId;
+      if (rootId.startsWith("lib:")) {
+        const root = library.templates.get(rootId as `lib:template:${string}`);
+        if (!root) break;
+        applyValues(inherited, root.props);
+        definition = lookupDefinition(root.definitionId);
+      } else {
+        const root = graph.getEntry(rootId as NodeId);
+        if (root?.kind !== "node") break;
+        applyWrites(inherited, root.props);
+        definition = lookupDefinition(root.definitionId);
+      }
+    }
+    return inherited.defaultDate;
+  };
+  /** An EventCalendar's binding with the date it opens on (`CatalogRowBinding.opensOn`). */
+  const withOpeningDate = (
+    binding: CatalogRowBinding | undefined,
+    definitionId: DefinitionId,
+    props: Props,
+    nodeId: NodeId,
+    instancePath: readonly (NodeId | TemplateId)[],
+  ): CatalogRowBinding | undefined => {
+    if (!binding || ruleDefinitionOf(definitionId).name !== "EventCalendar")
+      return binding;
+    const written = {
+      defaultDate:
+        props.defaultDate === undefined
+          ? (originOpeningDate(definitionId) as Props[string])
+          : props.defaultDate,
+    };
+    const { defaultDate: date } =
+      rows?.stateProps?.(written, nodeId, instancePath) ?? written;
+    return { ...binding, opensOn: { date } };
+  };
   /** A bound node's item rows — a Cascader's sample keeps its start keys' rows. */
   const readItemRows = (
-    binding: NonNullable<NodeEntry["binding"]>,
+    binding: CatalogRowBinding,
     nodeId: NodeId,
     instancePath: readonly (NodeId | TemplateId)[],
     keepKeys: readonly string[] | undefined,
@@ -4240,7 +4293,7 @@ export function resolveCatalogNode(
     visual: Values;
     sizing: Record<string, number | null>;
     layers: readonly { visual?: object }[];
-    nodeBinding: NodeEntry["binding"];
+    nodeBinding: CatalogRowBinding | undefined;
     keyedRows?: CatalogBoundRows;
     charted?: boolean;
     cascaderKeep?: readonly string[];
@@ -5041,6 +5094,13 @@ export function resolveCatalogNode(
       (ownedType === "Cascader" || LISTBOX_PICKER_TYPES.has(ownedType))
         ? cascaderKeepKeys(node, props, instancePath)
         : undefined;
+    const listBinding = withOpeningDate(
+      nodeBinding,
+      node.definitionId,
+      props,
+      node.id,
+      instancePath,
+    );
     let rowSet: readonly CatalogBoundRow[] | undefined;
     let rowsRead = false;
     if (
@@ -5165,7 +5225,7 @@ export function resolveCatalogNode(
         visual,
         sizing,
         layers,
-        nodeBinding,
+        nodeBinding: listBinding,
         keyedRows,
         charted,
         cascaderKeep,
@@ -5180,10 +5240,10 @@ export function resolveCatalogNode(
       definition.mode !== "composite" &&
       ownedType === "Table" &&
       !graph.definitionOfTemplateRoot(node.id)?.startsWith("lib:");
-    if (!rowsRead && nodeBinding && rows && !charted && !ownTable)
+    if (!rowsRead && listBinding && rows && !charted && !ownTable)
       rowSet =
         keyedRows ??
-        readItemRows(nodeBinding, node.id, instancePath, cascaderKeep);
+        readItemRows(listBinding, node.id, instancePath, cascaderKeep);
     const ownedChildren =
       selection?.ownedChildren?.(node.id, instancePath) ?? node.children;
     // (ADR-326 §4.2 — a Cascader's row template sits in its list box: the rows reach it the way
@@ -6196,6 +6256,28 @@ export function resolveCatalogNode(
           })
         : undefined;
       if (kept) nestedOwnRowing = { rowSet: kept };
+    }
+    // (A bound EventCalendar in a project component: the rows around the date its props name.)
+    if (
+      nestedOwnRowing &&
+      "rowSet" in nestedOwnRowing &&
+      ownBinding?.key === undefined &&
+      "kind" in template &&
+      ruleDefinitionOf(template.definitionId).name === "EventCalendar"
+    ) {
+      const around = rows!(
+        withOpeningDate(
+          ownBinding,
+          template.definitionId,
+          props,
+          templateId as NodeId,
+          instancePath,
+        )!,
+        "items",
+        templateId as NodeId,
+        instancePath,
+      );
+      if (around) nestedOwnRowing = { rowSet: around };
     }
     // (The owned node's `loadingState` beside its items — a bound Table · Skeleton in the template.)
     const ownLoading = ownRows?.loadingState;

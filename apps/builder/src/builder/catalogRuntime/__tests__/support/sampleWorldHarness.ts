@@ -10,7 +10,10 @@ import { catalogLimitCheckInputs } from "../../../../../../../packages/shared/sr
 import type { DataTable } from "../../../../types/builder/data.types";
 import { dataCheck } from "../../../panels/datatable/utils/dataCheck";
 import { useDataStore } from "../../../stores/data";
-import { catalogBuilderBoundRows } from "../../catalogDataRead";
+import {
+  catalogBuilderBoundRows,
+  catalogProjectVariableDefs,
+} from "../../catalogDataRead";
 import { bindCatalogDataStore } from "../../catalogDataStore";
 import { newCatalogProjectDocument } from "../../project";
 import { CatalogStorage } from "../../storage";
@@ -49,6 +52,10 @@ export async function openWorkspace(
                   ownerId,
                   slices,
                 ),
+              state: {
+                projectVariables: () =>
+                  catalogProjectVariableDefs(workspace.runtime.graph),
+              },
             },
           }
         : {}),

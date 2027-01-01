@@ -145,6 +145,40 @@ export function scheduleWindowConditions(
   };
 }
 
+/**
+ * A stored value's own day (its text's first ten characters), before any zone is applied — up to
+ * `SCHEDULE_QUERY_MARGIN_DAYS` from the viewer's. Undefined = not an ISO text: the precise reader's.
+ */
+export function scheduleStoredDay(value: unknown): string | undefined {
+  return typeof value === "string" && /^\d{4}-\d\d-\d\d(?:$|T)/.test(value)
+    ? value.slice(0, 10)
+    : undefined;
+}
+
+/**
+ * Whether a span can be in the window, judged by its stored days alone (the margin on each side).
+ * An unreadable day is never a reason to drop the row — the precise filter counts it.
+ */
+export function scheduleStoredDayFilter(
+  window: ScheduleWindowDays,
+  defaultDurationMinutes: number,
+) {
+  const earliest = scheduleShiftDay(window.from, -SCHEDULE_QUERY_MARGIN_DAYS);
+  const latest = scheduleShiftDay(window.until, SCHEDULE_QUERY_MARGIN_DAYS);
+  const openStart = scheduleShiftDay(
+    earliest,
+    -scheduleDefaultLengthDays(defaultDurationMinutes),
+  );
+  return (
+    first: string | undefined,
+    last: string | undefined,
+    endless: boolean,
+  ) =>
+    !(first && first > latest) &&
+    !(last && last < earliest) &&
+    !(endless && first && first < openStart);
+}
+
 /** How a collection's rows are served, as the request decision reads it. */
 export interface ScheduleWindowService {
   /** The rows load from an endpoint. */

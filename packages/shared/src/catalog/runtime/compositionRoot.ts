@@ -11697,18 +11697,24 @@ export class CatalogCompositionRoot {
   /**
    * ADR-326 §4.7: a bound Cascader's start value decides which rows its sample keeps (the start
    * path — `cascaderKeepKeys`): a write of it reads the rows again (a structure). A bound Select's ·
-   * ComboBox's selection is the same (its trigger shows the chosen row).
+   * ComboBox's selection is the same (its trigger shows the chosen row), and so is the date a bound
+   * EventCalendar opens on (the Canvas reads the rows around it — `CatalogRowBinding.opensOn`).
+   * (That date is written where no binding is too: an instance of a component whose root is the bound
+   * calendar · an unlocked origin's root.)
    */
   private writesCascaderStart(op: { id: string; key: string }): boolean {
     const node = this.runtime.graph.getEntry(op.id);
-    if (node?.kind !== "node" || !node.binding) return false;
+    if (node?.kind !== "node") return false;
+    if (!node.binding && op.key !== "defaultDate") return false;
     const type = definitionTypeName(this.runtime.graph, node.definitionId);
     const names =
-      type === "Cascader"
-        ? ["value", "defaultValue"]
-        : LISTBOX_PICKER_TYPES.has(type)
-          ? catalogGroupSelectionProps(type)
-          : undefined;
+      type === "EventCalendar"
+        ? ["defaultDate"]
+        : type === "Cascader"
+          ? ["value", "defaultValue"]
+          : LISTBOX_PICKER_TYPES.has(type)
+            ? catalogGroupSelectionProps(type)
+            : undefined;
     return !!names?.includes(op.key);
   }
   /**

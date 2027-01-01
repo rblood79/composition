@@ -25,9 +25,8 @@ import { catalogBindingValue, catalogBoundRows } from "./dataBinding";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import type { CalendarEventRow } from "./eventCalendarSource";
 import {
-  SCHEDULE_QUERY_MARGIN_DAYS,
-  scheduleDefaultLengthDays,
-  scheduleShiftDay,
+  scheduleStoredDay,
+  scheduleStoredDayFilter,
   scheduleWindowInstants,
   type ScheduleWindowDays,
   type ScheduleWindowRow,
@@ -43,13 +42,6 @@ interface IndexedEvent {
   duration?: number;
 }
 
-// ISO 문자열의 날짜는 시간대 변환 전에 최대 이틀 차이 난다. 다른 입력은 정밀 판독에 맡긴다.
-function isoPrefix(value: unknown) {
-  return typeof value === "string" && /^\d{4}-\d\d-\d\d(?:$|T)/.test(value)
-    ? value.slice(0, 10)
-    : undefined;
-}
-
 export class LocalCalendarRows {
   constructor(
     readonly items: readonly unknown[],
@@ -58,20 +50,12 @@ export class LocalCalendarRows {
   ) {}
 
   inWindow(window: ScheduleWindowDays, timeZone: string, duration: number) {
-    const earliest = scheduleShiftDay(window.from, -SCHEDULE_QUERY_MARGIN_DAYS);
-    const latest = scheduleShiftDay(window.until, SCHEDULE_QUERY_MARGIN_DAYS);
-    const openStart = scheduleShiftDay(
-      earliest,
-      -scheduleDefaultLengthDays(duration),
-    );
+    const mayShow = scheduleStoredDayFilter(window, duration);
     const instants = scheduleWindowInstants(window, timeZone);
     const rows: ScheduleWindowRow<CalendarEventRow>[] = [];
     const refused: Partial<Record<ScheduleSpanRefusal, number>> = {};
     for (const entry of this.entries.values()) {
-      if (entry.first && entry.first > latest) continue;
-      if (entry.last && entry.last < earliest) continue;
-      if (entry.row.end == null && entry.first && entry.first < openStart)
-        continue;
+      if (!mayShow(entry.first, entry.last, entry.row.end == null)) continue;
       if (
         !entry.span ||
         entry.zone !== timeZone ||
@@ -247,8 +231,8 @@ export function bindLocalCalendar(
     entries.set(key, {
       source,
       row,
-      first: isoPrefix(start),
-      last: isoPrefix(end),
+      first: scheduleStoredDay(start),
+      last: scheduleStoredDay(end),
     });
   };
   if (projected) {

@@ -33,6 +33,12 @@ import {
   catalogBoundRows,
   catalogRowListMeta,
 } from "../../../../../packages/shared/src/catalog/runtime/dataBinding";
+import { catalogEventCalendarWindow } from "../../../../../packages/shared/src/catalog/runtime/eventCalendar";
+import {
+  scheduleShiftDay,
+  scheduleStoredDay,
+  scheduleStoredDayFilter,
+} from "../../../../../packages/shared/src/catalog/runtime/scheduleWindowQuery";
 import type { ApiEndpointDefinition } from "../../../../../packages/shared/src/types/collection.types";
 import {
   collectionHierarchies,
@@ -256,6 +262,18 @@ export function catalogBuilderBoundRows(
       ),
       levels,
     );
+  if (binding.opensOn && kind !== "records")
+    return calendarRowsAround(
+      binding.opensOn.date,
+      catalogBoundRows(
+        binding,
+        tables,
+        kind,
+        Number.MAX_SAFE_INTEGER,
+        undefined,
+        slices,
+      ),
+    );
   // (A virtual-scrolled list reads every row, as the Preview does: the `Virtualizer` lays out every
   //  row's height — the sample's area below is that tall, 2026-12-03 Codex 종료 리뷰: a 200-row Gantt
   //  was 4,196 on the Canvas, 8,296 in the Preview, cut at the 「더 보기」 window.)
@@ -279,6 +297,45 @@ export function catalogBuilderBoundRows(
     slices,
   );
   return page ? Object.assign(page, { total: page.length }) : page;
+}
+
+/**
+ * The farthest a calendar's view reaches from the date it opens on: a month grid's whole weeks
+ * (31 + 6 days either way) or 31 days in view — a day more for the zone the date is read in. Every
+ * view is inside it, so switching the header's controls reads nothing again.
+ */
+const CALENDAR_REACH_DAYS = 40;
+
+/**
+ * An EventCalendar's Canvas rows: the events near the date it opens on, whatever their place in the
+ * collection. The display window (the first 100 rows) left the days of the later ones empty, where
+ * the Preview reads the period's events out of every row (`eventCalendarLocal.ts`).
+ */
+function calendarRowsAround(
+  date: unknown,
+  rows: CatalogBoundRows | undefined,
+): CatalogBoundRows | undefined {
+  if (!rows) return rows;
+  const { from, until } = catalogEventCalendarWindow(
+    { referenceDate: date, timeZone: "UTC" },
+    "day",
+  );
+  const mayShow = scheduleStoredDayFilter(
+    {
+      from: scheduleShiftDay(from, -CALENDAR_REACH_DAYS),
+      until: scheduleShiftDay(until, CALENDAR_REACH_DAYS),
+    },
+    1440,
+  );
+  const near = rows.filter(({ dateAxis }) =>
+    mayShow(
+      scheduleStoredDay(dateAxis?.start),
+      scheduleStoredDay(dateAxis?.end),
+      // (No `end` role is not 「no end」: the event's own template may read one.)
+      !!dateAxis && "end" in dateAxis && dateAxis.end == null,
+    ),
+  );
+  return Object.assign(near, catalogRowListMeta(rows), { total: near.length });
 }
 
 /**
