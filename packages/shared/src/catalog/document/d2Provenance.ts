@@ -100,7 +100,6 @@ export const CATALOG_D2_PROVENANCE: Readonly<
   // (2026-11-11: Avatar · AvatarGroup · Badge · StatusLight take no `isDisabled` — S2 has none and
   // a display-only component has nothing to disable.)
   Avatar: { initials: "composition" },
-  ActionButtonGroup: { menubarLoop: "composition" },
   // (ADR-308: a standalone Card's own selection — S2 Card has none; in a CardView it is the view's.)
   Card: { isSelected: "composition" },
   // (S2 has a separate NotificationBadge for the dot — composition keeps it an axis of Badge.)

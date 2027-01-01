@@ -16,6 +16,44 @@ import type { PrimitiveBinding } from "../types";
 import { actionButtonBinding } from "./ActionButton.binding";
 import { ARIA_LABELING_PROPS } from "./accessibilityProps";
 
+// The renderer shared by both groups consumes these axes. Only Toolbar can host a Menubar.
+export const ACTION_GROUP_PROPS = {
+  size: {
+    kind: "size",
+    label: "Size",
+    section: "appearance",
+    default: "M",
+  },
+  orientation: {
+    kind: "enum",
+    label: "Orientation",
+    section: "appearance",
+    default: "horizontal",
+    options: [
+      { value: "horizontal", label: "Horizontal" },
+      { value: "vertical", label: "Vertical" },
+    ],
+  },
+  isQuiet: actionButtonBinding.props.accepts.isQuiet,
+  staticColor: actionButtonBinding.props.accepts.staticColor,
+  isDisabled: actionButtonBinding.props.accepts.isDisabled,
+  density: {
+    kind: "enum",
+    label: "Density",
+    section: "appearance",
+    default: "regular",
+    options: [
+      { value: "regular", label: "Regular" },
+      { value: "compact", label: "Compact" },
+    ],
+  },
+  isJustified: {
+    kind: "boolean",
+    label: "Justified",
+    section: "appearance",
+  },
+} satisfies PrimitiveBinding["props"]["accepts"];
+
 export const toolbarBinding: PrimitiveBinding = {
   // (The DOM is the shared action group — RAC `Toolbar` + the group context its ActionButtons read.)
   source: { kind: "internal", renderer: "toolbar" },
@@ -42,40 +80,7 @@ export const toolbarBinding: PrimitiveBinding = {
         section: "behavior",
         visibleWhen: { key: "catalogMenubar", equals: true },
       },
-      size: {
-        kind: "size",
-        label: "Size",
-        section: "appearance",
-        default: "M",
-      },
-      orientation: {
-        kind: "enum",
-        label: "Orientation",
-        section: "appearance",
-        default: "horizontal",
-        options: [
-          { value: "horizontal", label: "Horizontal" },
-          { value: "vertical", label: "Vertical" },
-        ],
-      },
-      isQuiet: actionButtonBinding.props.accepts.isQuiet,
-      staticColor: actionButtonBinding.props.accepts.staticColor,
-      isDisabled: actionButtonBinding.props.accepts.isDisabled,
-      density: {
-        kind: "enum",
-        label: "Density",
-        section: "appearance",
-        default: "regular",
-        options: [
-          { value: "regular", label: "Regular" },
-          { value: "compact", label: "Compact" },
-        ],
-      },
-      isJustified: {
-        kind: "boolean",
-        label: "Justified",
-        section: "appearance",
-      },
+      ...ACTION_GROUP_PROPS,
     },
     toRacProps: "default",
   },

@@ -236,13 +236,49 @@ describe("date locale — one value on the component, read by the Canvas and the
     },
   );
 
-  it("NumberField: a frame's locale formats the value on both sides", async () => {
+  it("NumberField: a field locale overrides the frame until cleared on both sides", async () => {
     const { part, html, write } = await place("numberfield", true);
-    write({ value: "1234", maxValue: 9999 });
+    const expectValue = (formatted: string) => {
+      expect(part("Input").derivedProps?.placeholder).toBe(formatted);
+      expect(/<input\b[^>]*\svalue="([^"]*)"/.exec(html())?.[1]).toBe(
+        formatted,
+      );
+    };
+    write({ value: "1234.5", maxValue: 5000, step: 0.5 });
     write({ locale: "de-DE" }, FRAME);
-    expect(part("Input").derivedProps?.placeholder).toBe("1.234");
-    expect(html()).toContain('value="1.234"');
+    expectValue("1.234,5");
+    write({ locale: "en-US" }, FRAME);
+    write({ locale: "de-DE" });
+    expectValue("1.234,5");
+    write({ locale: "" });
+    expectValue("1,234.5");
+    write({ locale: "de-DE" }, FRAME);
+    expectValue("1.234,5");
+    write({ locale: "en-US" });
+    expectValue("1,234.5");
   });
+
+  it.each([
+    ["1234.5", "1.234,5", "1.235"],
+    ["6000", "6.000", "5.000"],
+    ["-1", "-1", "0"],
+  ])(
+    "NumberField: validate preserves %s and snap applies the bounds and step",
+    async (value, raw, snapped) => {
+      const { part, html, write } = await place("numberfield");
+      write({ locale: "de-DE", minValue: 0, maxValue: 5000, step: 1, value });
+      for (const [commitBehavior, expected] of [
+        ["validate", raw],
+        ["snap", snapped],
+      ] as const) {
+        write({ commitBehavior });
+        expect(part("Input").derivedProps?.placeholder).toBe(expected);
+        expect(/<input\b[^>]*\svalue="([^"]*)"/.exec(html())?.[1]).toBe(
+          expected,
+        );
+      }
+    },
+  );
 
   it("Slider: a frame's locale formats the value text on both sides", async () => {
     const { part, html, write } = await place("slider", true);

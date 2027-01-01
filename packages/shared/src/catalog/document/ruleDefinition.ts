@@ -547,6 +547,12 @@ export function ruleTypeDefinition(
     ...COLLECTION_KEY_ACCEPTS[type],
   }))
     accepts[key] ??= valueType;
+  // Older action groups inherited Toolbar's menu flags. Keep these values valid on load
+  // without advertising menu navigation in the group's editing or interaction contracts.
+  if (type === "ActionButtonGroup") {
+    accepts.catalogMenubar = "boolean";
+    accepts.menubarLoop = "boolean";
+  }
   const definition: {
     -readonly [K in keyof LibraryDefinition]: LibraryDefinition[K];
   } = {

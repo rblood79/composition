@@ -2118,9 +2118,8 @@ export function catalogNumberFieldValue(value: unknown): number | undefined {
 }
 
 /**
- * The text RAC's NumberField starts its input with (`useNumberFieldState`): the value snapped to
- * the range and step (`commitBehavior` 'snap' — only clamped without a step), in the locale's number
- * format with the field's `formatOptions` (`NumberFormatter`). Empty without a value.
+ * RAC's useNumberFieldState preserves the authored number for validation. Only the default
+ * snap behavior adjusts it to the range and step before applying the locale's number format.
  */
 export function catalogNumberFieldText(
   field: CatalogConsumerNode,
@@ -2135,17 +2134,20 @@ export function catalogNumberFieldText(
   const min = bound("minValue");
   const max = bound("maxValue");
   const step = bound("step");
-  const snapped = !Number.isNaN(step)
-    ? snapValueToStep(value, min, max, step)
-    : Math.min(
-        Number.isNaN(max) ? Infinity : max,
-        Math.max(Number.isNaN(min) ? -Infinity : min, value),
-      );
+  const displayed =
+    field.props.commitBehavior === "validate"
+      ? value
+      : !Number.isNaN(step)
+        ? snapValueToStep(value, min, max, step)
+        : Math.min(
+            Number.isNaN(max) ? Infinity : max,
+            Math.max(Number.isNaN(min) ? -Infinity : min, value),
+          );
   const own = typeof field.props.locale === "string" ? field.props.locale : "";
   return new NumberFormatter(
     own || locale || globalThis.navigator?.language || "en-US",
     catalogNumberFormatOptions(field.props.formatOptions),
-  ).format(snapped);
+  ).format(displayed);
 }
 
 /**

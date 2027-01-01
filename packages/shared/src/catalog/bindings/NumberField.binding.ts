@@ -140,8 +140,7 @@ export const numberFieldBinding: PrimitiveBinding = {
           { value: "label", label: "Label" },
         ],
       },
-      // ADR-915 P1-g (2026-07-16): RAC NumberField 공식 locale — delegatedDom `numberfield` 가
-      //   `props.locale` 를 RAC NumberField 로 전달(숫자 포맷 로케일).
+      // RAC NumberField reads useLocale(). A field's I18nProvider overrides the frame's locale.
       locale: DATE_LOCALE_PROP,
     },
     toRacProps: "default",

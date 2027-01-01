@@ -255,7 +255,10 @@ describe("ActionButton family catalog consumers", () => {
       await act(async () =>
         reactRoot.render(renderCatalogDom(h.root, h.group().id)),
       );
-      expect(host.querySelector('[role="toolbar"]')).not.toBeNull();
+      const toolbar = host.querySelector('[role="toolbar"]')!;
+      expect(toolbar.getAttribute("data-disabled")).toBe("true");
+      // The explicitly enabled child must not inherit an ARIA-disabled ancestor.
+      expect(toolbar.hasAttribute("aria-disabled")).toBe(false);
       const buttons = host.querySelectorAll("button");
       expect(buttons).toHaveLength(3);
       expect(buttons[0]!.disabled).toBe(false);

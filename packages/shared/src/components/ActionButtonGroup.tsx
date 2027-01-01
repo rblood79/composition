@@ -42,11 +42,13 @@ export const ActionButtonGroup = forwardRef<
         orientation,
       }}
     >
+      {/* RAC Toolbar filters aria-disabled. The group supplies a default;
+          each RAC Button owns its effective disabled state, including explicit false. */}
       <Toolbar
         {...props}
         ref={ref}
         orientation={orientation}
-        aria-disabled={isDisabled || undefined}
+        data-disabled={isDisabled || undefined}
         data-size={size ?? "M"}
         data-density={density}
         data-quiet={isQuiet || undefined}

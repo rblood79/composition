@@ -80,15 +80,19 @@ export const DELEGATED_TEXTFIELD: Record<string, DelegatedDomBinding> = {
     minLength: num(props.minLength),
   })),
   // S2: no value is an empty input (RAC `NaN`) that shows the placeholder — not 0.
-  numberfield: nodeTreeField(AriaNumberField, "NumberField", (props) => ({
-    defaultValue: catalogNumberFieldValue(props.value),
-    minValue: num(props.minValue),
-    maxValue: num(props.maxValue),
-    step: num(props.step),
-    formatOptions: catalogNumberFormatOptions(props.formatOptions),
-    locale: opt(props.locale),
-    isWheelDisabled: bool(props.isWheelDisabled),
-  })),
+  numberfield: nodeTreeField(
+    AriaNumberField,
+    "NumberField",
+    (props) => ({
+      defaultValue: catalogNumberFieldValue(props.value),
+      minValue: num(props.minValue),
+      maxValue: num(props.maxValue),
+      step: num(props.step),
+      formatOptions: catalogNumberFormatOptions(props.formatOptions),
+      isWheelDisabled: bool(props.isWheelDisabled),
+    }),
+    (props) => [props.locale],
+  ),
   searchfield: nodeTreeField(AriaSearchField, "SearchField", (props) => ({
     ...inputHints(props),
     // S2 `type` — RAC's SearchField gives it to its input (unset = `search`).

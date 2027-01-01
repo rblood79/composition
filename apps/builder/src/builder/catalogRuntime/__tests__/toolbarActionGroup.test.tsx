@@ -167,6 +167,7 @@ describe("Toolbar = S2 action group", () => {
       const element = host.querySelector('[role="toolbar"]')!;
       expect(element.classList.contains("react-aria-Toolbar")).toBe(true);
       expect(element.getAttribute("data-density")).toBe("compact");
+      expect(element.getAttribute("data-disabled")).toBe("true");
       const dom = [...host.querySelectorAll("button")];
       expect(dom).toHaveLength(6);
       expect(dom.every((button) => button.disabled)).toBe(true);
@@ -190,6 +191,17 @@ describe("Toolbar = S2 action group", () => {
       h.workspace.undo();
       expect(h.box(h.of("ActionButton")[0]!.id).height).toBe(32);
       expect(h.of("ActionButton")[0]!.derivedProps?.isQuiet).not.toBe(true);
+      await act(async () =>
+        reactRoot.render(renderCatalogDom(h.root, toolbar.id)),
+      );
+      expect(
+        host.querySelector('[role="toolbar"]')!.hasAttribute("data-disabled"),
+      ).toBe(false);
+      expect(
+        [...host.querySelectorAll("button")].every(
+          (button) => !button.disabled,
+        ),
+      ).toBe(true);
     } finally {
       await act(async () => reactRoot.unmount());
       host.remove();
