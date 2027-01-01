@@ -188,4 +188,26 @@ describe("ADR-355 — declared connections", () => {
     }
     expect(seen).toBeGreaterThan(50);
   });
+
+  it("every choice a schedule is colored by has a color or a grade", () => {
+    let seen = 0;
+    for (const { use, role, at, path } of paths) {
+      if (
+        role !== "color" ||
+        !["EventCalendar", "Gantt"].includes(use.component)
+      )
+        continue;
+      const options = fieldOf(path[0]!)!.options as readonly {
+        value: string;
+        tone?: string;
+        color?: string;
+      }[];
+      seen += 1;
+      expect([
+        at,
+        options.filter(({ tone, color }) => !tone && !color),
+      ]).toEqual([at, []]);
+    }
+    expect(seen).toBeGreaterThan(9);
+  });
 });

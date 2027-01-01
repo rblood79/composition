@@ -19,6 +19,7 @@ import {
   priority,
   same,
   period,
+  kinds,
   states,
   status,
   t,
@@ -60,10 +61,10 @@ const tables: SampleModel["tables"] = {
       author: toPerson(t("Author", "작성자")),
       kind: choice(
         t("Type", "종류"),
-        states(
-          ["news", "News", "소식"],
-          ["doc", "Document", "문서"],
-          ["notice", "Notice", "공지"],
+        kinds(
+          ["news", "News", "소식", "blue"],
+          ["doc", "Document", "문서", "gray"],
+          ["notice", "Notice", "공지", "orange"],
         ),
       ),
       status: status(

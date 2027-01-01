@@ -17,6 +17,7 @@ import {
   rollup,
   text,
 } from "./fields";
+import type { FieldOptionColor } from "../../../../../../../../packages/shared/src/catalog/document/types";
 import type { SampleField, SampleName, SampleTable, SampleText } from "./types";
 
 export const t = (en: string, ko: string): SampleText => [en, ko];
@@ -117,6 +118,11 @@ export const states = (...values: [string, string, string, string?][]) =>
   values.map(([value, en, ko, tone]) =>
     option(value, t(en, ko), tone ? { tone: tone as never } : {}),
   );
+/** Kinds told apart by color, not graded (an EventCalendar colors its events by them). */
+export const kinds = (
+  ...values: [string, string, string, FieldOptionColor][]
+) =>
+  values.map(([value, en, ko, color]) => option(value, t(en, ko), { color }));
 export const status = (...values: [string, string, string, string?][]) =>
   choice(t("Status", "상태"), states(...values));
 export const price = money(t("Unit price", "단가"), { aggregate: "none" });
@@ -163,7 +169,7 @@ export const sum = (
 export const CURRENCY = { numberFormat: "currency" } as const;
 /** A work order's state — maintenance, production and corrective work read alike. */
 export const WORK_STATUS = status(
-  ["waiting", "Waiting", "대기"],
+  ["waiting", "Waiting", "대기", "neutral"],
   ["active", "In progress", "진행", "informative"],
   ["parts", "Waiting for parts", "부품 대기", "negative"],
   ["done", "Done", "완료", "positive"],

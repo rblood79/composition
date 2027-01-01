@@ -19,6 +19,7 @@ import {
   period,
   progress,
   schedule,
+  kinds,
   states,
   status,
   t,
@@ -109,7 +110,7 @@ const tables: SampleModel["tables"] = {
       owner: toPerson(t("Owner", "담당")),
       // (Short = it closed with fewer than it was for.)
       status: status(
-        ["planned", "Planned", "예정"],
+        ["planned", "Planned", "예정", "neutral"],
         ["active", "In progress", "진행", "informative"],
         ["short", "Closed short", "미달", "negative"],
         ["done", "Done", "완료", "positive"],
@@ -132,11 +133,11 @@ const tables: SampleModel["tables"] = {
       ),
       kind: choice(
         t("Type", "종류"),
-        states(
-          ["work", "Work", "근무"],
-          ["leave", "Leave", "휴가"],
-          ["training", "Training", "교육"],
-          ["trip", "Trip", "출장"],
+        kinds(
+          ["work", "Work", "근무", "blue"],
+          ["leave", "Leave", "휴가", "gray"],
+          ["training", "Training", "교육", "purple"],
+          ["trip", "Trip", "출장", "orange"],
         ),
       ),
       ...schedule,

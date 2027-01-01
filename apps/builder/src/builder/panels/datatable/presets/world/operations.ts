@@ -31,6 +31,7 @@ import {
   registeredAt,
   same,
   schedule,
+  kinds,
   states,
   status,
   t,
@@ -127,10 +128,10 @@ const tables: SampleModel["tables"] = {
       ),
       kind: choice(
         t("Type", "종류"),
-        states(
-          ["training", "Training", "훈련"],
-          ["check", "Check", "점검"],
-          ["transfer", "Transfer", "이동"],
+        kinds(
+          ["training", "Training", "훈련", "blue"],
+          ["check", "Check", "점검", "yellow"],
+          ["transfer", "Transfer", "이동", "purple"],
         ),
       ),
       status: status(

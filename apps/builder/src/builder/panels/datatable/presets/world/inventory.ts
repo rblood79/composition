@@ -190,7 +190,7 @@ const tables: SampleModel["tables"] = {
         ),
       ),
       status: status(
-        ["planned", "Planned", "예정"],
+        ["planned", "Planned", "예정", "neutral"],
         ["active", "In progress", "진행", "informative"],
         ["closed", "Closed", "확정", "positive"],
       ),

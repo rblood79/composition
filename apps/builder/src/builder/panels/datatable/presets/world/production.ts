@@ -104,7 +104,7 @@ const tables: SampleModel["tables"] = {
       }),
       worker: toPerson(t("Worker", "작업자")),
       status: status(
-        ["waiting", "Waiting", "대기"],
+        ["waiting", "Waiting", "대기", "neutral"],
         ["active", "In progress", "진행", "informative"],
         ["hold", "On hold", "보류", "negative"],
         ["done", "Done", "완료", "positive"],

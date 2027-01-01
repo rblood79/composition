@@ -28,6 +28,7 @@ import {
   priority,
   quantity,
   schedule,
+  kinds,
   states,
   status,
   sum,
@@ -116,11 +117,11 @@ const tables: SampleModel["tables"] = {
       owner: toPerson(t("Owner", "담당")),
       kind: choice(
         t("Type", "종류"),
-        states(
-          ["call", "Call", "전화"],
-          ["visit", "Visit", "방문"],
-          ["mail", "Mail", "메일"],
-          ["demo", "Demo", "시연"],
+        kinds(
+          ["call", "Call", "전화", "blue"],
+          ["visit", "Visit", "방문", "green"],
+          ["mail", "Mail", "메일", "gray"],
+          ["demo", "Demo", "시연", "purple"],
         ),
       ),
       ...schedule,

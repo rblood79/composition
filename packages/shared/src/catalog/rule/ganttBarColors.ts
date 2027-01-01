@@ -3,6 +3,7 @@ import type { ComponentRulesTable } from "../../types/catalog-style.types";
 import { derivedFromActiveSet } from "../designSystem/active";
 import { SPECTRUM2_DESIGN_SYSTEM } from "../designSystem/spectrum2";
 import { evaluateConditionTree } from "./conditionTree";
+import { isCssColorText } from "./cssColorText";
 
 /** Read the Badge's bold fill, including semantic variants and theme-specific named hues. */
 function readBadgeColors(
@@ -40,14 +41,22 @@ export const GANTT_BAR_OPACITY = {
   milestone: 0.52,
 } as const;
 
+/**
+ * A task's · an event's color: a Badge color name, a literal CSS color a collection holds
+ * (`#cc0055`), else `fallback`. A value that is no color (a choice without one gives its stored
+ * text, `transfer`) is as no value.
+ */
 export function ganttBarColor(
   value: string | undefined,
   resolve: (ref: TokenRef) => string,
+  fallback = GANTT_DEFAULT_COLOR,
 ) {
-  const name = value || GANTT_DEFAULT_COLOR;
-  const token = badgeColors().get(name);
-  // Collections can already contain literal CSS colors such as #cc0055.
-  return token ? resolve(token) : name;
+  const colors = badgeColors();
+  const token = value ? colors.get(value) : undefined;
+  if (token) return resolve(token);
+  return value && isCssColorText(value)
+    ? value
+    : resolve(colors.get(fallback)!);
 }
 
 /** A bar's color: the task's own, else its kind's. */
@@ -56,6 +65,7 @@ export const ganttBarColorOf = (
   resolve: (ref: TokenRef) => string,
 ) =>
   ganttBarColor(
-    bar.task.color || (bar.kind === "summary" ? GANTT_GROUP_COLOR : undefined),
+    bar.task.color,
     resolve,
+    bar.kind === "summary" ? GANTT_GROUP_COLOR : undefined,
   );
