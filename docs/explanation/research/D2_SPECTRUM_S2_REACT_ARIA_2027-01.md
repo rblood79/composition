@@ -6,11 +6,13 @@
 
 ## 1. 결론
 
-**Composition이 조사 대상 365건 전체의 편집·저장 계약을 소유하고, Preview와 Publish에서 그중 87건의 동작과 접근성 처리를 React Aria와 HTML에 위임하는 구조를 권장한다.** React Aria Components(RAC)가 86건의 동작을 처리하고, 브라우저가 나머지 1건인 `StatusLight.role`을 해석한다. [문서 계약과 실행 위임](#문서-계약과-실행-위임)에서 같은 속성이 두 단계에서 어떻게 쓰이는지 설명한다.
+**Composition이 팔레트 104종의 비숨김 속성 1,334건 전체를 편집·저장하고, Preview와 Publish에서는 그중 478건의 동작을 React Aria에, 5건의 처리를 HTML에 위임하는 구조를 권장한다.** 나머지 851건은 디자인 507건, 콘텐츠·슬롯·데이터 203건, 자체 상태·동작·연산 141건이다. 한 건은 컴포넌트 타입과 속성명의 조합이다.
+
+기존 ‘S2만’ 365건에 [추가 969건](#17-추가-969건과-전체-api-분류)을 합쳐 분류했다. [전체 104종 표](#19-전체-104종의-api-분류표)에서 각 타입의 근거로 이동할 수 있다. [NumberField·ActionButtonGroup·Toolbar 대조](#18-구현에서-확인한-차이와-권장-아키텍처)에서는 저장된 값, 수신 부품에 전달한 값, 최종 DOM이 서로 다를 수 있음을 확인했다.
 
 처음에 ‘S2만’으로 분류한 365건 가운데 **60건은 다른 RAC 부품이 같은 키로 받았고, 23건은 S2가 키나 값을 바꿔 RAC에 전달했다.** 나머지에도 RAC가 제공하는 슬롯, 자식 컴포넌트, 렌더 상태와 React Aria 훅을 쓰는 사례가 있다. 이 83건은 실제 수신 속성까지 확인한 직접 전달·변환 건수다. 이 수치로 기능의 대체 가능 비율을 계산할 수는 없다.
 
-실행 시 주된 책임을 기준으로 보면 Composition이 디자인 197건, 콘텐츠·슬롯 74건, 자체 상태·동작 7건을 처리한다. 이 **278건(76.2%)**과 외부에 위임하는 **87건(23.8%)**을 합하면 365건이다. 비율의 분모는 ‘S2만’으로 분류했던 속성 조합 365건으로 한정한다. [컴포넌트별 분류표](#11-컴포넌트별-api-분류표)에서 각 조합을 확인할 수 있다.
+기존 365건에서 실행 시 주된 책임을 기준으로 보면 Composition이 디자인 197건, 콘텐츠·슬롯 74건, 자체 상태·동작 7건을 처리한다. 이 **278건(76.2%)**과 외부에 위임하는 **87건(23.8%)**을 합하면 365건이다. 비율의 분모는 ‘S2만’으로 분류했던 속성 조합 365건으로 한정한다. [컴포넌트별 분류표](#11-컴포넌트별-api-분류표)에서 각 조합을 확인할 수 있다.
 
 예를 들어 Button의 `isDisabled`는 RAC가 처리한다. `fillStyle`을 바꾸면 Composition의 디자인 규칙이 배경과 테두리를 결정한다. `label`을 바꾸면 원본의 Text 자식이 바뀐다. 세 속성이 같은 패널에 있어도 각각의 기준과 실행 위치가 다르다.
 
@@ -153,16 +155,16 @@
 
 ### 문서 계약과 실행 위임
 
-제안하는 구조에서 React Aria는 동작의 공식 기준이다. 실행을 위임하는 87건도 문서에 어떤 값을 기록하고 다시 열 때 어떻게 복원할지는 Composition이 정한다.
+제안하는 구조에서 React Aria는 동작의 공식 기준이다. [전체 분류](#전체-편집-계약과-실행-책임)에서 실행을 위임하는 483건도 어떤 값을 기록하고 다시 열 때 어떻게 복원할지는 Composition이 정한다.
 
-| 단계                     |       대상 | 책임                                                                                                                                 |
-| ------------------------ | ---------: | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Builder에서 편집         | 365건 전체 | Composition이 컴포넌트별 속성명, 허용값, 기본값과 편집 방법을 제공한다. Properties 패널과 AI는 같은 계약을 조회한다.                 |
-| 문서 저장·복원           | 365건 전체 | Composition은 사용자가 작성한 값과 바인딩, 자식 부품의 연결을 보존한다. 원본에서 상속한 기본값과 직접 지정한 값을 구분한다.          |
-| Preview·Publish에서 실행 |      278건 | Composition이 디자인 규칙을 적용하고 콘텐츠와 부품을 조립하며 자체 상태를 관리한다.                                                  |
-| Preview·Publish에서 실행 |       87건 | Composition이 저장값을 수신 부품에 맞게 변환한다. RAC가 동작 86건을 처리하고 브라우저가 HTML 요소에 지정된 ARIA 역할 1건을 해석한다. |
+| 단계                          |         대상 | 책임                                                                                                             |
+| ----------------------------- | -----------: | ---------------------------------------------------------------------------------------------------------------- |
+| Builder에서 편집              | 1,334건 전체 | Composition이 부품별 속성명, 허용값, 기본값과 편집 조건을 제공한다. Properties와 AI는 같은 계약을 조회한다.      |
+| 문서 저장·복원                | 1,334건 전체 | Composition이 작성값과 바인딩, 자식 부품의 연결을 보존한다. 원본에서 상속한 값과 직접 지정한 값을 구분한다.      |
+| Preview·Publish에서 자체 처리 |        851건 | 디자인 규칙 적용, 콘텐츠와 데이터 조립, 자체 동작과 연산을 맡는다. 일반 그룹에서 미연결인 후보 1건을 포함한다.   |
+| Preview·Publish에서 실행 위임 |        483건 | 저장값을 수신 부품에 맞게 변환한다. React Aria가 478건을 처리하고 HTML·ARIA 5건은 네이티브 요소에 직접 지정한다. |
 
-365건 전체를 관리해도 각 인스턴스에는 필요한 값만 기록한다. 예를 들어 [팔레트에서 요소를 만들 때](../../../apps/builder/src/builder/catalogRuntime/paletteInsert.ts#L96) 원본의 기본값과 다른 값만 속성에 기록한다. 실행에 필요한 함수는 저장된 규칙에서 만들고, 방문자의 일시적인 조작은 작성자가 정한 초기값과 구분한다.
+1,334건 전체를 관리해도 각 인스턴스에는 필요한 값만 기록한다. 예를 들어 [팔레트에서 요소를 만들 때](../../../apps/builder/src/builder/catalogRuntime/paletteInsert.ts#L96) 원본의 기본값과 다른 값만 속성에 기록한다. 실행에 필요한 함수는 저장된 규칙에서 만들고, 방문자의 일시적인 조작은 작성자가 정한 초기값과 구분한다.
 
 | 속성                                     | Composition이 편집·저장하는 값                                                             | 실행 시 처리                                                                                                                                                                                                                                                                                    |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -257,7 +259,7 @@ Table을 예로 들면 `selectionStyle`을 RAC의 `selectionBehavior`로 일괄 
 
 ### 조사 분류를 구현에 적용하는 방법
 
-[§3](#components-패널에서-생성하는-타입)의 비숨김 1,334건 중 다섯 범주로 분류한 범위는 **365건(27.4%)**이다. 공통 303건, RAC에만 있는 33건, 양쪽에 동명 키가 없는 633건 등 **969건**에는 이 분류를 적용하지 않았다. 따라서 87건을 D2 전체의 위임 규모로 해석할 수 없다.
+[§3](#components-패널에서-생성하는-타입)의 비숨김 1,334건 중 최초 분류는 ‘S2만’ 365건(27.4%)을 다뤘다. [후속 조사](#설치-타입의-이름과-실행-담당-비교)에서 공통 303건, RAC에만 있는 33건, 양쪽에 동명 키가 없는 633건을 추가했다. 최초 87건과 추가 396건을 합한 483건이 전체 위임 범위다.
 
 §11의 배타적 분류는 조사 결과를 집계할 때만 쓴다. 제품에서는 같은 속성이 여러 곳에서 쓰인다는 사실을 보존한다. 예를 들어 `Table.selectionStyle` 하나로 RAC의 선택 동작과 Composition의 선택 열·강조 표시가 함께 바뀐다. 다음 관계를 각 구현과 검사에서 확인하고 Properties와 AI가 조회하도록 제안한다.
 
@@ -268,7 +270,7 @@ Table을 예로 들면 `selectionStyle`을 RAC의 `selectionBehavior`로 일괄 
 | 콘텐츠와 조립 | 원본 템플릿의 바인딩, 자식·슬롯 경로와 표시 조건을 따라간다.                                                      |
 | 자체 처리     | 코드가 조율하는 상태, 동적 수신자, 자동으로 찾기 어려운 변환·예외는 구현 옆에 근거를 두고 실행 검사로 보완한다.   |
 
-나머지 969건도 이 관계를 기준으로 조사한다. 추출할 수 있는 정보는 기존 바인딩·규칙·템플릿에서 읽어 오고, 판정표를 별도로 손으로 동기화하는 일은 피한다.
+[추가 969건의 근거](#20-추가-969건의-실행-근거)에 주분류와 함께 확인한 보조 역할을 기록했다. 추출할 수 있는 정보는 기존 바인딩·규칙·템플릿에서 읽어 오고, 판정표를 별도로 손으로 동기화하는 일은 피한다.
 
 ## 7. Button에 적용한 전환안
 
@@ -326,18 +328,18 @@ Button을 따로 대조하면 `lib:definition:type-Button`은 XS를 받고 XXL�
 
 ## 9. 권장 방향과 검증 범위
 
-D1은 설치된 RAC의 DOM·접근성 계약을 따른다. D2에서는 Composition이 [365건의 편집·저장 계약](#문서-계약과-실행-위임)을 관리하고 동작의 공식 기준으로 React Aria를 사용하는 방안을 권장한다. 전환 시에는 기존 문서를 다시 열어 작성값과 부품 주소가 보존되는지 확인하고, 위임하는 87건은 실제 RAC 수신값과 HTML 속성까지 대조한다. D3의 `spectrum2` 디자인 대조는 별도로 유지한다.
+D1은 설치된 RAC의 DOM·접근성 계약을 따른다. D2에서는 Composition이 [1,334건의 편집·저장 계약](#문서-계약과-실행-위임)을 관리하고 동작의 공식 기준으로 React Aria를 사용하는 방안을 권장한다. 전환 시에는 기존 문서를 다시 열어 작성값과 부품 주소가 보존되는지 확인하고, 위임하는 483건은 실제 수신값과 HTML 속성까지 대조한다. D3의 `spectrum2` 디자인 대조는 별도로 유지한다.
 
 ### 현행과 달라지는 검사와 신규 속성 등록
 
 [현행 D2 규칙](../../../.claude/rules/ssot-hierarchy-d2-d3.md#L21)은 이미 동작·상태·데이터 속성에 RAC 이름을 권한다. [출처 목록](../../../packages/shared/src/catalog/document/d2Provenance.ts)에도 RAC가 있다. 다만 [정적 검사](../../../apps/builder/src/builder/catalogRuntime/__tests__/d2S2Alignment.static.test.ts#L191)의 `fromS2 ?? rac.get(entry.type)`은 **컴포넌트 타입 전체**에 한 번 적용된다. S2에 타입이 있으면 거기서 찾지 못한 개별 키는 공통 허용 목록이나 출처 기록으로 설명해야 한다. [문자열 선택지 검사](../../../apps/builder/src/builder/catalogRuntime/__tests__/d2S2Alignment.static.test.ts#L234)는 S2 타입과 명시적 `contract.options`가 있는 경우에만 비교한다.
 
-| 결정 지점             | 권장 변경                                                                                                                                                                    | 보존하거나 검증할 계약                                                                                               |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 새 동작 속성          | 이름과 의미가 같은 값을 1대1로 전달할 때 실제 RAC 수신 부품의 키·타입을 먼저 확인한다.                                                                                       | 팔레트와 수신 부품의 이름이 달라도 상속, 기본값, 제어 방식, 실제 전달 조건을 검사한다.                               |
-| 조립·변환·표현·콘텐츠 | 공개 이름은 S2 → Spectrum Design Data → v3 → Composition 확장 순서를 유지하고 예외의 출처를 남긴다.                                                                          | 기존 이름, 저장값과 부품 주소를 보존한다. 변환이 필요한 경우 입력과 수신값을 각각 검증한다.                          |
-| 채택할 값             | [실제 편집 선택지](#패널의-size와-문서가-받는-값)와 문서 읽기·쓰기, 변환, 수신 타입을 함께 검사한다.                                                                         | `orientation`, `placement`, `selectionMode`처럼 모양에 관여하는 값은 Canvas와 DOM 양쪽이 표현할 수 있을 때 노출한다. |
-| 실행 검사             | [기존 전달 검사](../../../apps/builder/src/builder/catalogRuntime/__tests__/s2RacProps.test.tsx#L507)를 출발점으로 위임 86건의 실제 RAC 수신값과 1건의 HTML 역할을 대조한다. | 기존 테스트 65건과 조사 87건은 단위가 다르다. 타입·키·조건별로 대응시켜 미검사 경로를 찾는다.                        |
+| 결정 지점             | 권장 변경                                                                                                                                                                            | 보존하거나 검증할 계약                                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 새 동작 속성          | 이름과 의미가 같은 값을 1대1로 전달할 때 실제 RAC 수신 부품의 키·타입을 먼저 확인한다.                                                                                               | 팔레트와 수신 부품의 이름이 달라도 상속, 기본값, 제어 방식, 실제 전달 조건을 검사한다.                               |
+| 조립·변환·표현·콘텐츠 | 공개 이름은 S2 → Spectrum Design Data → v3 → Composition 확장 순서를 유지하고 예외의 출처를 남긴다.                                                                                  | 기존 이름, 저장값과 부품 주소를 보존한다. 변환이 필요한 경우 입력과 수신값을 각각 검증한다.                          |
+| 채택할 값             | [실제 편집 선택지](#패널의-size와-문서가-받는-값)와 문서 읽기·쓰기, 변환, 수신 타입을 함께 검사한다.                                                                                 | `orientation`, `placement`, `selectionMode`처럼 모양에 관여하는 값은 Canvas와 DOM 양쪽이 표현할 수 있을 때 노출한다. |
+| 실행 검사             | [기존 전달 검사](../../../apps/builder/src/builder/catalogRuntime/__tests__/s2RacProps.test.tsx#L507)를 출발점으로 React Aria 478건의 수신값·상태와 HTML 5건의 실제 출력을 대조한다. | 기존 테스트 65건과 위임 조합 483건은 단위가 다르다. 타입·키·조건별로 대응시켜 미검사 경로를 찾는다.                  |
 
 이렇게 검사 기준을 나누는 이유는 [ContextualHelp와 단독 Card](#호출-조건에-따라-달라지는-결과)에서 드러난다. S2 타입에 키가 있어도 실행할 때 간격이 8로 고정되거나 링크의 비활성 설정이 빠질 수 있다. Composition이 이미 전달하는 값을 유지하려면 수신 부품과 호출 조건까지 확인해야 한다.
 
@@ -1136,7 +1138,7 @@ S2의 `TreeView`와 비교했다.
 
 ## 11. 컴포넌트별 API 분류표
 
-모든 열의 편집·저장은 Composition이 맡는다. **Behavior API**와 **HTML·ARIA** 열은 [실행을 위임할 87건](#문서-계약과-실행-위임)을 표시한다.
+모든 열의 편집·저장은 Composition이 맡는다. **Behavior API**와 **HTML·ARIA** 열은 기존 365건 중 [실행을 위임할 87건](#문서-계약과-실행-위임)을 표시한다. 추가 조사와 합친 수치는 [§19](#19-전체-104종의-api-분류표)에서 확인할 수 있다.
 
 컴포넌트 이름을 누르면 [§10](#10-컴포넌트별-상세표)의 구현 근거로 이동한다. [§6의 분류 기준](#design-api와-behavior-api-분류)에 따라 기존 조사 대상 365건만 표시했다. 빈칸 기호 ‘—’는 이 조사 범위에 해당 속성이 없다는 뜻이다. 예를 들어 Button은 여기서 디자인 속성 4건만 나오며, 공통 동작과 콘텐츠를 포함한 생성 계약은 [§7](#7-button에-적용한-전환안)에서 다룬다.
 
@@ -1789,8 +1791,1485 @@ Claude Code는 대조한 범위에서 조사 결과가 일치한다고 판단했
 ### 권장 진행 순서와 결정할 사항
 
 1. **기존 결함은 분리해 검증한다.** [일반 Group의 Invalid·ReadOnly 전달](#일반-group의-상태-전달-누락-2건)과 [SliderThumb의 키보드 포커스](#실제-입력으로-화면-변화가-없었던-9건)는 D2 정책 결정과 독립적으로 수리할 수 있다. 나머지 화면 무변화 8건은 같은 조건의 설치 S2와 `spectrum2`의 의도적 예외를 대조해 판정한다.
-2. **기존 계약의 차이를 먼저 드러낸다.** primitive·원본·패널·문서의 허용값을 대조하고 위임 87건의 실행 검사를 보강한다. 나머지 969건의 관계와 592건의 Canvas 표현은 미검증 범위를 표시하며 조사한다.
+2. **기존 계약의 차이를 먼저 드러낸다.** [추가 조사](#17-추가-969건과-전체-api-분류)로 969건의 코드 경로를 확인했다. 다음 검증은 [확인된 세 가지 차이](#18-구현에서-확인한-차이와-권장-아키텍처)부터 시작해 primitive·원본·패널·문서의 허용값과 전체 위임 483건의 실행 조건을 대조한다. 상태 조합 592건의 Canvas 표현은 별도로 조사한다.
 3. **정책을 확정할 때 변경점을 구분한다.** 새 1대1 동작 속성의 RAC 우선순위와 지원 버전, Canvas 직접 편집 방식과 칠 전용 작성 범위, 복합 상태의 충돌 순서와 저장 위치는 결정이 필요한 제안이다. 기존 D2의 공통 선택지와 기본값은 유지하는 안을 권장한다.
 4. **대표 원본으로 검증한다.** Button·ToggleButton과 하위 부품이 있는 Slider에서 단일 쓰기, 상속·초기화, 복합 상태, 잠금 해제 사본, 실제 키보드 입력을 대조한다. Library 전체 갱신을 줄이는 실험은 같은 결과를 유지한 채 명령 시간과 실제 프레임 시간을 비교한다. [Frame 전환](#7-button에-적용한-전환안)과 AI도 검증된 부품·동작·기본 표현 범위에서 같은 계약을 사용한다.
 
 이 순서는 연구 제안이다. 현행 D1·D2·D3의 권한, 과거 사용자 결정, 문서 형식과 패키지 정책은 그대로 유지된다.
+
+## 17. 추가 969건과 전체 API 분류
+
+2027년 1월 1일 `3f0d8fe4d1`에서 [§3의 팔레트](#components-패널에서-생성하는-타입)를 다시 읽었다. 비숨김 semantic 필드는 104종·고유 속성명 559개·타입과 키의 조합 1,334건이다. 이 중 [§11의 365건](#11-컴포넌트별-api-분류표)은 기존 분류를 재사용하고, 나머지 **87종·고유 속성명 523개·969건**은 실제 수신 부품과 처리 코드를 추적했다. 두 조사에 모두 등장하는 타입과 속성명이 있어 타입 수와 이름 수는 각각 중복을 제거했다.
+
+[104종별 집계](#19-전체-104종의-api-분류표)에서 기존 조사와 [추가 조사 근거](#20-추가-969건의-실행-근거)를 함께 찾을 수 있다. 한 건은 같은 타입의 같은 키를 한 번만 센 값이다. 조건부 노출과 선택지 하나인 필드도 포함한다. 하위 부품 전용 바인딩, 숨김 속성, 레이아웃 명령과 [§14의 상태 조합](#14-컴포넌트별-상태-판정표)은 별도 집계다.
+
+### 전체 편집 계약과 실행 책임
+
+| 실행 시 주된 책임               | 기존 S2만 | 추가 조사 | 추가 조사 내 비율 |      전체 | 전체 비율 |
+| ------------------------------- | --------: | --------: | ----------------: | --------: | --------: |
+| Composition Design API          |       197 |       310 |             32.0% |       507 |     38.0% |
+| Composition 콘텐츠·슬롯·데이터  |        74 |       129 |             13.3% |       203 |     15.2% |
+| React Aria Behavior API         |        86 |       392 |             40.5% |       478 |     35.8% |
+| Composition 자체 상태·동작·연산 |         7 |       134 |             13.8% |       141 |     10.6% |
+| HTML·ARIA 직접 처리             |         1 |         4 |              0.4% |         5 |      0.4% |
+| **합계**                        |   **365** |   **969** |          **100%** | **1,334** |  **100%** |
+
+전체의 **851건(63.8%)**은 Composition이 디자인·콘텐츠·자체 로직을 맡고, **483건(36.2%)**은 React Aria 478건과 HTML 5건에 동작·접근성 처리를 위임하는 안이다. 여기서 자체 동작에는 차트 연산, 일정 편집, 파일 업로드처럼 Composition이 실행 정책을 정하고 별도 엔진을 호출하는 경우도 포함한다. [일반 그룹에 연결되지 않은 속성 1건](#actionbuttongroupmenubarloop)은 의도한 책임에 따라 자체 동작 후보로 집계했다. 851건 전부의 동작이 검증됐다는 의미는 아니다.
+
+예를 들어 [Button 10건](#7-button에-적용한-전환안)은 기존 [S2만 4건](#button)이 모두 디자인이고, [추가 6건](#button-추가-속성)은 콘텐츠 2건과 RAC 동작 4건이다. `size`는 공통 D2 크기 이름, `label`은 자식의 내용, `isDisabled`는 실제 버튼이 받을 동작 값이다. 사용자는 이 셋을 같은 원본에서 편집한다.
+
+### 설치 타입의 이름과 실행 담당 비교
+
+| §3의 설치 타입 대조 |  디자인 | 콘텐츠·데이터 | React Aria | 자체 동작 |  HTML |    합계 |
+| ------------------- | ------: | ------------: | ---------: | --------: | ----: | ------: |
+| S2·RAC 공통         |       0 |             9 |        294 |         0 |     0 |     303 |
+| RAC만               |       4 |             0 |         29 |         0 |     0 |      33 |
+| 양쪽에 동명 키 없음 |     306 |           120 |         69 |       134 |     4 |     633 |
+| **합계**            | **310** |       **129** |    **392** |   **134** | **4** | **969** |
+
+**같은 이름의 키가 양쪽 모두에 없어도 69건은 React Aria가 처리한다.** [ColorSwatchPicker](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L171)의 비활성화는 항목인 `ColorSwatchPickerItem`이 받는다. [OtpInput](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L71)은 정리한 코드를 `TextField.value`로 보낸다. [ComboBox](../../../packages/shared/src/catalog/runtime/comboBoxSelectionText.tsx#L124)의 열림은 상태 문맥의 `open`·`close`를 호출한다.
+
+반대로 RAC에 같은 키가 있는 336건 중 13건은 표현이나 콘텐츠가 주역이다. 공통 9건은 Text·Link·Checkbox·Switch의 `children`, TextArea·Select의 `placeholder`, ProgressBar·Meter의 `valueLabel`, ColorSwatch의 `color`다. RAC에만 있는 4건은 `TextArea.rows`, `ColorSwatchPicker.layout`, `GridList.layout`, `Sheet.overscrollPadding`이며 모두 디자인으로 분류했다.
+
+### Chart가 집계에 미치는 영향
+
+| 범위                     | 디자인 | 콘텐츠·데이터 | React Aria | 자체 동작 | HTML |  합계 |
+| ------------------------ | -----: | ------------: | ---------: | --------: | ---: | ----: |
+| Chart 한 타입            |    211 |            45 |          0 |        44 |    0 |   300 |
+| 추가 조사에서 Chart 제외 |     99 |            84 |        392 |        90 |    4 |   669 |
+| 전체에서 Chart 제외      |    296 |           158 |        478 |        97 |    5 | 1,034 |
+
+Chart 300건은 종류별 조건을 합한 값이다. [차트의 선택 정책](../../../packages/shared/src/components/chart/chartSelection.ts#L57)은 자체 로직이 맡으며, [범례 토글](../../../packages/shared/src/components/chart/legendToggles.tsx#L201) 등 13건에서는 RAC 부품이 보조 동작을 맡는다. Chart를 뺀 103종에서는 React Aria가 1,034건 중 478건(46.2%)을 주로 처리한다. 이 범위에는 Gantt와 EventCalendar도 포함된다. 속성 건수로 사용 빈도나 렌더링 비용을 추정할 수 없다.
+
+### 여러 역할을 갖는 속성
+
+추가 969건에서 **디자인과 React Aria가 함께 관여하는 조합은 187건**이다. 주분류는 React Aria 175건, 디자인 7건, 자체 동작 4건, 콘텐츠 1건이다. 주분류가 React Aria가 아닌 항목 중 RAC가 보조로 관여하는 43건도 확인했다. 이 두 집합은 겹치며 주분류 합계에 더하지 않는다.
+
+같은 이름이 타입에 따라 서로 다른 주분류에 속하는 경우는 추가 조사에서 20개다. 아래 숫자는 각 속성명을 해당 범주로 분류한 타입 수다. 예를 들어 [Table](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx#L292)은 선택 정책을 RAC에 위임하고, [Chart](../../../packages/shared/src/components/Chart.tsx#L690)와 [Cascader](../../../packages/shared/src/components/Cascader.tsx#L299)는 각각 선택 모델과 키 개수를 직접 관리한다.
+
+| 속성명                   | 디자인 | 콘텐츠 | React Aria | 자체 동작 | HTML |
+| ------------------------ | -----: | -----: | ---------: | --------: | ---: |
+| `align`                  |      1 |      — |          1 |         — |    — |
+| `calendarSystem`         |      — |      — |          5 |         1 |    — |
+| `closeDelay`             |      — |      — |          1 |         1 |    — |
+| `defaultSelectedKey`     |      — |      — |          2 |         1 |    — |
+| `defaultValue`           |      — |      — |          6 |         2 |    — |
+| `delay`                  |      — |      — |          2 |         1 |    — |
+| `disabledKeys`           |      — |      — |          8 |         1 |    — |
+| `disallowEmptySelection` |      — |      — |          6 |         1 |    — |
+| `elementType`            |      — |      — |          1 |         — |    1 |
+| `firstDayOfWeek`         |      — |      — |          4 |         2 |    — |
+| `isDisabled`             |      — |      — |         38 |         6 |    — |
+| `isInvalid`              |      — |      — |         17 |         — |    1 |
+| `isReadOnly`             |      — |      — |         18 |         5 |    — |
+| `isRequired`             |      — |      — |         15 |         — |    1 |
+| `locale`                 |      — |      2 |          7 |         — |    — |
+| `name`                   |      — |      — |         16 |         — |    1 |
+| `orientation`            |      6 |      — |          7 |         — |    — |
+| `position`               |      1 |      — |          1 |         — |    — |
+| `selectionMode`          |      — |      — |          9 |         2 |    — |
+| `value`                  |      — |      1 |         21 |         — |    — |
+
+### 추가 조사에서 검증한 범위
+
+1. **추출과 정적 대조** — [설치 타입 비교 함수](../../../apps/builder/src/builder/catalogRuntime/__tests__/d2S2Alignment.static.test.ts#L72)와 [생성 편집 계약](../../../apps/builder/src/builder/catalogRuntime/creationContract.ts#L94)으로 목록을 재구성했다. 기존 365건과 추가 969건의 교집합은 비어 있고 합집합은 1,334건과 일치했다. 추가 조사에서 참조한 코드는 중복을 제거하면 222개 파일, 1,267개 위치다. 문서 반영 시 `10dd2a64f3`에서 속성 목록과 설치 RAC 키를 다시 추출하고 아래 임시 문서 검사를 반복해 기존 자료와 일치함을 확인했다.
+2. **수신자 대조** — React Aria 392건 중 369건은 지정한 수신 부품과 키를, 18건은 변환·문맥·복수 수신 경로의 대상 키를 설치 타입에서 확인했다. 나머지 5건은 [ComboBox의 상태 문맥](../../../packages/shared/src/catalog/runtime/comboBoxSelectionText.tsx#L176) 1건과 [Cascader의 열림·비활성·필수·오류 처리](../../../packages/shared/src/components/Cascader.tsx#L314) 4건이다. 이들에는 React Aria와 React Stately 훅의 연결을 확인했다.
+3. **문서 보존** — 조합마다 표본값 하나를 임시 문서에 넣고 [그래프 생성과 내보내기](../../../packages/shared/src/catalog/document/graph.ts#L2749)를 거쳤다. 일반 속성 936건은 [해석 트리](../../../packages/shared/src/catalog/resolution/resolver.ts)에도 같은 키·값이 남았다. 그중 24건은 원본 정의에서만 같은 키·값을 찾았다. 자식이 다른 키로 받는 `Button.label` 같은 경우가 있어 이 검사만으로 최종 수신 여부를 판정하지 않았다. `dataBinding` 33건은 [별도 binding 참조](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L186)에 가상 컬렉션 ID를 넣어 보존을 확인했다. 실제 컬렉션 조회는 수행하지 않았다.
+4. **실행 표본** — 실제 CatalogWorkspace와 Rust 레이아웃 WASM에서 대표 속성을 편집한 뒤 jsdom에서 렌더링했다. 40종 42개 사례에서 React 전달값, 최종 DOM 속성, Canvas 입력 등 78개 조건을 대조했다. Switch 중복 표본과 ActionButtonGroup의 두 입력을 포함한다. 차트 선택·동기화·접근성 관련 Vitest 3개 파일 41건은 별도로 통과했다.
+5. **한계** — 969건의 코드 경로를 조사했으며 각 속성의 모든 조합, 브라우저 조작, 게시 환경, Canvas와 DOM의 최종 픽셀을 전수 검증하지 않았다. 기존 365건의 실행 검증 범위는 [§9](#365건의-후속-조사와-검증-범위)를 따른다. 기존 [상태 디자인 592건](#12-상태-디자인-전수조사)과 이번 속성 조사는 집계 단위가 다르다.
+
+## 18. 구현에서 확인한 차이와 권장 아키텍처
+
+다음 세 사례는 작성값이 남는 위치, React 부품이 받는 값, 사용자가 조작할 DOM의 결과를 구분해야 하는 이유를 보여 준다. 이번 조사는 차이와 재현 조건을 기록했다. 제품 구현과 정본은 변경하지 않았다.
+
+### NumberField.locale
+
+- **입력과 결과** — 상위 로케일은 테스트 환경의 기본값으로 두고 필드에 `locale="de-DE"`, `value="1234.5"`, `maxValue=5000`, `step=0.5`를 지정했다. Canvas 입력 레코드의 `Input.derivedProps.placeholder`는 `1.234,5`, jsdom의 `input.value`는 `1,234.5`였다. 별도 서버 렌더링에서는 상위 Provider와 필드의 로케일을 모두 지정했다. 상위 `en-US`·필드 `de-DE`일 때는 `1,234.5`, 상위 `de-DE`·필드 `en-US`일 때는 `1.234,5`로 상위 설정을 따랐다.
+- **경로** — [Canvas 숫자 형식](../../../packages/shared/src/catalog/runtime/presence.ts#L2144)은 필드 값을 먼저 읽는다. [DOM 어댑터](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L89)가 전달한 `locale`은 설치된 RAC 1.22.1의 `dist/private/NumberField.mjs` 44~47행에서 `useLocale()` 결과로 덮인다.
+- **권장 검증** — 현재 필드 값의 주분류는 표시 데이터 형식이다. 필드별 지정이 우선인 계약을 유지하려면 [날짜 필드의 로케일 Provider](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L28)를 참고해 숫자 필드의 문맥을 연결한다. 지정과 초기화, 상위 로케일 변경 뒤 숫자 입력·표시를 양쪽에서 확인한다.
+
+### ActionButtonGroup.menubarLoop
+
+- **입력과 결과** — `true`와 `false`를 각각 기록했다. 두 값 모두 레코드에는 남았으나 렌더링된 ActionButtonGroup과 Toolbar에서 `loop`와 `menubarLoop`는 전달되지 않았다.
+- **경로** — [ActionButtonGroup의 상속](../../../packages/shared/src/catalog/bindings/ActionButtonGroup.binding.ts#L10)으로 [Toolbar의 조건부 필드](../../../packages/shared/src/catalog/bindings/Toolbar.binding.ts#L39)가 집계에 들어간다. [일반 그룹 렌더러](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L202)는 이 키를 쓰지 않는다. [Menubar 원본](../../../packages/shared/src/catalog/document/menubarOrigins.ts#L28)이 설정한 `catalogMenubar`가 참인 [Toolbar 경로](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L195)에서만 `loop`로 바꾼다.
+- **권장 검증** — 일반 그룹의 비숨김 키 집계와 현재 편집 가능 여부를 구분한다. Properties와 AI가 같은 조건을 평가해 일반 그룹에 순환 이동을 약속하지 않도록 한다. 실제 Menubar에서는 첫 항목과 마지막 항목 사이의 키보드 이동을 두 설정으로 비교한다.
+
+### Toolbar.isDisabled
+
+- **입력과 결과** — 세로 Toolbar에 `isDisabled=true`를 지정했다. React의 Toolbar에는 `aria-disabled=true`가 전달됐고 자식 `button.disabled`도 참이었다. 최종 `role="toolbar"` 요소에는 `aria-orientation="vertical"`이 남았지만 `aria-disabled`가 없었다.
+- **경로** — [Toolbar 어댑터](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L193)는 [그룹 문맥과 루트 속성](../../../packages/shared/src/components/ActionButtonGroup.tsx#L41)을 구성한다. [자식 버튼](../../../packages/shared/src/components/ActionButton.tsx#L43)은 직접 지정한 값이 없으면 그룹의 비활성 상태를 사용한다. 설치 RAC의 `dist/private/Toolbar.mjs` 33~38행에서 DOM 속성을 거른 뒤 합친다.
+- **권장 검증** — 자식 동작은 React Aria에 위임하는 분류를 유지한다. 루트 속성이 빠진 관찰만으로 접근성 결함 여부를 확정할 수 없다. 자식의 명시값과 상속, 키보드 탐색·활성화, 접근성 트리에서 그룹과 각 버튼의 상태를 따로 대조한다.
+
+### 전체 분류를 반영한 설계 원칙
+
+1. **D2는 편집부터 복원까지 같은 계약을 제공한다.** 1,334건에 대해 공개 키·값 종류·허용값·기본값·상속·조건·쓰기 위치를 연결한다. 일반 속성, 자식 슬롯, 컬렉션 참조를 기존 문서 주소에 보존한다. 원본에서 상속된 값, 명시적으로 지정한 값, 방문자의 일시적 상태를 구분한다.
+2. **동작은 실제로 받는 부품과 조건으로 정의한다.** 직접 전달하는 동작은 [§9의 RAC 수신자 우선안](#현행과-달라지는-검사와-신규-속성-등록)을 따른다. 변환·조립은 저장 키와 실행 키, 적용 조건, 초기값과 제어값의 관계를 유지한다. [React Aria 상태·훅](../../../packages/shared/src/components/Cascader.tsx#L420)과 네이티브 DOM의 직접 처리도 구분한다. 차트·일정·업로드의 자체 연산은 해당 실행 코드가 맡고 필요한 하위 부품만 RAC를 사용한다.
+3. **D3는 실제 디자인 대상까지 연결한다.** Canvas와 Preview·Publish가 같은 상태 조건, 크기 단계, 시각 규칙을 읽는다. 예를 들어 [Tabs의 방향](#tabs-추가-속성)은 배치와 키보드 이동 모두에 관여한다. [Timeline의 방향](#timeline-추가-속성)은 항목 배치를 정한다. 상태 신호와 시각 대상의 연결은 [§13](#상태와-부품의-연결)을 따른다.
+4. **Properties와 AI는 같은 조회 결과를 사용한다.** 선택한 원본·부품·부모 문맥에서 노출 가능한 키, 유효한 값, 쓰기 대상, 실행 수신자와 미지원 사유를 읽고 기존 명령으로 변경한다. [ADR-358 제안](../../adr/358-builder-agent-api-one-contract.md#L114)과 연결할 때도 정적 후보 목록과 실행 직전의 편집 가능 여부를 구분한다.
+5. **검사는 경로별로 나눈다.** 저장·복원은 그래프와 원본 주소로, 동작은 실제 수신값·키보드 입력·최종 DOM으로, 디자인은 같은 조건의 Canvas와 DOM으로 확인한다. 정적 타입이 허용해도 소비자가 무시하거나 덮어쓰는 경우를 회귀 검사에 넣는다. 속성 관계는 가능한 범위에서 바인딩·템플릿·규칙에서 파생하고 동적 수신자와 예외는 구현 옆에 명시한다.
+
+다섯 범주는 이번 조사의 집계 기준이다. [§20](#20-추가-969건의-실행-근거)의 각 행을 제품에서 별도로 수기 관리할 필요는 없다. 이 권장안의 채택과 패키지 버전 정책, 상태 편집 UI, [Library 갱신 비용 개선](#library-원본-편집-확정-시간)은 별도의 결정과 검증이 필요하다.
+
+## 19. 전체 104종의 API 분류표
+
+‘기존’과 ‘추가’의 건수를 누르면 해당 타입의 [S2만 조사](#10-컴포넌트별-상세표)와 [추가 조사](#20-추가-969건의-실행-근거)로 이동한다. ‘기존 + 추가’와 오른쪽 다섯 주분류의 합이 각 행의 합계와 같다. 콘텐츠는 슬롯과 데이터를, 자체 동작은 상태와 연산을 포함한다. ‘—’는 해당 조사에 포함된 키가 없음을 뜻한다.
+
+| 컴포넌트            |                     기존 |                                추가 | 디자인 | 콘텐츠 | React Aria | 자체 동작 | HTML |  합계 |
+| ------------------- | -----------------------: | ----------------------------------: | -----: | -----: | ---------: | --------: | ---: | ----: |
+| Accordion           |          [6](#accordion) |                                   — |      3 |      0 |          3 |         0 |    0 |     6 |
+| ActionBar           |          [2](#actionbar) |                                   — |      1 |      0 |          0 |         1 |    0 |     2 |
+| ActionButton        |       [5](#actionbutton) |        [4](#actionbutton-추가-속성) |      3 |      4 |          2 |         0 |    0 |     9 |
+| ActionButtonGroup   |  [7](#actionbuttongroup) |   [1](#actionbuttongroup-추가-속성) |      5 |      0 |          2 |         1 |    0 |     8 |
+| ActionMenu          |         [6](#actionmenu) |          [2](#actionmenu-추가-속성) |      3 |      1 |          4 |         0 |    0 |     8 |
+| AlertDialog         |        [9](#alertdialog) |         [1](#alertdialog-추가-속성) |      2 |      4 |          4 |         0 |    0 |    10 |
+| AssetCard           |          [5](#assetcard) |                                   — |      2 |      0 |          3 |         0 |    0 |     5 |
+| Autocomplete        |                        — |        [1](#autocomplete-추가-속성) |      0 |      0 |          1 |         0 |    0 |     1 |
+| Avatar              |             [4](#avatar) |              [1](#avatar-추가-속성) |      2 |      3 |          0 |         0 |    0 |     5 |
+| AvatarGroup         |        [2](#avatargroup) |                                   — |      1 |      1 |          0 |         0 |    0 |     2 |
+| Badge               |              [5](#badge) |               [3](#badge-추가-속성) |      6 |      2 |          0 |         0 |    0 |     8 |
+| Breadcrumbs         |        [1](#breadcrumbs) |         [4](#breadcrumbs-추가-속성) |      1 |      3 |          1 |         0 |    0 |     5 |
+| Button              |             [4](#button) |              [6](#button-추가-속성) |      4 |      2 |          4 |         0 |    0 |    10 |
+| ButtonGroup         |        [4](#buttongroup) |                                   — |      3 |      0 |          1 |         0 |    0 |     4 |
+| Calendar            |           [1](#calendar) |           [17](#calendar-추가-속성) |      0 |      2 |         16 |         0 |    0 |    18 |
+| Card                |               [6](#card) |                                   — |      3 |      0 |          3 |         0 |    0 |     6 |
+| CardView            |           [9](#cardview) |            [1](#cardview-추가-속성) |      4 |      1 |          5 |         0 |    0 |    10 |
+| Carousel            |                        — |           [15](#carousel-추가-속성) |      6 |      1 |          0 |         8 |    0 |    15 |
+| Cascader            |                        — |           [22](#cascader-추가-속성) |      6 |      6 |          4 |         5 |    1 |    22 |
+| Chart               |                        — |             [300](#chart-추가-속성) |    211 |     45 |          0 |        44 |    0 |   300 |
+| Checkbox            |           [4](#checkbox) |           [11](#checkbox-추가-속성) |      2 |      3 |         10 |         0 |    0 |    15 |
+| CheckboxGroup       |      [9](#checkboxgroup) |       [8](#checkboxgroup-추가-속성) |      6 |      4 |          7 |         0 |    0 |    17 |
+| CollectionCard      |                        — |      [6](#collectioncard-추가-속성) |      3 |      0 |          3 |         0 |    0 |     6 |
+| ColorArea           |                        — |           [7](#colorarea-추가-속성) |      0 |      0 |          7 |         0 |    0 |     7 |
+| ColorField          |         [8](#colorfield) |         [12](#colorfield-추가-속성) |      5 |      4 |         11 |         0 |    0 |    20 |
+| ColorPicker         |                        — |         [3](#colorpicker-추가-속성) |      1 |      0 |          1 |         1 |    0 |     3 |
+| ColorSlider         |        [1](#colorslider) |         [5](#colorslider-추가-속성) |      0 |      1 |          5 |         0 |    0 |     6 |
+| ColorSwatch         |        [2](#colorswatch) |         [2](#colorswatch-추가-속성) |      2 |      1 |          1 |         0 |    0 |     4 |
+| ColorSwatchPicker   |  [3](#colorswatchpicker) |   [3](#colorswatchpicker-추가-속성) |      4 |      0 |          2 |         0 |    0 |     6 |
+| ColorWheel          |         [1](#colorwheel) |          [2](#colorwheel-추가-속성) |      1 |      0 |          2 |         0 |    0 |     3 |
+| ComboBox            |          [11](#combobox) |           [17](#combobox-추가-속성) |      6 |      6 |         16 |         0 |    0 |    28 |
+| Command             |                        — |             [6](#command-추가-속성) |      0 |      0 |          6 |         0 |    0 |     6 |
+| ContextualHelp      |     [8](#contextualhelp) |                                   — |      2 |      0 |          6 |         0 |    0 |     8 |
+| CustomDialog        |       [4](#customdialog) |        [1](#customdialog-추가-속성) |      2 |      0 |          3 |         0 |    0 |     5 |
+| DateField           |          [7](#datefield) |          [20](#datefield-추가-속성) |      5 |      4 |         18 |         0 |    0 |    27 |
+| DatePicker          |         [7](#datepicker) |         [25](#datepicker-추가-속성) |      5 |      5 |         22 |         0 |    0 |    32 |
+| DateRangePicker     |    [7](#daterangepicker) |    [26](#daterangepicker-추가-속성) |      4 |      5 |         24 |         0 |    0 |    33 |
+| Dialog              |             [1](#dialog) |              [1](#dialog-추가-속성) |      1 |      0 |          1 |         0 |    0 |     2 |
+| Disclosure          |         [3](#disclosure) |          [4](#disclosure-추가-속성) |      3 |      1 |          3 |         0 |    0 |     7 |
+| DropZone            |           [3](#dropzone) |            [3](#dropzone-추가-속성) |      2 |      3 |          1 |         0 |    0 |     6 |
+| EventCalendar       |                        — |      [16](#eventcalendar-추가-속성) |      8 |      2 |          0 |         6 |    0 |    16 |
+| FileTrigger         |                        — |         [4](#filetrigger-추가-속성) |      0 |      0 |          4 |         0 |    0 |     4 |
+| FileUpload          |                        — |          [8](#fileupload-추가-속성) |      1 |      0 |          0 |         7 |    0 |     8 |
+| FilterBar           |                        — |           [8](#filterbar-추가-속성) |      3 |      1 |          0 |         4 |    0 |     8 |
+| Form                |               [7](#form) |                [2](#form-추가-속성) |      5 |      1 |          3 |         0 |    0 |     9 |
+| frame               |                        — |               [7](#frame-추가-속성) |      1 |      1 |          3 |         1 |    1 |     7 |
+| FullscreenDialog    |   [2](#fullscreendialog) |    [1](#fullscreendialog-추가-속성) |      1 |      0 |          2 |         0 |    0 |     3 |
+| Gantt               |                        — |              [21](#gantt-추가-속성) |      9 |      1 |          0 |        11 |    0 |    21 |
+| GridList            |           [4](#gridlist) |            [7](#gridlist-추가-속성) |      5 |      1 |          5 |         0 |    0 |    11 |
+| Icon                |                        — |                [3](#icon-추가-속성) |      2 |      1 |          0 |         0 |    0 |     3 |
+| IllustratedMessage  | [2](#illustratedmessage) |  [2](#illustratedmessage-추가-속성) |      2 |      2 |          0 |         0 |    0 |     4 |
+| Image               |              [3](#image) |                                   — |      0 |      2 |          0 |         1 |    0 |     3 |
+| ImageCoordinator    |   [2](#imagecoordinator) |                                   — |      0 |      0 |          0 |         2 |    0 |     2 |
+| ImageCropper        |                        — |       [18](#imagecropper-추가-속성) |      1 |      0 |          0 |        17 |    0 |    18 |
+| InlineAlert         |        [2](#inlinealert) |         [2](#inlinealert-추가-속성) |      2 |      2 |          0 |         0 |    0 |     4 |
+| LabeledValue        |       [6](#labeledvalue) |                                   — |      3 |      3 |          0 |         0 |    0 |     6 |
+| Link                |               [4](#link) |                [7](#link-추가-속성) |      5 |      1 |          5 |         0 |    0 |    11 |
+| LinkButton          |         [9](#linkbutton) |          [2](#linkbutton-추가-속성) |      4 |      2 |          5 |         0 |    0 |    11 |
+| ListBox             |                        — |             [6](#listbox-추가-속성) |      1 |      1 |          4 |         0 |    0 |     6 |
+| Menu                |               [1](#menu) |                [6](#menu-추가-속성) |      1 |      1 |          5 |         0 |    0 |     7 |
+| Meter               |              [5](#meter) |               [5](#meter-추가-속성) |      4 |      2 |          4 |         0 |    0 |    10 |
+| Nav                 |                        — |                 [3](#nav-추가-속성) |      1 |      1 |          1 |         0 |    0 |     3 |
+| NavigationMenu      |                        — |     [14](#navigationmenu-추가-속성) |      7 |      1 |          1 |         5 |    0 |    14 |
+| NumberField         |        [9](#numberfield) |        [16](#numberfield-추가-속성) |      6 |      5 |         14 |         0 |    0 |    25 |
+| OtpInput            |                        — |           [18](#otpinput-추가-속성) |      1 |      3 |         14 |         0 |    0 |    18 |
+| Pagination          |                        — |          [4](#pagination-추가-속성) |      4 |      0 |          0 |         0 |    0 |     4 |
+| Popover             |            [1](#popover) |             [6](#popover-추가-속성) |      1 |      0 |          6 |         0 |    0 |     7 |
+| PreviewTrigger      |                        — |      [4](#previewtrigger-추가-속성) |      0 |      0 |          4 |         0 |    0 |     4 |
+| ProductCard         |        [5](#productcard) |                                   — |      2 |      0 |          3 |         0 |    0 |     5 |
+| ProgressBar         |        [4](#progressbar) |         [6](#progressbar-추가-속성) |      3 |      2 |          5 |         0 |    0 |    10 |
+| ProgressCircle      |     [6](#progresscircle) |                                   — |      2 |      0 |          4 |         0 |    0 |     6 |
+| RadioGroup          |         [8](#radiogroup) |          [9](#radiogroup-추가-속성) |      5 |      4 |          8 |         0 |    0 |    17 |
+| RangeCalendar       |      [1](#rangecalendar) |      [17](#rangecalendar-추가-속성) |      0 |      2 |         16 |         0 |    0 |    18 |
+| RangeSlider         |       [15](#rangeslider) |                                   — |      6 |      1 |          8 |         0 |    0 |    15 |
+| Rating              |                        — |              [7](#rating-추가-속성) |      2 |      1 |          3 |         1 |    0 |     7 |
+| ResizablePanelGroup |                        — | [4](#resizablepanelgroup-추가-속성) |      2 |      0 |          0 |         2 |    0 |     4 |
+| SearchField         |        [8](#searchfield) |        [13](#searchfield-추가-속성) |      5 |      4 |         12 |         0 |    0 |    21 |
+| SegmentedControl    |   [3](#segmentedcontrol) |    [2](#segmentedcontrol-추가-속성) |      1 |      1 |          3 |         0 |    0 |     5 |
+| Select              |            [11](#select) |             [13](#select-추가-속성) |      6 |      5 |         13 |         0 |    0 |    24 |
+| SelectBoxGroup      |     [7](#selectboxgroup) |      [1](#selectboxgroup-추가-속성) |      0 |      1 |          7 |         0 |    0 |     8 |
+| Separator           |          [2](#separator) |           [1](#separator-추가-속성) |      2 |      0 |          1 |         0 |    0 |     3 |
+| Sheet               |                        — |               [6](#sheet-추가-속성) |      1 |      0 |          5 |         0 |    0 |     6 |
+| SideNav             |            [3](#sidenav) |             [1](#sidenav-추가-속성) |      0 |      1 |          3 |         0 |    0 |     4 |
+| SideNavPanel        |       [1](#sidenavpanel) |                                   — |      0 |      0 |          0 |         1 |    0 |     1 |
+| Skeleton            |           [1](#skeleton) |                                   — |      0 |      0 |          0 |         1 |    0 |     1 |
+| Slider              |             [8](#slider) |              [7](#slider-추가-속성) |      8 |      1 |          6 |         0 |    0 |    15 |
+| StatusLight         |        [4](#statuslight) |                                   — |      2 |      1 |          0 |         0 |    1 |     4 |
+| StepList            |                        — |            [9](#steplist-추가-속성) |      3 |      0 |          0 |         6 |    0 |     9 |
+| Switch              |             [7](#switch) |              [7](#switch-추가-속성) |      2 |      3 |          9 |         0 |    0 |    14 |
+| Table               |              [4](#table) |              [22](#table-추가-속성) |      6 |      1 |          5 |        14 |    0 |    26 |
+| Tabs                |               [2](#tabs) |                [6](#tabs-추가-속성) |      2 |      1 |          5 |         0 |    0 |     8 |
+| TagGroup            |          [10](#taggroup) |            [7](#taggroup-추가-속성) |      5 |      5 |          6 |         1 |    0 |    17 |
+| Text                |                        — |                [2](#text-추가-속성) |      0 |      1 |          1 |         0 |    0 |     2 |
+| TextArea            |          [12](#textarea) |            [8](#textarea-추가-속성) |      6 |      4 |         10 |         0 |    0 |    20 |
+| TextField           |          [8](#textfield) |          [13](#textfield-추가-속성) |      5 |      4 |         12 |         0 |    0 |    21 |
+| TimeField           |          [7](#timefield) |          [17](#timefield-추가-속성) |      5 |      3 |         16 |         0 |    0 |    24 |
+| Timeline            |                        — |            [4](#timeline-추가-속성) |      3 |      1 |          0 |         0 |    0 |     4 |
+| ToggleButton        |       [4](#togglebutton) |        [6](#togglebutton-추가-속성) |      4 |      2 |          4 |         0 |    0 |    10 |
+| ToggleButtonGroup   |  [6](#togglebuttongroup) |   [6](#togglebuttongroup-추가-속성) |      6 |      1 |          5 |         0 |    0 |    12 |
+| TokenField          |                        — |         [17](#tokenfield-추가-속성) |      4 |      6 |          5 |         0 |    2 |    17 |
+| Toolbar             |                        — |             [8](#toolbar-추가-속성) |      5 |      0 |          2 |         1 |    0 |     8 |
+| Tooltip             |                        — |            [12](#tooltip-추가-속성) |      2 |      0 |         10 |         0 |    0 |    12 |
+| Tree                |               [1](#tree) |                [8](#tree-추가-속성) |      2 |      1 |          6 |         0 |    0 |     9 |
+| UserCard            |           [5](#usercard) |                                   — |      2 |      0 |          3 |         0 |    0 |     5 |
+| **합계**            |                      365 |                                 969 |    507 |    203 |        478 |       141 |    5 | 1,334 |
+
+## 20. 추가 969건의 실행 근거
+
+[104종별 색인으로 돌아가기](#19-전체-104종의-api-분류표) · [분류와 검증 범위](#17-추가-969건과-전체-api-분류) · [구현에서 확인한 차이](#18-구현에서-확인한-차이와-권장-아키텍처)
+
+속성명 뒤에는 설치 타입 대조 결과와 **주분류**를 적었다. 괄호 안은 함께 관여하는 역할이다. 예를 들어 **R** (D)는 React Aria가 동작을 맡고 디자인에도 쓰이는 값이다. ‘공통’은 S2·RAC 양쪽, ‘RAC만’은 RAC 한쪽에 키가 있는 경우다. ‘동명 없음’은 §3의 대조 대상 양쪽에서 같은 키를 찾지 못한 경우다. 수신 부품이나 처리 함수의 링크가 첫 근거이고 뒤의 숫자 링크는 같은 행의 추가 근거다.
+
+| 표기 | 실행 책임                       |
+| ---- | ------------------------------- |
+| D    | Composition Design API          |
+| C    | Composition 콘텐츠·슬롯·데이터  |
+| R    | React Aria Behavior API         |
+| X    | Composition 자체 상태·동작·연산 |
+| H    | HTML·ARIA 직접 처리             |
+
+### ActionButton 추가 속성
+
+- `avatar` · 동명 없음 · **C** · [`Avatar.src`](../../../packages/shared/src/catalog/document/selectionCompositesOrigins.ts#L356) — 버튼의 아바타 슬롯에 이미지 주소를 지정한다.
+- `badge` · 동명 없음 · **C** · [`Badge.value`](../../../packages/shared/src/catalog/document/selectionCompositesOrigins.ts#L367) — 알림 배지에 표시할 개수를 전달한다.
+- `icon` · 동명 없음 · **C** · [`Icon.iconName`](../../../packages/shared/src/catalog/document/selectionCompositesOrigins.ts#L377) — 버튼에 배치하는 아이콘 자식의 모양을 고른다.
+- `label` · 동명 없음 · **C** · [`Text.children`](../../../packages/shared/src/catalog/document/selectionCompositesOrigins.ts#L387) — 버튼의 라벨을 원본의 텍스트 자식에 연결한다.
+
+### ActionButtonGroup 추가 속성
+
+- `menubarLoop` · 동명 없음 · **X** · [`ActionButtonGroup · 소비 경로 없음`](../../../packages/shared/src/catalog/bindings/ActionButtonGroup.binding.ts#L10) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L202) [3](../../../packages/shared/src/catalog/document/menubarOrigins.ts#L29) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L196) — Toolbar의 조건부 키를 상속한다. true·false 모두 문서 입력까지 남으나 그룹과 Toolbar에 loop가 전달되지 않았다. 실제 소비자는 catalogMenubar가 켜진 별도 Toolbar다.
+
+### ActionMenu 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · ActionMenu 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `trigger` · 동명 없음 · **R** · [`MenuTrigger.trigger`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5666) [2](../../../packages/shared/src/components/MenuTrigger.tsx#L40) — 메뉴를 여는 제스처를 MenuTrigger로 전달한다.
+
+### AlertDialog 추가 속성
+
+- `isOpen` · 동명 없음 · **R** (D·X) · [`DialogTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L9264) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 DialogTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+
+### Autocomplete 추가 속성
+
+- `defaultInputValue` · 공통 · **R** (X) · [`Autocomplete.defaultInputValue → inputValue`](../../../packages/shared/src/catalog/runtime/dom/bindings.menu.ts#L46) [2](../../../packages/shared/src/catalog/runtime/dom/bindings.menu.ts#L72) — 초기 검색어를 제어 입력값으로 사용한다. Command나 서버 필터가 결합될 때 상위 검색 상태도 읽는다.
+
+### Avatar 추가 속성
+
+- `initials` · 동명 없음 · **C** · [`Avatar 대체 텍스트`](../../../packages/shared/src/components/Avatar.tsx#L123) — 이미지를 대체하는 이니셜을 우선 사용한다. 미지정 시 alt 일부 또는 물음표를 쓴다.
+
+### Badge 추가 속성
+
+- `isDot` · 동명 없음 · **D** · [`Badge.data-dot`](../../../packages/shared/src/components/Badge.tsx#L108) — 숫자와 본문을 생략하고 점으로 표시한다.
+- `isPulsing` · 동명 없음 · **D** · [`Badge.data-pulsing`](../../../packages/shared/src/components/Badge.tsx#L102) — 맥동 애니메이션용 상태 속성을 지정한다.
+- `value` · 동명 없음 · **C** (D) · [`Badge → catalogNotificationBadgeText`](../../../packages/shared/src/components/Badge.tsx#L105) [2](../../../packages/shared/src/components/Badge.tsx#L110) — 알림 수를 본문으로 변환하고 자릿수에 맞는 표현도 고른다.
+
+### Breadcrumbs 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · Breadcrumbs 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `menuIcon` · 동명 없음 · **C** · [`Breadcrumbs · 접힘 버튼 아이콘`](../../../packages/shared/src/catalog/runtime/breadcrumbsCollapse.ts#L52) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L702) — 중간 경로가 접힐 때 폴더 메뉴 아이콘을 교체한다.
+- `separatorIcon` · 동명 없음 · **C** · [`Icon.iconName`](../../../packages/shared/src/catalog/runtime/presence.ts#L5342) — 각 경로 사이에 배치할 구분 아이콘을 지정한다.
+- `isDisabled` · 공통 · **R** (D) · [`Breadcrumbs.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L649) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L689) [3](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L777) — 경로 탐색과 접힘 메뉴에 비활성 상태를 전달한다.
+
+### Button 추가 속성
+
+- `icon` · 동명 없음 · **C** · [`Icon.iconName`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5270) — 버튼에 배치하는 아이콘 자식의 모양을 고른다.
+- `label` · 동명 없음 · **C** · [`Text.children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5280) — 버튼의 라벨을 원본의 텍스트 자식에 연결한다.
+- `autoFocus` · 공통 · **R** · [`Button.autoFocus`](../../../packages/shared/src/catalog/runtime/dom/bindings.button.ts#L90) [2](../../../packages/shared/src/components/Button.tsx#L130) — 마운트 시 포커스를 요청한다.
+- `isDisabled` · 공통 · **R** (D) · [`Button.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/bindings.button.ts#L86) [2](../../../packages/shared/src/components/Button.tsx#L130) — 비활성 상태만 명시해 부모 문맥을 유지한다.
+- `isPending` · 공통 · **R** (D) · [`Button.isPending`](../../../packages/shared/src/catalog/runtime/dom/bindings.button.ts#L89) [2](../../../packages/shared/src/components/Button.tsx#L126) — 처리 중 누르기를 막고 진행 표시를 구성한다.
+- `type` · 공통 · **R** (H) · [`Button.type`](../../../packages/shared/src/catalog/runtime/dom/bindings.button.ts#L83) [2](../../../packages/shared/src/components/Button.tsx#L130) — 일반·제출·초기화 버튼의 폼 동작을 정한다.
+
+### Calendar 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (R·X) · [`컬렉션 행 → Calendar.isDateUnavailable`](../../../packages/shared/src/catalog/document/unavailableDates.ts#L20) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4919) [3](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L48) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L251) [5](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — unavailable 필드가 매핑된 행의 날짜를 읽어 금지 날짜 조건에 합친다. 원본 데이터 바인딩은 Composition이 해석한다.
+- `autoFocus` · 공통 · **R** · [`Calendar.autoFocus`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L253) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 초기 포커스 적용 여부를 전달한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `calendarSystem` · 동명 없음 · **R** (C·X) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L264) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) [3](../../../packages/shared/src/catalog/runtime/calendarFormat.ts#L7) — 작성한 달력 체계를 Intl.Locale의 calendar 확장으로 바꾸고 명시하거나 상속한 언어에 합친다.
+- `firstDayOfWeek` · 공통 · **R** (D) · [`Calendar.firstDayOfWeek`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L247) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 유효한 요일을 지정하면 주 시작일로 사용하고 생략 시 지역 기본값을 쓴다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isDateUnavailable` · 공통 · **R** (C·X) · [`Calendar.isDateUnavailable`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L251) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) [4](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L42) — 요일·날짜·기간·연결한 행을 묶어 선택 금지 판정 함수를 만든다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isDisabled` · 공통 · **R** (D) · [`Calendar.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L243) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 상호작용 금지 여부를 지정한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isInvalid` · 공통 · **R** (D) · [`Calendar.isInvalid`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L245) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 선택값의 오류 상태를 전달한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isReadOnly` · 공통 · **R** (D) · [`Calendar.isReadOnly`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L244) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 읽기 전용 상태를 지정한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `locale` · 동명 없음 · **R** (C) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L264) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L28) [3](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) — 해당 부품을 감싼 I18nProvider에서 입력·표시용 지역 규칙을 정한다. 달력 체계가 있으면 로케일에 합친다.
+- `maxValue` · 공통 · **R** (D) · [`Calendar.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L249) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) [4](../../../packages/shared/src/catalog/runtime/dateValueRead.ts#L35) — 문서의 최댓값을 날짜 객체로 변환한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `minValue` · 공통 · **R** (D) · [`Calendar.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L248) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) [4](../../../packages/shared/src/catalog/runtime/dateValueRead.ts#L35) — 문서의 최솟값을 날짜 객체로 변환한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `pageBehavior` · 공통 · **R** (D) · [`Calendar.pageBehavior`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L246) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 페이지 이동 단위를 single 또는 visible로 정한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `selectionAlignment` · 공통 · **R** (D) · [`Calendar.selectionAlignment`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L255) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) — 선택 날짜를 표시 구간의 어느 쪽에 맞출지 전달한다. Picker 내부에서도 달력 자체 설정을 전달한다.
+- `selectionMode` · 공통 · **R** (X) · [`Calendar.selectionMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L389) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L406) — 단독 달력에서는 single 또는 multiple로 전달한다. Picker 내부에서는 자체 설정을 생략한다.
+- `value` · 공통 · **R** (D·X) · [`Calendar.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L396) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L404) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L408) — 선택 방식에 맞춰 날짜 객체 하나 또는 목록으로 변환하고 실행 중 변경을 해당 방식으로 반영한다. Picker 안에서는 그 문맥을 따른다.
+- `visibleDuration` · RAC만 · **R** (D) · [`Calendar.visibleDuration`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L256) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/document/valueType.ts#L132) — days·weeks·months 중 하나만 있는 양의 정수 기간을 전달한다. Picker 내부에서도 달력 자체 설정을 전달한다.
+- `weeksInMonth` · RAC만 · **R** (D) · [`Calendar.weeksInMonth`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L259) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L388) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L125) — 양의 정수 주 수만 전달한다. 잘못된 값은 생략한다. Picker 내부에서도 달력 자체 설정을 전달한다.
+
+### CardView 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · CardView 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+
+### Carousel 추가 속성
+
+- `align` · 동명 없음 · **D** · [`Carousel.align`](../../../packages/shared/src/catalog/runtime/carouselIndicatorLayout.ts#L131) — 각 페이지에서 슬라이드를 시작·가운데·끝에 맞춘다.
+- `autoSlidesPerPage` · 동명 없음 · **D** · [`Carousel.autoSlidesPerPage`](../../../packages/shared/src/catalog/runtime/carouselIndicatorLayout.ts#L119) [2](../../../packages/shared/src/catalog/runtime/carouselLayout.ts#L157) — 고정 분할 대신 실측 크기로 페이지를 나눈다.
+- `orientation` · 동명 없음 · **D** (X) · [`Carousel.orientation`](../../../packages/shared/src/catalog/runtime/carouselLayout.ts#L146) [2](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L358) — 가로·세로 축을 정하고 크기 계산과 스크롤 좌표에 반영한다.
+- `showIndicators` · 동명 없음 · **D** · [`Carousel.indicators`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L681) [2](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L705) — 활성 상태에서 페이지가 둘 이상이면 표시기를 노출한다. 작성한 부품이 없으면 기본 표시기를 그린다.
+- `showProgress` · 동명 없음 · **D** · [`Carousel.progress`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L364) [2](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L682) — 스크롤 진행 표시를 그릴지 결정한다.
+- `slidesPerPage` · 동명 없음 · **D** · [`Carousel.slidesPerPage`](../../../packages/shared/src/catalog/runtime/carouselLayout.ts#L159) [2](../../../packages/shared/src/catalog/runtime/carouselLayout.ts#L166) — 한 페이지에 들어가는 카드 수와 폭·높이 비율을 정한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Carousel → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L5196) [3](../../../packages/shared/src/catalog/resolution/resolver.ts#L5246) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 슬라이드로 반복할 컬렉션 행을 읽는다.
+- `defaultPage` · 동명 없음 · **X** · [`Carousel.defaultPage`](../../../packages/shared/src/catalog/runtime/carouselLayout.ts#L87) [2](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L405) — 시작 페이지 번호를 스크롤 위치로 바꾸고 범위 안으로 제한한다.
+- `defaultPlaying` · 동명 없음 · **X** · [`Carousel.defaultPlaying`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L278) — 자동 재생을 초기화하며 동작 감소 환경과 실행 중 재정의를 고려한다.
+- `drag` · 동명 없음 · **X** · [`Carousel.drag`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L616) — 드래그를 시작할 수 있는지 검사한다.
+- `dragFree` · 동명 없음 · **X** · [`Carousel.dragFree`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L658) — 자유 이동 시 드래그가 끝나도 고정 위치로 맞추지 않는다.
+- `interval` · 동명 없음 · **X** · [`Carousel.interval`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L349) — 자동 이동 타이머에 간격을 적용한다.
+- `isDisabled` · 동명 없음 · **X** (D·R·H) · [`Carousel.disabled → ButtonContext`](../../../packages/shared/src/catalog/runtime/carouselLayout.ts#L54) [2](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L548) [3](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L574) [4](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L700) — 자동 이동·드래그를 막고 이동 버튼을 숨긴다. 활성일 때만 region 역할을 부여한다.
+- `loop` · 동명 없음 · **X** (R) · [`Carousel.loop → ButtonContext`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L300) [2](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L559) [3](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L700) — 양 끝에서의 순환과 이전·다음 버튼의 비활성화를 결정한다.
+- `skipSnaps` · 동명 없음 · **X** · [`Carousel.skipSnaps`](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L474) [2](../../../packages/shared/src/catalog/runtime/carousel.components.tsx#L663) — 중간 정지 지점을 건너뛸지 계산하고 CSS 스냅 정지도 바꾼다.
+
+### Cascader 추가 속성
+
+- `displayMode` · 동명 없음 · **D** · [`Cascader.displayMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L132) [2](../../../packages/shared/src/components/Cascader.tsx#L339) — 선택된 경로를 어떤 방식으로 표시할지 정한다.
+- `isQuiet` · 동명 없음 · **D** · [`Cascader.data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L111) — 조용한 필드 표현을 지정한다.
+- `labelAlign` · 동명 없음 · **D** · [`Cascader.data-label-align`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L110) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L794) — 레이블 정렬을 폼 설정과 조합한다.
+- `labelPosition` · 동명 없음 · **D** · [`Cascader.data-label-position`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L109) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L793) — 레이블을 위 또는 옆에 배치한다.
+- `necessityIndicator` · 동명 없음 · **D** · [`필드 레이블 표시`](../../../packages/shared/src/catalog/runtime/presence.ts#L6265) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L6326) — 레이블의 필수 문구와 아이콘 표시를 결정한다.
+- `size` · 동명 없음 · **D** · [`Cascader.data-size`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L108) [2](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L12983) — 선택 필드의 크기 단계를 지정한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Cascader → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L1036) [3](../../../packages/shared/src/catalog/runtime/cascader.ts#L405) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 필드 매핑에서 단계별 상위 항목과 목록을 연결한다.
+- `description` · 동명 없음 · **C** (R) · [`useField.description`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L116) [2](../../../packages/shared/src/components/Cascader.tsx#L411) — 설명 또는 중복 키 경고가 추가된 설명을 연결한다.
+- `errorMessage` · 동명 없음 · **C** (R) · [`useField.errorMessage`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L118) [2](../../../packages/shared/src/components/Cascader.tsx#L414) — 오류가 표시되는 동안 설명에 연결할 문구다.
+- `label` · 동명 없음 · **C** (R) · [`useField.label`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L112) [2](../../../packages/shared/src/components/Cascader.tsx#L411) — 표시할 이름을 정하고 필드 이름 연결에 사용한다.
+- `placeholder` · 동명 없음 · **C** · [`Cascader 표시 텍스트`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L113) [2](../../../packages/shared/src/components/Cascader.tsx#L408) — 선택 값이 없을 때 안내 문구를 제공한다.
+- `separator` · 동명 없음 · **C** · [`Cascader.separator`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L133) [2](../../../packages/shared/src/components/Cascader.tsx#L359) — 표시 경로에 넣을 구분 문자열을 지정한다.
+- `isDisabled` · 동명 없음 · **R** (H) · [`useMenuTrigger.isDisabled`](../../../packages/shared/src/components/Cascader.tsx#L421) [2](../../../packages/shared/src/components/Cascader.tsx#L481) — 트리거를 비활성화하고 폼용 입력에도 disabled를 적용한다.
+- `isInvalid` · 동명 없음 · **R** · [`useFormValidationState → useField.isInvalid`](../../../packages/shared/src/components/Cascader.tsx#L317) [2](../../../packages/shared/src/components/Cascader.tsx#L417) — 검증 결과의 오류 상태를 필드에 연결한다.
+- `isOpen` · 동명 없음 · **R** (X) · [`useMenuTriggerState → useMenuTrigger / useOverlayTrigger`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L144) [2](../../../packages/shared/src/components/Cascader.tsx#L325) [3](../../../packages/shared/src/components/Cascader.tsx#L420) — 열림 상태를 React Stately에 연결하고 모드에 맞는 React Aria 트리거를 사용한다.
+- `isRequired` · 동명 없음 · **R** (H) · [`useFormValidationState.isRequired`](../../../packages/shared/src/components/Cascader.tsx#L316) [2](../../../packages/shared/src/components/Cascader.tsx#L456) [3](../../../packages/shared/src/components/Cascader.tsx#L484) — 필수 검증 상태를 구성하고 네이티브 검증 시 첫 폼 입력에 required를 반영한다.
+- `allowsBranchSelection` · 동명 없음 · **X** · [`Cascader.anyLevel`](../../../packages/shared/src/catalog/runtime/cascader.ts#L405) [2](../../../packages/shared/src/catalog/runtime/cascader.ts#L431) — 마지막 잎 이외의 가지도 선택할 수 있게 한다.
+- `defaultValue` · 동명 없음 · **X** · [`cascaderStartKeys`](../../../packages/shared/src/catalog/runtime/cascader.ts#L256) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L71) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L141) — 첫 선택 키를 읽어 단일 키 또는 배열로 초기화한다.
+- `mode` · 동명 없음 · **X** (D) · [`CascaderOpenContent`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L127) [2](../../../packages/shared/src/catalog/runtime/cascader.components.tsx#L64) — 열 단위 메뉴와 트리·단계식 다이얼로그 사이에서 탐색 구조를 고른다.
+- `searchScope` · 동명 없음 · **X** · [`Cascader.open.searchScope`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L129) [2](../../../packages/shared/src/components/Cascader.tsx#L352) — 현재 수준, 하위, 전체 등 검색 범위를 선택한다.
+- `selectionMode` · 동명 없음 · **X** · [`Cascader.multiple`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L101) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L134) [3](../../../packages/shared/src/components/Cascader.tsx#L299) — 선택 정책에 따라 한 키 또는 키 목록으로 상태를 구성한다.
+- `name` · 동명 없음 · **H** · [`input.name`](../../../packages/shared/src/catalog/runtime/dom/delegated.cascader.ts#L123) [2](../../../packages/shared/src/components/Cascader.tsx#L478) — 선택 키를 전달할 폼용 네이티브 입력 이름을 지정한다.
+
+### Chart 추가 속성
+
+#### Chart 디자인 211건
+
+- `angleTicks` · 동명 없음 · **D** · [`computePolarScene`](../../../packages/rendering/src/chart/computeChartScene.ts#L318) — 방사형 차트의 각도 위치에 백분율 눈금을 넣을지 정한다.
+- `animationBegin` · 동명 없음 · **D** · [`resolveChartAnimation · FamilySceneHost`](../../../packages/rendering/src/chart/chartKinds.ts#L1024) [2](../../../packages/shared/src/components/chart/FamilySceneHost.tsx#L780) — 화면 전환 효과를 시작하기 전 대기 시간을 지정한다.
+- `animationDuration` · 동명 없음 · **D** · [`resolveChartAnimation · FamilySceneHost`](../../../packages/rendering/src/chart/chartKinds.ts#L1025) [2](../../../packages/shared/src/components/chart/FamilySceneHost.tsx#L334) — 화면 전환 애니메이션의 지속 시간을 지정한다.
+- `animationEasing` · 동명 없음 · **D** · [`resolveChartAnimation · FamilySceneHost`](../../../packages/rendering/src/chart/chartKinds.ts#L1026) [2](../../../packages/shared/src/components/chart/FamilySceneHost.tsx#L792) — 화면 전환 애니메이션의 속도 곡선을 선택한다.
+- `arcWidth` · 동명 없음 · **D** · [`resolveChartArcWidth`](../../../packages/rendering/src/chart/arcWidth.ts#L81) — 호의 굵기 프리셋 또는 직접 지정 방식을 고른다.
+- `arcWidthValue` · 동명 없음 · **D** · [`resolveChartArcWidth`](../../../packages/rendering/src/chart/arcWidth.ts#L86) — 직접 지정 방식에서 호 두께를 반지름의 비율로 정한다.
+- `areaBase` · 동명 없음 · **D** · [`artSeries`](../../../packages/rendering/src/chart/marks/art.ts#L297) — 영역의 아래쪽 채움 불투명도를 정한다.
+- `areaFade` · 동명 없음 · **D** · [`artSeries`](../../../packages/rendering/src/chart/marks/art.ts#L279) — 영역의 채움이 흐려지기 시작할 위치를 비율로 정한다.
+- `areaPeak` · 동명 없음 · **D** · [`artSeries`](../../../packages/rendering/src/chart/marks/art.ts#L298) — 영역의 채움이 가장 진한 위치의 불투명도를 정한다.
+- `arrowLength` · 동명 없음 · **D** · [`vectorFieldScene`](../../../packages/rendering/src/chart/families/plot/vectorField.ts#L151) — 벡터를 나타내는 화살표 길이를 정한다.
+- `axisBadge` · 동명 없음 · **D** · [`chartAxisBadgeOf`](../../../packages/rendering/src/chart/hoverKinds.ts#L264) — 축에 표시할 강조 배지의 구성을 지정한다.
+- `axisLine` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L164) — 축 자체의 선을 그릴지 정한다.
+- `bandArc` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L89) — 게이지의 마지막 구간에 경고 호를 표시할지 정한다.
+- `bandCenterLine` · 동명 없음 · **D** · [`artBands`](../../../packages/rendering/src/chart/marks/art.ts#L845) — 범위 띠에 중앙선이 있으면 그 선의 모양을 정한다.
+- `bandColors` · 동명 없음 · **D** · [`drawGauge`](../../../packages/rendering/src/chart/families/kpi.ts#L291) — 게이지 수치가 속한 구간에 따라 칠 방식을 정한다.
+- `bandFill` · 동명 없음 · **D** · [`artBands`](../../../packages/rendering/src/chart/marks/art.ts#L837) — 범위 띠 내부의 채움 방식을 지정한다.
+- `bandFrom` · 동명 없음 · **D** · [`bandStartIndex`](../../../packages/rendering/src/chart/marks/seriesExtras.ts#L38) — 예측 구간부터 또는 전체 구간에 밴드를 표시한다.
+- `bandLowerLine` · 동명 없음 · **D** · [`artBands`](../../../packages/rendering/src/chart/marks/art.ts#L843) — 범위 띠 하한의 선 모양을 정한다.
+- `bands` · 동명 없음 · **D** (C) · [`gaugeModel`](../../../packages/rendering/src/chart/families/gaugeModel.ts#L110) — 게이지의 구간 경계를 지정해 색과 표시 영역을 나눈다.
+- `bandShape` · 동명 없음 · **D** · [`computeSceneOf · artBands`](../../../packages/rendering/src/chart/computeChartScene.ts#L1100) [2](../../../packages/rendering/src/chart/marks/art.ts#L791) — 범위 띠를 수염 등 어떤 형태로 표시할지 정한다.
+- `bandUpperLine` · 동명 없음 · **D** · [`artBands`](../../../packages/rendering/src/chart/marks/art.ts#L842) — 범위 띠 상한의 선 모양을 정한다.
+- `barGap` · 동명 없음 · **D** · [`chartBarOptions`](../../../packages/rendering/src/chart/marks/bar.ts#L257) — 묶음 내부의 막대 사이 간격을 정한다.
+- `barListType` · 동명 없음 · **D** · [`barListScene`](../../../packages/rendering/src/chart/families/category/barList.ts#L219) — 막대 목록에서 비율과 수치 중 어떤 기준으로 막대 길이를 정할지 고른다.
+- `barMinHeight` · 동명 없음 · **D** · [`chartBarOptions`](../../../packages/rendering/src/chart/marks/bar.ts#L279) — 막대의 화면상 최소 길이를 지정한다.
+- `barPadding` · 동명 없음 · **D** · [`chartBarPadding`](../../../packages/rendering/src/chart/marks/bar.ts#L330) — 범주 사이의 틈을 비율로 지정한다.
+- `barRadius` · 동명 없음 · **D** · [`barCorners`](../../../packages/rendering/src/chart/marks/bar.ts#L111) — 막대 전체에 기본으로 쓸 모서리 반경이다.
+- `barRadiusBottomLeft` · 동명 없음 · **D** · [`barCorners`](../../../packages/rendering/src/chart/marks/bar.ts#L116) — 막대 왼쪽 아래 모서리 반경을 따로 지정한다.
+- `barRadiusBottomRight` · 동명 없음 · **D** · [`barCorners`](../../../packages/rendering/src/chart/marks/bar.ts#L115) — 막대 오른쪽 아래 모서리 반경을 따로 지정한다.
+- `barRadiusTopLeft` · 동명 없음 · **D** · [`barCorners`](../../../packages/rendering/src/chart/marks/bar.ts#L113) — 막대 왼쪽 위 모서리 반경을 따로 지정한다.
+- `barRadiusTopRight` · 동명 없음 · **D** · [`barCorners`](../../../packages/rendering/src/chart/marks/bar.ts#L114) — 막대 오른쪽 위 모서리 반경을 따로 지정한다.
+- `barShape` · 동명 없음 · **D** · [`artBars`](../../../packages/rendering/src/chart/marks/art.ts#L567) — 누적형이 아닐 때 블록 형태의 막대를 표시할지 정한다.
+- `barTrack` · 동명 없음 · **D** · [`artBars`](../../../packages/rendering/src/chart/marks/art.ts#L556) — 누적형이 아닐 때 막대의 배경 트랙을 표시한다.
+- `baseline` · 동명 없음 · **D** · [`signBaseline`](../../../packages/rendering/src/chart/marks/annotations.ts#L121) — 손익과 색을 나눌 기준값이다. 유효한 값이 없으면 0을 쓴다.
+- `betterWhen` · 동명 없음 · **D** · [`chartTrendPaint · sparklineScene`](../../../packages/rendering/src/chart/marks/live.ts#L49) [2](../../../packages/rendering/src/chart/families/category/lines.ts#L180) — 값이 낮을 때와 높을 때 중 어느 쪽을 긍정적인 변화의 색으로 표현할지 정한다.
+- `branchLegend` · 동명 없음 · **D** (R·X) · [`withBranchLegend · ChartDrill`](../../../packages/rendering/src/chart/families/network/tree.ts#L179) [2](../../../packages/shared/src/components/chart/explore/ChartDrill.tsx#L320) — 가지 범례의 노출을 정한다. 드릴다운 가능 항목에 RAC Button을 연결한다.
+- `calendarView` · 동명 없음 · **D** · [`calendarModel`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L613) — 달력형 격자의 표시 단위를 정한다.
+- `cellPadding` · 동명 없음 · **D** · [`heatmapScene`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L363) — 열지도 칸 사이의 여백 비율을 정한다.
+- `cellRadius` · 동명 없음 · **D** · [`heatmapScene`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L365) — 열지도 각 칸의 모서리 반경을 정한다.
+- `cells` · 동명 없음 · **D** · [`waffleModel`](../../../packages/rendering/src/chart/families/category/bars.ts#L664) — 와플 차트에서 값을 나눠 그리는 칸의 총수다.
+- `cellShape` · 동명 없음 · **D** · [`waffleScene`](../../../packages/rendering/src/chart/families/category/bars.ts#L776) — 와플 차트 등의 칸을 원형 또는 각진 형태로 표시한다.
+- `cellWidth` · 동명 없음 · **D** · [`heatmapScene`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L322) — 행렬 격자의 한 칸 너비를 지정한다.
+- `centerDisc` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L87) — 게이지 중앙에 원판을 표시할지 정한다.
+- `centerLatitude` · 동명 없음 · **D** · [`turnOf`](../../../packages/rendering/src/chart/families/atlas/globe.ts#L50) — 지구본의 초기 중심 위도를 지정한다. 회전한 경우 갱신한 중심을 우선한다.
+- `centerLongitude` · 동명 없음 · **D** · [`turnOf`](../../../packages/rendering/src/chart/families/atlas/globe.ts#L47) — 지구본의 초기 중심 경도를 지정한다. 회전한 경우 갱신한 중심을 우선한다.
+- `centerValue` · 동명 없음 · **D** · [`ChartDetailTooltip`](../../../packages/shared/src/components/chart/ChartDetail.tsx#L209) — 원형 차트의 가운데에 합계 또는 현재 항목 값을 표시한다.
+- `colorBy` · 동명 없음 · **D** · [`legendColorsByCategory · computeSceneOf`](../../../packages/rendering/src/chart/layout.ts#L115) [2](../../../packages/rendering/src/chart/computeChartScene.ts#L1295) — 범주나 계열 중 색 구분에 사용할 단위를 정한다.
+- `colorEdges` · 동명 없음 · **D** · [`stepScale`](../../../packages/rendering/src/chart/families/steps.ts#L37) — 색 단계가 바뀌는 수치 경계를 직접 지정한다.
+- `colorRamp` · 동명 없음 · **D** · [`artBars · meterScene`](../../../packages/rendering/src/chart/marks/art.ts#L543) [2](../../../packages/rendering/src/chart/families/meter.ts#L137) — 값에 따라 단계적으로 다른 색을 입힌다.
+- `colorSteps` · 동명 없음 · **D** · [`stepScale · density2dScene`](../../../packages/rendering/src/chart/families/steps.ts#L39) [2](../../../packages/rendering/src/chart/families/plot/density2d.ts#L193) — 값을 색으로 나누어 보여 줄 단계 수를 정한다.
+- `columns` · 동명 없음 · **D** · [`waffleModel · meterScene`](../../../packages/rendering/src/chart/families/category/bars.ts#L668) [2](../../../packages/rendering/src/chart/families/meter.ts#L88) — 격자형 표식을 한 줄에 배치할 열의 수다.
+- `connectNulls` · 동명 없음 · **D** · [`computeSceneOf · buildLineMarks`](../../../packages/rendering/src/chart/computeChartScene.ts#L1340) [2](../../../packages/rendering/src/chart/marks/line.ts#L253) — 결측 지점 사이의 선을 이어 그릴지 정한다.
+- `connectors` · 동명 없음 · **D** · [`waterfallScene`](../../../packages/rendering/src/chart/families/category/bars.ts#L2033) — 워터폴 단계 사이의 연결선을 표시한다.
+- `cornerRadius` · 동명 없음 · **D** · [`chartPieShape`](../../../packages/rendering/src/chart/marks/pie.ts#L92) — 원형 조각 모서리의 둥근 정도를 정한다.
+- `currentValue` · 동명 없음 · **D** · [`chartCurrentOn`](../../../packages/rendering/src/chart/marks/live.ts#L99) — 마지막 관측값을 따로 표시할지 정한다.
+- `curve` · 동명 없음 · **D** · [`computePolarScene · seriesPaths`](../../../packages/rendering/src/chart/computeChartScene.ts#L377) [2](../../../packages/rendering/src/chart/marks/seriesDecor.ts#L117) — 선·영역의 점을 이을 곡선 형태를 정한다.
+- `curvedBars` · 동명 없음 · **D** · [`radialColumnScene`](../../../packages/rendering/src/chart/families/category/radial.ts#L1048) — 방사형 막대를 곡선으로 그릴지 정한다.
+- `depth` · 동명 없음 · **D** · [`skylineScene`](../../../packages/rendering/src/chart/families/category/blocks.ts#L626) — 스카이라인 블록의 원근 깊이를 결정한다.
+- `displayAllLabels` · 동명 없음 · **D** · [`chartPieShape · vennScene`](../../../packages/rendering/src/chart/marks/pie.ts#L94) [2](../../../packages/rendering/src/chart/families/network/venn.ts#L464) — 파이·벤 다이어그램에서 라벨을 모두 노출할지 정한다.
+- `dotBorder` · 동명 없음 · **D** · [`artDotBorder`](../../../packages/rendering/src/chart/marks/art.ts#L858) — 점의 테두리 굵기를 지정한다.
+- `dotPosition` · 동명 없음 · **D** · [`chartDotPosition`](../../../packages/rendering/src/chart/marks/dots.ts#L52) — 점을 표시할 위치를 고른다.
+- `dotRadius` · 동명 없음 · **D** · [`withChartPropMetrics`](../../../packages/rendering/src/chart/computeChartScene.ts#L591) — 산점도에서 점의 반지름을 정한다.
+- `dotRing` · 동명 없음 · **D** · [`withChartPropMetrics`](../../../packages/rendering/src/chart/computeChartScene.ts#L595) — 점 테두리 고리의 표시 여부를 정한다.
+- `dotRings` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L86) — 게이지에서 점으로 구성한 고리의 개수를 지정한다.
+- `drillDepth` · 동명 없음 · **D** (X) · [`treeModel`](../../../packages/rendering/src/chart/families/network/tree.ts#L108) — 드릴다운 중 현재 가지에서 보여 줄 계층 깊이를 제한한다.
+- `edgeFade` · 동명 없음 · **D** · [`computeSceneOf · SeriesRechartsChart`](../../../packages/rendering/src/chart/computeChartScene.ts#L1186) [2](../../../packages/shared/src/components/chart/RechartsChart.tsx#L1081) — 가장자리를 흐리게 표현할지 정한다.
+- `ellipsisLength` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L153) — 눈금 라벨에서 긴 글자가 생략되는 길이를 정한다.
+- `endAngle` · 동명 없음 · **D** · [`computePolarScene · d3ArcPath`](../../../packages/rendering/src/chart/computeChartScene.ts#L428) [2](../../../packages/rendering/src/chart/marks/d3Arc.ts#L190) — 호가 끝나는 각도를 정한다.
+- `endLabels` · 동명 없음 · **D** · [`drawLineExtras · currentEndMarks`](../../../packages/rendering/src/chart/marks/lineExtraMarks.ts#L126) [2](../../../packages/rendering/src/chart/marks/live.ts#L188) — 시리즈 끝에 이름을 표시할지 정한다.
+- `explode` · 동명 없음 · **D** · [`chartPieShape · pieSliceShape`](../../../packages/rendering/src/chart/marks/pie.ts#L93) [2](../../../packages/shared/src/components/chart/RechartsChart.tsx#L389) — 파이 조각을 중심에서 떼어 배치할지 정한다.
+- `facetColumns` · 동명 없음 · **D** · [`facetScene`](../../../packages/rendering/src/chart/families/facets.ts#L110) — 분할 패널의 요청 열 수를 실제로 들어갈 열 수와 대조한다.
+- `fillAbove` · 동명 없음 · **D** · [`artAbove`](../../../packages/rendering/src/chart/marks/art.ts#L429) — 선 차트에서 선 위쪽의 채움 여부를 정한다.
+- `fillArea` · 동명 없음 · **D** · [`computePolarScene · ecdfScene`](../../../packages/rendering/src/chart/computeChartScene.ts#L374) [2](../../../packages/rendering/src/chart/families/plot/ecdf.ts#L216) — 선이 감싸는 면을 채울지 정한다.
+- `fillGrid` · 동명 없음 · **D** · [`computePolarScene · SeriesRechartsChart`](../../../packages/rendering/src/chart/computeChartScene.ts#L491) [2](../../../packages/shared/src/components/chart/RechartsChart.tsx#L1718) — 방사형 격자 내부를 채울지 정한다.
+- `fillPattern` · 동명 없음 · **D** · [`withChartEffects`](../../../packages/rendering/src/chart/marks/effects.ts#L100) — 막대와 면 등 시리즈를 채우는 무늬를 고른다.
+- `fit` · 동명 없음 · **D** (X) · [`drawScatterNotes`](../../../packages/rendering/src/chart/marks/lineExtraMarks.ts#L276) — 선형 추세선 표시를 켜면 보이는 점에 맞춘 최소제곱 직선을 그린다.
+- `frontRate` · 동명 없음 · **D** · [`skylineScene`](../../../packages/rendering/src/chart/families/category/blocks.ts#L600) — 스카이라인의 앞줄 비율을 라벨이나 띠 형태로 표시한다.
+- `funnelOrientation` · 동명 없음 · **D** · [`chartFunnelOrientation`](../../../packages/rendering/src/chart/chartKinds.ts#L991) — 퍼널 단계를 가로 또는 세로 방향으로 배치한다.
+- `gaugeScale` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L81) — 게이지의 눈금자를 안쪽 또는 바깥쪽에 배치한다.
+- `glow` · 동명 없음 · **D** · [`withChartEffects`](../../../packages/rendering/src/chart/marks/effects.ts#L103) — 도형과 선에 광택 번짐 효과를 줄지 정한다.
+- `glowBlur` · 동명 없음 · **D** · [`chartGlow`](../../../packages/rendering/src/chart/marks/effects.ts#L51) — 번짐의 흐림 정도를 정한다.
+- `glowOpacity` · 동명 없음 · **D** · [`chartGlow`](../../../packages/rendering/src/chart/marks/effects.ts#L54) — 번짐의 불투명도를 지정한다.
+- `glowX` · 동명 없음 · **D** · [`chartGlow`](../../../packages/rendering/src/chart/marks/effects.ts#L52) — 번짐을 가로로 이동한다.
+- `glowY` · 동명 없음 · **D** · [`chartGlow`](../../../packages/rendering/src/chart/marks/effects.ts#L53) — 번짐을 세로로 이동한다.
+- `graticule` · 동명 없음 · **D** · [`bubbleMapScene · choroplethScene`](../../../packages/rendering/src/chart/families/atlas/bubbleMap.ts#L88) [2](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L232) — 지도에 경·위도 격자를 그릴지 정한다.
+- `gridDirection` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L170) — 격자선을 그릴 방향을 지정한다.
+- `gridFade` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L174) — 격자선 가장자리를 흐리게 표현할지 정한다.
+- `gridLine` · 동명 없음 · **D** · [`computePolarScene · pushGuides`](../../../packages/rendering/src/chart/computeChartScene.ts#L487) [2](../../../packages/rendering/src/chart/axes.ts#L305) — 격자선의 표시 방식을 지정한다.
+- `gridRings` · 동명 없음 · **D** · [`computePolarScene`](../../../packages/rendering/src/chart/computeChartScene.ts#L361) — 방사형 격자의 고리 수를 정한다. 양수일 때 적용한다.
+- `gridStripes` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L177) — 교대로 배경 띠를 그릴지 정한다.
+- `gridType` · 동명 없음 · **D** · [`computePolarScene · SeriesRechartsChart`](../../../packages/rendering/src/chart/computeChartScene.ts#L484) [2](../../../packages/shared/src/components/chart/RechartsChart.tsx#L1711) — 방사형 격자의 모양을 정한다.
+- `groupPadding` · 동명 없음 · **D** · [`chartBarPadding`](../../../packages/rendering/src/chart/marks/bar.ts#L326) — 두 시리즈 이상이고 누적·비율 누적이 아니면 묶음 사이 간격을 픽셀로 정한다.
+- `guideBar` · 동명 없음 · **D** · [`chartBarOptions · radialColumnScene`](../../../packages/rendering/src/chart/marks/bar.ts#L258) [2](../../../packages/rendering/src/chart/families/category/radial.ts#L1047) — 막대가 차지할 영역에 안내 막대를 표시할지 정한다.
+- `guideLine` · 동명 없음 · **D** · [`chartGuideOf`](../../../packages/rendering/src/chart/hoverKinds.ts#L254) — 가리킨 대상을 표시할 안내선의 방식을 선택한다.
+- `guideWidth` · 동명 없음 · **D** · [`chartHoverGuide`](../../../packages/rendering/src/chart/hoverGeometry.ts#L94) — 안내선 굵기를 정한다.
+- `hexSize` · 동명 없음 · **D** (X) · [`hexbinScene`](../../../packages/rendering/src/chart/families/plot/hexbin.ts#L132) — 육각형의 크기를 지정해 점이 묶일 공간 단위도 바꾼다.
+- `hoverPoint` · 동명 없음 · **D** · [`chartHoverPointOf`](../../../packages/rendering/src/chart/hoverKinds.ts#L282) — 가리킨 지점에 표시할 점 표식을 선택한다.
+- `hoverStyle` · 동명 없음 · **D** · [`chartSpotlightOn · cellHover`](../../../packages/rendering/src/chart/hoverKinds.ts#L144) [2](../../../packages/rendering/src/chart/families/matrix/grid.ts#L76) — 강조·확대 등 가리킨 대상의 표현을 고른다.
+- `includeZero` · 동명 없음 · **D** · [`chartValueTicks`](../../../packages/rendering/src/chart/layout.ts#L926) — 값 축의 범위에 0을 포함할지 정한다.
+- `independent` · 동명 없음 · **D** · [`bulletModel`](../../../packages/rendering/src/chart/families/kpi.ts#L807) — 불릿 차트에서 항목별 눈금을 독립적으로 쓸지 정한다.
+- `innerRadius` · 동명 없음 · **D** · [`computeSceneOf · withChartArcHole`](../../../packages/rendering/src/chart/computeChartScene.ts#L957) [2](../../../packages/rendering/src/chart/arcWidth.ts#L126) — 도넛 등의 안쪽 반지름을 정한다.
+- `invertFields` · 동명 없음 · **D** (C) · [`parallelModel`](../../../packages/rendering/src/chart/families/matrix/parallel.ts#L49) — 병렬 좌표의 지정한 열들에서 축 표시 방향을 뒤집는다.
+- `isAnimationActive` · 동명 없음 · **D** · [`resolveChartAnimation · FamilySceneHost · SeriesRechartsChart`](../../../packages/rendering/src/chart/chartKinds.ts#L1023) [2](../../../packages/shared/src/components/chart/FamilySceneHost.tsx#L332) [3](../../../packages/shared/src/components/chart/RechartsChart.tsx#L2714) — 차트의 시각 전환 효과를 켜거나 끈다.
+- `itemLabelPosition` · 동명 없음 · **D** · [`barListScene`](../../../packages/rendering/src/chart/families/category/barList.ts#L214) — 막대 목록에서 항목 이름의 배치 위치를 정한다.
+- `itemLayout` · 동명 없음 · **D** · [`dumbbellScene · beeswarmScene`](../../../packages/rendering/src/chart/families/kpi.ts#L1215) [2](../../../packages/rendering/src/chart/families/distribution/spread.ts#L618) — 항목을 행 또는 열 중심으로 배치한다.
+- `itemValuePosition` · 동명 없음 · **D** · [`barListScene`](../../../packages/rendering/src/chart/families/category/barList.ts#L217) — 값 라벨 표시를 켰을 때 목록에서 값의 위치를 정한다.
+- `jitter` · 동명 없음 · **D** · [`chartJitter · SeriesRechartsChart`](../../../packages/rendering/src/chart/hoverKinds.ts#L373) [2](../../../packages/shared/src/components/chart/RechartsChart.tsx#L1073) — 겹친 점을 구별할 수 있도록 좌표를 분산해 보여 준다.
+- `kde` · 동명 없음 · **D** (X) · [`histogramScene`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L461) — 집계 전 표본이 있을 때 커널 밀도 곡선을 계산해 표시할지 정한다.
+- `labelAmount` · 동명 없음 · **D** · [`treemapScene`](../../../packages/rendering/src/chart/families/network/tree.ts#L387) — 트리맵의 값 라벨을 비율 또는 실제 값으로 표현한다.
+- `labelInside` · 동명 없음 · **D** · [`sunburstScene`](../../../packages/rendering/src/chart/families/network/tree.ts#L746) — 계층 차트의 라벨을 안쪽 또는 바깥쪽에 배치한다.
+- `labelKey` · 동명 없음 · **D** (C) · [`resolveChartModel`](../../../packages/rendering/src/chart/model.ts#L536) — 라벨 내용을 범주명 또는 형식화한 값으로 정한다.
+- `landDots` · 동명 없음 · **D** · [`choroplethScene`](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L264) — 육지를 점무늬로 표시한다.
+- `legendBar` · 동명 없음 · **D** · [`legendAmountsOf · withLegendValues`](../../../packages/rendering/src/chart/layout.ts#L270) [2](../../../packages/rendering/src/chart/legend.ts#L118) — 범례 항목에 값에 비례한 진행 막대를 표시할지 정한다.
+- `legendPosition` · 동명 없음 · **D** · [`resolveChartLayout · resolveChartModel`](../../../packages/rendering/src/chart/layout.ts#L402) [2](../../../packages/rendering/src/chart/model.ts#L590) — 범례의 위치와 그리기 영역을 조정한다.
+- `legendStyle` · 동명 없음 · **D** · [`calendarRange`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L799) — 행렬 차트 등의 색 범례 표현을 고른다.
+- `legendValues` · 동명 없음 · **D** · [`legendAmountsOf · withLegendValues`](../../../packages/rendering/src/chart/layout.ts#L270) [2](../../../packages/rendering/src/chart/legend.ts#L85) — 범례 이름 옆에서 값을 표시할 방식을 고른다.
+- `lineGradient` · 동명 없음 · **D** · [`computeSceneOf · buildLineMarks`](../../../packages/rendering/src/chart/computeChartScene.ts#L1342) [2](../../../packages/rendering/src/chart/marks/line.ts#L265) — 선의 그라디언트를 지정한다.
+- `lineWidth` · 동명 없음 · **D** · [`withChartPropMetrics`](../../../packages/rendering/src/chart/computeChartScene.ts#L588) — 선의 두께를 지정한다.
+- `linkColor` · 동명 없음 · **D** · [`sankeyScene`](../../../packages/rendering/src/chart/families/network/links.ts#L225) — 노드 사이 연결선의 색상 방식을 고른다.
+- `linkOpacity` · 동명 없음 · **D** · [`sankeyScene`](../../../packages/rendering/src/chart/families/network/links.ts#L234) — 생키의 노드를 잇는 링크의 불투명도를 정한다.
+- `livePause` · 동명 없음 · **D** (R·X) · [`chartHoldOn · ChartRangeTools`](../../../packages/rendering/src/chart/brushKinds.ts#L78) [2](../../../packages/shared/src/components/chart/ChartRangeTools.tsx#L396) — 실시간 차트에 일시정지용 RAC Button을 노출한다. 멈춤 상태는 차트가 관리한다.
+- `log` · 동명 없음 · **D** (X) · [`histogramModel`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L140) — 히스토그램의 로그 척도를 선택한다. 이 경우 양수가 아닌 값은 제외한다.
+- `mapRegion` · 동명 없음 · **D** · [`layoutChoropleth · flatView`](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L181) [2](../../../packages/rendering/src/chart/families/atlas/flat.ts#L180) — 지도에 보여 줄 지리적 영역 또는 데이터에 맞춘 범위를 정한다.
+- `markerPulse` · 동명 없음 · **D** · [`choroplethScene · ChartVisit`](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L380) [2](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L314) — 애니메이션을 꺼 두지 않은 경우 마커가 맥동하도록 표시한다.
+- `markerShape` · 동명 없음 · **D** · [`choroplethScene`](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L368) — 지도에 그리는 마커 형태를 지정한다.
+- `needle` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L78) — 게이지 바늘의 형태를 선택한다.
+- `needleLength` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L80) — 게이지 바늘을 반지름의 몇 퍼센트까지 표시할지 정한다.
+- `needleTip` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L79) — 게이지 바늘 끝의 위치를 지정한다.
+- `nodeAlign` · 동명 없음 · **D** · [`sankeyModel`](../../../packages/rendering/src/chart/families/network/links.ts#L79) — 생키의 각 노드를 어느 열에 배치할지 정한다.
+- `nodeLabelAngle` · 동명 없음 · **D** · [`sankeyScene`](../../../packages/rendering/src/chart/families/network/links.ts#L139) — 노드 라벨을 세로로 배치할지 지정한다.
+- `nodeLabelPosition` · 동명 없음 · **D** · [`sankeyScene`](../../../packages/rendering/src/chart/families/network/links.ts#L137) — 노드의 안쪽 또는 바깥쪽에 이름을 배치한다.
+- `nodePadding` · 동명 없음 · **D** · [`sankeyScene`](../../../packages/rendering/src/chart/families/network/links.ts#L187) — 생키 노드 사이의 간격을 정한다.
+- `nodeSort` · 동명 없음 · **D** · [`sankeyScene`](../../../packages/rendering/src/chart/families/network/links.ts#L189) — 노드를 입력 순서 또는 값 기준으로 배치한다.
+- `nodeWidth` · 동명 없음 · **D** · [`sankeyScene`](../../../packages/rendering/src/chart/families/network/links.ts#L165) — 생키 차트의 노드 너비를 정한다.
+- `orientation` · 동명 없음 · **D** · [`resolveChartLayout · computeSceneOf`](../../../packages/rendering/src/chart/layout.ts#L431) [2](../../../packages/rendering/src/chart/computeChartScene.ts#L1188) — 그리는 방향에 맞춰 축과 표식 좌표를 배치한다.
+- `outerRing` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L84) — 게이지 외곽의 고리를 표시할지 정한다.
+- `outliers` · 동명 없음 · **D** · [`boxScene`](../../../packages/rendering/src/chart/families/distribution/spread.ts#L447) — 상자 그림에서 이상점 마크를 보일지 정한다.
+- `outside` · 동명 없음 · **D** · [`drawLineExtras`](../../../packages/rendering/src/chart/marks/lineExtraMarks.ts#L51) — 밴드 바깥에 위치한 점을 강조해 그린다.
+- `overlap` · 동명 없음 · **D** · [`ridgelineScene`](../../../packages/rendering/src/chart/families/distribution/spread.ts#L867) — 능선 차트의 곡선이 겹치는 비율을 조정한다.
+- `padAngle` · 동명 없음 · **D** · [`chartPieShape · chordScene`](../../../packages/rendering/src/chart/marks/pie.ts#L90) [2](../../../packages/rendering/src/chart/families/network/links.ts#L496) — 원형 조각 또는 코드 다이어그램 구간 사이 각도를 정한다.
+- `padRadius` · 동명 없음 · **D** · [`chartPieShape · d3ArcPath`](../../../packages/rendering/src/chart/marks/pie.ts#L91) [2](../../../packages/rendering/src/chart/marks/d3Arc.ts#L212) — 조각 사이 간격을 계산할 반지름을 정한다.
+- `palette` · 동명 없음 · **D** · [`ChartView`](../../../packages/shared/src/components/Chart.tsx#L845) — 차트 루트의 data-palette로 시리즈 색상 팔레트를 고른다.
+- `pieSpan` · 동명 없음 · **D** · [`computeSceneOf · chartPieShape`](../../../packages/rendering/src/chart/computeChartScene.ts#L952) [2](../../../packages/rendering/src/chart/marks/pie.ts#L95) — 파이를 반원 또는 전체 원으로 표시한다.
+- `plotPattern` · 동명 없음 · **D** · [`plotPatternMarks`](../../../packages/rendering/src/chart/marks/live.ts#L225) — 그리기 영역에 적용할 배경 패턴이다.
+- `previousPattern` · 동명 없음 · **D** · [`radialColumnScene`](../../../packages/rendering/src/chart/families/category/radial.ts#L980) — 비교용 이전 값의 도형에 넣을 패턴을 고른다.
+- `projection` · 동명 없음 · **D** · [`mapProjectionOf`](../../../packages/rendering/src/chart/families/geo/index.ts#L68) — 지리 좌표를 평면에 투영하는 방식을 정한다.
+- `quarterSplit` · 동명 없음 · **D** · [`calendarScene`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L900) — 연간 달력에서 분기 사이를 여백이나 선으로 구분한다.
+- `rangeLinePosition` · 동명 없음 · **D** · [`chartBarOptions`](../../../packages/rendering/src/chart/marks/bar.ts#L272) — 구간선을 위쪽 또는 아래쪽에 표시한다.
+- `rangeLines` · 동명 없음 · **D** · [`chartBarOptions`](../../../packages/rendering/src/chart/marks/bar.ts#L262) — 구간을 나타내는 선을 보일지 정한다. 미지정 시 누적형 여부를 따른다.
+- `rangeLineWidth` · 동명 없음 · **D** · [`chartBarOptions`](../../../packages/rendering/src/chart/marks/bar.ts#L266) — 구간선의 폭을 정한다.
+- `rankLabels` · 동명 없음 · **D** · [`paretoScene`](../../../packages/rendering/src/chart/families/category/bars.ts#L1765) — 파레토 라벨에 순위 번호를 표시할지 정한다.
+- `reorder` · 동명 없음 · **D** · [`streamModel`](../../../packages/rendering/src/chart/families/category/lines.ts#L682) — 스트림 계열을 쌓을 때 계열의 배치 순서를 다시 정할지 지정한다.
+- `ringGap` · 동명 없음 · **D** · [`withChartPropMetrics`](../../../packages/rendering/src/chart/computeChartScene.ts#L599) — 산점도에서 점과 고리의 간격을 정한다.
+- `ringLabels` · 동명 없음 · **D** · [`artRingLabels`](../../../packages/rendering/src/chart/marks/art.ts#L1129) — 레이더 차트에서 고리 라벨을 표시할지 정한다.
+- `ringWidth` · 동명 없음 · **D** · [`withChartPropMetrics`](../../../packages/rendering/src/chart/computeChartScene.ts#L600) — 산점도에서 점을 두르는 고리의 두께를 정한다.
+- `scaleLabels` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L82) — 게이지 눈금에 표시할 글자의 범위를 정한다.
+- `secondaryAxis` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L192) — 중앙에 놓인 축을 제외하고 어느 방향에 보조축을 표시할지 정한다.
+- `secondaryMax` · 동명 없음 · **D** · [`cartesianLayers`](../../../packages/rendering/src/chart/families/category/cartesianLayers.ts#L346) — 보조 수치축의 최댓값을 정한다.
+- `secondaryMin` · 동명 없음 · **D** · [`cartesianLayers`](../../../packages/rendering/src/chart/families/category/cartesianLayers.ts#L345) — 보조 수치축의 최솟값을 정한다.
+- `sectorFill` · 동명 없음 · **D** · [`gaugeParts`](../../../packages/rendering/src/chart/families/gaugeParts.ts#L83) — 게이지 부채꼴 영역의 채움 방식을 고른다.
+- `shape` · 동명 없음 · **D** · [`segmentedScene · funnelLayers`](../../../packages/rendering/src/chart/families/category/bars.ts#L474) [2](../../../packages/rendering/src/chart/families/category/bars.ts#L972) — 차트별로 막대 두께 형태나 퍼널 층 구성 등을 고른다.
+- `shapeGradient` · 동명 없음 · **D** · [`computePolarScene · chartBarOptions`](../../../packages/rendering/src/chart/computeChartScene.ts#L375) [2](../../../packages/rendering/src/chart/marks/bar.ts#L273) — 도형을 그라디언트 또는 균일한 색으로 채운다.
+- `showAxis` · 동명 없음 · **D** · [`resolveChartLayout · edgeLine`](../../../packages/rendering/src/chart/layout.ts#L337) [2](../../../packages/rendering/src/chart/axes.ts#L267) — 축을 그릴지와 축을 위한 공간을 정한다.
+- `showDots` · 동명 없음 · **D** · [`computePolarScene · radialAreaMarks`](../../../packages/rendering/src/chart/computeChartScene.ts#L398) [2](../../../packages/rendering/src/chart/families/category/radialMarks.ts#L134) — 점 표식의 노출을 정한다.
+- `showExtremes` · 동명 없음 · **D** · [`sparklineScene`](../../../packages/rendering/src/chart/families/category/lines.ts#L332) — 극값이 있는 위치를 추가로 표시할지 정한다.
+- `showLegend` · 동명 없음 · **D** · [`resolveChartLayout`](../../../packages/rendering/src/chart/layout.ts#L394) — 범례에 넣을 항목이 있을 때 범례의 노출 여부를 정한다.
+- `showLine` · 동명 없음 · **D** · [`artSeries`](../../../packages/rendering/src/chart/marks/art.ts#L334) — 도형 경계의 외곽선을 표시할지 정한다.
+- `showMedian` · 동명 없음 · **D** · [`beeswarmScene`](../../../packages/rendering/src/chart/families/distribution/spread.ts#L620) — 그룹이 있는 경우 중앙값의 표시 여부를 정한다.
+- `showRates` · 동명 없음 · **D** · [`funnelFlowScene`](../../../packages/rendering/src/chart/families/category/bars.ts#L1026) — 퍼널 단계별 비율을 보여 줄지 정한다.
+- `showSpokes` · 동명 없음 · **D** · [`computePolarScene · SeriesRechartsChart`](../../../packages/rendering/src/chart/computeChartScene.ts#L489) [2](../../../packages/shared/src/components/chart/RechartsChart.tsx#L1716) — 방사형 격자에 중심에서 뻗는 선을 표시할지 정한다.
+- `showTooltip` · 동명 없음 · **D** (X) · [`computePolarScene · chartPropsWantTargets`](../../../packages/rendering/src/chart/computeChartScene.ts#L554) [2](../../../packages/rendering/src/chart/brushKinds.ts#L193) — 툴팁을 표시할지 정한다. 켜면 포인터·키보드용 대상도 만든다.
+- `showTotal` · 동명 없음 · **D** · [`computePolarScene · centerLabels`](../../../packages/rendering/src/chart/computeChartScene.ts#L431) [2](../../../packages/rendering/src/chart/marks/pie.ts#L226) — 합계를 별도로 표시할지 정한다.
+- `showValueLabels` · 동명 없음 · **D** · [`drawGauge · barListScene`](../../../packages/rendering/src/chart/families/kpi.ts#L470) [2](../../../packages/rendering/src/chart/families/category/barList.ts#L216) — 값 라벨 표시 여부를 정한다.
+- `showZeroStroke` · 동명 없음 · **D** · [`computeSceneOf · buildLineMarks`](../../../packages/rendering/src/chart/computeChartScene.ts#L1341) [2](../../../packages/rendering/src/chart/marks/line.ts#L255) — 값이 0인 부분에 선을 그릴지 정한다.
+- `signColors` · 동명 없음 · **D** · [`signColorsOn · artBars`](../../../packages/rendering/src/chart/marks/annotations.ts#L70) [2](../../../packages/rendering/src/chart/marks/art.ts#L518) — 양수·음수에 따라 다른 색으로 표시한다.
+- `sizeRange` · 동명 없음 · **D** · [`bubblePlotPad · scatterSizeRadius`](../../../packages/rendering/src/chart/layout.ts#L1047) [2](../../../packages/rendering/src/chart/marks/seriesExtras.ts#L200) — 점 크기의 시각 범위를 픽셀 단위로 정한다.
+- `stackType` · 동명 없음 · **D** · [`chartLegendEntries · computeSceneOf`](../../../packages/rendering/src/chart/layout.ts#L221) [2](../../../packages/rendering/src/chart/computeChartScene.ts#L968) — 막대 등을 나란히 놓거나 쌓는 방식을 지정한다.
+- `stageLabelPosition` · 동명 없음 · **D** · [`funnelFlowScene`](../../../packages/rendering/src/chart/families/category/bars.ts#L1037) — 퍼널 단계 라벨을 배치할 위치를 정한다.
+- `startAngle` · 동명 없음 · **D** · [`computePolarScene · d3ArcPath`](../../../packages/rendering/src/chart/computeChartScene.ts#L427) [2](../../../packages/rendering/src/chart/marks/d3Arc.ts#L189) — 호가 시작하는 각도를 정한다.
+- `streamOffset` · 동명 없음 · **D** · [`streamModel`](../../../packages/rendering/src/chart/families/category/lines.ts#L687) — 스트림 면적을 쌓는 기준선의 배치 방식을 정한다.
+- `stripedSeries` · 동명 없음 · **D** · [`choroplethScene`](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L225) — 지정된 상태 계열을 빗금으로 구분한다.
+- `tableView` · 동명 없음 · **D** (R·X) · [`ChartRangeTools`](../../../packages/shared/src/components/chart/ChartRangeTools.tsx#L308) [2](../../../packages/shared/src/components/chart/ChartRangeTools.tsx#L361) — 표 보기용 RAC ToggleButton을 표시하고 차트가 표 전환 상태를 관리한다.
+- `texture` · 동명 없음 · **D** · [`skylineScene`](../../../packages/rendering/src/chart/families/category/blocks.ts#L610) — 스카이라인에서 질감을 줄 면을 고른다.
+- `tickDensity` · 동명 없음 · **D** · [`chartTickLimit`](../../../packages/rendering/src/chart/layout.ts#L58) — 값 눈금의 표시 밀도를 정한다.
+- `tickLabelAxis` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L167) — 눈금 글자를 표시할 축을 지정한다.
+- `tickLabels` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L167) — 눈금 글자의 표시 여부를 정한다.
+- `tickLines` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L165) — 눈금선을 표시할지 정한다.
+- `tickRotation` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L154) — 눈금 글자의 회전 각도 또는 자동 회전을 정한다.
+- `tickSpacing` · 동명 없음 · **D** · [`chartTickLimit`](../../../packages/rendering/src/chart/layout.ts#L57) — 눈금 사이에 둘 간격을 지정한다.
+- `tileLabelAlign` · 동명 없음 · **D** · [`treemapScene`](../../../packages/rendering/src/chart/families/network/tree.ts#L374) — 트리맵 타일 안 라벨의 정렬 방식이다.
+- `tileLayout` · 동명 없음 · **D** · [`treemapScene`](../../../packages/rendering/src/chart/families/network/tree.ts#L366) — 트리맵을 타일로 분할할 배치 방식을 지정한다.
+- `tilePadding` · 동명 없음 · **D** · [`treemapScene`](../../../packages/rendering/src/chart/families/network/tree.ts#L353) — 트리맵의 타일 사이 간격이다.
+- `tilePaddingOuter` · 동명 없음 · **D** · [`treemapScene`](../../../packages/rendering/src/chart/families/network/tree.ts#L355) — 트리맵 그룹 바깥쪽의 여백을 정한다.
+- `tilePaddingTop` · 동명 없음 · **D** · [`treemapScene`](../../../packages/rendering/src/chart/families/network/tree.ts#L352) — 트리맵 그룹 머리글을 위한 위쪽 여백이다.
+- `tooltipMotion` · 동명 없음 · **D** · [`ChartDetailTooltip`](../../../packages/shared/src/components/chart/ChartDetail.tsx#L196) — 툴팁을 표시할 때 적용할 전환 효과를 고른다.
+- `tooltipPlacement` · 동명 없음 · **D** · [`chartTooltipOnTop · FamilySceneHost`](../../../packages/rendering/src/chart/hoverKinds.ts#L202) [2](../../../packages/shared/src/components/chart/FamilySceneHost.tsx#L691) — 가리킨 값의 설명을 위쪽 등에 배치한다. 차트가 위치를 정한다.
+- `tooltipShare` · 동명 없음 · **D** (X) · [`chartTargetDetails`](../../../packages/rendering/src/chart/targetDetail.ts#L192) — 툴팁에 비율을 표시한다. 파이는 전체 조각, 나머지는 대상 안의 각 계열 합을 기준으로 삼는다.
+- `treeLayout` · 동명 없음 · **D** · [`nodeTreeScene`](../../../packages/rendering/src/chart/families/graph/nodeTree.ts#L368) — 트리 노드의 배치 방향과 형태를 선택한다.
+- `trendColor` · 동명 없음 · **D** · [`chartTrendPaint · sparklineScene`](../../../packages/rendering/src/chart/marks/live.ts#L36) [2](../../../packages/rendering/src/chart/families/category/lines.ts#L178) — 변화 추세에 따른 색 구분을 켠다.
+- `valueLabelEnds` · 동명 없음 · **D** · [`dumbbellScene`](../../../packages/rendering/src/chart/families/kpi.ts#L1217) — 값 라벨을 한쪽 또는 양쪽 끝에 배치한다.
+- `valueLabelFit` · 동명 없음 · **D** · [`artLabels`](../../../packages/rendering/src/chart/marks/art.ts#L654) — 값 라벨이 공간에 맞도록 자동으로 조정할지 정한다.
+- `valueLabelPosition` · 동명 없음 · **D** · [`chartBarOptions`](../../../packages/rendering/src/chart/marks/bar.ts#L275) — 막대 안팎에서 값 라벨의 위치를 정한다.
+- `valueMax` · 동명 없음 · **D** · [`chartValueTicks · gaugeModel`](../../../packages/rendering/src/chart/layout.ts#L933) [2](../../../packages/rendering/src/chart/families/gaugeModel.ts#L97) — 데이터 범위와 차트 종류에 따라 값 축 또는 게이지 상한을 정한다.
+- `valueMin` · 동명 없음 · **D** · [`chartValueTicks · gaugeModel`](../../../packages/rendering/src/chart/layout.ts#L933) [2](../../../packages/rendering/src/chart/families/gaugeModel.ts#L96) — 데이터 범위와 차트 종류에 따라 값 축 또는 게이지 하한을 정한다.
+- `vennLabel` · 동명 없음 · **D** · [`vennScene`](../../../packages/rendering/src/chart/families/network/venn.ts#L463) — 영역 라벨을 집합 이름 등으로 표현하는 방식을 고른다.
+- `vennLayout` · 동명 없음 · **D** · [`vennScene`](../../../packages/rendering/src/chart/families/network/venn.ts#L369) — 벤 다이어그램 영역을 고정 배치할지 정한다.
+- `wall` · 동명 없음 · **D** · [`skylineScene`](../../../packages/rendering/src/chart/families/category/blocks.ts#L611) — 스카이라인에 벽면을 그릴지 정한다.
+- `weekdayLabels` · 동명 없음 · **D** · [`calendarScene`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L916) — 요일 라벨을 줄이거나 숨길지 정한다.
+- `weekStart` · 동명 없음 · **D** · [`calendarModel`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L612) — 달력형 칸 배치에서 한 주가 시작되는 요일을 정한다.
+- `wordPadding` · 동명 없음 · **D** · [`wordCloudScene`](../../../packages/rendering/src/chart/families/network/wordCloud.ts#L176) — 단어 구름에서 단어 사이 여백을 정한다.
+- `xAxisPosition` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L178) — 가로축이 놓일 위치를 지정한다.
+- `yAxisPosition` · 동명 없음 · **D** · [`resolveAxisOptions`](../../../packages/rendering/src/chart/axes.ts#L181) — 세로축이 놓일 위치를 지정한다.
+
+#### Chart 콘텐츠·데이터 45건
+
+- `binEndField` · 동명 없음 · **C** · [`histogramModel`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L166) — 이미 집계된 히스토그램 구간의 끝 열이다.
+- `binStartField` · 동명 없음 · **C** · [`histogramModel`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L165) — 이미 집계된 히스토그램 구간의 시작 열이다.
+- `centerLabel` · 동명 없음 · **C** · [`computePolarScene · chartTotalCaption`](../../../packages/rendering/src/chart/computeChartScene.ts#L426) [2](../../../packages/rendering/src/chart/marks/pie.ts#L274) — 원형 차트 등의 중앙에 표시할 제목이다.
+- `centerNote` · 동명 없음 · **C** · [`chartTotalCaption · radialCenterY`](../../../packages/rendering/src/chart/marks/pie.ts#L277) [2](../../../packages/rendering/src/chart/marks/radial.ts#L79) — 원형 차트의 중앙 문구에 추가할 보조 텍스트다.
+- `color` · 동명 없음 · **C** (D) · [`buildSeriesGrid`](../../../packages/rendering/src/chart/series.ts#L381) — 시리즈 열의 값으로 그룹을 나누고 그룹별 색을 배정한다.
+- `countField` · 동명 없음 · **C** · [`histogramModel`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L167) — 히스토그램 구간별 빈도를 읽는 열이다.
+- `data` · 동명 없음 · **C** · [`ChartView`](../../../packages/shared/src/components/Chart.tsx#L681) — 컬렉션 바인딩이 없으면 직접 입력한 행 배열을 사용한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`ChartView`](../../../packages/shared/src/components/Chart.tsx#L678) [2](../../../packages/shared/src/components/Chart.tsx#L681) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 컬렉션의 바인딩으로 읽은 행을 차트 입력으로 선택한다.
+- `dimension` · 동명 없음 · **C** · [`naturalItems · skylineModel`](../../../packages/rendering/src/chart/seriesItems.ts#L231) [2](../../../packages/rendering/src/chart/families/category/blocks.ts#L440) — 범주 열의 값을 각 행의 그룹 이름과 범주 축 기준으로 사용한다.
+- `directionField` · 동명 없음 · **C** · [`vectorsOf`](../../../packages/rendering/src/chart/families/plot/vectorField.ts#L83) — 방위각 입력 방식에서 방향을 읽는 열이다.
+- `endField` · 동명 없음 · **C** · [`dumbbellModel · slopeModel`](../../../packages/rendering/src/chart/families/kpi.ts#L1087) [2](../../../packages/rendering/src/chart/families/category/lines.ts#L1216) — 비교 구간의 끝값을 읽을 열이다.
+- `errorField` · 동명 없음 · **C** · [`buildSeriesGrid`](../../../packages/rendering/src/chart/series.ts#L308) — 신뢰구간 계산에 쓸 표준오차 열을 지정한다.
+- `facetField` · 동명 없음 · **C** (D) · [`facetScene`](../../../packages/rendering/src/chart/families/facets.ts#L87) — 분할 열에서 읽은 값이 같은 행을 한 패널로 묶는다.
+- `frontFields` · 동명 없음 · **C** · [`skylineModel`](../../../packages/rendering/src/chart/families/category/blocks.ts#L442) — 스카이라인에서 앞줄을 만들 수치 열들을 지정한다.
+- `gainLabel` · 동명 없음 · **C** · [`chartLegendEntries`](../../../packages/rendering/src/chart/layout.ts#L231) — 상승이나 이익을 나타낼 범례 문구를 지정한다.
+- `goalField` · 동명 없음 · **C** · [`buildSeriesGrid · bulletModel`](../../../packages/rendering/src/chart/series.ts#L303) [2](../../../packages/rendering/src/chart/families/kpi.ts#L773) — 막대의 목표값 또는 불릿 차트의 목표 표시를 읽는 열이다.
+- `highField` · 동명 없음 · **C** · [`candlestickModel`](../../../packages/rendering/src/chart/families/matrix/price.ts#L147) — 캔들스틱의 고가 열을 지정한다.
+- `hintText` · 동명 없음 · **C** · [`chartHint · ChartDetailTooltip`](../../../packages/rendering/src/chart/hint.ts#L32) [2](../../../packages/shared/src/components/chart/ChartDetail.tsx#L217) — 가리킨 항목을 설명할 안내 문구를 지정한다.
+- `idKey` · 동명 없음 · **C** (X) · [`chartRowKeys`](../../../packages/rendering/src/chart/selection.ts#L177) — 표식 선택의 행 식별자를 우선 읽을 열이다. 값이 없으면 원본 키 등을 찾는다.
+- `kindField` · 동명 없음 · **C** (X) · [`waterfallModel · network`](../../../packages/rendering/src/chart/families/category/bars.ts#L1883) [2](../../../packages/rendering/src/chart/families/graph/nodeLink.ts#L88) — 워터폴의 합계·증감이나 노드의 종류를 구분하는 열이다.
+- `labelField` · 동명 없음 · **C** · [`buildSeriesGrid · vectorFieldScene`](../../../packages/rendering/src/chart/series.ts#L305) [2](../../../packages/rendering/src/chart/families/plot/vectorField.ts#L172) — 산점이나 벡터 등에 붙일 라벨을 읽는 열이다.
+- `latitudeField` · 동명 없음 · **C** · [`readChoropleth · readLegs`](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L70) [2](../../../packages/rendering/src/chart/families/atlas/routeMap.ts#L62) — 지도 위치의 위도를 읽는 열이다.
+- `legendLabels` · 동명 없음 · **C** · [`legendLabels`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L202) — 색 범례의 양 끝 문구를 지정한다. 없으면 범위값을 사용한다.
+- `longitudeField` · 동명 없음 · **C** · [`readChoropleth · readLegs`](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L69) [2](../../../packages/rendering/src/chart/families/atlas/routeMap.ts#L61) — 지도 위치의 경도를 읽는 열이다.
+- `lossLabel` · 동명 없음 · **C** · [`chartLegendEntries`](../../../packages/rendering/src/chart/layout.ts#L233) — 하락이나 손실을 나타낼 범례 문구를 지정한다.
+- `lowerFields` · 동명 없음 · **C** · [`buildSeriesGrid`](../../../packages/rendering/src/chart/series.ts#L298) — 선·영역 차트에서 밴드의 하한값을 읽는 열 목록이다.
+- `lowField` · 동명 없음 · **C** · [`candlestickModel`](../../../packages/rendering/src/chart/families/matrix/price.ts#L148) — 캔들스틱의 저가 열을 지정한다.
+- `metric` · 동명 없음 · **C** · [`buildSeriesGrid`](../../../packages/rendering/src/chart/series.ts#L388) — 값 열에서 행별 수치를 읽어 해당 범주와 시리즈에 모은다.
+- `openField` · 동명 없음 · **C** · [`candlestickModel`](../../../packages/rendering/src/chart/families/matrix/price.ts#L146) — 캔들스틱의 시가 열을 지정한다.
+- `pathFields` · 동명 없음 · **C** · [`pathKeys · ChartDrill`](../../../packages/rendering/src/chart/families/network/tree.ts#L79) [2](../../../packages/shared/src/components/chart/explore/ChartDrill.tsx#L67) — 경로 열을 순서대로 읽어 계층의 부모·자식 관계를 구성한다.
+- `periodLabels` · 동명 없음 · **C** · [`slopeModel`](../../../packages/rendering/src/chart/families/category/lines.ts#L1269) — 비교할 기간에 표시할 라벨 목록이다.
+- `previousField` · 동명 없음 · **C** · [`radialPrevious`](../../../packages/rendering/src/chart/families/category/radial.ts#L371) — 방사형 차트에서 비교할 이전 값을 읽는 열이다.
+- `quadrants` · 동명 없음 · **C** · [`drawScatterNotes`](../../../packages/rendering/src/chart/marks/lineExtraMarks.ts#L196) — 산점도 사분면에 넣을 이름을 지정한다.
+- `rangeFields` · 동명 없음 · **C** · [`bulletModel`](../../../packages/rendering/src/chart/families/kpi.ts#L774) — 불릿 차트의 배경 구간별 수치를 읽을 열 목록이다.
+- `rankField` · 동명 없음 · **C** · [`bumpModel`](../../../packages/rendering/src/chart/families/category/lines.ts#L889) — 순위 입력 방식에서 순위를 직접 읽는 열이다.
+- `rateLabel` · 동명 없음 · **C** · [`funnelFlowScene`](../../../packages/rendering/src/chart/families/category/bars.ts#L1187) — 퍼널 비율의 기준을 설명하는 라벨 문구다.
+- `rowField` · 동명 없음 · **C** · [`heatmapModel`](../../../packages/rendering/src/chart/families/matrix/grid.ts#L225) — 행렬의 세로 범주를 결정하는 열이다.
+- `sizeField` · 동명 없음 · **C** · [`buildSeriesGrid · vectorsOf`](../../../packages/rendering/src/chart/series.ts#L304) [2](../../../packages/rendering/src/chart/families/plot/vectorField.ts#L86) — 점 크기나 벡터 속력에 쓸 값을 연결한다.
+- `sourceField` · 동명 없음 · **C** · [`flowLinks · readLegs`](../../../packages/rendering/src/chart/families/network/links.ts#L51) [2](../../../packages/rendering/src/chart/families/atlas/routeMap.ts#L66) — 네트워크나 경로의 출발 항목을 읽는 열이다.
+- `startField` · 동명 없음 · **C** · [`dumbbellModel · slopeModel`](../../../packages/rendering/src/chart/families/kpi.ts#L1086) [2](../../../packages/rendering/src/chart/families/category/lines.ts#L1215) — 비교 구간의 시작값을 읽을 열이다.
+- `targetField` · 동명 없음 · **C** · [`flowLinks · readLegs`](../../../packages/rendering/src/chart/families/network/links.ts#L52) [2](../../../packages/rendering/src/chart/families/atlas/routeMap.ts#L66) — 네트워크나 경로의 도착 항목을 읽는 열이다.
+- `uField` · 동명 없음 · **C** · [`vectorsOf`](../../../packages/rendering/src/chart/families/plot/vectorField.ts#L84) — 성분 입력 방식의 동쪽 벡터 값을 읽는 열이다.
+- `upperFields` · 동명 없음 · **C** · [`buildSeriesGrid`](../../../packages/rendering/src/chart/series.ts#L299) — 선·영역 차트에서 밴드의 상한값을 읽는 열 목록이다.
+- `vField` · 동명 없음 · **C** · [`vectorsOf`](../../../packages/rendering/src/chart/families/plot/vectorField.ts#L87) — 성분 입력 방식의 북쪽 벡터 값을 읽는 열이다.
+- `volumeField` · 동명 없음 · **C** · [`candlestickModel`](../../../packages/rendering/src/chart/families/matrix/price.ts#L149) — 캔들스틱의 거래량 열을 지정한다.
+
+#### Chart 자체 동작·연산 44건
+
+- `bandPeriod` · 동명 없음 · **X** · [`artGrid`](../../../packages/rendering/src/chart/marks/art.ts#L183) — 볼린저 밴드가 계산에 사용할 관측 기간을 정한다.
+- `bandSource` · 동명 없음 · **X** (C) · [`buildSeriesGrid · artGrid`](../../../packages/rendering/src/chart/series.ts#L307) [2](../../../packages/rendering/src/chart/marks/art.ts#L176) — 띠의 경계를 필드에서 읽거나 볼린저 밴드·신뢰구간으로 계산할지 고른다.
+- `bandwidth` · 동명 없음 · **X** · [`ridgelineModel · density2dScene`](../../../packages/rendering/src/chart/families/distribution/spread.ts#L824) [2](../../../packages/rendering/src/chart/families/plot/density2d.ts#L203) — 밀도 추정에 쓰는 대역폭을 정한다. 이차원 밀도에서는 가로 축에 적용한다.
+- `bandWidth` · 동명 없음 · **X** · [`artGrid`](../../../packages/rendering/src/chart/marks/art.ts#L184) — 볼린저 밴드 폭을 정할 표준편차 배수를 지정한다.
+- `bandwidthY` · 동명 없음 · **X** · [`density2dScene`](../../../packages/rendering/src/chart/families/plot/density2d.ts#L204) — 이차원 밀도 추정의 세로 대역폭을 정한다.
+- `bins` · 동명 없음 · **X** · [`histogramModel`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L250) — 히스토그램에서 나눌 집계 구간 개수를 지정한다.
+- `binWidth` · 동명 없음 · **X** · [`histogramModel`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L249) — 히스토그램 집계 구간의 너비를 직접 지정한다.
+- `brush` · 동명 없음 · **X** · [`chartBrushMode · FamilySceneHost`](../../../packages/rendering/src/chart/brushKinds.ts#L25) [2](../../../packages/shared/src/components/chart/FamilySceneHost.tsx#L432) — 지원 차트의 드래그 구간 선택·확대 동작을 설정한다.
+- `cellStat` · 동명 없음 · **X** · [`hexbinScene · readChoropleth`](../../../packages/rendering/src/chart/families/plot/hexbin.ts#L111) [2](../../../packages/rendering/src/chart/families/atlas/choropleth.ts#L105) — 육각형이나 지역별 집계값을 합계·평균 등으로 계산한다.
+- `collapsedNodes` · 동명 없음 · **X** (D) · [`openTree · ChartVisit`](../../../packages/rendering/src/chart/families/graph/nodeTree.ts#L200) [2](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L166) — 트리 가지 중 초기에 접어 둘 노드들의 키를 지정한다.
+- `confidenceLevels` · 동명 없음 · **X** · [`artGrid`](../../../packages/rendering/src/chart/marks/art.ts#L185) — 신뢰수준별로 오차 범위를 계산한다. 유효한 지정값이 없으면 95를 사용한다.
+- `coordinates` · 동명 없음 · **X** (D) · [`vectorsOf`](../../../packages/rendering/src/chart/families/plot/vectorField.ts#L89) — 벡터장을 지리 좌표로 해석할지 정하고 위도·경도 범위를 벗어난 점을 제외한다.
+- `disallowEmptySelection` · 동명 없음 · **X** · [`ChartView · useChartTargets · chartToggleSelection`](../../../packages/shared/src/components/Chart.tsx#L702) [2](../../../packages/shared/src/components/chart/chartTargets.tsx#L688) [3](../../../packages/shared/src/components/chart/chartSelection.ts#L46) — 자체 표식 선택기에서 선택을 비우는 변경을 거절한다.
+- `drillDown` · 동명 없음 · **X** (R) · [`chartDrillOn · treeModel · ChartDrill`](../../../packages/rendering/src/chart/brushKinds.ts#L102) [2](../../../packages/rendering/src/chart/families/network/tree.ts#L105) [3](../../../packages/shared/src/components/chart/explore/ChartDrill.tsx#L161) [4](../../../packages/shared/src/components/chart/explore/ChartDrill.tsx#L202) — 트리맵·선버스트에서 선택한 가지 안으로 이동한다. 표식 누르기가 제한돼도 RAC 메뉴로 이동할 수 있다.
+- `edges` · 동명 없음 · **X** · [`histogramModel`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L242) — 히스토그램 집계 구간을 지정한 경곗값으로 나눈다.
+- `endTotal` · 동명 없음 · **X** (D) · [`waterfallModel`](../../../packages/rendering/src/chart/families/category/bars.ts#L1919) — 워터폴의 마지막에 계산된 총계 항목을 덧붙일지 정한다.
+- `exportAs` · 동명 없음 · **X** (D·R) · [`chartExportFormats · ChartRangeTools`](../../../packages/rendering/src/chart/brushKinds.ts#L139) [2](../../../packages/shared/src/components/chart/ChartRangeTools.tsx#L377) — 저장 가능한 SVG·PNG 형식을 정하고 RAC Button으로 실행한다.
+- `exportScale` · 동명 없음 · **X** · [`ChartExport`](../../../packages/shared/src/components/chart/explore/ChartExport.tsx#L98) — 차트 파일을 만들 때 PNG 내보내기 배율을 지정한다.
+- `globeTurn` · 동명 없음 · **X** (R) · [`chartVisitMode · VisitBar`](../../../packages/rendering/src/chart/brushKinds.ts#L118) [2](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L520) — 지구본 회전을 켜고 RAC 토글 등의 입력을 차트 회전에 연결한다.
+- `groupEvents` · 동명 없음 · **X** (D) · [`chartTargetDetails · drawAnnotations`](../../../packages/rendering/src/chart/targetDetail.ts#L148) [2](../../../packages/rendering/src/chart/marks/annotationMarks.ts#L104) — 같은 날짜·범주의 사건을 모아 표시한다.
+- `legendToggle` · 동명 없음 · **X** (R) · [`ChartView · ChartLegendToggles`](../../../packages/shared/src/components/Chart.tsx#L754) [2](../../../packages/shared/src/components/chart/legendToggles.tsx#L201) [3](../../../packages/shared/src/components/chart/legendToggles.tsx#L206) — 범례 항목의 RAC ToggleButton이 표시 여부를 토글하고 차트가 숨긴 항목을 관리한다.
+- `liveCount` · 동명 없음 · **X** · [`ChartLive`](../../../packages/shared/src/components/chart/source/ChartLive.tsx#L99) — 실시간 이력을 보관할 행 수를 정한다.
+- `liveMode` · 동명 없음 · **X** · [`chartLiveMode · ChartLive`](../../../packages/rendering/src/chart/brushKinds.ts#L66) [2](../../../packages/shared/src/components/chart/source/ChartLive.tsx#L103) — 실시간 값을 최신 행으로 대체할지 이력으로 쌓을지 정한다. 게이지는 최신값만 쓴다.
+- `liveSeconds` · 동명 없음 · **X** · [`ChartLive`](../../../packages/shared/src/components/chart/source/ChartLive.tsx#L100) — 실시간 이력을 보존할 시간 범위를 초 단위로 정한다.
+- `mapZoom` · 동명 없음 · **X** (R) · [`chartVisitMode · VisitBar`](../../../packages/rendering/src/chart/brushKinds.ts#L116) [2](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L520) [3](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L549) — 방문자의 지도 확대·이동을 켠다. RAC 버튼과 차트의 카메라 제어를 연결한다.
+- `moveNodes` · 동명 없음 · **X** (R) · [`chartVisitMode · VisitBar · NodeMover`](../../../packages/rendering/src/chart/brushKinds.ts#L120) [2](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L528) [3](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L798) — 노드의 위치 이동을 허용하고 RAC ListBox로 이동할 노드를 고른다.
+- `movingAverages` · 동명 없음 · **X** (D) · [`candlestickScene`](../../../packages/rendering/src/chart/families/matrix/price.ts#L509) — 종가로 계산할 이동 평균 기간을 지정한다.
+- `nodeToggle` · 동명 없음 · **X** (R) · [`chartVisitMode · ChartVisit · BranchMenu`](../../../packages/rendering/src/chart/brushKinds.ts#L122) [2](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L257) [3](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L673) — 방문자의 트리 가지 접기·펼치기를 허용한다. 목록 제어에는 RAC Menu를 사용한다.
+- `openDepth` · 동명 없음 · **X** (D) · [`openTree · ChartVisit`](../../../packages/rendering/src/chart/families/graph/nodeTree.ts#L197) [2](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L165) — 트리가 처음 펼쳐 보일 깊이를 정한다.
+- `percentiles` · 동명 없음 · **X** (D) · [`histogramModel · percentilesOf`](../../../packages/rendering/src/chart/families/distribution/histogram.ts#L300) [2](../../../packages/rendering/src/chart/families/plot/ecdf.ts#L67) — 표본에서 산출하고 표시할 백분위 지점을 정한다.
+- `pointerTilt` · 동명 없음 · **X** (D) · [`ChartVisit`](../../../packages/shared/src/components/chart/explore/ChartVisit.tsx#L265) — 포인터 위치에 따라 지도 기울기를 갱신한다.
+- `rangePresets` · 동명 없음 · **X** (D·R) · [`chartRangePresets · ChartRangeTools`](../../../packages/rendering/src/chart/rangeTools.ts#L33) [2](../../../packages/shared/src/components/chart/ChartRangeTools.tsx#L331) — 양의 기간을 중복 제거하고 RAC ToggleButton을 누르면 차트 표시 구간을 바꾼다.
+- `rankOrder` · 동명 없음 · **X** · [`bumpModel`](../../../packages/rendering/src/chart/families/category/lines.ts#L899) — 원래 값을 읽어 순위를 계산할 때 큰 값과 작은 값 중 어느 쪽이 높은 순위인지 정한다.
+- `rateBase` · 동명 없음 · **X** · [`funnelModel`](../../../packages/rendering/src/chart/families/category/bars.ts#L895) — 퍼널 비율을 첫 단계나 직전 단계 기준으로 계산한다.
+- `selectionMode` · 동명 없음 · **X** (H) · [`ChartView · useChartTargets · chartSelect`](../../../packages/shared/src/components/Chart.tsx#L690) [2](../../../packages/shared/src/components/chart/chartTargets.tsx#L742) [3](../../../packages/shared/src/components/chart/chartSelection.ts#L57) — 선택을 끄거나 단일·다중으로 정한다. 자체 목록에서 다중 선택 접근성 속성과 선택 키를 관리한다.
+- `sort` · 동명 없음 · **X** (D) · [`sortChartGrid · ridgelineModel`](../../../packages/rendering/src/chart/categoryColors.ts#L34) [2](../../../packages/rendering/src/chart/families/distribution/spread.ts#L834) — 입력 범주나 그룹을 값에 따라 재정렬해 표시 순서를 정한다.
+- `startTotal` · 동명 없음 · **X** · [`waterfallModel`](../../../packages/rendering/src/chart/families/category/bars.ts#L1893) — 워터폴에서 첫 항목을 합계로 처리할지 정해 누적값의 시작을 바꾼다.
+- `syncId` · 동명 없음 · **X** · [`chartSyncGroup · useChartZoom`](../../../packages/rendering/src/chart/brushKinds.ts#L35) [2](../../../packages/shared/src/components/chart/chartInteraction.tsx#L296) — 지원 차트의 활성 항목과 범위를 공유할 동기화 그룹을 지정한다.
+- `syncRange` · 동명 없음 · **X** · [`chartSyncRangeRole · useChartZoom`](../../../packages/rendering/src/chart/brushKinds.ts#L45) [2](../../../packages/shared/src/components/chart/chartInteraction.tsx#L295) — 동기화 그룹 안에서 상세·개요 역할을 정한다.
+- `threshold` · 동명 없음 · **X** (D) · [`paretoModel`](../../../packages/rendering/src/chart/families/category/bars.ts#L1629) — 파레토 누적 비율에서 강조할 막대가 끝나는 기준을 계산한다.
+- `tooltipCompare` · 동명 없음 · **X** (D) · [`chartTargetDetails`](../../../packages/rendering/src/chart/targetDetail.ts#L141) [2](../../../packages/rendering/src/chart/targetDetail.ts#L162) — 이전 관측값 또는 전날 값과 비교할 수 있도록 시리즈별 값을 찾는다.
+- `tooltipPin` · 동명 없음 · **X** (R) · [`ChartPinButton · ChartPinControl`](../../../packages/shared/src/components/chart/chartDetailLazy.tsx#L50) [2](../../../packages/shared/src/components/chart/ChartDetail.tsx#L472) [3](../../../packages/shared/src/components/chart/ChartDetail.tsx#L528) — 차트 상세 정보의 고정을 켠다. 버튼과 고정 정보 팝오버는 RAC가 맡는다.
+- `whiskers` · 동명 없음 · **X** (D) · [`boxModel`](../../../packages/rendering/src/chart/families/distribution/spread.ts#L160) — 표본에서 상자 그림 수염의 양 끝을 계산할 백분위를 정한다.
+- `zoomControls` · 동명 없음 · **X** (D·R) · [`ChartRangeTools`](../../../packages/shared/src/components/chart/ChartRangeTools.tsx#L228) [2](../../../packages/shared/src/components/chart/ChartRangeTools.tsx#L348) — 차트의 확대·이동 도구와 휠 동작을 켠다. 이동 모드 조작에는 RAC ToggleButton을 쓴다.
+
+### Checkbox 추가 속성
+
+- `children` · 공통 · **C** (R) · [`CheckboxButton → Label.children`](../../../packages/shared/src/catalog/document/selectionCompositesOrigins.ts#L436) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L432) — 원본의 Label 자식에 표시 문구를 바인딩하고 토글의 접근성 레이블로 조립한다.
+- `autoFocus` · 공통 · **R** · [`CheckboxField.autoFocus`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L429) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) — 자동 포커스 여부를 전달한다.
+- `isDisabled` · 공통 · **R** (D) · [`CheckboxField.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L420) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L398) — 비활성 상태를 전달해 선택 조작을 제한한다. 이름 있는 슬롯에서는 개별 설정을 생략한다.
+- `isIndeterminate` · 공통 · **R** (D) · [`CheckboxField.isIndeterminate`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L419) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L450) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L398) — 부분 선택 상태를 전달하고 내부 Indicator를 해당 상태로 그린다. 이름 있는 슬롯에서는 개별 설정을 생략한다.
+- `isInvalid` · 공통 · **R** (D) · [`CheckboxField.isInvalid`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L422) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) — 불리언 오류 상태를 CheckboxField로 전달한다.
+- `isReadOnly` · 공통 · **R** (D) · [`CheckboxField.isReadOnly`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L423) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) — 읽기 전용 상태를 전달해 선택 변경을 제한한다.
+- `isRequired` · 공통 · **R** (D) · [`CheckboxField.isRequired`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L426) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) — 폼 검증의 필수 상태를 전달한다. 그룹 안에서는 거짓일 때 생략해 그룹의 필수 상태를 상속한다.
+- `isSelected` · 공통 · **R** (D·X) · [`CheckboxField.isSelected`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L409) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L398) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L401) — 정적 초기 선택과 실행 중 제어 선택을 연결한다. 편집기에서 직접 제어하면 그 값이 우선한다. 그룹 또는 이름 있는 슬롯에서는 독립 설정을 생략한다.
+- `name` · 공통 · **R** (H) · [`CheckboxField.name`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L414) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L398) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L406) — 비어 있지 않은 폼 제출 이름을 전달한다. 이름 있는 슬롯에서는 개별 설정을 생략한다.
+- `validate` · 공통 · **R** (X) · [`CheckboxField.validate`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L417) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L398) [5](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L401) — 문서의 검증 조건을 함수로 변환해 값 검증에 사용한다. 그룹 또는 이름 있는 슬롯에서는 독립 설정을 생략한다.
+- `value` · 공통 · **R** (H) · [`CheckboxField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L415) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L390) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L398) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L405) [5](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L193) — 체크 상태와 구분되는 폼 제출 문자열을 전달한다. 이름 있는 슬롯에서는 개별 설정을 생략한다. 그룹 안에서는 선택 키이기도 하며 비면 레코드 ID를 쓴다.
+
+### CheckboxGroup 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Checkbox 반복 행`](../../../packages/shared/src/catalog/document/collectionItems.ts#L251) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L5247) [3](../../../packages/shared/src/catalog/resolution/resolver.ts#L4832) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 컬렉션 행을 Checkbox 항목의 템플릿과 연결한다. 선택값은 그룹의 value 계약이 처리한다.
+- `isDisabled` · 공통 · **R** (D) · [`CheckboxGroup.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L487) — 비활성 상태를 전달해 선택 조작을 제한한다.
+- `isInvalid` · 공통 · **R** (D) · [`CheckboxGroup.isInvalid`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L488) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 오류가 참일 때 전달하고 나머지는 RAC 검증에 맡긴다.
+- `isReadOnly` · 공통 · **R** (D) · [`CheckboxGroup.isReadOnly`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L490) — 읽기 전용 상태를 전달해 선택 변경을 제한한다.
+- `isRequired` · 공통 · **R** (D) · [`CheckboxGroup.isRequired`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L491) — 폼 검증의 필수 상태를 전달한다.
+- `name` · 공통 · **R** (H) · [`CheckboxGroup.name`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L492) — 비어 있지 않은 폼 제출 이름을 전달한다.
+- `validate` · 공통 · **R** (X) · [`CheckboxGroup.validate`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L489) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 문서의 검증 조건을 함수로 변환해 값 검증에 사용한다.
+- `value` · 공통 · **R** (X) · [`CheckboxGroup.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L486) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L471) — 여러 항목의 선택값을 문자열 배열로 바꾼다. 배열이 아니면 빈 선택을 전달한다.
+
+### CollectionCard 추가 속성
+
+- `density` · 동명 없음 · **D** · [`Card.data-density`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L201) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L214) — 카드 내부 밀도와 간격을 정한다.
+- `size` · 동명 없음 · **D** · [`Card.data-size`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L200) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L213) — 카드의 크기 단계이며 미지정 시 M을 쓴다.
+- `variant` · 동명 없음 · **D** · [`Card.data-variant`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L199) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L212) — 카드의 표현 변형을 지정한다.
+- `href` · 동명 없음 · **R** · [`Link.href / GridListItem.href`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L202) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L218) [3](../../../packages/shared/src/components/Card.tsx#L65) — 단독 링크의 이동 주소 또는 목록의 항목 링크로 전달한다.
+- `isDisabled` · 동명 없음 · **R** (H) · [`Link.isDisabled / GridList.disabledKeys / aria-disabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L216) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L340) [3](../../../packages/shared/src/components/Card.tsx#L67) [4](../../../packages/shared/src/components/Card.tsx#L81) — 단독 링크는 RAC가 비활성화하고 링크 없는 카드는 ARIA 속성을 지정한다. 목록에서는 비활성 키를 모아 GridList로 전달한다.
+- `target` · 동명 없음 · **R** · [`Link.target / GridListItem.target`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L203) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L219) [3](../../../packages/shared/src/components/Card.tsx#L66) — 링크 이동 대상 창을 전달한다. 단독 카드에 href가 없으면 링크가 없다.
+
+### ColorArea 추가 속성
+
+- `colorSpace` · 공통 · **R** (D·X) · [`ColorArea.colorSpace`](../../../packages/shared/src/catalog/document/colorValue.ts#L149) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3417) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [4](../../../packages/shared/src/catalog/runtime/colorControlGradient.ts#L41) — 유효한 색 공간만 전달하며 미지정 시 초기색에서 채널의 유효 범위를 얻는다. Canvas의 색 계산에도 쓰인다.
+- `defaultValue` · 공통 · **R** (D·X) · [`ColorArea.defaultValue`](../../../packages/shared/src/catalog/document/colorValue.ts#L145) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3410) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3429) — 초기 색 문자열이 유효하지 않으면 조작기 기본색으로 보정하고 실행 중에는 value로 제어한다. 상위 Picker가 공급하는 색을 우선한다.
+- `isDisabled` · 공통 · **R** (D) · [`ColorArea.isDisabled`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [3](../../../packages/shared/src/catalog/runtime/dom/color.ts#L36) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3905) [5](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3367) — 비활성 상태를 RAC 조작기에 전달한다. 시각 부품도 비활성 표현에 사용한다.
+- `xChannel` · 공통 · **R** (D·X) · [`ColorArea.xChannel`](../../../packages/shared/src/catalog/document/colorValue.ts#L171) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [3](../../../packages/shared/src/catalog/runtime/colorControlGradient.ts#L69) — 가로축의 색 채널을 지정한다. 알파와 현재 색 공간 밖의 채널은 제외한다.
+- `xName` · 공통 · **R** (H) · [`ColorArea.xName`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [3](../../../packages/shared/src/catalog/runtime/dom/color.ts#L36) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3905) — 가로축 값의 폼 제출 이름을 일반 RAC 속성 경로로 연결한다.
+- `yChannel` · 공통 · **R** (D·X) · [`ColorArea.yChannel`](../../../packages/shared/src/catalog/document/colorValue.ts#L172) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [3](../../../packages/shared/src/catalog/runtime/colorControlGradient.ts#L69) — 세로축의 색 채널을 지정한다. 가로축과 같거나 현재 공간에서 허용되지 않으면 생략한다.
+- `yName` · 공통 · **R** (H) · [`ColorArea.yName`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [3](../../../packages/shared/src/catalog/runtime/dom/color.ts#L36) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3905) — 세로축 값의 폼 제출 이름을 일반 RAC 속성 경로로 연결한다.
+
+### ColorField 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `autoFocus` · 공통 · **R** · [`ColorField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `channel` · 공통 · **R** (X) · [`ColorField.channel`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L76) [2](../../../packages/shared/src/catalog/document/colorValue.ts#L218) [3](../../../packages/shared/src/catalog/document/colorValue.ts#L222) — 선택 채널이 유효할 때만 채널과 이에 맞는 색 공간을 함께 전달한다.
+- `colorSpace` · 공통 · **R** (X) · [`ColorField.colorSpace`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L76) [2](../../../packages/shared/src/catalog/document/colorValue.ts#L222) [3](../../../packages/shared/src/catalog/document/colorValue.ts#L231) — 채널을 지정했을 때만 지정 색 공간 또는 실제 색의 공간을 채널에 맞게 보정한다.
+- `isDisabled` · 공통 · **R** (D) · [`ColorField.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`ColorField.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isReadOnly` · 공통 · **R** (D) · [`ColorField.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`ColorField.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `isWheelDisabled` · 공통 · **R** · [`ColorField.isWheelDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L80) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 휠로 색상 값을 변경할 수 있는지 정한다.
+- `name` · 공통 · **R** (H) · [`ColorField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `validate` · 공통 · **R** (X) · [`ColorField.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L69) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** (X) · [`ColorField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L73) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L85) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L67) [4](../../../packages/shared/src/catalog/runtime/sharedPicker.components.tsx#L98) — value 또는 defaultValue를 읽고 변경 색을 문자열로 바꾼다. 공유 색이 있으면 상위 Picker의 값을 연결한다.
+
+### ColorPicker 추가 속성
+
+- `size` · 동명 없음 · **D** · [`ColorPicker data-size`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L94) — 조립용 div의 data-size에 전달한다. 미지정 시 M을 쓴다.
+- `defaultValue` · RAC만 · **R** (X) · [`ColorPicker.defaultValue`](../../../packages/shared/src/catalog/runtime/sharedPicker.ts#L12) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L100) [3](../../../packages/shared/src/catalog/runtime/sharedPicker.components.tsx#L53) — sharesColor가 켜진 상태에서 유효한 초기색으로 RAC Picker를 초기화한다. 그 외에는 독립 조작기 상태를 쓴다.
+- `sharesColor` · 동명 없음 · **X** (R) · [`CatalogSharedPicker → ColorPickerStateContext`](../../../packages/shared/src/catalog/runtime/sharedPicker.ts#L12) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L100) [3](../../../packages/shared/src/catalog/runtime/sharedPicker.components.tsx#L46) [4](../../../packages/shared/src/catalog/runtime/sharedPicker.components.tsx#L53) [5](../../../packages/shared/src/catalog/runtime/sharedPicker.components.tsx#L66) — 공유가 켜져 있고 초기색이 유효할 때만 RAC Picker 상태를 만들고 자식 조작기의 색 변경을 연결한다.
+
+### ColorSlider 추가 속성
+
+- `channel` · 공통 · **R** (D·X) · [`ColorSlider.channel`](../../../packages/shared/src/catalog/document/colorValue.ts#L154) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [3](../../../packages/shared/src/catalog/runtime/colorControlGradient.ts#L160) — 선택한 색 채널을 조작한다. 지정 채널이 유효하지 않으면 사용할 수 있는 채널로 보정해 트랙에도 반영한다.
+- `colorSpace` · 공통 · **R** (D·X) · [`ColorSlider.colorSpace`](../../../packages/shared/src/catalog/document/colorValue.ts#L149) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3417) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [4](../../../packages/shared/src/catalog/runtime/colorControlGradient.ts#L41) — 유효한 색 공간만 전달하며 미지정 시 초기색에서 채널의 유효 범위를 얻는다. Canvas의 색 계산에도 쓰인다.
+- `defaultValue` · 공통 · **R** (D·X) · [`ColorSlider.defaultValue`](../../../packages/shared/src/catalog/document/colorValue.ts#L145) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3410) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3429) — 초기 색 문자열이 유효하지 않으면 조작기 기본색으로 보정하고 실행 중에는 value로 제어한다. 상위 Picker가 공급하는 색을 우선한다.
+- `isDisabled` · 공통 · **R** (D) · [`ColorSlider.isDisabled`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [3](../../../packages/shared/src/catalog/runtime/dom/color.ts#L38) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3905) [5](../../../packages/shared/src/catalog/runtime/dom/color.ts#L53) — 비활성 상태를 RAC 조작기에 전달한다. 시각 부품도 비활성 표현에 사용한다.
+- `orientation` · 공통 · **R** (D) · [`ColorSlider.orientation`](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [3](../../../packages/shared/src/catalog/runtime/dom/color.ts#L38) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3905) [5](../../../packages/shared/src/catalog/runtime/colorControlGradient.ts#L162) — 트랙 방향과 색 변화 축을 정한다. 같은 방향을 RAC 슬라이더의 값 조작과 상태 표시에도 전달한다.
+
+### ColorSwatch 추가 속성
+
+- `color` · 공통 · **C** (D·R) · [`ColorSwatch.color`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3398) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3400) [3](../../../packages/shared/src/catalog/runtime/colorControlParts.ts#L388) — 표시할 색을 RAC 색 객체로 바꾸고 배경·투명도 표현에도 쓴다. Picker 항목 안에서는 부모 항목의 색도 고려한다.
+- `colorName` · 공통 · **R** (C) · [`ColorSwatch.colorName`](../../../packages/shared/src/catalog/bindings/ColorSwatch.binding.ts#L36) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [3](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [4](../../../packages/shared/src/catalog/runtime/dom/color.ts#L39) [5](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3905) — 화면에 그릴 텍스트와 별도로 색상 견본의 접근성 이름을 RAC에 전달한다.
+
+### ColorSwatchPicker 추가 속성
+
+- `layout` · RAC만 · **D** (R) · [`ColorSwatchPicker.layout`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L138) [2](../../../packages/shared/src/components/ColorSwatchPicker.tsx#L15) [3](../../../packages/shared/src/components/styles/ColorSwatchPicker.css#L39) — grid 또는 stack만 전달한다. stack은 열 배치 CSS 조건이고 RAC 컬렉션의 배치 설정에도 쓰인다.
+- `defaultValue` · 공통 · **R** (X) · [`ColorSwatchPicker.defaultValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L121) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L127) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L137) [4](../../../packages/shared/src/catalog/runtime/sharedPicker.components.tsx#L114) — 초기 선택 색을 색 객체로 바꾸고 실행 중 value 변경은 hex로 받는다. 상위 Picker가 색을 공유하면 해당 색을 사용한다.
+- `isDisabled` · 동명 없음 · **R** (D·X) · [`ColorSwatchPickerItem.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.color.ts#L171) [2](../../../packages/shared/src/catalog/runtime/colorControlParts.ts#L278) — 상위 Picker의 비활성값을 항목 자체 설정과 OR로 합쳐 각 항목에 전달한다. Canvas에서는 항목 투명도에도 반영한다.
+
+### ColorWheel 추가 속성
+
+- `defaultValue` · 공통 · **R** (D·X) · [`ColorWheel.defaultValue`](../../../packages/shared/src/catalog/document/colorValue.ts#L145) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3410) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3425) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3429) — 초기 색 문자열이 유효하지 않으면 조작기 기본색으로 보정하고 실행 중에는 value로 제어한다. ColorWheel은 공유 색 경로에서 제외된다.
+- `isDisabled` · 공통 · **R** (D) · [`ColorWheel.isDisabled`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [3](../../../packages/shared/src/catalog/runtime/dom/color.ts#L40) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3905) [5](../../../packages/shared/src/catalog/runtime/dom/color.ts#L54) — 비활성 상태를 RAC 조작기에 전달한다. 시각 부품도 비활성 표현에 사용한다.
+
+### ComboBox 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`ComboBox · data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L3843) — 필드와 트리거의 간결한 테두리 표시를 지정한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · ComboBox 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `iconName` · 동명 없음 · **C** · [`Button.icon → Icon.iconName`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L7206) [2](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5270) — 목록을 여는 버튼의 아이콘 이름을 통해 표시 자식에 연결한다.
+- `allowsCustomValue` · 공통 · **R** · [`ComboBox.allowsCustomValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L118) — 목록 밖 사용자 입력을 허용한다.
+- `autoFocus` · 공통 · **R** · [`ComboBox.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L113) — 참일 때만 자동 포커스를 요청한다.
+- `defaultFilter` · RAC만 · **R** (X) · [`ComboBox.defaultFilter`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L123) [2](../../../packages/shared/src/catalog/runtime/comboBoxSelectionText.tsx#L161) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L41) — startsWith를 필터 함수로 변환한다. 서버 필터 사용 시 클라이언트에서 다시 거르지 않는다.
+- `defaultSelectedKey` · 공통 · **R** (X) · [`ComboBox.selectedKey`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L146) [2](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L92) [3](../../../packages/shared/src/catalog/runtime/comboBoxSelectionText.tsx#L110) — 문서의 초기 선택 키를 런타임 선택과 동기화하고 입력 텍스트를 맞춘다.
+- `disabledKeys` · 공통 · **R** · [`ComboBox.disabledKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L124) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L372) — 선택할 수 없는 항목 키를 전달한다.
+- `formValue` · 공통 · **R** (H) · [`ComboBox.formValue`](../../../packages/shared/src/catalog/bindings/s2RacProps.ts#L235) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L79) — 제출값이 선택 키인지 입력 텍스트인지 지정한다.
+- `isDisabled` · 공통 · **R** (D) · [`ComboBox.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L113) — 필드의 조작을 비활성화한다.
+- `isInvalid` · 공통 · **R** (D) · [`ComboBox.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L113) — 작성한 유효성 상태를 계산해 필드에 적용한다.
+- `isOpen` · 동명 없음 · **R** (D·X) · [`ComboBoxState.open / close`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L116) [2](../../../packages/shared/src/catalog/runtime/comboBoxSelectionText.tsx#L124) [3](../../../packages/shared/src/catalog/runtime/comboBoxSelectionText.tsx#L176) — isOpen을 상태 문맥의 열기·닫기로 변환한다. 비어 있는 비동기 목록은 도착 후 열기를 적용한다.
+- `isReadOnly` · 공통 · **R** · [`ComboBox.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L113) — 공통 필드의 읽기 전용 상태를 전달한다.
+- `isRequired` · 공통 · **R** (D) · [`ComboBox.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L113) — 필수 입력 검증과 필수 상태를 적용한다.
+- `menuTrigger` · 공통 · **R** · [`ComboBox.menuTrigger`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L119) — 입력·포커스·수동 등 목록이 열릴 계기를 지정한다.
+- `name` · 공통 · **R** (H) · [`ComboBox.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L113) — 폼 제출에 사용할 필드 이름을 전달한다.
+- `validate` · 공통 · **R** (X) · [`ComboBox.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L113) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 폼의 입력값을 읽는 검증 함수로 바꾼다.
+
+### Command 추가 속성
+
+- `commandAutoHighlight` · 동명 없음 · **R** · [`Autocomplete.disableAutoFocusFirst`](../../../packages/shared/src/catalog/runtime/dom/bindings.menu.ts#L75) [2](../../../packages/shared/src/catalog/runtime/domBinding.components.tsx#L167) — 자동 강조를 끄면 첫 항목 포커스 비활성 플래그를 켠다.
+- `commandCloseOnAction` · 동명 없음 · **R** · [`Menu.shouldCloseOnSelect`](../../../packages/shared/src/catalog/runtime/dom/delegated.menu.ts#L89) [2](../../../packages/shared/src/catalog/runtime/commandMenu.components.tsx#L58) — 메뉴 자체 값이 없을 때 선택 후 닫기 기본값으로 사용한다.
+- `commandDefaultQuery` · 동명 없음 · **R** · [`Autocomplete.inputValue / defaultInputValue`](../../../packages/shared/src/catalog/runtime/dom/bindings.menu.ts#L42) [2](../../../packages/shared/src/catalog/runtime/dom/bindings.menu.ts#L72) — 입력 초기 검색어를 제어 모드에 맞춰 전달한다.
+- `commandFilter` · 동명 없음 · **R** (X) · [`Autocomplete.filter`](../../../packages/shared/src/catalog/runtime/dom/bindings.menu.ts#L80) [2](../../../packages/shared/src/catalog/runtime/domBinding.components.tsx#L154) [3](../../../packages/shared/src/catalog/runtime/domBinding.components.tsx#L168) — 선택한 검색 방식을 함수로 변환한다. 서버 필터링이나 none이면 클라이언트 필터를 생략한다.
+- `commandLoop` · 동명 없음 · **R** · [`Menu.shouldFocusWrap`](../../../packages/shared/src/catalog/runtime/dom/delegated.menu.ts#L90) [2](../../../packages/shared/src/catalog/runtime/commandMenu.components.tsx#L57) — 목록 양 끝에서 키보드 포커스를 순환할지 지정한다.
+- `isOpen` · 동명 없음 · **R** (X) · [`DialogTrigger.isOpen`](../../../packages/shared/src/catalog/document/commandOrigins.ts#L41) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2986) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — Command 원본 루트 트리거의 열림을 실행 중 상태와 연결한다.
+
+### CustomDialog 추가 속성
+
+- `isOpen` · 동명 없음 · **R** (D·X) · [`DialogTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L9449) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 DialogTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+
+### DateField 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `dataBinding` · 동명 없음 · **C** (R·X) · [`컬렉션 행 → DateField.isDateUnavailable`](../../../packages/shared/src/catalog/document/unavailableDates.ts#L20) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4919) [3](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L48) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L319) [5](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — unavailable 필드가 매핑된 행의 날짜를 읽어 금지 날짜 조건에 합친다. 원본 데이터 바인딩은 Composition이 해석한다.
+- `autoFocus` · 공통 · **R** · [`DateField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `calendarSystem` · 동명 없음 · **R** (C·X) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L332) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) [3](../../../packages/shared/src/catalog/runtime/calendarFormat.ts#L7) — 작성한 달력 체계를 Intl.Locale의 calendar 확장으로 바꾸고 명시하거나 상속한 언어에 합친다.
+- `granularity` · 공통 · **R** (D) · [`DateField.granularity`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L325) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 유효한 입력 단위를 전달한다. 미지정 시 day를 쓴다.
+- `hideTimeZone` · 공통 · **R** (D) · [`DateField.hideTimeZone`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L314) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 참일 때 시간대 세그먼트를 감춘다.
+- `hourCycle` · 공통 · **R** (C) · [`DateField.hourCycle`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L330) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 표시·입력에 적용할 시간 주기를 숫자로 전달한다.
+- `isDateUnavailable` · 공통 · **R** (C·X) · [`DateField.isDateUnavailable`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L319) [2](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L42) — 저장된 금지 날짜·요일·기간과 데이터 행에서 검증 함수를 만든다. 직접 입력한 금지 날짜도 검사한다.
+- `isDisabled` · 공통 · **R** (D) · [`DateField.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`DateField.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isReadOnly` · 공통 · **R** (D) · [`DateField.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`DateField.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `locale` · 동명 없음 · **R** (C) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L332) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L28) [3](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) — 해당 부품을 감싼 I18nProvider에서 입력·표시용 지역 규칙을 정한다. 달력 체계가 있으면 로케일에 합친다.
+- `maxValue` · 공통 · **R** · [`DateField.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L317) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 최댓값을 입력 객체로 변환한다.
+- `minValue` · 공통 · **R** · [`DateField.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L316) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 최솟값을 입력 객체로 변환한다.
+- `name` · 공통 · **R** (H) · [`DateField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `placeholderValue` · 공통 · **R** (C) · [`DateField.placeholderValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L321) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 입력이 비었을 때 세그먼트의 기준값을 파싱해 전달한다.
+- `shouldForceLeadingZeros` · 공통 · **R** (C) · [`DateField.shouldForceLeadingZeros`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L315) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) — 거짓으로 지정하지 않으면 입력 세그먼트에 앞자리 0을 강제한다.
+- `validate` · 공통 · **R** (X) · [`DateField.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L309) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** (D·X) · [`DateField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L313) [2](../../../packages/shared/src/catalog/runtime/dateValueRead.ts#L35) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L334) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L84) — 문서의 날짜를 입력 단위에 맞춰 파싱하고 실행 중 변경을 ISO 문자열로 되돌린다.
+
+### DatePicker 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `dataBinding` · 동명 없음 · **C** (R·X) · [`컬렉션 행 → DatePicker.isDateUnavailable`](../../../packages/shared/src/catalog/document/unavailableDates.ts#L20) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4919) [3](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L48) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L174) [5](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — unavailable 필드가 매핑된 행의 날짜를 읽어 금지 날짜 조건에 합친다. 원본 데이터 바인딩은 Composition이 해석한다.
+- `iconName` · 동명 없음 · **C** (D) · [`FieldButton.icon → Icon.iconName`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L8567) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1446) — 원본 템플릿에서 달력 열기 버튼의 아이콘 콘텐츠에 연결한다. 열림 동작은 isOpen이 담당한다.
+- `autoFocus` · 공통 · **R** · [`DatePicker.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `calendarSystem` · 동명 없음 · **R** (C·X) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L283) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) [3](../../../packages/shared/src/catalog/runtime/calendarFormat.ts#L7) — 작성한 달력 체계를 Intl.Locale의 calendar 확장으로 바꾸고 명시하거나 상속한 언어에 합친다.
+- `firstDayOfWeek` · 공통 · **R** (D) · [`DatePicker.firstDayOfWeek`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L172) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 유효한 요일을 정규화해 내장 달력의 첫 요일로 전달한다.
+- `granularity` · 공통 · **R** (D) · [`DatePicker.granularity`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L160) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — day·hour·minute·second 범위를 확인하고 입력 단위를 정한다. 기본은 day다.
+- `hideTimeZone` · 공통 · **R** (D) · [`DatePicker.hideTimeZone`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L167) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 참인 경우 RAC 입력 세그먼트에서 시간대 표시를 숨긴다.
+- `hourCycle` · 공통 · **R** (C) · [`DatePicker.hourCycle`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L280) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L352) — 숫자형 시각 주기를 입력 필드와 팝오버의 TimeField에 전달한다.
+- `isDateUnavailable` · 공통 · **R** (C·X) · [`DatePicker.isDateUnavailable`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L174) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) [3](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L42) — 요일·날짜·기간·연결한 행을 합쳐 선택 금지 판정 함수를 만든다. 내장 달력도 이 조건을 따른다.
+- `isDisabled` · 공통 · **R** (D) · [`DatePicker.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`DatePicker.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isOpen` · 공통 · **R** (D·X) · [`DatePicker.isOpen`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L286) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L456) — 정적 렌더링은 defaultOpen, 실행 중에는 isOpen과 변경 처리기로 팝오버 열림을 제어한다.
+- `isReadOnly` · 공통 · **R** (D) · [`DatePicker.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`DatePicker.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `locale` · 동명 없음 · **R** (C) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L283) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L28) [3](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) — 해당 부품을 감싼 I18nProvider에서 입력·표시용 지역 규칙을 정한다. 달력 체계가 있으면 로케일에 합친다.
+- `maxValue` · 공통 · **R** · [`DatePicker.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L166) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 날짜 상한을 파싱해 전달한다.
+- `minValue` · 공통 · **R** · [`DatePicker.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L165) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 날짜 하한을 파싱해 전달한다.
+- `name` · 공통 · **R** (H) · [`DatePicker.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `pageBehavior` · 공통 · **R** · [`DatePicker.pageBehavior`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L170) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — single인 경우에만 명시해 달력의 페이지 이동 방식을 바꾼다.
+- `placeholderValue` · 공통 · **R** (C) · [`DatePicker.placeholderValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L176) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) [3](../../../packages/shared/src/catalog/runtime/dateValueRead.ts#L35) — 값이 비었을 때 기준으로 사용할 날짜를 입력 단위에 맞춰 파싱한다. 달력을 열 때의 기준일에도 쓰인다.
+- `shouldCloseOnSelect` · 공통 · **R** · [`DatePicker.shouldCloseOnSelect`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L169) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 거짓으로 지정한 경우를 제외하고 선택 후 달력을 닫도록 한다.
+- `shouldForceLeadingZeros` · 공통 · **R** (C) · [`DatePicker.shouldForceLeadingZeros`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L168) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) — 거짓으로 명시하지 않으면 입력 세그먼트의 앞자리 0을 강제한다.
+- `validate` · 공통 · **R** (X) · [`DatePicker.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L273) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** (D·X) · [`DatePicker.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L279) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L146) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L84) — 날짜와 입력 단위에 맞춘 초기값을 전달하고 실행 중 변경을 ISO 문자열로 받는다.
+
+### DateRangePicker 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (R·X) · [`컬렉션 행 → DateRangePicker.isDateUnavailable`](../../../packages/shared/src/catalog/document/unavailableDates.ts#L20) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4919) [3](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L48) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L174) [5](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — unavailable 필드가 매핑된 행의 날짜를 읽어 금지 날짜 조건에 합친다. 원본 데이터 바인딩은 Composition이 해석한다.
+- `iconName` · 동명 없음 · **C** (D) · [`FieldButton.icon → Icon.iconName`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L8740) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1446) — 원본 템플릿에서 달력 열기 버튼의 아이콘 콘텐츠에 연결한다. 열림 동작은 isOpen이 담당한다.
+- `allowsNonContiguousRanges` · 공통 · **R** · [`DateRangePicker.allowsNonContiguousRanges`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L298) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L423) — 선택 금지일을 사이에 둔 범위 허용 여부를 Picker와 그 달력에 연결한다.
+- `autoFocus` · 공통 · **R** · [`DateRangePicker.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `calendarSystem` · 동명 없음 · **R** (C·X) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L303) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) [3](../../../packages/shared/src/catalog/runtime/calendarFormat.ts#L7) — 작성한 달력 체계를 Intl.Locale의 calendar 확장으로 바꾸고 명시하거나 상속한 언어에 합친다.
+- `endName` · 공통 · **R** (H) · [`DateRangePicker.endName`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L300) — 종료 날짜를 제출할 필드 이름을 전달한다.
+- `firstDayOfWeek` · 공통 · **R** (D) · [`DateRangePicker.firstDayOfWeek`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L172) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 유효한 요일을 정규화해 내장 달력의 첫 요일로 전달한다.
+- `granularity` · 공통 · **R** (D) · [`DateRangePicker.granularity`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L160) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — day·hour·minute·second 범위를 확인하고 입력 단위를 정한다. 기본은 day다.
+- `hideTimeZone` · 공통 · **R** (D) · [`DateRangePicker.hideTimeZone`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L167) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 참인 경우 RAC 입력 세그먼트에서 시간대 표시를 숨긴다.
+- `hourCycle` · 공통 · **R** (C) · [`DateRangePicker.hourCycle`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L297) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L352) — 숫자형 시각 주기를 입력 필드와 팝오버의 TimeField에 전달한다.
+- `isDateUnavailable` · 공통 · **R** (C·X) · [`DateRangePicker.isDateUnavailable`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L174) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) [3](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L42) — 요일·날짜·기간·연결한 행을 합쳐 선택 금지 판정 함수를 만든다. 내장 달력도 이 조건을 따른다.
+- `isDisabled` · 공통 · **R** (D) · [`DateRangePicker.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`DateRangePicker.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isOpen` · 공통 · **R** (D·X) · [`DateRangePicker.isOpen`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L306) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L456) — 정적 렌더링은 defaultOpen, 실행 중에는 isOpen과 변경 처리기로 팝오버 열림을 제어한다.
+- `isReadOnly` · 공통 · **R** (D) · [`DateRangePicker.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`DateRangePicker.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `locale` · 동명 없음 · **R** (C) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L303) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L28) [3](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) — 해당 부품을 감싼 I18nProvider에서 입력·표시용 지역 규칙을 정한다. 달력 체계가 있으면 로케일에 합친다.
+- `maxValue` · 공통 · **R** · [`DateRangePicker.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L166) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 날짜 상한을 파싱해 전달한다.
+- `minValue` · 공통 · **R** · [`DateRangePicker.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L165) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 날짜 하한을 파싱해 전달한다.
+- `pageBehavior` · 공통 · **R** · [`DateRangePicker.pageBehavior`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L170) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — single인 경우에만 명시해 달력의 페이지 이동 방식을 바꾼다.
+- `placeholderValue` · 공통 · **R** (C) · [`DateRangePicker.placeholderValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L176) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) [3](../../../packages/shared/src/catalog/runtime/dateValueRead.ts#L35) — 값이 비었을 때 기준으로 사용할 날짜를 입력 단위에 맞춰 파싱한다. 달력을 열 때의 기준일에도 쓰인다.
+- `shouldCloseOnSelect` · 공통 · **R** · [`DateRangePicker.shouldCloseOnSelect`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L169) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 거짓으로 지정한 경우를 제외하고 선택 후 달력을 닫도록 한다.
+- `shouldForceLeadingZeros` · 공통 · **R** (C) · [`DateRangePicker.shouldForceLeadingZeros`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L168) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) — 거짓으로 명시하지 않으면 입력 세그먼트의 앞자리 0을 강제한다.
+- `startName` · 공통 · **R** (H) · [`DateRangePicker.startName`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L299) — 시작 날짜를 제출할 필드 이름을 전달한다.
+- `validate` · 공통 · **R** (X) · [`DateRangePicker.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L289) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** (D·X) · [`DateRangePicker.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L293) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L152) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L84) — 시작·종료일을 입력 단위에 맞는 날짜 쌍으로 변환하고 변경값을 ISO 문자열 쌍으로 받는다.
+
+### Dialog 추가 속성
+
+- `isOpen` · 동명 없음 · **R** (D·X) · [`DialogTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L9143) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 DialogTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+
+### Disclosure 추가 속성
+
+- `title` · 동명 없음 · **C** · [`Text.children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5134) — 펼침 버튼 내부의 제목 텍스트를 원본에 연결한다.
+- `id` · 공통 · **R** · [`Disclosure.id`](../../../packages/shared/src/catalog/runtime/dom/delegated.disclosure.ts#L129) — Accordion 안에서는 항목 키를 펼침 식별자로 쓰고 단독이면 노드 ID를 쓴다.
+- `isDisabled` · 공통 · **R** (D) · [`Disclosure.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.disclosure.ts#L138) — 펼침 버튼의 비활성 상태를 전달한다.
+- `isExpanded` · 공통 · **R** (D·X) · [`Disclosure.isExpanded`](../../../packages/shared/src/catalog/runtime/dom/delegated.disclosure.ts#L97) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.disclosure.ts#L143) — 단독이면 초기·제어 펼침 상태를 사용하고 그룹에서는 상위의 펼친 키를 따른다.
+
+### DropZone 추가 속성
+
+- `description` · 동명 없음 · **C** · [`IllustratedMessage.description`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L7732) — 드롭 영역의 보조 안내를 표시한다.
+- `label` · 동명 없음 · **C** · [`IllustratedMessage.title`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L7731) — 드롭 영역 안내 제목을 표시한다.
+- `isDisabled` · RAC만 · **R** (D·X) · [`DropZone.isDisabled`](../../../packages/shared/src/upload/intakeAdapters.tsx#L18) [2](../../../packages/shared/src/components/DropZone.tsx#L76) — 업로드 컨텍스트의 비활성 여부와 합쳐 파일 드롭을 막는다.
+
+### EventCalendar 추가 속성
+
+- `dayEndHour` · 동명 없음 · **D** · [`EventCalendar 시간 격자`](../../../packages/shared/src/catalog/runtime/eventCalendarTimeGrid.ts#L121) — 표시 종료 시각을 시작 시각 뒤로 제한한다.
+- `daysInView` · 동명 없음 · **D** (X) · [`EventCalendar.daysInView`](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L159) [2](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L290) — 한 번에 보여 줄 일수로 화면과 기간을 정한다.
+- `dayStartHour` · 동명 없음 · **D** · [`EventCalendar 시간 격자`](../../../packages/shared/src/catalog/runtime/eventCalendarTimeGrid.ts#L120) — 격자의 표시 시작 시각을 분으로 계산한다.
+- `maxEventLines` · 동명 없음 · **D** · [`EventCalendar.maxLines`](../../../packages/shared/src/catalog/runtime/eventCalendarScene.ts#L79) — 한 칸에 그릴 일정 줄 수를 1 이상으로 정한다.
+- `showAgenda` · 동명 없음 · **D** · [`EventCalendar.showAgenda`](../../../packages/shared/src/catalog/runtime/eventCalendarScene.ts#L39) — 안건 목록의 표시 여부를 정한다.
+- `showWeekends` · 동명 없음 · **D** · [`EventCalendar 주말 열`](../../../packages/shared/src/catalog/runtime/eventCalendarTimeGrid.ts#L111) — 주말을 지역 규칙으로 판별해 표시할 열을 고른다.
+- `size` · 동명 없음 · **D** · [`EventCalendar.size`](../../../packages/shared/src/catalog/runtime/eventCalendarScene.ts#L167) — 일정 장면의 표현 크기를 S·M·L로 정한다.
+- `slotDuration` · 동명 없음 · **D** (X) · [`EventCalendar.slotDuration`](../../../packages/shared/src/catalog/runtime/eventCalendarTimeGrid.ts#L122) [2](../../../packages/shared/src/catalog/runtime/eventCalendarQuery.ts#L51) [3](../../../packages/shared/src/catalog/runtime/scheduleWindowQuery.ts#L97) — 격자 한 칸의 분 수를 정하고 종료 시각 없는 일정의 기본 길이로 조회 범위를 보정한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`EventCalendar → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/runtime/catalogPreviewSession.ts#L3015) [3](../../../packages/shared/src/catalog/runtime/eventCalendarQuery.ts#L48) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 일정 데이터 원본과 기간 질의를 연결한다.
+- `locale` · 동명 없음 · **C** (X) · [`catalogCalendarLocale`](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L152) [2](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L181) — 지역별 날짜 표기와 주간 계산의 기준을 제공한다.
+- `calendarSystem` · 동명 없음 · **X** · [`catalogCalendarLocale → createCalendar`](../../../packages/shared/src/catalog/runtime/calendarFormat.ts#L28) [2](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L186) — 로케일의 달력 체계를 설정해 기준일을 해당 체계로 변환한다.
+- `defaultDate` · 동명 없음 · **X** · [`catalogEventCalendarInput.referenceDate`](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L151) [2](../../../packages/shared/src/catalog/runtime/eventCalendarScene.ts#L38) — 일정 뷰의 초기 기준일을 정한다.
+- `firstDayOfWeek` · 동명 없음 · **X** (D) · [`EventCalendar.firstDayOfWeek`](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L157) [2](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L268) — 주 시작점을 정하고 월간 첫 행과 주 수를 계산한다.
+- `isReadOnly` · 동명 없음 · **X** · [`EventCalendar.writable`](../../../packages/shared/src/catalog/runtime/eventCalendar.components.tsx#L230) — 일정의 날짜 쓰기 권한과 함께 편집 가능 여부를 제한한다.
+- `snapDuration` · 동명 없음 · **X** · [`EventCalendar 드래그.snap`](../../../packages/shared/src/catalog/runtime/eventCalendar.components.tsx#L366) — 일정 이동 시 맞출 분 단위를 설정한다.
+- `timeZone` · 동명 없음 · **X** · [`catalogEventCalendarInput.timeZone`](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L156) [2](../../../packages/shared/src/catalog/runtime/eventCalendar.ts#L190) — 현재 일자와 일정의 시점을 계산할 시간대를 정한다.
+
+### FileTrigger 추가 속성
+
+- `acceptDirectory` · 공통 · **R** (H) · [`FileTrigger.acceptDirectory`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L47) [2](../../../packages/shared/src/components/FileTrigger.tsx#L68) — 디렉터리 선택을 요청한다.
+- `acceptedFileTypes` · 공통 · **R** (H) · [`FileTrigger.acceptedFileTypes`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L27) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L49) [3](../../../packages/shared/src/components/FileTrigger.tsx#L68) — 쉼표로 구분한 허용 확장자·MIME을 배열로 바꾼다.
+- `allowsMultiple` · 공통 · **R** (H) · [`FileTrigger.allowsMultiple`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L46) [2](../../../packages/shared/src/components/FileTrigger.tsx#L68) — 파일 여러 개 선택을 허용한다.
+- `defaultCamera` · 공통 · **R** (H) · [`FileTrigger.defaultCamera`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L48) [2](../../../packages/shared/src/components/FileTrigger.tsx#L68) — 기기의 기본 카메라 방향을 지정한다.
+
+### FileUpload 추가 속성
+
+- `showPreview` · 동명 없음 · **D** · [`FileUpload → showPreview`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L122) [2](../../../packages/shared/src/components/FileUploadActive.components.tsx#L55) [3](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L76) — 허용된 이미지 형식과 용량 안에서 파일 미리보기를 만든다.
+- `autoProceed` · 동명 없음 · **X** · [`FileUpload → autoProceed`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L118) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L107) — 파일 추가 후 전송을 자동 시작할지 지정한다.
+- `chunkSize` · 동명 없음 · **X** · [`FileUpload → chunkSize`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L115) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L100) — 업로드 엔진에 한 조각의 전송 크기를 전달한다.
+- `endpoint` · 동명 없음 · **X** · [`FileUpload → resolveUploadEndpoint`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L114) [2](../../../packages/shared/src/components/FileUpload.tsx#L223) — 저장한 엔드포인트 ID를 실행 환경에서 전송 대상으로 해석한다.
+- `isDisabled` · 동명 없음 · **X** (R) · [`FileUpload.addFiles → DropZone.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L123) [2](../../../packages/shared/src/components/FileUpload.tsx#L233) [3](../../../packages/shared/src/upload/intakeAdapters.tsx#L18) [4](../../../packages/shared/src/components/DropZone.tsx#L75) — 비활성일 때 큐에 추가하지 않고 드롭 입력에도 전달한다.
+- `maxFileSize` · 동명 없음 · **X** · [`FileUpload → maxFileSize`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L117) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L104) — 양수일 때 파일 용량 제한을 엔진에 전달한다.
+- `parallelUploads` · 동명 없음 · **X** · [`FileUpload → parallelUploads`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L116) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L101) — 업로드 엔진의 동시 전송 설정이다.
+- `retryDelays` · 동명 없음 · **X** · [`FileUpload → toRetryDelays`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L119) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L102) — 재시도 대기 목록을 엔진에 맞춰 변환한다.
+
+### FilterBar 추가 속성
+
+- `showClear` · 동명 없음 · **D** · [`FilterBar → 지우기 부품`](../../../packages/shared/src/catalog/document/filterBarOrigins.ts#L62) [2](../../../packages/shared/src/catalog/document/filterBarOrigins.ts#L287) — 원본의 조건에 따라 지우기 부품을 표시한다.
+- `size` · 동명 없음 · **D** · [`FilterBar.sizes`](../../../packages/shared/src/catalog/rule/filterBar.ts#L46) — 크기별 글꼴과 간격을 결정한다.
+- `variant` · 동명 없음 · **D** · [`FilterBar.variant`](../../../packages/shared/src/catalog/runtime/filterBar.components.tsx#L122) — 칩 또는 조건 편집기 형태를 고른다.
+- `presets` · 동명 없음 · **C** (X) · [`FilterBar 프리셋`](../../../packages/shared/src/catalog/runtime/filterBar.components.tsx#L134) [2](../../../packages/shared/src/catalog/runtime/filterBar.components.tsx#L280) — 선택 후보 목록을 만들고 선택된 프리셋의 조건을 사용한다.
+- `defaultQuery` · 동명 없음 · **X** · [`catalogFilterTreeRead`](../../../packages/shared/src/catalog/runtime/filterBar.ts#L39) — 작성한 필터 트리를 초기 질의 상태로 복원한다.
+- `isDisabled` · 동명 없음 · **X** (R) · [`FilterBar → ButtonContext`](../../../packages/shared/src/catalog/runtime/filterBar.components.tsx#L113) [2](../../../packages/shared/src/components/FilterBar.tsx#L141) — 필터 편집 접근을 막고 자손 버튼에 비활성 상태를 전파한다.
+- `isReadOnly` · 동명 없음 · **X** · [`FilterBar 편집 접근`](../../../packages/shared/src/catalog/runtime/filterBar.components.tsx#L113) [2](../../../packages/shared/src/catalog/runtime/filterBar.components.tsx#L121) — 조건을 쓰는 편집 범위를 제공하지 않는다.
+- `rememberFilters` · 동명 없음 · **X** · [`FilterBar 필터 기억`](../../../packages/shared/src/catalog/runtime/filterBar.ts#L33) — 실행 중 필터 상태를 기억할지 판단한다.
+
+### Form 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`CatalogGraph → 바인딩 행`](../../../packages/shared/src/catalog/resolution/resolver.ts#L4628) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4647) [3](../../../packages/shared/src/catalog/resolution/resolver.ts#L4832) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 키가 있는 데이터 연결에서 한 행을 읽고 하위 필드가 참조한 항목을 작성값으로 해석한다.
+- `validationBehavior` · 공통 · **R** (H) · [`Form.validationBehavior`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L146) [2](../../../packages/shared/src/components/Form.tsx#L51) — 공유 Form 래퍼를 통해 RAC Form에 검증 방식을 전달한다. 하위 필드가 해당 검증 문맥에 참여한다.
+
+### frame 추가 속성
+
+- `showScrollEdges` · 동명 없음 · **D** · [`Frame 스크롤 경계 표시`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1598) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1605) — 스크롤 컨테이너의 가장자리 표시를 제어한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`frame → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4621) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 프레임의 레코드 및 반복 데이터 범위를 연결한다.
+- `isDisabled` · 동명 없음 · **R** (X) · [`Provider → isDisabled`](../../../packages/shared/src/catalog/runtime/providerContexts.ts#L54) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L7798) — 프레임 아래에서 이 값을 받는 부품의 RAC 문맥에 주입한다.
+- `isReadOnly` · 동명 없음 · **R** (X) · [`Provider → isReadOnly`](../../../packages/shared/src/catalog/runtime/providerContexts.ts#L40) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L7798) — 편집 가능한 자손의 읽기 전용 문맥을 제공한다. 각 부품의 상속 규칙을 따른다.
+- `locale` · 동명 없음 · **R** (H) · [`I18nProvider.locale / lang`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L7726) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L7794) — 자손의 로케일과 해당 요소의 문서 언어를 지정한다.
+- `followScrollBottom` · 동명 없음 · **X** · [`Frame.followBottom`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1597) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1604) — 콘텐츠가 늘어날 때 스크롤 아래쪽을 따라가도록 지정한다.
+- `elementType` · 동명 없음 · **H** · [`HTML element`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1580) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1593) — 프레임 태그를 고르고 main이면 페이지 주 영역 경로로 연결한다.
+
+### FullscreenDialog 추가 속성
+
+- `isOpen` · 동명 없음 · **R** (D·X) · [`DialogTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L9551) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 DialogTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+
+### Gantt 추가 속성
+
+- `barLabel` · 동명 없음 · **D** · [`tableTimelineView.barLabel`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L281) [2](../../../packages/shared/src/catalog/runtime/tableTimelineColumn.components.tsx#L222) — 막대 안·밖 또는 자동 배치할 레이블 위치를 정한다.
+- `defaultTreeWidth` · 동명 없음 · **D** · [`Gantt → Table 트리 열`](../../../packages/shared/src/catalog/resolution/tableColumns.ts#L876) — 양수인 경우 task 키를 가진 열의 초기 너비로 적용한다.
+- `density` · 동명 없음 · **D** · [`Gantt → Toolbar / Table`](../../../packages/shared/src/catalog/resolution/resolver.ts#L3834) — 루트 밀도를 자식 툴바와 표에 반영한다.
+- `handleVariant` · 동명 없음 · **D** · [`Gantt.handleVariant`](../../../packages/shared/src/catalog/runtime/dom/bindings.gantt.ts#L26) [2](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L285) — 조절 핸들의 선 또는 알약 모양을 정한다.
+- `hiddenFeatures` · 동명 없음 · **D** (X) · [`tableTimelineView.hidden`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L288) — 뷰에서 감출 기능과 부품 목록을 정한다.
+- `showToday` · 동명 없음 · **D** · [`Gantt 시간축.today`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L265) — 오늘 기준의 시각 표시를 제어한다.
+- `showWeekends` · 동명 없음 · **D** · [`Gantt 시간축.weekends`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L264) — 주말 표시를 정한다. 이동 가능일과는 별개다.
+- `size` · 동명 없음 · **D** · [`Gantt.size`](../../../packages/shared/src/catalog/runtime/dom/bindings.gantt.ts#L25) [2](../../../packages/shared/src/components/Gantt.tsx#L341) — 간트 루트의 디자인 크기를 적용한다.
+- `timelineLines` · 동명 없음 · **D** · [`tableTimelineView.timelineLines`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L284) [2](../../../packages/shared/src/catalog/runtime/ganttTrackBackground.ts#L76) — 시간축 격자선 표시를 결정한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Gantt → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L251) [3](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L240) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 직접 자식인 Table에 연결해 작업 행을 얻는다.
+- `defaultDate` · 동명 없음 · **X** · [`tableTimelineView.start`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L276) — 현재 앵커나 시작점이 없을 때 시간축 기준일로 사용한다.
+- `defaultScale` · 동명 없음 · **X** (D) · [`tableTimelineView.scale`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L275) — 실행 중 설정이 없으면 작성한 시간축 단위로 뷰를 시작한다.
+- `defaultZoom` · 동명 없음 · **X** (D) · [`tableTimelineView.zoom`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L280) — 시간축 확대 상태를 초기화한다. 0.5~3으로 제한한다.
+- `firstDayOfWeek` · 동명 없음 · **X** (D) · [`Gantt 시간축.firstDayOfWeek`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L263) — 주 단위 시간축 계산에서 한 주의 첫날을 정한다.
+- `isReadOnly` · 동명 없음 · **X** · [`Gantt 시간축.readOnly`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L261) [2](../../../packages/shared/src/catalog/runtime/dom/bindings.gantt.ts#L24) — 일정 편집을 막는 상태를 시간축과 루트에 전달한다.
+- `nonWorkingDays` · 동명 없음 · **X** · [`ganttNonWorkingDays`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L259) [2](../../../packages/shared/src/catalog/runtime/ganttDropPolicy.ts#L79) — 비근무 요일과 날짜를 이동 제한 계산에 사용한다.
+- `overlapPolicy` · 동명 없음 · **X** · [`Gantt.overlapPolicy`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L254) — 겹침을 허용·제한·거부하는 정책을 선택한다.
+- `scheduleMode` · 동명 없음 · **X** · [`Gantt.scheduleMode`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L257) [2](../../../packages/shared/src/catalog/runtime/ganttSlot.components.tsx#L34) — 일정 처리 방식을 단일 또는 다중으로 선택한다.
+- `snapUnits` · 동명 없음 · **X** · [`Gantt.snapUnits`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L260) — 일정 편집의 이동 단위를 1 이상 정수로 변환한다.
+- `timeZone` · 동명 없음 · **X** · [`Gantt 시간축.timeZone`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L262) [2](../../../packages/shared/src/catalog/runtime/ganttScheduleTracks.ts#L64) — 일정 시각을 해석할 시간대를 자체 모델에 전달한다.
+- `workingDayMoves` · 동명 없음 · **X** · [`Gantt.workingDayMoves`](../../../packages/shared/src/catalog/resolution/tableTimelineSource.ts#L258) [2](../../../packages/shared/src/catalog/runtime/tableTimelineEditing.ts#L245) — 근무일을 고려해 일정을 이동할지 결정한다.
+
+### GridList 추가 속성
+
+- `layout` · RAC만 · **D** (R) · [`GridList.layout / CatalogWaterfallGrid`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L93) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L104) — 목록 배치 방식을 정한다. waterfall에서는 배치를 따로 계산하고 RAC에는 키 탐색용 grid를 전달한다.
+- `size` · 동명 없음 · **D** · [`GridList · D3 sizes`](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L7824) — 기본 규칙이 제공하는 크기 단계가 M 하나여서 기본 패널에서는 선택 폭이 없다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · GridList 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `defaultSelectedKeys` · 공통 · **R** (X) · [`GridList.selectedKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L89) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L109) [3](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L87) — 초기 선택 키를 읽고 실행 중 선택 집합과 변경 콜백을 연결한다.
+- `disabledKeys` · 공통 · **R** (D) · [`GridList.disabledKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L108) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4913) — 비활성화할 키 목록을 전달한다.
+- `disallowEmptySelection` · 공통 · **R** · [`GridList.disallowEmptySelection`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L107) — 모든 선택을 해제할 수 있는지 정한다.
+- `selectionMode` · 공통 · **R** (D) · [`GridList.selectionMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.card.ts#L105) — 항목의 선택 모드를 정한다.
+
+### Icon 추가 속성
+
+- `size` · 동명 없음 · **D** · [`Icon.size`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1478) — 부모가 지시하는 아이콘 크기 또는 직접 지정한 크기를 쓴다.
+- `strokeWidth` · 동명 없음 · **D** · [`Icon.strokeWidth`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1480) — 아이콘의 선 두께를 수치로 바꾼다. 지정하지 않으면 2를 쓴다.
+- `iconName` · 동명 없음 · **C** · [`Icon.iconName`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1446) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1457) — 소유 부품의 파생 아이콘명과 작성값에서 표시할 글리프를 고른다.
+
+### IllustratedMessage 추가 속성
+
+- `description` · 동명 없음 · **C** · [`IllustratedMessage → children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L3423) — 설명 자식에 문구를 연결한다.
+- `title` · 동명 없음 · **C** · [`IllustratedMessage → children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L3404) — 제목 자식에 문구를 연결한다.
+
+### ImageCropper 추가 속성
+
+- `showPreview` · 동명 없음 · **D** · [`FileUpload → showPreview`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L122) [2](../../../packages/shared/src/components/FileUploadActive.components.tsx#L55) [3](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L76) — 허용된 이미지 형식과 용량 안에서 파일 미리보기를 만든다.
+- `aspectRatio` · 동명 없음 · **X** · [`ImageCropper.ratio`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L310) — 자르기 결과 영역의 허용 종횡비를 고른다.
+- `autoProceed` · 동명 없음 · **X** · [`FileUpload → autoProceed`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L118) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L107) — 파일 추가 후 전송을 자동 시작할지 지정한다.
+- `chunkSize` · 동명 없음 · **X** · [`FileUpload → chunkSize`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L115) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L100) — 업로드 엔진에 한 조각의 전송 크기를 전달한다.
+- `cropMode` · 동명 없음 · **X** (D) · [`ImageCropper.boxMode`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L298) — 상자 방식 여부에 따라 자르기 조작과 화면 구성을 선택한다.
+- `cropShape` · 동명 없음 · **X** (D) · [`ImageCropper.circle`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L299) — 원형 자르기 여부를 결정한다. 결과 영역과 표현에 함께 관여한다.
+- `customAspectRatio` · 동명 없음 · **X** · [`ImageCropper.aspectRatio`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L302) — 직접 지정한 결과 비율을 0.1~10으로 제한한다.
+- `endpoint` · 동명 없음 · **X** · [`FileUpload → resolveUploadEndpoint`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L114) [2](../../../packages/shared/src/components/FileUpload.tsx#L223) — 저장한 엔드포인트 ID를 실행 환경에서 전송 대상으로 해석한다.
+- `initialCropX` · 동명 없음 · **X** · [`ImageCropper.x`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L313) — 가로 시작 좌표를 0~100 범위에 맞춘다.
+- `initialCropY` · 동명 없음 · **X** · [`ImageCropper.y`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L314) — 세로 시작 좌표를 0~100 범위에 맞춘다.
+- `initialZoom` · 동명 없음 · **X** · [`ImageCropper.zoom`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L316) — 시작 배율을 최대 배율까지로 제한한다.
+- `isDisabled` · 동명 없음 · **X** (R) · [`FileUpload → ButtonContext.isDisabled`](../../../packages/shared/src/components/FileUpload.tsx#L233) [2](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L342) [3](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L502) — 파일 수신과 자르기를 차단하고 선택 버튼을 비활성화한다.
+- `maxFileSize` · 동명 없음 · **X** · [`FileUpload → maxFileSize`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L117) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L104) — 양수일 때 파일 용량 제한을 엔진에 전달한다.
+- `maxZoom` · 동명 없음 · **X** · [`ImageCropper.maxZoom`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L300) — 최대 배율을 1~8로 제한한 뒤 퍼센트 단위로 바꾼다.
+- `minCropHeight` · 동명 없음 · **X** · [`ImageCropper.minHeight`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L304) — 결과 영역의 최소 높이를 1~8192로 제한한다.
+- `minCropWidth` · 동명 없음 · **X** · [`ImageCropper.minWidth`](../../../packages/shared/src/catalog/runtime/imageCropper.components.tsx#L303) — 결과 영역의 최소 폭을 1~8192로 제한한다.
+- `parallelUploads` · 동명 없음 · **X** · [`FileUpload → parallelUploads`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L116) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L101) — 업로드 엔진의 동시 전송 설정이다.
+- `retryDelays` · 동명 없음 · **X** · [`FileUpload → toRetryDelays`](../../../packages/shared/src/catalog/runtime/dom/delegated.upload.ts#L119) [2](../../../packages/shared/src/components/FileUploadActive.runtime.ts#L102) — 재시도 대기 목록을 엔진에 맞춰 변환한다.
+
+### InlineAlert 추가 속성
+
+- `description` · 동명 없음 · **C** · [`InlineAlert → children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L3370) — 설명 자식에 문구를 연결한다.
+- `title` · 동명 없음 · **C** · [`InlineAlert → children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L3234) — 제목 자식에 문구를 연결한다.
+
+### Link 추가 속성
+
+- `size` · 동명 없음 · **D** · [`Link.size`](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L9175) [2](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L129) — 링크 크기 단계에 따라 D3의 글자 치수와 스타일 속성을 선택한다.
+- `children` · 공통 · **C** · [`Link.children`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2969) [2](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L16) — 링크 본문의 텍스트 또는 자식 콘텐츠를 정한다.
+- `autoFocus` · 공통 · **R** · [`Link.autoFocus`](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L16) [2](../../../packages/shared/src/components/LinkPrimitive.tsx#L11) — 마운트 시 포커스 요청을 RAC 링크에 전달한다.
+- `href` · 공통 · **R** (H) · [`Link.href`](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L23) [2](../../../packages/shared/src/components/LinkPrimitive.tsx#L15) — 활성 링크일 때 앵커 목적지로 사용한다. Nav 안에서는 현재 경로 일치 여부도 확인한다.
+- `isDisabled` · RAC만 · **R** (D) · [`Link.isDisabled`](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L16) [2](../../../packages/shared/src/components/LinkPrimitive.tsx#L15) — 비활성일 때 링크 탐색을 막고 앵커 대체 렌더링에 반영한다.
+- `rel` · 공통 · **R** (H) · [`Link.rel`](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L16) [2](../../../packages/shared/src/components/LinkPrimitive.tsx#L11) — 링크 관계 속성을 앵커 경로에 전달한다.
+- `target` · 공통 · **R** (H) · [`Link.target`](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L16) [2](../../../packages/shared/src/components/LinkPrimitive.tsx#L11) — 링크를 열 대상 창을 전달한다.
+
+### LinkButton 추가 속성
+
+- `icon` · 동명 없음 · **C** · [`Icon.iconName`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L12691) — 버튼에 배치하는 아이콘 자식의 모양을 고른다.
+- `label` · 동명 없음 · **C** · [`Text.children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L12701) — 버튼의 라벨을 원본의 텍스트 자식에 연결한다.
+
+### ListBox 추가 속성
+
+- `size` · 동명 없음 · **D** · [`ListBox · D3 sizes`](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L9398) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.listbox.ts#L177) — 목록 글자와 여백에 적용할 크기 단계다. 피커 내부에서는 소유 필드 크기를 따른다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · ListBox 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `defaultSelectedKeys` · RAC만 · **R** (X) · [`ListBox.selectedKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.listbox.ts#L169) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.listbox.ts#L195) [3](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L87) — 초기 선택 키를 읽고 실행 중 선택 집합과 변경 콜백을 연결한다. 상위 피커 안의 목록은 피커가 소유한다.
+- `disabledKeys` · RAC만 · **R** (D) · [`ListBox.disabledKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.listbox.ts#L191) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4913) — 비활성화할 키 목록을 전달한다. 피커 내부 목록은 상위 필드 설정을 따른다.
+- `disallowEmptySelection` · RAC만 · **R** · [`ListBox.disallowEmptySelection`](../../../packages/shared/src/catalog/runtime/dom/delegated.listbox.ts#L190) — 모든 선택을 해제할 수 있는지 정한다. 피커 내부 목록은 상위 필드 설정을 따른다.
+- `selectionMode` · RAC만 · **R** (D) · [`ListBox.selectionMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.listbox.ts#L189) — 항목의 선택 모드를 정한다. 피커 내부 목록은 상위 필드 설정을 따른다.
+
+### Menu 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · Menu 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `align` · 동명 없음 · **R** (D) · [`MenuTrigger → Popover.placement`](../../../packages/shared/src/catalog/runtime/overlayLayout.ts#L130) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3239) — 트리거의 방향과 정렬 중 정렬을 정한다. 팝오버의 위치가 기본일 때 결합한 값을 쓴다.
+- `direction` · 동명 없음 · **R** (D) · [`MenuTrigger → Popover.placement`](../../../packages/shared/src/catalog/runtime/overlayLayout.ts#L130) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3239) — 트리거의 방향과 정렬 중 방향을 정한다. 팝오버의 위치가 기본일 때 결합한 값을 쓴다.
+- `isOpen` · 동명 없음 · **R** (D·X) · [`MenuTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5482) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 MenuTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+- `selectionMode` · 공통 · **R** · [`Menu.selectionMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.menu.ts#L97) — 단일·복수 선택일 때 선택 모드와 키를 설정한다. none이면 선택 처리를 생략한다.
+- `trigger` · 동명 없음 · **R** · [`MenuTrigger.trigger`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5482) [2](../../../packages/shared/src/components/MenuTrigger.tsx#L40) — 메뉴를 여는 제스처를 MenuTrigger로 전달한다.
+
+### Meter 추가 속성
+
+- `valueLabel` · 공통 · **C** (R) · [`Meter.valueLabel`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L209) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L144) — 수치 대신 표시하고 접근성에 사용하는 명시 문구를 전달한다.
+- `formatOptions` · 공통 · **R** (C) · [`Meter.formatOptions`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L210) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L149) — 문서의 숫자 형식을 변환해 범위 값의 표현과 접근성 문자열에 적용한다.
+- `maxValue` · 공통 · **R** (D) · [`Meter.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L208) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L138) — 범위의 상한과 채움 비율의 끝점이다. 기본값은 100이다.
+- `minValue` · 공통 · **R** (D) · [`Meter.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L207) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L137) — 범위의 하한과 채움 비율의 시작점이다. 기본값은 0이다.
+- `value` · 공통 · **R** (D) · [`Meter.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L206) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L139) — 진행 또는 측정 수치를 전달한다. 값이 없으면 0이다.
+
+### Nav 추가 속성
+
+- `size` · 동명 없음 · **D** · [`Nav.size`](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L256) [2](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L11398) — 내비게이션 루트에 크기별 디자인 규칙을 적용한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Nav → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4621) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 내비게이션에 쓸 데이터 원본과 행을 연결한다.
+- `selectedRoute` · 동명 없음 · **R** (X) · [`Link.aria-current`](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L260) [2](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L23) — Nav 문맥의 경로와 자식 링크 주소를 비교해 현재 페이지를 표시한다.
+
+### NavigationMenu 추가 속성
+
+- `collisionPadding` · 동명 없음 · **D** · [`NavigationMenu.padding`](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L304) [2](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L196) — 뷰포트 경계와 패널 사이에 남길 여백이다.
+- `orientation` · 동명 없음 · **D** (X) · [`NavigationMenu 방향`](../../../packages/shared/src/catalog/runtime/navigationMenuLayout.ts#L91) [2](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L325) — 목록의 행·열 배치와 키보드 방향 처리에 함께 사용한다.
+- `panelAlign` · 동명 없음 · **D** · [`NavigationMenu 뷰포트 정렬`](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L294) [2](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L194) — 패널을 트리거의 시작·가운데·끝에 맞춘다.
+- `panelAlignOffset` · 동명 없음 · **D** · [`NavigationMenu.alignOffset`](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L300) [2](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L195) — 정렬 축의 위치를 보정한다.
+- `panelOffset` · 동명 없음 · **D** · [`NavigationMenu 패널 여백`](../../../packages/shared/src/catalog/runtime/navigationMenuLayout.ts#L124) — 양수인 경우 배치 방향에 맞는 여백을 더한다.
+- `panelPlacement` · 동명 없음 · **D** · [`NavigationMenu 패널 배치`](../../../packages/shared/src/catalog/runtime/navigationMenuLayout.ts#L100) — 위·아래·옆 등 열릴 방향을 결정한다.
+- `size` · 동명 없음 · **D** · [`Nav.size`](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L256) [2](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L11398) — 내비게이션 루트에 크기별 디자인 규칙을 적용한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`NavigationMenu → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4621) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 내비게이션에 쓸 데이터 원본과 행을 연결한다.
+- `selectedRoute` · 동명 없음 · **R** (X) · [`Link.aria-current`](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L260) [2](../../../packages/shared/src/catalog/runtime/navRoute.components.tsx#L23) — Nav 문맥의 경로와 자식 링크 주소를 비교해 현재 페이지를 표시한다.
+- `closeDelay` · 동명 없음 · **X** · [`NavigationMenu 닫힘 타이머`](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L471) — 마우스 이탈 후 닫기 타이머에 적용한다.
+- `closeOnSelect` · 동명 없음 · **X** · [`NavigationMenu 항목 선택`](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L499) — 링크별 지정이 우선하며 그 외에는 메뉴 기본 닫기 정책을 적용한다.
+- `defaultValue` · 동명 없음 · **X** · [`catalogNavigationMenuInitialItem`](../../../packages/shared/src/catalog/runtime/navigationMenuLayout.ts#L33) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.nav.ts#L267) — 초기 펼침 항목을 찾고 비활성 항목을 걸러낸다.
+- `delay` · 동명 없음 · **X** · [`NavigationMenu 열림 타이머`](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L443) — 마우스 진입 후 패널을 열기까지 지연한다.
+- `openOnHover` · 동명 없음 · **X** · [`NavigationMenu 포인터 처리`](../../../packages/shared/src/catalog/runtime/navigationMenu.components.tsx#L418) — 마우스가 들어오면 패널을 열지 결정한다.
+
+### NumberField 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `locale` · 동명 없음 · **C** · [`Canvas NumberFormatter`](../../../packages/shared/src/catalog/runtime/presence.ts#L2144) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L89) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L114) [4](../../../packages/shared/src/catalog/bindings/inheritedProps.ts#L71) — Canvas는 필드 locale을 쓰지만 DOM의 원시 prop은 RAC 1.22.1 NumberField.mjs 44~47행의 useLocale()이 덮는다. 설치본 SSR에서 1234.5는 상위 en-US·필드 de-DE일 때 1,234.5, 반대는 1.234,5였다. 필드별 DOM 로케일은 연결되지 않는다.
+- `autoFocus` · 공통 · **R** · [`NumberField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `commitBehavior` · 공통 · **R** · [`NumberField.commitBehavior`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L79) [3](../../../packages/shared/src/catalog/bindings/s2RacProps.ts#L219) [4](../../../packages/shared/src/catalog/bindings/s2RacProps.ts#L369) — 공용 전달 목록에서 snap 또는 validate를 전달해 범위를 벗어난 값의 확정 방식을 정한다.
+- `formatOptions` · 공통 · **R** (C) · [`NumberField.formatOptions`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L88) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) [3](../../../packages/shared/src/catalog/runtime/presence.ts#L2147) — 저장된 표시 옵션을 숫자 형식으로 변환해 필드의 입력·출력에 사용한다.
+- `isDisabled` · 공통 · **R** (D) · [`NumberField.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`NumberField.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isReadOnly` · 공통 · **R** (D) · [`NumberField.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`NumberField.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `isWheelDisabled` · 공통 · **R** · [`NumberField.isWheelDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L90) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 마우스 휠에 의한 값 변경을 제한한다.
+- `maxValue` · 공통 · **R** · [`NumberField.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L86) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최댓값을 숫자로 전달한다.
+- `minValue` · 공통 · **R** · [`NumberField.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L85) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최솟값을 숫자로 전달한다.
+- `name` · 공통 · **R** (H) · [`NumberField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `step` · 공통 · **R** · [`NumberField.step`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L87) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 증감 단위와 보정에 사용할 숫자를 전달한다.
+- `validate` · 공통 · **R** (X) · [`NumberField.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L83) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** · [`NumberField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L84) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) [3](../../../packages/shared/src/catalog/runtime/presence.ts#L2110) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L84) — 유한한 숫자로 변환해 정적 defaultValue 또는 실행 중 value에 연결한다. 빈 문자열은 0으로 바꾸지 않는다.
+
+### OtpInput 추가 속성
+
+- `textAlign` · 동명 없음 · **D** · [`Input.style.textAlign`](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L147) — OTP 입력의 텍스트 정렬만 지정한다.
+- `description` · 동명 없음 · **C** · [`OtpInput → Description`](../../../packages/shared/src/catalog/document/otpInputOrigin.ts#L64) — 도움말 자식의 내용을 채운다.
+- `errorMessage` · 동명 없음 · **C** · [`OtpInput → FieldError`](../../../packages/shared/src/catalog/document/otpInputOrigin.ts#L72) — 오류 시 표시할 문구를 연결한다.
+- `label` · 동명 없음 · **C** · [`OtpInput → Label`](../../../packages/shared/src/catalog/document/otpInputOrigin.ts#L47) — 표시 이름을 원본의 레이블 자식에 연결한다.
+- `autoComplete` · 동명 없음 · **R** · [`TextField.autoComplete`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L27) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L80) — 자동 완성 힌트를 전달한다. 기본 one-time-code를 쓴다.
+- `autoFocus` · 동명 없음 · **R** · [`TextField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L63) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L72) — 공통 필드 속성을 RAC TextField에 연결한다. 초기 포커스 요청에 사용한다.
+- `customPattern` · 동명 없음 · **R** (X) · [`TextField.pattern`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L72) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L54) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L82) — 사용자 지정 문자 패턴을 OTP 입력 필터와 검증 패턴에 반영한다.
+- `form` · 동명 없음 · **R** (X·H) · [`Input.form`](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L67) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L146) — 입력과 외부 폼을 연결하고 폼 초기화 시 첫 코드를 복구한다.
+- `inputMode` · 동명 없음 · **R** · [`TextField.inputMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L29) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L79) — 명시하지 않으면 숫자 패턴에서 numeric, 그 외 text를 전달한다.
+- `isDisabled` · 동명 없음 · **R** · [`TextField.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L63) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L72) — 공통 필드 속성을 RAC TextField에 연결한다. 입력 비활성화에 사용한다.
+- `isInvalid` · 동명 없음 · **R** · [`TextField.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L63) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L72) — 공통 필드 속성을 RAC TextField에 연결한다. 오류 상태 지정에 사용한다.
+- `isReadOnly` · 동명 없음 · **R** · [`TextField.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L63) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L72) — 공통 필드 속성을 RAC TextField에 연결한다. 읽기 전용 처리에 사용한다.
+- `isRequired` · 동명 없음 · **R** · [`TextField.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L63) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L72) — 공통 필드 속성을 RAC TextField에 연결한다. 필수 입력 검증에 사용한다.
+- `maxLength` · 동명 없음 · **R** (D·X) · [`TextField.maxLength`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L70) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L81) — OTP 셀 수와 입력 최대 길이, 패턴 반복 수를 함께 결정한다.
+- `name` · 동명 없음 · **R** · [`TextField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L72) — 공통 필드 계약에서 폼 이름을 받아 TextField에 전달한다.
+- `pattern` · 동명 없음 · **R** (X) · [`TextField.pattern`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L71) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L54) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L82) — 숫자 등 모드를 허용 문자 집합과 길이 패턴으로 변환한다.
+- `validate` · 동명 없음 · **R** (X) · [`TextField.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L63) [3](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L72) — 공통 필드 속성을 RAC TextField에 연결한다. 저장한 검증 조건을 함수로 바꿔 전달에 사용한다.
+- `value` · 동명 없음 · **R** (X) · [`TextField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L65) [2](../../../packages/shared/src/catalog/runtime/otpInput.components.tsx#L73) — 입력값을 OTP 규칙으로 정리해 기본 코드와 제어값으로 전달한다.
+
+### Pagination 추가 속성
+
+- `controls` · 동명 없음 · **D** · [`Pagination 표시 조건`](../../../packages/shared/src/catalog/runtime/presence.ts#L1162) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L1197) — 아이콘·텍스트·간단 모드에 맞춰 버튼과 번호 그룹을 표시한다.
+- `pageRange` · 동명 없음 · **D** (X) · [`catalogPageWindow`](../../../packages/shared/src/components/Pagination.tsx#L120) — 현재 페이지 주변에 표시할 번호 범위를 계산한다.
+- `showRowsPerPage` · 동명 없음 · **D** · [`Pagination → Select`](../../../packages/shared/src/catalog/runtime/presence.ts#L1165) — 페이지당 행 수 선택 부품의 표시 여부를 정한다.
+- `size` · 동명 없음 · **D** · [`Pagination.data-size`](../../../packages/shared/src/components/Pagination.tsx#L222) — 페이지 이동 컨트롤의 크기 단계를 적용한다.
+
+### Popover 추가 속성
+
+- `containerPadding` · 공통 · **R** (D) · [`Popover.containerPadding`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/runtime/CatalogPopover.tsx#L142) [3](../../../packages/shared/src/components/Popover.tsx#L84) — 배치 계산의 컨테이너 경계 여백을 정한다.
+- `crossOffset` · 공통 · **R** (D) · [`Popover.crossOffset`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/runtime/CatalogPopover.tsx#L142) [3](../../../packages/shared/src/components/Popover.tsx#L84) — 교차축의 위치를 보정한다.
+- `isOpen` · 공통 · **R** (D·X) · [`DialogTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L9744) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 DialogTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+- `offset` · 공통 · **R** (D) · [`Popover.offset`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/runtime/CatalogPopover.tsx#L142) [3](../../../packages/shared/src/components/Popover.tsx#L84) — 기준 요소에서 주축 방향 간격을 조절한다.
+- `placement` · 공통 · **R** (D) · [`Popover.placement`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/runtime/CatalogPopover.tsx#L142) [3](../../../packages/shared/src/components/Popover.tsx#L84) [4](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3239) — 기준 요소에 대한 배치 위치를 정한다. 기본 위치는 상위 트리거의 문맥을 따른다.
+- `shouldFlip` · 공통 · **R** (D) · [`Popover.shouldFlip`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [2](../../../packages/shared/src/catalog/runtime/CatalogPopover.tsx#L142) [3](../../../packages/shared/src/components/Popover.tsx#L84) — 공간이 부족할 때 반대편 배치를 허용한다.
+
+### PreviewTrigger 추가 속성
+
+- `closeDelay` · RAC만 · **R** · [`PreviewTrigger.closeDelay`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11813) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L44) — 트리거에서 이탈한 뒤 닫힐 때까지의 지연 시간이다.
+- `delay` · RAC만 · **R** · [`PreviewTrigger.delay`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11812) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L44) — 트리거에 진입한 뒤 열릴 때까지의 지연 시간이다.
+- `isDisabled` · RAC만 · **R** · [`PreviewTrigger.isDisabled`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11814) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2968) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L44) — 미리보기 트리거의 열림 조작을 비활성화한다.
+- `isOpen` · RAC만 · **R** (D·X) · [`PreviewTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11806) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 PreviewTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+
+### ProgressBar 추가 속성
+
+- `valueLabel` · 공통 · **C** (R) · [`ProgressBar.valueLabel`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L169) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L144) — 수치 대신 표시하고 접근성에 사용하는 명시 문구를 전달한다.
+- `formatOptions` · 공통 · **R** (C) · [`ProgressBar.formatOptions`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L170) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L149) — 문서의 숫자 형식을 변환해 범위 값의 표현과 접근성 문자열에 적용한다.
+- `isIndeterminate` · 공통 · **R** (D) · [`ProgressBar.isIndeterminate`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L168) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L160) [3](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L136) — 확정 수치가 없는 진행 상태와 표시 속성을 함께 설정한다.
+- `maxValue` · 공통 · **R** (D) · [`ProgressBar.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L167) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L138) — 범위의 상한과 채움 비율의 끝점이다. 기본값은 100이다.
+- `minValue` · 공통 · **R** (D) · [`ProgressBar.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L166) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L137) — 범위의 하한과 채움 비율의 시작점이다. 기본값은 0이다.
+- `value` · 공통 · **R** (D) · [`ProgressBar.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L165) [2](../../../packages/shared/src/catalog/runtime/valueBindings.ts#L139) — 진행 또는 측정 수치를 전달한다. 값이 없으면 0이다.
+
+### RadioGroup 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Radio 반복 행`](../../../packages/shared/src/catalog/document/collectionItems.ts#L250) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L5247) [3](../../../packages/shared/src/catalog/resolution/resolver.ts#L4832) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 컬렉션 행을 Radio 항목의 템플릿과 연결한다. 선택값은 그룹의 value 계약이 처리한다.
+- `isDisabled` · 공통 · **R** (D) · [`RadioGroup.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L546) — 비활성 상태를 전달해 선택 조작을 제한한다.
+- `isInvalid` · 공통 · **R** (D) · [`RadioGroup.isInvalid`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L547) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 오류가 참일 때 전달하고 나머지는 RAC 검증에 맡긴다.
+- `isReadOnly` · 공통 · **R** (D) · [`RadioGroup.isReadOnly`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L549) — 읽기 전용 상태를 전달해 선택 변경을 제한한다.
+- `isRequired` · 공통 · **R** (D) · [`RadioGroup.isRequired`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L550) — 폼 검증의 필수 상태를 전달한다.
+- `name` · 공통 · **R** (H) · [`RadioGroup.name`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L551) — 비어 있지 않은 폼 제출 이름을 전달한다.
+- `orientation` · 공통 · **R** (D) · [`RadioGroup.orientation`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L545) [2](../../../packages/shared/src/catalog/document/rulePartRules.ts#L2810) — 기본 방향은 세로다. RAC가 aria-orientation과 RTL 좌우 키 탐색에 쓰고 항목 배치에도 반영한다.
+- `validate` · 공통 · **R** (X) · [`RadioGroup.validate`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L548) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 문서의 검증 조건을 함수로 변환해 값 검증에 사용한다.
+- `value` · 공통 · **R** (X) · [`RadioGroup.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L544) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L528) — 선택 키를 문자열로 변환하고 빈 값은 null로 보내 선택이 없는 그룹의 탭 순서를 유지한다.
+
+### RangeCalendar 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (R·X) · [`컬렉션 행 → RangeCalendar.isDateUnavailable`](../../../packages/shared/src/catalog/document/unavailableDates.ts#L20) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4919) [3](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L48) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L251) [5](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — unavailable 필드가 매핑된 행의 날짜를 읽어 금지 날짜 조건에 합친다. 원본 데이터 바인딩은 Composition이 해석한다.
+- `allowsNonContiguousRanges` · 공통 · **R** · [`RangeCalendar.allowsNonContiguousRanges`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L423) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L298) — 선택 금지일을 포함한 불연속 범위 허용 여부를 지정한다. DateRangePicker 내부에서는 상위 값을 따른다.
+- `autoFocus` · 공통 · **R** · [`RangeCalendar.autoFocus`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L253) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 초기 포커스 적용 여부를 전달한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `calendarSystem` · 동명 없음 · **R** (C·X) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L264) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) [3](../../../packages/shared/src/catalog/runtime/calendarFormat.ts#L7) — 작성한 달력 체계를 Intl.Locale의 calendar 확장으로 바꾸고 명시하거나 상속한 언어에 합친다.
+- `firstDayOfWeek` · 공통 · **R** (D) · [`RangeCalendar.firstDayOfWeek`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L247) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 유효한 요일을 지정하면 주 시작일로 사용하고 생략 시 지역 기본값을 쓴다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isDateUnavailable` · 공통 · **R** (C·X) · [`RangeCalendar.isDateUnavailable`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L251) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) [4](../../../packages/shared/src/catalog/runtime/unavailableDates.ts#L42) — 요일·날짜·기간·연결한 행을 묶어 선택 금지 판정 함수를 만든다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isDisabled` · 공통 · **R** (D) · [`RangeCalendar.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L243) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 상호작용 금지 여부를 지정한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isInvalid` · 공통 · **R** (D) · [`RangeCalendar.isInvalid`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L245) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 선택값의 오류 상태를 전달한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `isReadOnly` · 공통 · **R** (D) · [`RangeCalendar.isReadOnly`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L244) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 읽기 전용 상태를 지정한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `locale` · 동명 없음 · **R** (C) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L264) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L28) [3](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) — 해당 부품을 감싼 I18nProvider에서 입력·표시용 지역 규칙을 정한다. 달력 체계가 있으면 로케일에 합친다.
+- `maxValue` · 공통 · **R** (D) · [`RangeCalendar.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L249) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) [4](../../../packages/shared/src/catalog/runtime/dateValueRead.ts#L35) — 문서의 최댓값을 날짜 객체로 변환한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `minValue` · 공통 · **R** (D) · [`RangeCalendar.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L248) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) [4](../../../packages/shared/src/catalog/runtime/dateValueRead.ts#L35) — 문서의 최솟값을 날짜 객체로 변환한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `pageBehavior` · 공통 · **R** (D) · [`RangeCalendar.pageBehavior`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L246) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L225) — 페이지 이동 단위를 single 또는 visible로 정한다. Picker 내부에서는 개별 지정 대신 상위 문맥을 따른다.
+- `selectionAlignment` · 공통 · **R** (D) · [`RangeCalendar.selectionAlignment`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L255) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) — 선택 날짜를 표시 구간의 어느 쪽에 맞출지 전달한다. Picker 내부에서도 달력 자체 설정을 전달한다.
+- `value` · 공통 · **R** (D·X) · [`RangeCalendar.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L426) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L432) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L152) — 시작일과 종료일을 날짜 객체로 변환하고 변경된 날짜 범위를 문자열 쌍으로 돌린다. Picker 안에서는 그 문맥을 따른다.
+- `visibleDuration` · RAC만 · **R** (D) · [`RangeCalendar.visibleDuration`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L256) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/document/valueType.ts#L132) — days·weeks·months 중 하나만 있는 양의 정수 기간을 전달한다. Picker 내부에서도 달력 자체 설정을 전달한다.
+- `weeksInMonth` · RAC만 · **R** (D) · [`RangeCalendar.weeksInMonth`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L259) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L420) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L125) — 양의 정수 주 수만 전달한다. 잘못된 값은 생략한다. Picker 내부에서도 달력 자체 설정을 전달한다.
+
+### Rating 추가 속성
+
+- `isEmphasized` · 동명 없음 · **D** · [`Rating.isEmphasized`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L243) — 별점의 강조 색을 지정한다.
+- `size` · 동명 없음 · **D** · [`Rating.size`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L244) — 별과 트랙의 크기를 정한다.
+- `label` · 동명 없음 · **C** (R) · [`Slider / Meter.aria-label`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L245) [2](../../../packages/shared/src/components/Rating.tsx#L149) — 별점의 접근성 이름을 제공한다.
+- `defaultValue` · 동명 없음 · **R** (X) · [`Slider.value / Meter.value`](../../../packages/shared/src/catalog/runtime/rating.ts#L40) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L229) [3](../../../packages/shared/src/catalog/runtime/rating.components.tsx#L56) — 별점의 첫 값을 읽고 조작 상태 또는 읽기 전용 표시 값으로 전달한다.
+- `isDisabled` · 동명 없음 · **R** · [`Slider.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L242) [2](../../../packages/shared/src/catalog/runtime/rating.components.tsx#L62) — 입력 모드의 점수 조절을 차단한다.
+- `name` · 동명 없음 · **R** · [`SliderThumb.name`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L246) [2](../../../packages/shared/src/catalog/runtime/rating.components.tsx#L66) — 편집 모드에서 폼에 제출할 입력의 이름이다.
+- `isReadOnly` · 동명 없음 · **X** (R) · [`Rating → Slider / Meter`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L228) [2](../../../packages/shared/src/catalog/runtime/rating.components.tsx#L39) [3](../../../packages/shared/src/catalog/runtime/rating.components.tsx#L53) — Composition이 입력용 Slider와 표시용 Meter 사이에서 실행 부품을 고른다.
+
+### ResizablePanelGroup 추가 속성
+
+- `handleVariant` · 동명 없음 · **D** · [`ResizableHandle.variant`](../../../packages/shared/src/catalog/runtime/resizablePanels.ts#L226) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.resizable.ts#L175) — 그룹의 선 또는 손잡이 표현을 해석한다.
+- `orientation` · 동명 없음 · **D** (X) · [`ResizablePanelGroup.orientation`](../../../packages/shared/src/catalog/runtime/dom/delegated.resizable.ts#L173) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.resizable.ts#L208) — 패널 분할 방향과 크기 조절 축을 정한다.
+- `isDisabled` · 동명 없음 · **X** · [`ResizablePanelGroup.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.resizable.ts#L174) [2](../../../packages/shared/src/components/Resizable.tsx#L593) — 그룹 크기 조절을 막는 상태를 핸들에 전달한다.
+- `rememberSizes` · 동명 없음 · **X** · [`CatalogPreviewSession`](../../../packages/shared/src/catalog/runtime/catalogPreviewSession.ts#L7452) — 상위 그룹의 플래그를 확인해 분할 크기 기억 여부를 정한다.
+
+### SearchField 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `autoFocus` · 공통 · **R** · [`SearchField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `isDisabled` · 공통 · **R** (D) · [`SearchField.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`SearchField.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isReadOnly` · 공통 · **R** (D) · [`SearchField.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`SearchField.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `maxLength` · 공통 · **R** (H) · [`SearchField.maxLength`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L97) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최대 입력 길이를 숫자로 전달한다.
+- `minLength` · 공통 · **R** (H) · [`SearchField.minLength`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L98) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최소 입력 길이를 숫자로 전달한다.
+- `name` · 공통 · **R** (H) · [`SearchField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `pattern` · 공통 · **R** (H) · [`SearchField.pattern`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L99) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 비어 있지 않은 패턴을 입력 검증 조건으로 전달한다.
+- `type` · 공통 · **R** (H) · [`SearchField.type`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L95) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 지정한 값은 RAC 검색 필드가 내부 입력에 연결한다. 미지정 시 search를 쓴다.
+- `validate` · 공통 · **R** (X) · [`SearchField.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** (X) · [`SearchField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L96) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L92) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L84) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L443) — 문자열로 변환해 정적 렌더링은 defaultValue, 실행 중에는 원칙적으로 value와 onChange로 연결한다. Autocomplete 문맥이 있는 경우 해당 입력 제어를 우선한다.
+
+### SegmentedControl 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · SegmentedControl 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `orientation` · 동명 없음 · **R** (D) · [`ToggleButtonGroup.orientation`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L641) [2](../../../packages/shared/src/components/SegmentedControl.tsx#L89) — 세그먼트의 키 탐색 방향과 시각 배치를 공유한다.
+
+### Select 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · Select 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `placeholder` · 공통 · **C** (R) · [`Select.placeholder`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L73) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L80) — 선택이 비어 있을 때 표시하며 라벨이 없으면 접근성 이름에도 사용한다.
+- `autoFocus` · 공통 · **R** · [`Select.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L70) — 참일 때만 자동 포커스를 요청한다.
+- `disabledKeys` · 공통 · **R** · [`Select.disabledKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L77) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L372) — 선택할 수 없는 항목 키를 전달한다.
+- `isDisabled` · 공통 · **R** (D) · [`Select.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L70) — 필드의 조작을 비활성화한다.
+- `isInvalid` · 공통 · **R** (D) · [`Select.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L70) — 작성한 유효성 상태를 계산해 필드에 적용한다.
+- `isOpen` · 공통 · **R** (D·X) · [`Select.isOpen / defaultOpen`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L104) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L458) — 실행 세션에서는 열림 상태를 제어하고 정적 경로에서는 초기값을 쓴다. 달력 내부는 부모 문맥을 따른다.
+- `isRequired` · 공통 · **R** (D) · [`Select.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L70) — 필수 입력 검증과 필수 상태를 적용한다.
+- `name` · 공통 · **R** (H) · [`Select.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L70) — 폼 제출에 사용할 필드 이름을 전달한다.
+- `selectionMode` · 공통 · **R** (D) · [`Select.selectionMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L76) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L101) — multiple이면 다중 선택과 복수 값 표시를 사용한다.
+- `shouldCloseOnSelect` · 공통 · **R** · [`Select.shouldCloseOnSelect`](../../../packages/shared/src/catalog/bindings/s2RacProps.ts#L198) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L79) — 선택 후 목록을 닫는 동작을 RAC 전달 계약으로 설정한다.
+- `validate` · 공통 · **R** (X) · [`Select.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L70) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 폼의 입력값을 읽는 검증 함수로 바꾼다.
+- `value` · 공통 · **R** (X) · [`Select.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L87) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.picker.ts#L99) — 단일 키 또는 다중 값으로 변환한다. 달력과 Gantt 내부의 특수 Select는 상위 선택을 따른다.
+
+### SelectBoxGroup 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · SelectBoxGroup 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+
+### Separator 추가 속성
+
+- `orientation` · 공통 · **R** (D) · [`Separator.orientation`](../../../packages/shared/src/catalog/bindings/Separator.binding.ts#L66) [2](../../../packages/shared/src/components/Separator.tsx#L53) — 구분선의 의미 방향을 RAC에 전달하고 같은 방향으로 선을 배치한다.
+
+### Sheet 추가 속성
+
+- `overscrollPadding` · RAC만 · **D** (R) · [`Sheet.overscrollPadding`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11944) [2](../../../packages/shared/src/catalog/bindings/Sheet.binding.ts#L67) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L45) — 시트의 초과 스크롤 여백 표현을 RAC 부품에 위임한다.
+- `isOpen` · 동명 없음 · **R** (X) · [`SheetTrigger.isOpen`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) [2](../../../packages/shared/src/catalog/runtime/sheetTrigger.components.tsx#L20) — 시트 트리거의 열림 상태다. 트리거가 숨겨지면 닫힌 상태로 전달한다.
+- `position` · 동명 없음 · **R** (D) · [`SheetOverlay.position`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11923) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L4011) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L48) — 오버레이의 표시 방향을 지정한다. 핸들 방향을 정할 때도 사용한다.
+- `preventDismissal` · 동명 없음 · **R** (D) · [`SheetOverlay.preventDismissal`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11926) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L4021) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L48) — 닫기 방지 정책을 전달하고 핸들의 표시 조건에도 반영한다.
+- `snapPoints` · 동명 없음 · **R** · [`SheetOverlay.snapPoints`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11925) [2](../../../packages/shared/src/catalog/bindings/Sheet.binding.ts#L55) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L48) — 드래그를 멈출 위치 목록을 시트 오버레이로 보낸다.
+- `swipeDirection` · 동명 없음 · **R** (D) · [`SheetOverlay.swipeDirection`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L11924) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L4011) [3](../../../packages/shared/src/catalog/runtime/dom/overlay.ts#L48) — 시트를 쓸어 넘길 방향과 핸들 방향을 정한다.
+
+### SideNav 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · SideNav 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+
+### Slider 추가 속성
+
+- `showValueLabel` · 동명 없음 · **D** · [`SliderOutput 표시 조건`](../../../packages/shared/src/catalog/runtime/presence.ts#L3353) — 상위 Slider에서 false를 지정한 경우 값 라벨 부품을 숨긴다.
+- `formatOptions` · 공통 · **R** (C) · [`Slider.formatOptions`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L64) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L46) [3](../../../packages/shared/src/catalog/runtime/presence.ts#L2168) — 저장한 형식을 숫자 포맷 옵션으로 변환해 슬라이더 값과 표시 문자열에 쓴다.
+- `isDisabled` · 공통 · **R** (D) · [`Slider.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L65) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L46) — 참일 때 조작 금지를 전달한다. 그 외에는 비활성 설정을 생략한다.
+- `maxValue` · 공통 · **R** (D) · [`Slider.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L62) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L46) [3](../../../packages/shared/src/catalog/runtime/fieldValueRead.ts#L102) — 최댓값을 정규화해 전달한다. 기본값은 100이다.
+- `minValue` · 공통 · **R** (D) · [`Slider.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L61) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L46) [3](../../../packages/shared/src/catalog/runtime/fieldValueRead.ts#L101) — 최솟값을 정규화해 전달한다. 기본값은 0이다.
+- `step` · 공통 · **R** (D) · [`Slider.step`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L63) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L46) [3](../../../packages/shared/src/catalog/runtime/fieldValueRead.ts#L108) — 이동 단위를 전달한다. 기본값은 1이며 Canvas도 같은 기준으로 값을 보정한다.
+- `value` · 공통 · **R** (D·X) · [`Slider.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L60) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.range.ts#L46) [3](../../../packages/shared/src/catalog/runtime/fieldValueRead.ts#L105) [4](../../../packages/shared/src/catalog/runtime/presence.ts#L2354) — 슬라이더의 정적 초기값과 동적 제어값을 연결한다. Canvas는 해당 값으로 손잡이 위치를 계산한다.
+
+### StepList 추가 속성
+
+- `isEmphasized` · 동명 없음 · **D** · [`Step._stepEmphasized`](../../../packages/shared/src/catalog/runtime/dom/delegated.steps.ts#L133) [2](../../../packages/shared/src/catalog/runtime/stepList.ts#L112) — 각 단계의 강조 표현으로 전달한다.
+- `orientation` · 동명 없음 · **D** · [`StepList → Step`](../../../packages/shared/src/catalog/runtime/dom/delegated.steps.ts#L125) [2](../../../packages/shared/src/catalog/runtime/stepList.ts#L108) — 방향에 맞춰 단계의 트랙과 레이블을 배치한다.
+- `size` · 동명 없음 · **D** · [`Step.sizes`](../../../packages/shared/src/catalog/runtime/stepList.ts#L96) [2](../../../packages/shared/src/catalog/runtime/stepList.ts#L135) — 단계의 트랙 간격과 레이블 높이를 계산한다.
+- `allowsFreeNavigation` · 동명 없음 · **X** · [`StepList.selectable`](../../../packages/shared/src/catalog/runtime/stepListState.ts#L93) — 순서를 건너뛰어 이동할 수 있는지 자체 규칙으로 판정한다.
+- `defaultLastCompletedStep` · 동명 없음 · **X** · [`StepList.lastCompletedStep`](../../../packages/shared/src/catalog/runtime/stepListState.ts#L116) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.steps.ts#L101) — 마지막 완료 단계 키를 초기화해 완료 범위를 계산한다.
+- `defaultSelectedKey` · 동명 없음 · **X** · [`StepList.selectedKey`](../../../packages/shared/src/catalog/runtime/stepListState.ts#L113) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.steps.ts#L99) — 제어 키가 없을 때 시작 단계를 정한다.
+- `disabledKeys` · 동명 없음 · **X** (R) · [`StepList → Link.isDisabled`](../../../packages/shared/src/catalog/runtime/stepListState.ts#L78) [2](../../../packages/shared/src/components/StepList.tsx#L452) — 선택할 수 없는 키 집합을 계산해 단계 링크에 반영한다.
+- `isDisabled` · 동명 없음 · **X** (R) · [`StepList → Link.isDisabled`](../../../packages/shared/src/catalog/runtime/stepListState.ts#L78) [2](../../../packages/shared/src/catalog/runtime/stepListState.ts#L169) [3](../../../packages/shared/src/components/StepList.tsx#L452) — 목록 전체를 차단해 각 단계의 선택 가능 여부를 결정한다.
+- `isReadOnly` · 동명 없음 · **X** (R) · [`StepList → Link.isDisabled`](../../../packages/shared/src/catalog/runtime/stepListState.ts#L92) [2](../../../packages/shared/src/components/StepList.tsx#L452) — 단계 이동을 막되 각 단계의 완료 정보는 유지한다.
+
+### Switch 추가 속성
+
+- `children` · 공통 · **C** (R) · [`SwitchButton → Label.children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L7439) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L269) — 원본의 Label 자식에 표시 문구를 바인딩하고 토글의 접근성 레이블로 조립한다.
+- `autoFocus` · 공통 · **R** · [`SwitchField.autoFocus`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L266) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L246) — 자동 포커스 여부를 전달한다.
+- `isDisabled` · 공통 · **R** (D) · [`SwitchField.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L259) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L246) — 비활성 상태를 전달해 선택 조작을 제한한다.
+- `isReadOnly` · 공통 · **R** (D) · [`SwitchField.isReadOnly`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L260) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L246) — 읽기 전용 상태를 전달해 선택 변경을 제한한다.
+- `isSelected` · 공통 · **R** (D·X) · [`SwitchField.isSelected`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L254) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L246) — 정적 초기 선택과 실행 중 제어 선택을 연결한다. 편집기에서 직접 제어하면 그 값이 우선한다.
+- `name` · 공통 · **R** (H) · [`SwitchField.name`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L264) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L246) — 비어 있지 않은 폼 제출 이름을 전달한다.
+- `value` · 공통 · **R** (H) · [`SwitchField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L265) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L246) — 체크 상태와 구분되는 폼 제출 문자열을 전달한다.
+
+### Table 추가 속성
+
+- `isStriped` · 동명 없음 · **D** · [`Composition · Table.isStriped`](../../../packages/shared/src/catalog/runtime/tableTracks.ts#L285) — 표의 교차 행에 줄무늬 표현을 적용한다.
+- `showEditMarks` · 동명 없음 · **D** (X) · [`Composition · Table.showEditMarks`](../../../packages/shared/src/catalog/runtime/catalogPreviewSession.ts#L6111) [2](../../../packages/shared/src/catalog/runtime/catalogPreviewSession.ts#L6120) — 실제 편집 이력이 있는 행에만 변경 표식을 덧붙여 표시한다.
+- `showParentAggregates` · 동명 없음 · **D** (C·X) · [`Composition · Table.showParentAggregates`](../../../packages/shared/src/catalog/runtime/tableRowSlices.ts#L368) — 비그룹 계층 표에서 집계 열의 비어 있는 부모 셀에 분기 집계를 표시한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · Table 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `defaultSelectedKeys` · 공통 · **R** (X) · [`Table.selectedKeys`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3846) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L4102) [3](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L87) — 초기 선택 키를 읽고 실행 중 선택 집합과 변경 콜백을 연결한다.
+- `disabledKeys` · 공통 · **R** (D) · [`Table.disabledKeys`](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [2](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx#L292) [3](../../../packages/shared/src/catalog/resolution/resolver.ts#L4913) — 비활성화할 키 목록을 전달한다.
+- `disallowEmptySelection` · 공통 · **R** · [`Table.disallowEmptySelection`](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [2](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx#L292) — 모든 선택을 해제할 수 있는지 정한다.
+- `selectionMode` · 공통 · **R** (D) · [`Table.selectionMode`](../../../packages/shared/src/catalog/outputs/toRacProps.ts#L131) [2](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx#L292) — 항목의 선택 모드를 정한다.
+- `allowsCellSelection` · 동명 없음 · **X** · [`Composition · Table.allowsCellSelection`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L4053) [2](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx#L245) — 행 선택 모드가 꺼져 있을 때 별도 셀 선택 상호작용을 연결한다.
+- `allowsColumnReordering` · 동명 없음 · **X** (D) · [`Composition · Table.allowsColumnReordering`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3163) [2](../../../packages/shared/src/catalog/runtime/tableColumnMenu.ts#L447) — 열 메뉴의 이동과 재배열 동작을 허용한다.
+- `allowsFilling` · 동명 없음 · **X** · [`Composition · Table.allowsFilling`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L4069) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L4073) — 셀 선택과 편집 경로가 있으면 채우기를 허용한다.
+- `allowsMultiSort` · 동명 없음 · **X** · [`Composition · Table.allowsMultiSort`](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L942) [2](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L2265) — 여러 열의 정렬 조건을 함께 유지할지 정한다.
+- `allowsPasting` · 동명 없음 · **X** · [`Composition · Table.allowsPasting`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L4068) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L4072) — 셀 선택과 편집 경로가 있으면 붙여넣기를 허용한다.
+- `allowsRowPinning` · 동명 없음 · **X** (D) · [`Composition · Table.allowsRowPinning`](../../../packages/shared/src/catalog/resolution/resolver.ts#L5635) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L5967) — 중첩 표를 제외한 행 고정 메뉴와 표시 경로를 연다.
+- `allowsUnsorted` · 동명 없음 · **X** · [`Composition · Table.allowsUnsorted`](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L2259) — 정렬 순환에 정렬 해제 단계를 추가한다.
+- `keepPinnedRows` · 동명 없음 · **X** (D) · [`Composition · Table.keepPinnedRows`](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L1194) [2](../../../packages/shared/src/catalog/runtime/tableRowSlices.ts#L393) — 검색과 필터를 통과하지 않은 고정 행을 유지할지 정한다.
+- `maxSortColumns` · 동명 없음 · **X** · [`Composition · Table.maxSortColumns`](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L944) [2](../../../packages/shared/src/catalog/runtime/tableState.ts#L308) — 양수일 때 정렬 열 수를 제한한다.
+- `rememberState` · 동명 없음 · **X** · [`Composition · Table.rememberState`](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L2002) [2](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L2027) — 뷰어의 표 상태를 기억하고 복원할지 제어한다.
+- `searchMatch` · 동명 없음 · **X** · [`Composition · Table.searchMatch`](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L423) [2](../../../packages/shared/src/catalog/runtime/tableRowSlices.ts#L332) — 포함 검색과 유사도 검색을 구분한다.
+- `searchText` · 동명 없음 · **X** · [`Composition · Table.searchText`](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L2064) — 문서에 작성한 검색어로 표의 세션 검색을 시작한다.
+- `syncId` · 동명 없음 · **X** · [`Composition · Table.syncId`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3501) [2](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx#L246) [3](../../../packages/shared/src/catalog/runtime/domRegistry.components.tsx#L256) — 행 키가 있는 동일 그룹의 표와 차트를 동기화한다.
+- `treeTotals` · 동명 없음 · **X** (C) · [`Composition · Table.treeTotals`](../../../packages/shared/src/catalog/runtime/tableRowSlices.ts#L315) [2](../../../packages/shared/src/catalog/runtime/catalogTableController.ts#L707) — 계층 집계에 포함할 행 범위를 정한다. 개별 열 설정이 우선한다.
+
+### Tabs 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · Tabs 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `defaultSelectedKey` · 공통 · **R** (X) · [`Tabs.selectedKey`](../../../packages/shared/src/catalog/runtime/dom/delegated.tabs.ts#L72) [2](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L92) — 문서 초기 선택에서 런타임 선택을 읽고 탭과 패널을 함께 전환한다.
+- `disabledKeys` · 공통 · **R** · [`Tabs.disabledKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.tabs.ts#L82) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L372) — 비활성화할 탭의 키를 전달한다.
+- `isDisabled` · 공통 · **R** (D) · [`Tabs.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.tabs.ts#L87) — 전체 탭을 비활성화한다.
+- `keyboardActivation` · 공통 · **R** · [`Tabs.keyboardActivation`](../../../packages/shared/src/catalog/runtime/dom/delegated.tabs.ts#L81) — 포커스 이동 즉시 선택할지 별도 활성화할지 지정한다.
+- `orientation` · 공통 · **R** (D) · [`Tabs.orientation`](../../../packages/shared/src/catalog/runtime/dom/delegated.tabs.ts#L85) — 가로·세로 배치와 탭의 키보드 이동 방향을 정한다.
+
+### TagGroup 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · TagGroup 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `allowsRemoving` · 동명 없음 · **R** (X) · [`TagGroup.onRemove`](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L376) [2](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L379) — 활성화하면 RAC의 제거 요청을 받고 Composition이 세션에서 제거한 키 집합을 갱신한다.
+- `defaultSelectedKeys` · 공통 · **R** (X) · [`TagGroup.selectedKeys`](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L360) [2](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L87) — 초기 선택 키를 읽고 실행 중 선택 집합과 변경 콜백을 연결한다.
+- `disabledKeys` · 공통 · **R** (D) · [`TagGroup.disabledKeys`](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L374) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4913) — 비활성화할 키 목록을 전달한다.
+- `disallowEmptySelection` · 공통 · **R** · [`TagGroup.disallowEmptySelection`](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L371) — 모든 선택을 해제할 수 있는지 정한다.
+- `selectionBehavior` · 공통 · **R** · [`TagGroup.selectionBehavior`](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L370) — 선택을 토글하거나 기존 선택을 교체한다. 기본은 toggle이다.
+- `selectionMode` · 공통 · **R** (D) · [`TagGroup.selectionMode`](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L369) — 항목의 선택 모드를 정한다.
+
+### Text 추가 속성
+
+- `children` · 공통 · **C** · [`Text.children`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1725) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1791) — 텍스트 노드의 본문을 텍스트 요소 또는 RAC Text 자식으로 출력한다.
+- `elementType` · RAC만 · **R** (D·H) · [`Text.elementType`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1717) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L1788) [3](../../../packages/shared/src/catalog/document/textElementType.ts#L17) — 작성한 태그를 RAC Text로 넘기거나 해당 HTML 요소를 그린다. 기본 태그는 span이다.
+
+### TextArea 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L76) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `rows` · RAC만 · **D** (R·H) · [`TextArea.rows`](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2342) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2346) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2365) — 행 수로 기기별 높이를 계산하고 같은 값을 RAC TextArea의 rows에 전달한다. 기본은 3행이다.
+- `placeholder` · 공통 · **C** (R) · [`TextArea.placeholder`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L6029) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2349) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2369) — 원본의 Input 자식에 문자열을 바인딩해 RAC TextArea로 전달한다.
+- `autoFocus` · 공통 · **R** · [`TextField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L76) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `maxLength` · 공통 · **R** (H) · [`TextField.maxLength`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L79) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L76) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최대 입력 길이를 숫자로 전달한다.
+- `minLength` · 공통 · **R** (H) · [`TextField.minLength`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L80) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L76) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최소 입력 길이를 숫자로 전달한다.
+- `name` · 공통 · **R** (H) · [`TextField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L76) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `value` · 공통 · **R** (X) · [`TextField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L78) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L76) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L84) — 문자열로 변환해 정적 렌더링은 defaultValue, 실행 중에는 원칙적으로 value와 onChange로 연결한다.
+
+### TextField 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `autoFocus` · 공통 · **R** · [`TextField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `isDisabled` · 공통 · **R** (D) · [`TextField.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`TextField.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isReadOnly` · 공통 · **R** (D) · [`TextField.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`TextField.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `maxLength` · 공통 · **R** (H) · [`TextField.maxLength`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L37) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최대 입력 길이를 숫자로 전달한다.
+- `minLength` · 공통 · **R** (H) · [`TextField.minLength`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L38) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 최소 입력 길이를 숫자로 전달한다.
+- `name` · 공통 · **R** (H) · [`TextField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `pattern` · 공통 · **R** (H) · [`TextField.pattern`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L39) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L78) — 비어 있지 않은 패턴을 입력 검증 조건으로 전달한다.
+- `type` · 공통 · **R** (X·H) · [`Input.type`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5931) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2352) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2367) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L58) [5](../../../packages/shared/src/catalog/runtime/passwordVisibility.components.tsx#L49) — 원본 Input에 입력 형식을 바인딩한다. password이면 가시성 토글과 연결된 별도 입력 부품을 사용한다.
+- `validate` · 공통 · **R** (X) · [`TextField.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** (X) · [`TextField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L36) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.textfield.ts#L43) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L84) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L443) — 문자열로 변환해 정적 렌더링은 defaultValue, 실행 중에는 원칙적으로 value와 onChange로 연결한다. Autocomplete 문맥이 있는 경우 해당 입력 제어를 우선한다.
+
+### TimeField 추가 속성
+
+- `isQuiet` · 동명 없음 · **D** · [`필드 data-quiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L77) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2319) — 필드 외형 속성을 data-quiet으로 변환한다. 조용한 상태의 배경·테두리는 부품 스타일에서 조정한다.
+- `autoFocus` · 공통 · **R** · [`TimeField.autoFocus`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L798) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 참인 경우에만 설정해 문맥에서 받은 자동 포커스를 보존한다.
+- `granularity` · 공통 · **R** (D) · [`TimeField.granularity`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L369) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L358) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 유효한 입력 단위를 전달한다. 단독 사용 시 기본은 minute이다. Picker 안에서는 상위 설정을 읽는다.
+- `hideTimeZone` · 공통 · **R** (D) · [`TimeField.hideTimeZone`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L367) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L356) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 참일 때 시간대 세그먼트를 감춘다. Picker 안에서는 상위 설정을 읽는다.
+- `hourCycle` · 공통 · **R** (C) · [`TimeField.hourCycle`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L363) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L352) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 표시·입력에 적용할 시간 주기를 숫자로 전달한다. 단독 사용 시 기본은 24다. Picker 안에서는 상위 설정을 읽는다.
+- `isDisabled` · 공통 · **R** (D) · [`TimeField.isDisabled`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L786) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L109) — 입력·조작 금지 여부를 전달한다. 편집기에서 제어하는 필드는 해당 비활성 상태도 합친다.
+- `isInvalid` · 공통 · **R** (D) · [`TimeField.isInvalid`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L789) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L704) — 작성값이 참일 때만 오류를 강제한다. 나머지는 RAC 자체 검증 결과를 허용한다.
+- `isReadOnly` · 공통 · **R** (D) · [`TimeField.isReadOnly`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L788) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L108) — 읽기 전용 여부를 전달한다. 편집기에서 제어하는 필드는 해당 읽기 전용 상태도 합친다.
+- `isRequired` · 공통 · **R** (D) · [`TimeField.isRequired`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L787) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 필수 여부를 검증에 전달한다. 필수 라벨의 문구·표시 방법은 별도 설정이다.
+- `locale` · 동명 없음 · **R** (C) · [`I18nProvider.locale`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L376) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L28) [3](../../../packages/shared/src/catalog/runtime/delegatedDom.components.tsx#L215) — 시간 필드의 지역별 표시·입력 규칙을 I18nProvider에 연결한다.
+- `maxValue` · 공통 · **R** · [`TimeField.maxValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L366) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L355) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 최댓값을 입력 객체로 변환한다. Picker 안에서는 상위 설정을 읽는다.
+- `minValue` · 공통 · **R** · [`TimeField.minValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L365) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L354) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 최솟값을 입력 객체로 변환한다. Picker 안에서는 상위 설정을 읽는다.
+- `name` · 공통 · **R** (H) · [`TimeField.name`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L795) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 비어 있지 않은 필드 이름을 전달해 폼 제출값을 식별한다.
+- `placeholderValue` · 공통 · **R** (C) · [`TimeField.placeholderValue`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L364) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L353) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 입력이 비었을 때 세그먼트의 기준값을 파싱해 전달한다. Picker 안에서는 상위 설정을 읽는다.
+- `shouldForceLeadingZeros` · 공통 · **R** (C) · [`TimeField.shouldForceLeadingZeros`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L368) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L357) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) — 거짓으로 지정하지 않으면 입력 세그먼트에 앞자리 0을 강제한다. Picker 안에서는 상위 설정을 읽는다.
+- `validate` · 공통 · **R** (X) · [`TimeField.validate`](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L790) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.shared.withI18n.ts#L72) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L338) [4](../../../packages/shared/src/catalog/runtime/delegatedDom.runtime.ts#L711) — 저장한 조건과 같은 Form의 참조값을 읽어 RAC가 호출할 검증 함수로 만든다.
+- `value` · 공통 · **R** (D·X) · [`TimeField.value`](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L362) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L88) [3](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L97) [4](../../../packages/shared/src/catalog/runtime/dom/delegated.date.ts#L344) — 단독 사용 시 시간값을 파싱해 전달한다. Picker 안에서는 상위 시간 상태를 읽고 단일 또는 범위의 해당 값을 갱신한다.
+
+### Timeline 추가 속성
+
+- `orientation` · 동명 없음 · **D** · [`TimelineItem.orientation`](../../../packages/shared/src/catalog/runtime/timeline.ts#L77) [2](../../../packages/shared/src/catalog/runtime/timeline.ts#L94) — 항목의 가로·세로 방향을 정한다.
+- `position` · 동명 없음 · **D** · [`TimelineItem.placement`](../../../packages/shared/src/catalog/runtime/timeline.ts#L95) [2](../../../packages/shared/src/catalog/runtime/timeline.ts#L96) — 방향과 순서에 따라 항목을 놓을 쪽을 결정한다.
+- `size` · 동명 없음 · **D** · [`TimelineItem.sizes`](../../../packages/shared/src/catalog/runtime/timeline.ts#L98) [2](../../../packages/shared/src/catalog/runtime/timeline.ts#L109) — 항목의 글자 높이와 간격을 크기별 규칙으로 계산한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Timeline → DataBinding`](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L996) [3](../../../packages/shared/src/catalog/resolution/resolver.ts#L1304) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 행별 날짜와 상태 필드를 타임라인 항목에 연결한다.
+
+### ToggleButton 추가 속성
+
+- `icon` · 동명 없음 · **C** · [`Icon.iconName`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5341) — 버튼에 배치하는 아이콘 자식의 모양을 고른다.
+- `label` · 동명 없음 · **C** · [`Text.children`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L5351) — 버튼의 라벨을 원본의 텍스트 자식에 연결한다.
+- `autoFocus` · 공통 · **R** · [`ToggleButton.autoFocus`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L587) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L611) — 단독·그룹 양쪽에서 마운트 시 포커스를 요청한다.
+- `id` · 공통 · **R** · [`ToggleButton.id`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L599) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L608) — 그룹이면 항목의 선택 키로 쓰며 단독 렌더링은 노드 ID를 쓴다.
+- `isDisabled` · 공통 · **R** (D) · [`ToggleButton.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L586) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L610) — 토글의 비활성화와 관련 표시를 제어한다.
+- `isSelected` · 공통 · **R** (D·X) · [`ToggleButton.isSelected`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L568) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L572) — 단독 토글의 초기값과 런타임 선택을 연결한다. 그룹 안에서는 그룹이 선택을 관리한다.
+
+### ToggleButtonGroup 추가 속성
+
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · ToggleButtonGroup 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `defaultSelectedKeys` · 공통 · **R** (X) · [`ToggleButtonGroup.selectedKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L698) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L719) [3](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L87) — 초기 선택 키를 읽고 실행 중 선택 집합과 변경 콜백을 연결한다.
+- `disallowEmptySelection` · 공통 · **R** · [`ToggleButtonGroup.disallowEmptySelection`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L710) — 마지막 선택을 해제할 수 있는지 제한한다.
+- `isDisabled` · 공통 · **R** (D) · [`ToggleButtonGroup.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L720) — 토글 그룹 전체의 비활성 상태다.
+- `orientation` · 공통 · **R** (D) · [`ToggleButtonGroup.orientation`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L708) — 가로·세로 방향을 배치 및 키보드 이동에 전달한다.
+- `selectionMode` · 공통 · **R** · [`ToggleButtonGroup.selectionMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.toggle.ts#L709) — 단일·다중 선택 방식이다.
+
+### TokenField 추가 속성
+
+- `labelAlign` · 동명 없음 · **D** · [`TokenField.data-label-align`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L38) — 레이블 정렬을 지정하며 폼 기본값을 상속한다.
+- `labelPosition` · 동명 없음 · **D** · [`TokenField.data-label-position`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L36) — 레이블을 배치한다. 필드 지정이 없으면 폼 값을 읽는다.
+- `necessityIndicator` · 동명 없음 · **D** · [`필드 레이블 표시`](../../../packages/shared/src/catalog/runtime/presence.ts#L6265) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L6309) — 필수 텍스트 또는 아이콘의 표시 규칙을 적용한다.
+- `size` · 동명 없음 · **D** · [`TokenField.sizes`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L31) [2](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L16285) — 입력 영역의 크기별 표현을 적용한다.
+- `description` · 동명 없음 · **C** · [`TokenField → Description`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L12094) — 설명 자식의 내용을 채운다.
+- `errorMessage` · 동명 없음 · **C** (H) · [`CatalogTokenFieldError`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L12105) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L139) — 자체 오류 문구를 표시하고 편집 영역에 오류 ID를 연결한다.
+- `label` · 동명 없음 · **C** · [`TokenField → Label`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L12054) — 레이블 자식의 내용을 채운다.
+- `mentionSuggestions` · 동명 없음 · **C** (X) · [`CatalogTokenSuggestions.mentions`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L42) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L121) — 멘션 후보 데이터를 제공한다. 비활성·읽기 전용에서는 제안하지 않는다.
+- `placeholder` · 동명 없음 · **C** · [`TokenInput.data-placeholder`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L12076) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L78) — 비어 있는 입력 자리의 안내 문구를 지정한다.
+- `tagSuggestions` · 동명 없음 · **C** (X) · [`CatalogTokenSuggestions.tags`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L44) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L122) — 태그 후보 데이터를 제공한다. 비활성·읽기 전용에서는 제안하지 않는다.
+- `allowsNewlines` · RAC만 · **R** · [`TokenField.allowsNewlines`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L55) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L103) — RAC 편집 영역의 줄바꿈 허용 여부를 전달한다.
+- `autoFocus` · RAC만 · **R** · [`TokenField.autoFocus`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L54) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L103) — TokenField에 초기 포커스 요청을 전달한다.
+- `isDisabled` · RAC만 · **R** (X) · [`TokenField.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L46) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L111) — 입력 비활성 상태를 전달하고 제안 목록을 차단한다.
+- `isReadOnly` · RAC만 · **R** (X) · [`TokenField.isReadOnly`](../../../packages/shared/src/catalog/runtime/dom/delegated.tokenfield.ts#L47) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L112) — 읽기 전용 상태를 전달하고 제안 목록을 차단한다.
+- `value` · RAC만 · **R** (X) · [`TokenField.value`](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L88) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L103) — 문자열을 TokenFieldValue로 분해하고 변경값을 다시 문자열로 직렬화한다.
+- `isInvalid` · 동명 없음 · **H** (X) · [`TokenInput → aria-invalid`](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L96) [2](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L173) — 편집 DOM의 오류 상태를 직접 쓰고 오류 설명 ID와 문구도 연결한다.
+- `isRequired` · 동명 없음 · **H** (D) · [`TokenInput → aria-required`](../../../packages/shared/src/catalog/runtime/tokenField.components.tsx#L172) [2](../../../packages/shared/src/catalog/runtime/presence.ts#L6303) — Composition이 실제 편집 DOM에 필수 속성을 지정한다. 자체 검증을 추가하는 값은 아니다.
+
+### Toolbar 추가 속성
+
+- `density` · 동명 없음 · **D** · [`ActionButtonGroup.density`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L189) [2](../../../packages/shared/src/components/ActionButtonGroup.tsx#L51) — 버튼 간격에 적용할 밀도를 지정한다.
+- `isJustified` · 동명 없음 · **D** · [`ActionButtonGroup.isJustified`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L191) [2](../../../packages/shared/src/components/ActionButtonGroup.tsx#L53) — 버튼들이 가로 공간을 채우도록 스타일 속성을 설정한다.
+- `isQuiet` · 동명 없음 · **D** · [`ActionButtonGroup.isQuiet`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L190) [2](../../../packages/shared/src/components/ActionButtonGroup.tsx#L52) — 간결한 외형을 자식 버튼과 공유한다.
+- `size` · 동명 없음 · **D** · [`ActionButtonGroup.size`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L187) [2](../../../packages/shared/src/components/ActionButtonGroup.tsx#L50) — 그룹 크기를 버튼과 공유한다.
+- `staticColor` · 동명 없음 · **D** · [`ActionButtonGroup.staticColor`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L192) [2](../../../packages/shared/src/components/ActionButtonGroup.tsx#L54) — 유효한 고정색을 그룹 문맥으로 전달한다.
+- `isDisabled` · 동명 없음 · **R** (D) · [`Toolbar → ActionButton → Button.isDisabled`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L193) [2](../../../packages/shared/src/components/ActionButtonGroup.tsx#L49) [3](../../../packages/shared/src/components/ActionButton.tsx#L43) — RAC Toolbar는 aria-disabled=true를 받지만 설치본 jsdom의 toolbar 루트에는 남지 않았다. 자식 버튼의 disabled는 반영됐다. 자식이 직접 지정한 값이 우선한다.
+- `orientation` · RAC만 · **R** (D) · [`Toolbar.orientation`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L188) [2](../../../packages/shared/src/components/ActionButtonGroup.tsx#L48) — Toolbar의 키보드 탐색과 배치 방향을 함께 전달한다.
+- `menubarLoop` · 동명 없음 · **X** · [`CatalogMenubar.loop`](../../../packages/shared/src/catalog/runtime/dom/delegated.actions.ts#L196) [2](../../../packages/shared/src/catalog/runtime/menubar.components.tsx#L204) — catalogMenubar가 true인 툴바에서 마지막과 첫 메뉴 사이의 순환 이동을 선택한다.
+
+### Tooltip 추가 속성
+
+- `size` · 동명 없음 · **D** · [`Tooltip · D3 sizes`](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L17517) [2](../../../packages/shared/src/components/Tooltip.tsx#L88) — 툴팁 본체의 크기 단계로 표시 치수를 조회한다. 일부 치수는 단계 간 동일하다.
+- `variant` · 동명 없음 · **D** · [`Tooltip · D3 variants`](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L17475) — 정보·부정 등 의미에 따라 툴팁의 배경과 글자색을 선택한다.
+- `containerPadding` · RAC만 · **R** (D) · [`TooltipTrigger → Tooltip.containerPadding`](../../../packages/shared/src/components/TooltipTrigger.tsx#L56) [2](../../../packages/shared/src/components/Tooltip.tsx#L74) [3](../../../packages/shared/src/components/Tooltip.tsx#L84) — 트리거의 문맥에서 Tooltip에 전달한다. 자체 설정이 우선한다. 배치 계산의 컨테이너 경계 여백을 정한다.
+- `crossOffset` · RAC만 · **R** (D) · [`TooltipTrigger → Tooltip.crossOffset`](../../../packages/shared/src/components/TooltipTrigger.tsx#L56) [2](../../../packages/shared/src/components/Tooltip.tsx#L74) [3](../../../packages/shared/src/components/Tooltip.tsx#L84) — 트리거의 문맥에서 Tooltip에 전달한다. 자체 설정이 우선한다. 교차축의 위치를 보정한다.
+- `delay` · 동명 없음 · **R** · [`TooltipTrigger.delay`](../../../packages/shared/src/components/TooltipTrigger.tsx#L51) — 툴팁이 나타나기 전의 대기 시간을 설정한다.
+- `isDisabled` · 동명 없음 · **R** · [`TooltipTrigger.isDisabled`](../../../packages/shared/src/components/TooltipTrigger.tsx#L50) — 툴팁 트리거의 동작을 비활성화한다.
+- `isOpen` · RAC만 · **R** (D·X) · [`TooltipTrigger.isOpen`](../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary.ts#L9966) [2](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L2984) [3](../../../packages/shared/src/catalog/runtime/domBinding.runtime.ts#L3001) — 팔레트 원본에서 TooltipTrigger가 열림을 소유한다. 실행 중 상태와 onOpenChange를 연결한다.
+- `offset` · RAC만 · **R** (D) · [`TooltipTrigger → Tooltip.offset`](../../../packages/shared/src/components/TooltipTrigger.tsx#L56) [2](../../../packages/shared/src/components/Tooltip.tsx#L74) [3](../../../packages/shared/src/components/Tooltip.tsx#L84) — 트리거의 문맥에서 Tooltip에 전달한다. 자체 설정이 우선한다. 기준 요소에서 주축 방향 간격을 조절한다.
+- `placement` · RAC만 · **R** (D) · [`TooltipTrigger → Tooltip.placement`](../../../packages/shared/src/components/TooltipTrigger.tsx#L56) [2](../../../packages/shared/src/components/Tooltip.tsx#L74) [3](../../../packages/shared/src/components/Tooltip.tsx#L84) — 트리거의 문맥에서 Tooltip에 전달한다. 자체 설정이 우선한다. 기준 요소에 대한 배치 위치를 정한다.
+- `shouldCloseOnPress` · 동명 없음 · **R** · [`TooltipTrigger.shouldCloseOnPress`](../../../packages/shared/src/components/TooltipTrigger.tsx#L53) — 트리거를 눌렀을 때 닫을지 지정한다.
+- `shouldFlip` · RAC만 · **R** (D) · [`TooltipTrigger → Tooltip.shouldFlip`](../../../packages/shared/src/components/TooltipTrigger.tsx#L56) [2](../../../packages/shared/src/components/Tooltip.tsx#L74) [3](../../../packages/shared/src/components/Tooltip.tsx#L84) — 트리거의 문맥에서 Tooltip에 전달한다. 자체 설정이 우선한다. 공간이 부족할 때 반대편 배치를 허용한다.
+- `trigger` · 동명 없음 · **R** · [`TooltipTrigger.trigger`](../../../packages/shared/src/components/TooltipTrigger.tsx#L52) — 포커스에서만 열리도록 제한할지 결정한다.
+
+### Tree 추가 속성
+
+- `isEmphasized` · 동명 없음 · **D** · [`Tree · emphasized`](../../../packages/shared/src/catalog/document/s2PropAlignment.ts#L24) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4070) — 선택 행 강조 여부를 내부 디자인 변형으로 변환한다.
+- `size` · 동명 없음 · **D** · [`Tree · D3 sizes`](../../../packages/shared/src/catalog/generated/componentRulesTable.ts#L17651) — 행의 글자·여백·아이콘 크기를 정한다.
+- `dataBinding` · 동명 없음 · **C** (X) · [`Composition · Tree 컬렉션`](../../../packages/shared/src/catalog/runtime/compositionRoot.ts#L3153) [2](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L727) [3](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L949) [4](../../../packages/shared/src/catalog/runtime/dataBinding.ts#L185) — 문서의 데이터 참조를 컬렉션 및 필드 역할로 해석해 반복 항목과 표시 데이터를 공급한다.
+- `defaultSelectedKeys` · 공통 · **R** (X) · [`Tree.selectedKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.tree.ts#L247) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.tree.ts#L283) [3](../../../packages/shared/src/catalog/runtime/runtimeStateProps.ts#L87) — 초기 선택 키를 읽고 실행 중 선택 집합과 변경 콜백을 연결한다.
+- `disabledKeys` · 공통 · **R** (D) · [`Tree.disabledKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.tree.ts#L261) [2](../../../packages/shared/src/catalog/resolution/resolver.ts#L4913) — 비활성화할 키 목록을 전달한다.
+- `disallowEmptySelection` · 공통 · **R** · [`Tree.disallowEmptySelection`](../../../packages/shared/src/catalog/runtime/dom/delegated.tree.ts#L260) — 모든 선택을 해제할 수 있는지 정한다.
+- `expandedKeys` · 공통 · **R** (D·X) · [`Tree.expandedKeys`](../../../packages/shared/src/catalog/runtime/dom/delegated.tree.ts#L271) [2](../../../packages/shared/src/catalog/runtime/dom/delegated.tree.ts#L275) — 펼침 키를 정규화하고 제어 상태와 자식 표시를 연결한다.
+- `selectionMode` · 공통 · **R** (D) · [`Tree.selectionMode`](../../../packages/shared/src/catalog/runtime/dom/delegated.tree.ts#L259) — 항목의 선택 모드를 정한다.
