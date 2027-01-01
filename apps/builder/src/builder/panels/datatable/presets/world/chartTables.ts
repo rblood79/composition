@@ -2,6 +2,7 @@
  * ADR-355 — the two tables only a chart reads (breakdown §8 · §11): a day's prices and how groups
  * overlap. No business of the world makes them, so each is made on its own, tied to no other table.
  */
+import { generateWorstCaseRows } from "@composition/sample-data";
 import { isoDay } from "./rowText";
 import { code, date, money, number, PEOPLE } from "./fields";
 import type { SampleConcepts, SampleRow, SampleText } from "./types";
@@ -83,7 +84,7 @@ function overlapRows({ input, stream }: SampleWorld): SampleRow[] {
   }));
 }
 
-/** Each is a whole of its own (`buildSampleChange` `base`). */
+/** Each is a whole of its own (`chartTable`). */
 export const SAMPLE_CHART_TABLES: Readonly<Record<string, SampleConcepts>> = {
   prices: {
     tables: {
@@ -128,3 +129,47 @@ export const SAMPLE_CHART_TABLES: Readonly<Record<string, SampleConcepts>> = {
     rows: (world) => ({ overlaps: overlapRows(world) }),
   },
 };
+
+export interface ChartTableOptions {
+  /** How often a cell that is not the key is left out, 0 ~ 1. */
+  readonly blankRate?: number;
+  /** In place of the numbers, the ones that break a screen: 0, negative, very large (development). */
+  readonly worstCase?: boolean;
+}
+/**
+ * A chart's table as `buildSampleChange` `base` takes it. Gaps and worst values are made here only:
+ * in a world they would undo what its tables say of each other (breakdown §12).
+ */
+export function chartTable(
+  name: string,
+  { blankRate = 0, worstCase = false }: ChartTableOptions = {},
+): SampleConcepts {
+  const { tables, rows } = SAMPLE_CHART_TABLES[name]!;
+  const { keyField, fields } = tables[name]!;
+  const others = Object.keys(fields).filter(
+    (key) => keyField !== `§${name}.${key}`,
+  );
+  return {
+    tables,
+    rows: (world) => {
+      const made = rows(world)[name]!;
+      if (import.meta.env.DEV && worstCase) {
+        const worst = generateWorstCaseRows(
+          others.map((key) => ({ key, rule: { kind: "amount" } })),
+          { count: made.length, seed: world.input.seed, blankRate },
+        ).rows;
+        return { [name]: made.map((row, at) => ({ ...row, ...worst[at] })) };
+      }
+      const random = world.stream(`${name}-blanks`);
+      return {
+        [name]: made.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).filter(
+              ([key]) => !others.includes(key) || !random.bool(blankRate),
+            ),
+          ),
+        ),
+      };
+    },
+  };
+}

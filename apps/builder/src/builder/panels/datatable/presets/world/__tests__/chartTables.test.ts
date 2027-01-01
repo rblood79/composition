@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { DataOp } from "@composition/shared";
 import { buildSampleChange } from "../build";
-import { SAMPLE_CHART_TABLES } from "../chartTables";
+import {
+  chartTable,
+  type ChartTableOptions,
+  SAMPLE_CHART_TABLES,
+} from "../chartTables";
 import { SAMPLE_CONCEPT_TABLES } from "../concepts";
 import { findSampleWorlds } from "../mark";
 import type { SampleRow, SampleWorldInput } from "../types";
 
 /** ADR-355 — the two tables made for a chart alone (breakdown §16 Phase 5-D, J1 ~ J5). */
-const make = (name: string, input: Partial<SampleWorldInput> = {}) => {
+const make = (
+  name: string,
+  input: Partial<SampleWorldInput> = {},
+  options?: ChartTableOptions,
+) => {
   const { ops } = buildSampleChange(
     {
       industry: "enterprise",
@@ -18,7 +26,7 @@ const make = (name: string, input: Partial<SampleWorldInput> = {}) => {
       ...input,
     },
     [],
-    { newId: () => "0123456789abcdef", base: SAMPLE_CHART_TABLES[name]! },
+    { newId: () => "0123456789abcdef", base: chartTable(name, options) },
   );
   return ops as Extract<DataOp, { op: "create_collection" }>[];
 };
@@ -140,5 +148,28 @@ describe("ADR-355 — the tables for a chart", () => {
       });
       expect(make(name, { size: "structure" })[0]!.rows).toEqual([]);
     }
+  });
+
+  it("gaps and worst values leave the key, the rows' number and the types", () => {
+    for (const name of Object.keys(SAMPLE_CHART_TABLES))
+      for (const options of [
+        { blankRate: 0.5 },
+        { blankRate: 0.9 },
+        { worstCase: true },
+        { worstCase: true, blankRate: 0.5 },
+      ]) {
+        const plain = rowsOf(name);
+        const rows = make(name, {}, options)[0]!.rows as SampleRow[];
+        const key = name === "prices" ? "date" : "sets";
+        expect(rows.map((row) => row[key])).toEqual(
+          plain.map((row) => row[key]),
+        );
+        const values = rows.flatMap(({ [key]: _key, ...rest }) =>
+          Object.values(rest).filter((value) => value !== null),
+        );
+        expect(values.every((value) => typeof value === "number")).toBe(true);
+        expect(rows).not.toEqual(plain);
+        expect(make(name, {}, options)).toEqual(make(name, {}, options));
+      }
   });
 });

@@ -68,7 +68,7 @@
 | 2    | [329](329-component-blocks-recipe-insert.md)            | 개정안 리뷰의 미해결 항목과 남은 사용자 결정                                                                                       |
 | 3    | [333](333-figma-import-catalog-conversion.md)           | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                                                                             |
 | 4    | [346](346-one-source-three-targets-platform-adapter.md) | Phase 0 조사와 대상별 권한 및 저장 방식                                                                                            |
-| 5    | [355](355-sample-data-business-models.md)               | Phase 5-D 까지 마쳤다. 다음은 옛 프리셋이다                                                                                        |
+| 5    | [355](355-sample-data-business-models.md)               | Phase 6 까지 마쳤다. 이벤트 달력의 Canvas 문제가 남았다                                                                            |
 | 6    | [357](357-ai-panel-tool-contract-execution-honesty.md)  | 착수 요청 후 Phase 0 기준선과 임시 문서 확인. 첫 출시의 조건은 아니다                                                              |
 | 7    | [358](358-builder-agent-api-one-contract.md)            | 읽는 면 (Phase 0 ~ 2) 은 357 과 나란히 시작할 수 있다. 쓰는 면 (Phase 3 부터) 은 357 의 G1 · G2 · G3 뒤다. 첫 출시의 조건은 아니다 |
 

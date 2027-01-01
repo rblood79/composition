@@ -1,15 +1,21 @@
-// Data preset -> production QuickConnect -> Canvas and Preview consumer exercise.
+// Declared sample table (ADR-355) -> production QuickConnect -> Canvas and Preview consumer exercise.
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { loadStorageState } from "./perf-baseline.mjs";
+import { connectSampleInPage } from "./sample-connect-page.mjs";
 const out =
   process.env.PRESET_OUT ?? ".agent/runs/20261210-preset-components/live-final";
 mkdirSync(out, { recursive: true });
 const base = process.env.BUILDER_URL ?? "http://localhost:5173";
-const browser = await chromium.launch({ channel: "chrome", headless: false });
+const browser = await chromium.launch({
+  channel: "chrome",
+  headless: process.env.HEADLESS === "1",
+});
 const context = await browser.newContext({
   storageState: loadStorageState(
-    `${process.cwd()}/apps/builder/scripts/.auth-session.json`,
+    // (A worktree has none: the main checkout's, by its path.)
+    process.env.AUTH_SESSION ??
+      `${process.cwd()}/apps/builder/scripts/.auth-session.json`,
     base,
   ),
   viewport: { width: 1600, height: 1000 },
@@ -25,117 +31,45 @@ try {
     .getByRole("button", { name: /new project/i })
     .first()
     .click();
-  await page.locator("#new-project-name").fill("Preset component verification");
+  // (The name field has the focus.)
+  await page.waitForTimeout(300);
+  await page.keyboard.type("Preset component verification");
   await page.keyboard.press("Enter");
   await page.waitForURL(/\/builder\//);
   await page.waitForFunction(() => window.__COMPOSITION_CATALOG__?.workspace);
   await page.waitForTimeout(1500);
-  for (const [type, preset] of [
-    ["Table", "users"],
-    ["ListBox", "users"],
-    ["GridList", "products"],
-    ["Select", "users"],
-    ["ComboBox", "users"],
-    ["Menu", "categories"],
-    ["Tree", "categories"],
-    ["SideNav", "categories"],
-    ["Cascader", "categories"],
-    ["Breadcrumbs", "categories"],
-    ["Chart", "products"],
-    ["Timeline", "projects"],
-    ["EventCalendar", "projects"],
+  for (const [type, table] of [
+    ["Table", "assets"],
+    ["ListBox", "items"],
+    ["GridList", "people"],
+    ["Select", "partners"],
+    ["ComboBox", "people"],
+    ["Menu", "skills"],
+    ["Tree", "locations"],
+    ["SideNav", "orgs"],
+    ["Cascader", "itemCategories"],
+    ["Breadcrumbs", "locations"],
+    ["Timeline", "activities"],
+    ["EventCalendar", "opSchedules"],
     ["Gantt", "projects"],
-    ["Tabs", "users"],
-    ["TagGroup", "categories"],
-    ["SelectBoxGroup", "users"],
-    ["CardView", "products"],
-    ["RadioGroup", "categories"],
-    ["CheckboxGroup", "categories"],
-    ["ToggleButtonGroup", "categories"],
-    ["SegmentedControl", "categories"],
-    ["ActionButtonGroup", "categories"],
-    ["Nav", "categories"],
-    ["Autocomplete", "users"],
+    ["Tabs", "contents"],
+    ["TagGroup", "tags"],
+    ["SelectBoxGroup", "roles"],
+    ["CardView", "assets"],
+    ["Card", "people"],
+    ["RadioGroup", "roles"],
+    ["CheckboxGroup", "roles"],
+    ["ToggleButtonGroup", "roles"],
+    ["SegmentedControl", "locations"],
+    ["Nav", "contentCategories"],
+    ["Autocomplete", "items"],
+    ["Carousel", "contents"],
   ].filter(
     ([type]) =>
       !process.env.PRESET_TYPES ||
       process.env.PRESET_TYPES.split(",").includes(type),
   )) {
-    const setup = await page.evaluate(
-      async ({ type, preset }) => {
-        const h = window.__COMPOSITION_CATALOG__,
-          ws = h.workspace,
-          g = ws.runtime.graph;
-        const { DATATABLE_PRESETS } =
-          await import("/src/builder/panels/datatable/presets/dataTablePresets.ts");
-        const { resolvePresetSchema } =
-          await import("/src/builder/panels/datatable/presets/types.ts");
-        const { resolvePresetTranslate } =
-          await import("/src/builder/panels/datatable/presets/presetStrings.ts");
-        const { createCatalogQuickConnectHost } =
-          await import("/src/builder/panels/datatable/usage/catalogQuickConnectHost.ts");
-        const mainSource = await (
-          await fetch("/src/builder/main/CatalogBuilderCore.tsx")
-        ).text();
-        const storeUrl = mainSource.match(
-          /import \{ useDataStore \} from "([^"]+)"/,
-        )[1];
-        const { useDataStore } = await import(storeUrl);
-        const host = {
-          graph: g,
-          records: ws.root.domInputs,
-          selection: () => [],
-          itemOfRecord: (id) => ws.itemOfRecord(id),
-          pageContent: () => ({ kind: "node", id: "project:node:home-body" }),
-          newId: ws.newId,
-        };
-        const plan = h.palette.catalogPaletteInsertPlan(host, type);
-        ws.execute(plan.command);
-        const qc = createCatalogQuickConnectHost(
-          ws,
-          {
-            apply: (c, o) => useDataStore.getState().applyDataChange(c, o),
-            collection: (id) => useDataStore.getState().collections.get(id),
-          },
-          (n) => `Create ${n}`,
-        );
-        const target = qc.capture(ws.root.recordsOfSource(plan.id)[0]);
-        const t = resolvePresetTranslate("en-US"),
-          p = DATATABLE_PRESETS[preset];
-        const rows = p.generateSampleData(8, t, { seed: "live-components" });
-        const projectId = location.pathname.split("/builder/")[1];
-        const table = await qc.execute({
-          target,
-          projectId,
-          input: {
-            project_id: projectId,
-            name: `${type} ${preset}`,
-            schema: resolvePresetSchema(p.schema, t),
-            mockData: rows,
-            useMockData: true,
-          },
-        });
-        if (["Gantt", "EventCalendar"].includes(type))
-          ws.execute(
-            h.commands.setFields({
-              targets: [{ kind: "node", id: plan.id }],
-              props: {
-                defaultDate: {
-                  kind: "set",
-                  value: String(rows[0].startDate).slice(0, 10),
-                },
-              },
-            }),
-          );
-        return {
-          id: plan.id,
-          table: table.id,
-          readBack: qc.readBack(plan.id, table.id),
-          rows,
-        };
-      },
-      { type, preset },
-    );
+    const setup = await page.evaluate(connectSampleInPage, { type, table });
     await page.waitForTimeout(1200);
     const canvas = await page.evaluate((id) => {
       const w = window.__COMPOSITION_CATALOG__.workspace;
@@ -206,7 +140,7 @@ try {
     if (type === "Autocomplete") {
       const input = frame.locator("input").first();
       const before = await frame.getByRole("option").count();
-      await input.fill(String(setup.rows[0].name));
+      await input.fill(setup.titles[0]);
       await page.waitForTimeout(500);
       interaction = {
         before,
@@ -219,7 +153,6 @@ try {
       }));
     }
     await page.screenshot({ path: `${out}/${type}-preview.png` });
-    const label = String(setup.rows[0].name ?? setup.rows[0].title ?? "");
     const rendered =
       (dom?.text ?? "") +
       (typeof interaction === "string"
@@ -227,20 +160,18 @@ try {
         : (interaction?.text ?? ""));
     const checks = {
       readBack: setup.readBack,
-      canvasData: JSON.stringify(canvas).includes(label),
-      rendered:
-        type === "Chart"
-          ? dom?.html.includes('data-chart-status="ready"')
-          : type === "EventCalendar"
-            ? rendered.includes("Project ")
-            : rendered.includes(label),
+      // (Which rows it shows is the declared view's to say: one of the table's, by its name.)
+      canvasData: setup.titles.some((title) =>
+        JSON.stringify(canvas).includes(title),
+      ),
+      rendered: setup.titles.some((title) => rendered.includes(title)),
       filter:
         type !== "Autocomplete" ||
-        (interaction.before === 8 && interaction.after === 1),
+        (interaction.after >= 1 && interaction.after < interaction.before),
     };
     const result = {
       type,
-      preset,
+      table,
       setup,
       canvas,
       dom,

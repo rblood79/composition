@@ -1,7 +1,7 @@
 /**
  * ADR-351 Decision 3 — declaring a hierarchy: the parent column becomes a reference to its own table
  * with the hierarchy mark (name · kind), found by the table's declared key. One list of data ops for
- * every place that declares one — the connection panel, the column editor, the presets — so the key
+ * every place that declares one — the connection panel, the column editor — so the key
  * (사용자 결정 4) and a parent-less API's mapping (사용자 결정 8) are written in the same step.
  */
 import { endpointReadsTemplate } from "../../../../../../../packages/shared/src/collections/executeCollectionEndpoint";
@@ -9,7 +9,6 @@ import { isDerivedField } from "../../../../../../../packages/shared/src/collect
 import {
   fieldReferenceOf,
   type FieldHierarchy,
-  type HierarchyKind,
 } from "../../../../../../../packages/shared/src/collections/fieldReference";
 import { resolveFieldByKey } from "../../../../../../../packages/shared/src/collections/resolveBoundCollection";
 import { collectionHierarchies } from "../../../../../../../packages/shared/src/collections/hierarchy";
@@ -174,42 +173,4 @@ export function declareHierarchy(
     });
   }
   return { ops, fieldId };
-}
-
-/** A preset's schema with its hierarchy declared (the columns by their keys). */
-export function withPresetHierarchy(
-  schema: readonly DataField[],
-  hierarchy:
-    | {
-        readonly parent: string;
-        readonly key: string;
-        readonly kind: HierarchyKind;
-      }
-    | undefined,
-): { schema: DataField[]; keyField?: string } {
-  if (!hierarchy) return { schema: [...schema] };
-  const fields = schema.map((field) => ({
-    ...field,
-    id: field.id || crypto.randomUUID(),
-  }));
-  const keyField = fields.find((field) => field.key === hierarchy.key)!.id;
-  return {
-    keyField,
-    schema: fields.map((field) =>
-      field.key === hierarchy.parent
-        ? {
-            ...field,
-            type: "reference" as const,
-            reference: {
-              collectionId: "",
-              keyField,
-              hierarchy: {
-                name: field.label || field.key,
-                kind: hierarchy.kind,
-              },
-            },
-          }
-        : field,
-    ),
-  };
 }

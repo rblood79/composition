@@ -1,62 +1,24 @@
 /**
  * DataTableCreator - DataTable 생성 패널 컴포넌트
  *
- * ADR-212 Phase 1 (Main 아트보드) — 이름 + "시작 방법" 6 진입: 빈 테이블 · 프리셋 · 붙여넣기 ·
+ * ADR-212 Phase 1 (Main 아트보드) — 이름 + "시작 방법" 6 진입: 빈 테이블 · 샘플 · 붙여넣기 ·
  * CSV / JSON · API 에서 · AI 로 설명. 붙여넣기 · 파일은 규칙 파서 (`parsePastedRows` ·
  * Papa.parse · JSON) 가 행을 읽고 `detectColumns` 가 스키마를 잡아 미리보기 뒤 만든다.
  * "API 에서" 는 API 생성 패널로, "AI 로 설명" 은 AI 패널 입력창에 초안을 넣고 넘긴다
  * (ADR-213 `create_table_from_description` — 전송은 사용자).
  *
  * 쓰기는 전부 `createDataTable` (152 적용기 wrapper, HC1). 생성 결과는 `role=status`.
- *
- * Preset 카테고리는 탭이 아니라 **카테고리당 Section** 이다. 패널 폭(387px)에 5개 라벨이
- * 들어가지 않아 탭 줄이 가로 스크롤되면서 2개가 상시 숨는 문제가 있었고, 같은 일을 하는
- * ComponentList(카테고리별 컴포넌트 팔레트)가 이미 Section 계열이다.
- *
- * @see presets/dataTablePresets.ts (카탈로그) · @composition/sample-data (생성기, ADR-220) — DATATABLE_PRESET_SYSTEM.md 는 없다 (stale 참조 정리 2026-09-16)
  */
 
 import { apiServerAt } from "../../../../utils/data/apiServer";
 import type { IntakeSource } from "../../../../../../../packages/shared/src/collections/intake/normalizeRows";
-import { CATALOG_COLLECTION_ROW_LIMIT } from "../../../../../../../packages/shared/src/catalog/document/types";
 import { intakeRows } from "../utils/intakeRows";
 import {
-  ArrowLeftRight,
-  BadgeCheck,
-  BookUser,
-  Building2,
-  ChefHat,
-  Contact,
-  Cpu,
-  CreditCard,
-  Database,
-  Factory,
-  FileText,
   FileUp,
-  Folder,
   Globe,
-  Image,
-  Key,
-  Layers,
   LayoutTemplate,
-  ListChecks,
-  Lock,
-  Mail,
-  MessageSquare,
-  Newspaper,
-  Package,
-  Quote,
-  Receipt,
-  Settings,
-  ShoppingBasket,
-  ShoppingCart,
   Sparkles,
-  Star,
   Table2,
-  Tag,
-  User,
-  Users,
-  Wrench,
   X,
   Braces,
 } from "lucide-react";
@@ -73,22 +35,11 @@ import { useDataTableI18n } from "../useDataTableI18n";
 import { Section } from "../../../components/panel/Section";
 import { PropertyCheckbox } from "../../../components/property/PropertyCheckbox";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
-import { PropertyNumberInput } from "../../../components/property/PropertyNumberInput";
 import { ACTION_ICONS } from "../../../config/actionIcons";
 import { setPanelWorkspacePanelVisibility } from "../../../layout/panelWorkspaceVisibility";
 import { useDataStore } from "../../../stores/data";
 import { globalToast } from "../../../stores/toast";
 import { setAiComposerDraft } from "../../ai/aiComposerDraft";
-import { getPresetsByCategory } from "../presets/dataTablePresets";
-import { presetName } from "../presets/presetNames";
-import { resolvePresetTranslate } from "../presets/presetStrings";
-import type { DataTablePreset } from "../presets/types";
-import {
-  PRESET_CATEGORIES,
-  resolvePresetSchema,
-  type PresetTranslate,
-} from "../presets/types";
-import { withPresetHierarchy } from "../utils/hierarchyDeclaration";
 import { withKeyField, withOwnTable } from "../utils/ownTableReference";
 import { announceDataPanelStatus } from "../stores/dataPanelStatusStore";
 import { useDataTableEditorStore } from "../stores/dataTableEditorStore";
@@ -117,51 +68,15 @@ import {
   type QuickConnectMade,
   type QuickConnectPrecheck,
 } from "../utils/quickConnectPlan";
-import { ToggleButton } from "react-aria-components/ToggleButton";
 import { Input } from "react-aria-components/Input";
 import { TextArea } from "react-aria-components/TextArea";
-import type { DataTableCreate } from "../../../../types/builder/data.types";
+import type {
+  DataField,
+  DataTableCreate,
+} from "../../../../types/builder/data.types";
 import type { SampleWorldDraft } from "./SampleWorldSection";
 import "./DataTableCreator.css";
 import { iconEditProps, iconProps } from "../../../../utils/ui/uiConstants";
-
-// ============================================
-// Icon Mapping
-// ============================================
-
-const iconMap: Record<string, React.ComponentType<{ size?: number }>> = {
-  User,
-  Key,
-  Lock,
-  Mail,
-  Building2,
-  Layers,
-  Folder,
-  Package,
-  Tag,
-  ShoppingCart,
-  Cpu,
-  Wrench,
-  FileText,
-  Users,
-  Database,
-  Settings,
-  Factory,
-  Contact,
-  Newspaper,
-  CreditCard,
-  Image,
-  BookUser,
-  BadgeCheck,
-  ShoppingBasket,
-  Star,
-  MessageSquare,
-  ListChecks,
-  ChefHat,
-  Quote,
-  ArrowLeftRight,
-  Receipt,
-};
 
 // ============================================
 // Types
@@ -171,7 +86,7 @@ const iconMap: Record<string, React.ComponentType<{ size?: number }>> = {
 const SampleWorldSection = chunkLazy(() => import("./SampleWorldSection"));
 
 export type CreatorMethod =
-  "empty" | "preset" | "paste" | "file" | "schema" | "api" | "ai";
+  "empty" | "sample" | "paste" | "file" | "schema" | "api" | "ai";
 
 const METHODS: {
   id: CreatorMethod;
@@ -181,9 +96,9 @@ const METHODS: {
 }[] = [
   { id: "empty", labelKey: "methodEmpty", label: "Empty table", icon: Table2 },
   {
-    id: "preset",
-    labelKey: "methodPreset",
-    label: "Preset",
+    id: "sample",
+    labelKey: "methodSample",
+    label: "Sample",
     icon: LayoutTemplate,
   },
   {
@@ -202,10 +117,10 @@ const METHODS: {
 interface DataTableCreatorProps {
   projectId: string;
   onClose: () => void;
-  /** 열릴 때의 시작 방법 (기본 프리셋 — 종전 탭 기본값 유지) */
+  /** 열릴 때의 시작 방법 (기본은 샘플) */
   initialMethod?: CreatorMethod;
   /**
-   * ADR-013 — Properties Data 행에서 열렸을 때의 연결 대상. 있으면 empty/preset/paste/file 은
+   * ADR-013 — Properties Data 행에서 열렸을 때의 연결 대상. 있으면 empty/sample/paste/file 은
    * 생성 + 대상 연결을 `createAndBindDataTable` 1회 (History 1) 로 끝낸다. API/AI 인계는
    * 연결 모드 미지원 — 사유를 표시하고 사용자가 「연결 없이 계속」 을 눌러야 일반 생성으로
    * 넘어간다 (문맥을 조용히 버리지 않는다). 일반 Data 패널에서 열면 undefined.
@@ -269,16 +184,10 @@ function rowsFromFileText(name: string, text: string): ImportedRows | null {
 export function DataTableCreator({
   projectId,
   onClose,
-  initialMethod = "preset",
+  initialMethod = "sample",
   connect,
 }: DataTableCreatorProps) {
   const { localize, t, i18n } = useDataTableI18n();
-  /** preset 문구 해소기 — preset 카탈로그 (lazy 표), locale 은 provider 의 것 (밖이면 en) */
-  const locale = i18n?.locale;
-  const tr = useMemo<PresetTranslate>(
-    () => resolvePresetTranslate(locale),
-    [locale],
-  );
   const createDataTable = useDataStore((state) => state.createDataTable);
   const applyDataChange = useDataStore((state) => state.applyDataChange);
   // ADR-313 — the 「Schema」 method's draft (columns · key · endpoint draft).
@@ -294,23 +203,8 @@ export function DataTableCreator({
 
   const [method, setMethod] = useState<CreatorMethod>(initialMethod);
   const [tableName, setTableName] = useState("");
-  // preset
-  const [selectedPreset, setSelectedPreset] = useState<DataTablePreset | null>(
-    null,
-  );
-  // ADR-355 — a world's models instead of one preset; another `worldCleared` lets them go.
+  // sample (ADR-355 — a world's models, or a chart's table)
   const [worldDraft, setWorldDraft] = useState<SampleWorldDraft | null>(null);
-  const [worldCleared, setWorldCleared] = useState(0);
-  const handleWorldDraft = useCallback((draft: SampleWorldDraft | null) => {
-    setWorldDraft(draft);
-    if (draft) setSelectedPreset(null);
-  }, []);
-  const [sampleCount, setSampleCount] = useState(10);
-  // 생성 조건 (randomuser `?seed=` · mockaroo Blank %) — preset 에만
-  const [seed, setSeed] = useState("");
-  const [blankPercent, setBlankPercent] = useState(0);
-  // 개발용 — 최악 데이터 (`/evaluate` §최악 데이터 점검). production 에서는 보이지 않는다
-  const [worstCase, setWorstCase] = useState(false);
   // paste · file
   const [pasteText, setPasteText] = useState("");
   const [fileRows, setFileRows] = useState<
@@ -337,13 +231,6 @@ export function DataTableCreator({
     return () => {
       mountedRef.current = false;
     };
-  }, []);
-
-  const handlePresetSelect = useCallback((preset: DataTablePreset) => {
-    setSelectedPreset(preset);
-    setSampleCount(preset.defaultSampleCount);
-    setWorldDraft(null);
-    setWorldCleared((count) => count + 1);
   }, []);
 
   /** 붙여넣기 · 파일의 현재 입력 → 원본 행 + 원본 종류 */
@@ -464,8 +351,8 @@ export function DataTableCreator({
     switch (method) {
       case "empty":
         return true;
-      case "preset":
-        return selectedPreset !== null || worldDraft !== null;
+      case "sample":
+        return worldDraft !== null;
       case "paste":
       case "file":
         return imported !== null && imported.rows.length > 0;
@@ -545,7 +432,7 @@ export function DataTableCreator({
         onClose();
         return;
       }
-      if (method === "preset" && worldDraft && connect) {
+      if (method === "sample" && worldDraft && connect) {
         setIsSubmitting(true);
         const table = await connectNow({
           make: () => worldDraft.build().connection!,
@@ -553,7 +440,7 @@ export function DataTableCreator({
         if (table) openTableEditor(table.id);
         return;
       }
-      if (method === "preset" && worldDraft) {
+      if (method === "sample" && worldDraft) {
         setIsSubmitting(true);
         // (Made from the document now, and again if it changed while the formula engine loaded.)
         let made = worldDraft.build().made;
@@ -581,7 +468,7 @@ export function DataTableCreator({
       let draft:
         | {
             name: string;
-            schema: ReturnType<typeof resolvePresetSchema>;
+            schema: DataField[];
             mockData: Record<string, unknown>[];
             keyField?: string;
           }
@@ -592,22 +479,6 @@ export function DataTableCreator({
           // Main 아트보드 — id 필드 하나로 시작, 나머지는 격자에서
           schema: [{ key: "id", type: "string", required: true }],
           mockData: [],
-        };
-      } else if (method === "preset" && selectedPreset) {
-        // 여기서 해소한 문구가 사용자 테이블에 굳는다 — 이후에는 사용자
-        // 데이터라 다시 번역하지 않는다 (presets/types.ts `PresetTranslate`).
-        const sampleData = selectedPreset.generateSampleData(sampleCount, tr, {
-          seed: seed.trim() || undefined,
-          blankRate: blankPercent / 100,
-          worstCase,
-        });
-        draft = {
-          name: tableName.trim() || presetName(selectedPreset, locale),
-          ...withPresetHierarchy(
-            resolvePresetSchema(selectedPreset.schema, tr),
-            selectedPreset.hierarchy,
-          ),
-          mockData: sampleData,
         };
       } else if ((method === "paste" || method === "file") && imported) {
         draft = {
@@ -703,12 +574,7 @@ export function DataTableCreator({
     isSubmitting,
     method,
     tableName,
-    selectedPreset,
     worldDraft,
-    sampleCount,
-    seed,
-    blankPercent,
-    worstCase,
     imported,
     keyColumn,
     schemaDraft,
@@ -722,35 +588,20 @@ export function DataTableCreator({
     openApiCreator,
     openTableEditor,
     onClose,
-    locale,
-    tr,
-
     localize,
     t,
   ]);
 
-  // 아이콘 렌더링 헬퍼
-  const renderIcon = (iconName: string, size = 20) => {
-    const IconComponent = iconMap[iconName];
-    return IconComponent ? (
-      <IconComponent size={size} />
-    ) : (
-      <Database size={size} />
-    );
-  };
-
   const previewFields = imported?.schema ?? [];
-  // 현재 입력이 만들 schema (컬럼 대조 표시용) — preset 은 라벨 해소 전 key 만 필요
+  // 현재 입력이 만들 schema (컬럼 대조 표시용)
   const draftSchemaForPlan: readonly { key: string }[] | null =
-    method === "preset" && selectedPreset
-      ? selectedPreset.schema
-      : method === "preset" && worldDraft
-        ? worldDraft.fields
-        : method === "paste" || method === "file"
-          ? (imported?.schema ?? null)
-          : method === "empty"
-            ? [{ key: "id" }]
-            : null;
+    method === "sample" && worldDraft
+      ? worldDraft.fields
+      : method === "paste" || method === "file"
+        ? (imported?.schema ?? null)
+        : method === "empty"
+          ? [{ key: "id" }]
+          : null;
 
   return (
     <div className="datatable-creator" data-method={method}>
@@ -760,8 +611,8 @@ export function DataTableCreator({
           title={localize("table", "Table")}
           collapsible={false}
         >
-          {/* (A world names its own tables.) */}
-          {!(method === "preset" && worldDraft) && (
+          {/* (A sample names its own tables.) */}
+          {method !== "sample" && (
             <>
               <PropertyFieldset legend={localize("tableName", "Table Name")}>
                 <Input
@@ -882,71 +733,10 @@ export function DataTableCreator({
           </Section>
         )}
 
-        {method === "preset" && (
-          // 카테고리는 절 헤더 32 가 아니라 절 하나 안의 그룹 (legend 18 + 카운트) — 종전
-          //   카테고리마다 절 32 + 카드 144 가 15 preset 에 1,000px
-          <>
-            <PartBoundary>
-              <SampleWorldSection
-                cleared={worldCleared}
-                connect={connect}
-                onDraft={handleWorldDraft}
-              />
-            </PartBoundary>
-            <Section
-              id="creator-presets"
-              title={localize("methodPreset", "Preset")}
-              className="creator-preset-section"
-              collapsible={false}
-            >
-              {PRESET_CATEGORIES.map((cat) => {
-                const presets = getPresetsByCategory(cat.id);
-                const categoryName = presetName(cat, locale);
-                if (presets.length === 0) return null;
-                return (
-                  <div key={cat.id} className="list-subgroup">
-                    <div className="list-subgroup-header">
-                      <span className="list-subgroup-title">
-                        {categoryName}
-                      </span>
-                      <span className="list-subgroup-count">
-                        {presets.length}
-                      </span>
-                    </div>
-                    <div
-                      className="list-group"
-                      role="group"
-                      aria-label={categoryName}
-                    >
-                      {presets.map((preset) => (
-                        <ToggleButton
-                          key={preset.id}
-                          className={`list-item preset-card ${
-                            selectedPreset?.id === preset.id ? "selected" : ""
-                          }`}
-                          isSelected={selectedPreset?.id === preset.id}
-                          onPress={() => handlePresetSelect(preset)}
-                        >
-                          <div className="list-item-icon">
-                            {renderIcon(preset.icon, 16)}
-                          </div>
-                          <div className="list-item-meta">
-                            {t("presetFields", { count: preset.schema.length })}
-                          </div>
-                          <div className="list-item-name">
-                            {presetName(preset, locale)}
-                          </div>
-                          <div className="list-item-desc">
-                            {tr(preset.descriptionKey)}
-                          </div>
-                        </ToggleButton>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </Section>
-          </>
+        {method === "sample" && (
+          <PartBoundary>
+            <SampleWorldSection connect={connect} onDraft={setWorldDraft} />
+          </PartBoundary>
         )}
 
         {method === "paste" && (
@@ -1107,66 +897,6 @@ export function DataTableCreator({
           </Section>
         )}
       </div>
-
-      {/* Schema Preview — 선택 결과 확인이라 스크롤 밖에 고정 */}
-      {method === "preset" && selectedPreset && (
-        <Section
-          id="schema-preview"
-          title={`${presetName(selectedPreset, locale)} ${localize("schema", "Schema")}`}
-          collapsible={false}
-        >
-          {/* 생성 조건 — 행 수 · 빈 값 비율 (required 아닌 컬럼) · seed (재현) */}
-          <div className="fieldset-row creator-generate-options">
-            <PropertyNumberInput
-              label={localize("rowCount", "Row count")}
-              value={sampleCount}
-              min={0}
-              max={CATALOG_COLLECTION_ROW_LIMIT}
-              allowEmpty={false}
-              onChange={(value) => setSampleCount(value ?? 0)}
-            />
-            <PropertyNumberInput
-              label={localize("blankRate", "Blank %")}
-              value={blankPercent}
-              min={0}
-              max={90}
-              allowEmpty={false}
-              onChange={(value) => setBlankPercent(value ?? 0)}
-            />
-          </div>
-          <PropertyFieldset legend={localize("seed", "Seed")}>
-            <Input
-              className="react-aria-Input"
-              type="text"
-              value={seed}
-              onChange={(e) => setSeed(e.target.value)}
-              placeholder={localize("seedPlaceholder", "Empty for random…")}
-              aria-label={localize("seed", "Seed")}
-              spellCheck={false}
-              autoComplete="off"
-            />
-          </PropertyFieldset>
-          {import.meta.env.DEV && (
-            <PropertyCheckbox
-              label={localize("worstCase", "Worst-case data (dev)")}
-              isSelected={worstCase}
-              onChange={setWorstCase}
-            />
-          )}
-          {selectedPreset.schema.map((field) => (
-            <div key={field.key} className="creator-schema-field">
-              <span className="schema-field-name">
-                {field.key}
-                {field.required && (
-                  <span className="schema-field-required">*</span>
-                )}
-              </span>
-              <span className="schema-field-type">{field.type}</span>
-              <span className="schema-field-label">{tr(field.labelKey)}</span>
-            </div>
-          ))}
-        </Section>
-      )}
 
       {(method === "paste" || method === "file") && imported && (
         <Section

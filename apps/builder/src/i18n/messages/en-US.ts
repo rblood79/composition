@@ -3513,7 +3513,8 @@ const catalog: TranslationKeys = {
       "The chosen table's business model is made with it. You can add others too.",
     worldConnectOnly: "Connects a table that is already there",
     worldGone: "The sample world is no longer in this project.",
-    methodPreset: "Preset",
+    methodSample: "Sample",
+    worldFitNone: "No sample fits this component. Choose another way to start.",
     dropFileHint: "Drop a CSV or JSON file, or click",
     clearFile: "Remove file",
     methodPaste: "Paste",
@@ -4050,14 +4051,7 @@ const catalog: TranslationKeys = {
     exportCsv: "Export CSV",
     filterRows: "Filter rows…",
     filterClear: "Clear filter",
-    presetCategory: "Preset category",
-    rowCount: "Row count",
-    generateOptions: "Generation",
-    seed: "Seed",
-    seedPlaceholder: "Empty for random…",
-    seedHint: "The same seed produces the same rows (relative to today).",
     blankRate: "Blank %",
-    sampleData: "Sample data:",
     countUnit: "items",
     addTableHint: "Add a new table.",
     addVariableHint: "Add a new variable.",
@@ -5693,10 +5687,6 @@ const formattedMessages: Record<
   "datatable.worldSizes.medium": () => "Standard",
   "datatable.worldSizes.large": () => "Large",
   "datatable.worldSizes.structure": () => "Structure only",
-  "datatable.presetFields": (args) => {
-    const count = Number(args?.count ?? 0);
-    return `${count} ${count === 1 ? "field" : "fields"}`;
-  },
   "datatable.importReference": (args) =>
     `Reference ${String(args?.target ?? "")} · Matched ${Number(args?.matched ?? 0)} (${Number(args?.percent ?? 0)}%) · Missing ${Number(args?.missing ?? 0)} · Duplicates ${Number(args?.duplicates ?? 0)}${args?.sampled ? " · Sample" : ""}`,
   "designSystem.storedRefused": (args) =>

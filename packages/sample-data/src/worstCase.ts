@@ -15,7 +15,7 @@
  *   (식별자 · 불리언 · 파생 값) 에만 쓴다.
  *
  * 정상 생성 (`generateRows`) 은 이 모듈을 거치지 않는다 — 같은 생성 조건이면 같은 출력 (ADR-220 HC1) 이
- * 구조로 유지된다. 소비처는 개발 전용 경로뿐이다 (Data 패널 preset 의 개발용 선택지 · `/evaluate`).
+ * 구조로 유지된다. 소비처는 개발 전용 경로뿐이다 (Data 패널 차트 전용 표의 개발용 선택지 · `/evaluate`).
  */
 
 import { createGenerators } from "./generators";

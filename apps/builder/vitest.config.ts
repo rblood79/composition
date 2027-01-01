@@ -174,16 +174,6 @@ export default defineConfig({
         plugins: nodePlugins(),
         test: { name: "unit-forks", ...unitTest, include: UNIT_FORKS_ONLY },
       },
-      // ADR-220 고정 컨텍스트 스냅샷 하니스 — `ADR220_SNAPSHOT_ARM` 이 없으면 전부 skip 한다.
-      //   ADR220_SNAPSHOT_ARM=baseline|candidate TZ=UTC pnpm -F @composition/builder exec vitest run --project adr220
-      {
-        plugins: nodePlugins(),
-        test: {
-          name: "adr220",
-          ...unitTest,
-          include: ["scripts/adr220-snapshot.test.ts"],
-        },
-      },
       {
         plugins: browserPlugins(),
         test: { name: "parity", ...parityTest, browser: chromium() },

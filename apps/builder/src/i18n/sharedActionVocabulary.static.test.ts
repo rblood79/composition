@@ -14,7 +14,7 @@ import { localizedStrings } from "./translations";
 /**
  * 같은 영어 단어가 **다른 개념**을 가리키는 자리 — 한국어가 달라야 맞다.
  * 새 항목을 넣기 전에 "정말 다른 개념인가" 를 먼저 확인한다.
- * preset 문자열 (`presetData` · `presetField` · `presetMeta`) 은 2026-09-16 부터 lazy 표
+ * 샘플 낱말 풀 (`presetData`) 은 2026-09-16 부터 lazy 표
  * (`panels/datatable/presets/presetStrings.ts`) 에 있어 이 검사 밖이다.
  */
 const HOMONYMS = new Set([

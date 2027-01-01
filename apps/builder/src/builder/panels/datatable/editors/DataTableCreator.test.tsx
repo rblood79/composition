@@ -97,14 +97,14 @@ afterEach(() => {
 });
 
 describe("DataTableCreator (ADR-212 Phase 1)", () => {
-  it("시작 방법 6 이 radio 로 있고 기본은 프리셋", () => {
+  it("시작 방법 6 이 radio 로 있고 기본은 샘플", () => {
     const { getAllByRole } = render(
       wrap(<DataTableCreator projectId="p" onClose={() => {}} />),
     );
     const radios = getAllByRole("radio");
     expect(radios.map((r) => r.getAttribute("value"))).toEqual([
       "empty",
-      "preset",
+      "sample",
       "paste",
       "file",
       "schema",
@@ -299,43 +299,6 @@ describe("DataTableCreator (ADR-212 Phase 1)", () => {
     fetchSpy.mockRestore();
   });
 
-  it("프리셋: 카드 선택 → 생성 조건 (seed · blank %) → 라벨 해소된 스키마 + seed 재현 행", async () => {
-    const run = async (seedValue: string, blank: string) => {
-      const { container, getByRole, getByText } = render(
-        wrap(<DataTableCreator projectId="p" onClose={() => {}} />),
-      );
-      press(getByText("Contacts").closest("button")!);
-      fireEvent.change(getByRole("textbox", { name: "Seed" }), {
-        target: { value: seedValue },
-      });
-      // (The panel number field commits on blur.)
-      const blankField = getByRole("textbox", { name: "Blank %" });
-      fireEvent.change(blankField, { target: { value: blank } });
-      fireEvent.blur(blankField);
-      press([...container.querySelectorAll(".creator-footer button")].at(-1)!);
-      await vi.waitFor(() => expect(createDataTable).toHaveBeenCalled());
-      const input = createDataTable.mock.calls.at(-1)![0] as unknown as {
-        name: string;
-        schema: { key: string; label?: string }[];
-        mockData: Record<string, unknown>[];
-      };
-      cleanup();
-      return input;
-    };
-    const a = await run("demo", "0");
-    expect(a.name).toBe("Contacts");
-    expect(a.schema.find((f) => f.key === "email")?.label).toBe("Email");
-    expect(a.mockData).toHaveLength(15);
-    const b = await run("demo", "0");
-    expect(b.mockData).toEqual(a.mockData);
-    // blank 90% — required 아닌 email 은 대부분 비고 required name 은 전부 채워진다
-    const c = await run("demo", "90");
-    expect(c.mockData.every((row) => row.name !== null)).toBe(true);
-    expect(
-      c.mockData.filter((row) => row.email === null).length,
-    ).toBeGreaterThan(7);
-  });
-
   it("빈 테이블은 id 필드 하나로 만든다", async () => {
     const { container, getByLabelText } = render(
       wrap(<DataTableCreator projectId="p" onClose={() => {}} />),
@@ -505,7 +468,7 @@ it("keeps the current locale for file errors without changing the table name", a
   error.mockRestore();
 });
 
-it("changes preset labels and field counts without changing the selection", async () => {
+it("changes the samples' labels without changing the selection", async () => {
   const view = render(
     wrap(
       <>
@@ -514,15 +477,15 @@ it("changes preset labels and field counts without changing the selection", asyn
       </>,
     ),
   );
-  const card = view.getByText("Users").closest("button")!;
-  const count = card
-    .querySelector(".list-item-meta")!
-    .textContent!.split(" ")[0];
-  expect(view.getByRole("group", { name: "Users & Auth" })).toBeTruthy();
+  // (A sample names its own tables: a name typed here would be lost.)
+  expect(view.queryByLabelText("Table name")).toBeNull();
+  const card = await view.findByRole("button", { name: /Material prices/ });
   press(card);
+  await vi.waitFor(() =>
+    expect(card.getAttribute("aria-pressed")).toBe("true"),
+  );
   fireEvent.click(view.getByText("한국어"));
-  await view.findByRole("group", { name: "사용자 및 인증" });
-  expect(card.textContent).toContain("사용자");
-  expect(card.textContent).toContain("필드 " + count + "개");
+  await view.findAllByRole("group", { name: "차트 전용 표" });
+  expect(card.textContent).toContain("원자재 시세");
   expect(card.getAttribute("aria-pressed")).toBe("true");
 });

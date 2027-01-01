@@ -3500,7 +3500,9 @@ const catalog: TranslationKeys = {
       "고른 표의 업무 모델이 함께 만들어집니다. 다른 모델을 더 골라도 됩니다.",
     worldConnectOnly: "있는 표에 연결합니다",
     worldGone: "샘플 세계를 이 프로젝트에서 찾지 못했습니다.",
-    methodPreset: "프리셋",
+    methodSample: "샘플",
+    worldFitNone:
+      "이 컴포넌트에 맞는 샘플이 없습니다. 다른 시작 방법을 고르세요.",
     dropFileHint: "CSV · JSON 파일을 끌어다 놓거나 클릭",
     clearFile: "파일 제거",
     methodPaste: "붙여넣기",
@@ -4024,14 +4026,7 @@ const catalog: TranslationKeys = {
     exportCsv: "CSV 내보내기",
     filterRows: "행 필터링…",
     filterClear: "필터 지우기",
-    presetCategory: "프리셋 분류",
-    rowCount: "행 수",
-    generateOptions: "생성 조건",
-    seed: "시드",
-    seedPlaceholder: "비우면 무작위…",
-    seedHint: "같은 시드는 같은 행을 만듭니다 (오늘 날짜 기준).",
     blankRate: "빈 값 %",
-    sampleData: "샘플 데이터:",
     countUnit: "개",
     addTableHint: "새 테이블을 추가하세요.",
     addVariableHint: "새 변수를 추가하세요.",
@@ -5662,7 +5657,6 @@ const formattedMessages: Record<
   "datatable.worldSizes.medium": () => "보통",
   "datatable.worldSizes.large": () => "크게",
   "datatable.worldSizes.structure": () => "구조만",
-  "datatable.presetFields": (args) => `필드 ${Number(args?.count ?? 0)}개`,
   "datatable.importReference": (args) =>
     `${String(args?.target ?? "")} 참조 · 일치 ${Number(args?.matched ?? 0)} (${Number(args?.percent ?? 0)}%) · 누락 ${Number(args?.missing ?? 0)} · 중복 ${Number(args?.duplicates ?? 0)}${args?.sampled ? " · 표본" : ""}`,
   "designSystem.storedRefused": (args) =>

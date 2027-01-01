@@ -72,7 +72,7 @@ export interface SampleLocale {
 
   colorNames: string[];
 
-  /** 기존 preset 풀 (users-auth · organization · manufacturing · system) */
+  /** 업무 낱말 풀 (사용자 · 조직 · 제조 · 시스템) */
   roleNames: string[];
   roleDescriptions: string[];
   permissionNames: string[];

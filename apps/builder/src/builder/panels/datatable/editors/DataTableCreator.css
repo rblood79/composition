@@ -54,19 +54,12 @@
   }
 
   /* ============================================
-   Preset Grid - extends common list-group
+   Sample cards - extends common list-group
    ============================================ */
 
-  /* 카드 100 = pad 8 + [아이콘 28 | "N fields" mono 10] + 이름 18 + 설명 18 + pad 8
-   (Components · Layout Preset 과 같은 세로 모듈) — 종전 130×144. 카테고리는 절 하나 안의
-   그룹 (legend 18 + 카운트). */
+  /* 카드 100 = pad 8 + 상태 줄 28 + 이름 18 + 설명 18 + pad 8 (Components · Layout Preset 과 같은 세로 모듈). */
   .creator-preset-section .section-content {
     gap: var(--spacing-md);
-  }
-
-  .creator-preset-section .list-subgroup-header {
-    box-sizing: border-box;
-    block-size: 18px;
   }
 
   .creator-preset-section .list-group {
@@ -80,7 +73,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: var(--control-size) 18px 18px;
     grid-template-areas:
-      "icon meta"
+      ". meta"
       "name name"
       "desc desc";
     align-items: center;
@@ -90,8 +83,9 @@
     text-align: start;
   }
 
-  /* A world's model has no icon, and says in full what it holds. */
-  .creator-preset-section .list-item.preset-card[data-world-model] {
+  /* A world's model and a chart's table say in full what they hold. */
+  .creator-preset-section
+    .list-item.preset-card:is([data-world-model], [data-chart-table]) {
     grid-column: 1 / -1;
     grid-template-rows: 18px auto;
     grid-template-areas:
@@ -100,17 +94,10 @@
     block-size: auto;
   }
 
-  .creator-preset-section [data-world-model] .list-item-desc {
+  .creator-preset-section
+    :is([data-world-model], [data-chart-table])
+    .list-item-desc {
     white-space: normal;
-  }
-
-  .creator-preset-section .list-item-icon {
-    grid-area: icon;
-    justify-self: start;
-    box-sizing: border-box;
-    inline-size: var(--control-size);
-    block-size: var(--control-size);
-    padding: 0;
   }
 
   .creator-preset-section .list-item-meta {

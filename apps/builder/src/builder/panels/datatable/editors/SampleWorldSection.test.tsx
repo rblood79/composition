@@ -144,21 +144,7 @@ describe("ADR-355 — a business world from the creation screen", () => {
     await waitFor(() => expect(worlds()).toHaveLength(2));
   });
 
-  it("a model already there cannot be chosen; a preset takes the choice's place", async () => {
-    const user = userEvent.setup();
-    await applyOps(buildWorld({}, []).ops);
-    const view = show();
-    await user.click(await model());
-    await screen.findByText(/만들 표/);
-    await user.click(
-      document.querySelector(
-        "#creator-presets .preset-card, [data-section-id='creator-presets'] .preset-card",
-      )!,
-    );
-    await waitFor(() => expect(screen.queryByText(/만들 표/)).toBeNull());
-    expect(create()).toHaveProperty("disabled", false);
-    view.unmount();
-    workspace = await openWorkspace("adr355-screen-there");
+  it("a model already there cannot be chosen", async () => {
     const { OPERATIONS } = await import("../presets/world/operations");
     await applyOps(buildWorld({}, [OPERATIONS]).ops);
     show();
@@ -166,23 +152,28 @@ describe("ADR-355 — a business world from the creation screen", () => {
     expect((await model()).textContent).toContain("추가됨");
   });
 
-  it("a preset lets the model go and keeps the industry chosen", async () => {
+  it("a chart's table can have gaps, a world cannot; the key is never one", async () => {
     const user = userEvent.setup();
     show();
-    await model();
-    await user.click(screen.getByRole("button", { name: /산업/ }));
-    await user.click(await screen.findByRole("option", { name: "제조업" }));
     await user.click(await model());
     await screen.findByText(/만들 표/);
-    await user.click(
-      document.querySelector(
-        "[data-section-id='creator-presets'] .preset-card",
-      )!,
-    );
-    await waitFor(() => expect(screen.queryByText(/만들 표/)).toBeNull());
-    expect(screen.getByRole("button", { name: /산업/ }).textContent).toContain(
-      "제조업",
-    );
+    expect(screen.queryByRole("textbox", { name: "빈 값 %" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /산업/ }));
+    await user.click(await screen.findByRole("option", { name: "제조업" }));
+    await user.click(screen.getByRole("button", { name: /시세/ }));
+    const blank = await screen.findByRole("textbox", { name: "빈 값 %" });
+    await user.clear(blank);
+    await user.type(blank, "50");
+    await user.tab();
+    await user.click(create());
+    await waitFor(() => expect(collectionsOf(workspace)).toHaveLength(1));
+    const rows = tables()[0]!.mockData;
+    expect(rows.every((row) => row.date)).toBe(true);
+    const gaps = rows.filter((row) => row.close === undefined).length;
+    expect(gaps).toBeGreaterThan(10);
+    expect(gaps).toBeLessThan(50);
+    // (The industry chosen before is kept.)
+    expect(screen.getAllByText("제조업").length).toBeGreaterThan(0);
   });
 
   it("a table for a chart is made by itself, beside a world too, as often as asked", async () => {
@@ -349,11 +340,11 @@ describe("ADR-355 — a business world from the creation screen", () => {
       await waitFor(() => expect(host.readBack(id, other.id)).toBe(true));
     });
 
-    it("a component with no such table is not offered the worlds", async () => {
+    it("a component with no such table is told so", async () => {
       await connected("Calendar");
-      await new Promise((done) => setTimeout(done, 100));
+      await screen.findByText(/이 컴포넌트에 맞는 샘플이 없습니다/);
       expect(screen.queryByText("업무 세계")).toBeNull();
-      expect(document.querySelector(".preset-card")).not.toBeNull();
+      expect(button()).toHaveProperty("disabled", true);
     });
   });
 });

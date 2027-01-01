@@ -16,7 +16,7 @@
 ## 참조 문서
 
 - [스타일 수정 위치와 CSS 생성](STYLING.md)에서 Builder, Canvas, Preview, Publish별 수정 위치와 생성 명령을 확인합니다.
-- [데이터 테이블 프리셋](DATATABLE_PRESETS.md)에서 테이블 생성, 샘플 행과 계층 관계 설정을 확인합니다.
+- [샘플 데이터](DATATABLE_PRESETS.md)에서 업무 세계와 차트 전용 표를 만들고 컴포넌트에 연결하는 방법을 확인합니다.
 - [AI 패널의 로컬 엔드포인트 설정](AI_LOCAL_ENDPOINT.md)에서 Ollama 연결, 역할별 프로파일, 키 보관과 오류 대응을 확인합니다.
 - [업로드 서버 계약](upload/server-contract.md)에서 TUS 요청과 응답, 오류 처리, 참조 서버와의 호환 조건을 확인합니다.
 

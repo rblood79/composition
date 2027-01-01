@@ -9,7 +9,7 @@
  * 열고, 삭제는 ConfirmDialog. 메타 (소스 · 필드 수 · 행 수 · 사용처 N · 마지막 실행 오류) 는 글자로
  * 보이지 않고 행의 `title` 로만 남는다 — `data-empty` · `data-error` · `data-source` 는 그대로.
  *
- * @see presets/dataTablePresets.ts (카탈로그) · @composition/sample-data (생성기, ADR-220) — DATATABLE_PRESET_SYSTEM.md 는 없다 (stale 참조 정리 2026-09-16)
+ * @see presets/world (샘플 표 — ADR-355)
  */
 
 import { notifyEditError } from "../../../catalogRuntime/operationNotice";

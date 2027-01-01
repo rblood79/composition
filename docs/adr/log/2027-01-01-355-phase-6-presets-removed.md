@@ -1,0 +1,1 @@
+**2027-01-01 ADR-355 Phase 6 옛 프리셋 처분 완료 — Accepted 그대로, G5 가 열려 있다**: [샘플 데이터는 하나의 업무 세계다 — 공유 개념 위에 업무 모델을 얹는다](../355-sample-data-business-models.md). 옛 프리셋 28 개를 없애고 생성 화면에는 업무 세계와 차트 전용 표만 남겼다. 이벤트 달력의 Canvas 가 앞쪽 일정을 빠뜨리는 문제가 G5 에 남았다. 근거는 [상세 설계 §16](../design/355-sample-data-business-models-breakdown.md#16-실행-결과) 에 있다.

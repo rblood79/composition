@@ -13,6 +13,8 @@ import {
   PanelSelect,
   PanelSelectItem,
 } from "../../../components/property/PanelSelect";
+import { PropertyCheckbox } from "../../../components/property/PropertyCheckbox";
+import { PropertyNumberInput } from "../../../components/property/PropertyNumberInput";
 import { PropertyFieldset } from "../../../components/property/PropertyFieldset";
 import { useDataStore } from "../../../stores/data";
 import {
@@ -21,7 +23,7 @@ import {
   SampleAppendError,
   type SampleMismatch,
 } from "../presets/world/build";
-import { SAMPLE_CHART_TABLES } from "../presets/world/chartTables";
+import { chartTable, SAMPLE_CHART_TABLES } from "../presets/world/chartTables";
 import { connectSample, findChartTable } from "../presets/world/connect";
 import { SAMPLE_CONCEPT_TABLES } from "../presets/world/concepts";
 import { sampleContent } from "../presets/world/industries";
@@ -67,14 +69,11 @@ const localToday = () => {
 };
 
 export default function SampleWorldSection({
-  cleared,
   connect,
   onDraft,
 }: {
   /** Opened from this component: a table that fits it is chosen and connected. */
   connect?: Pick<QuickConnectTarget, "elementType" | "chartType">;
-  /** Another number = the chosen models are let go (a preset was picked instead). */
-  cleared: number;
   onDraft: (draft: SampleWorldDraft | null) => void;
 }) {
   const { localize, t, i18n } = useDataTableI18n();
@@ -98,14 +97,10 @@ export default function SampleWorldSection({
   const [refDate, setRefDate] = useState(localToday);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [fitTable, setFitTable] = useState<string>();
-  const [chartTable, setChartTable] = useState<string>();
-  const [clearedAt, setClearedAt] = useState(cleared);
-  if (clearedAt !== cleared) {
-    setClearedAt(cleared);
-    setChosen(new Set());
-    setFitTable(undefined);
-    setChartTable(undefined);
-  }
+  const [ownTable, setOwnTable] = useState<string>();
+  // (A chart's table only: in a world they would undo what its tables say of each other.)
+  const [blankPercent, setBlankPercent] = useState(0);
+  const [worstCase, setWorstCase] = useState(false);
   // (One seed and one id for this visit: what is shown is what is made.)
   const [seed] = useState(() => Math.floor(Math.random() * 1_000_000_000));
   const [newId] = useState(() => crypto.randomUUID());
@@ -144,7 +139,7 @@ export default function SampleWorldSection({
   const needed = fit?.models ?? [];
   /** What is made by itself, if that is what was chosen. */
   const alone = !connect
-    ? chartTable
+    ? ownTable
     : fit && isChartTable(fit.name)
       ? fit.name
       : undefined;
@@ -202,7 +197,14 @@ export default function SampleWorldSection({
         },
         alone ? [] : wanted,
         {
-          ...(alone ? { base: SAMPLE_CHART_TABLES[alone]! } : {}),
+          ...(alone
+            ? {
+                base: chartTable(alone, {
+                  blankRate: blankPercent / 100,
+                  worstCase,
+                }),
+              }
+            : {}),
           newId: () => newId,
           takenNames: new Set(current.map((table) => table.name)),
           ...(existing ? { existing } : {}),
@@ -233,6 +235,8 @@ export default function SampleWorldSection({
     chartType,
     picked,
     alone,
+    blankPercent,
+    worstCase,
     worldId,
     worldInput,
     industry,
@@ -271,8 +275,41 @@ export default function SampleWorldSection({
         ["worldReusedTables", made.filter((table) => !table.created)],
       ] as const);
 
-  // (Nothing of a world would be connected: the component is offered the other ways only.)
-  if (connect && !offered.length) return null;
+  if (connect && !offered.length)
+    return (
+      <Section
+        id="creator-fit"
+        title={localize("worldFit", "Tables for this component")}
+        collapsible={false}
+      >
+        <p className="creator-form-hint">
+          {localize(
+            "worldFitNone",
+            "No sample fits this component. Choose another way to start.",
+          )}
+        </p>
+      </Section>
+    );
+
+  const gaps = (
+    <>
+      <PropertyNumberInput
+        label={localize("blankRate", "Blank %")}
+        value={blankPercent}
+        min={0}
+        max={90}
+        allowEmpty={false}
+        onChange={(value) => setBlankPercent(value ?? 0)}
+      />
+      {import.meta.env.DEV && (
+        <PropertyCheckbox
+          label={localize("worstCase", "Worst-case data (dev)")}
+          isSelected={worstCase}
+          onChange={setWorstCase}
+        />
+      )}
+    </>
+  );
 
   return (
     <>
@@ -428,6 +465,7 @@ export default function SampleWorldSection({
               />
             )}
           </PropertyFieldset>
+          {onlyAlone && gaps}
           {connect && !onlyAlone && (
             <p className="creator-form-hint">
               {localize(
@@ -454,7 +492,7 @@ export default function SampleWorldSection({
                     isDisabled={there || isNeeded}
                     isSelected={isChosen}
                     onChange={(selected) => {
-                      setChartTable(undefined);
+                      setOwnTable(undefined);
                       setChosen((current) => {
                         const next = new Set(current);
                         if (selected) next.add(model.id);
@@ -502,12 +540,12 @@ export default function SampleWorldSection({
             {Object.entries(SAMPLE_CHART_TABLES).map(([name, { tables }]) => (
               <ToggleButton
                 key={name}
-                className={`list-item preset-card ${name === chartTable ? "selected" : ""}`}
+                className={`list-item preset-card ${name === ownTable ? "selected" : ""}`}
                 data-chart-table={name}
-                isSelected={name === chartTable}
+                isSelected={name === ownTable}
                 onChange={(selected) => {
                   setChosen(new Set());
-                  setChartTable(selected ? name : undefined);
+                  setOwnTable(selected ? name : undefined);
                 }}
               >
                 <div className="list-item-name">{say(tables[name]!.name)}</div>
@@ -517,6 +555,7 @@ export default function SampleWorldSection({
               </ToggleButton>
             ))}
           </div>
+          {alone && gaps}
         </Section>
       )}
       {shown?.refused && (

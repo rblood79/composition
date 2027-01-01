@@ -191,6 +191,18 @@ describe.each(SAMPLE_INDUSTRIES)("ADR-355 connect — %s", (industry) => {
             "strokePaint",
           ].some((key) => key in mark),
         ).length;
+        // (No rows: nothing to draw, and nothing wrong with the connection.)
+        const none = computeChartScene(
+          { ...values, isAnimationActive: false },
+          [],
+          { width: 720, height: 420 },
+        );
+        if (
+          !none.empty ||
+          none.pending ||
+          none.diagnostics?.some((item) => item.severity === "error")
+        )
+          wrong.push([at, "no rows", none.empty, none.diagnostics]);
         if (errors.length || scene.empty || !marks || !rows.length)
           wrong.push([
             at,
