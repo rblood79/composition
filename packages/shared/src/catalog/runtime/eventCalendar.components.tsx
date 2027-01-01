@@ -71,6 +71,11 @@ import {
 import { announce } from "react-aria/private/live-announcer/LiveAnnouncer";
 import type { CalendarDragAccess } from "./eventCalendarDrag.components";
 import { EventEditorOrigin } from "./eventEditorOrigin.components";
+import {
+  scheduleRefusalText,
+  scheduleRefusalWords,
+  type ScheduleRefusal,
+} from "./scheduleWriteRules";
 import type { CatalogConsumerNode } from "./compositionRoot";
 import type {
   CalendarEventRow,
@@ -276,6 +281,7 @@ export function EventCalendarRoot({
   }
   const handlers = () => input.handlersOf?.(owner.id);
   const [failure, setFailure] = useState("");
+  const refusals = useCatalogLocalized(scheduleRefusalWords);
   function editLocal(key: string, row: CalendarEventRow | null) {
     if (input.setRuntimeProps) {
       const current = input.runtimeProps?.(owner.id)?.scheduleEdits as
@@ -313,7 +319,9 @@ export function EventCalendarRoot({
     target: ScheduleTarget,
     draft: ScheduleDraft,
     openedBinding: typeof access,
+    onRefused?: (refusal: ScheduleRefusal) => void,
   ) {
+    let failed: string = text.failed;
     const saved = writeSchedule(
       input,
       target,
@@ -322,10 +330,16 @@ export function EventCalendarRoot({
       slot,
       openedBinding,
       (row) => editLocal(row.key, row),
+      (refusal) => {
+        failed = scheduleRefusalText(refusals, refusal);
+        onRefused?.(refusal);
+      },
+      source.rows,
     );
     if (!saved) {
-      setFailure(text.failed);
-      announce(text.failed);
+      // (The form says it itself.)
+      if (!onRefused) setFailure(failed);
+      announce(failed);
       return false;
     }
     setFailure("");
@@ -453,7 +467,9 @@ export function EventCalendarRoot({
             }
             titleWritable={!access || access.writable(access.roles?.title)}
             close={closeEditor}
-            save={(draft) => commit(editor.target, draft, editor.binding)}
+            save={(draft, onRefused) =>
+              commit(editor.target, draft, editor.binding, onRefused)
+            }
           />
         )}
       </CalendarRunContext.Provider>

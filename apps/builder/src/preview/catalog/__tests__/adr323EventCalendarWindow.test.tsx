@@ -75,6 +75,7 @@ async function calendar(
     options?: object[];
   }> = [],
   others: object[] = [],
+  periods: object[] = [],
 ) {
   const h = await openAdr280Preview(dates.map(() => "EventCalendar"));
   const requests: { query: string; body?: Record<string, unknown> }[] = [];
@@ -120,6 +121,8 @@ async function calendar(
         {
           id: "events",
           name: "Events",
+          keyField: "id",
+          periods,
           schema: [
             ...extraSchema,
             { id: "code", key: "code", type: "string" },
@@ -1885,6 +1888,123 @@ describe("EventCalendar의 편집 대상과 동시 변경", () => {
       if (stored)
         await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
       else expect(h.view.queryByRole("dialog")).not.toBeNull();
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  const LINE = {
+    id: "line",
+    key: "line",
+    label: "Line",
+    type: "string",
+    options: [
+      { value: "a", label: "Line A" },
+      { value: "b", label: "Line B" },
+      { value: "c", label: "Old line", inactive: true },
+    ],
+  };
+  const ruled = (constraints: object) => ({
+    ...WHO,
+    label: "Person",
+    reference: { ...WHO.reference, constraints },
+  });
+  const failedText = (h: Awaited<ReturnType<typeof calendar>>["h"]) =>
+    within(h.view.getByRole("dialog")).queryByRole("alert")?.textContent;
+
+  it.each([
+    ["없는 이름", ruled({}), "Nobody", "Person: No row has this name."],
+    [
+      "필수 자원을 비움",
+      ruled({ required: true }),
+      "",
+      "Person: Enter a value.",
+    ],
+    [
+      "겹치는 일정이 있는 사람",
+      ruled({ noOverlap: "span" }),
+      "Joon",
+      "Person: Another event is already in this period.",
+    ],
+    ["겹침 규칙이 없는 사람", ruled({}), "Joon", undefined],
+    ["비어 있는 사람", ruled({ noOverlap: "span" }), "Sora", undefined],
+    [
+      "선택지에 없는 글자",
+      LINE,
+      "Line Z",
+      "Line: Use one of the field's choices.",
+    ],
+    [
+      "쓰지 않는 선택지",
+      LINE,
+      "Old line",
+      "Line: This choice is no longer in use.",
+    ],
+    ["선택지의 이름", LINE, "Line B", undefined],
+  ])("편집 폼 · %s", async (_, field, typed, message) => {
+    const choice = field === LINE;
+    const { h } = await calendar(
+      "local",
+      2,
+      ["2026-11-23"],
+      "UTC",
+      [
+        { ...bookings[0]!, who: "E-1", line: "a" },
+        { ...bookings[1]!, who: "E-2", line: "a" },
+      ] as never,
+      { resource: choice ? "line" : "who" },
+      [field],
+      [people(staff)],
+      [{ id: "span", start: "start", end: "end" }],
+    );
+    try {
+      await pickView(h, "Week");
+      const form = await openBooking(h);
+      fireEvent.change(form.getByRole("textbox", { name: "Resource" }), {
+        target: { value: typed },
+      });
+      const before = h.session.itemByStoreKey("events", "A");
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      if (message) {
+        expect(failedText(h)).toBe(message);
+        expect(h.session.itemByStoreKey("events", "A")).toEqual(before);
+      } else {
+        expect(h.session.itemByStoreKey("events", "A")).toMatchObject(
+          choice ? { line: "b" } : { who: typed === "Joon" ? "E-2" : "E-3" },
+        );
+        await waitFor(() => expect(h.view.queryByRole("dialog")).toBeNull());
+      }
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it("새 일정에서 필수 자원을 비우면 이유를 보이고, 채우면 저장한다", async () => {
+    const { h } = await calendar(
+      "local",
+      0,
+      ["2026-11-23"],
+      "UTC",
+      [],
+      { resource: "who" },
+      [ruled({ required: true })],
+      [people(staff)],
+    );
+    try {
+      fireEvent.click(
+        await h.view.findByRole("button", { name: "Create event" }),
+      );
+      const form = within(await h.view.findByRole("dialog"));
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(failedText(h)).toBe("Person: Enter a value.");
+      expect(h.session.collectionItems("events")).toHaveLength(0);
+      fireEvent.change(form.getByRole("textbox", { name: "Resource" }), {
+        target: { value: "Mina" },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(h.session.collectionItems("events")).toMatchObject([
+        { who: "E-1" },
+      ]);
     } finally {
       h.view.unmount();
     }

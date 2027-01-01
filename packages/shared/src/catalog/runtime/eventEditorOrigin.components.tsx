@@ -20,6 +20,12 @@ import type {
   ScheduleResourceNames,
   ScheduleTarget,
 } from "./scheduleEditing";
+import { useCatalogLocalized } from "./localizedStrings";
+import {
+  scheduleRefusalText,
+  scheduleRefusalWords,
+  type ScheduleRefusal,
+} from "./scheduleWriteRules";
 
 function dateValue(text: string, day: boolean) {
   return !text
@@ -39,7 +45,10 @@ interface Props {
   resourceWritable?: boolean;
   resources: ScheduleResourceNames;
   remove?: () => boolean;
-  save: (draft: ScheduleDraft) => boolean;
+  save: (
+    draft: ScheduleDraft,
+    onRefused: (refusal: ScheduleRefusal) => void,
+  ) => boolean;
   close: () => void;
 }
 
@@ -61,7 +70,9 @@ export function EventEditorOrigin({
   const [resourceText, setResourceText] = useState(() =>
     resources.nameOf(target.draft.resource),
   );
-  const [invalid, report] = useState(false);
+  // (Why it was not saved: a field's rule, or `true` — the form's own words.)
+  const [invalid, report] = useState<ScheduleRefusal | boolean>(false);
+  const refusals = useCatalogLocalized(scheduleRefusalWords);
   function name(part: CatalogConsumerNode) {
     return catalogOwnedPartName(
       input.root.runtime.graph,
@@ -69,12 +80,18 @@ export function EventEditorOrigin({
       `${EVENT_EDITOR_TEMPLATE}__`,
     );
   }
-  /** The resource to save; undefined = the text names none (`valueOf`). */
-  function resourceOf(): { resource?: unknown } | undefined {
-    if (resourceText === resources.nameOf(target.draft.resource))
-      return { resource: target.draft.resource };
-    const named = resources.valueOf(resourceText);
-    return named && { resource: named.value };
+  /** Save the draft with the resource its text names; why not, else `undefined`. */
+  function submit(): ScheduleRefusal | true | undefined {
+    const named =
+      resourceText === resources.nameOf(target.draft.resource)
+        ? { value: target.draft.resource }
+        : resources.valueOf(resourceText.trim() && resourceText);
+    if ("refused" in named) return named.refused;
+    let refused: ScheduleRefusal | undefined;
+    const saved = save({ ...draft, resource: named.value }, (why) => {
+      refused = why;
+    });
+    return saved ? undefined : (refused ?? true);
   }
   const context: CatalogDomContext = {
     fieldOf(part) {
@@ -148,10 +165,10 @@ export function EventEditorOrigin({
           return withRuntime(el, {
             onSubmit: (event) => {
               (event as FormEvent).preventDefault();
-              const resource = resourceOf();
-              if (writable && resource && save({ ...draft, ...resource }))
-                close();
-              else if (writable) report(true);
+              if (!writable) return;
+              const failed = submit();
+              if (failed) report(failed);
+              else close();
             },
           });
         case "resource":
@@ -163,7 +180,14 @@ export function EventEditorOrigin({
         case "end":
           return hasEnd ? el : null;
         case "error":
-          return invalid ? patch(el, { role: "alert" }) : null;
+          return invalid
+            ? patch(el, {
+                role: "alert",
+                ...(invalid === true
+                  ? {}
+                  : { children: scheduleRefusalText(refusals, invalid) }),
+              })
+            : null;
         case "actions":
           return catalogDialogActions(part, el);
         case "close":

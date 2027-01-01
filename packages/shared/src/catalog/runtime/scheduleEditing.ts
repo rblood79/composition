@@ -1,6 +1,7 @@
 import { boundParentRef } from "../../collections/hierarchy";
 import { isDerivedField } from "../../collections/derivedField";
-import { ROW_KEY_FIELDS } from "./cascaderLevels";
+import { collectionRowKeyOf, ROW_KEY_FIELDS } from "./cascaderLevels";
+import { storeKeyOf } from "./collectionStoreKeys";
 import { catalogBindingValue } from "./dataBinding";
 import { resolveDateAxisRoles } from "../../collections/dateAxisRoles";
 import { resolveField } from "../../collections/resolveBoundCollection";
@@ -15,6 +16,7 @@ import {
 } from "../../collections/view/evaluate";
 import {
   collectionTitleFieldOf,
+  fieldOptionOfText,
   fieldOptionsOf,
 } from "../../collections/fieldMeaning";
 import { fieldReferenceOf } from "../../collections/fieldReference";
@@ -27,6 +29,11 @@ import type { CatalogPreviewSession } from "./catalogPreviewSession";
 import type { DelegatedDomInput } from "./delegatedDom.runtime";
 import type { CalendarEventRow } from "./eventCalendarSource";
 import { newUuid } from "../../utils/uuid";
+import {
+  judgeScheduleWrite,
+  scheduleFieldName,
+  type ScheduleRefusal,
+} from "./scheduleWriteRules";
 
 export type ScheduleSession = Pick<
   CatalogPreviewSession,
@@ -188,10 +195,12 @@ export interface ScheduleResourceNames {
   /** A stored value's name (the value's own text when it has none). */
   nameOf(value: unknown): string;
   /**
-   * The value a name writes. Undefined = a reference the text names no one row of (none has the name
-   * · the key, or several do): a save would store a key that points at nothing.
+   * The value a name writes. Refused = the text names no one row of the reference (none has the name
+   * · the key, or several do) or no choice: a save would store a value that points at nothing.
    */
-  valueOf(name: string): { readonly value: unknown } | undefined;
+  valueOf(
+    name: string,
+  ): { readonly value: unknown } | { readonly refused: ScheduleRefusal };
 }
 
 /** The names shown rows carry, by their stored resource. */
@@ -244,17 +253,16 @@ export function scheduleResourceNames(
           resource,
         );
   const options = (field && fieldOptionsOf(field)?.options) ?? [];
-  if (options.length)
+  if (field && options.length)
     return {
       nameOf(value) {
         const option = options.find((one) => one.value === value);
         return option ? fieldOptionLabelText(option) : text(value);
       },
       valueOf(name) {
-        const named = options.filter(
-          (option) => fieldOptionLabelText(option) === name,
-        );
-        return { value: named.length === 1 ? named[0]!.value : name };
+        // (The write judges the choice — `judgeScheduleWrite`.)
+        const match = fieldOptionOfText(field, name);
+        return { value: "option" in match ? match.option.value : name };
       },
     };
   const asTyped: ScheduleResourceNames = {
@@ -265,7 +273,7 @@ export function scheduleResourceNames(
   const source = collections?.find(
     (c) => c.id === reference?.collectionId.replace(/^data:collection:/, ""),
   );
-  if (!reference || !source) return asTyped;
+  if (!field || !reference || !source) return asTyped;
   const target = viewRunReferences(collections!)(reference.collectionId);
   const title = collectionTitleFieldOf(source, reference.keyField)?.key;
   const key = resolveField(source.schema, reference.keyField)?.key;
@@ -290,7 +298,12 @@ export function scheduleResourceNames(
       // (Rows not all here: the key may be one that has not come.)
       return !named.length && (target.loaded === false || target.partial)
         ? { value: name }
-        : undefined;
+        : {
+            refused: {
+              code: named.length ? "ambiguous" : "unknown",
+              field: scheduleFieldName(field),
+            },
+          };
     },
   };
 }
@@ -317,11 +330,91 @@ export type ScheduleWrite =
     }
   | { readonly kind: "append"; readonly fields: Record<string, unknown> };
 
-export function commitScheduleWrite(
-  session: Pick<ScheduleSession, "append" | "updateMany">,
+export interface ScheduleWriteCheck {
+  readonly timeZone: string;
+  /** Fields a new event's form asks for and was given nothing. */
+  readonly asked?: readonly string[];
+  readonly series?: { readonly field?: string; readonly itemKey?: string };
+  /** The row a new exception starts from, by its store key. */
+  readonly from?: string;
+  /** The field that holds a row's children (nested rows). */
+  readonly children?: string;
+  /** The rows drawn, by their store keys: a view the server answered has rows of its own. */
+  readonly shown?: readonly (string | undefined)[];
+  /** Told why the fields' own rules refuse the write (nothing = another reason). */
+  readonly onRefused?: (refusal: ScheduleRefusal) => void;
+}
+
+/** Every row that is here: the collection's, each level of a tree, and the ones only a view has. */
+function writtenAgainst(
+  session: Pick<ScheduleSession, "collectionItems" | "itemByStoreKey">,
   collectionId: string,
-  write: ScheduleWrite,
+  collection: CollectionDataSource,
+  children: string | undefined,
+  shown: ScheduleWriteCheck["shown"] = [],
+): readonly unknown[] {
+  const dataKey = collectionRowKeyOf(collection);
+  const rows: Record<string, unknown>[] = [];
+  const keys = new Set<string>();
+  const visit = (level: readonly unknown[]) => {
+    for (const item of level) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as Record<string, unknown>;
+      rows.push(row);
+      keys.add(String(storeKeyOf(row) ?? dataKey(row)));
+      const below = children ? row[children] : undefined;
+      if (Array.isArray(below)) visit(below);
+    }
+  };
+  visit(session.collectionItems(collectionId));
+  for (const key of new Set(shown)) {
+    if (key === undefined || keys.has(key)) continue;
+    const row = session.itemByStoreKey(collectionId, key);
+    if (row) rows.push(row as Record<string, unknown>);
+  }
+  return rows;
+}
+
+export function commitScheduleWrite(
+  session: Pick<
+    ScheduleSession,
+    | "append"
+    | "updateMany"
+    | "collections"
+    | "collectionItems"
+    | "itemByStoreKey"
+  >,
+  collectionId: string,
+  request: ScheduleWrite,
+  { onRefused, from, children, shown, ...check }: ScheduleWriteCheck,
 ): { ok: boolean; key?: string } {
+  const collection = session.collections.find((c) => c.id === collectionId);
+  const storeKey = request.kind === "update" ? request.storeKey : undefined;
+  const row = storeKey ?? from;
+  const judged = collection
+    ? judgeScheduleWrite({
+        ...check,
+        collection,
+        rows: writtenAgainst(
+          session,
+          collectionId,
+          collection,
+          children,
+          shown,
+        ),
+        fields: request.fields,
+        before:
+          row === undefined
+            ? undefined
+            : session.itemByStoreKey(collectionId, row),
+        storeKey,
+      })
+    : { fields: request.fields };
+  if ("refused" in judged) {
+    onRefused?.(judged.refused);
+    return { ok: false };
+  }
+  const write = { ...request, fields: judged.fields };
   if (write.kind === "append") {
     const result = session.append(collectionId, write.fields, undefined, {
       atomic: true,
@@ -364,6 +457,9 @@ export function writeSchedule(
   slot: number,
   openedBinding: ReturnType<typeof scheduleBinding>,
   local: (row: CalendarEventRow) => void,
+  onRefused?: (refusal: ScheduleRefusal) => void,
+  /** The events drawn. */
+  shown: readonly CalendarEventRow[] = [],
 ) {
   const current = scheduleBinding(input);
   const owner = input.root.domInputs.get(input.node.id);
@@ -451,6 +547,14 @@ export function writeSchedule(
   const { roles, writable, collectionId } = current;
   if (!input.schedule || !roles?.start || !current.datesWritable) return false;
   const fields: Record<string, unknown> = {};
+  const check: ScheduleWriteCheck = {
+    timeZone: zone,
+    asked: [roles.title, roles.resource].filter(
+      (field): field is string => !target.row && writable(field),
+    ),
+    shown: shown.map((row) => row.storeKey),
+    onRefused,
+  };
   if (periodChanged) {
     fields[roles.start] = startValue;
     if (roles.end && endValue != null) fields[roles.end] = endValue;
@@ -471,20 +575,23 @@ export function writeSchedule(
     else if (target.row) return false;
   }
   if (!target.row) {
-    const result = commitScheduleWrite(input.schedule, collectionId, {
-      kind: "append",
-      fields,
-    });
+    const result = commitScheduleWrite(
+      input.schedule,
+      collectionId,
+      { kind: "append", fields },
+      check,
+    );
     return result.ok && result.key ? { key: result.key, draft } : undefined;
   }
   if (target.row.storeKey === undefined) return false;
   const key = target.row.collectionKey ?? target.row.key;
   if (!Object.keys(fields).length) return { key, draft, unchanged: true };
   return (
-    commitScheduleWrite(input.schedule, collectionId, {
-      kind: "update",
-      storeKey: target.row.storeKey,
-      fields,
-    }).ok && { key, draft }
+    commitScheduleWrite(
+      input.schedule,
+      collectionId,
+      { kind: "update", storeKey: target.row.storeKey, fields },
+      check,
+    ).ok && { key, draft }
   );
 }

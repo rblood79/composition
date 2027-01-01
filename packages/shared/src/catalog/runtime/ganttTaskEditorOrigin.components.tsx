@@ -30,6 +30,11 @@ import {
   patchCatalogElement as patch,
 } from "./patchCatalogElement";
 import { useGanttScene } from "./useGanttScene";
+import { useCatalogLocalized } from "./localizedStrings";
+import {
+  scheduleRefusalText,
+  scheduleRefusalWords,
+} from "./scheduleWriteRules";
 import { ganttTableOf } from "./ganttDialogSurface";
 import {
   scheduleAllDayTexts,
@@ -137,7 +142,9 @@ function Editor({
   const [opened] = useState(target);
   const { initial } = opened;
   const [draft, set] = useState(initial);
-  const [failed, report] = useState(false);
+  // (Why it was not saved, or "" — the form's own words.)
+  const [failed, report] = useState<string>();
+  const refusals = useCatalogLocalized(scheduleRefusalWords);
   const binding = ganttBinding(root, owner, runtime);
   const bar = scene.bars.get(opened.key);
   const creating = opened.kind === "create";
@@ -255,25 +262,19 @@ function Editor({
           return withRuntime(el, {
             onSubmit: (event) => {
               (event as FormEvent).preventDefault();
-              const ok = creating
-                ? createGanttSchedule(
-                    root,
-                    owner,
-                    runtime,
-                    opened.key,
-                    opened.binding,
-                    initial,
-                    draft,
-                  )
-                : saveGanttTask(
-                    root,
-                    owner,
-                    runtime,
-                    opened.key,
-                    opened.binding,
-                    initial,
-                    draft,
-                  );
+              let why = "";
+              const ok = (creating ? createGanttSchedule : saveGanttTask)(
+                root,
+                owner,
+                runtime,
+                opened.key,
+                opened.binding,
+                initial,
+                draft,
+                (refusal) => {
+                  why = scheduleRefusalText(refusals, refusal);
+                },
+              );
               if (ok) {
                 announce(
                   creating
@@ -284,8 +285,8 @@ function Editor({
                 );
                 close();
               } else {
-                report(true);
-                announce(words.failed);
+                report(why);
+                announce(why || words.failed);
               }
             },
           });
@@ -366,7 +367,7 @@ function Editor({
                     )
                   )
                     close();
-                  else report(true);
+                  else report("");
                 },
               })
             : null;
@@ -375,7 +376,11 @@ function Editor({
         case "save":
           return editable ? el : null;
         case "error":
-          return failed ? el : null;
+          return failed === undefined
+            ? null
+            : failed
+              ? patch(el, { children: failed })
+              : el;
       }
       if (
         part.ruleId === "ListBox" &&

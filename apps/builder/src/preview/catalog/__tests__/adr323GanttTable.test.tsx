@@ -1941,6 +1941,260 @@ it("작업 기간의 마지막 날을 포함해 표시하고 마일스톤을 하
   }
 });
 
+describe("필드가 정한 규칙", () => {
+  /** Release · Task 1 are Studio's (11-23 ~ 26), Task 0 Ops'; a team holds one task at a time. */
+  async function openRuled() {
+    const opened = await openGantt(3, "resource");
+    const { h } = opened;
+    act(() => {
+      h.session.receive({
+        type: "CATALOG_DATA",
+        version: 1,
+        variables: [],
+        apiEndpoints: [],
+        collections: [
+          ...h.session.collections.map((c) => ({
+            ...c,
+            periods: [{ id: "span", start: "begin-field", end: "end-field" }],
+            schema: c.schema?.map((field) =>
+              field.key === "name"
+                ? { ...field, label: "Task name", required: true }
+                : field.key === "team"
+                  ? {
+                      ...field,
+                      label: "Team",
+                      type: "reference",
+                      reference: {
+                        collectionId: "teams",
+                        keyField: "t-id",
+                        constraints: { noOverlap: "span" },
+                      },
+                    }
+                  : field,
+            ),
+            mockData: (c.mockData as Record<string, unknown>[]).map((row) =>
+              row.id === "r1"
+                ? { ...row, begin: "2026-11-27", finish: "2026-11-29" }
+                : row,
+            ),
+          })),
+          {
+            id: "teams",
+            name: "Teams",
+            keyField: "t-id",
+            useMockData: true,
+            schema: [{ id: "t-id", key: "id", type: "string" }],
+            mockData: [{ id: "Studio" }, { id: "Ops" }],
+          },
+        ],
+      } as never);
+      h.flush();
+    });
+    return opened;
+  }
+
+  it("편집 폼은 필수 이름을 비우면 저장하지 않고 필드와 이유를 보인다", async () => {
+    const { h } = await openRuled();
+    try {
+      fireEvent.click(await h.view.findByRole("button", { name: /^Release,/ }));
+      const form = within(await h.view.findByRole("dialog"));
+      const name = form.getByRole("textbox", { name: "Task" });
+      fireEvent.change(name, { target: { value: " " } });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      await waitFor(() =>
+        expect(form.getByText("Task name: Enter a value.")).toBeTruthy(),
+      );
+      expect(
+        h.session.itemByStoreKey("project-tasks", "release"),
+      ).toMatchObject({ name: "Release" });
+      fireEvent.change(name, { target: { value: "Ship" } });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+      expect(
+        h.session.itemByStoreKey("project-tasks", "release"),
+      ).toMatchObject({ name: "Ship" });
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  // (The series names its exceptions by the item key, `code` — the collection's key is `id`. Its
+  //  color is a choice: the scene holds the color drawn, the row the choice.)
+  it.each([
+    ["이름을 바꿈", { title: "Moved once" }],
+    ["첫 회차를 원래 기간과 겹치게 옮김", { start: "2026-11-23T09:30:00" }],
+    ["필수 종료를 비움", { end: "" }],
+  ])("반복 일정의 한 회차 · %s", async (_, change) => {
+    const { h, id: tableNode, table } = await openGantt();
+    try {
+      const groupId = h.workspace.runtime.graph.ownerOf(tableNode) as NodeId;
+      act(() => {
+        h.workspace.execute(
+          catalogBindingCommand(
+            [{ kind: "node", id: groupId }],
+            catalogBindingRef({
+              source: "dataTable",
+              collectionId: "project-tasks",
+              name: "Tasks",
+              fieldMap: {
+                value: "code-field",
+                start: "begin-field",
+                end: "end-field",
+                title: "name-field",
+                color: "tone-field",
+                resource: "team-field",
+                recurrence: "rule-field",
+                recurringEventId: "series-field",
+                originalStart: "origin-field",
+              },
+            })!,
+          ),
+        );
+        h.session.receive({
+          type: "CATALOG_DATA",
+          version: 1,
+          variables: [],
+          apiEndpoints: [],
+          collections: [
+            {
+              id: "project-tasks",
+              name: "Tasks",
+              useMockData: true,
+              keyField: "key-field",
+              periods: [{ id: "span", start: "begin-field", end: "end-field" }],
+              schema: [
+                { id: "key-field", key: "id", type: "string" },
+                { id: "code-field", key: "code", type: "string" },
+                { id: "name-field", key: "name", type: "string" },
+                { id: "begin-field", key: "begin", type: "date" },
+                {
+                  id: "end-field",
+                  key: "finish",
+                  label: "Finish",
+                  type: "date",
+                  required: true,
+                },
+                { id: "rule-field", key: "rule", type: "string" },
+                { id: "series-field", key: "seriesOf", type: "string" },
+                { id: "origin-field", key: "origin", type: "date" },
+                {
+                  id: "tone-field",
+                  key: "tone",
+                  type: "string",
+                  options: [{ value: "done", tone: "positive" }],
+                },
+                {
+                  id: "team-field",
+                  key: "team",
+                  type: "reference",
+                  reference: {
+                    collectionId: "teams",
+                    keyField: "t-id",
+                    constraints: { noOverlap: "span" },
+                  },
+                },
+              ],
+              mockData: [
+                {
+                  id: "s1",
+                  code: "S-1",
+                  name: "Release",
+                  begin: "2026-11-23T09:00Z",
+                  finish: "2026-11-23T10:00Z",
+                  rule: "FREQ=DAILY;COUNT=3",
+                  tone: "done",
+                  team: "Ops",
+                },
+              ],
+            },
+          ],
+        } as never);
+        h.flush();
+      });
+      const owner = table().id;
+      const occurrence = await waitFor(() => {
+        const scene = tableTimelineScene(
+          table().props,
+          "en-US",
+          Date.now(),
+          undefined,
+          h.session.tables.tableState(owner).timeline,
+        )!;
+        const bar = [...scene.bars.values()].find(
+          (b) =>
+            b.kind !== "summary" &&
+            b.task.series === "S-1" &&
+            b.task.occurrenceStart?.startsWith("2026-11-23"),
+        );
+        expect(bar).toBeDefined();
+        return bar!;
+      });
+      const draft = ganttDraft(occurrence.task, "UTC")!;
+      const refused = vi.fn();
+      act(() => {
+        saveGanttTask(
+          h.session.root!,
+          owner,
+          h.runtime,
+          occurrence.key,
+          ganttBinding(h.session.root!, owner, h.runtime),
+          draft,
+          { ...draft, ...change },
+          refused,
+        );
+      });
+      if ("end" in change) {
+        expect(refused.mock.calls).toEqual([
+          [{ code: "required", field: "Finish" }],
+        ]);
+        expect(h.session.collectionItems("project-tasks")).toHaveLength(1);
+        return;
+      }
+      expect(refused).not.toHaveBeenCalled();
+      expect(h.session.collectionItems("project-tasks")).toMatchObject([
+        { id: "s1", name: "Release" },
+        { seriesOf: "S-1", tone: "done", team: "Ops" },
+      ]);
+    } finally {
+      h.view.unmount();
+    }
+  });
+
+  it.each([
+    ["같은 팀의 다른 작업과 겹치게 늘림", { end: "2026-11-28" }, false],
+    ["다음 작업의 시작까지 늘림", { end: "2026-11-27" }, true],
+    ["그 기간에 일이 있는 팀으로 옮김", { resource: "Ops" }, false],
+  ])("%s", async (_, change, saved) => {
+    const { h, table } = await openRuled();
+    try {
+      await h.view.findByRole("button", { name: /^Release,/ });
+      const scene = tableTimelineScene(table().props, "en-US", Date.now())!;
+      const draft = ganttDraft(scene.bars.get("release")!.task, scene.zone)!;
+      const seq = h.session.editSeq();
+      const refused = vi.fn();
+      act(() =>
+        expect(
+          saveGanttTask(
+            h.session.root!,
+            table().id,
+            h.runtime,
+            "release",
+            ganttBinding(h.session.root!, table().id, h.runtime),
+            draft,
+            { ...draft, instants: {}, ...change },
+            refused,
+          ),
+        ).toBe(saved),
+      );
+      expect(h.session.editSeq()).toBe(seq + (saved ? 1 : 0));
+      expect(refused.mock.calls).toEqual(
+        saved ? [] : [[{ code: "overlap", field: "Team" }]],
+      );
+    } finally {
+      h.view.unmount();
+    }
+  });
+});
+
 it("표시 key가 다른 작업의 id와 겹쳐도 선택한 작업만 바뀐다", async () => {
   const { h } = await openGantt(2, "customKey");
   try {

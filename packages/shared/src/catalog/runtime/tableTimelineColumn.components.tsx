@@ -49,6 +49,10 @@ import {
 } from "./tableTimelineGesture";
 import { ganttWords } from "../document/ganttLabels";
 import { useCatalogLocalized } from "./localizedStrings";
+import {
+  scheduleRefusalText,
+  scheduleRefusalWords,
+} from "./scheduleWriteRules";
 import { tableTimelineZoomStep, type TableTimelineState } from "./tableState";
 import type { CatalogCompositionRoot } from "./compositionRoot";
 import {
@@ -821,6 +825,23 @@ function progressStyle(bar: GanttBar): CSSProperties {
   };
 }
 
+/** A refused drag's reason: beside its bar where there is more room, over a bar that leaves none. */
+function failurePlace(bar: GanttBar, gap: number): CSSProperties {
+  const before = Math.max(0, bar.x);
+  const after = Math.max(0, 1 - bar.x - bar.width);
+  if (bar.width > Math.max(before, after))
+    return { left: percent(before), maxWidth: percent(bar.width) };
+  return after >= before
+    ? {
+        left: `calc(${percent(bar.x + bar.width)} + ${gap}px)`,
+        maxWidth: `calc(${percent(after)} - ${gap}px)`,
+      }
+    : {
+        right: `calc(${percent(1 - bar.x)} + ${gap}px)`,
+        maxWidth: `calc(${percent(before)} - ${gap}px)`,
+      };
+}
+
 function TimelineBar({
   root,
   owner,
@@ -841,12 +862,25 @@ function TimelineBar({
     scene && bar && runtime ? ganttAccess(binding, scene, bar) : undefined;
   const text = useCatalogLocalized(ganttWords);
   const button = useRef<HTMLButtonElement>(null);
-  const [failure, setFailure] = useState(false);
+  const refusals = useCatalogLocalized(scheduleRefusalWords);
+  const [failure, setFailure] = useState<string>();
+  // (Said until the person does the next thing.)
+  useEffect(() => {
+    if (!failure) return;
+    const clear = () => setFailure(undefined);
+    document.addEventListener("pointerdown", clear, true);
+    document.addEventListener("keydown", clear, true);
+    return () => {
+      document.removeEventListener("pointerdown", clear, true);
+      document.removeEventListener("keydown", clear, true);
+    };
+  }, [failure]);
   const commit = (
     opened: typeof binding,
     original: GanttDraft,
     draft: GanttDraft,
   ) => {
+    let why: string = text.failed;
     const ok = saveGanttTask(
       root,
       owner,
@@ -855,12 +889,15 @@ function TimelineBar({
       opened,
       original,
       draft,
+      (refusal) => {
+        why = scheduleRefusalText(refusals, refusal);
+      },
     );
-    setFailure(!ok);
+    setFailure(ok ? undefined : why);
     announce(
       ok
         ? [draft.title, draft.start, draft.end].filter(Boolean).join(", ")
-        : text.failed,
+        : why,
     );
     return ok;
   };
@@ -1020,9 +1057,23 @@ function TimelineBar({
       )}
       {failure && (
         <span
-          style={{ position: "absolute", inset: 0, background: "var(--bg)" }}
+          data-gantt-failure=""
+          style={{
+            position: "absolute",
+            ...failurePlace(bar, metrics.outsideLabelGap),
+            top: percent((bar.lane + 0.5) / bar.lanes),
+            transform: "translateY(-50%)",
+            color: "var(--negative)",
+            background: "var(--bg)",
+            fontSize: metrics.labelFont,
+            fontWeight: metrics.labelWeight,
+            whiteSpace: "nowrap",
+            textOverflow: "ellipsis",
+            overflow: "hidden",
+            pointerEvents: "none",
+          }}
         >
-          {text.failed}
+          {failure}
         </span>
       )}
     </>

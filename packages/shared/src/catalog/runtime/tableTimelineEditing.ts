@@ -21,6 +21,7 @@ import {
 } from "./scheduleEditing";
 import { tableTimelineScene, type GanttEdits } from "./tableTimelineScene";
 import { newUuid } from "../../utils/uuid";
+import type { ScheduleRefusal } from "./scheduleWriteRules";
 
 export type GanttScene = NonNullable<ReturnType<typeof tableTimelineScene>>;
 export type GanttBar = NonNullable<ReturnType<GanttScene["bars"]["get"]>>;
@@ -268,6 +269,22 @@ export function dragGanttDraft(
   return draft;
 }
 
+/** What a Gantt's write is judged by, besides its fields (`commitScheduleWrite`). */
+const ganttWriteCheck = (
+  scene: GanttScene,
+  binding: NonNullable<ReturnType<typeof ganttBinding>>,
+  onRefused?: (refusal: ScheduleRefusal) => void,
+) => ({
+  timeZone: scene.zone,
+  series: {
+    field: binding.roles?.recurringEventId,
+    itemKey: binding.hierarchy?.value,
+  },
+  children: binding.hierarchy?.children,
+  shown: scene.tasks.map((task) => task.storeKey),
+  onRefused,
+});
+
 /** 편집 세션에만 있는 표본 행도 막대와 같은 값을 옆의 텍스트 칸에 표시한다. */
 function updateSampleCells(
   root: CatalogCompositionRoot,
@@ -315,6 +332,7 @@ export function saveGanttTask(
   opened: ReturnType<typeof ganttBinding>,
   original: GanttDraft,
   draft: GanttDraft,
+  onRefused?: (refusal: ScheduleRefusal) => void,
 ) {
   const ownerNode = root.domInputs.get(owner);
   const local = ganttEdits(runtime, owner);
@@ -432,8 +450,10 @@ export function saveGanttTask(
       { start: from, end: to },
       editMode,
     );
-    if (!permitted || permitted.start !== from || permitted.end !== to)
+    if (!permitted || permitted.start !== from || permitted.end !== to) {
+      onRefused?.({ code: "overlap" });
       return false;
+    }
   }
   if (binding) {
     const roles = binding.roles;
@@ -466,6 +486,11 @@ export function saveGanttTask(
         [originalStart]: bar.task.occurrenceStart,
         [roles.start]: next.start,
       };
+      // (What was not edited is the series row's own value — a task's color is the one drawn.)
+      const from = runtime.schedule.itemByStoreKey(
+        binding.collectionId,
+        bar.task.storeKey,
+      ) as Readonly<Record<string, unknown>> | undefined;
       for (const role of [
         "end",
         "title",
@@ -475,24 +500,36 @@ export function saveGanttTask(
       ] as const) {
         if (role === "color" && !ganttColorWritable(binding)) continue;
         const field = roles[role];
-        if (field && next[role] != null && binding.writable(field))
-          exception[field] = next[role];
+        if (!field || !binding.writable(field)) continue;
+        const value =
+          role === "end" || changed.includes(role) || !from
+            ? next[role]
+            : from[field];
+        if (value != null) exception[field] = value;
       }
       // (A series' occurrence: its exception row — one append, the series row untouched.)
       if (
-        !commitScheduleWrite(runtime.schedule, binding.collectionId, {
-          kind: "append",
-          fields: exception,
-        }).ok
+        !commitScheduleWrite(
+          runtime.schedule,
+          binding.collectionId,
+          { kind: "append", fields: exception },
+          {
+            ...ganttWriteCheck(scene, binding, onRefused),
+            from: bar.task.storeKey,
+            // (A value cleared is not in the new row: it is still judged.)
+            asked: changed.flatMap((role) => roles[role] ?? []),
+          },
+        ).ok
       )
         return false;
     } else if (
       !runtime.schedule ||
-      !commitScheduleWrite(runtime.schedule, binding.collectionId, {
-        kind: "update",
-        storeKey: bar.task.storeKey,
-        fields,
-      }).ok
+      !commitScheduleWrite(
+        runtime.schedule,
+        binding.collectionId,
+        { kind: "update", storeKey: bar.task.storeKey, fields },
+        ganttWriteCheck(scene, binding, onRefused),
+      ).ok
     )
       return false;
   } else {
@@ -560,6 +597,7 @@ export function createGanttSchedule(
   opened: ReturnType<typeof ganttBinding>,
   initial: GanttDraft,
   draft: GanttDraft,
+  onRefused?: (refusal: ScheduleRefusal) => void,
 ) {
   const table = root.domInputs.get(owner);
   const edits = ganttEdits(runtime, owner);
@@ -607,8 +645,10 @@ export function createGanttSchedule(
       { start: from.instant, end: to.instant },
       "create",
     )
-  )
+  ) {
+    onRefused?.({ code: "overlap" });
     return false;
+  }
   const start = from.dateOnly
     ? draft.start
     : new Date(from.instant).toISOString();
@@ -653,21 +693,20 @@ export function createGanttSchedule(
       if (
         !track.storeKey ||
         track.storeKey !== draft.storeKey ||
-        !commitScheduleWrite(runtime.schedule, binding.collectionId, {
-          kind: "update",
-          storeKey: track.storeKey,
-          fields,
-        }).ok
+        !commitScheduleWrite(
+          runtime.schedule,
+          binding.collectionId,
+          { kind: "update", storeKey: track.storeKey, fields },
+          ganttWriteCheck(scene, binding, onRefused),
+        ).ok
       )
         return false;
     } else {
       const added = commitScheduleWrite(
         runtime.schedule,
         binding.collectionId,
-        {
-          kind: "append",
-          fields,
-        },
+        { kind: "append", fields },
+        ganttWriteCheck(scene, binding, onRefused),
       );
       if (!added.ok) return false;
       key = added.key;
