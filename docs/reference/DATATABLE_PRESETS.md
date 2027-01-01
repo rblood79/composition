@@ -66,6 +66,6 @@
 | [`chartTables.ts`](../../apps/builder/src/builder/panels/datatable/presets/world/chartTables.ts) | 차트 전용 표                                          |
 | [`build.ts`](../../apps/builder/src/builder/panels/datatable/presets/world/build.ts)             | 정의를 한 번의 데이터 변경으로 바꾼다                 |
 
-산업, 크기, 시드, 기준일, 언어가 같으면 같은 행이 나온다. 표나 열을 더하면 `world/__tests__/`의 사실 시험도 함께 고친다. 설계와 단계별 결과는 [ADR-355](../adr/355-sample-data-business-models.md)에 있다.
+산업, 크기, 시드, 기준일, 언어가 같으면 같은 행이 나온다. 표나 열을 더하면 `world/__tests__/`의 사실 시험도 함께 고친다. 설계와 단계별 결과는 [ADR-355](../adr/completed/355-sample-data-business-models.md)에 있다.
 
 서버의 데이터를 쓰려면 **시작 방법 → API 에서**를 고른다. 말로 설명해 표를 만드는 **AI 로 설명**은 [`@composition/sample-data`](../../packages/sample-data/src/index.ts)의 생성 규칙으로 행을 만든다.
