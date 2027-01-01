@@ -40,9 +40,7 @@ import { CatalogRuntime } from "../controller";
 import { CatalogStorage } from "../storage";
 import { G0_BASELINE_ABSENT } from "./support/g0Baseline";
 import { writeEvidence } from "./support/evidence";
-import {
-  absoluteLayout,
-} from "./absoluteLayoutFixture";
+import { absoluteLayout } from "./absoluteLayoutFixture";
 
 const require = createRequire(import.meta.url);
 const repo = resolve(process.cwd(), "../..");
@@ -315,7 +313,8 @@ it("preserves the HEAD product box clip, pixel, and hit boundary", async () => {
       expect(outsidePixel).toEqual([255, 255, 255, 255]);
       // The border-inset clip is an opt-in field only the new runtime's Canvas binding writes;
       // product builders never set it, so their child clip and hit boundary stay the full box
-      // (the pixels above). Readers: the field type and the render command consumer.
+      // (the pixels above). Readers: the field type, the render command consumer, and the
+      // illustration scene, which reads the same commands (ADR-311).
       const clipInsetFiles = execFileSync(
         "git",
         [
@@ -339,6 +338,7 @@ it("preserves the HEAD product box clip, pixel, and hit boundary", async () => {
         .sort();
       expect(clipInsetFiles).toEqual([
         "apps/builder/src/builder/catalogRuntime/canvasBinding.ts",
+        "apps/builder/src/builder/illustrations/canvasIllustrationScene.ts",
         "apps/builder/src/builder/workspace/canvas/skia/nodeRendererTypes.ts",
         "apps/builder/src/builder/workspace/canvas/skia/renderCommands.ts",
       ]);
