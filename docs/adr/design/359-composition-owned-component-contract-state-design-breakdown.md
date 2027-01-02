@@ -1556,4 +1556,22 @@ Builder 확인 (구현자, Playwright Chrome, 5174): NumberField 값 100 에서 
 
 **상태값이 DOM 에 닿지 않는 type 14종** (Menu · ActionMenu · Autocomplete · FileTrigger · Dialog · Command · AlertDialog · CustomDialog · FullscreenDialog · Sheet · Popover · PreviewTrigger · ContextualHelp · Tooltip): 모두 자기 상자가 없는 묶음이다 (DOM 의 첫 요소는 여는 버튼이나 안쪽 부품, FileTrigger 자신의 요소는 숨은 input). 의도한 무변화 — 상태값은 상자가 있는 부품에 쓴다. 이 묶음 record 의 Canvas 칠은 보지 않았다.
 
-남은 것: G7 · G8.
+남은 것: G7 · G8 (§19.8).
+
+### 19.8 G7 · G8 (Phase 4 의 시각 · 파생 범위, 2027-01-02)
+
+후보는 `6467c31b40` 의 하니스 빌드다. Chrome · WebKit, en-US.
+
+**G7 기준 대조** (`adr359-baseline-live.mjs`, §15.5 의 17개 표본). 편집 → 되돌리기 → 다시 실행, `shadcn` 전환과 복귀, IndexedDB 재열기 뒤 문서가 같고, Preview 와 게시 화면이 같으며 화면 오류가 0 이다. 상자 · 이름과 역할 · 포커스 순서는 기준과 같다. 기준과 다른 것은 아래 셋뿐이다.
+
+| 항목 · 표본                                                           | 조건           | 기준            | 지금                                            | 사유 · 근거                     |
+| --------------------------------------------------------------------- | -------------- | --------------- | ----------------------------------------------- | ------------------------------- |
+| 필드 버튼 (`number-end` · `number-read` · `combo` · `date`, 두 한 벌) | Canvas         | 활성            | 비활성 (DOM 과 같음)                            | §5.2 · §5.3, §15.3 의 실패 표본 |
+| `toggle` 의 작성 상태값                                               | Preview · 게시 | 칠에 반영 안 됨 | 작성한 색이 선택 · Hover · 선택 + Hover 에 반영 | §4.4 · §15.3, 사용자 결정 4     |
+| 일반 `group` 의 오류                                                  | Preview · 게시 | 속성 없음       | `data-invalid`                                  | §5.3, §15.3                     |
+
+사용자 승인 (2027-01-02) 으로 위 세 변경의 26개 값만 `baseline/live.json` 에 옮겼고, 같은 빌드의 재대조가 「기준과 같다」 로 통과했다. Canvas 의 상태 글자색은 이 하니스가 쉬는 값을 읽으므로 `adr359DrawnState` 시험과 Builder 확인 (§19.6) 이 본다.
+
+**G7 최소 복귀판 왕복** (`adr359-return-live.mjs`, 복귀판은 Phase 1 빌드). 후보판의 CardPreview 부품 규칙 선택자만 바꾼 빌드로 두 방향 · 저장소와 파일 19항목이 통과했다. 바꾸지 않은 `6467c31b40` 빌드에서는 「그릴 수 없는 한 벌은 게시하지 않는다」 1항목만 실패하는데, 그 항목이 선택자를 바꾼 후보를 전제하기 때문이다.
+
+**G8.** `pnpm test:adr359` 51건 통과. 문서 층의 패키지 · 브라우저 전역 목록 (`layer-needs`) 이 기준과 같다. Phase 4 가 더한 `connection/` · `stateTable` 은 UI 패키지와 DOM 을 부르지 않는다. 14개 진입점의 React · RAC 의존과 환경 판정 실패는 Phase 5 의 알려진 실패로 남는다 (통과 실적이 아니다). 상태 해석 (`drawnState` · `presence`) 은 아직 React 가 있어야 돈다.

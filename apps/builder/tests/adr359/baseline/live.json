@@ -42,22 +42,22 @@
     "number-end": {
       "box": [1920, 57],
       "statedColor": null,
-      "buttonsInside": ["on", "on"]
+      "buttonsInside": ["on", "off"]
     },
     "number-read": {
       "box": [1920, 57],
       "statedColor": null,
-      "buttonsInside": ["on", "on"]
+      "buttonsInside": ["off", "off"]
     },
     "combo": {
       "box": [1920, 57],
       "statedColor": null,
-      "buttonsInside": ["on"]
+      "buttonsInside": ["off"]
     },
     "date": {
       "box": [1920, 57],
       "statedColor": null,
-      "buttonsInside": ["on"]
+      "buttonsInside": ["off"]
     },
     "range": {
       "box": [1920, 50],
@@ -129,22 +129,22 @@
     "number-end": {
       "box": [1920, 63],
       "statedColor": null,
-      "buttonsInside": ["on", "on"]
+      "buttonsInside": ["on", "off"]
     },
     "number-read": {
       "box": [1920, 63],
       "statedColor": null,
-      "buttonsInside": ["on", "on"]
+      "buttonsInside": ["off", "off"]
     },
     "combo": {
       "box": [1920, 63],
       "statedColor": null,
-      "buttonsInside": ["on"]
+      "buttonsInside": ["off"]
     },
     "date": {
       "box": [1920, 63],
       "statedColor": null,
-      "buttonsInside": ["on"]
+      "buttonsInside": ["off"]
     },
     "range": {
       "box": [1920, 50],
@@ -226,7 +226,7 @@
       "toggle": {
         "box": [67.2, 32],
         "paint": [
-          "rgb(255, 255, 255)",
+          "rgb(170, 0, 0)",
           "rgb(41, 41, 41)",
           "rgba(0, 0, 0, 0)",
           "0px",
@@ -364,7 +364,7 @@
           "16px"
         ],
         "buttons": [],
-        "states": []
+        "states": ["data-invalid"]
       },
       "tabs": {
         "box": [1920, 52],
@@ -533,7 +533,7 @@
       "toggle": {
         "box": [67.2, 32],
         "paint": [
-          "rgb(255, 255, 255)",
+          "rgb(170, 0, 0)",
           "rgb(41, 41, 41)",
           "rgba(0, 0, 0, 0)",
           "0px",
@@ -671,7 +671,7 @@
           "16px"
         ],
         "buttons": [],
-        "states": []
+        "states": ["data-invalid"]
       },
       "tabs": {
         "box": [1920, 52],
@@ -820,9 +820,9 @@
       "shiftTabReturnsTo": "s-button button",
       "statedHover": ["rgb(0, 170, 0)", "rgb(101, 67, 33)"],
       "toggle": {
-        "selected": ["rgb(255, 255, 255)", "rgb(41, 41, 41)"],
-        "selectedHover": ["rgb(255, 255, 255)", "rgb(19, 19, 19)"],
-        "hover": ["rgb(19, 19, 19)", "rgb(225, 225, 225)"],
+        "selected": ["rgb(170, 0, 0)", "rgb(41, 41, 41)"],
+        "selectedHover": ["rgb(170, 0, 0)", "rgb(101, 67, 33)"],
+        "hover": ["rgb(0, 0, 187)", "rgb(101, 67, 33)"],
         "resting": ["rgb(41, 41, 41)", "rgb(233, 233, 233)"]
       },
       "number": {
@@ -885,7 +885,7 @@
       "toggle": {
         "box": [67.3, 32],
         "paint": [
-          "rgb(255, 255, 255)",
+          "rgb(170, 0, 0)",
           "rgb(41, 41, 41)",
           "rgba(0, 0, 0, 0)",
           "0px",
@@ -1023,7 +1023,7 @@
           "16px"
         ],
         "buttons": [],
-        "states": []
+        "states": ["data-invalid"]
       },
       "tabs": {
         "box": [1920, 52],
@@ -1172,9 +1172,9 @@
       "shiftTabReturnsTo": "s-button button",
       "statedHover": ["rgb(0, 170, 0)", "rgb(101, 67, 33)"],
       "toggle": {
-        "selected": ["rgb(255, 255, 255)", "rgb(41, 41, 41)"],
-        "selectedHover": ["rgb(255, 255, 255)", "rgb(19, 19, 19)"],
-        "hover": ["rgb(19, 19, 19)", "rgb(225, 225, 225)"],
+        "selected": ["rgb(170, 0, 0)", "rgb(41, 41, 41)"],
+        "selectedHover": ["rgb(170, 0, 0)", "rgb(101, 67, 33)"],
+        "hover": ["rgb(0, 0, 187)", "rgb(101, 67, 33)"],
         "resting": ["rgb(41, 41, 41)", "rgb(233, 233, 233)"]
       },
       "number": {
