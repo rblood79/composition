@@ -109,8 +109,11 @@ export class CatalogStorage {
     document: CatalogDocument,
     library: CatalogLibrary,
   ): Promise<void> {
-    await withDerivedEngine(() => createCatalogGraph(document, library));
-    const entries: StoredEntry[] = Object.values(document.entries).map(
+    // (What is stored is what was checked: the graph's document, in the form a load reads.)
+    const checked = await withDerivedEngine(() =>
+      createCatalogGraph(document, library).exportDocument(),
+    );
+    const entries: StoredEntry[] = Object.values(checked.entries).map(
       (entry) => ({
         projectId: document.projectId,
         id: entry.id,
@@ -229,8 +232,11 @@ export class CatalogStorage {
     document: CatalogDocument,
     library: CatalogLibrary,
   ): Promise<number> {
-    await withDerivedEngine(() => createCatalogGraph(document, library));
-    const entries: StoredEntry[] = Object.values(document.entries).map(
+    // (What is stored is what was checked: the graph's document, in the form a load reads.)
+    const checked = await withDerivedEngine(() =>
+      createCatalogGraph(document, library).exportDocument(),
+    );
+    const entries: StoredEntry[] = Object.values(checked.entries).map(
       (entry) => ({
         projectId: document.projectId,
         id: entry.id,
@@ -360,9 +366,7 @@ export class CatalogStorage {
     projectId: CatalogDocument["projectId"],
     library: CatalogLibrary,
   ): Promise<CatalogDocument> {
-    const document = await this.read(projectId);
-    await withDerivedEngine(() => createCatalogGraph(document, library));
-    return document;
+    return (await this.loadGraph(projectId, library)).exportDocument();
   }
 
   /**

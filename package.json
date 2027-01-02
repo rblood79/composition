@@ -35,6 +35,7 @@
     "codex:css-boundary": "bash scripts/codex/css-boundary-gate.sh",
     "codex:chart-contract": "bash scripts/codex/chart-contract-gate.sh",
     "codex:design-system": "bash scripts/codex/design-system-gate.sh",
+    "update:stored-rule-contract": "ADR359_WRITE_STORED_CONTRACT=1 pnpm -F @composition/shared exec vitest run src/catalog/designSystem/__tests__/adr359StoredContract.test.ts",
     "update:shadcn-sheets": "ADR348_UPDATE_SHADCN_SHEETS=1 pnpm -F @composition/shared exec vitest run src/catalog/designSystem/__tests__/adr348ShadcnSheets.test.ts",
     "codex:self-import": "bash scripts/codex/self-import-gate.sh",
     "codex:preflight": "bash scripts/codex/preflight.sh",

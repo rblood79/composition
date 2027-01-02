@@ -5,6 +5,7 @@ import { openAdr296 } from "@/preview/catalog/__tests__/support/adr296Harness";
 import { catalogPaletteDefinitionId } from "@/builder/catalogRuntime/paletteInsert";
 import { insertNodes } from "../../../../packages/shared/src/catalog/commands";
 import { componentCatalog } from "../../../../packages/shared/src/catalog/componentCatalog";
+import { runningDesignSystemContract } from "../../../../packages/shared/src/catalog/designSystem/contract";
 import { stateValueIsConsumed } from "../../../../packages/shared/src/catalog/designSystem/stateConsumers";
 import { catalogTypeDefinitionId } from "../../../../packages/shared/src/catalog/document/codeCatalogLibrary";
 import { CatalogGraph } from "../../../../packages/shared/src/catalog/document/graph";
@@ -238,6 +239,7 @@ const leaves = (tree: unknown): { route: string[]; value: unknown }[] =>
  * or a size the Canvas reads elsewhere (`stateConsumers.ts`).
  */
 it("state declarations by their registered reader", () => {
+  const contract = runningDesignSystemContract();
   const rows: { type: string; path: string; when: string; reader: string }[] =
     [];
   for (const [type, rule] of Object.entries(COMPONENT_RULES_TABLE)) {
@@ -249,9 +251,25 @@ it("state declarations by their registered reader", () => {
             type,
             path,
             when: route.join("."),
-            reader: stateValueIsConsumed(type, path, route, rule, false, value)
+            reader: stateValueIsConsumed(
+              type,
+              path,
+              route,
+              rule,
+              false,
+              contract,
+              value,
+            )
               ? "canvas"
-              : stateValueIsConsumed(type, path, route, rule, true, value)
+              : stateValueIsConsumed(
+                    type,
+                    path,
+                    route,
+                    rule,
+                    true,
+                    contract,
+                    value,
+                  )
                 ? "dom only"
                 : "unknown",
           });

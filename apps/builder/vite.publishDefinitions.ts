@@ -36,6 +36,11 @@ export const PUBLISH_DEFINITION_SEAMS: Readonly<Record<string, string>> = {
     SHARED,
     "scope/scopedOriginLibrarySource.ts",
   ),
+  // (Not data to fill: a site's set was judged by the Builder that published it — ADR-359.)
+  [resolve(SHARED, "designSystem/storedContractSource.ts")]: resolve(
+    SHARED,
+    "scope/publishedContractSource.ts",
+  ),
   // (Not data: whether a root makes the layout engine's input — Publish draws DOM only.)
   [resolve(SHARED, "runtime/rootLayoutSource.ts")]: resolve(
     SHARED,
@@ -50,7 +55,7 @@ export function publishDefinitionSeams(): Plugin {
     async resolveId(source, importer, options) {
       if (
         !importer ||
-        !/(?:defaultRuleTableSource|originLibrarySource|primitiveBindingSource|rootLayoutSource)$/.test(
+        !/(?:defaultRuleTableSource|originLibrarySource|primitiveBindingSource|rootLayoutSource|storedContractSource)$/.test(
           source,
         )
       )

@@ -3,8 +3,7 @@
     "neither": 12,
     "origin": 104,
     "origin and statement": 93,
-    "refused:LOAD_REWRITES_VALUE": 1,
-    "statement only": 62
+    "statement only": 63
   },
   "rows": [
     {
@@ -1064,7 +1063,7 @@
       "key": "defaultValue",
       "origin": "lib:definition:origin-component-colorpicker--shared",
       "value": "#1247bb",
-      "result": "refused:LOAD_REWRITES_VALUE"
+      "result": "statement only"
     },
     {
       "type": "Checkbox",

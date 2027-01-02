@@ -76,9 +76,11 @@ export function useCatalogProjectFiles(options: {
       message: string,
       duration?: number,
     ) =>
-      useToastStore
-        .getState()
-        .showToast(kind, message, duration ? { duration } : undefined),
+      // (each of these answers a press: pressed again, it answers again)
+      useToastStore.getState().showToast(kind, message, {
+        bypassCooldown: true,
+        ...(duration ? { duration } : {}),
+      }),
     [],
   );
 
@@ -112,9 +114,14 @@ export function useCatalogProjectFiles(options: {
     (error: unknown) =>
       toast(
         "error",
-        t("header.exportProjectFailed", {
-          message: error instanceof Error ? error.message : String(error),
-        }),
+        (error as Error | undefined)?.name === "DesignSystemNotPublishableError"
+          ? t("designSystem.notPublishable", {
+              id: (error as { designSystem?: string }).designSystem ?? "",
+              reason: (error as { reason?: string }).reason ?? "",
+            })
+          : t("header.exportProjectFailed", {
+              message: error instanceof Error ? error.message : String(error),
+            }),
         TOAST_REASON_MS,
       ),
     [t, toast],

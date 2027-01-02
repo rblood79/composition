@@ -5691,6 +5691,8 @@ const formattedMessages: Record<
     `Reference ${String(args?.target ?? "")} · Matched ${Number(args?.matched ?? 0)} (${Number(args?.percent ?? 0)}%) · Missing ${Number(args?.missing ?? 0)} · Duplicates ${Number(args?.duplicates ?? 0)}${args?.sampled ? " · Sample" : ""}`,
   "designSystem.storedRefused": (args) =>
     `The stored design system "${String(args?.id ?? "")}" cannot be used — ${String(args?.reason ?? "")}`,
+  "designSystem.notPublishable": (args) =>
+    `Not published: this version cannot draw the theme's design system "${String(args?.id ?? "")}". Pick another design system and publish again — ${String(args?.reason ?? "")}`,
   "theme.designSystemMissing": (args) =>
     `This theme's design system "${String(args?.id ?? "")}" is not available here — it is drawn with Spectrum 2`,
   "datatable.apiQueryWarnPERIOD": (args) =>

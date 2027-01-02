@@ -269,9 +269,16 @@ function DeliveryFailure({ error }: { error: unknown }) {
               done: error.done,
               total: error.total,
             })
-          : t("delivery.failed", {
-              message: error instanceof Error ? error.message : String(error),
-            });
+          : // (by name: the class lives in the lazy design system module)
+            (error as Error | undefined)?.name ===
+              "DesignSystemNotPublishableError"
+            ? t("designSystem.notPublishable", {
+                id: (error as { designSystem?: string }).designSystem ?? "",
+                reason: (error as { reason?: string }).reason ?? "",
+              })
+            : t("delivery.failed", {
+                message: error instanceof Error ? error.message : String(error),
+              });
   return (
     <section className="delivery-group" data-level="blocked" role="alert">
       <h3>{t("delivery.notExported")}</h3>

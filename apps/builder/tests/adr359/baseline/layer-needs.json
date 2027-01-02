@@ -32,7 +32,6 @@
     "document/entryId.ts: crypto",
     "document/graph.ts: structuredClone",
     "document/library.ts: structuredClone",
-    "document/s2PropAlignment.ts: structuredClone",
     "document/templateLocalizedProps.ts: navigator",
     "transactions/transaction.ts: structuredClone"
   ]

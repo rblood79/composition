@@ -240,7 +240,8 @@ it("FAILS NOW (Phase 2, G10) — an instance that states nothing keeps its origi
   expect({
     pairs: cases.length,
     types: new Set(cases.map((row) => row.type)).size,
-  }).toEqual({ pairs: 62, types: 18 });
+    // (62 in Phase 0. ColorPicker's shared color can be written since Phase 1, so it is asked here too.)
+  }).toEqual({ pairs: 63, types: 18 });
   const rows: Record<string, unknown>[] = [];
   for (const { type, key, origin, value } of cases) {
     const h = await openAdr296();
@@ -396,7 +397,7 @@ it("FAILS NOW (Phase 2, decision 10) — a value stated as the origin's own is d
   expectFrozen("stated-as-the-origin", rows);
 });
 
-it("FAILS NOW (Phase 1, G9) — a shared ColorPicker's own color is dropped on load", async () => {
+it("a shared ColorPicker's own color stays on load (Phase 1, G9)", async () => {
   const h = await openAdr296();
   try {
     const button = h.add("Button");
@@ -507,8 +508,15 @@ it("FAILS NOW (Phase 1, G9) — a shared ColorPicker's own color is dropped on l
       stored,
     };
     expectFrozen("shared-picker-color", now);
-    // The target: the color as it was written.
-    expect(now.colorAlone.opened).not.toEqual(color);
+    // (Phase 1 — before it the color was gone, the caller's copy changed and a frozen input threw.)
+    expect(now.colorAlone).toEqual({
+      opened: color,
+      afterAnotherEdit: color,
+      callersCopy: "kept",
+      whenFrozen: "opens",
+    });
+    expect(now.stored).toEqual({ callersCopy: color, reopened: color });
+    expect(now.command).toBe("ok");
     expect(now.colorAndShares.opened).toEqual({
       ...color,
       sharesColor: set(true),

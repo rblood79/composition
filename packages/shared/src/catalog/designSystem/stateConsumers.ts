@@ -3,10 +3,7 @@
  * some are copies of paint/geometry consumed elsewhere (toggle tracks, field-button corners,
  * press transforms). Changing only the CSS copy would split the two consumers.
  */
-import {
-  CATALOG_OUTLINE_CONDITION_INPUTS,
-  catalogToggleIndicatorSelector,
-} from "../runtime/rulePaint";
+import type { ConditionContract } from "./contract";
 
 type RecordValue = Readonly<Record<string, unknown>>;
 const record = (value: unknown): RecordValue =>
@@ -35,6 +32,7 @@ export function stateValueIsConsumed(
   route: readonly string[],
   rule: unknown,
   existing: boolean,
+  contract: ConditionContract,
   value?: unknown,
 ): boolean {
   const root = path.startsWith("structure.stateStyles.");
@@ -75,11 +73,11 @@ export function stateValueIsConsumed(
   const outlineTarget = root
     ? !toggle
     : path.startsWith(
-        `partStateStyles.${catalogToggleIndicatorSelector(type)}.`,
+        `partStateStyles.${contract.toggleIndicators[type]?.box}.`,
       );
   if (outlineTarget && ["outline", "outlineOffset"].includes(property))
     return (
-      only(route, CATALOG_OUTLINE_CONDITION_INPUTS) &&
+      only(route, contract.outlineInputs) &&
       // catalogStateOutline resolves the focus-width variable, then reads only a px solid stroke.
       // `none` (and a removed branch) produces no outline in either consumer.
       (property !== "outline" ||
@@ -149,10 +147,10 @@ export function stateValueIsConsumed(
   if (
     (type === "Checkbox" &&
       path ===
-        `partStateStyles.${catalogToggleIndicatorSelector("Checkbox")}.--checkmark-color`) ||
+        `partStateStyles.${contract.toggleIndicators.Checkbox?.box}.--checkmark-color`) ||
     (type === "Switch" &&
       path ===
-        `partStateStyles.${catalogToggleIndicatorSelector("Switch", { beforeGlyph: true })}.background`)
+        `partStateStyles.${contract.toggleIndicators.Switch?.glyph}.background`)
   )
     return only(route, [
       "isSelected",

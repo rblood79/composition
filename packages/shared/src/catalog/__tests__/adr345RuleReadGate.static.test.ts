@@ -153,16 +153,16 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       // The default set — defined here, its table is the build-time table.
       "packages/shared/src/catalog/designSystem/spectrum2.ts": 2,
       // Every other set is the default plus its replaced types (Phase 2): the final table's base,
-      // the registry's first entry, the validator's shape oracle (rules · tokens).
-      // (2b: + the default rule's centring at the same size · the default table's contrast pairs are read once, in `contrastPairs.ts`)
-      "packages/shared/src/catalog/designSystem/hydrate.ts": 2,
+      // the registry's first entry, the running contract the validator asks (rules · tokens — ADR-359).
+      // (2b: the default table's contrast pairs are read once, in `contrastPairs.ts`)
+      "packages/shared/src/catalog/designSystem/hydrate.ts": 1,
+      "packages/shared/src/catalog/designSystem/contract.ts": 3,
       "packages/shared/src/catalog/designSystem/registry.ts": 1,
       // Phase 3 — a set is written over the default set's rules (`authoring.ts`) and tokens (a stored-form patch).
       "packages/shared/src/catalog/designSystem/authoring.ts": 1,
       "packages/shared/src/catalog/designSystem/shadcn/tokens.ts": 1,
       // (the formula set: the default's tokens with the control sizes computed — `formula/index.ts`)
       "packages/shared/src/catalog/designSystem/formula/index.ts": 1,
-      "packages/shared/src/catalog/designSystem/validate.ts": 2,
       // (2b) the candidate tokens' stand-in set takes the default table (only its seed is read), the
       //   generator-side checks compare a set with the default's sheets and pairs (unchanged = pass).
       "packages/shared/src/catalog/designSystem/candidateTokens.ts": 1,

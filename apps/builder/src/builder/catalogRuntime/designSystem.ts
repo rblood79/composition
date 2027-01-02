@@ -66,14 +66,22 @@ export class DesignSystemRefusedError extends Error {
   constructor(
     readonly designSystem: string,
     readonly rejections: readonly DesignSystemRejection[],
+    /** The stored form is sound; this build has no place for a part of it (ADR-359 §8.4). */
+    readonly unconnected = false,
   ) {
+    // (unconnected: the first place names the part — the rest say the same of it)
+    const shown = unconnected ? 1 : 3;
     super(
-      `[designSystem] ${designSystem} refused — ${rejections
-        .slice(0, 3)
-        .map((r) => `${r.check} ${r.path}: ${r.message}`)
+      `[designSystem] ${designSystem} ${unconnected ? "has no match in this version" : "refused"} — ${rejections
+        .slice(0, shown)
+        .map((r) =>
+          unconnected
+            ? `${r.path} (${r.check})`
+            : `${r.check} ${r.path}: ${r.message}`,
+        )
         .join(
           "; ",
-        )}${rejections.length > 3 ? ` (+${rejections.length - 3})` : ""}`,
+        )}${rejections.length > shown ? ` (+${rejections.length - shown})` : ""}`,
     );
     this.name = "DesignSystemRefusedError";
   }
@@ -202,11 +210,14 @@ export async function registerBuilderDesignSystem(
   options: { revision?: number } = {},
 ): Promise<ActiveDesignSystem> {
   const registered = registerDesignSystem(definition, options);
-  if (!registered.ok)
+  if (!registered.ok) {
+    ready.delete(String(definition.id));
     throw new DesignSystemRefusedError(
       String(definition.id ?? "?"),
       registered.rejections,
+      registered.unconnected,
     );
+  }
   return (await prepareBuilderDesignSystem(registered.set, definition)).set;
 }
 
@@ -225,6 +236,7 @@ export async function prepareCandidateDesignSystem(
     throw new DesignSystemRefusedError(
       String(definition.id ?? "?"),
       hydrated.rejections,
+      hydrated.unconnected,
     );
   return (await prepareBuilderDesignSystem(hydrated.set, definition)).set;
 }
@@ -324,18 +336,24 @@ export function syncStoredDesignSystems(
       const definition = entry.definition as unknown as Readonly<
         Record<string, unknown>
       >;
-      const running = registerBuilderDesignSystem(definition, {
-        revision: designSystemRevision(definition),
-      }).then(
-        (): StoredDesignSystemFailure | undefined => undefined,
-        (error: unknown): StoredDesignSystemFailure => ({
-          setId: entry.definition.id,
-          reason:
-            error instanceof DesignSystemRefusedError
-              ? error.message
-              : String((error as Error)?.message ?? error),
-        }),
-      );
+      const running: Promise<StoredDesignSystemFailure | undefined> =
+        registerBuilderDesignSystem(definition, {
+          revision: designSystemRevision(definition),
+        }).then(
+          (): StoredDesignSystemFailure | undefined => undefined,
+          (error: unknown): StoredDesignSystemFailure => {
+            // (a chunk that did not load is no judgement: asked again next time)
+            if (
+              !(error instanceof DesignSystemRefusedError) &&
+              storedCurrent.get(entry.definition.id)?.settled === running
+            )
+              storedCurrent.delete(entry.definition.id);
+            return {
+              setId: entry.definition.id,
+              reason: String((error as Error)?.message ?? error),
+            };
+          },
+        );
       storedCurrent.set(entry.definition.id, {
         definition: entry.definition,
         settled: running,
@@ -371,22 +389,40 @@ export interface PublishedDesignSystem {
   readonly css: string;
 }
 
+/** The theme's design system cannot be drawn here, so nothing is published (ADR-359 §8.4). */
+export class DesignSystemNotPublishableError extends Error {
+  constructor(
+    readonly designSystem: string,
+    readonly reason: string,
+  ) {
+    super(`[designSystem] ${designSystem} is not published — ${reason}`);
+    this.name = "DesignSystemNotPublishableError";
+  }
+}
+
 /**
  * ADR-345 Phase 4 — the set the active theme names, prepared, for the publish step to ship (the
  * Publish app has no generator: it receives the stored form and its generated CSS). `undefined` =
- * the default set, or a set this Builder could not prepare (the site draws the default set).
+ * the default set. A set this Builder could not prepare stops the publish: a site in the default
+ * set's look is not the site its author made.
  */
 export async function publishedDesignSystemFor(
   graph: CatalogGraph,
 ): Promise<PublishedDesignSystem | undefined> {
   const id = catalogThemeDesignSystemId(graph);
   if (!id) return undefined;
-  await ensureBuiltInDesignSystem(id).catch(() => undefined);
-  await syncStoredDesignSystems(graph);
+  let reason = "";
+  await ensureBuiltInDesignSystem(id).catch((error: unknown) => {
+    reason = String((error as Error)?.message ?? error);
+  });
+  for (const failure of await syncStoredDesignSystems(graph))
+    if (failure.setId === id) reason = failure.reason;
   await builderDesignSystemSettled(id);
+  const availability = designSystemAvailability(id);
+  if (availability === "default") return undefined;
   const prepared = ready.get(id);
-  if (!prepared || designSystemAvailability(id) !== "prepared")
-    return undefined;
+  if (!prepared || availability !== "prepared" || reason)
+    throw new DesignSystemNotPublishableError(id, reason || availability);
   return {
     definition: prepared.definition,
     revision: prepared.revision,

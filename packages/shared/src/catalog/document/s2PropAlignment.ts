@@ -1,3 +1,4 @@
+import { isRacColorString } from "./colorValue";
 import { catalogColumnSizeFits } from "./valueType";
 import type {
   AuthoredValue,
@@ -78,6 +79,14 @@ const accentOf: PropValueMigration = (value) => {
 
 const dropOf: PropValueMigration = () => DROP;
 
+/**
+ * ColorPicker `defaultValue` (ADR-359 Phase 1): the shared mode's starting color since ADR-349 — a color
+ * stays wherever it is written. What is no color was dropped while the prop had no reader and still
+ * is, so a file that held one opens; a picker that shares its color (`migratedWrites`) is refused it.
+ */
+const racColorOf: PropValueMigration = (value) =>
+  isRacColorString(value) ? { defaultValue: value } : DROP;
+
 /** 값 개명 — 표에 있는 값은 새 이름으로, 없는 값은 그대로 둔다 (rename 전환). */
 const renameOf =
   (
@@ -109,7 +118,9 @@ const visibleMonthsOf: PropValueMigration = (value) =>
  *   when `waterfall` came in — `runtime/waterfall.ts`). CardView `density` and ColorSwatchPicker
  *   `density` · `rounding` were here until 2026-11-24 (S2 체크리스트 §9.1 — now the space between
  *   the cards · swatches and the swatches' corner).
- * - ColorPicker `defaultValue` (used only by explicitly shared Pickers).
+ *   (ColorPicker `defaultValue` was here until ADR-359 Phase 1: it came back as the shared mode's
+ *   starting color (ADR-349), and dropping it lost the color an author wrote on the shared origin —
+ *   `racColorOf`.)
  * - GridListItem · Tag `children`: the item's text is its Text node's (`itemTextChildren`).
  * - Card `accentColor` (composition 확장 — S2 Card 에 없음, 2026-10-14 「한쪽만 반영되는 칸 고쳐」 ·
  *   「지금은 제거」): the DOM re-tinted the Card's subtree (`data-accent` → `--tint`), the Canvas has
@@ -120,7 +131,6 @@ const visibleMonthsOf: PropValueMigration = (value) =>
 const UNUSED_PROPS = {
   CardView: {},
   ColorSwatchPicker: {},
-  ColorPicker: { defaultValue: dropOf },
   GridListItem: { children: dropOf },
   Tag: { children: dropOf },
   Card: { accentColor: dropOf },
@@ -210,7 +220,7 @@ export const CATALOG_S2_PROP_MIGRATIONS: Readonly<
   ),
   // (ColorSwatchPicker · ColorPicker: their `variant` too — 조사 §4.2 F, above.)
   ColorSwatchPicker: { variant: dropOf, ...UNUSED_PROPS.ColorSwatchPicker },
-  ColorPicker: { variant: dropOf, ...UNUSED_PROPS.ColorPicker },
+  ColorPicker: { variant: dropOf, defaultValue: racColorOf },
   GridListItem: UNUSED_PROPS.GridListItem,
   Tag: UNUSED_PROPS.Tag,
   Card: UNUSED_PROPS.Card,
@@ -246,30 +256,25 @@ export const CATALOG_VARIANT_FROM_OWNER: Readonly<Record<string, string>> = {
 
 type MutablePropWrites = Record<string, PropWrites[string]>;
 
-function migrateWrites(
-  writes: MutablePropWrites | undefined,
-  rules: Readonly<Record<string, PropValueMigration>>,
-  sharedColorFromTemplate?: boolean,
-): boolean {
-  if (!writes) return false;
-  let changed = false;
+/** `writes` in S2 form — a new object, or `undefined` when nothing in it is old. */
+function migratedWrites(
+  writes: PropWrites | undefined,
+  rules: Readonly<Record<string, PropValueMigration>> | undefined,
+  /** The node's definition (its template) shares its color unless `writes` say otherwise. */
+  sharesColor = false,
+): MutablePropWrites | undefined {
+  if (!writes || !rules) return undefined;
+  let out: MutablePropWrites | undefined;
   for (const [key, migrate] of Object.entries(rules)) {
-    const write = writes[key];
+    const write = (out ?? writes)[key];
     if (!write) continue;
-    if (
-      rules === CATALOG_S2_PROP_MIGRATIONS.ColorPicker &&
-      key === "defaultValue"
-    ) {
+    if (migrate === racColorOf) {
+      if (write.kind !== "set") continue;
       const mode = writes.sharesColor;
-      if (
-        mode?.kind === "set"
-          ? mode.value === true
-          : !mode && sharedColorFromTemplate
-      )
+      if (mode ? mode.kind === "set" && mode.value === true : sharesColor)
         continue;
     }
-    // (A value already in S2 form maps to itself — it is left as is: an exported document's entries
-    //  are the graph's frozen records, and Publish reopens one.)
+    // (A value already in S2 form maps to itself — it is left as is.)
     if (write.kind === "set") {
       const next = Object.entries(migrate(write.value));
       if (
@@ -279,20 +284,22 @@ function migrateWrites(
       )
         continue;
     }
-    delete writes[key];
-    changed = true;
+    out ??= { ...writes };
+    delete out[key];
     if (write.kind !== "set") continue;
     for (const [nextKey, nextValue] of Object.entries(migrate(write.value)))
       // (작성된 새 형식 값이 있으면 그것이 이긴다 — 전환은 빈 자리만 채운다.)
-      writes[nextKey] ??= { kind: "set", value: nextValue };
+      out[nextKey] ??= { kind: "set", value: nextValue };
   }
-  return changed;
+  return out;
 }
 
 /**
- * 옛 문서의 entry 들을 제자리에서 전환한다. type 판정은 **라이브러리 정의 이름**만 쓴다 —
- * 문서 정의 (사용자 원본) 는 이름이 사용자 소유라 표와 우연히 겹칠 수 있어 건너뛴다 (그 안의
- * stale `variant` 값은 `resolveCatalogVariantName` 의 기본 변형 폴백이 받는다).
+ * 옛 문서의 entry 들을 전환한다. 바뀐 entry 는 `entries` 의 그 자리에 새 객체로 들어가고 원래
+ * entry 객체는 건드리지 않는다 — 호출자의 문서와 동결된 내보내기가 그대로 남는다 (ADR-359).
+ * type 판정은 **라이브러리 정의 이름**만 쓴다 — 문서 정의 (사용자 원본) 는 이름이 사용자 소유라
+ * 표와 우연히 겹칠 수 있어 건너뛴다 (그 안의 stale `variant` 값은 `resolveCatalogVariantName` 의
+ * 기본 변형 폴백이 받는다).
  */
 export function migrateCatalogEntriesS2(
   entries: Record<string, CatalogEntry>,
@@ -307,46 +314,49 @@ export function migrateCatalogEntriesS2(
     const name = library.definitions.get(
       definitionId as LibraryDefinitionId,
     )?.name;
+    // (the shared origin is a ColorPicker of another name)
     if (name === "ColorPicker/Shared")
       return CATALOG_S2_PROP_MIGRATIONS.ColorPicker;
     return name ? CATALOG_S2_PROP_MIGRATIONS[name] : undefined;
   };
   let changed = false;
-  for (const entry of Object.values(entries)) {
+  for (const [id, entry] of Object.entries(entries)) {
     if (entry.kind === "node") {
-      const rules = rulesOf(entry.definitionId);
-      const sharedColorFromDefinition =
-        rules === CATALOG_S2_PROP_MIGRATIONS.ColorPicker &&
+      const props = migratedWrites(
+        entry.props,
+        rulesOf(entry.definitionId),
         library.definitions.get(entry.definitionId as LibraryDefinitionId)
-          ?.defaults.sharesColor === true;
-      if (rules)
-        changed =
-          migrateWrites(
-            entry.props as MutablePropWrites,
-            rules,
-            sharedColorFromDefinition,
-          ) || changed;
-      for (const override of entry.descendantOverrides)
-        if (override.kind !== "replace" && override.props) {
-          const target = override.address.templatePath.at(-1);
-          const template =
-            typeof target === "string" && target.startsWith("lib:template:")
-              ? library.templates.get(target as LibraryTemplateId)
-              : undefined;
-          const targetRules = rulesOf(template?.definitionId);
-          if (targetRules)
-            changed =
-              migrateWrites(
-                override.props as MutablePropWrites,
-                targetRules,
-                template?.props.sharesColor === true,
-              ) || changed;
-        }
+          ?.defaults.sharesColor === true,
+      );
+      let overridesChanged = false;
+      const descendantOverrides = entry.descendantOverrides.map((override) => {
+        if (override.kind === "replace" || !override.props) return override;
+        const target = override.address.templatePath.at(-1);
+        const template =
+          typeof target === "string" && target.startsWith("lib:template:")
+            ? library.templates.get(target as LibraryTemplateId)
+            : undefined;
+        const patched = migratedWrites(
+          override.props,
+          rulesOf(template?.definitionId),
+          template?.props.sharesColor === true,
+        );
+        if (!patched) return override;
+        overridesChanged = true;
+        return { ...override, props: patched };
+      });
+      if (!props && !overridesChanged) continue;
+      entries[id] = {
+        ...entry,
+        ...(props ? { props } : {}),
+        ...(overridesChanged ? { descendantOverrides } : {}),
+      };
+      changed = true;
     } else if (entry.kind === "definitionOverride") {
-      const rules = rulesOf(entry.targetId);
-      if (rules)
-        changed =
-          migrateWrites(entry.defaults as MutablePropWrites, rules) || changed;
+      const defaults = migratedWrites(entry.defaults, rulesOf(entry.targetId));
+      if (!defaults) continue;
+      entries[id] = { ...entry, defaults };
+      changed = true;
     }
   }
   return changed;
@@ -359,7 +369,8 @@ const COLUMN_WIDTH_KEYS = ["width", "minWidth", "maxWidth"] as const;
  * is its S2 width prop now (the column's track in every row), a Cell's Styles width has no effect
  * (the cell is its column's grid area) and is dropped, and a numeric-string width becomes its
  * number (RAC's static width parse throws on one). Type judged by the library definition name
- * only, as `migrateCatalogEntriesS2`. A written prop wins over the Styles value.
+ * only, as `migrateCatalogEntriesS2` — and, as there, a changed entry is a new object in its slot.
+ * A written prop wins over the Styles value.
  */
 export function migrateCatalogTableColumns(
   entries: Record<string, CatalogEntry>,
@@ -369,14 +380,15 @@ export function migrateCatalogTableColumns(
     definitionId.startsWith("lib:definition:")
       ? library.definitions.get(definitionId as LibraryDefinitionId)?.name
       : undefined;
-  let changed = false;
-  for (const entry of Object.values(entries)) {
+  let anyChanged = false;
+  for (const [id, entry] of Object.entries(entries)) {
     if (entry.kind !== "node") continue;
     const name = nameOf(entry.definitionId);
     if (name !== "Column" && name !== "Cell") continue;
-    const props = entry.props as MutablePropWrites;
-    const sizing = entry.sizing as Record<string, unknown>;
-    const visual = entry.visual as Record<string, unknown>;
+    let changed = false;
+    const props: MutablePropWrites = { ...entry.props };
+    const sizing: Record<string, unknown> = { ...entry.sizing };
+    const visual: Record<string, unknown> = { ...entry.visual };
     if (name === "Column")
       for (const key of [...COLUMN_WIDTH_KEYS, "defaultWidth"] as const) {
         const write = props[key];
@@ -412,8 +424,11 @@ export function migrateCatalogTableColumns(
       if (catalogColumnSizeFits(value, key !== "width"))
         props[key] = { kind: "set", value: value as AuthoredValue };
     }
+    if (!changed) continue;
+    entries[id] = { ...entry, props, sizing, visual } as CatalogEntry;
+    anyChanged = true;
   }
-  return changed;
+  return anyChanged;
 }
 
 /**
@@ -438,10 +453,7 @@ export function catalogEntryLoadRewrites(
     )
       return false;
   } else if (entry.kind !== "definitionOverride") return false;
-  const entries = { [entry.id]: structuredClone(entry) } as Record<
-    string,
-    CatalogEntry
-  >;
+  const entries: Record<string, CatalogEntry> = { [entry.id]: entry };
   const s2 = migrateCatalogEntriesS2(entries, library);
   return migrateCatalogTableColumns(entries, library) || s2;
 }

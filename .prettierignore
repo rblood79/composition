@@ -19,3 +19,6 @@ apps/publish/src/__tests__/fixtures/adr353/
 
 # ADR-353 — publish-features-manifest.mjs owns the format (its --check compares bytes)
 packages/shared/src/catalog/scope/generated/publishFeatures.json
+
+# ADR-359 — one document version's rule contract, one long literal (pnpm update:stored-rule-contract writes it)
+packages/shared/src/catalog/designSystem/generated/storedRuleContract.ts

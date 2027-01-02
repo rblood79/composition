@@ -29,6 +29,8 @@ const BUILDERS = new Set([
   //  module looks an id up in, not a branch. An unlocked origin's project copy is found by its
   //  `bindingId` there, and the plan the app installs with reads the document — `requiredSetOf`.)
   "packages/shared/src/catalog/scope/generated/domFamilyHints.ts",
+  // (ADR-359 — one contract version's rules as data: a stored set is read against it, nothing branches.)
+  "packages/shared/src/catalog/designSystem/generated/storedRuleContract.ts",
 ]);
 
 function sourceFiles(dir: string): string[] {

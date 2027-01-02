@@ -21,6 +21,11 @@ export function registerHydratedDesignSystem(set: ActiveDesignSystem): void {
   registered.set(set.id, set);
 }
 
+/** `id` names nothing here: the content it now stands for did not become a set (`register.ts`). */
+export function dropDesignSystem(id: string): void {
+  if (id !== DEFAULT_DESIGN_SYSTEM_ID) registered.delete(id);
+}
+
 /** The set a theme's `designSystem` id names; absent id = the default set; unknown id = `undefined`. */
 export function designSystemById(
   id: string | undefined,

@@ -8,12 +8,19 @@
  */
 import type { ComponentRule } from "../../types/catalog-style.types";
 import { CATALOG_SHADOW_CONDITION_INPUTS } from "../runtime/rulePaint";
+import {
+  CATALOG_PAINT_CONDITION_INPUTS,
+  DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES,
+} from "./conditionInputs";
+import {
+  runningDesignSystemContract,
+  type ConditionContract,
+} from "./contract";
 import { atStateRoute, stateValueIsConsumed } from "./stateConsumers";
 import { stripRuleCopies } from "../rule/ruleCopies";
 import {
   conditionTreeKeys,
   isConditionNode,
-  isValueCondition,
   type ConditionalValue,
   type DomCondition,
 } from "../rule/conditionTree";
@@ -46,60 +53,7 @@ export const DOM_CONDITION_CLASSES: Readonly<
   ],
 };
 
-/**
- * The conditions the Canvas evaluates a variant's paint tree with (`catalogPaintConditions`). The
- * gate compares this with what the function really returns.
- */
-export const CATALOG_PAINT_CONDITION_INPUTS: readonly string[] = [
-  "fillStyle",
-  "inPopover",
-  "isCollapsed",
-  "isCurrent",
-  "isDisabled",
-  "isEmphasized",
-  "isExpanded",
-  "isFocusVisible",
-  "isFocused",
-  "isHovered",
-  "isInvalid",
-  "isPicker",
-  "isPressed",
-  "isQuiet",
-  "isSearchFieldPart",
-  "isSelected",
-  "size",
-];
-
-/**
- * The default set's variant paint branches on a condition the Canvas paint input never sets
- * (`<type>.<property>:<condition>`): forced colors (no such mode on the Canvas), Checkbox's
- * indeterminate (the Canvas draws it as selected — `runtime/rulePaint.ts`), a field's focus-within.
- * The Canvas passes these branches as false. A replacing rule may not add one (V3).
- */
-export const DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES: readonly string[] = [
-  "ActionButton.backgroundColor:forcedColors",
-  "ActionButton.color:forcedColors",
-  "Button.backgroundColor:forcedColors",
-  "Button.backgroundImage:forcedColors",
-  "Button.borderColor:forcedColors",
-  "Button.color:forcedColors",
-  "Checkbox.backgroundColor:isIndeterminate",
-  "Checkbox.borderColor:isIndeterminate",
-  "DateInput.borderColor:isFocusWithin",
-  "Input.borderColor:isFocusWithin",
-  "LinkButton.backgroundColor:forcedColors",
-  "LinkButton.backgroundImage:forcedColors",
-  "LinkButton.borderColor:forcedColors",
-  "LinkButton.color:forcedColors",
-  "SliderFill.backgroundColor:forcedColors",
-  "SliderTrackBar.backgroundColor:forcedColors",
-  "ToggleButton.backgroundColor:forcedColors",
-  "ToggleButton.color:forcedColors",
-];
-
-const CANVAS_PAINT_INPUTS: ReadonlySet<string> = new Set(
-  CATALOG_PAINT_CONDITION_INPUTS,
-);
+export { CATALOG_PAINT_CONDITION_INPUTS, DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES };
 
 /**
  * A rule's variant paint branches on a condition the Canvas paint input never sets
@@ -109,6 +63,7 @@ const CANVAS_PAINT_INPUTS: ReadonlySet<string> = new Set(
 export function paintDomOnlyBranches(
   type: string,
   rule: Pick<ComponentRule, "variants">,
+  contract: ConditionContract = runningDesignSystemContract(),
 ): string[] {
   const found = new Set<string>();
   for (const variant of Object.values(rule.variants ?? {}))
@@ -116,8 +71,8 @@ export function paintDomOnlyBranches(
       for (const key of conditionTreeKeys(tree as ConditionalValue<unknown>))
         if (
           key !== "default" &&
-          !CANVAS_PAINT_INPUTS.has(key) &&
-          !isValueCondition(key)
+          !contract.paintInputs.includes(key) &&
+          !contract.valueConditions.includes(key)
         )
           found.add(`${type}.${property}:${key}`);
   return [...found].sort();
@@ -165,9 +120,6 @@ function conditionTrees(
  * selector read by `catalogOwnerPartShadowTree` can add only the inputs it actually supplies.
  */
 export { CATALOG_SHADOW_CONDITION_INPUTS };
-const SHADOW_INPUTS: ReadonlySet<string> = new Set(
-  CATALOG_SHADOW_CONDITION_INPUTS,
-);
 
 function stateLeafRoutes(tree: unknown, route: string[] = []): string[][] {
   if (!isConditionNode(tree)) return [route];
@@ -182,6 +134,7 @@ function stateConsumerIssues(
   tree: unknown,
   base: unknown,
   rule: ConditionTreesRule,
+  contract: ConditionContract,
 ): RuleConditionIssue[] {
   const existing = new Set(
     stateLeafRoutes(base).map((route) => route.join(".")),
@@ -196,7 +149,7 @@ function stateConsumerIssues(
     route.every((key, index) =>
       index > 0 && route[index - 1] === "variant"
         ? true
-        : key === "default" || SHADOW_INPUTS.has(key),
+        : key === "default" || contract.shadowInputs.includes(key),
     );
   const actual = new Map(
     (tree === undefined ? [] : stateLeafRoutes(tree)).map((route) => [
@@ -216,14 +169,22 @@ function stateConsumerIssues(
       if (!actual.has(key)) {
         return (
           !supportedShadowRoute(route) &&
-          !stateValueIsConsumed(type, path, route, rule, true)
+          !stateValueIsConsumed(type, path, route, rule, true, contract)
         );
       }
       if (existing.has(key) && JSON.stringify(value) === JSON.stringify(before))
         return false;
       return (
         !supportedShadowRoute(route) &&
-        !stateValueIsConsumed(type, path, route, rule, existing.has(key), value)
+        !stateValueIsConsumed(
+          type,
+          path,
+          route,
+          rule,
+          existing.has(key),
+          contract,
+          value,
+        )
       );
     })
     .map((route) => ({
@@ -250,6 +211,7 @@ export function ruleConditionIssues(
   type: string,
   rule: ConditionTreesRule,
   defaultRule?: ConditionTreesRule,
+  contract: ConditionContract = runningDesignSystemContract(),
 ): RuleConditionIssue[] {
   const issues: RuleConditionIssue[] = [];
   // (ADR-348 — the trees are judged without the values the table derives: they are no author's key)
@@ -278,7 +240,14 @@ export function ruleConditionIssues(
   for (const [path, tree, kind] of trees) {
     if (kind === "state")
       issues.push(
-        ...stateConsumerIssues(type, path, tree, defaultTrees.get(path), rule),
+        ...stateConsumerIssues(
+          type,
+          path,
+          tree,
+          defaultTrees.get(path),
+          rule,
+          contract,
+        ),
       );
     const keys = conditionTreeKeys(tree as ConditionalValue<unknown>);
     if (kind === "paint" && keys.has("variant"))
@@ -305,8 +274,8 @@ export function ruleConditionIssues(
         reason: "this tree compiles without a touch media query",
       });
   }
-  const allowed = new Set(DEFAULT_SET_DOM_ONLY_PAINT_BRANCHES);
-  for (const branch of paintDomOnlyBranches(type, rule))
+  const allowed = new Set(contract.domOnlyPaintBranches);
+  for (const branch of paintDomOnlyBranches(type, rule, contract))
     if (!allowed.has(branch))
       issues.push({
         path: branch.slice(0, branch.lastIndexOf(":")),

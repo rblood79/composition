@@ -4,7 +4,9 @@
  *
  * Every write that changes a set's content first has the Builder prepare the candidate (the
  * validator · checks · bundle · library — `prepareCandidateDesignSystem`, outside the registry); a refusal is told and
- * nothing is stored. A prepared candidate is then written by one command (one history step). A
+ * nothing is stored. A prepared candidate is then written by one command (one history step). A set
+ * the document already holds but this build cannot draw (`unconnected` — ADR-359) is still renamed,
+ * re-valued and copied: its content is the author's, and the command judges it. A
  * candidate that was not stored gives the current set back to the document's content. Writes run
  * one at a time.
  */
@@ -24,6 +26,7 @@ import type {
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { runCatalogChange } from "./commandRunner";
 import {
+  DesignSystemRefusedError,
   prepareCandidateDesignSystem,
   syncStoredDesignSystems,
 } from "./designSystem";
@@ -96,6 +99,7 @@ export function createStoredDesignSystemOps(
   /** The Builder's checks on a candidate set (a refusal is told) — nothing is stored yet. */
   const prepareCandidate = async (
     definition: DesignSystemDefinition,
+    fromStored: boolean,
   ): Promise<boolean> => {
     try {
       await prepareCandidateDesignSystem(
@@ -104,6 +108,13 @@ export function createStoredDesignSystemOps(
       );
       return true;
     } catch (error) {
+      if (
+        fromStored &&
+        error instanceof DesignSystemRefusedError &&
+        error.unconnected
+      )
+        // (the write's own sync tells that it is not in use)
+        return true;
       notifyStoredDesignSystemFailed(
         definition.id,
         error instanceof Error ? error.message : String(error),
@@ -117,23 +128,30 @@ export function createStoredDesignSystemOps(
   const store = async (
     definition: DesignSystemDefinition,
     write: () => boolean,
+    fromStored = true,
   ): Promise<boolean> => {
-    const prepared = await prepareCandidate(definition);
+    const prepared = await prepareCandidate(definition, fromStored);
     const written = prepared && write();
     await syncStoredDesignSystems(graph(), { force: !written });
     return written;
   };
-  const addDefinition = (definition: DesignSystemDefinition) =>
-    store(definition, () =>
-      run(
-        createDesignSystem({
-          entry: {
-            kind: "designSystem",
-            id: workspace.newId("designSystem") as EntryId<"designSystem">,
-            definition,
-          },
-        }),
-      ),
+  const addDefinition = (
+    definition: DesignSystemDefinition,
+    fromStored: boolean,
+  ) =>
+    store(
+      definition,
+      () =>
+        run(
+          createDesignSystem({
+            entry: {
+              kind: "designSystem",
+              id: workspace.newId("designSystem") as EntryId<"designSystem">,
+              definition,
+            },
+          }),
+        ),
+      fromStored,
     );
   return {
     entries,
@@ -149,7 +167,10 @@ export function createStoredDesignSystemOps(
         } catch {
           return false;
         }
-        return addDefinition(copiedDefinition(from, takenIds()));
+        return addDefinition(
+          copiedDefinition(from, takenIds()),
+          "entryId" in source,
+        );
       }),
     importText: (text) =>
       queued(async () => {
@@ -163,7 +184,7 @@ export function createStoredDesignSystemOps(
           );
           return false;
         }
-        return addDefinition(definition);
+        return addDefinition(definition, false);
       }),
     rename: (entryId, name) =>
       queued(async () => {

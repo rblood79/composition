@@ -2806,16 +2806,12 @@ export function createCatalogGraph(
   const document = validateCatalogDocument(value);
   // 로드 시 1회 S2 prop 전환 (2026-10-10) — storage 로드 · import · publish · preview snapshot 이
   // 전부 이 길을 지난다. 다음 변경의 autosave 가 전환된 형태를 저장한다.
-  migrateCatalogEntriesS2(
-    document.entries as Record<string, CatalogEntry>,
-    library,
-  );
+  // (A list of its own: the caller's document — a frozen export too — stays as it was given.)
+  const entries: Record<string, CatalogEntry> = { ...document.entries };
+  migrateCatalogEntriesS2(entries, library);
   // ADR-257: a table Column's Styles width → its S2 width prop, a Cell's dropped.
-  migrateCatalogTableColumns(
-    document.entries as Record<string, CatalogEntry>,
-    library,
-  );
-  return new CatalogGraph(document, library, {
+  migrateCatalogTableColumns(entries, library);
+  return new CatalogGraph({ ...document, entries }, library, {
     checked: true,
     adopt: options.adopt,
     withoutEngine: options.withoutEngine,

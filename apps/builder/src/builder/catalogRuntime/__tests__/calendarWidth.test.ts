@@ -302,9 +302,11 @@ describe("Calendar · RangeCalendar width = the references' (no size)", () => {
       props: { size: set("S") },
     })) as unknown as NodeEntry["descendantOverrides"];
     expect(migrateCatalogEntriesS2(entries, library)).toBe(true);
-    expect(owner.props.size).toBeUndefined();
-    expect(owner.props.firstDayOfWeek).toEqual(set("mon"));
-    for (const override of owner.descendantOverrides)
+    // (a changed entry is a new object in its slot — ADR-359)
+    const migrated = entries[OWNER] as typeof owner;
+    expect(migrated.props.size).toBeUndefined();
+    expect(migrated.props.firstDayOfWeek).toEqual(set("mon"));
+    for (const override of migrated.descendantOverrides)
       expect(
         (override as { props?: Writes }).props?.size,
         String(override.address.templatePath),

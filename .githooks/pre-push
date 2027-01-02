@@ -129,4 +129,24 @@ if [ -n "$PUBLISH_SCOPE_MATCHED" ]; then
   fi
 fi
 
+# ── ADR-359 문서 호환성 (G7) · 플랫폼 독립성 (G8) ─────────────────────────────
+# 문서를 읽고 쓰는 길 · 컴포넌트 정의 · 상태 · 부품 연결 · React Aria 판과 patch 가 바뀐 push 는 승인한
+# 기준 (apps/builder/tests/adr359/baseline) 과 견준다 — 새 차이는 막고, 담당 단계 전의 알려진 실패는
+# 기준에 적힌 그대로일 때만 지난다 (PERF_RATCHET 과 무관 — 기본 켬, 약 25초). 기준은 실행이 고치지 않는다.
+CONTRACT_PATHS='^(packages/shared/src/(catalog|collections|components|interactions|state|theme|types|utils)/|packages/rendering/src/|apps/builder/src/(builder/(catalogRuntime|factories)|services/ai)/|apps/builder/tests/adr359/|apps/builder/vitest\.(adr359\.)?config\.ts$|(apps/builder|packages/shared|packages/rendering)/package\.json$|package\.json$|pnpm-(lock|workspace)\.yaml$|patches/)'
+CONTRACT_MATCHED=""
+if [ "$CHANGED" = "__ALL__" ]; then
+  CONTRACT_MATCHED="__ALL__"
+else
+  CONTRACT_MATCHED="$(printf '%s\n' "$CHANGED" | grep -E "$CONTRACT_PATHS" || true)"
+fi
+if [ -n "$CONTRACT_MATCHED" ]; then
+  echo "[ADR-359] 문서 · 컴포넌트 계약 경로 변경 감지 — 호환성 게이트 (pnpm test:adr359):"
+  [ "$CONTRACT_MATCHED" != "__ALL__" ] && printf '%s\n' "$CONTRACT_MATCHED" | head -5 | sed 's/^/    /'
+  if ! pnpm test:adr359; then
+    echo "[ADR-359] 승인한 기준과 다르다 — push 를 막는다."
+    exit 1
+  fi
+fi
+
 exit 0

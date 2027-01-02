@@ -1,7 +1,8 @@
 /**
  * ADR-345 §4 — `validateDesignSystem`: a stored design system set (JSON) → the reasons it is refused.
  * Allowlist, not denylist: a key the default table never uses at that place, a value outside the closed
- * grammar, a token name no table has — each is refused.
+ * grammar, a token name no table has — each is refused. Which table: the one of the document contract
+ * version (`contract.ts` — ADR-359); `designSystemConnectionIssues` asks the same of this build's own.
  *
  * This module judges without the CSS generator (Preview · Publish may import it — breakdown §4.2 「검사
  * 시점」). The checks that generate (V12 — every target · size · state's output) and that read every
@@ -12,38 +13,27 @@
  */
 import { ruleCopyKeys, toggleVariantPaintIssues } from "../rule/ruleCopies";
 import {
-  borderWidth,
-  lightColors,
   parseRuleLengthTerms,
-  radius,
   ruleLengthRef,
   s2ControlPaddingY,
-  size,
-  spacing,
-  typography,
-  lightShadows,
   type RuleLengthForm,
 } from "@composition/rendering";
-import {
-  CONDITIONS,
-  DOM_CONDITIONS,
-  VALUE_CONDITIONS,
-  isValueCondition,
-} from "../rule/conditionTree";
 import {
   candidateTokenResolver,
   type CandidateTokenResolver,
 } from "./candidateTokens";
 import { ruleConditionIssues } from "./conditionConsumers";
 import { ruleForegroundIssues } from "./contrastPairs";
-import { DESIGN_SYSTEM_ID_PATTERN } from "./defaultId";
 import {
-  defaultRuleTableEpoch,
-  requireWholeDefaultRuleTable,
-} from "./defaultRuleTableSource";
-import { replacementRefusal } from "./replacement";
-import { catalogSharedRootOwner } from "./sharedRoot";
-import { DEFAULT_DESIGN_SYSTEM_ID, SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
+  DEFAULT_DESIGN_SYSTEM_ID,
+  DESIGN_SYSTEM_ID_PATTERN,
+} from "./defaultId";
+import {
+  runningDesignSystemContract,
+  storedDesignSystemContract,
+  type DesignSystemContract,
+} from "./contract";
+import { requireWholeDefaultRuleTable } from "./defaultRuleTableSource";
 import type { DesignSystemTokens } from "./types";
 
 export type DesignSystemCheck =
@@ -68,11 +58,6 @@ export interface DesignSystemRejection {
   readonly message: string;
 }
 
-const DEFAULT_TABLE = SPECTRUM2_DESIGN_SYSTEM.table as unknown as Readonly<
-  Record<string, Readonly<Record<string, unknown>>>
->;
-const DEFAULT_TOKENS = SPECTRUM2_DESIGN_SYSTEM.tokens;
-
 type Json = Readonly<Record<string, unknown>>;
 const isRecord = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -96,14 +81,6 @@ const isTreePlace = (place: string) =>
   /^variants\.\*\.paint\.[^.]+$/.test(place) ||
   /^structure\.stateStyles\.[^.]+$/.test(place) ||
   /^partStateStyles\.<selector>\.[^.]+$/.test(place);
-
-const CONDITION_KEYS: ReadonlySet<string> = new Set<string>([
-  ...CONDITIONS,
-  ...DOM_CONDITIONS,
-  ...VALUE_CONDITIONS,
-  "default",
-  "domOnly",
-]);
 
 const child = (place: string, key: string) =>
   NAME_MAPS.has(place)
@@ -131,12 +108,10 @@ const refHead = (category: string, name: string) =>
     ? `${category}.${name.split(/[.-]/)[0]}`
     : category;
 
-let shape: RuleShape | undefined;
-/** The table the shape was read from (ADR-353 — a Publish tab installs rows: `defaultRuleTableEpoch`). */
-let shapeEpoch = -1;
-function ruleShape(): RuleShape {
-  if (shape && shapeEpoch === defaultRuleTableEpoch()) return shape;
-  shapeEpoch = defaultRuleTableEpoch();
+const shapes = new WeakMap<DesignSystemContract, RuleShape>();
+function ruleShape(contract: DesignSystemContract): RuleShape {
+  const known = shapes.get(contract);
+  if (known) return known;
   const places = new Set<string>();
   const selectors = new Map<string, Set<string>>();
   const refHeads = new Set<string>();
@@ -174,9 +149,10 @@ function ruleShape(): RuleShape {
       walk(type, value[key], next);
     }
   };
-  for (const [type, rule] of Object.entries(DEFAULT_TABLE))
+  for (const [type, rule] of Object.entries(contract.table))
     walk(type, rule, "");
-  shape = { places, selectors, refHeads, refs };
+  const shape = { places, selectors, refHeads, refs };
+  shapes.set(contract, shape);
   return shape;
 }
 
@@ -195,37 +171,25 @@ const COLOR_LITERAL =
 /** Outside a token ref, none of these may appear in a value written into a sheet (V7 · R4). */
 const FORBIDDEN_TEXT = /[;@\\<>{}"'`]|url\(|expression\(|\/\*|\*\//i;
 
-function tokenNameExists(category: string, name: string): boolean {
-  const has = (map: object, key: string) =>
-    Object.prototype.hasOwnProperty.call(map, key);
-  switch (category) {
-    case "color":
-      return name === "container" || has(lightColors, name);
-    case "spacing":
-      return has(spacing, name);
-    case "typography":
-      return has(typography, name);
-    case "radius":
-      return has(radius, name);
-    case "size":
-      return has(size, name);
-    case "shadow":
-      return has(lightShadows, name);
-    case "border":
-      return name.startsWith("width.") && has(borderWidth, name.slice(6));
-    case "length": {
-      const parsed = parseRuleLengthTerms(`{length.${name}}`);
-      return (
-        parsed !== undefined &&
-        parsed.terms.every((term) => {
-          const base = term.base.match(/^\{([a-z]+)\.(.+)\}$/);
-          return base ? tokenNameExists(base[1]!, base[2]!) : false;
-        })
-      );
-    }
-    default:
-      return false;
+function tokenNameExists(
+  category: string,
+  name: string,
+  contract: DesignSystemContract,
+): boolean {
+  if (category === "length") {
+    const parsed = parseRuleLengthTerms(`{length.${name}}`);
+    return (
+      parsed !== undefined &&
+      parsed.terms.every((term) => {
+        const base = term.base.match(/^\{([a-z]+)\.(.+)\}$/);
+        return base ? tokenNameExists(base[1]!, base[2]!, contract) : false;
+      })
+    );
   }
+  return (
+    Object.hasOwn(contract.tokenNames, category) &&
+    contract.tokenNames[category]!.includes(name)
+  );
 }
 
 /**
@@ -236,6 +200,7 @@ function checkValue(
   value: string,
   path: string,
   out: DesignSystemRejection[],
+  contract: DesignSystemContract,
 ): void {
   if (COLOR_LITERAL.test(value))
     out.push({
@@ -249,10 +214,13 @@ function checkValue(
       path,
       message: `outside the value grammar (${value})`,
     });
-  const heads = ruleShape().refHeads;
+  const heads = ruleShape(contract).refHeads;
   for (const match of value.matchAll(TOKEN_REF)) {
     const [ref, category, name] = match as unknown as [string, string, string];
-    if (!tokenNameExists(category, name) && !ruleShape().refs.has(ref))
+    if (
+      !tokenNameExists(category, name, contract) &&
+      !ruleShape(contract).refs.has(ref)
+    )
       out.push({ check: "V2", path, message: `${ref} names no token` });
     else if (!heads.has(refHead(category, name)))
       out.push({
@@ -325,11 +293,12 @@ function walkRule(
   place: string,
   path: string,
   out: DesignSystemRejection[],
+  contract: DesignSystemContract,
 ): void {
   if (typeof value === "string") {
     if (value === base) return;
     if (place.endsWith(".selector")) {
-      if (!ruleShape().selectors.get(type)?.has(`${place}|${value}`))
+      if (!ruleShape(contract).selectors.get(type)?.has(`${place}|${value}`))
         out.push({
           check: "V7",
           path,
@@ -337,7 +306,7 @@ function walkRule(
         });
       return;
     }
-    return checkValue(value, path, out);
+    return checkValue(value, path, out, contract);
   }
   if (typeof value === "number") {
     if (!Number.isFinite(value))
@@ -353,6 +322,7 @@ function walkRule(
         `${place}.[]`,
         `${path}[${index}]`,
         out,
+        contract,
       ),
     );
     return;
@@ -372,8 +342,8 @@ function walkRule(
     if (problem) out.push({ check: "V10", path, message: problem });
     return;
   }
-  if (isTreePlace(place)) return walkTree(value, base, path, out);
-  const { places, selectors } = ruleShape();
+  if (isTreePlace(place)) return walkTree(value, base, path, out, contract);
+  const { places, selectors } = ruleShape(contract);
   const baseRecord = isRecord(base) ? base : undefined;
   for (const [key, item] of Object.entries(value)) {
     const next = child(place, key);
@@ -395,7 +365,7 @@ function walkRule(
       });
       continue;
     }
-    walkRule(type, item, baseRecord?.[key], next, at, out);
+    walkRule(type, item, baseRecord?.[key], next, at, out, contract);
   }
   // (a size block's own forms are judged with the default size behind them — `checkSizeLengthBases`)
   if (isLengthBlock(place) && !/^sizes\.\*$/.test(place)) {
@@ -584,9 +554,10 @@ function walkLeaf(
   base: unknown,
   path: string,
   out: DesignSystemRejection[],
+  contract: DesignSystemContract,
 ): void {
   if (typeof value === "string") {
-    if (value !== base) checkValue(value, path, out);
+    if (value !== base) checkValue(value, path, out, contract);
     return;
   }
   if (Array.isArray(value))
@@ -596,6 +567,7 @@ function walkLeaf(
         Array.isArray(base) ? base[index] : undefined,
         `${path}[${index}]`,
         out,
+        contract,
       ),
     );
   if (isRecord(value))
@@ -605,6 +577,7 @@ function walkLeaf(
         isRecord(base) ? base[key] : undefined,
         `${path}.${key}`,
         out,
+        contract,
       );
 }
 
@@ -613,19 +586,26 @@ function walkTree(
   base: unknown,
   path: string,
   out: DesignSystemRejection[],
+  contract: DesignSystemContract,
 ): void {
   if (typeof tree === "string") {
-    if (tree !== base) checkValue(tree, path, out);
+    if (tree !== base) checkValue(tree, path, out, contract);
     return;
   }
   if (typeof tree === "number" || typeof tree === "boolean" || tree === null)
     return;
-  if (Array.isArray(tree)) return walkLeaf(tree, base, path, out);
+  if (Array.isArray(tree)) return walkLeaf(tree, base, path, out, contract);
   if (!isRecord(tree)) return;
   const baseRecord = isRecord(base) ? base : undefined;
   for (const [key, branch] of Object.entries(tree)) {
     const at = `${path}.${key}`;
-    if (!CONDITION_KEYS.has(key)) {
+    const byValue = contract.valueConditions.includes(key);
+    if (
+      !byValue &&
+      key !== "default" &&
+      key !== "domOnly" &&
+      !contract.conditions.includes(key)
+    ) {
       out.push({ check: "V3", path: at, message: `${key} is no condition` });
       continue;
     }
@@ -638,7 +618,7 @@ function walkTree(
         });
       continue;
     }
-    if (isValueCondition(key)) {
+    if (byValue) {
       if (!isRecord(branch)) {
         out.push({
           check: "V3",
@@ -657,11 +637,11 @@ function walkTree(
             path: `${at}.${name}`,
             message: "a branch name outside [A-Za-z0-9_-]",
           });
-        walkTree(sub, baseBranch?.[name], `${at}.${name}`, out);
+        walkTree(sub, baseBranch?.[name], `${at}.${name}`, out, contract);
       }
       continue;
     }
-    walkTree(branch, baseRecord?.[key], at, out);
+    walkTree(branch, baseRecord?.[key], at, out, contract);
   }
 }
 
@@ -727,10 +707,11 @@ function checkD1D2(
 }
 
 /** The types that share a DOM root with `type` (TextField · TextArea — §4.2). */
-function rootGroup(type: string): string[] {
-  const owner = catalogSharedRootOwner(type) ?? type;
-  return Object.keys(DEFAULT_TABLE).filter(
-    (other) => other === owner || catalogSharedRootOwner(other) === owner,
+function rootGroup(type: string, contract: DesignSystemContract): string[] {
+  const { rootOwners, table } = contract;
+  const owner = rootOwners[type] ?? type;
+  return Object.keys(table).filter(
+    (other) => other === owner || rootOwners[other] === owner,
   );
 }
 
@@ -748,12 +729,18 @@ const NUMBER_TABLES: readonly [keyof DesignSystemTokens, Range][] = [
   ["borderWidth", (n) => n >= 0],
 ];
 
-function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
+function checkTokens(
+  tokens: unknown,
+  out: DesignSystemRejection[],
+  contract: DesignSystemContract,
+): void {
   if (!isRecord(tokens)) {
     out.push({ check: "shape", path: "tokens", message: "not an object" });
     return;
   }
-  const known = new Set(Object.keys(DEFAULT_TOKENS));
+  const known = new Set(
+    Object.keys(contract.setTokens).map((name) => name.split(".")[0]!),
+  );
   for (const key of Object.keys(tokens))
     if (!known.has(key) && key !== "devices")
       out.push({
@@ -764,9 +751,9 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
   const table = (
     name: string,
     value: unknown,
-    base: Readonly<Record<string, unknown>>,
     ok: (item: unknown) => boolean,
   ) => {
+    const names = contract.setTokens[name] ?? [];
     if (!isRecord(value)) {
       out.push({
         check: "shape",
@@ -775,7 +762,7 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
       });
       return;
     }
-    for (const key of Object.keys(base))
+    for (const key of names)
       if (!(key in value))
         out.push({
           check: "V2",
@@ -783,7 +770,7 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
           message: "a token name every set has",
         });
     for (const [key, item] of Object.entries(value)) {
-      if (!(key in base))
+      if (!names.includes(key))
         out.push({
           check: "V7",
           path: `tokens.${name}.${key}`,
@@ -806,7 +793,7 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
       tokens[name] === undefined
     )
       continue;
-    table(name, tokens[name], DEFAULT_TOKENS[name] as Json, finite(range));
+    table(name, tokens[name], finite(range));
   }
   const typographyTokens = tokens.typography;
   if (!isRecord(typographyTokens))
@@ -831,7 +818,6 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
     table(
       "typography.steps",
       typographyTokens.steps,
-      DEFAULT_TOKENS.typography.steps,
       finite(() => true),
     );
   }
@@ -847,7 +833,6 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
       table(
         `shadows.${mode}`,
         shadows[mode],
-        DEFAULT_TOKENS.shadows[mode],
         (item) => typeof item === "string" && SHADOW_TEXT.test(item),
       );
     }
@@ -895,13 +880,31 @@ function checkTokens(tokens: unknown, out: DesignSystemRejection[]): void {
 
 /**
  * The reasons `definition` is refused — empty = accepted (as far as this module judges; V5 · V12 are
- * the generator side's). Never throws on any input.
+ * the generator side's). Judged by the stored contract of the document version, not by this build's
+ * own names (`contract.ts`). Never throws on any input.
  */
 export function validateDesignSystem(
   definition: unknown,
 ): DesignSystemRejection[] {
+  return rejectionsOf(definition, storedDesignSystemContract());
+}
+
+/**
+ * What of a sound stored set this build has no place for — empty = it can be drawn. The set is not
+ * broken: it stays in the document, and is not applied or published (ADR-359 §8.4).
+ */
+export function designSystemConnectionIssues(
+  definition: unknown,
+): DesignSystemRejection[] {
   // (the checks walk the default table: a table that holds only a document's rows is not it)
-  requireWholeDefaultRuleTable("validateDesignSystem");
+  requireWholeDefaultRuleTable("designSystemConnectionIssues");
+  return rejectionsOf(definition, runningDesignSystemContract());
+}
+
+function rejectionsOf(
+  definition: unknown,
+  contract: DesignSystemContract,
+): DesignSystemRejection[] {
   const out: DesignSystemRejection[] = [];
   if (!isRecord(definition))
     return [{ check: "shape", path: "", message: "not an object" }];
@@ -929,7 +932,7 @@ export function validateDesignSystem(
       path: "name",
       message: "a name of 1 to 100 characters",
     });
-  checkTokens(definition.tokens, out);
+  checkTokens(definition.tokens, out, contract);
   // (the candidate tokens, read once and only when they passed their own checks)
   let reader: CandidateTokenResolver | null | undefined;
   const read = () => {
@@ -946,7 +949,7 @@ export function validateDesignSystem(
   }
   for (const [type, rule] of Object.entries(rules)) {
     const at = `rules.${type}`;
-    const base = DEFAULT_TABLE[type];
+    const base = contract.table[type];
     if (!base) {
       out.push({
         check: "V1",
@@ -955,7 +958,7 @@ export function validateDesignSystem(
       });
       continue;
     }
-    const refusal = replacementRefusal(type);
+    const refusal = contract.refusals[type];
     if (refusal) {
       out.push({
         check: "V1",
@@ -968,7 +971,7 @@ export function validateDesignSystem(
       out.push({ check: "shape", path: at, message: "not an object" });
       continue;
     }
-    for (const member of rootGroup(type))
+    for (const member of rootGroup(type, contract))
       if (!(member in rules))
         out.push({
           check: "V9",
@@ -990,7 +993,7 @@ export function validateDesignSystem(
         message: `the toggle's part ${issue.property} is derived from its variants — every variant paints the same`,
       });
     const before = out.length;
-    walkRule(type, rule, base, "", at, out);
+    walkRule(type, rule, base, "", at, out, contract);
     checkForeground(type, rule, out);
     checkSizeLengthBases(type, rule, out);
     checkControlPadding(type, rule, read, out);
@@ -1000,6 +1003,7 @@ export function validateDesignSystem(
       type,
       rule as unknown as Parameters<typeof ruleConditionIssues>[1],
       base as unknown as Parameters<typeof ruleConditionIssues>[2],
+      contract,
     ))
       out.push({
         check: "V3",

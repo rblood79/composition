@@ -1,6 +1,7 @@
 /**
- * ADR-359 Phase 0 item 10 · 11 (§8.4 — Phase 1, G9) — a project that holds a copy of a design system,
- * read while one declaration of the running set is different. The file is the same each time.
+ * ADR-359 §8.4 (G9) — a project that holds a copy of a design system, read while one declaration of
+ * the running set is different. The file is the same each time, and so is its reading; what this
+ * build can draw of it is a second answer. (Phase 0 recorded each of these as a refused file.)
  */
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { expectFrozen } from "./frozen";
@@ -18,13 +19,15 @@ afterEach(() => {
 
 async function modules() {
   vi.resetModules();
-  const [rules, bindings, library, exchange] = await Promise.all([
+  const [rules, bindings, library, exchange, checks] = await Promise.all([
     import("../../../../packages/shared/src/catalog/generated/componentRulesTable"),
     import("../../../../packages/shared/src/catalog/bindings"),
     import("../../../../packages/shared/src/catalog/document/codeCatalogLibrary"),
     import("../../../../packages/shared/src/catalog/runtime/exchange"),
+    import("../../../../packages/shared/src/catalog/designSystem/validate"),
   ]);
   return {
+    connectionIssues: checks.designSystemConnectionIssues,
     table: rules.COMPONENT_RULES_TABLE as unknown as Record<string, Json>,
     bindingOf: bindings.getPrimitiveBinding,
     ...library,
@@ -159,7 +162,14 @@ async function importing(m: Modules, text: string, late?: () => void) {
     } as never)) as unknown as typeof content;
     const kept =
       JSON.stringify(read.document.entries[ENTRY]!.definition) === written;
-    return { opens: kept ? "as written" : "changed", replaced };
+    const issues = m.connectionIssues(JSON.parse(written));
+    return {
+      opens: kept ? "as written" : "changed",
+      replaced,
+      ...(issues.length
+        ? { cannotDraw: [...new Set(issues.map((item) => item.check))].sort() }
+        : {}),
+    };
   } catch (error) {
     // (The checks by name, not every place they name.)
     const text_ = String((error as Error).message);
@@ -171,7 +181,7 @@ async function importing(m: Modules, text: string, late?: () => void) {
   }
 }
 
-describe("FAILS NOW (Phase 1, G9) — the same file is refused when only the running set changes", () => {
+describe("the same file opens whatever the running set calls its parts (Phase 1, G9)", () => {
   it.each(["held", "active"] as const)("the copy is %s", async (use) => {
     const now: Record<string, unknown> = {};
     for (const [name, { late, change }] of Object.entries(CHANGES)) {
@@ -205,6 +215,8 @@ describe("FAILS NOW (Phase 1, G9) — the same file is refused when only the run
       opens: "as written",
       replaced: 1,
     });
+    for (const [name, result] of Object.entries(now))
+      expect(result, name).toMatchObject({ opens: "as written", replaced: 1 });
     expectFrozen(`stored-set-${use}`, now);
   });
 });

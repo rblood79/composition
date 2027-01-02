@@ -84,16 +84,17 @@ describe("S2 TextField type", () => {
       JSON.stringify(workspace.root.runtime.graph.exportDocument().entries),
     ) as Record<string, CatalogEntry>;
     type Writes = Record<string, { kind: string; value?: unknown }>;
-    const owner = entries[OWNER] as NodeEntry & { props: Writes };
-    owner.props.type = set("number");
-    owner.props.placeholder = set("Age");
+    // (read from the slot: a changed entry is a new object there — ADR-359)
+    const owner = () => entries[OWNER] as NodeEntry & { props: Writes };
+    owner().props.type = set("number");
+    owner().props.placeholder = set("Age");
     expect(migrateCatalogEntriesS2(entries, library)).toBe(true);
-    expect(owner.props.type).toBeUndefined();
-    expect(owner.props.placeholder).toEqual(set("Age"));
+    expect(owner().props.type).toBeUndefined();
+    expect(owner().props.placeholder).toEqual(set("Age"));
 
-    owner.props.type = set("email");
+    owner().props.type = set("email");
     migrateCatalogEntriesS2(entries, library);
-    expect(owner.props.type).toEqual(set("email"));
+    expect(owner().props.type).toEqual(set("email"));
   });
 
   it("a document already in S2 form is not touched — a frozen export reopens (Publish)", async () => {
@@ -115,8 +116,8 @@ describe("S2 TextField type", () => {
     >;
     expect(migrateCatalogEntriesS2(plain, library)).toBe(false);
     const reopened = createCatalogGraph(exported, library);
-    expect(
-      (reopened.getEntry(OWNER) as NodeEntry).props.type,
-    ).toEqual(set("email"));
+    expect((reopened.getEntry(OWNER) as NodeEntry).props.type).toEqual(
+      set("email"),
+    );
   });
 });

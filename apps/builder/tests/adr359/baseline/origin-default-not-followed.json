@@ -1,6 +1,6 @@
 {
   "counts": {
-    "differs": 49,
+    "differs": 50,
     "states the old default": 13
   },
   "rows": [
@@ -1004,6 +1004,24 @@
         "panel": false,
         "canvas": true,
         "dom": true
+      },
+      "newNode": "differs"
+    },
+    {
+      "type": "ColorPicker",
+      "key": "defaultValue",
+      "origin": "#1247bb",
+      "placedBefore": {
+        "stated": null,
+        "panel": "#1247bb",
+        "canvas": "#3b82f6",
+        "dom": "#3b82f6"
+      },
+      "placedAfter": {
+        "stated": null,
+        "panel": "#1247bb",
+        "canvas": "#3b82f6",
+        "dom": "#3b82f6"
       },
       "newNode": "differs"
     },

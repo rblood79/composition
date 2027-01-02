@@ -199,7 +199,7 @@ describe("Publish 단독 빌드", () => {
         )
         .sort();
     const seams = Object.entries(PUBLISH_DEFINITION_SEAMS);
-    expect(seams).toHaveLength(4);
+    expect(seams).toHaveLength(5);
     for (const [whole, scoped] of seams) {
       const names = exportsOf(whole);
       expect(names.length, whole).toBeGreaterThan(0);

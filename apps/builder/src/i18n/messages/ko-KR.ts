@@ -5661,6 +5661,8 @@ const formattedMessages: Record<
     `${String(args?.target ?? "")} 참조 · 일치 ${Number(args?.matched ?? 0)} (${Number(args?.percent ?? 0)}%) · 누락 ${Number(args?.missing ?? 0)} · 중복 ${Number(args?.duplicates ?? 0)}${args?.sampled ? " · 표본" : ""}`,
   "designSystem.storedRefused": (args) =>
     `저장된 디자인 시스템 「${String(args?.id ?? "")}」 을 쓸 수 없습니다 — ${String(args?.reason ?? "")}`,
+  "designSystem.notPublishable": (args) =>
+    `게시하지 않았습니다. 이 버전에서는 테마의 디자인 시스템 「${String(args?.id ?? "")}」 을 그릴 수 없습니다. 다른 디자인 시스템을 고른 뒤 다시 게시하세요 — ${String(args?.reason ?? "")}`,
   "theme.designSystemMissing": (args) =>
     `이 테마가 가리키는 디자인 시스템 「${String(args?.id ?? "")}」 이 여기 없어 Spectrum 2 로 그립니다`,
   "datatable.apiQueryWarnPERIOD": (args) =>

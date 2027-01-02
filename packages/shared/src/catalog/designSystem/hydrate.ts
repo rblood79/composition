@@ -19,6 +19,10 @@ import type { ComponentRulesTable } from "../../types/catalog-style.types";
 import { deriveRuleCopies } from "../rule/ruleCopies";
 import { designSystemKey } from "./active";
 import { defaultPairKeys, pairKey, ruleContrastPairs } from "./contrastPairs";
+import {
+  runningDesignSystemContract,
+  storedDesignSystemContract,
+} from "./contract";
 import { requireWholeDefaultRuleTable } from "./defaultRuleTableSource";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import { restoreStoredRule } from "./storedRule";
@@ -27,13 +31,19 @@ import type {
   DesignSystemDefinition,
   DesignSystemTokens,
 } from "./types";
-import { validateDesignSystem, type DesignSystemRejection } from "./validate";
+import {
+  designSystemConnectionIssues,
+  validateDesignSystem,
+  type DesignSystemRejection,
+} from "./validate";
 
 export type HydrateResult =
   | { readonly ok: true; readonly set: ActiveDesignSystem }
   | {
       readonly ok: false;
       readonly rejections: readonly DesignSystemRejection[];
+      /** The stored form is sound — this build has no place for what `rejections` names (ADR-359). */
+      readonly unconnected?: true;
     };
 
 const hydrated = new Map<string, { json: string; set: ActiveDesignSystem }>();
@@ -42,7 +52,8 @@ const hydrated = new Map<string, { json: string; set: ActiveDesignSystem }>();
  * ADR-345 §3.1 — a replaced rule's sizes state their control padding (`controlPaddingY`), so neither
  * consumer infers it from a number again: the stored `"center"` (a getter of the centring over the
  * installed maps — the readers that take a number), a number equal to the default rule's at a size
- * the default set centres (the same choice), else a stated length. A missing paddingY stays missing
+ * the default set centres (the same choice — the default rule of the document's contract version:
+ * the running one may have moved since), else a stated length. A missing paddingY stays missing
  * (`validateDesignSystem` refuses it in the control shape).
  */
 function stateControlPadding(
@@ -51,7 +62,7 @@ function stateControlPadding(
   defaultSize: string | undefined,
 ): void {
   const defaults = (
-    SPECTRUM2_DESIGN_SYSTEM.table as unknown as Record<
+    storedDesignSystemContract().table as Record<
       string,
       { sizes?: Record<string, Record<string, unknown>> }
     >
@@ -132,6 +143,13 @@ export function hydrateDesignSystem(
   }
   const rejections = validateDesignSystem(definition);
   if (rejections.length > 0) return { ok: false, rejections };
+  // (a published site has the running contract alone — asked once)
+  const unconnected =
+    storedDesignSystemContract() === runningDesignSystemContract()
+      ? []
+      : designSystemConnectionIssues(definition);
+  if (unconnected.length > 0)
+    return { ok: false, rejections: unconnected, unconnected: true };
   const stored = definition as DesignSystemDefinition;
   const key = designSystemKey({ id: stored.id, revision });
   const json = JSON.stringify(stored);
