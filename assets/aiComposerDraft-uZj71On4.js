@@ -1,0 +1,1 @@
+import{t as e}from"./react-fhOYdjT-.js";var t=e((e,t)=>({draft:null,setDraft:t=>e({draft:t}),consume:()=>{let n=t().draft;return n!==null&&e({draft:null}),n}})),n=e=>t.getState().setDraft(e);export{t as n,n as t};

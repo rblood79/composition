@@ -1,0 +1,1 @@
+export{t as registerDesignSystem}from"./register-C6k4WJOY.js";

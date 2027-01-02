@@ -1,1 +1,0 @@
-export{n as validateDesignSystem}from"./validate-DBoPLBNZ.js";

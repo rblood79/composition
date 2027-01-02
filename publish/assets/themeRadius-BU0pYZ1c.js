@@ -1,1 +1,0 @@
-import{ah as e}from"./publish-P6hlIota.js";function t(t){return`var(${e(`--radius-${t}`)})`}export{t};

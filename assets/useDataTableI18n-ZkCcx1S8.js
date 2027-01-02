@@ -1,1 +1,0 @@
-import{o as e}from"./rolldown-runtime-BCiCTKAo.js";import{Ia as t}from"./aria-runtime-Cgo1KNVK.js";import{a as n,l as r}from"./i18n-Ck9-sw8n.js";var i=e(t(),1);function a(){let e=n(),t=e?.t;return{i18n:e,localize:(0,i.useCallback)((e,n)=>t?r(t,`datatable.${e}`,n):n,[t]),t:(0,i.useCallback)((e,n)=>t?t(`datatable.${e}`,n):e,[t])}}export{a as t};
