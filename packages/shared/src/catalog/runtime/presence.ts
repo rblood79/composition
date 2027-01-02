@@ -303,7 +303,12 @@ import {
   CATALOG_LABEL_NODE_FIELDS,
   catalogComposedFieldLabel,
 } from "./fieldValueRead";
-import { catalogPartDisabled } from "./partStateDerivation";
+import {
+  catalogPartDisabled,
+  catalogPartInvalid,
+  FIELD_HINT_OWNERS,
+} from "./partStateDerivation";
+export { FIELD_HINT_OWNERS };
 export {
   catalogSliderRange,
   catalogLabelNecessityText,
@@ -1446,37 +1451,6 @@ function catalogTabsOfTab(
   return tabs && typeOf(tabs) === "Tabs" ? tabs : undefined;
 }
 
-/**
- * Fields whose Description · FieldError are part nodes (ADR-253 — instances of the part origins).
- * The Description shows while the field has a `description`; the FieldError while the field is
- * invalid and has an `errorMessage` (RAC `FieldError` renders on `isInvalid`; an error RAC raises
- * at run time — blur, submit — is the Preview's run state, not the document's).
- */
-export const FIELD_HINT_OWNERS: ReadonlySet<string> = new Set([
-  "TextField",
-  "OtpInput",
-  "TextArea",
-  "NumberField",
-  "SearchField",
-  "ColorField",
-  "Select",
-  "Cascader",
-  "ComboBox",
-  "DateField",
-  "TimeField",
-  "DatePicker",
-  "DateRangePicker",
-  "CheckboxGroup",
-  "RadioGroup",
-  // ADR-256 Phase 3: RAC `CheckboxField` · `SwitchField` (+ Description · FieldError — the reference).
-  "Checkbox",
-  "Switch",
-  // RAC `RadioField` (+ Description — the reference Radio has no FieldError).
-  "Radio",
-  // (S2 체크리스트 §4.1 TokenField Phase 4: S2 TextArea's HelpText — RAC TokenField has no FieldError
-  //  context, so the DOM draws the error text itself, `CatalogTokenFieldError`.)
-  "TokenField",
-]);
 /**
  * Owners whose error part follows their `isInvalid` — the fields, and the S2 TagGroup (its error
  * text is the S2 `HelpText`'s, shown while invalid; RAC's TagGroup has no validation — 2026-10-09).
@@ -3424,7 +3398,13 @@ function fieldSubpartProps(
       return {
         _searchFieldPart: true,
         isDisabled:
-          node.props.isDisabled === true || parent.props.isDisabled === true,
+          node.props.isDisabled === true ||
+          catalogPartDisabled("searchPart", {
+            node,
+            owner: parent,
+            get,
+            typeOf,
+          }).disabled,
       };
   }
   if (type === "Description" || type === "FieldError") {
@@ -3432,7 +3412,9 @@ function fieldSubpartProps(
     if (field && FIELD_HINT_OWNERS.has(typeOf(field)))
       return {
         isDisabled:
-          node.props.isDisabled === true || field.props.isDisabled === true,
+          node.props.isDisabled === true ||
+          catalogPartDisabled("hint", { node, owner: field, get, typeOf })
+            .disabled,
       };
   }
   if (type !== "DateInput") return undefined;
@@ -3590,9 +3572,20 @@ function derivedPropsBeforeSkeleton(
         ...ownControl,
         isDisabled:
           node.props.isDisabled === true ||
-          toggleGroup.props.isDisabled === true,
+          catalogPartDisabled("item", {
+            node,
+            owner: toggleGroup,
+            get,
+            typeOf,
+          }).disabled,
         isInvalid:
-          node.props.isInvalid === true || toggleGroup.props.isInvalid === true,
+          node.props.isInvalid === true ||
+          catalogPartInvalid("item", {
+            node,
+            owner: toggleGroup,
+            get,
+            typeOf,
+          }),
       }
     : ownControl;
   // The box of a quiet field shows its own quiet state (`fieldBoxOfQuietField`); a box the field's
@@ -3834,7 +3827,12 @@ function derivedPropsBeforeSkeleton(
               }
             : {}),
           isDisabled:
-            picker.props.isDisabled === true ||
+            catalogPartDisabled("pickerPart", {
+              node,
+              owner: picker,
+              get,
+              typeOf,
+            }).disabled ||
             node.props.isDisabled === true ||
             stuck?.isDisabled === true,
           isQuiet: picker.props.isQuiet === true,

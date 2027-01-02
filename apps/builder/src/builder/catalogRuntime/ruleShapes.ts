@@ -1515,6 +1515,7 @@ export function catalogRuleNodeData(
     input.type === "ActionButton" ||
     input.type === "ToggleButton" ||
     input.node.derivedProps?._searchFieldPart === true ||
+    input.type === "SliderThumb" ||
     input.rule.structure?.archetype === "input-base" ||
     (input.rule.structure?.archetype === "toggle-indicator" &&
       !input.childPrimitive)

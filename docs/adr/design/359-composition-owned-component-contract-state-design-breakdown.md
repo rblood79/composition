@@ -1530,3 +1530,30 @@ Builder 확인 (구현자, Playwright Chrome, 5174): NumberField 값 100 에서 
 - 고친 것: 시각 비교 게이트의 SideNav 18건 (`sideNav.ts` `rowParts` 가 연결한 표를 중립 이름으로 찾았다). 상태값의 글자색 · 상속 글자값이 안쪽 Text · Icon 에 닿지 않음 (판독 HIGH = evaluator FAIL — `catalogStateInherited`). 상태 글자 크기의 줄바꿈 높이 (측정 경로가 `drawnInputs` 를 읽는다). 상태 `borderWidth` 가 rest 의 변별 두께를 덮지 않음. 수리 검증에서 나온 HIGH: 상태를 켜고 끌 때 안쪽 글자 상자가 다시 배치되지 않음 (`sendStateParts` — 상태 행이 있는 record 의 하위를 엔진에 다시 보낸다).
 - 확인: 판독자의 증분 probe 전 경우가 새로 연 결과와 같다. 시각 비교 게이트 1,314 실패 0. ADR-359 51 · shared 5,253 · parity `adr359StateRows` 통과. 실제 Builder 에서 선택한 ToggleButton 의 빨간 대문자 · 자간이 Canvas 와 CSS 에서 같다.
 - 기존 문제 (고치지 않음): SearchField 읽기 전용의 지우기 버튼이 Canvas 에서 활성, 비활성 라벨은 작성한 상태색을 두 쪽 다 반영하지 않음.
+
+### 19.7 남은 항목 (2027-01-02)
+
+**§5.3 화면 대조.** CheckboxGroup · RadioGroup · ToggleButtonGroup · SegmentedControl · Slider · RangeSlider · Select · TimeField · DateField · SearchField · Form · Tabs 를 비활성 · 오류 · 읽기 전용으로 놓고 실제 Builder 의 Canvas 와 CSS 화면을 눈으로 대조했다 (1600×1300, Chrome). 눈에 보이는 차이는 없었다. 포인터 · 키보드 조작은 하지 않았다.
+
+**파생 표.** 항목 그룹의 비활성 · 오류, SearchField 부품, 도움말 부품, picker 부품을 `PART_STATE_ROWS` 로 옮겼다. 16종 × 네 상태의 `derivedProps` 덤프가 옮기기 전과 바이트로 같다. 상속 (frame · page · Skeleton) 과 선택 체크박스 · 문맥 버튼은 부모 값의 전달이 아니라 표 밖에 둔다.
+
+**Slider 손잡이의 포커스 링.** Canvas 가 Slider 규칙의 손잡이 선언을 읽는다 (`catalogStateOutline`). 손잡이 상태가 `focusVisible` 인 record 에서 2px 링이 그려진다. 이 상태를 켜는 화면은 Phase 6 의 미리보기라 Builder 에서 눈으로 보지는 못했다.
+
+**조사의 「전용 표현 없음」 37건 분류.** S2 설치본과의 대조는 하지 않았다.
+
+| 항목                                                                                                                                                                                                   | 분류                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| 읽기 전용: Calendar · RangeCalendar · CheckboxGroup · RadioGroup · ColorField · ComboBox · DateField · TimeField · DatePicker · DateRangePicker · NumberField · TextArea · TextField · TokenField (14) | 동작만 바꾸는 상태 — ComboBox · 두 DatePicker · NumberField 의 버튼은 §19.5 의 파생으로 비활성 모양을 갖는다 |
+| 필수: Checkbox · Switch · OtpInput (3)                                                                                                                                                                 | 의도한 무변화 — 표시는 상위 라벨의 `necessityIndicator`, OtpInput 은 `none` 지정                             |
+| 진입 · 퇴장: SelectionIndicator 2 · TabPanel 2                                                                                                                                                         | 연결하지 않는 기능                                                                                           |
+| 빈 상태: ColorSwatchPicker · SelectBoxGroup · SideNav (3)                                                                                                                                              | 연결하지 않는 기능                                                                                           |
+| 묶음의 호버: FilterChip · StepList · TableHeader (3)                                                                                                                                                   | 의도한 무변화 — 호버 모양은 안쪽 부품이 갖는다                                                               |
+| LinkButton 현재 · SliderThumb 포커스 (2)                                                                                                                                                               | 의도한 무변화 — 각각 Button 표시 · `focusVisible` 링이 맡는다                                                |
+| 누름 · 호버: Column · SideNavItem · SideNavItemContent · SideNavItemLink 누름, Step 호버 · 누름 (6)                                                                                                    | 미검증                                                                                                       |
+| CalendarCell 범위 밖 · OtpInput 칸의 오류 (2)                                                                                                                                                          | 미검증                                                                                                       |
+
+「디자인 누락」 으로 판정한 줄은 없다.
+
+**상태값이 DOM 에 닿지 않는 type 14종** (Menu · ActionMenu · Autocomplete · FileTrigger · Dialog · Command · AlertDialog · CustomDialog · FullscreenDialog · Sheet · Popover · PreviewTrigger · ContextualHelp · Tooltip): 모두 자기 상자가 없는 묶음이다 (DOM 의 첫 요소는 여는 버튼이나 안쪽 부품, FileTrigger 자신의 요소는 숨은 input). 의도한 무변화 — 상태값은 상자가 있는 부품에 쓴다. 이 묶음 record 의 Canvas 칠은 보지 않았다.
+
+남은 것: G7 · G8.

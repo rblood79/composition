@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
 import { stateWritesOf } from "../../../../../../packages/shared/src/catalog/document/stateTable";
 import { catalogEffectiveState } from "../../../../../../packages/shared/src/catalog/runtime/drawnState";
+import { catalogStateOutline } from "../../../../../../packages/shared/src/catalog/runtime/rulePaint";
 import { openAdr296 } from "@/preview/catalog/__tests__/support/adr296Harness";
 import { insertNodes } from "../../../../../../packages/shared/src/catalog/commands";
 import type {
@@ -223,4 +224,16 @@ it("a state's border width covers the rest sides, as the sheet's shorthand", asy
   } finally {
     h.workspace.dispose();
   }
+});
+
+it("a Slider thumb's focus ring is its Slider's part rule (§6.4)", () => {
+  const input = {
+    type: "SliderThumb",
+    rule: { variants: {}, sizes: {} },
+    node: { props: {}, derivedProps: {} },
+  };
+  const ring = (state: "focusVisible" | undefined) =>
+    catalogStateOutline({ ...input, state } as never);
+  expect(ring("focusVisible")?.width).toBeGreaterThan(0);
+  expect(ring(undefined)).toBeUndefined();
 });

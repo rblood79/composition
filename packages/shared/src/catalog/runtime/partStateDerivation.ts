@@ -21,14 +21,58 @@ export interface PartStateContext {
   number?: () => { text: string; locale: string };
 }
 
-export type PartStateRole = "button" | "trigger" | "increment" | "decrement";
+export type PartStateRole =
+  | "button"
+  | "trigger"
+  | "increment"
+  | "decrement"
+  /** A Radio · Checkbox in its group. */
+  | "item"
+  /** A SearchField's Button · Icon. */
+  | "searchPart"
+  /** A field's Description · FieldError. */
+  | "hint"
+  /** A picker's trigger Button · SelectValue · Icon. */
+  | "pickerPart";
+
+/**
+ * Fields whose Description · FieldError are part nodes (ADR-253 — instances of the part origins).
+ * The Description shows while the field has a `description`; the FieldError while the field is
+ * invalid and has an `errorMessage` (RAC `FieldError` renders on `isInvalid`; an error RAC raises
+ * at run time — blur, submit — is the Preview's run state, not the document's).
+ */
+export const FIELD_HINT_OWNERS: ReadonlySet<string> = new Set([
+  "TextField",
+  "OtpInput",
+  "TextArea",
+  "NumberField",
+  "SearchField",
+  "ColorField",
+  "Select",
+  "Cascader",
+  "ComboBox",
+  "DateField",
+  "TimeField",
+  "DatePicker",
+  "DateRangePicker",
+  "CheckboxGroup",
+  "RadioGroup",
+  // ADR-256 Phase 3: RAC `CheckboxField` · `SwitchField` (+ Description · FieldError — the reference).
+  "Checkbox",
+  "Switch",
+  // RAC `RadioField` (+ Description — the reference Radio has no FieldError).
+  "Radio",
+  // (S2 체크리스트 §4.1 TokenField Phase 4: S2 TextArea's HelpText — RAC TokenField has no FieldError
+  //  context, so the DOM draws the error text itself, `CatalogTokenFieldError`.)
+  "TokenField",
+]);
 
 export interface PartStateRow {
   /** The owner's types. */
   owners: readonly string[];
   /** The part's role in its owner. */
   parts: readonly PartStateRole[];
-  state: "disabled";
+  state: "disabled" | "invalid";
   /**
    * RAC sets this state on the part's element from the owner by itself, and keeps it while the
    * visitor changes the owner's value: the DOM consumer passes no prop of its own.
@@ -45,6 +89,7 @@ const ownDisabled = ({ owner }: PartStateContext) =>
 const ACTION_GROUPS = ["ActionButtonGroup", "Toolbar"];
 const FIELDS = [...FIELD_BUTTON_OWNERS];
 const READ_ONLY_TRIGGERS = ["ComboBox", "DatePicker", "DateRangePicker"];
+const ITEM_GROUPS = ["CheckboxGroup", "RadioGroup"];
 const STEPPERS: readonly PartStateRole[] = ["increment", "decrement"];
 
 export const PART_STATE_ROWS: readonly PartStateRow[] = [
@@ -102,7 +147,53 @@ export const PART_STATE_ROWS: readonly PartStateRow[] = [
       );
     },
   },
+  // RAC's group context reaches its items.
+  {
+    owners: ITEM_GROUPS,
+    parts: ["item"],
+    state: "disabled",
+    when: ownDisabled,
+  },
+  {
+    owners: ITEM_GROUPS,
+    parts: ["item"],
+    state: "invalid",
+    when: ({ owner }) => owner.props.isInvalid === true,
+  },
+  {
+    owners: ["SearchField"],
+    parts: ["searchPart"],
+    state: "disabled",
+    when: ownDisabled,
+  },
+  {
+    owners: [...FIELD_HINT_OWNERS],
+    parts: ["hint"],
+    state: "disabled",
+    when: ownDisabled,
+  },
+  {
+    owners: ["Select", "Cascader"],
+    parts: ["pickerPart"],
+    state: "disabled",
+    when: ownDisabled,
+  },
 ];
+
+/** Whether a row marks the part invalid. */
+export const catalogPartInvalid = (
+  part: PartStateRole,
+  context: PartStateContext,
+): boolean => {
+  const type = context.typeOf(context.owner);
+  return PART_STATE_ROWS.some(
+    (row) =>
+      row.state === "invalid" &&
+      row.owners.includes(type) &&
+      row.parts.includes(part) &&
+      row.when(context),
+  );
+};
 
 /**
  * Whether a row disables the part, and whether only RAC's own rows do (`rac`).
@@ -114,6 +205,7 @@ export function catalogPartDisabled(
   const type = context.typeOf(context.owner);
   let disabled = false;
   for (const row of PART_STATE_ROWS) {
+    if (row.state !== "disabled") continue;
     if (!row.owners.includes(type) || !row.parts.includes(part)) continue;
     if (!row.when(context)) continue;
     if (!row.rac) return { disabled: true, rac: false };

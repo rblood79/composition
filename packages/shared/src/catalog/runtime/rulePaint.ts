@@ -1,5 +1,6 @@
 import { catalogBorderSideWidths } from "./authoredStyle";
 import { installedFocusRingCss } from "./themeMaps";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import { ruleInheritsFontWeight } from "../rule/inheritedFont";
 import {
@@ -643,9 +644,15 @@ export function catalogStateOutline(input: CatalogRuleShapeInput) {
     unknown
   >;
   const styles =
-    input.rule.structure?.archetype === "toggle-indicator"
-      ? input.rule.partStateStyles?.[catalogToggleIndicatorSelector(input.type)]
-      : input.rule.structure?.stateStyles;
+    input.type === "SliderThumb"
+      ? // (A thumb's ring is its Slider's part rule — RAC marks the thumb itself.)
+        (activeNeutralRulesTable() as Record<string, ComponentRule>).Slider
+          .partStateStyles?.["& @SliderThumb%"]
+      : input.rule.structure?.archetype === "toggle-indicator"
+        ? input.rule.partStateStyles?.[
+            catalogToggleIndicatorSelector(input.type)
+          ]
+        : input.rule.structure?.stateStyles;
   const resolveFocus = (value: unknown) =>
     String(value ?? "").replace(
       /var\((--focus-ring(?:-width|-offset)?)\)/g,
