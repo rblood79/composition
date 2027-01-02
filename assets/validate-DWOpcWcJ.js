@@ -1,1 +1,0 @@
-export{t as validateDesignSystem}from"./validate-CiqJ-oaP.js";

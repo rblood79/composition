@@ -1,0 +1,1 @@
+import{z as e}from"./s2PropAlignment-CwGjNd_E.js";function t(t,n,r){if(n?.ruleId!==`Modal`)return!1;let i=t.domInputs.get(n.children[0]);return!!i&&e(t.runtime.graph.library,i.sourceId)===r}export{t};
