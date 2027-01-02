@@ -1,1 +1,0 @@
-export{f as publishedDesignSystemFor}from"./designSystem-C3CTzPwt.js";

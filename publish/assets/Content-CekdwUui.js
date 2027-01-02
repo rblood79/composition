@@ -1,0 +1,1 @@
+import{Eo as e,mo as t}from"./publish-BF1aE65i.js";var n=t();function r(t){return(0,n.jsx)(e,{...t,className:`react-aria-Text`})}export{r as t};
