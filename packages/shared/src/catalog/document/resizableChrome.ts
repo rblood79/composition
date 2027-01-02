@@ -85,7 +85,7 @@ const scale = (state: ResizableChromeState, groupAxis: "row" | "column") => {
 
 /** The DOM's pill · grip rules (the Handle rule's `rootSelectors` — pseudo element and child only). */
 const chromeStyles: Record<string, Record<string, string>> = {
-  '&[data-variant="pill"]::before': {
+  "&{variant=pill}::before": {
     content: '""',
     position: "absolute",
     top: "50%",
@@ -96,32 +96,32 @@ const chromeStyles: Record<string, Record<string, string>> = {
     background: RESIZABLE_PILL.states.rest.color,
     transition: `transform ${RESIZABLE_PILL.duration}ms ${RESIZABLE_PILL.easing}, background-color ${RESIZABLE_PILL.duration}ms ${RESIZABLE_PILL.easing}`,
   },
-  '&[data-orientation="horizontal"][data-variant="pill"]::before': {
+  "&{orientation=horizontal}{variant=pill}::before": {
     width: `${RESIZABLE_PILL.thickness}px`,
     height: `${RESIZABLE_PILL.length}px`,
     transform: scale("rest", "row"),
   },
-  '&[data-orientation="vertical"][data-variant="pill"]::before': {
+  "&{orientation=vertical}{variant=pill}::before": {
     width: `${RESIZABLE_PILL.length}px`,
     height: `${RESIZABLE_PILL.thickness}px`,
     transform: scale("rest", "column"),
   },
-  '&[data-orientation="horizontal"][data-variant="pill"]:not([aria-disabled="true"]):hover::before':
+  "&{orientation=horizontal}{variant=pill}:not({!aria-disabled=true}):hover::before":
     {
       transform: scale("hover", "row"),
       background: RESIZABLE_PILL.states.hover.color,
     },
-  '&[data-orientation="vertical"][data-variant="pill"]:not([aria-disabled="true"]):hover::before':
+  "&{orientation=vertical}{variant=pill}:not({!aria-disabled=true}):hover::before":
     {
       transform: scale("hover", "column"),
       background: RESIZABLE_PILL.states.hover.color,
     },
-  '&[data-orientation="horizontal"][data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before':
+  "&{orientation=horizontal}{variant=pill}{pressed}:not({!aria-disabled=true})::before":
     {
       transform: scale("pressed", "row"),
       background: RESIZABLE_PILL.states.pressed.color,
     },
-  '&[data-orientation="vertical"][data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before':
+  "&{orientation=vertical}{variant=pill}{pressed}:not({!aria-disabled=true})::before":
     {
       transform: scale("pressed", "column"),
       background: RESIZABLE_PILL.states.pressed.color,
@@ -131,8 +131,8 @@ const chromeStyles: Record<string, Record<string, string>> = {
   //  before any move, as reui's `active:` pill; 2026-12-06.)
   // (prefers-reduced-motion — the running Handle marks it; the generated sheet has no media block
   //  for a pseudo element.)
-  "&[data-reduced-motion]::before": { transition: "none" },
-  "& > .resizable-grip": {
+  "&{reduced-motion}::before": { transition: "none" },
+  "& > @.resizable-grip": {
     position: "absolute",
     top: "50%",
     left: "50%",
@@ -145,11 +145,11 @@ const chromeStyles: Record<string, Record<string, string>> = {
     "pointer-events": "none",
     "z-index": "2",
   },
-  '&[data-orientation="horizontal"] > .resizable-grip': {
+  "&{orientation=horizontal} > @.resizable-grip": {
     width: `${RESIZABLE_GRIP.across}px`,
     height: `${RESIZABLE_GRIP.along}px`,
   },
-  '&[data-orientation="vertical"] > .resizable-grip': {
+  "&{orientation=vertical} > @.resizable-grip": {
     width: `${RESIZABLE_GRIP.along}px`,
     height: `${RESIZABLE_GRIP.across}px`,
   },
@@ -169,9 +169,9 @@ export function catalogGanttResizerSelectors(): Record<
   string,
   { styles: Record<string, string> }
 > {
-  const box = "& > .gantt-list-resizer";
-  const resizer = `${box} .react-aria-ColumnResizer`;
-  const pill = `&[data-handle-variant="pill"] > .gantt-list-resizer .react-aria-ColumnResizer`;
+  const box = "& > @.gantt-list-resizer";
+  const resizer = `${box} @ColumnResizer`;
+  const pill = `&{handle-variant=pill} > @.gantt-list-resizer @ColumnResizer`;
   const pillState = (state: ResizableChromeState) => ({
     transform: scale(state, "row"),
     background: RESIZABLE_PILL.states[state].color,
@@ -205,14 +205,14 @@ export function catalogGanttResizerSelectors(): Record<
       opacity: "0",
       "pointer-events": "none",
     },
-    [`${resizer}:is([data-hovered], :active, [data-resizing])::before`]: {
+    [`${resizer}:is({hovered}, :active, {resizing})::before`]: {
       opacity: "1",
     },
-    [`${resizer}[data-resizing]::before`]: {
+    [`${resizer}{resizing}::before`]: {
       width: "2px",
       background: "var(--informative)",
     },
-    [`${resizer}[data-focus-visible]`]: {
+    [`${resizer}{focus-visible}`]: {
       outline: "var(--focus-ring-width) solid var(--focus-ring)",
       "outline-offset": "var(--focus-ring-inset-offset)",
     },
@@ -226,9 +226,9 @@ export function catalogGanttResizerSelectors(): Record<
       opacity: "1",
       ...pillState("rest"),
     },
-    [`${pill}[data-hovered]::before`]: pillState("hover"),
+    [`${pill}{hovered}::before`]: pillState("hover"),
     // (Pressed from the pointerdown on — `:active`, before RAC's `data-resizing` at the first move.)
-    [`${pill}:is(:active, [data-resizing])::before`]: {
+    [`${pill}:is(:active, {resizing})::before`]: {
       ...pillState("pressed"),
       width: `${RESIZABLE_PILL.thickness}px`,
     },

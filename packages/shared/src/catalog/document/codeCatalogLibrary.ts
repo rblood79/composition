@@ -30,7 +30,7 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import { primitiveRegistration } from "../componentCatalog";
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import { codeExecutionVocabulary } from "./executionVocabulary";
 import { buildCatalogLibrary } from "./library";
 import {
@@ -213,7 +213,7 @@ function textDefinition(
     (type === "Text" && props.elementType?.kind !== "enum")
   )
     throw new Error(`CODE_CATALOG_BINDING_UNSUPPORTED:${type}`);
-  const rule = activeComponentRulesTable()[type];
+  const rule = activeNeutralRulesTable()[type];
   if (!rule || rule.defaultVariant !== "default" || rule.defaultSize !== "M")
     throw new Error(`CODE_CATALOG_RULE_UNSUPPORTED:${type}`);
   const variant = rule.variants.default;
@@ -283,7 +283,7 @@ function buttonDefinition(
   const registration = primitiveRegistration(type);
   if (registration?.kind !== "primitive")
     throw new Error(`CODE_CATALOG_REGISTRATION_MISSING:${type}`);
-  const rule = activeComponentRulesTable()[type];
+  const rule = activeNeutralRulesTable()[type];
   const accepts: Record<string, ValueType> = {};
   for (const [key, contract] of Object.entries(
     registration.binding.props.accepts,
@@ -593,7 +593,7 @@ function glyphDefinition(
   const registration = primitiveRegistration(type);
   if (registration?.kind !== "primitive")
     throw new Error(`CODE_CATALOG_REGISTRATION_MISSING:${type}`);
-  const rule = activeComponentRulesTable()[type];
+  const rule = activeNeutralRulesTable()[type];
   const color = paintAt(rule.variants.default?.paint.color);
   if (!color) throw new Error(`CODE_CATALOG_GLYPH_COLOR_MISSING:${type}`);
   const sizes: Record<string, VisualValues> = {};
@@ -641,7 +641,7 @@ function selectValueDefinition(
   const registration = primitiveRegistration("SelectValue");
   if (registration?.kind !== "primitive")
     throw new Error("CODE_CATALOG_REGISTRATION_MISSING:SelectValue");
-  const rule = activeComponentRulesTable().SelectValue;
+  const rule = activeNeutralRulesTable().SelectValue;
   const text = paintAt(rule.variants.default?.paint.color);
   if (!text) throw new Error("CODE_CATALOG_SELECT_VALUE_COLOR_MISSING");
   const sizes: Record<string, VisualValues> = {};
@@ -707,7 +707,7 @@ function withRuleBox(
   tokens: Map<LibraryTokenId, LibraryToken> = new Map(),
 ): LibraryDefinition {
   const definition = withSlotContract(input);
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     definition.name
   ];
   if (!rule || definition.mode === "composite") return definition;
@@ -780,7 +780,7 @@ function withRuleParts(
         ? definition.name
         : undefined);
     if (definition.mode === "composite" || !ruleId) return definition;
-    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+    const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
       ruleId
     ];
     const sized = !!definition.propChoices?.size;
@@ -1234,11 +1234,11 @@ export function codeCatalogLibraryInputs(
   for (const definition of sourceDefinitions)
     if (definition.ruleId)
       rules[definition.ruleId] = (
-        activeComponentRulesTable() as Record<string, ComponentRule>
+        activeNeutralRulesTable() as Record<string, ComponentRule>
       )[definition.ruleId];
   // (ADR-353 — the rows the scope's code reads by a constant name: declared, held with the scope)
   for (const ruleId of scoped?.scope.rules ?? []) {
-    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+    const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
       ruleId
     ];
     if (rule) rules[ruleId] ??= rule;

@@ -16,7 +16,7 @@ import type { ComponentRuleStateStyles } from "../../types/catalog-style.types";
 type Trees = Readonly<Record<string, ComponentRuleStateStyles>>;
 
 /** The key the row's box leaves sit at — `manualBoxRules` reads them here. */
-export const TREE_ROW_KEY = "& .react-aria-TreeItem%";
+export const TREE_ROW_KEY = "& @TreeItem%";
 /**
  * The row's corner — S2 TreeView `borderRadius: 'sm'`. One step for the sheet's variable and the
  * Canvas row's token (the TreeItem rule's sizes): the Canvas row was square (`{radius.none}`), so
@@ -25,7 +25,7 @@ export const TREE_ROW_KEY = "& .react-aria-TreeItem%";
 const TREE_ROW_RADIUS_STEP = "sm";
 export const TREE_ROW_RADIUS = `{radius.${TREE_ROW_RADIUS_STEP}}` as const;
 
-const CHEVRON = '& .react-aria-TreeItem .react-aria-Button[slot="chevron"]';
+const CHEVRON = "& @TreeItem @Button{slot=chevron}";
 const ROW_HOVER = "color-mix(in srgb, var(--fg-emphasis) 7%, var(--bg))";
 
 export const TREE_PART_STATE_STYLES: Trees = {
@@ -52,10 +52,10 @@ export const TREE_PART_STATE_STYLES: Trees = {
     },
   },
   // (what a drop indicator's margin reads: the selection checkbox · the drag handle columns)
-  '&[data-selection-mode="multiple"]%': {
+  "&{selection-mode=multiple}%": {
     "--checkbox-width": { default: "20px" },
   },
-  "&[data-allows-dragging]%": {
+  "&{allows-dragging}%": {
     "--drag-button-width": { default: "23px" },
   },
   [TREE_ROW_KEY]: {
@@ -109,10 +109,10 @@ export const TREE_PART_STATE_STYLES: Trees = {
   },
   // (a row that can be dragged starts closer to its handle; a dragged one dims — the state vocabulary has no
   //  `isDragging`, so the attribute stays in the key)
-  "& .react-aria-TreeItem[data-allows-dragging]%": {
+  "& @TreeItem{allows-dragging}%": {
     paddingLeft: { default: "var(--spacing-2xs)" },
   },
-  "& .react-aria-TreeItem[data-dragging]%": {
+  "& @TreeItem{dragging}%": {
     opacity: { default: "0.6" },
   },
   // The chevron button: a bare box around the glyph (`all: unset`), the level indent before it — S2 TreeView's
@@ -137,7 +137,7 @@ export const TREE_PART_STATE_STYLES: Trees = {
   },
   // ADR-256 Phase 5h — the glyph is an Icon node (`div.react-aria-Icon > svg`): its box is the svg's, as the
   //   Canvas sizes the Icon.
-  [`${CHEVRON} .react-aria-Icon%`]: {
+  [`${CHEVRON} @Icon%`]: {
     height: { default: "auto" },
   },
   [`${CHEVRON} svg%`]: {
@@ -149,21 +149,20 @@ export const TREE_PART_STATE_STYLES: Trees = {
     stroke: { default: "currentColor" },
     strokeWidth: { default: "2px" },
   },
-  [`& .react-aria-TreeItem[data-has-child-items] .react-aria-Button[slot="chevron"]%`]:
-    {
-      visibility: { default: "visible" },
-    },
+  [`& @TreeItem{has-child-items} @Button{slot=chevron}%`]: {
+    visibility: { default: "visible" },
+  },
   // The expanded item turns its chevron glyph only — the Canvas draws the turned glyph (`chevron-right` →
   //   `chevron-down`), so a replaced Icon keeps its glyph on both (ADR-256 Phase 8, as the Disclosure trigger's).
-  [`& .react-aria-TreeItem[data-expanded] .react-aria-Button[slot="chevron"] .react-aria-Icon[data-icon="chevron-right"] svg%`]:
+  [`& @TreeItem{expanded} @Button{slot=chevron} @Icon{icon=chevron-right} svg%`]:
     {
       rotate: { default: "90deg" },
     },
-  "& .react-aria-TreeItem% .react-aria-Button": {
+  "& @TreeItem% @Button": {
     color: { isSelected: "var(--fg-on-accent)" },
   },
   // The row's own action button (a slot-less Button at the row's end).
-  "& .react-aria-TreeItem .react-aria-Button:not([slot])%": {
+  "& @TreeItem @Button:not({slot})%": {
     marginLeft: { default: "auto" },
     background: {
       default: "transparent",
@@ -178,16 +177,15 @@ export const TREE_PART_STATE_STYLES: Trees = {
   },
   // (2026-11-23: a disabled row's label — S2 `gray-400` reaches the row's text; the Text keeps
   //  its own `--fg` otherwise. The Canvas: `catalogDisabledTreeItemLabelItem`.)
-  "& .react-aria-TreeItem% .react-aria-Text": {
+  "& @TreeItem% @Text": {
     color: { isDisabled: "var(--fg-disabled)" },
   },
   // (S2 `expandButton` `isDisabled: disabled` — the chevron glyph; its Icon keeps its own `--fg`
   //  otherwise. The Canvas: the TreeItem rule's `isDisabled` paint, `catalogTreeChevronGlyphItem`.)
-  '& .react-aria-TreeItem% .react-aria-Button[slot="chevron"] .react-aria-Icon':
-    {
-      color: { isDisabled: "var(--fg-disabled)" },
-    },
-  '& .react-aria-TreeItem [slot="drag"]%': {
+  "& @TreeItem% @Button{slot=chevron} @Icon": {
+    color: { isDisabled: "var(--fg-disabled)" },
+  },
+  "& @TreeItem {slot=drag}%": {
     all: { default: "unset" },
     width: { default: "15px" },
     textAlign: { default: "center" },
@@ -198,27 +196,27 @@ export const TREE_PART_STATE_STYLES: Trees = {
     },
   },
   // The selection checkbox in a row: the colours the tree gives it, no padding, no shrink.
-  "& .react-aria-TreeItem .react-aria-Checkbox%": {
+  "& @TreeItem @Checkbox%": {
     "--selected-color": { default: "var(--accent)" },
     "--selected-color-pressed": { default: "var(--accent)" },
     "--checkmark-color": { default: "var(--fg-on-accent)" },
     "--background-color": { default: "var(--accent-subtle)" },
   },
-  '& .react-aria-TreeItem .react-aria-Checkbox[slot="selection"]%': {
+  "& @TreeItem @Checkbox{slot=selection}%": {
     padding: { default: "0" },
     flexShrink: { default: "0" },
   },
   // (선택이 이어진 항목끼리 모서리를 붙인다)
-  "& .react-aria-TreeItem%:has(+ [data-selected])": {
+  "& @TreeItem%:has(+ {selected})": {
     borderEndStartRadius: { isSelected: "0" },
     borderEndEndRadius: { isSelected: "0" },
   },
-  "& .react-aria-TreeItem[data-selected] + .react-aria-TreeItem%": {
+  "& @TreeItem{selected} + @TreeItem%": {
     borderStartStartRadius: { isSelected: "0" },
     borderStartEndRadius: { isSelected: "0" },
   },
   // A drop indicator beside a row: inset by the columns before the label.
-  "& .react-aria-DropIndicator%": {
+  "& @DropIndicator%": {
     outline: {
       isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
     },

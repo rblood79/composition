@@ -15,7 +15,7 @@ import type {
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
 import { resolveToken, type TokenRef } from "@composition/rendering";
-import { activeComponentRulesTable } from "../../../../../../packages/shared/src/catalog/designSystem/active";
+import { activeNeutralRulesTable } from "../../../../../../packages/shared/src/catalog/designSystem/active";
 import { catalogDerivedPropsDependents } from "../../../../../../packages/shared/src/catalog/runtime/presence";
 import { TREE_ROW_KEY } from "../../../../../../packages/shared/src/catalog/rule/treeDom";
 import type { CatalogConsumerNode } from "../compositionRoot";
@@ -142,7 +142,7 @@ describe("a Tree's selected rows", () => {
   it("take the sheet's corner, square between two that touch in the drawn order", async () => {
     // (the sheet's row corner — `var(--radius-sm)`; the Canvas's is the same step)
     const sheet = (
-      activeComponentRulesTable().Tree!.partStateStyles![TREE_ROW_KEY] as {
+      activeNeutralRulesTable().Tree!.partStateStyles![TREE_ROW_KEY] as {
         borderRadius: { default: string };
       }
     ).borderRadius.default;

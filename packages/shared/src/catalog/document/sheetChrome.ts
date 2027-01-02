@@ -8,7 +8,7 @@ export const SHEET_HANDLE = {
 } as const;
 
 const handleStyles: Record<string, Record<string, string>> = {
-  "& > .sheet-handle": {
+  "& > @.sheet-handle": {
     position: "absolute",
     "z-index": "2",
     "border-radius": `${SHEET_HANDLE.radius}px`,
@@ -27,7 +27,7 @@ const handleStyles: Record<string, Record<string, string>> = {
             ? "left"
             : "right";
         return [
-          `&[data-swipe-direction='${direction}'] > .sheet-handle`,
+          `&{swipe-direction='${direction}'} > @.sheet-handle`,
           {
             [edge]: `${SHEET_HANDLE.inset}px`,
             [vertical ? "left" : "top"]: "50%",
@@ -39,7 +39,7 @@ const handleStyles: Record<string, Record<string, string>> = {
       },
     ),
   ),
-  "&[data-has-descendants] > .sheet-handle": { opacity: "0" },
+  "&{has-descendants} > @.sheet-handle": { opacity: "0" },
 };
 export const SHEET_HANDLE_SELECTORS = Object.fromEntries(
   Object.entries(handleStyles).map(([selector, styles]) => [

@@ -16,8 +16,10 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
-import { deriveRuleCopies } from "../rule/ruleCopies";
+import { deriveRuleCopies, NEUTRAL_SPELLING } from "../rule/ruleCopies";
+import { registerNeutralRules } from "../connection/neutralRegistry";
 import { designSystemKey } from "./active";
+import { DEFAULT_NEUTRAL_RULE_TABLE } from "./defaultRuleTableSource";
 import { defaultPairKeys, pairKey, ruleContrastPairs } from "./contrastPairs";
 import {
   runningDesignSystemContract,
@@ -25,6 +27,7 @@ import {
 } from "./contract";
 import { requireWholeDefaultRuleTable } from "./defaultRuleTableSource";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
+import { connectRules, neutralRules } from "../connection/webSelectors";
 import { restoreStoredRule } from "./storedRule";
 import type {
   ActiveDesignSystem,
@@ -167,7 +170,8 @@ export function hydrateDesignSystem(
       ],
     };
   }
-  const replaced = restoreStoredRule(stored.rules) as Record<
+  // (Read in the neutral spelling, as the default table is; the set's own table spells it back.)
+  const neutral = restoreStoredRule(neutralRules(stored.rules)) as Record<
     string,
     {
       sizes?: Record<string, object>;
@@ -176,16 +180,23 @@ export function hydrateDesignSystem(
     }
   >;
   // (the getters read the installed maps — the active set's tokens after the theme install)
-  defineRuleLengthForms(replaced, (ref: TokenRef) => resolveToken(ref));
-  for (const [type, rule] of Object.entries(replaced)) {
+  defineRuleLengthForms(neutral, (ref: TokenRef) => resolveToken(ref));
+  for (const [type, rule] of Object.entries(neutral)) {
     stateControlPadding(type, rule.sizes, rule.defaultSize);
     // (ADR-348 — the values another value says, built where the table is: both consumers read them)
-    deriveRuleCopies(type, rule as Record<string, unknown>);
+    deriveRuleCopies(type, rule as Record<string, unknown>, NEUTRAL_SPELLING);
   }
+  const replaced = connectRules(neutral);
   const table = Object.freeze({
     ...SPECTRUM2_DESIGN_SYSTEM.table,
     ...replaced,
   }) as unknown as Readonly<ComponentRulesTable>;
+  const neutralTable = Object.freeze({
+    ...DEFAULT_NEUTRAL_RULE_TABLE,
+    ...neutral,
+  }) as unknown as Readonly<ComponentRulesTable>;
+  for (const rule of Object.values(neutral)) Object.freeze(rule);
+  registerNeutralRules(table, neutralTable);
   // (the replaced rules' getters stay — freeze keeps accessor properties)
   for (const rule of Object.values(replaced)) Object.freeze(rule);
   const set: ActiveDesignSystem = Object.freeze({

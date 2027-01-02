@@ -4,8 +4,12 @@
  * written out from reui (rest 4 × 24 · hover 4 × 40 · pressed 6 × 48, grip 4 × 24 — 2026-12-06).
  */
 import { describe, expect, it } from "vitest";
-import { RESIZABLE_CHROME_SELECTORS } from "../../../../../../packages/shared/src/catalog/document/resizableChrome";
+import { RESIZABLE_CHROME_SELECTORS as NEUTRAL_CHROME } from "../../../../../../packages/shared/src/catalog/document/resizableChrome";
+import { connectRules } from "../../../../../../packages/shared/src/catalog/connection/webSelectors";
 import { catalogResizableHandleShapes } from "../ruleShapes";
+
+// (as the DOM sheet spells them)
+const RESIZABLE_CHROME_SELECTORS = connectRules(NEUTRAL_CHROME);
 
 const handle = (
   props: Record<string, unknown>,

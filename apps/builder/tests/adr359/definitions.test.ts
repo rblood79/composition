@@ -106,95 +106,62 @@ it("the slot table of the installed side decides no definition (G11)", async () 
   expectFrozen("slot-receivers", { now, withoutMenu, withoutAny });
 });
 
-/** The same value with every string — keys too — put through `change`; getters and lengths are kept. */
-function renamed<T>(
-  value: T,
-  change: (text: string) => string,
-  memo = new Map<unknown, unknown>(),
-): T {
-  if (typeof value === "string") return change(value) as T;
-  if (value === null || typeof value !== "object") return value;
-  if (memo.has(value)) return memo.get(value) as T;
-  let changed = false;
-  const own: PropertyDescriptorMap = {};
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
-    const name = typeof key === "string" ? change(key) : key;
-    changed ||= name !== key;
-    if ("value" in descriptor) {
-      const item = renamed(descriptor.value as unknown, change, memo);
-      changed ||= !Object.is(item, descriptor.value);
-      descriptor.value = item;
-    }
-    own[name as string] = descriptor;
-  }
-  const result = changed
-    ? Object.defineProperties(
-        Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value)),
-        own,
-      )
-    : value;
-  memo.set(value, result);
-  return result as T;
+/**
+ * ADR-359 G2 — the active set as another implementation would connect it: the same neutral rules,
+ * spelled by `change`. What the document's side makes of them must not move.
+ */
+async function reconnect(
+  name: string,
+  change: Partial<
+    import("../../../../packages/shared/src/catalog/connection/webSelectors").CatalogSelectorConnection
+  >,
+) {
+  const c = await catalog();
+  const { connectRules, WEB_CONNECTION } =
+    await import("../../../../packages/shared/src/catalog/connection/webSelectors");
+  const { registerNeutralRules } =
+    await import("../../../../packages/shared/src/catalog/connection/neutralRegistry");
+  const { NEUTRAL_RULES_TABLE } =
+    await import("../../../../packages/shared/src/catalog/generated/componentRulesTable");
+  const set = c.activeDesignSystem();
+  const table = connectRules(NEUTRAL_RULES_TABLE, {
+    ...WEB_CONNECTION,
+    ...change,
+  });
+  registerNeutralRules(table, NEUTRAL_RULES_TABLE);
+  // (the DOM side does see another spelling — the mock is no no-op)
+  expect(same(table, set.table)).toBe(Object.keys(change).length === 0);
+  c.setActiveDesignSystem({ ...set, id: `adr359-${name}`, table });
+  return () => c.setActiveDesignSystem(set);
 }
 
-it("FAILS NOW (Phase 4, G2) — the DOM's spelling in a rule decides the parts of the definitions", async () => {
+it("the DOM's spelling does not decide the parts of the definitions (G2)", async () => {
   const c = await catalog();
-  const set = c.activeDesignSystem();
   const before = c.codeCatalogLibraryInputs();
-  const count = (inputs: typeof before) =>
-    inputs.sourceDefinitions.reduce(
-      (sum, definition) => sum + (definition.partRules?.length ?? 0),
-      0,
-    );
-  const with_ = (name: string, change: (text: string) => string) => {
-    c.setActiveDesignSystem({
-      ...set,
-      id: `adr359-${name}`,
-      table: renamed(set.table, change),
-    });
+  for (const [name, change] of [
+    ["same", {}],
+    ["class", { libraryPart: (role: string) => `.test-class-${role}` }],
+    ["slot", { slot: "data-testslot" }],
+    ["data", { condition: (key: string) => `testdata-${key}` }],
+  ] as const) {
+    const restore = await reconnect(name, change);
     try {
       const after = c.codeCatalogLibraryInputs();
-      const changed = after.sourceDefinitions.filter(
-        (definition, index) =>
-          !same(
-            definition.partRules,
-            before.sourceDefinitions[index]!.partRules,
-          ),
-      );
-      return {
-        partRules: count(after),
-        definitionsChanged: changed.length,
-        templatesKept: same(after.templates, before.templates),
-        of: Object.fromEntries(
-          ["Card", "Select", "Slider"].map((name) => [
-            name,
-            after.sourceDefinitions.find(
-              (definition) => definition.id === `lib:definition:type-${name}`,
-            )?.partRules?.length ?? 0,
-          ]),
-        ),
-      };
+      expect([
+        name,
+        same(after.sourceDefinitions, before.sourceDefinitions),
+      ]).toEqual([name, true]);
+      expect([name, same(after.templates, before.templates)]).toEqual([
+        name,
+        true,
+      ]);
     } finally {
-      c.setActiveDesignSystem(set);
+      restore();
     }
-  };
-  const now = {
-    unchanged: with_("same", (text) => text),
-    class: with_("class", (text) =>
-      text.replaceAll(".react-aria-", ".test-class-"),
-    ),
-    slot: with_("slot", (text) => text.replaceAll("[slot=", "[data-testslot=")),
-    data: with_("data", (text) => text.replaceAll("[data-", "[testdata-")),
-  };
-  expect(now.unchanged).toMatchObject({
-    partRules: count(before),
-    definitionsChanged: 0,
-  });
-  expectFrozen("rule-spelling", now);
+  }
 });
 
-it("FAILS NOW (Phase 4, G2) — a Badge dot loses its size when only data-dot is spelt otherwise", async () => {
+it("a Badge dot keeps its size when data-dot is spelt otherwise (G2)", async () => {
   const c = await catalog();
   const { CatalogGraph, createCatalogGraph } =
     await import("../../../../packages/shared/src/catalog/document/graph");
@@ -237,40 +204,20 @@ it("FAILS NOW (Phase 4, G2) — a Badge dot loses its size when only data-dot is
       }),
     );
   };
-  const set = c.activeDesignSystem();
-  const before = c.codeCatalogLibraryInputs();
-  const own = set.table.Badge as unknown as Json;
-  c.setActiveDesignSystem({
-    ...set,
-    id: "adr359-badge",
-    table: {
-      ...set.table,
-      Badge: renamed(own, (item) =>
-        item.replaceAll("[data-dot]", "[data-dot-new]"),
-      ),
-    } as never,
+  const now = boxes(library);
+  const restore = await reconnect("badge", {
+    condition: (key: string) =>
+      key === "dot" ? "data-dot-new" : `data-${key}`,
   });
   try {
-    const after = c.codeCatalogLibraryInputs();
-    expect({
-      partRules: same(
-        before.sourceDefinitions.map((item) => item.partRules),
-        after.sourceDefinitions.map((item) => item.partRules),
-      ),
-      templates: same(before.templates, after.templates),
-    }).toEqual({ partRules: true, templates: true });
-    const now = {
-      now: boxes(library),
-      renamed: boxes(await c.buildCodeCatalogLibrary()),
-    };
-    expect(now.renamed).not.toEqual(now.now);
-    expectFrozen("badge-dot", now);
+    expect(boxes(await c.buildCodeCatalogLibrary())).toEqual(now);
+    expect(now).toMatchObject({ "M-true": { width: 10, height: 10 } });
   } finally {
-    c.setActiveDesignSystem(set);
+    restore();
   }
 });
 
-it("FAILS NOW (Phase 4, G2) — the Canvas loses a disabled ListBox description's color with the class", async () => {
+it("the Canvas keeps a disabled ListBox description's color with another class (G2)", async () => {
   const c = await catalog();
   const { catalogListBoxDescriptionColor: color } =
     await import("../../../../packages/shared/src/catalog/runtime/presence");
@@ -279,25 +226,15 @@ it("FAILS NOW (Phase 4, G2) — the Canvas loses a disabled ListBox description'
     resting: color(false, false, false) ?? null,
     hoveredDisabled: color(true, false, true) ?? null,
   });
-  const set = c.activeDesignSystem();
   const now = read();
-  c.setActiveDesignSystem({
-    ...set,
-    id: "adr359-listbox",
-    table: {
-      ...set.table,
-      ListBox: renamed(set.table.ListBox as unknown as Json, (item) =>
-        item.replaceAll(
-          ".react-aria-ListBoxItem[data-disabled]",
-          ".test-class-ListBoxItem[data-disabled]",
-        ),
-      ),
-    } as never,
+  const restore = await reconnect("listbox", {
+    libraryPart: (role: string) => `.test-class-${role}`,
   });
   try {
-    expectFrozen("listbox-description", { now, renamed: read() });
+    expect(read()).toEqual(now);
+    expect(now.disabled).toBe("{color.disabled-content}");
   } finally {
-    c.setActiveDesignSystem(set);
+    restore();
   }
 });
 

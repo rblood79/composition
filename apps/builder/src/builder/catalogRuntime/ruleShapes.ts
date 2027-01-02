@@ -4,7 +4,7 @@ import { edgePixels } from "./boxModel";
 import { catalogOtpInputShapes } from "./otpInputShapes";
 import { isGanttPart } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
 import { calendarShapeRenderer } from "./eventCalendarShapeLoader";
-import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
+import { activeNeutralRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
 import {
   catalogResizableGripRect,
   catalogResizablePillRect,
@@ -1640,10 +1640,7 @@ export function catalogCalendarGridPaintProps(
 ): Record<string, unknown> | undefined {
   const states = (type: string) =>
     ((
-      activeComponentRulesTable() as Record<
-        string,
-        { partStateStyles?: unknown }
-      >
+      activeNeutralRulesTable() as Record<string, { partStateStyles?: unknown }>
     )[type]?.partStateStyles ?? {}) as Record<string, Record<string, unknown>>;
   // (The rule's state tree at those conditions — the generated sheet's cascade, `rulePaint`'s read.)
   const at = (tree: unknown, conditions: ConditionSet) =>
@@ -1659,8 +1656,8 @@ export function catalogCalendarGridPaintProps(
     }
   };
   const selected = { isSelected: true };
-  const cell = states("Calendar")["& .react-aria-CalendarCell%"] ?? {};
-  const after = states("Calendar")["& .react-aria-CalendarCell%::after"] ?? {};
+  const cell = states("Calendar")["& @CalendarCell%"] ?? {};
+  const after = states("Calendar")["& @CalendarCell%::after"] ?? {};
   const band = Object.entries(states("RangeCalendar")).find(
     ([selector, decl]) =>
       selector.endsWith("::before") &&

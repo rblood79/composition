@@ -76,7 +76,7 @@ export const ACTION_BAR_RULE: ComponentRule = {
       delegation: [],
       staticSelectors: {
         // the clear button ↔ count of the summary frame (the origin authors no gap — both consumers read this)
-        "> div:not(.react-aria-ActionButtonGroup)": {
+        "> div:not(@ActionButtonGroup)": {
           "column-gap": "var(--spacing-xs)",
         },
       },
@@ -112,7 +112,7 @@ export const SELECT_BOX_GROUP_RULE: ComponentRule = {
         },
       },
       rootSelectors: {
-        '&[data-selection-mode="single"] [slot="selection"]': {
+        "&{selection-mode=single} {slot=selection}": {
           styles: { display: "none" },
         },
       },
@@ -186,7 +186,7 @@ export const SELECT_BOX_RULE: ComponentRule = {
             },
             nested: [
               {
-                selector: '> [slot="label"]',
+                selector: "> {slot=label}",
                 styles: { "text-align": "center" },
               },
             ],
@@ -220,7 +220,7 @@ export const SELECT_BOX_RULE: ComponentRule = {
             },
             nested: [
               {
-                selector: '> [slot="illustration"]',
+                selector: "> {slot=illustration}",
                 styles: {
                   "grid-column": "1",
                   "grid-row": "1 / 3",
@@ -229,7 +229,7 @@ export const SELECT_BOX_RULE: ComponentRule = {
                 },
               },
               {
-                selector: '> [slot="label"]',
+                selector: "> {slot=label}",
                 styles: {
                   "grid-column": "3",
                   "grid-row": "1",
@@ -240,7 +240,7 @@ export const SELECT_BOX_RULE: ComponentRule = {
                 },
               },
               {
-                selector: '> [slot="description"]',
+                selector: "> {slot=description}",
                 styles: {
                   "grid-column": "3",
                   "grid-row": "2",
@@ -250,11 +250,11 @@ export const SELECT_BOX_RULE: ComponentRule = {
               },
               {
                 selector:
-                  '&:has([slot="label"]):not(:has([slot="description"])) > [slot="illustration"]',
+                  "&:has({slot=label}):not(:has({slot=description})) > {slot=illustration}",
                 styles: { "grid-row": "1 / 2" },
               },
               {
-                selector: '&:not(:has([slot="illustration"]))',
+                selector: "&:not(:has({slot=illustration}))",
                 styles: { "grid-template-rows": "min-content" },
               },
             ],
@@ -263,13 +263,13 @@ export const SELECT_BOX_RULE: ComponentRule = {
       },
       rootSelectors: {
         // S2: the label and description inherit the item's `font: ui` (not the Text rule's size).
-        "& > .react-aria-Text.react-aria-Text": {
+        "& > @Text@Text": {
           styles: { "font-size": "inherit", "line-height": "inherit" },
         },
-        '&[data-orientation="vertical"] [slot="description"]': {
+        "&{orientation=vertical} {slot=description}": {
           styles: { display: "none" },
         },
-        '&[data-disabled] [slot="selection"]': { styles: { display: "none" } },
+        "&{disabled} {slot=selection}": { styles: { display: "none" } },
       },
     },
   },

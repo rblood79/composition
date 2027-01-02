@@ -230,6 +230,17 @@ function withBases(
 /** The keys a size block was given from the rule's default size (ADR-348 — `fillRuleSizeOmissions`). */
 const FILLED = new WeakMap<object, Map<string, object>>();
 
+/**
+ * ADR-359 — what is recorded of a size block, carried onto a copy that spells the rule otherwise
+ * (`connectRules`): its length refs and the keys it reads from the default size.
+ */
+export function carryRuleSizeRecords(from: object, to: object): void {
+  const refs = LENGTH_REFS.get(from);
+  if (refs) LENGTH_REFS.set(to, refs);
+  const filled = FILLED.get(from);
+  if (filled) FILLED.set(to, filled);
+}
+
 /** True when `key` of `block` is not the author's own — it reads the rule's default size (ADR-348). */
 export function isFilledSizeKey(block: object, key: string): boolean {
   return FILLED.get(block)?.has(key) ?? false;

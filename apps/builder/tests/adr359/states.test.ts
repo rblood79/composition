@@ -5,6 +5,9 @@
  */
 import "fake-indexeddb/auto";
 import { renderToStaticMarkup } from "react-dom/server";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
 import {
   openAdr296,
@@ -146,7 +149,7 @@ it("types whose element gets a state value the document states (`lost` is not ju
   expectFrozen("state-values-in-the-dom", now);
 });
 
-it("FAILS NOW (Phase 4, G3) — a general Group's error and read-only state never reach its element", async () => {
+it("a general Group's error and read-only state reach its element, as on the Canvas (G3)", async () => {
   const now: Record<string, unknown> = {};
   for (const key of ["isInvalid", "isReadOnly", "isDisabled"] as const) {
     const h = await openAdr296();
@@ -178,6 +181,14 @@ it("FAILS NOW (Phase 4, G3) — a general Group's error and read-only state neve
     } finally {
       h.workspace.dispose();
     }
+  }
+  for (const [key, seen] of Object.entries(now) as [
+    string,
+    { canvasShowsMark: boolean; domShowsMark: boolean; attributes: string[] },
+  ][]) {
+    expect([key, seen.canvasShowsMark]).toEqual([key, seen.domShowsMark]);
+    const attribute = `data-${key.slice(2).toLowerCase()}`;
+    expect([key, seen.attributes]).toEqual([key, [attribute]]);
   }
   expectFrozen("group-states", now);
 });
@@ -294,7 +305,7 @@ const FIELDS: readonly [
   ),
 ];
 
-it("FAILS NOW (Phase 4, G3) — a field's buttons: disabled in the DOM and not on the Canvas", async () => {
+it("a field's buttons are disabled on the Canvas as in the DOM (§5.2 — G3)", async () => {
   const now: Record<string, unknown> = {};
   for (const [type, cases] of FIELDS)
     for (const [name, props] of Object.entries(cases)) {
@@ -332,7 +343,98 @@ it("FAILS NOW (Phase 4, G3) — a field's buttons: disabled in the DOM and not o
         h.workspace.dispose();
       }
     }
+  for (const [name, buttons] of Object.entries(now))
+    for (const button of buttons as { canvas: boolean; dom: unknown }[])
+      if (typeof button.dom === "boolean")
+        expect([name, button]).toEqual([
+          name,
+          { ...button, canvas: button.dom },
+        ]);
   expectFrozen("field-buttons", now);
+});
+
+/** The Canvas's disabled state of each button of a field (and its glyph's), by its slot. */
+const buttonsOf = (h: Adr296Harness, id: NodeId) =>
+  Object.fromEntries(
+    [...h.workspace.root.canvasInputs.values()]
+      .filter(
+        (record) =>
+          record.id.includes(id) &&
+          record.bindingId === "button" &&
+          record.hidden !== true,
+      )
+      .map((record) => [
+        String(record.props.slot ?? "button"),
+        record.props.isDisabled === true ||
+          record.derivedProps?.isDisabled === true,
+      ]),
+  );
+
+it("a field's buttons follow an edit of the field (§5.2 — G3)", async () => {
+  const h = await openAdr296();
+  try {
+    const id = h.add("NumberField", number({ value: "50" }));
+    const both = (decrement: boolean, increment: boolean) =>
+      expect(buttonsOf(h, id)).toEqual({ decrement, increment });
+    const declare = (props: Record<string, AuthoredValue | undefined>) =>
+      h.run(
+        setFields({
+          targets: [{ kind: "node", id }],
+          props: Object.fromEntries(
+            Object.entries(props).map(([key, value]) => [
+              key,
+              value === undefined ? { kind: "remove" } : set(value),
+            ]),
+          ),
+        }),
+      );
+    both(false, false);
+    declare({ maxValue: 50 });
+    both(false, true);
+    declare({ maxValue: undefined });
+    both(false, false);
+    declare({ minValue: 50 });
+    both(true, false);
+    declare({ minValue: 0, isReadOnly: true });
+    both(true, true);
+    declare({ isReadOnly: false });
+    both(false, false);
+    // (Percent — RAC steps 0.01 when none is written.)
+    declare({
+      value: "1",
+      maxValue: 1,
+      step: undefined,
+      formatOptions: { style: "percent" },
+    });
+    both(false, true);
+    // (I4 — the derived state is written to no node.)
+    expect(JSON.stringify(h.node(id))).not.toContain("isDisabled");
+  } finally {
+    h.workspace.dispose();
+  }
+});
+
+it("a field in a read-only or disabled frame disables its buttons on both (G3)", async () => {
+  for (const flag of ["isDisabled", "isReadOnly"] as const) {
+    const h = await openAdr296();
+    try {
+      const frame = h.add("frame", { [flag]: true });
+      const id = h.add("NumberField", number({ value: "50" }), frame);
+      expect([flag, buttonsOf(h, id)]).toEqual([
+        flag,
+        { decrement: true, increment: true },
+      ]);
+      for (const button of markupOf(h, frame).querySelectorAll("button"))
+        expect([flag, isOff(button)]).toEqual([flag, true]);
+      h.declare(frame, { [flag]: false });
+      expect([flag, buttonsOf(h, id)]).toEqual([
+        flag,
+        { decrement: false, increment: false },
+      ]);
+    } finally {
+      h.workspace.dispose();
+    }
+  }
 });
 
 it("a condition keeps its owner whatever the installed state is named (G11)", async () => {
@@ -389,6 +491,35 @@ it("a condition keeps its owner whatever the installed state is named (G11)", as
     });
   } finally {
     keys.Button = own;
+    h.workspace.dispose();
+  }
+});
+
+it("the end of a NumberField's range is RAC's to keep: a visitor's step re-enables the button", async () => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const h = await openAdr296();
+  const host = document.body.appendChild(document.createElement("div"));
+  const view = createRoot(host);
+  try {
+    const id = h.add("NumberField", number({ value: "100" }));
+    expect(buttonsOf(h, id).increment).toBe(true);
+    await act(async () =>
+      view.render(
+        renderCatalogDom(h.workspace.root, h.workspace.recordsOfNode(id)[0]!),
+      ),
+    );
+    const button = (slot: string) =>
+      host.querySelector<HTMLButtonElement>(`button[slot="${slot}"]`)!;
+    expect(button("increment").disabled).toBe(true);
+    await act(async () => {
+      await userEvent.click(button("decrement"));
+    });
+    expect(button("increment").disabled).toBe(false);
+  } finally {
+    await act(async () => view.unmount());
+    host.remove();
     h.workspace.dispose();
   }
 });

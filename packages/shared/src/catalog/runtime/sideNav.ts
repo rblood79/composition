@@ -1,7 +1,8 @@
 import { resolveToken, type TokenRef } from "@composition/rendering";
 import {
-  activeComponentRulesTable,
+  activeNeutralRulesTable,
   derivedFromActiveSet,
+  neutralRulesOf,
 } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import { resolveStaticItemKey } from "../slotRoles";
@@ -323,7 +324,7 @@ export function catalogSideNavDerived(
 
 /** The S2 SideNav rules the Canvas reads (`structure` · state trees). */
 const rules = () =>
-  activeComponentRulesTable() as unknown as Record<
+  activeNeutralRulesTable() as unknown as Record<
     string,
     | {
         structure?: {
@@ -374,7 +375,7 @@ export function catalogSideNavPartLayout(
       paddingLeft: `${length(row?.containerStyles?.paddingLeft) + (level - 1) * indent}px`,
       // (The end too: the rule's box keys reach the engine as one horizontal padding.)
       paddingRight: catalogSideNavCollapsed(node, get, typeOf)
-        ? collapsedPart("& .react-aria-SideNavItem%", "paddingInlineEnd")
+        ? collapsedPart("& @SideNavItem%", "paddingInlineEnd")
         : String(row?.containerStyles?.paddingRight),
     };
   }
@@ -405,7 +406,7 @@ export function catalogSideNavPartLayout(
     const margin =
       written ??
       nav?.structure?.composition?.staticSelectors?.[
-        ".react-aria-SideNavSection:not(:first-child)"
+        "@SideNavSection:not(:first-child)"
       ]?.["margin-top"];
     const gap =
       typeOf(parent) === "SideNav"
@@ -420,28 +421,26 @@ export function catalogSideNavPartLayout(
   if (type === "Button" && node.props.slot === "chevron")
     return rowPart(CHEVRON) || undefined;
   if (type === "Icon" && !catalogSideNavChevronGlyphItem(node, get, typeOf)) {
-    const placed = rowPart("& > [role=gridcell] > .react-aria-Icon");
+    const placed = rowPart("& > {!role=~gridcell} > @Icon");
     if (!placed) return undefined;
     return catalogSideNavCollapsed(node, get, typeOf)
       ? {
           ...placed,
           marginRight: collapsedPart(
-            "& .react-aria-SideNavItem .react-aria-Icon%",
+            "& @SideNavItem @Icon%",
             "marginInlineEnd",
           ),
         }
       : placed;
   }
   if (type === "SideNavItemLink")
-    return (
-      rowPart("& > [role=gridcell] > .react-aria-SideNavItemLink") || undefined
-    );
+    return rowPart("& > {!role=~gridcell} > @SideNavItemLink") || undefined;
   if (type === "Text")
-    return rowPart("& > [role=gridcell] > .react-aria-Text") || undefined;
+    return rowPart("& > {!role=~gridcell} > @Text") || undefined;
   return undefined;
 }
 
-const CHEVRON = '& > [role=gridcell] > .react-aria-Button[slot="chevron"]';
+const CHEVRON = "& > {!role=~gridcell} > @Button{slot=chevron}";
 /**
  * A rule length in px — a px text, or an S2 sizing number's length ref (`scaled` — `{length.size.unit*n/1}`):
  * its desktop number in the installed maps (the DOM writes the ref's device formula).
@@ -454,7 +453,7 @@ function length(value: unknown): number {
 /** A collapsed panel's value for a part (the SideNavPanel rule's `partStateStyles` — the DOM's too). */
 function collapsedPart(selector: string, key: string): string {
   const states = (
-    activeComponentRulesTable().SideNavPanel as unknown as {
+    activeNeutralRulesTable().SideNavPanel as unknown as {
       partStateStyles: Record<string, Record<string, unknown>>;
     }
   ).partStateStyles[selector]?.[key];
@@ -464,7 +463,7 @@ function collapsedPart(selector: string, key: string): string {
 const rowParts = derivedFromActiveSet(
   (table) =>
     (
-      table.SideNavItem as unknown as {
+      neutralRulesOf(table).SideNavItem as unknown as {
         structure: {
           composition: {
             rootSelectors: Record<string, { styles: Record<string, string> }>;
@@ -610,7 +609,7 @@ export function catalogSideNavIndicator(
 ): { x: number; width: number; height: number; color: string } | undefined {
   const derived = row.derivedProps;
   if (derived?._sideNavCurrent !== true) return undefined;
-  const rule = activeComponentRulesTable().SideNavItem as unknown as {
+  const rule = activeNeutralRulesTable().SideNavItem as unknown as {
     structure: {
       composition: {
         rootSelectors: Record<string, { styles: Record<string, string> }>;

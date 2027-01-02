@@ -34,7 +34,7 @@ import {
   catalogContainerVariantRootRules,
 } from "./rulePartRules";
 import { RULE_TYPE_PROP_CONTRACTS } from "./itemLinks";
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import { evaluateConditionTree } from "../rule/conditionTree";
 import { ruleInheritsFontWeight } from "../rule/inheritedFont";
 import { paintAt } from "../rule/rulePaintTree";
@@ -516,7 +516,7 @@ export function ruleTypeDefinition(
   tokens: Map<LibraryTokenId, LibraryToken>,
 ): LibraryDefinition {
   const registration = primitiveRegistration(type);
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     type
   ];
   const accepts: Record<string, ValueType> = {};
@@ -976,7 +976,7 @@ export function applyManualBox(
 
 /** Every registered type with a primitive registration or a D3 rule. */
 export function registeredCatalogTypes(): string[] {
-  const types = new Set<string>(Object.keys(activeComponentRulesTable()));
+  const types = new Set<string>(Object.keys(activeNeutralRulesTable()));
   for (const type of primitiveRegistrationTypes()) types.add(type);
   return [...types].sort();
 }

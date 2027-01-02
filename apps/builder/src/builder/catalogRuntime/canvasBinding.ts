@@ -10,7 +10,7 @@ import {
   isGanttPart,
   timelineOwner,
 } from "../../../../../packages/shared/src/catalog/resolution/tableTimelineSource";
-import { activeComponentRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
+import { activeNeutralRulesTable } from "../../../../../packages/shared/src/catalog/designSystem/active";
 import { docCounters } from "../../../../../packages/shared/src/catalog/docCounters";
 import type { SideWidths } from "../workspace/canvas/styleConversion/borderGeometry";
 import { textFitsLine } from "../workspace/canvas/skia/textParagraphKey";
@@ -1584,7 +1584,7 @@ function rulePartNodeData(
 ): SkiaNodeData {
   const input: CatalogRuleShapeInput = {
     node: { ...node, props: { ...node.props, ...node.derivedProps } },
-    rule: activeComponentRulesTable()[type],
+    rule: activeNeutralRulesTable()[type],
     type,
     rect,
     authoredVisual: catalogAuthoredVisual(root, original),

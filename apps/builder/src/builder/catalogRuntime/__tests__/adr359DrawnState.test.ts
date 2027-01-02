@@ -1,6 +1,6 @@
 /** ADR-359 Phase 4 (G2) — the Canvas lays authored state values over a record's rest values. */
 import "fake-indexeddb/auto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
 import { stateWritesOf } from "../../../../../../packages/shared/src/catalog/document/stateTable";
@@ -122,3 +122,105 @@ it.each(["ActionBar", "Disclosure", "ToggleButton"])(
     }
   },
 );
+
+const toggled = async (rules: unknown, props = {}) => {
+  const h = await openAdr296();
+  const id = h.add("ToggleButton", { isSelected: true, ...props });
+  stated(h, id, rules);
+  const root = h.workspace.root;
+  const recordId = h.workspace.recordsOfNode(id)[0]!;
+  const label = () =>
+    [...root.drawnInputs.values()].find(
+      (record) =>
+        record.parentId === recordId && root.typeOf(record) === "Text",
+    )!;
+  return { h, id, recordId, root, label };
+};
+
+it("a state's text values reach the label inside, on the Canvas only (inherit)", async () => {
+  const { h, id, root, label } = await toggled({
+    selected: {
+      color: set("#aa0000"),
+      letterSpacing: set(4),
+      textTransform: set("uppercase"),
+    },
+  });
+  try {
+    expect(label().derivedProps?.color).toBe("#aa0000");
+    expect(label().inheritedText).toMatchObject({
+      letterSpacing: 4,
+      textTransform: "uppercase",
+    });
+    // What the DOM reads stays at rest.
+    expect(root.canvasInputs.get(label().id)!.derivedProps?.color).not.toBe(
+      "#aa0000",
+    );
+    // Turned off and on by edits, the label is sent to the engine with the state's values: the
+    //  plan reads the button above as the edit leaves it.
+    const sent = () =>
+      JSON.stringify(
+        (
+          root as unknown as {
+            styleFor(record: unknown): Record<string, unknown>;
+          }
+        ).styleFor(root.canvasInputs.get(label().id)!),
+      );
+    const update = vi.spyOn(
+      (root as unknown as { layout: { updateNodeStyle: () => void } }).layout,
+      "updateNodeStyle",
+    );
+    for (const isSelected of [false, true]) {
+      update.mockClear();
+      h.declare(id, { isSelected });
+      const last = (update.mock.calls as unknown as [string, unknown][])
+        .filter(([target]) => target === label().id)
+        .at(-1);
+      expect([isSelected, JSON.stringify(last?.[1])]).toEqual([
+        isSelected,
+        sent(),
+      ]);
+    }
+    // The rows taken away: the label is sent once more, without them.
+    update.mockClear();
+    stated(h, id, undefined);
+    expect(
+      (update.mock.calls as unknown as [string, unknown][]).some(
+        ([target]) => target === label().id,
+      ),
+    ).toBe(true);
+    h.declare(id, { isSelected: false });
+    expect(label().derivedProps?.color).not.toBe("#aa0000");
+    expect(label().inheritedText?.letterSpacing).toBeUndefined();
+  } finally {
+    h.workspace.dispose();
+  }
+});
+
+it("a state's border width covers the rest sides, as the sheet's shorthand", async () => {
+  const h = await openAdr296();
+  try {
+    const id = h.add("ToggleButton", { isSelected: true });
+    h.run((reader) => {
+      const entry = reader.getEntry(id) as NodeEntry;
+      return {
+        label: "State",
+        ops: [
+          {
+            kind: "put",
+            entry: {
+              ...entry,
+              visual: { ...entry.visual, borderTopWidth: set(8) },
+              stateRules: { selected: { borderWidth: set(2) } },
+            } as never,
+          },
+        ],
+      };
+    });
+    const visual = h.workspace.root.drawnInputs.get(
+      h.workspace.recordsOfNode(id)[0]!,
+    )!.visual as Record<string, unknown>;
+    expect([visual.borderWidth, visual.borderTopWidth]).toEqual([2, undefined]);
+  } finally {
+    h.workspace.dispose();
+  }
+});

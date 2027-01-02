@@ -115,7 +115,7 @@ export function toggleFieldLayout(
       },
     },
     {
-      childSelector: '> [slot="description"]',
+      childSelector: "> {slot=description}",
       prefix: `${prefix}-help`,
       variables: perSize((size) =>
         toggleHelpVariables(prefix, size as ToggleSize, help, options),

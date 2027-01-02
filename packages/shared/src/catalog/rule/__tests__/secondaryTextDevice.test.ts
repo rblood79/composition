@@ -4,8 +4,12 @@
  * ended smaller than the ladder's step. They read the step's variable like every other Text.
  */
 import { describe, expect, it } from "vitest";
-import { TIMELINE_ITEM_RULE } from "../timeline";
-import { STEP_RULE } from "../stepList";
+import { TIMELINE_ITEM_RULE as TIMELINE_ITEM_RULE_NEUTRAL } from "../timeline";
+import { STEP_RULE as STEP_RULE_NEUTRAL } from "../stepList";
+import { connectRules } from "../../connection/webSelectors";
+
+const STEP_RULE = connectRules(STEP_RULE_NEUTRAL);
+const TIMELINE_ITEM_RULE = connectRules(TIMELINE_ITEM_RULE_NEUTRAL);
 
 type SizeSelectors = Record<string, Record<string, Record<string, string>>>;
 const selectorsOf = (rule: unknown): SizeSelectors =>

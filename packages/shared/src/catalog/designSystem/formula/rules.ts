@@ -15,6 +15,7 @@
  * fixed, so it takes the border in; a content-sized width adds it (user decision 2026-12-22 — one meaning of
  * padding, the rule's and a written one alike).
  */
+import { connectRules, connectSelector } from "../../connection/webSelectors";
 import {
   S2_BORDER_WIDTH_TOKENS,
   S2_FONT_RATIO,
@@ -955,7 +956,7 @@ const TREE = () =>
         string,
         Record<string, { default?: string }>
       >
-    )[TREE_ROW_KEY];
+    )[connectSelector(TREE_ROW_KEY)];
     if (!row) throw new Error("Tree: no row leaves");
     const step = ladder.M;
     row.padding = {
@@ -1043,24 +1044,26 @@ const TAG_GROUP = () =>
         padding: `${scaledLengthRef(step.py - TAG_BORDER)} ${scaledLengthRef(step.px - TAG_BORDER)}`,
         removingEnd: scaledLengthRef(step.py - TAG_BORDER),
       };
-      for (const [selector, styles] of Object.entries({
-        ...tagChipSizeStyles(size as TagSize, block),
-        // the slot glyphs: a leading icon and avatar are one line (`1lh`, like every icon of the set); the remove
-        // button is a one-line round box (`py` from the chip's top, bottom and end edge) around an X that is
-        // that box less its padding
-        ...tagGlyphSizeStyles(size as TagSize, {
-          icon: scaledLengthRef(step.icon),
-          avatar: scaledLengthRef(step.icon),
-          removeBox: scaledLengthRef(step.icon),
-          removeRadius: scaledLengthRef(step.icon / 2),
-          removeGlyph: scaledLengthRef(step.icon - 2 * TAG_REMOVE_PADDING),
-          leadingGap: scaledLengthRef(step.gap),
+      for (const [selector, styles] of Object.entries(
+        connectRules({
+          ...tagChipSizeStyles(size as TagSize, block),
+          // the slot glyphs: a leading icon and avatar are one line (`1lh`, like every icon of the set); the remove
+          // button is a one-line round box (`py` from the chip's top, bottom and end edge) around an X that is
+          // that box less its padding
+          ...tagGlyphSizeStyles(size as TagSize, {
+            icon: scaledLengthRef(step.icon),
+            avatar: scaledLengthRef(step.icon),
+            removeBox: scaledLengthRef(step.icon),
+            removeRadius: scaledLengthRef(step.icon / 2),
+            removeGlyph: scaledLengthRef(step.icon - 2 * TAG_REMOVE_PADDING),
+            leadingGap: scaledLengthRef(step.gap),
+          }),
+          ...tagListSizeStyles(size as TagSize, {
+            minHeight: scaledLengthRef(step.height),
+            gap: scaledLengthRef(step.gap),
+          }),
         }),
-        ...tagListSizeStyles(size as TagSize, {
-          minHeight: scaledLengthRef(step.height),
-          gap: scaledLengthRef(step.gap),
-        }),
-      })) {
+      )) {
         const target = parts[selector];
         if (!target) throw new Error(`TagGroup: no block ${selector}`);
         Object.assign(target, styles);

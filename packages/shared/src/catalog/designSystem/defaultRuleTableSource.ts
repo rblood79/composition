@@ -9,7 +9,10 @@
  * in every document's first load. Both modules export the same names
  * (`publishBuild.static.test.ts`).
  */
-export { COMPONENT_RULES_TABLE as DEFAULT_RULE_TABLE } from "../generated/componentRulesTable";
+export {
+  COMPONENT_RULES_TABLE as DEFAULT_RULE_TABLE,
+  NEUTRAL_RULES_TABLE as DEFAULT_NEUTRAL_RULE_TABLE,
+} from "../generated/componentRulesTable";
 
 /** Changes when rows are installed — never here (a memo over the whole table keys on it). */
 export function defaultRuleTableEpoch(): number {

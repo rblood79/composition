@@ -102,7 +102,8 @@ export function stateWritesOf(
 
 /**
  * A part's values in a state: its rest values, then what the matched rows write. A rest longhand
- * still refines a state's shorthand, as the sheet's variables do.
+ * still refines a state's shorthand, as the sheet's variables do — except a border width, whose
+ * `!important` shorthand in the sheet covers the inline sides (padding · radius are laid again).
  */
 export function stateVisualOver<V extends Readonly<Record<string, unknown>>>(
   rest: V,
@@ -112,5 +113,7 @@ export function stateVisualOver<V extends Readonly<Record<string, unknown>>>(
   // (`fill` and `backgroundColor` are one paint: the state's write replaces the rest one.)
   if ("fill" in written) delete out.backgroundColor;
   if ("backgroundColor" in written) delete out.fill;
+  if ("borderWidth" in written)
+    for (const side of SHORTHAND_PARTS.borderWidth ?? []) delete out[side];
   return Object.assign(out, written) as V;
 }

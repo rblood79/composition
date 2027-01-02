@@ -22,7 +22,7 @@ import {
   scaledLengthRef,
   type TokenRef,
 } from "@composition/rendering";
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import { paintAt } from "../rule/rulePaintTree";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { CompiledPartRule } from "./rulePartRules";
@@ -68,14 +68,14 @@ export interface ManualBoxRule {
 export function catalogTabIndicatorStyles(
   orientation: "horizontal" | "vertical",
 ): Readonly<Record<string, string>> {
-  const table = activeComponentRulesTable() as Record<string, ComponentRule>;
+  const table = activeNeutralRulesTable() as Record<string, ComponentRule>;
   const selectors = (type: string) =>
     table[type]?.structure?.composition?.rootSelectors as
       Record<string, { styles?: Record<string, string> }> | undefined;
   return {
-    ...selectors("Tab")?.["& .react-aria-SelectionIndicator"]?.styles,
+    ...selectors("Tab")?.["& @SelectionIndicator"]?.styles,
     ...selectors("TabList")?.[
-      `&[data-orientation="${orientation}"] .react-aria-Tab .react-aria-SelectionIndicator`
+      `&{orientation=${orientation}} @Tab @SelectionIndicator`
     ]?.styles,
   };
 }
@@ -95,10 +95,10 @@ const cssLength = (value: string | undefined): number | undefined => {
  * manual `TagGroup.css` before ADR-345 2e-2). The Canvas reads the chip's remove-button box here, so a design
  * system set that changes it changes both consumers.
  */
-const REMOVE_BUTTON = '.react-aria-Tag .react-aria-Button[slot="remove"]';
-const REMOVE_GLYPH = ".react-aria-Tag .tag-remove-btn svg";
+const REMOVE_BUTTON = "@Tag @Button{slot=remove}";
+const REMOVE_GLYPH = "@Tag @.tag-remove-btn svg";
 const tagDom = (selector: string): Record<string, string> | undefined =>
-  (activeComponentRulesTable() as Record<string, ComponentRule>).TagGroup
+  (activeNeutralRulesTable() as Record<string, ComponentRule>).TagGroup
     ?.partStateStyles?.[selector] as Record<string, string> | undefined;
 /**
  * A chip slot glyph's side at a group size (the leading icon · avatar, the remove button's box and X) from the
@@ -110,35 +110,33 @@ const tagGlyph = (
   property: string,
   fallback: number,
 ): number =>
-  cssLength(
-    tagDom(`&:where([data-tag-size="${size}"]) ${selector}`)?.[property],
-  ) ?? fallback;
+  cssLength(tagDom(`&:where({tag-size=${size}}) ${selector}`)?.[property]) ??
+  fallback;
 /** A chip's end padding when it has a remove button (`[data-allows-removing]`), at the group's size. */
 const tagRemovePaddingRight = (size: string): number =>
   cssLength(
-    tagDom(
-      `&:where([data-tag-size="${size}"]) .react-aria-Tag[data-allows-removing]`,
-    )?.["padding-right"],
+    tagDom(`&:where({tag-size=${size}}) @Tag{allows-removing}`)?.[
+      "padding-right"
+    ],
   ) ?? space("xs");
 /** The remove button's own box (`.tag-remove-btn` — padding · the gap to the label). */
 const tagRemoveButton = (property: string): number =>
-  cssLength(tagDom("& .react-aria-Tag .tag-remove-btn")?.[property]) ??
-  space("2xs");
+  cssLength(tagDom("& @Tag @.tag-remove-btn")?.[property]) ?? space("2xs");
 
 /** The Badge sheet's dot side at a size (`&[data-badge][data-dot][data-size="S"]`). */
 const badgeDotSide = (size: string): string | undefined =>
   (
-    (activeComponentRulesTable() as Record<string, ComponentRule>).Badge
+    (activeNeutralRulesTable() as Record<string, ComponentRule>).Badge
       ?.structure?.composition?.rootSelectors as
       Record<string, { styles?: Record<string, string> }> | undefined
-  )?.[`&[data-badge][data-dot][data-size="${size}"]`]?.styles?.width;
+  )?.[`&{badge}{dot}{size=${size}}`]?.styles?.width;
 
 /** A calendar's error text box — the sheet's block (`rule/calendarDom.ts`): as wide as the calendar. */
 const calendarErrorBox = (
   type: "Calendar" | "RangeCalendar",
 ): ManualBoxRule => {
   const styles = (
-    (activeComponentRulesTable() as Record<string, ComponentRule>)[type]
+    (activeNeutralRulesTable() as Record<string, ComponentRule>)[type]
       ?.structure?.composition?.rootSelectors as
       Record<string, { styles?: Record<string, string> }> | undefined
   )?.[CALENDAR_ERROR_SELECTOR]?.styles;
@@ -161,7 +159,7 @@ const calendarErrorBox = (
 };
 
 const sizesOf = (type: string) =>
-  (activeComponentRulesTable() as Record<string, ComponentRule>)[type]?.sizes ??
+  (activeNeutralRulesTable() as Record<string, ComponentRule>)[type]?.sizes ??
   {};
 
 /**
@@ -193,7 +191,7 @@ const CALENDAR_ROW_GAP = 24;
  * (`delegatedDom.runtime.ts`), so a design system set that changes it moves both.
  */
 export function catalogButtonGroupGap(size: string): number {
-  const gap = activeComponentRulesTable().ButtonGroup.sizes?.[size]?.gap;
+  const gap = activeNeutralRulesTable().ButtonGroup.sizes?.[size]?.gap;
   return typeof gap === "number" ? gap : 0;
 }
 const BUTTON_GROUP_ALIGN: Readonly<Record<string, string>> = {
@@ -286,7 +284,7 @@ const itemLabelFontParts = (
   childType = "Text",
   via?: string,
 ): CompiledPartRule[] => {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     itemType
   ];
   const weight =
@@ -335,7 +333,7 @@ const groupItemIndicatorParts = (
   itemType: string,
   wrapperType: string,
 ): CompiledPartRule[] => {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     itemType
   ];
   return Object.entries(rule?.sizes ?? {}).flatMap(
@@ -359,7 +357,7 @@ const groupItemIndicatorParts = (
 };
 /** The Link sheet's default-size unitless `line-height` (a Breadcrumb crumb's text line box). */
 const linkLineHeightRatio = (): number | undefined => {
-  const link = (activeComponentRulesTable() as Record<string, ComponentRule>)
+  const link = (activeNeutralRulesTable() as Record<string, ComponentRule>)
     .Link;
   const size = link?.defaultSize ? link.sizes[link.defaultSize] : undefined;
   const fontSize = px(size?.fontSize);
@@ -385,7 +383,7 @@ const TREE_ROW_HEIGHT = scaledLengthRef(40);
  */
 const treeRowLeaf = (property: string): string | undefined => {
   const tree = (
-    activeComponentRulesTable().Tree?.partStateStyles?.[TREE_ROW_KEY] as
+    activeNeutralRulesTable().Tree?.partStateStyles?.[TREE_ROW_KEY] as
       Record<string, { default?: unknown }> | undefined
   )?.[property];
   return typeof tree?.default === "string" ? tree.default : undefined;
@@ -451,7 +449,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     // The typed root becomes the DOM inline box; retain its catalog intrinsic height.
     visual: {
       height:
-        activeComponentRulesTable().ButtonGroup.structure!.containerStyles!
+        activeNeutralRulesTable().ButtonGroup.structure!.containerStyles!
           .height!,
     },
     layout: {
@@ -460,14 +458,14 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
       ...catalogButtonGroupAlignment("horizontal", "start"),
     },
     conditional: [
-      ...Object.keys(activeComponentRulesTable().ButtonGroup.sizes ?? {}).map(
+      ...Object.keys(activeNeutralRulesTable().ButtonGroup.sizes ?? {}).map(
         (size) => ({
           when: { size },
           // (a set's length ref — a token use in the definition: the record's gap goes inline as its formula)
           visual: {
             gap:
               ruleSizeLengthRef(
-                activeComponentRulesTable().ButtonGroup.sizes?.[size] ?? {},
+                activeNeutralRulesTable().ButtonGroup.sizes?.[size] ?? {},
                 "gap",
               ) ?? catalogButtonGroupGap(size),
           },
@@ -601,7 +599,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // The wrapper's size values follow the group's `data-tag-size` (TagGroup parts below), not the
   // TagList's own size prop.
   TagList: () => {
-    const wrapper = tagDom("& .tag-list-wrapper");
+    const wrapper = tagDom("& @.tag-list-wrapper");
     return {
       followsRule: true,
       replace: true,
@@ -635,7 +633,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     const leadingMargin =
       cssLength(
         (
-          activeComponentRulesTable().GridListItem?.structure?.composition as
+          activeNeutralRulesTable().GridListItem?.structure?.composition as
             | {
                 sizeSelectors?: Record<
                   string,
@@ -643,7 +641,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
                 >;
               }
             | undefined
-        )?.sizeSelectors?.M?.[".react-aria-Image"]?.["margin-right"],
+        )?.sizeSelectors?.M?.["@Image"]?.["margin-right"],
       ) ?? space("sm");
     const leading = (
       column: keyof typeof GRID_LIST_ITEM_COLUMN,
@@ -888,7 +886,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
         const gap = crumbGap(crumb);
         const iconSize = px(crumb?.iconSize) ?? 10;
         const crumbText = paintAt(
-          (activeComponentRulesTable() as Record<string, ComponentRule>)
+          (activeNeutralRulesTable() as Record<string, ComponentRule>)
             .Breadcrumb?.variants.default?.paint.color,
         );
         return [
@@ -960,7 +958,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // `data-size`); inside Breadcrumbs the owner's per-size parts (above, applied after these) take over.
   Breadcrumb: () => {
     const ratio = linkLineHeightRatio();
-    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+    const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)
       .Breadcrumb;
     const base = rule?.defaultSize ? rule.sizes[rule.defaultSize] : undefined;
     const gap = crumbGap(base);
@@ -1066,7 +1064,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
   // bold (the name's own Text default was a step above, the header 43 tall). The name is the Column's
   // Text, or the Text in its sortable name Group (`.column-header`).
   Column: () => {
-    const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+    const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)
       .Column;
     const base = rule?.defaultSize ? rule.sizes[rule.defaultSize] : undefined;
     const font = px(base?.fontSize);
@@ -1253,7 +1251,7 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
     followsRule: true,
     parts: catalogActionBadgeCornerParts(
       (
-        activeComponentRulesTable().ActionButton.structure?.composition as
+        activeNeutralRulesTable().ActionButton.structure?.composition as
           | {
               sizeSelectors?: Record<
                 string,
@@ -1287,24 +1285,9 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           size,
           layout: {},
           visual: {
-            width: tagGlyph(
-              size,
-              '.react-aria-Tag > .react-aria-Icon[slot="icon"]',
-              "width",
-              14,
-            ),
-            height: tagGlyph(
-              size,
-              '.react-aria-Tag > .react-aria-Icon[slot="icon"]',
-              "height",
-              14,
-            ),
-            iconSize: tagGlyph(
-              size,
-              '.react-aria-Tag > .react-aria-Icon[slot="icon"]',
-              "width",
-              14,
-            ),
+            width: tagGlyph(size, "@Tag > @Icon{slot=icon}", "width", 14),
+            height: tagGlyph(size, "@Tag > @Icon{slot=icon}", "height", 14),
+            iconSize: tagGlyph(size, "@Tag > @Icon{slot=icon}", "width", 14),
           },
         },
         {
@@ -1313,18 +1296,8 @@ const RULES: Readonly<Record<string, () => ManualBoxRule>> = {
           size,
           layout: { flexShrink: "0" },
           visual: {
-            width: tagGlyph(
-              size,
-              '.react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
-              "width",
-              16,
-            ),
-            height: tagGlyph(
-              size,
-              '.react-aria-Tag > .react-aria-Avatar[slot="avatar"]',
-              "height",
-              16,
-            ),
+            width: tagGlyph(size, "@Tag > @Avatar{slot=avatar}", "width", 16),
+            height: tagGlyph(size, "@Tag > @Avatar{slot=avatar}", "height", 16),
           },
         },
       ]),
@@ -1447,7 +1420,7 @@ function listBoxItemParts(): CompiledPartRule[] {
         //  the default's is S2's `text-to-visual`, a calc of the item's font, so its token form above stands)
         const authoredGap = cssLength(
           (
-            activeComponentRulesTable().ListBoxItem?.structure?.composition as
+            activeNeutralRulesTable().ListBoxItem?.structure?.composition as
               | {
                   sizeSelectors?: Record<
                     string,
@@ -1455,9 +1428,7 @@ function listBoxItemParts(): CompiledPartRule[] {
                   >;
                 }
               | undefined
-          )?.sizeSelectors?.[size]?.['.react-aria-Icon[slot="icon"]']?.[
-            "margin-inline-end"
-          ],
+          )?.sizeSelectors?.[size]?.["@Icon{slot=icon}"]?.["margin-inline-end"],
         );
         const gapPx = authoredGap ?? resolveToken(gap as TokenRef);
         if (typeof linePx !== "number" || typeof gapPx !== "number") return [];

@@ -2431,9 +2431,15 @@ function fieldDateInputBinding(
   );
 }
 
-/** A Button's own `isDisabled`, or its ButtonGroup's (S2 — every Button in the group, `presence.ts`). */
+/**
+ * A Button's own `isDisabled`, or its ButtonGroup's (S2 — every Button in the group, `presence.ts`).
+ * A state RAC sets from the field itself (`_racDisabled` — a read-only field, a NumberField at the
+ * end of its range) is not passed: RAC keeps it while the visitor changes the value.
+ */
 export const buttonDisabled = (node: CatalogConsumerNode) =>
-  node.props.isDisabled === true || node.derivedProps?.isDisabled === true;
+  node.props.isDisabled === true ||
+  (node.derivedProps?.isDisabled === true &&
+    node.derivedProps._racDisabled !== true);
 
 /**
  * A resolution with no context to connect to — detached, not connected, or no provider above

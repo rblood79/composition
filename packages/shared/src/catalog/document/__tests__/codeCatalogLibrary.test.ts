@@ -1,6 +1,9 @@
 import { resolveToken, type TokenRef } from "@composition/rendering";
 import { describe, expect, it } from "vitest";
-import { COMPONENT_RULES_TABLE } from "../../generated/componentRulesTable";
+import {
+  COMPONENT_RULES_TABLE,
+  NEUTRAL_RULES_TABLE,
+} from "../../generated/componentRulesTable";
 import { componentCatalog } from "../../componentCatalog";
 import { resolveCatalogNode } from "../../resolution/resolver";
 import { applyCatalogTransaction } from "../../transactions/transaction";
@@ -237,7 +240,8 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
       const definition = library.definitions.get(
         catalogTypeDefinitionId(type),
       )!;
-      const source = COMPONENT_RULES_TABLE[type];
+      // (the library keeps the rules in the neutral spelling — ADR-359 §3.1)
+      const source = NEUTRAL_RULES_TABLE[type];
       expect(definition.bindingId).toBe(type.toLowerCase());
       // (S2 `Text` · `Heading` — `inheritsFont`: no default size; the parent's font reaches it.)
       expect(definition.defaults.size).toBe(
@@ -265,7 +269,7 @@ describe("ADR-248 Phase 3 source-derived immutable code library", () => {
     for (const definition of typeDefinitions) {
       expect(definition.bindingId).toBe(definition.name.toLowerCase());
       const rule = (
-        COMPONENT_RULES_TABLE as Record<
+        NEUTRAL_RULES_TABLE as Record<
           string,
           (typeof COMPONENT_RULES_TABLE)[keyof typeof COMPONENT_RULES_TABLE]
         >

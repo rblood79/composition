@@ -51,7 +51,7 @@ const CRUMB_GAP =
 export const BREADCRUMBS_SIZE_SELECTORS = Object.fromEntries(
   ["S", "M", "L"].map((size) => [
     size,
-    { "> .react-aria-Breadcrumb": { gap: CRUMB_GAP } },
+    { "> @Breadcrumb": { gap: CRUMB_GAP } },
   ]),
 );
 
@@ -63,7 +63,7 @@ export const BREADCRUMBS_ROOT_SELECTORS: Record<string, Entry> = {
   // S2 `breadcrumbStyles`: a crumb is a horizontal flex; its gap = content ↔ separator = S2 `chevronStyles`
   // `marginStart: 'text-to-visual'` (the Breadcrumb rule's `sizes[*].gap` — 6/14 em, touch 8/17 em), and it keeps
   // its width in a full row (`flexShrink: 0` — the Breadcrumb rule's).
-  "& .react-aria-Breadcrumb": {
+  "& @Breadcrumb": {
     styles: {
       display: "inline-flex",
       "align-items": "center",
@@ -73,7 +73,7 @@ export const BREADCRUMBS_ROOT_SELECTORS: Record<string, Entry> = {
   },
   // The separator Icon = S2 `<ChevronIcon size="M" />`'s place — 10 whatever the size (× `--s2-scale`, the
   // Breadcrumb rule's `iconSize`), S2 `neutral` (`trailingIcon.color`). The SVG's width · height attributes yield.
-  "& .react-aria-Breadcrumb > .react-aria-Icon": {
+  "& @Breadcrumb > @Icon": {
     styles: {
       display: "inline-flex",
       width: "calc(var(--catalog-token-size-unit, 1px) * 10)",
@@ -81,20 +81,20 @@ export const BREADCRUMBS_ROOT_SELECTORS: Record<string, Entry> = {
       color: "var(--fg)",
     },
   },
-  "& .react-aria-Breadcrumb > .react-aria-Icon svg": {
+  "& @Breadcrumb > @Icon svg": {
     styles: { width: "100%", height: "100%" },
   },
   // S2 `linkStyles` · `currentStyles`: the words are the crumb's size font; a link is `neutral-subdued`, the current
   // crumb `neutral` 700 (the Breadcrumb rule's `currentTextWeight`). The link's hover underline · disabled look
   // are `partStateStyles`; its keyboard focus ring too.
-  "& .react-aria-Breadcrumb > .react-aria-Link": { styles: LINK_STYLES },
+  "& @Breadcrumb > @Link": { styles: LINK_STYLES },
   // The crumb's own link · current box holds all its content (the label, and what the author adds — an Icon, a Text,
   // a Button) on the crumb's one line, the crumb's gap apart, before the separator (the Canvas:
   // `presence.ts` `catalogComposedParts`). An authored Link is its own box.
-  "& .breadcrumb-link": {
+  "& @.breadcrumb-link": {
     styles: { ...LINK_STYLES, ...CRUMB_CONTENT },
   },
-  "& .breadcrumb-current": {
+  "& @.breadcrumb-current": {
     styles: {
       ...LINK_TEXT,
       ...CRUMB_CONTENT,
@@ -104,19 +104,19 @@ export const BREADCRUMBS_ROOT_SELECTORS: Record<string, Entry> = {
   },
   // The label Text follows the link · current box's font (size · weight · line · colour) — `.react-aria-Text`
   // declares its own values, which breaks the inheritance, so it is restored.
-  "& :is(.breadcrumb-link, .breadcrumb-current, .react-aria-Breadcrumb > .react-aria-Link) .react-aria-Text":
-    {
-      styles: {
-        "font-size": "inherit",
-        "font-weight": "inherit",
-        "line-height": "inherit",
-        color: "inherit",
-      },
+  "& :is(@.breadcrumb-link, @.breadcrumb-current, @Breadcrumb > @Link) @Text": {
+    styles: {
+      "font-size": "inherit",
+      "font-weight": "inherit",
+      "line-height": "inherit",
+      color: "inherit",
     },
+  },
   // Breadcrumbs `isDisabled`: RAC gives each crumb Link `data-disabled` (the S2 `disabled` colour — the state leaves
   // above); the root's own flag also stops pointer events. The current crumb stays `neutral` (S2 `currentStyles`).
-  "&[data-disabled] :is(.breadcrumb-link, .react-aria-Breadcrumb > .react-aria-Link)":
-    { styles: { "pointer-events": "none" } },
+  "&{disabled} :is(@.breadcrumb-link, @Breadcrumb > @Link)": {
+    styles: { "pointer-events": "none" },
+  },
 };
 
 /** A crumb link's states: the hover underline · the disabled look (S2 `linkStyles` `isDisabled`) · the focus ring. */

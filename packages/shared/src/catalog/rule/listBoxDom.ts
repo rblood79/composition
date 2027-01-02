@@ -26,9 +26,9 @@ export const LISTBOX_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
     },
   },
   // (a dragged option — the state vocabulary has no `isDragging`, so it stays a selector: componentRulesTable.static.test.ts)
-  "&[data-dragging]": { styles: { opacity: "0.6" } },
-  '& [slot="label"]': { styles: { "font-weight": "600", color: "inherit" } },
-  '& [slot="description"]': {
+  "&{dragging}": { styles: { opacity: "0.6" } },
+  "& {slot=label}": { styles: { "font-weight": "600", color: "inherit" } },
+  "& {slot=description}": {
     styles: {
       "font-size": "var(--lb-desc-size, var(--text-xs))",
       "line-height": "var(--lb-desc-line-height, var(--text-xs--line-height))",
@@ -37,7 +37,7 @@ export const LISTBOX_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
   },
   // S2 `Menu.tsx` `icon` (Picker · ComboBox items — `listboxItem`): `size: '1lh'` — the item text's line
   // (`--lb-item-line`). Its `marginEnd` is the size block's (`sizeSelectors` — `text-to-visual`).
-  '& [slot="icon"]': {
+  "& {slot=icon}": {
     styles: {
       display: "inline-flex",
       "align-items": "center",
@@ -49,11 +49,11 @@ export const LISTBOX_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
     },
   },
   // ADR-234 Phase 3d — a static item's icon child (`.react-aria-Icon[slot="icon"]`'s own svg) fills its box.
-  '& [slot="icon"] > svg': { styles: { width: "100%", height: "100%" } },
+  "& {slot=icon} > svg": { styles: { width: "100%", height: "100%" } },
   // An item holding an icon (no selection mark — a picker's option's parts are its own Layout) is S2's
   // `listboxItem` grid: the icon's column beside the text's, the icon in the label's row, the rows centred
   // (Canvas `CATALOG_LIST_BOX_ITEM_ICON_GRID` · `catalogItemIconGrid`).
-  '&:not([data-selection-mark]):has(> [slot="icon"])': {
+  "&:not({selection-mark}):has(> {slot=icon})": {
     styles: {
       display: "grid",
       "grid-template-columns": "auto minmax(0, 1fr)",
@@ -62,10 +62,10 @@ export const LISTBOX_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
       "column-gap": "0",
     },
   },
-  '&:not([data-selection-mark]):has(> [slot="icon"]) > [slot="icon"]': {
+  "&:not({selection-mark}):has(> {slot=icon}) > {slot=icon}": {
     styles: { "grid-area": "1 / 1" },
   },
-  '&:not([data-selection-mark]):has(> [slot="icon"]) > :not([slot="icon"])': {
+  "&:not({selection-mark}):has(> {slot=icon}) > :not({slot=icon})": {
     styles: { "grid-column": "2" },
   },
 };
@@ -89,7 +89,7 @@ export const LISTBOX_ROOT_SELECTORS: Record<string, Entry> = {
     },
     forcedColors: { "forced-color-adjust": "auto" },
   },
-  "& .react-aria-Header": {
+  "& @Header": {
     styles: {
       "font-size": "var(--text-sm)",
       "font-weight": "700",

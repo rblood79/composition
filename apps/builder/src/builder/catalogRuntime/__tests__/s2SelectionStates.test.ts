@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createThemeDefinition } from "@composition/shared";
 import { resolveToken, type TokenRef } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
+import { NEUTRAL_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { resolveThemeSnapshot } from "../../../../../../packages/shared/src/catalog/runtime/resolveThemeSnapshot";
 import { DEFAULT_BASE_TYPOGRAPHY } from "../../../../../../packages/shared/src/catalog/runtime/fontDefaults";
 import { installThemeMaps } from "../../../../../../packages/shared/src/catalog/runtime/themeMaps";
@@ -82,7 +82,7 @@ it.each(cases)(
     };
     const input: CatalogRuleShapeInput = {
       type,
-      rule: COMPONENT_RULES_TABLE[type],
+      rule: NEUTRAL_RULES_TABLE[type],
       theme: mode,
       state:
         state === "hover" || state === "pressed" || state === "focusVisible"

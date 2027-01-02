@@ -96,7 +96,7 @@ export function tagGlyphSizeStyles(
   size: TagSize,
   glyph: TagGlyphStep,
 ): Record<string, Styles> {
-  const at = `&:where([data-tag-size="${size}"])`;
+  const at = `&:where({tag-size=${size}})`;
   // (a number is px; a set writes a length ref — `scaledLengthRef(n)`)
   const length = (n: number | string) => (typeof n === "number" ? `${n}px` : n);
   const box = (n: number | string) => ({
@@ -104,27 +104,25 @@ export function tagGlyphSizeStyles(
     height: length(n),
   });
   return {
-    [`${at} .react-aria-Tag > .react-aria-Icon[slot="icon"]`]: box(glyph.icon),
-    [`${at} .react-aria-Tag .tag-leading-icon`]: {
+    [`${at} @Tag > @Icon{slot=icon}`]: box(glyph.icon),
+    [`${at} @Tag @.tag-leading-icon`]: {
       ...box(glyph.icon),
       "font-size": length(glyph.icon),
       "margin-right": glyph.leadingGap,
     },
-    [`${at} .react-aria-Tag > .react-aria-Avatar[slot="avatar"]`]: box(
-      glyph.avatar,
-    ),
-    [`${at} .react-aria-Tag .tag-leading-avatar`]: {
+    [`${at} @Tag > @Avatar{slot=avatar}`]: box(glyph.avatar),
+    [`${at} @Tag @.tag-leading-avatar`]: {
       ...box(glyph.avatar),
       "margin-right": glyph.leadingGap,
     },
     // (the remove button: a round box — the Canvas draws it from this block too, `manualBoxRules`)
-    [`${at} .react-aria-Tag .react-aria-Button[slot="remove"]`]: {
+    [`${at} @Tag @Button{slot=remove}`]: {
       ...box(glyph.removeBox),
       "border-radius": length(
         glyph.removeRadius ?? Number(glyph.removeBox) / 2,
       ),
     },
-    [`${at} .react-aria-Tag .tag-remove-btn svg`]: box(glyph.removeGlyph),
+    [`${at} @Tag @.tag-remove-btn svg`]: box(glyph.removeGlyph),
   };
 }
 
@@ -154,7 +152,7 @@ export function tagListSizeStyles(
   list: { readonly minHeight: string; readonly gap: string },
 ): Record<string, Styles> {
   return {
-    [`&:where([data-tag-size="${size}"]) .tag-list-wrapper`]: {
+    [`&:where({tag-size=${size}}) @.tag-list-wrapper`]: {
       "min-height": list.minHeight,
       gap: list.gap,
     },
@@ -177,14 +175,15 @@ export function tagChipSizeStyles(
   };
   return {
     // (the visible chips and the mirror's — the mirror is a sibling list outside the TagGroup's own element)
-    [`&:where([data-tag-size="${size}"]) .react-aria-Tag`]: chip,
-    [`& .react-aria-TagList:where([data-tag-size="${size}"]) .react-aria-Tag`]:
-      chip,
-    [`&:where([data-tag-size="${size}"]) .react-aria-Tag[data-allows-removing]`]:
-      { "padding-right": step.removingEnd },
-    [`& .react-aria-TagList:where([data-tag-size="${size}"]) .react-aria-Tag[data-allows-removing]`]:
-      { "padding-right": step.removingEnd },
-    [`&:where([data-tag-size="${size}"]) .tag-show-all-btn`]: chip,
+    [`&:where({tag-size=${size}}) @Tag`]: chip,
+    [`& @TagList:where({tag-size=${size}}) @Tag`]: chip,
+    [`&:where({tag-size=${size}}) @Tag{allows-removing}`]: {
+      "padding-right": step.removingEnd,
+    },
+    [`& @TagList:where({tag-size=${size}}) @Tag{allows-removing}`]: {
+      "padding-right": step.removingEnd,
+    },
+    [`&:where({tag-size=${size}}) @.tag-show-all-btn`]: chip,
   };
 }
 
@@ -226,7 +225,7 @@ export function tagGroupDomStyles(
     Object.assign(glyphs, tagGlyphSizeStyles(size, glyphSteps[size]));
   const labels: Record<string, Styles> = {};
   for (const size of TAG_SIZES)
-    labels[`&:where([data-tag-size="${size}"])`] = {
+    labels[`&:where({tag-size=${size}})`] = {
       "--label-font-size": LABEL_FONT_SIZE[size],
     };
   const lists: Record<string, Styles> = {};
@@ -242,16 +241,16 @@ export function tagGroupDomStyles(
     // ── the group: the side label — S2 `field()`'s grid (the Canvas reads the rule's `containerVariants`): the
     //  label is its text's width; the chips (their box is `.tag-list-wrapper` — RAC's TagList is
     //  `display: contents`), the description and the error message share the second column ──
-    '&:where([data-label-position="side"])': TAG_GROUP_SIDE.root,
-    '&:where([data-label-position="side"]) > :is(.react-aria-Label, .react-aria-FieldLabel)':
+    "&:where({label-position=side})": TAG_GROUP_SIDE.root,
+    "&:where({label-position=side}) > :is(@Label, @FieldLabel)":
       TAG_GROUP_SIDE.label,
-    '&:where([data-label-position="side"]) > :not(.react-aria-Label, .react-aria-FieldLabel)':
+    "&:where({label-position=side}) > :not(@Label, @FieldLabel)":
       TAG_GROUP_SIDE.content,
-    '&:where([data-label-align="end"])': { "--form-label-align": "end" },
+    "&:where({label-align=end})": { "--form-label-align": "end" },
     ...labels,
     // ── the chip list ──
-    "& .react-aria-TagList": { display: "contents" },
-    "& .tag-list-wrapper": {
+    "& @TagList": { display: "contents" },
+    "& @.tag-list-wrapper": {
       display: "flex",
       "flex-wrap": "wrap",
       // chip ↔ chip gap = the TagList rule's (S2 Tag `margin: 4` both sides)
@@ -262,7 +261,7 @@ export function tagGroupDomStyles(
     },
     ...lists,
     // ── the chip ──
-    "& .react-aria-Tag": {
+    "& @Tag": {
       "--tag-color": "var(--bg-overlay)",
       "--tag-text": "var(--fg)",
       "--tag-border": "var(--border)",
@@ -281,52 +280,52 @@ export function tagGroupDomStyles(
       "white-space": "nowrap",
       transition: "all 200ms",
     },
-    "& .react-aria-Tag:first-child": {
+    "& @Tag:first-child": {
       display: "flex",
       "flex-direction": "row",
     },
-    "& .react-aria-Tag[data-allows-removing]": {
+    "& @Tag{allows-removing}": {
       "padding-right": "var(--spacing-xs)",
     },
-    "& .react-aria-Tag .react-aria-Text.react-aria-Text": {
+    "& @Tag @Text@Text": {
       "font-size": "inherit",
       "font-weight": "inherit",
       "line-height": "inherit",
       color: "inherit",
     },
-    "& .react-aria-Tag[data-href]": {
+    "& @Tag{href}": {
       "text-decoration": "none",
       cursor: "pointer",
     },
     // (the group's `variant` — the parent-delegated chip colours)
-    '&:where([data-tag-variant="primary"]) .react-aria-Tag': {
+    "&:where({tag-variant=primary}) @Tag": {
       "--tag-color": "var(--accent)",
       "--tag-text": "var(--fg-on-accent)",
       "--tag-border": "var(--accent)",
     },
-    '&:where([data-tag-variant="secondary"]) .react-aria-Tag': {
+    "&:where({tag-variant=secondary}) @Tag": {
       "--tag-color": "var(--bg-inset)",
       "--tag-text": "var(--color-white)",
       "--tag-border": "var(--border)",
     },
-    '&:where([data-tag-variant="tertiary"]) .react-aria-Tag': {
+    "&:where({tag-variant=tertiary}) @Tag": {
       "--tag-color": "var(--color-purple-600)",
       "--tag-text": "var(--color-white)",
       "--tag-border": "var(--color-purple-600)",
     },
-    '&:where([data-tag-variant="error"]) .react-aria-Tag': {
+    "&:where({tag-variant=error}) @Tag": {
       "--tag-color": "var(--negative)",
       "--tag-text": "var(--color-white)",
       "--tag-border": "var(--negative)",
     },
-    '&:where([data-tag-variant="surface"]) .react-aria-Tag': {
+    "&:where({tag-variant=surface}) @Tag": {
       "--tag-color": "var(--accent-subtle)",
       "--tag-text": "var(--fg)",
       "--tag-border": "var(--border)",
     },
     ...sized,
     // ── the chip's slots ──
-    "& .react-aria-Tag .tag-leading-icon": {
+    "& @Tag @.tag-leading-icon": {
       display: "inline-flex",
       "align-items": "center",
       "justify-content": "center",
@@ -338,7 +337,7 @@ export function tagGroupDomStyles(
       color: "inherit",
       "pointer-events": "none",
     },
-    '& .react-aria-Tag > .react-aria-Icon[slot="icon"]': {
+    "& @Tag > @Icon{slot=icon}": {
       display: "inline-flex",
       "align-items": "center",
       "justify-content": "center",
@@ -347,16 +346,16 @@ export function tagGroupDomStyles(
       "flex-shrink": "0",
       color: "inherit",
     },
-    '& .react-aria-Tag > .react-aria-Icon[slot="icon"] > svg': {
+    "& @Tag > @Icon{slot=icon} > svg": {
       width: "100%",
       height: "100%",
     },
-    '& .react-aria-Tag > .react-aria-Avatar[slot="avatar"]': {
+    "& @Tag > @Avatar{slot=avatar}": {
       width: "16px",
       height: "16px",
       "flex-shrink": "0",
     },
-    "& .react-aria-Tag .tag-leading-avatar": {
+    "& @Tag @.tag-leading-avatar": {
       width: "16px",
       height: "16px",
       "border-radius": "50%",
@@ -366,7 +365,7 @@ export function tagGroupDomStyles(
       "pointer-events": "none",
       "background-color": "var(--bg-muted)",
     },
-    "& .react-aria-Tag .tag-remove-btn": {
+    "& @Tag @.tag-remove-btn": {
       background: "none",
       border: "none",
       padding: "var(--spacing-2xs)",
@@ -379,13 +378,13 @@ export function tagGroupDomStyles(
       height: "100%",
       cursor: "pointer",
     },
-    '& .react-aria-Tag .react-aria-Button[slot="remove"]': {
+    "& @Tag @Button{slot=remove}": {
       "flex-shrink": "0",
       color: "inherit",
     },
     ...glyphs,
     // ── the "show all" button (maxRows) ──
-    "& .tag-show-all-btn": {
+    "& @.tag-show-all-btn": {
       width: "fit-content",
       background: "none",
       border: "var(--border-width-thin) solid transparent",
@@ -402,8 +401,8 @@ export function tagGroupDomStyles(
       transition: "all 200ms",
     },
     // ── the group's description · error ──
-    '& [slot="description"]': { "font-size": "var(--text-sm)" },
-    '& [slot="errorMessage"]': {
+    "& {slot=description}": { "font-size": "var(--text-sm)" },
+    "& {slot=errorMessage}": {
       "font-size": "var(--text-sm)",
       color: "var(--negative)",
     },

@@ -54,40 +54,40 @@ export const TOOLTIP_ROOT_SELECTORS: Record<string, Entry> = {
     // (the sheet's `none` lost to the generated sheet's forced-colors block — this block follows both)
     forcedColors: { "forced-color-adjust": "auto" },
   },
-  "&[data-entering]": {
+  "&{entering}": {
     styles: {
       "will-change": "transform, opacity",
       animation: `tooltip-enter 150ms ${EASE}`,
     },
   },
-  "&[data-exiting]": {
+  "&{exiting}": {
     styles: {
       "will-change": "transform, opacity",
       animation: "tooltip-exit 100ms ease-in",
     },
   },
-  '&[data-placement="top"]': tooltipSide(
+  "&{placement=top}": tooltipSide(
     "margin-bottom",
     "translateY(4px)",
     "translate3d(0, 4px, 0)",
     "50%",
     "100%",
   ),
-  '&[data-placement="bottom"]': tooltipSide(
+  "&{placement=bottom}": tooltipSide(
     "margin-top",
     "translateY(-4px)",
     "translate3d(0, -4px, 0)",
     "50%",
     "0%",
   ),
-  '&[data-placement="right"]': tooltipSide(
+  "&{placement=right}": tooltipSide(
     "margin-left",
     "translateX(-4px)",
     "translate3d(-4px, 0, 0)",
     "0%",
     "50%",
   ),
-  '&[data-placement="left"]': tooltipSide(
+  "&{placement=left}": tooltipSide(
     "margin-right",
     "translateX(4px)",
     "translate3d(4px, 0, 0)",
@@ -95,11 +95,10 @@ export const TOOLTIP_ROOT_SELECTORS: Record<string, Entry> = {
     "50%",
   ),
   // (the arrow's fill is its node's — the OverlayArrow record states it inline)
-  "& .react-aria-OverlayArrow svg": { styles: { display: "block" } },
-  '&[data-placement="bottom"] .react-aria-OverlayArrow svg':
-    arrowTurn("180deg"),
-  '&[data-placement="right"] .react-aria-OverlayArrow svg': arrowTurn("90deg"),
-  '&[data-placement="left"] .react-aria-OverlayArrow svg': arrowTurn("-90deg"),
+  "& @OverlayArrow svg": { styles: { display: "block" } },
+  "&{placement=bottom} @OverlayArrow svg": arrowTurn("180deg"),
+  "&{placement=right} @OverlayArrow svg": arrowTurn("90deg"),
+  "&{placement=left} @OverlayArrow svg": arrowTurn("-90deg"),
 };
 
 /** The side a Popover opens to: the origin of its entry and, with an arrow, the arrow's room. */
@@ -131,79 +130,59 @@ export const POPOVER_ROOT_SELECTORS: Record<string, Entry> = {
     },
     reducedMotion: NO_MOTION,
   },
-  "& .react-aria-OverlayArrow svg": { styles: { display: "block" } },
-  "&[data-entering]": { styles: { "will-change": "transform, opacity" } },
-  "&[data-exiting]": { styles: { "will-change": "transform, opacity" } },
-  "&[data-open]": { styles: { opacity: "1" } },
-  '&[data-placement="top"]': popoverSide(
+  "& @OverlayArrow svg": { styles: { display: "block" } },
+  "&{entering}": { styles: { "will-change": "transform, opacity" } },
+  "&{exiting}": { styles: { "will-change": "transform, opacity" } },
+  "&{open}": { styles: { opacity: "1" } },
+  "&{placement=top}": popoverSide(
     "translateY(8px)",
     "var(--spacing-sm)",
     "50%",
     "100%",
   ),
-  '&[data-placement="bottom"]': popoverSide(
-    "translateY(-8px)",
-    "-8px",
-    "50%",
-    "0%",
-  ),
-  '&[data-placement="right"]': popoverSide(
-    "translateX(-8px)",
-    "0",
-    "0%",
-    "50%",
-  ),
-  '&[data-placement="left"]': popoverSide(
-    "translateX(8px)",
-    "0",
-    "100%",
-    "50%",
-  ),
-  '&[data-placement="top"]:has(.react-aria-OverlayArrow)':
-    arrowRoom("margin-bottom"),
-  '&[data-placement="bottom"]:has(.react-aria-OverlayArrow)':
-    arrowRoom("margin-top"),
-  '&[data-placement="right"]:has(.react-aria-OverlayArrow)':
-    arrowRoom("margin-left"),
-  '&[data-placement="left"]:has(.react-aria-OverlayArrow)':
-    arrowRoom("margin-right"),
-  '&[data-placement="bottom"] .react-aria-OverlayArrow svg':
-    arrowTurn("180deg"),
-  '&[data-placement="right"] .react-aria-OverlayArrow svg': arrowTurn("90deg"),
-  '&[data-placement="left"] .react-aria-OverlayArrow svg': arrowTurn("-90deg"),
-  '&[data-size="S"]': { styles: { "font-size": "var(--text-sm)" } },
-  '&[data-size="M"]': { styles: { "font-size": "var(--text-base)" } },
-  '&[data-size="L"]': { styles: { "font-size": "var(--text-lg)" } },
+  "&{placement=bottom}": popoverSide("translateY(-8px)", "-8px", "50%", "0%"),
+  "&{placement=right}": popoverSide("translateX(-8px)", "0", "0%", "50%"),
+  "&{placement=left}": popoverSide("translateX(8px)", "0", "100%", "50%"),
+  "&{placement=top}:has(@OverlayArrow)": arrowRoom("margin-bottom"),
+  "&{placement=bottom}:has(@OverlayArrow)": arrowRoom("margin-top"),
+  "&{placement=right}:has(@OverlayArrow)": arrowRoom("margin-left"),
+  "&{placement=left}:has(@OverlayArrow)": arrowRoom("margin-right"),
+  "&{placement=bottom} @OverlayArrow svg": arrowTurn("180deg"),
+  "&{placement=right} @OverlayArrow svg": arrowTurn("90deg"),
+  "&{placement=left} @OverlayArrow svg": arrowTurn("-90deg"),
+  "&{size=S}": { styles: { "font-size": "var(--text-sm)" } },
+  "&{size=M}": { styles: { "font-size": "var(--text-base)" } },
+  "&{size=L}": { styles: { "font-size": "var(--text-lg)" } },
   // S2 Popover's catalog surface: RAC's entering · exiting life cycle stays.
-  "&[data-catalog-id]": {
+  "&{catalog-id}": {
     styles: { transition: "opacity 200ms, translate 200ms" },
     reducedMotion: { ...NO_MOTION, translate: "none" },
   },
-  "&[data-catalog-id][data-entering]": {
+  "&{catalog-id}{entering}": {
     styles: { animation: "catalog-popover-enter 200ms ease-out" },
   },
-  "&[data-catalog-id][data-exiting]": {
+  "&{catalog-id}{exiting}": {
     styles: {
       animation: "catalog-popover-exit 200ms ease-in",
       "pointer-events": "none",
     },
   },
-  '&[data-catalog-id][data-placement="top"]': {
+  "&{catalog-id}{placement=top}": {
     styles: { "--popover-s2-y": "4px" },
   },
-  '&[data-catalog-id][data-placement="bottom"]': {
+  "&{catalog-id}{placement=bottom}": {
     styles: { "--popover-s2-y": "-4px" },
   },
-  '&[data-catalog-id][data-placement="left"]': {
+  "&{catalog-id}{placement=left}": {
     styles: { "--popover-s2-x": "4px" },
   },
-  '&[data-catalog-id][data-placement="right"]': {
+  "&{catalog-id}{placement=right}": {
     styles: { "--popover-s2-x": "-4px" },
   },
-  '&[data-catalog-id][data-trigger="SubmenuTrigger"]': {
+  "&{catalog-id}{trigger=SubmenuTrigger}": {
     styles: { "--popover-s2-x": "0", "--popover-s2-y": "0" },
   },
-  "&[data-catalog-id] .react-aria-OverlayArrow svg": {
+  "&{catalog-id} @OverlayArrow svg": {
     styles: {
       fill: "var(--popover-background)",
       stroke: "var(--popover-outline)",
@@ -225,6 +204,6 @@ export const DIALOG_ROOT_SELECTORS: Record<string, Entry> = {
 export const DIALOG_SIZE_SELECTORS = Object.fromEntries(
   ["XS", "S", "M", "L", "XL"].map((size) => [
     size,
-    { "> .react-aria-ButtonGroup": { "margin-top": "var(--spacing-lg)" } },
+    { "> @ButtonGroup": { "margin-top": "var(--spacing-lg)" } },
   ]),
 );

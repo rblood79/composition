@@ -33,6 +33,7 @@ export {
   ruleSizeLengthRef,
   ruleSizeLengthRefs,
   isFilledSizeKey,
+  carryRuleSizeRecords,
   defineRuleLengthForms,
   DEVICE_TOUCH_REF,
 } from "./utils/ruleLength";

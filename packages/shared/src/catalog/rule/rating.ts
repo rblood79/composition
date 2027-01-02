@@ -273,30 +273,30 @@ export const RATING_RULE: ComponentRule = {
     composition: {
       delegation: [],
       rootSelectors: {
-        "& .rating-star": {
+        "& @.rating-star": {
           styles: {
             position: "relative",
             display: "block",
             "flex-shrink": "0",
           },
         },
-        "& .rating-star > svg": {
+        "& @.rating-star > svg": {
           styles: { position: "absolute", inset: "0", display: "block" },
         },
         // (A star draws its outline · its filled star by its fill — the Canvas's paths: a full star
         //  is the filled one, a half star the outline under the filled one's left half.)
-        '& .rating-star[data-fill="full"] > .rating-star-outline': {
+        "& @.rating-star{fill=full} > @.rating-star-outline": {
           styles: { display: "none" },
         },
-        '& .rating-star[data-fill="empty"] > .rating-star-filled': {
+        "& @.rating-star{fill=empty} > @.rating-star-filled": {
           styles: { display: "none" },
         },
-        '& .rating-star[data-fill="half"] > .rating-star-filled': {
+        "& @.rating-star{fill=half} > @.rating-star-filled": {
           styles: { "clip-path": "inset(0 50% 0 0)" },
         },
         // Phase 5 — the input (RAC Slider): the track is a box only the stars press (a press left of
         //  the row does not clear — design-data has no such clear), the thumb is the focus target.
-        "& > .rating-track": {
+        "& > @.rating-track": {
           styles: {
             position: "relative",
             display: "flex",
@@ -307,13 +307,13 @@ export const RATING_RULE: ComponentRule = {
           },
         },
         // (Not disabled — a disabled Slider takes no press; the readOnly Meter has no track.)
-        "&:not([data-disabled]) .rating-track > *": {
+        "&:not({disabled}) @.rating-track > *": {
           styles: { "pointer-events": "auto", cursor: "pointer" },
         },
-        "& .rating-thumb": {
+        "& @.rating-thumb": {
           styles: { position: "absolute", width: "0", height: "100%" },
         },
-        "&:has(.rating-thumb[data-focus-visible])": {
+        "&:has(@.rating-thumb{focus-visible})": {
           styles: {
             outline: "var(--focus-ring-width) solid var(--focus-ring)",
             "outline-offset": "var(--focus-ring-offset)",
@@ -321,21 +321,18 @@ export const RATING_RULE: ComponentRule = {
         },
         // (Hover preview — the stars up to the hovered one fill; the value does not change. The
         //  rules after win over the fill rules above by one more selector.)
-        "&:not([data-disabled]) .rating-track:has(:hover) .rating-star-filled":
-          {
-            styles: { display: "block", "clip-path": "none" },
-          },
-        "&:not([data-disabled]) .rating-track:has(:hover) .rating-star-outline":
-          {
-            styles: { display: "none" },
-          },
-        "&:not([data-disabled]) .rating-star:hover ~ * > .rating-star-filled": {
+        "&:not({disabled}) @.rating-track:has(:hover) @.rating-star-filled": {
+          styles: { display: "block", "clip-path": "none" },
+        },
+        "&:not({disabled}) @.rating-track:has(:hover) @.rating-star-outline": {
           styles: { display: "none" },
         },
-        "&:not([data-disabled]) .rating-star:hover ~ * > .rating-star-outline":
-          {
-            styles: { display: "block" },
-          },
+        "&:not({disabled}) @.rating-star:hover ~ * > @.rating-star-filled": {
+          styles: { display: "none" },
+        },
+        "&:not({disabled}) @.rating-star:hover ~ * > @.rating-star-outline": {
+          styles: { display: "block" },
+        },
       },
     },
   },

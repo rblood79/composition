@@ -68,14 +68,14 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
       rootSelectors: {
         // (Size containment leaves it no content width: the whole row, however the calendar aligns it.)
         "&": { styles: { "container-type": "size", width: "100%" } },
-        "& .schedule-title": {
+        "& @.schedule-title": {
           styles: { "font-weight": String(chip.titleWeight), ...clipped },
         },
-        "& .schedule-time": {
+        "& @.schedule-time": {
           styles: { color: "var(--fg-muted)", ...clipped },
         },
         // 시간 격자 — 눈금 글자는 Gantt 눈금과 같은 크기 · 굵기.
-        "& .schedule-rail span": {
+        "& @.schedule-rail span": {
           styles: {
             position: "absolute",
             "text-align": "end",
@@ -85,18 +85,18 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             ...clipped,
           },
         },
-        "& .schedule-rail .schedule-tick": {
+        "& @.schedule-rail @.schedule-tick": {
           styles: { transform: "translateY(-50%)" },
         },
-        "& .schedule-time-column": {
+        "& @.schedule-time-column": {
           styles: { "box-shadow": "inset 1px 0 var(--border)" },
         },
-        "& .schedule-time-column[data-schedule-weekend]": {
+        "& @.schedule-time-column{schedule-weekend}": {
           styles: {
             background: mix("var(--bg-muted)", EVENT_CALENDAR_OFF_DAY_OPACITY),
           },
         },
-        "& .schedule-column-title": {
+        "& @.schedule-column-title": {
           styles: {
             padding: `0 ${EVENT_CALENDAR_HEAD_PAD}px`,
             ...headText,
@@ -105,10 +105,10 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
           },
         },
         // 오늘 제목은 글자라 accent 의 글자 역할 (ADR-290 — `accent-content`).
-        "& .schedule-time-column[data-schedule-today] .schedule-column-title": {
+        "& @.schedule-time-column{schedule-today} @.schedule-column-title": {
           styles: { color: "var(--accent-content)" },
         },
-        "& .schedule-time-rules": {
+        "& @.schedule-time-rules": {
           styles: {
             position: "absolute",
             inset: "0",
@@ -117,7 +117,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
               "linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
           },
         },
-        "& .schedule-now": {
+        "& @.schedule-now": {
           styles: {
             position: "absolute",
             left: "0",
@@ -128,7 +128,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             "pointer-events": "none",
           },
         },
-        "& .schedule-time-event": {
+        "& @.schedule-time-event": {
           styles: {
             position: "absolute",
             margin: "0",
@@ -144,7 +144,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
           },
         },
         // 종일 chip — 열을 가로지르는 한 줄 (뒤 열의 바탕 위에 선다).
-        "& .schedule-time-event[data-schedule-band]": {
+        "& @.schedule-time-event{schedule-band}": {
           styles: {
             "z-index": "1",
             "flex-direction": "row",
@@ -152,7 +152,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
           },
         },
         // 월 격자
-        "& .schedule-grid": {
+        "& @.schedule-grid": {
           styles: {
             width: "100%",
             "table-layout": "fixed",
@@ -160,13 +160,13 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             margin: "0",
           },
         },
-        "& .schedule-grid th": {
+        "& @.schedule-grid th": {
           styles: { padding: `0 ${EVENT_CALENDAR_HEAD_PAD}px`, ...headText },
         },
-        "& .schedule-grid td": {
+        "& @.schedule-grid td": {
           styles: { padding: "0", "vertical-align": "top" },
         },
-        "& .schedule-cell": {
+        "& @.schedule-cell": {
           styles: {
             position: "relative",
             height:
@@ -175,17 +175,17 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             cursor: "pointer",
           },
         },
-        "& .schedule-grid td:first-child .schedule-cell": {
+        "& @.schedule-grid td:first-child @.schedule-cell": {
           styles: { "box-shadow": "inset 0 1px var(--border)" },
         },
-        "& .schedule-cell[data-schedule-weekend]": {
+        "& @.schedule-cell{schedule-weekend}": {
           styles: {
             background: mix("var(--bg-muted)", EVENT_CALENDAR_OFF_DAY_OPACITY),
           },
         },
         // 날짜 숫자 = Calendar 의 날짜 칸 (`CalendarCommon.css` · Calendar rule): 원 · hover 옅은
         // 바탕 · 선택 accent · 오늘은 숫자 아래 점.
-        "& .schedule-day": {
+        "& @.schedule-day": {
           styles: {
             position: "absolute",
             display: "flex",
@@ -196,19 +196,19 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             "word-break": "normal",
           },
         },
-        "& .schedule-cell[data-outside-month] .schedule-day": {
+        "& @.schedule-cell{outside-month} @.schedule-day": {
           styles: { color: "var(--fg-muted)" },
         },
-        "& .schedule-cell[data-hovered] .schedule-day": {
+        "& @.schedule-cell{hovered} @.schedule-day": {
           styles: { background: "var(--bg-muted)" },
         },
-        "& .schedule-cell[data-selected] .schedule-day": {
+        "& @.schedule-cell{selected} @.schedule-day": {
           styles: {
             background: "var(--accent)",
             color: "var(--fg-on-accent)",
           },
         },
-        "& .schedule-cell[data-schedule-today] .schedule-day::after": {
+        "& @.schedule-cell{schedule-today} @.schedule-day::after": {
           styles: {
             content: '""',
             position: "absolute",
@@ -221,9 +221,10 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             background: "var(--accent)",
           },
         },
-        "& .schedule-cell[data-schedule-today][data-selected] .schedule-day::after":
-          { styles: { background: "var(--fg-on-accent)" } },
-        "& :is(.schedule-cell, .schedule-time-event)[data-focus-visible]": {
+        "& @.schedule-cell{schedule-today}{selected} @.schedule-day::after": {
+          styles: { background: "var(--fg-on-accent)" },
+        },
+        "& :is(@.schedule-cell, @.schedule-time-event){focus-visible}": {
           styles: {
             outline: "var(--focus-ring-width) solid var(--focus-ring)",
             "outline-offset": "var(--focus-ring-inset-offset)",
@@ -231,7 +232,7 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
         },
         // 월 chip — 시작 칸에서 이어진 칸을 덮는다 (조작은 칸이 받는다). 시각 자리는 chip 이
         // 좁으면 폭 0 이다 (inline `clamp` — Canvas 와 같은 문턱).
-        "& .schedule-band": {
+        "& @.schedule-band": {
           styles: {
             position: "absolute",
             "z-index": "1",
@@ -241,25 +242,25 @@ export const EVENT_CALENDAR_VIEW_RULE: ComponentRule = {
             ...chipPaint,
           },
         },
-        "& .schedule-band .schedule-title": {
+        "& @.schedule-band @.schedule-title": {
           styles: { flex: "1 1 0", "min-width": "0" },
         },
-        "& .schedule-band .schedule-time": {
+        "& @.schedule-band @.schedule-time": {
           styles: { flex: "none", "text-align": "end" },
         },
-        "& :is(.schedule-band, .schedule-time-event)[data-continues-before]": {
+        "& :is(@.schedule-band, @.schedule-time-event){continues-before}": {
           styles: {
             "border-start-start-radius": "0",
             "border-end-start-radius": "0",
           },
         },
-        "& :is(.schedule-band, .schedule-time-event)[data-continues-after]": {
+        "& :is(@.schedule-band, @.schedule-time-event){continues-after}": {
           styles: {
             "border-start-end-radius": "0",
             "border-end-end-radius": "0",
           },
         },
-        "& .schedule-more": {
+        "& @.schedule-more": {
           styles: {
             position: "absolute",
             "pointer-events": "none",

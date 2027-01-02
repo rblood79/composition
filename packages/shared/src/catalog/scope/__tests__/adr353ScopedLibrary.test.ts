@@ -12,6 +12,7 @@ import {
   activeDesignSystemKey,
   activeLibraryScopeKey,
   derivedFromActiveSet,
+  neutralRulesOf,
   setActiveDesignSystem,
 } from "../../designSystem/active";
 import { hydrateDesignSystem } from "../../designSystem/hydrate";
@@ -125,7 +126,10 @@ function differences(
       found.push(`template ${id}`);
   // (the rows the scope's code reads by a constant name — declared)
   for (const id of scope.rules)
-    if (json(scoped.rules.get(id)) !== json(whole.set.table[id as never]))
+    if (
+      json(scoped.rules.get(id)) !==
+      json(neutralRulesOf(whole.set.table)[id as never])
+    )
       found.push(`declared rule ${id}`);
   // the whole lists — every token in the set's order (id · ref · type · value · source)
   if (json([...scoped.tokens.values()]) !== whole.tokens) found.push("tokens");

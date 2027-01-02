@@ -72,6 +72,72 @@ export function catalogDrawnRecord(
   return drawn;
 }
 
+const OWNED = new WeakMap<
+  CatalogConsumerNode,
+  { readonly key: string; readonly drawn: CatalogConsumerNode }
+>();
+
+/**
+ * `record` with what the state rows of a record above write and it inherits (the DOM's `inherit`:
+ * a toggle's label in its selected color). The nearest record that states a key — at rest or in
+ * its state — keeps it. Only the Canvas reads this: the values the DOM shares stay at rest.
+ */
+export function catalogStateInherited(
+  record: CatalogConsumerNode,
+  drawn: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  drawnOf: (owner: CatalogConsumerNode) => CatalogConsumerNode,
+  keys: readonly string[],
+  keeps: (key: string) => boolean,
+): CatalogConsumerNode {
+  let taken: Record<string, string | number | boolean> | undefined;
+  // (A label's color at rest is its owner's, held as a derived value — its template's own `visual`
+  //  one is under it.)
+  const derived = drawn.derivedProps?.color !== undefined;
+  let open = keys.filter(
+    (key) =>
+      ((key === "color" && derived) ||
+        (drawn.visual as Record<string, unknown>)[key] === undefined) &&
+      !keeps(key),
+  );
+  for (
+    let owner = get(record.parentId);
+    owner && open.length;
+    owner = get(owner.parentId)
+  ) {
+    const writes = owner.stateVisual
+      ? (drawnOf(owner).stateWrites as Record<string, unknown> | undefined)
+      : undefined;
+    open = open.filter((key) => {
+      const written = writes?.[key];
+      if (written !== undefined) {
+        (taken ??= {})[key] = written as string | number | boolean;
+        return false;
+      }
+      return (owner!.visual as Record<string, unknown>)[key] === undefined;
+    });
+  }
+  if (!taken) return drawn;
+  const signature = JSON.stringify(taken);
+  const held = OWNED.get(drawn);
+  if (held?.key === signature) return held.drawn;
+  const { color, ...text } = taken;
+  // (A label · glyph holds its owner's color as a derived value; other text inherits it.)
+  const next: CatalogConsumerNode = {
+    ...drawn,
+    ...(color !== undefined && derived
+      ? { derivedProps: { ...drawn.derivedProps, color: color as string } }
+      : {}),
+    inheritedText: {
+      ...drawn.inheritedText,
+      ...text,
+      ...(color !== undefined && !derived ? { color } : {}),
+    },
+  };
+  OWNED.set(drawn, { key: signature, drawn: next });
+  return next;
+}
+
 /** A read-only view of the records as drawn. */
 export function catalogDrawnRecords(
   records: ReadonlyMap<string, CatalogConsumerNode>,

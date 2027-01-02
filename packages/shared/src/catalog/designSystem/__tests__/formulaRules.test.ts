@@ -27,6 +27,7 @@ import { FORMULA_DESIGN_SYSTEM } from "../formula";
 import { FORMULA_SIZES, controlLadder } from "../formula/ladder";
 import { FORMULA_RULES, sizeBorder } from "../formula/rules";
 import { TREE_ROW_KEY } from "../../rule/treeDom";
+import { connectSelector } from "../../connection/webSelectors";
 import {
   catalogButtonGroupGap,
   manualBoxRule,
@@ -350,7 +351,7 @@ describe("formula set · A group rules", () => {
     const rule = table.Tree as unknown as {
       partStateStyles: Record<string, Record<string, { default?: string }>>;
     };
-    const row = rule.partStateStyles[TREE_ROW_KEY]!;
+    const row = rule.partStateStyles[connectSelector(TREE_ROW_KEY)]!;
     expect(row.padding!.default).toBe(
       `${len(ladder.M.py)} ${len(ladder.M.px)}`,
     );

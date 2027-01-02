@@ -10,6 +10,7 @@
  * - the **running** contract (`runningDesignSystemContract`) — the same facts of this build. It says
  *   whether this build can draw the set. A set it cannot draw stays in the document as it is.
  */
+import { connectSelector } from "../connection/webSelectors";
 import {
   borderWidth,
   lightColors,
@@ -97,8 +98,10 @@ function readRunning(): DesignSystemContract {
       ["Checkbox", "Radio", "Switch"].map((type) => [
         type,
         {
-          box: catalogToggleIndicatorSelector(type),
-          glyph: catalogToggleIndicatorSelector(type, { beforeGlyph: true }),
+          box: connectSelector(catalogToggleIndicatorSelector(type)),
+          glyph: connectSelector(
+            catalogToggleIndicatorSelector(type, { beforeGlyph: true }),
+          ),
         },
       ]),
     ),

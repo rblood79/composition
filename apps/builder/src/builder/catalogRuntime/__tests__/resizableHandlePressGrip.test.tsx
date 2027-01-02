@@ -11,11 +11,15 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
-import { RESIZABLE_CHROME_SELECTORS } from "../../../../../../packages/shared/src/catalog/document/resizableChrome";
+import { RESIZABLE_CHROME_SELECTORS as NEUTRAL_CHROME } from "../../../../../../packages/shared/src/catalog/document/resizableChrome";
+import { connectRules } from "../../../../../../packages/shared/src/catalog/connection/webSelectors";
 import type { ResizablePanelState } from "../../../../../../packages/shared/src/components/Resizable";
 import ResizableHandleControl from "../../../../../../packages/shared/src/components/useResizableHandle";
 import { cssVarColor } from "../../../../../../packages/shared/src/catalog/runtime/rulePaint";
 import { catalogResizableHandleShapes } from "../ruleShapes";
+
+// (as the DOM sheet spells them)
+const RESIZABLE_CHROME_SELECTORS = connectRules(NEUTRAL_CHROME);
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }

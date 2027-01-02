@@ -19,6 +19,8 @@ import {
   isCenteredControlSize,
 } from "@composition/rendering";
 
+import { connectSelector } from "../connection/webSelectors";
+
 type Rec = Record<string, unknown>;
 const isRec = (value: unknown): value is Rec =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -26,16 +28,24 @@ const isRec = (value: unknown): value is Rec =>
 const TOGGLES = ["Checkbox", "Radio", "Switch"];
 const BUTTONS = ["Button", "LinkButton"];
 
+/**
+ * How the rule a copy is read from spells its part selectors: the installed implementation's (a
+ * stored rule — the default), or as written here (the neutral table being built).
+ */
+type Spell = (neutral: string) => string;
+export const NEUTRAL_SPELLING: Spell = (neutral) => neutral;
+
 /** The toggle's label part and its indicator part (`catalogToggleIndicatorSelector` — same strings). */
-export function toggleCopyParts(type: string): {
+export function toggleCopyParts(
+  type: string,
+  spell: Spell = connectSelector,
+): {
   root: string;
   indicator: string;
 } {
-  const root = `& .react-aria-${type}Button%`;
-  return {
-    root,
-    indicator: `${root} ${type === "Checkbox" ? ".checkbox" : ".indicator"}`,
-  };
+  const root = `& @${type}Button%`;
+  const indicator = `${root} ${type === "Checkbox" ? "@.checkbox" : "@.indicator"}`;
+  return { root: spell(root), indicator: spell(indicator) };
 }
 
 const STATE = ["structure", "stateStyles"] as const;
@@ -59,9 +69,10 @@ const BUTTON_COPIES: ReadonlyArray<readonly [readonly string[], string]> = [
 /** Every copy of a type: the path in the rule and the value it is derived from (for the refusal's hint). */
 export function ruleCopyPaths(
   type: string,
+  spell: Spell = connectSelector,
 ): ReadonlyArray<{ path: readonly string[]; source: string }> {
   if (TOGGLES.includes(type)) {
-    const { root, indicator } = toggleCopyParts(type);
+    const { root, indicator } = toggleCopyParts(type, spell);
     return [
       {
         path: ["partStateStyles", root, "color"],
@@ -109,10 +120,14 @@ function without(node: Rec, path: readonly string[]): Rec {
  * The rule without its copies — a new object along the copies' paths, everything else shared (the size
  * blocks' getters stay). The rule itself when it has none.
  */
-export function stripRuleCopies<T>(type: string, rule: T): T {
+export function stripRuleCopies<T>(
+  type: string,
+  rule: T,
+  spell: Spell = connectSelector,
+): T {
   if (!isRec(rule)) return rule;
   let out: Rec = rule;
-  for (const { path } of ruleCopyPaths(type)) out = without(out, path);
+  for (const { path } of ruleCopyPaths(type, spell)) out = without(out, path);
   return out as T;
 }
 
@@ -183,8 +198,8 @@ const plainPx = (value: unknown) =>
     ? `${value}px`
     : value;
 
-function deriveToggle(type: string, rule: Rec): Rec {
-  const { root, indicator } = toggleCopyParts(type);
+function deriveToggle(type: string, rule: Rec, spell: Spell): Rec {
+  const { root, indicator } = toggleCopyParts(type, spell);
   const paint = Object.values(isRec(rule.variants) ? rule.variants : {}).find(
     isRec,
   )?.paint;
@@ -283,18 +298,25 @@ function deriveButton(rule: Rec): Rec {
  * Derive a type's copies into `rule` (in place — the table's own rule object, after its lengths are
  * defined and its control padding is stated). Idempotent: a copy that is there is rebuilt from its source.
  */
-export function deriveRuleCopies(type: string, rule: Rec): void {
+export function deriveRuleCopies(
+  type: string,
+  rule: Rec,
+  spell: Spell = connectSelector,
+): void {
   if (!hasRuleCopies(type)) return;
-  const base = stripRuleCopies(type, rule);
+  const base = stripRuleCopies(type, rule, spell);
   const derived = TOGGLES.includes(type)
-    ? deriveToggle(type, base)
+    ? deriveToggle(type, base, spell)
     : deriveButton(base);
   for (const key of Object.keys(derived))
     if (derived[key] !== rule[key]) rule[key] = derived[key];
 }
 
 /** The default table's copies, once its relative lengths are defined (the end of `componentRulesTable.ts`). */
-export function deriveTableCopies(table: Record<string, unknown>): void {
+export function deriveTableCopies(
+  table: Record<string, unknown>,
+  spell: Spell = connectSelector,
+): void {
   for (const [type, rule] of Object.entries(table))
-    if (isRec(rule)) deriveRuleCopies(type, rule);
+    if (isRec(rule)) deriveRuleCopies(type, rule, spell);
 }

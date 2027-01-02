@@ -6,6 +6,7 @@
  * 무관한 layout 크기 (`offsetWidth` · `offsetHeight`) 를 쓴다. 문서 하나에 observer 하나라 portal (Popover ·
  * Toast region) 까지 덮고, 컴포넌트 · RAC `style` render prop 은 건드리지 않는다 (D1 무변경).
  */
+import { connectRules } from "../connection/webSelectors";
 import {
   CATALOG_PRESS_HEIGHT_VAR,
   CATALOG_PRESS_PARTS,
@@ -25,7 +26,9 @@ const isSized = (element: Element): element is Sized =>
 /** host 와 그 host 의 press 부품 (`CATALOG_PRESS_PARTS`). */
 export function catalogPressTargets(host: Element): Element[] {
   const targets: Element[] = [host];
-  for (const { host: hostSelector, part } of CATALOG_PRESS_PARTS) {
+  for (const { host: hostSelector, part } of connectRules(
+    CATALOG_PRESS_PARTS,
+  )) {
     if (host.matches(hostSelector))
       targets.push(...host.querySelectorAll(part));
   }

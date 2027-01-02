@@ -30,19 +30,19 @@ export const OTP_INPUT_RULE: ComponentRule = {
       gap: "var(--spacing-xs)",
       containerStyles: { width: "fit-content", gap: "var(--spacing-xs)" },
       staticSelectors: {
-        "& [data-otp-control]": {
+        "& {otp-control}": {
           position: "relative",
           direction: "ltr",
           // the cells' row height — the control's own (the origin template states no height; the Canvas reads this
           //   same selector, `runtime/otpCell.ts`)
           height: `${OTP_CELL.height}px`,
         },
-        "& [data-otp-cells]": {
+        "& {otp-cells}": {
           display: "flex",
           height: "100%",
           gap: tokenToCSSVar(OTP_CELL.gap),
         },
-        "& [data-otp-cell]": {
+        "& {otp-cell}": {
           display: "grid",
           position: "relative",
           flex: "1 1 0",
@@ -57,10 +57,10 @@ export const OTP_INPUT_RULE: ComponentRule = {
           "font-family": catalogCssFontFamily(OTP_CELL.fontFamily),
           "font-size": `${OTP_CELL.fontSize}px`,
         },
-        "& [data-otp-active]": {
+        "& {otp-active}": {
           "border-color": "var(--focus-ring)",
         },
-        "& [data-otp-caret]::after": {
+        "& {otp-caret}::after": {
           content: '""',
           position: "absolute",
           width: "1px",
@@ -70,19 +70,19 @@ export const OTP_INPUT_RULE: ComponentRule = {
           top: "50%",
           transform: "translateY(-50%)",
         },
-        "& [data-otp-control] > input.react-aria-Input": {
+        "& {otp-control} > input@Input": {
           position: "absolute",
           inset: "0",
           width: "100%",
           height: "100%",
           opacity: "0",
         },
-        "& [data-otp-control]:focus-within [data-otp-cells]": {
+        "& {otp-control}:focus-within {otp-cells}": {
           outline: "var(--focus-ring-width) solid var(--focus-ring)",
           "outline-offset": "var(--focus-ring-offset)",
           "border-radius": `${OTP_CELL.radius}px`,
         },
-        "&[data-disabled] [data-otp-cell]": {
+        "&{disabled} {otp-cell}": {
           color: colorTokenToCss(OTP_CELL.disabledColor),
           "border-color": colorTokenToCss(OTP_CELL.disabledBorderColor),
         },

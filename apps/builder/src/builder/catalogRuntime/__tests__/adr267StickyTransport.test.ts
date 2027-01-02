@@ -11,7 +11,10 @@ import type {
   NodeEntry,
   NodeId,
 } from "../../../../../../packages/shared/src/catalog/document/types";
-import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
+import {
+  COMPONENT_RULES_TABLE,
+  NEUTRAL_RULES_TABLE,
+} from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { resolveToken } from "@composition/rendering";
 import { getSkiaNode } from "../../workspace/canvas/skia/useSkiaNode";
 import { CatalogCanvasScene } from "../canvasScene";
@@ -118,7 +121,7 @@ describe("ADR-267 1-a — sticky transport", () => {
 
   it("the nested block's top is the value the engine receives (changing it changes the input)", async () => {
     const block = (
-      COMPONENT_RULES_TABLE as unknown as Record<
+      NEUTRAL_RULES_TABLE as unknown as Record<
         string,
         {
           structure: {
@@ -131,9 +134,9 @@ describe("ADR-267 1-a — sticky transport", () => {
           };
         }
       >
-    ).ListBox.structure.composition.rootSelectors[
-      "&:not(.react-aria-Popover *)"
-    ].nested[".react-aria-ListBoxSection .react-aria-Header"];
+    ).ListBox.structure.composition.rootSelectors["&:not(@Popover *)"].nested[
+      "@ListBoxSection @Header"
+    ];
     const before = block.top;
     block.top = "7px";
     try {
@@ -149,7 +152,10 @@ describe("ADR-267 1-a — sticky transport", () => {
   });
 
   it("the Header rule's own root box is sticky without insets; a picker's list (Popover) takes no section insets", async () => {
-    const { root, header } = await openWith("lib:definition:type-ListBox", true);
+    const { root, header } = await openWith(
+      "lib:definition:type-ListBox",
+      true,
+    );
     const input = root.getLayoutInput(header().id)!;
     expect(input.position).toBe("sticky");
     expect(input.insetTop).toBeUndefined();
@@ -161,9 +167,7 @@ describe("ADR-267 1-a — sticky transport", () => {
     const constraints = root.getStickyConstraints().get(header().id);
     expect(constraints?.top).toBeCloseTo(-hairline);
     const owner = constraints?.owner;
-    expect(owner && root.typeOf(root.canvasInputs.get(owner)!)).toBe(
-      "ListBox",
-    );
+    expect(owner && root.typeOf(root.canvasInputs.get(owner)!)).toBe("ListBox");
   });
 
   it("the Canvas node data carries the constraints and the header's paint order over its items", async () => {
@@ -187,7 +191,7 @@ describe("ADR-267 1-a — sticky transport", () => {
     const { root, workspace, entry } = await openWith(
       "lib:definition:type-ListBox",
     );
-    const set = <T,>(value: T) => ({ kind: "set" as const, value });
+    const set = <T>(value: T) => ({ kind: "set" as const, value });
     workspace.root.execute(
       setFields({
         targets: [{ kind: "node", id: LIST }],

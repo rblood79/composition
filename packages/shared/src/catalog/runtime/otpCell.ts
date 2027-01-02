@@ -1,5 +1,5 @@
 import { resolveToken } from "@composition/rendering";
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import { OTP_CELL } from "../rule/otpInput";
 
 /**
@@ -36,7 +36,7 @@ function cssPx(value: unknown): number | undefined {
 
 const otpSelectors = () =>
   (
-    activeComponentRulesTable().OtpInput as
+    activeNeutralRulesTable().OtpInput as
       | {
           structure?: {
             composition?: {
@@ -49,7 +49,7 @@ const otpSelectors = () =>
 
 /** The control's height as the active rule states it, when that is a length ref (a design system set's). */
 export function catalogOtpCellHeightRef(): string | undefined {
-  const value = otpSelectors()?.["& [data-otp-control]"]?.height;
+  const value = otpSelectors()?.["& {otp-control}"]?.height;
   return typeof value === "string" && value.startsWith("{length.")
     ? value
     : undefined;
@@ -58,19 +58,16 @@ export function catalogOtpCellHeightRef(): string | undefined {
 export function catalogOtpCell(): OtpCellMetrics {
   const selectors = otpSelectors();
   return {
-    height:
-      cssPx(selectors?.["& [data-otp-control]"]?.height) ?? OTP_CELL.height,
+    height: cssPx(selectors?.["& {otp-control}"]?.height) ?? OTP_CELL.height,
     gap:
-      cssPx(selectors?.["& [data-otp-cells]"]?.gap) ??
+      cssPx(selectors?.["& {otp-cells}"]?.gap) ??
       Number(resolveToken(OTP_CELL.gap)),
     radius:
-      cssPx(selectors?.["& [data-otp-cell]"]?.["border-radius"]) ??
-      OTP_CELL.radius,
+      cssPx(selectors?.["& {otp-cell}"]?.["border-radius"]) ?? OTP_CELL.radius,
     borderWidth:
-      cssPx(selectors?.["& [data-otp-cell]"]?.["border-width"]) ??
+      cssPx(selectors?.["& {otp-cell}"]?.["border-width"]) ??
       OTP_CELL.borderWidth,
     fontSize:
-      cssPx(selectors?.["& [data-otp-cell]"]?.["font-size"]) ??
-      OTP_CELL.fontSize,
+      cssPx(selectors?.["& {otp-cell}"]?.["font-size"]) ?? OTP_CELL.fontSize,
   };
 }

@@ -17,28 +17,27 @@ const ganttBox = {
  * its row's RAC hover (no touch) and `:hover`.
  */
 function ganttSpotlightSelectors() {
-  const group = '[data-gantt-bar="summary"]:hover';
-  const table = "& [data-gantt-body]:not([data-gantt-dragging])";
-  const on = `${table}:is([data-gantt-active], :has(.react-aria-Row[data-hovered] ${group}))`;
+  const group = "{gantt-bar=summary}:hover";
+  const table = "& {gantt-body}:not({gantt-dragging})";
+  const on = `${table}:is({gantt-active}, :has(@Row{hovered} ${group}))`;
   const rest = { styles: { opacity: String(GANTT_SPOTLIGHT.rest) } };
   const width = `calc(var(--border-width-thin) * ${GANTT_LINK.litWidth})`;
   return {
-    "& :is([data-gantt-bar], [data-gantt-outside-label], [data-gantt-row-key], [data-gantt-baseline], [data-gantt-link])":
+    "& :is({gantt-bar}, {gantt-outside-label}, {gantt-row-key}, {gantt-baseline}, {gantt-link})":
       {
         styles: {
           transition: `opacity ${GANTT_SPOTLIGHT.duration}ms ease-out`,
         },
         reducedMotion: { transition: "none" },
       },
-    [`${on} [data-gantt-bar]:not([data-gantt-lit], ${group})`]: rest,
-    [`${on} [data-gantt-bar]:not([data-gantt-lit]) + [data-gantt-outside-label]`]:
+    [`${on} {gantt-bar}:not({gantt-lit}, ${group})`]: rest,
+    [`${on} {gantt-bar}:not({gantt-lit}) + {gantt-outside-label}`]: rest,
+    [`${on} @Row:not(:has({gantt-bar}{gantt-lit}, ${group})) :is({gantt-row-key}, {gantt-baseline})`]:
       rest,
-    [`${on} .react-aria-Row:not(:has([data-gantt-bar][data-gantt-lit], ${group})) :is([data-gantt-row-key], [data-gantt-baseline])`]:
-      rest,
-    [`${on} [data-gantt-link]:not([data-gantt-lit])`]: {
+    [`${on} {gantt-link}:not({gantt-lit})`]: {
       styles: { opacity: String(GANTT_SPOTLIGHT.restLink) },
     },
-    [`${table} [data-gantt-link][data-gantt-lit]`]: {
+    [`${table} {gantt-link}{gantt-lit}`]: {
       styles: {
         color: tokenToCSSVar(GANTT_LINK.litColor),
         "--gantt-link": width,

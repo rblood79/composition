@@ -504,15 +504,15 @@ export function catalogContainerOutline(rule: Readonly<ComponentRule>) {
 }
 
 /**
- * A toggle's indicator box in its `partStateStyles` (`& .react-aria-<Type>Button% <part>`) — the one
+ * A toggle's indicator box in its `partStateStyles` (`& @<Type>Button% <part>`) — the one
  * spelling the Canvas readers here and the design system set's state checks share.
  */
 export function catalogToggleIndicatorSelector(
   type: string,
   options: { beforeGlyph?: boolean } = {},
 ): string {
-  const part = type === "Checkbox" ? ".checkbox" : ".indicator";
-  return `& .react-aria-${type}Button% ${part}${options.beforeGlyph ? "::before" : ""}`;
+  const part = type === "Checkbox" ? "@.checkbox" : "@.indicator";
+  return `& @${type}Button% ${part}${options.beforeGlyph ? "::before" : ""}`;
 }
 
 /** Toggle 부품의 내용색도 생성 CSS와 같은 상태 트리에서 읽는다. */
@@ -595,10 +595,10 @@ export function catalogOwnerPartShadowTree(
   owner: Readonly<ComponentRule>,
   partType: string,
 ): unknown {
-  return owner.partStateStyles?.[`&% .react-aria-${partType}`]?.boxShadow;
+  return owner.partStateStyles?.[`&% @${partType}`]?.boxShadow;
 }
 
-const OWNER_PART_SHADOW = /^&% \.react-aria-(\w+)$/;
+const OWNER_PART_SHADOW = /^&% @(\w+)$/;
 const ownerPartShadowTypes = new WeakMap<object, ReadonlySet<string>>();
 /** The part types some rule gives an owner-state shadow (`catalogOwnerPartShadowTree`). */
 export function catalogOwnerPartShadowTypes(

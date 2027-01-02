@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { TIMELINE_ITEM_RULE } from "../timeline";
+import { TIMELINE_ITEM_RULE as TIMELINE_ITEM_RULE_NEUTRAL } from "../timeline";
+import { connectRules } from "../../connection/webSelectors";
+
+const TIMELINE_ITEM_RULE = connectRules(TIMELINE_ITEM_RULE_NEUTRAL);
 
 /**
  * ADR-335 Phase 1 (user answer 7(b) — forced colors close the family; the completeness table's

@@ -368,7 +368,7 @@ export const STEP_LIST_RULE: ComponentRule = {
       rootSelectors: {
         // The `ol` fills the Group and lays the steps out with the Group's own flex values (rule ·
         // derived · authored), so the steps sit as the record's direct flex items do on the Canvas.
-        "& > .step-list-items": {
+        "& > @.step-list-items": {
           styles: {
             display: "flex",
             flex: "1 1 auto",
@@ -425,7 +425,7 @@ export const STEP_RULE: ComponentRule = {
         STEP_SIZES.map((size) => [
           size,
           {
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": `var(--${DESCRIPTION_FONT[size]})`,
             },
           },
@@ -438,7 +438,7 @@ export const STEP_RULE: ComponentRule = {
         },
         // The step's RAC Link (its press · focus) fills the `li` and lays the Texts out with the
         // `li`'s own flex values, so they sit as the record's direct flex items do on the Canvas.
-        "& > .step-link": {
+        "& > @.step-link": {
           styles: {
             display: "flex",
             flex: "1 1 auto",
@@ -455,14 +455,14 @@ export const STEP_RULE: ComponentRule = {
             "border-radius": "var(--catalog-token-radius-sm)",
           },
         },
-        "& > .step-link[data-disabled]": { styles: { cursor: "default" } },
-        "& > .step-link[data-focus-visible]": {
+        "& > @.step-link{disabled}": { styles: { cursor: "default" } },
+        "& > @.step-link{focus-visible}": {
           styles: {
             outline: "var(--focus-ring-width) solid var(--focus-ring)",
             "outline-offset": "var(--focus-ring-offset)",
           },
         },
-        "& > .step-track": {
+        "& > @.step-track": {
           styles: { position: "absolute", "pointer-events": "none" },
           // (Forced colors drop the inline background — the line in the system text color.)
           forcedColors: {
@@ -470,12 +470,12 @@ export const STEP_RULE: ComponentRule = {
             background: "CanvasText !important",
           },
         },
-        '&[data-step-state="completed"] > .step-track': {
+        "&{step-state=completed} > @.step-track": {
           forcedColors: { background: "Highlight !important" },
         },
         // (In the Link — a press of the visual moves too. It is placed in the `li`'s padding: the
         //  Link is not a positioned box.)
-        "& .step-visual": {
+        "& @.step-visual": {
           styles: {
             position: "absolute",
             display: "flex",
@@ -494,7 +494,7 @@ export const STEP_RULE: ComponentRule = {
               "var(--border-width-thick, 2px) solid CanvasText !important",
           },
         },
-        '&[data-step-state]:not([data-step-state="incomplete"]) .step-visual': {
+        "&{step-state}:not({step-state=incomplete}) @.step-visual": {
           forcedColors: {
             background: "Highlight !important",
             color: "HighlightText !important",
@@ -502,7 +502,7 @@ export const STEP_RULE: ComponentRule = {
           },
         },
         // (The number has its own font in a child — the visual keeps the step's.)
-        "& .step-visual > .step-glyph": {
+        "& @.step-visual > @.step-glyph": {
           styles: {
             "font-weight": String(STEP_GLYPH_WEIGHT),
             "line-height": "1",

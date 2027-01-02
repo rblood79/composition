@@ -10,6 +10,8 @@
  *   3. the rule rows · registrations a definition's generation read (`traceDefinitionReads` —
  *      recorded, not written by hand).
  */
+import { registerNeutralRules } from "../connection/neutralRegistry";
+import { neutralRulesOf } from "../designSystem/active";
 import {
   primitiveRegistrationTypes,
   withRegistrationFilter,
@@ -160,12 +162,18 @@ export function withTracedLibraryReads<T>(
   },
 ): { value: T; trace: ScopedReadTrace } {
   const trace: ScopedReadTrace = { rules: new Set(), registrations: new Set() };
+  const table = recordingTable(set.table, trace.rules, visible?.rules);
+  // (the document's side reads the neutral rows — its reads are the same rows)
+  registerNeutralRules(
+    table,
+    recordingTable(neutralRulesOf(set.table), trace.rules, visible?.rules),
+  );
   const traced: ActiveDesignSystem = Object.freeze({
     ...set,
     // (another object under the set's key would be refused by `setActiveDesignSystem` — each
     //  traced read is its own set)
     id: `${set.id}#traced-${++tracedSets}`,
-    table: recordingTable(set.table, trace.rules, visible?.rules),
+    table,
   });
   const value = withDesignSystemValues(traced, () =>
     withRegistrationFilter((type) => {

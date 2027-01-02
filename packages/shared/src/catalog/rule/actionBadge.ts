@@ -89,7 +89,7 @@ export function catalogActionBadgeSizeSelectors(): Record<
       return [
         size,
         {
-          ".react-aria-Badge": {
+          "@Badge": {
             height,
             "min-height": height,
             "min-width": height,
@@ -100,7 +100,7 @@ export function catalogActionBadgeSizeSelectors(): Record<
             "line-height": height,
             "font-weight": "400",
           },
-          '.react-aria-Badge[data-notification="double"]': {
+          "@Badge{notification=double}": {
             padding: `0px ${badgeLength(size, 3, 8)}`,
           },
         },
@@ -132,7 +132,7 @@ export function catalogActionBadgeCornerParts(
   visual: Record<string, string>;
 }> {
   return Object.entries(selectors ?? {}).flatMap(([size, blocks]) => {
-    const radius = blocks[".react-aria-Badge"]?.["border-radius"];
+    const radius = blocks["@Badge"]?.["border-radius"];
     return radius === undefined
       ? []
       : [{ childType: "Badge", size, layout: {}, visual: { radius } }];

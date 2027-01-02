@@ -73,17 +73,17 @@ export interface CatalogPressPart {
 export const CATALOG_PRESS_PARTS: readonly CatalogPressPart[] = [
   // SegmentedControl's authored content Frame scales; its sibling SelectionIndicator does not.
   {
-    host: ".react-aria-SegmentedControlItem",
-    part: ":scope > div:not(.react-aria-SelectionIndicator)",
+    host: "@SegmentedControlItem",
+    part: ":scope > div:not(@SelectionIndicator)",
   },
   // S2 SegmentedControl 의 안쪽 div (`SegmentedControl.tsx:269`) — ToggleButtonGroup 멤버의 `> span`.
   {
-    host: ".react-aria-ToggleButtonGroup .react-aria-ToggleButton",
+    host: "@ToggleButtonGroup @ToggleButton",
     part: ":scope > span",
   },
   // S2 quiet Card — 「Only the preview in quiet cards scales」 (`Card.tsx:510-514`, `:614`).
   {
-    host: '.react-aria-Card[data-variant="quiet"]',
-    part: ".react-aria-CardPreview",
+    host: "@Card{variant=quiet}",
+    part: "@CardPreview",
   },
 ];

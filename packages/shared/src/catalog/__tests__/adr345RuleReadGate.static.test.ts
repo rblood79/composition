@@ -151,7 +151,7 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       // The active set starts as the default (Phase 2 switches it).
       "packages/shared/src/catalog/designSystem/active.ts": 1,
       // The default set — defined here, its table is the build-time table.
-      "packages/shared/src/catalog/designSystem/spectrum2.ts": 2,
+      "packages/shared/src/catalog/designSystem/spectrum2.ts": 3,
       // Every other set is the default plus its replaced types (Phase 2): the final table's base,
       // the registry's first entry, the running contract the validator asks (rules · tokens — ADR-359).
       // (2b: the default table's contrast pairs are read once, in `contrastPairs.ts`)
@@ -191,7 +191,7 @@ describe("ADR-345 reads that bypass the active design system set", () => {
       "apps/builder/src/builder/catalogRuntime/storedDesignSystemOps.ts": 1,
       // (the table's own module — its entries refer to each other, and ADR-348's derivation of the copies
       //   runs over it once its lengths are defined)
-      "packages/shared/src/catalog/generated/componentRulesTable.ts": 20,
+      "packages/shared/src/catalog/generated/componentRulesTable.ts": 1,
     });
   });
 

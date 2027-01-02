@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { RESIZABLE_HANDLE_RULE } from "../resizable";
+import { RESIZABLE_HANDLE_RULE as RESIZABLE_HANDLE_RULE_NEUTRAL } from "../resizable";
+import { connectRules } from "../../connection/webSelectors";
+
+const RESIZABLE_HANDLE_RULE = connectRules(RESIZABLE_HANDLE_RULE_NEUTRAL);
 
 /**
  * ADR-335 Phase 1 (user answer 7(b) — forced colors close the family; the completeness table's

@@ -144,7 +144,7 @@ import {
   catalogLinkOutCardEndInset,
   catalogLinkOutPaddingRight,
 } from "../document/itemLinks";
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import {
   ruleInheritsFontSize,
   ruleInheritsFontWeight,
@@ -380,6 +380,7 @@ import {
 import {
   catalogDrawnRecord,
   catalogDrawnRecords,
+  catalogStateInherited,
   catalogEffectiveState,
 } from "./drawnState";
 import {
@@ -601,9 +602,7 @@ const ownsTextDefault = (
  */
 function ruleRootTextAlign(node: CatalogConsumerNode): string | undefined {
   const rule = node.ruleId
-    ? (activeComponentRulesTable() as Record<string, ComponentRule>)[
-        node.ruleId
-      ]
+    ? (activeNeutralRulesTable() as Record<string, ComponentRule>)[node.ruleId]
     : undefined;
   const root = rule?.structure?.composition?.rootSelectors as
     { "&"?: { styles?: Record<string, string> } } | undefined;
@@ -672,6 +671,8 @@ export function catalogSortMarkOf(record: CatalogConsumerNode):
     width: catalogSortMarkWidth(order),
   };
 }
+/** What a state row writes that the parts inside inherit. */
+const STATE_INHERITED_KEYS = ["color", ...CATALOG_INHERITED_TEXT_KEYS];
 function inheritedTextOf(
   node: CatalogConsumerNode,
   get: (id: string) => CatalogConsumerNode | undefined,
@@ -1986,7 +1987,7 @@ function catalogStatusLightLead(node: CatalogConsumerNode): {
   beside: number;
   over: number;
 } {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)
     .StatusLight;
   const size =
     rule?.sizes[String(node.props.size ?? rule.defaultSize)] ??
@@ -2414,7 +2415,7 @@ function styleOf(
     //  margins (its part rule); the DOM's same inline margins, `toggleLayout.ts`.)
     ...catalogToggleItemHelpLayout(
       node.derivedProps,
-      activeComponentRulesTable().Checkbox,
+      activeNeutralRulesTable().Checkbox,
     ),
     ...(node.fillLayout ?? {}),
     // RAC `WaterfallLayout` · S2 CardView `layout="waterfall"`: the grid's row axis is masonry —
@@ -3309,17 +3310,31 @@ export class CatalogCompositionRoot {
   }
   /**
    * `record` as the Canvas draws it: its authored state values over its rest values for the states
-   * that are on (ADR-359 §4).
+   * that are on (ADR-359 §4), and what those of a record above write that it inherits. A plan reads
+   * the records above through its own `get` — their new values, not the held ones.
    */
-  readonly drawnRecord = (record: CatalogConsumerNode): CatalogConsumerNode =>
-    catalogDrawnRecord(record, () =>
-      catalogEffectiveState(
-        record,
-        (id) => this.records.get(id),
-        this.typeOf,
-        this.state,
-      ),
+  readonly drawnRecord = (
+    record: CatalogConsumerNode,
+    get: (id: string) => CatalogConsumerNode | undefined = (id) =>
+      this.records.get(id),
+  ): CatalogConsumerNode => {
+    const own = catalogDrawnRecord(record, () =>
+      catalogEffectiveState(record, get, this.typeOf, this.state),
     );
+    // (A description keeps its own color — the DOM's rule, not `inherit`.)
+    return catalogStateInherited(
+      record,
+      own,
+      get,
+      (owner) => this.drawnRecord(owner, get),
+      STATE_INHERITED_KEYS,
+      (key) =>
+        key === "color"
+          ? record.props.slot === "description" ||
+            catalogAuthoredVisual(this, record).color !== undefined
+          : ownsTextDefault(record, key as never, get),
+    );
+  };
   private drawnView?: ReadonlyMap<string, CatalogConsumerNode>;
   /** `canvasInputs` as drawn — what the Canvas lays out and paints. */
   get drawnInputs(): ReadonlyMap<string, CatalogConsumerNode> {
@@ -4452,7 +4467,7 @@ export class CatalogCompositionRoot {
     pageId: EntryId<"page"> | undefined,
   ): CatalogConsumerNode {
     record = this.withSegmentedIndicatorBorder(record, get);
-    const typographyRule = activeComponentRulesTable()[this.typeOf(record)];
+    const typographyRule = activeNeutralRulesTable()[this.typeOf(record)];
     if (typographyRule?.localeTypography) {
       const localeLine = catalogLocaleLineHeight(
         typographyRule,
@@ -6262,7 +6277,7 @@ export class CatalogCompositionRoot {
           if (typeof label.visual.color === "string")
             values.color = label.visual.color;
         } else if (labelPart.field.props.isDisabled === true) {
-          const rule = activeComponentRulesTable().Label;
+          const rule = activeNeutralRulesTable().Label;
           const color =
             rule &&
             catalogRuleTextColor({
@@ -6445,7 +6460,7 @@ export class CatalogCompositionRoot {
     ) {
       const color = catalogRuleTextColor({
         node: { ...record, derivedProps: derived },
-        rule: activeComponentRulesTable().Icon,
+        rule: activeNeutralRulesTable().Icon,
         type: "Icon",
         authoredVisual: {},
         theme: this.colorMode,
@@ -6469,7 +6484,7 @@ export class CatalogCompositionRoot {
           props: { ...cellRow.props, ...rowDerived },
           derivedProps: rowDerived,
         },
-        rule: activeComponentRulesTable().Row,
+        rule: activeNeutralRulesTable().Row,
         type: "Row",
         authoredVisual: catalogAuthoredVisual(this, cellRow),
         theme: this.colorMode,
@@ -6528,9 +6543,9 @@ export class CatalogCompositionRoot {
       return derived;
     const rule =
       inheritedColorOwner || ruleByType
-        ? activeComponentRulesTable()[this.typeOf(item)]
+        ? activeNeutralRulesTable()[this.typeOf(item)]
         : pickerPartOwner
-          ? activeComponentRulesTable().Button
+          ? activeNeutralRulesTable().Button
           : this.runtime.graph.library.rules.get(item.ruleId!);
     if (!rule) return derived;
     const ownItemDerived = catalogDerivedProps(
@@ -6925,10 +6940,11 @@ export class CatalogCompositionRoot {
     ) {
       // The shared ToggleButton wraps group content in a span. Its layout declarations
       // come from the same catalog selector that emits the DOM CSS.
-      const selectors = resolveComponentRule("ToggleButtonGroup")?.structure
-        ?.composition?.staticSelectors as
+      const selectors = (
+        activeNeutralRulesTable() as Record<string, ComponentRule>
+      ).ToggleButtonGroup?.structure?.composition?.staticSelectors as
         Record<string, Record<string, string>> | undefined;
-      const span = selectors?.[".react-aria-ToggleButton > span"];
+      const span = selectors?.["@ToggleButton > span"];
       const box = catalogBoxModel(record);
       const gap =
         typeof box.gap === "number" ? `${box.gap}px` : (box.gap ?? "0px");
@@ -7334,11 +7350,11 @@ export class CatalogCompositionRoot {
     // (A root the browser lays out states them with the state sheet instead — a virtual list reads
     // this style there.)
     if (!this.drawsDomOnly) {
-      record = this.drawnRecord(record);
       const rest = get;
+      record = this.drawnRecord(record, rest);
       get = (id) => {
         const held = rest(id);
-        return held && this.drawnRecord(held);
+        return held && this.drawnRecord(held, rest);
       };
     }
     // (A tag past its group's `maxRows` rows leaves the flow — `settleTagRows`.)
@@ -7576,9 +7592,9 @@ export class CatalogCompositionRoot {
   }
   /** The same cached, unwrapped advance the layout used, including authored run fonts. */
   textIntrinsicWidth(id: string): number | undefined {
-    const record = this.records.get(id);
+    const record = this.drawnInputs.get(id);
     return (
-      record && this.unwrappedText(record, (key) => this.records.get(key))
+      record && this.unwrappedText(record, (key) => this.drawnInputs.get(key))
     )?.width;
   }
   /** A record's shown text on one line: its advance and its longest word's (`minWidth`). */
@@ -7756,7 +7772,7 @@ export class CatalogCompositionRoot {
     };
   }
   textKeptOnOneLine(id: string): boolean {
-    const record = this.records.get(id);
+    const record = this.drawnInputs.get(id);
     if (
       !ROOT_LAYS_OUT ||
       !this.textMeasure ||
@@ -7770,7 +7786,7 @@ export class CatalogCompositionRoot {
         record,
         this.typeOf(record),
         "",
-        inheritedLineHeight(record, (key) => this.records.get(key)),
+        inheritedLineHeight(record, (key) => this.drawnInputs.get(key)),
       ) !== undefined
     );
   }
@@ -7965,9 +7981,8 @@ export class CatalogCompositionRoot {
     // the size's control height and its font the size's control font, as the Tag chip's (S2 Tag
     // `control()`), so those come from the chip's resolved box.
     const size = String(tag.props.size ?? list.props.size ?? "M");
-    const action = (
-      activeComponentRulesTable() as Record<string, ComponentRule>
-    ).ActionButton!;
+    const action = (activeNeutralRulesTable() as Record<string, ComponentRule>)
+      .ActionButton!;
     const actionSize = action.sizes[size] ?? action.sizes[action.defaultSize!];
     const fontSize = num(tag.visual.fontSize, 14);
     const lineHeight = num(tag.visual.lineHeight, 1.4285714285714286);
@@ -8710,7 +8725,7 @@ export class CatalogCompositionRoot {
   private rewrapLeaf(record: CatalogConsumerNode): ReturnType<typeof textLeaf> {
     if (!ROOT_LAYS_OUT) return undefined;
     const lineHeight = inheritedLineHeight(record, (key) =>
-      this.records.get(key),
+      this.drawnInputs.get(key),
     );
     const revision = this.runtime.graph.revision;
     const held = this.rewrapLeaves.get(record);
@@ -8749,7 +8764,7 @@ export class CatalogCompositionRoot {
       segment = [];
     };
     for (const id of candidates) {
-      const record = this.records.get(id);
+      const record = this.drawnInputs.get(id);
       if (!record || record.hidden) continue;
       // ADR-310 Phase 8 (사용자 결정 7) — a virtual-scrolled grid places its items as RAC's
       // `GridLayout` does at its width: the columns follow the laid-out width, so its items' widths
@@ -12233,12 +12248,31 @@ export class CatalogCompositionRoot {
     };
   }
 
+  /**
+   * The parts inside a record with state rows inherit what the rows write (`catalogStateInherited`)
+   * without their own record changing: they are sent to the engine and the consumer again.
+   */
+  private sendStateParts(ownerId: string, notices: Notice[]): void {
+    const owner = this.records.get(ownerId);
+    if (!owner) return;
+    for (const part of textInheritors(owner, (id) => this.records.get(id))) {
+      this.layout.updateNodeStyle(part.id, this.styleFor(part));
+      if (!notices.some((notice) => notice.id === part.id))
+        notices.push({ id: part.id, record: part });
+    }
+  }
   /** Apply a computed plan in full (maps and layout tree — no consumer code). Journaled. */
   private apply(plan: ConsumePlan): Notice[] {
     const notices: Notice[] = [];
     for (const { rootId, removed, updates, members } of plan.roots) {
       for (const id of removed) this.applyRemoval(id, rootId, notices);
+      // (Read before the records are replaced — rows taken away reach the parts too.)
+      const stateOwners = updates.filter(
+        (update) =>
+          update.record.stateVisual || this.records.get(update.id)?.stateVisual,
+      );
       for (const update of updates) this.applyRecord(update, notices);
+      for (const owner of stateOwners) this.sendStateParts(owner.id, notices);
       if (members) {
         this.keep(this.rootMembers, rootId);
         if (members.size) this.rootMembers.set(rootId, new Set(members));

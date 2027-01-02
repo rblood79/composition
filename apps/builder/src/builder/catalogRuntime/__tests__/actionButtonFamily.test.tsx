@@ -23,7 +23,10 @@ import { resolveThemeSnapshot } from "../../../../../../packages/shared/src/cata
 import { DEFAULT_BASE_TYPOGRAPHY } from "../../../../../../packages/shared/src/catalog/runtime/fontDefaults";
 import { installThemeMaps } from "../../../../../../packages/shared/src/catalog/runtime/themeMaps";
 import { catalogRuleNodeData } from "../ruleShapes";
-import { COMPONENT_RULES_TABLE } from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
+import {
+  COMPONENT_RULES_TABLE,
+  NEUTRAL_RULES_TABLE,
+} from "../../../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { bindCatalogCanvas } from "../canvasBinding";
 import { getSkiaNode } from "../../workspace/canvas/skia/useSkiaNode";
 
@@ -443,7 +446,7 @@ it.each(["ActionButton", "ToggleButton"])(
           type,
           node,
           rect: h.box(node.id),
-          rule: COMPONENT_RULES_TABLE[type]!,
+          rule: NEUTRAL_RULES_TABLE[type]!,
           authoredVisual: {},
           state: "focusVisible",
         }).box!;
@@ -478,7 +481,7 @@ it.each(["ActionButton", "ToggleButton"])(
         type,
         node,
         rect: h.box(node.id),
-        rule: COMPONENT_RULES_TABLE[type]!,
+        rule: NEUTRAL_RULES_TABLE[type]!,
         authoredVisual: {},
         state: "focusVisible",
       }).box!;

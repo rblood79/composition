@@ -1,4 +1,4 @@
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import type { StateName } from "../document/types";
 import {
@@ -20,31 +20,30 @@ export function catalogQuietStyles(
 ): Readonly<Record<string, string>> | undefined {
   if (props.isQuiet !== true || props._pickerTrigger === true) return undefined;
   const active: Readonly<Record<string, boolean>> = {
-    "data-quiet": true,
-    "data-hovered": state === "hover" || state === "selectedHover",
-    "data-pressed": state === "pressed",
-    "data-focus-visible": state === "focusVisible",
-    "data-focused": state === "focusVisible" || props.isFocused === true,
-    "data-focus-within":
-      state === "focusVisible" || props.isFocusWithin === true,
-    "data-disabled":
+    quiet: true,
+    hovered: state === "hover" || state === "selectedHover",
+    pressed: state === "pressed",
+    "focus-visible": state === "focusVisible",
+    focused: state === "focusVisible" || props.isFocused === true,
+    "focus-within": state === "focusVisible" || props.isFocusWithin === true,
+    disabled:
       state === "disabled" ||
       props.isDisabled === true ||
       props._fieldDisabled === true,
-    "data-invalid": props.isInvalid === true || props._fieldInvalid === true,
+    invalid: props.isInvalid === true || props._fieldInvalid === true,
   };
-  // `[x]` / `:not([x], …)` / `:is([x], …)` conditions after `prefix`, all of them true now
+  // `{x}` / `:not({x}, …)` / `:is({x}, …)` conditions after `prefix`, all of them true now
   // (`:not` — none of its list; `:is` — one of it: the box's focus is `data-focused` or, for a
   // prefix box, `data-focus-within` — ADR-259).
   const list = (inner: string) =>
-    inner.split(",").map((item) => /^\s*\[([\w-]+)\]\s*$/.exec(item)?.[1]);
+    inner.split(",").map((item) => /^\s*\{([\w-]+)\}\s*$/.exec(item)?.[1]);
   const matches = (selector: string, prefix: string) => {
     let ok = true;
     let unsupported = false;
     const rest = selector
       .slice(prefix.length)
       .replace(
-        /:(not|is)\(([^)]*)\)|\[([\w-]+)\]/g,
+        /:(not|is)\(([^)]*)\)|\{([\w-]+)\}/g,
         (_, pseudo: string, inner: string, included: string) => {
           if (included) {
             if (!active[included]) ok = false;
@@ -79,13 +78,13 @@ export function catalogQuietStyles(
   ) {
     const conditions: ConditionSet = {
       isQuiet: true,
-      isHovered: active["data-hovered"] && !active["data-disabled"],
-      isPressed: active["data-pressed"],
-      isFocusVisible: active["data-focus-visible"],
-      isFocused: active["data-focused"],
-      isFocusWithin: active["data-focus-within"],
-      isDisabled: active["data-disabled"],
-      isInvalid: active["data-invalid"],
+      isHovered: active["hovered"] && !active["disabled"],
+      isPressed: active["pressed"],
+      isFocusVisible: active["focus-visible"],
+      isFocused: active["focused"],
+      isFocusWithin: active["focus-within"],
+      isDisabled: active["disabled"],
+      isInvalid: active["invalid"],
     };
     for (const [property, tree] of quietTrees) {
       const value = evaluateConditionTree(tree, conditions);
@@ -100,7 +99,7 @@ export function catalogQuietStyles(
   const box = owner ? QUIET_OWNER_BOX_TOKENS[owner] : undefined;
   if (!owner || !box) return undefined;
   const nested = (
-    (activeComponentRulesTable() as Record<string, ComponentRule>)[owner]
+    (activeNeutralRulesTable() as Record<string, ComponentRule>)[owner]
       ?.structure?.composition as
       | {
           containerVariants?: {
@@ -125,7 +124,7 @@ export function catalogQuietStyles(
 
 /** The DOM token of the box a field's own rule styles when quiet (`ownerStyledQuietBox`). */
 const QUIET_OWNER_BOX_TOKENS: Readonly<Record<string, string>> = {
-  Select: ".react-aria-Button",
+  Select: "@Button",
 };
 
 /**

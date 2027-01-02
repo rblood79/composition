@@ -1499,3 +1499,34 @@ Phase 1 의 제품 코드는 판독 수정뿐이라 이 판을 최소 복귀판�
 - 선택자 분리 (§12 순서 1·5) · G2 판정. `rulePaint` · `quietStyles` 의 조건 입력은 아직 상태 이름이다.
 - 실제 엔진에서 상태값의 글자 크기 · 여백이 켜고 끌 때 배치에 돌아오는지 (`computedFontSize` 상속 포함) 는 높이만 봤다.
 - 상태값이 닿지 않는 type 의 개별 판정, Slider 손잡이의 Canvas 포커스 링, 37건 분류, 자식 상태 파생 (G3), 실제 Builder 확인 · 판독.
+
+### 19.4 선택자 분리 (2027-01-02)
+
+사용자 결정: **설계대로 전환** (지금 표기를 고정 어휘로 두는 안 대신 중립 이름).
+
+- 규칙의 원본 (`NEUTRAL_RULES_TABLE` · `rule/*.ts`) 은 `@부품` · `@.자기 부품` · `{조건}` · `{slot=…}` 로 적는다. 웹 선택자는 `catalog/connection/webSelectors.ts` 가 만든다. `div` · `svg` · `td` 같은 요소 이름은 그대로다.
+- DOM · CSS 생성기는 연결한 표 (`COMPONENT_RULES_TABLE` · 활성 한 벌의 `table`), 문서 쪽 (정의 생성 · 해석 · Canvas) 은 `activeNeutralRulesTable()` · `library.rules` 를 읽는다.
+- 저장된 디자인 시스템은 계약 121 표기 그대로다. 읽을 때 `neutralRules` 로 옮기고 표는 다시 연결해 만든다.
+- 확인: 연결한 표 · 생성 CSS (`generate:css`) · 정의 411 · template 1,380 dump 가 전환 전과 바이트로 같다. class · slot · data 표기를 바꾼 모의에서 정의 · template · Badge 점 크기 · ListBox 설명 색이 그대로다 (`tests/adr359/definitions.test.ts`).
+- 시험: shared 5,253 · rendering 4,520 · builder 단위 16,330 (실패 2 는 이전부터) · ADR-359 48 · Chromium parity 101 파일 (부하에서 실패한 두 건은 단독 재실행 통과) · `codex:preflight` 13/13.
+
+남은 것: `rulePaint` · `quietStyles` 의 상태 입력은 아직 상태 이름이다. DOM 쪽 코드의 클래스 이름 (`domBinding` · 컴포넌트) 은 연결을 거치지 않는다. 자식 상태 파생 (G3), 실제 Builder 확인 · 판독.
+
+### 19.5 자식 상태 파생 (G3 일부, 2027-01-02)
+
+- 파생 표 `runtime/partStateDerivation.ts` (`PART_STATE_ROWS`): ButtonGroup · ActionButtonGroup/Toolbar · FileUpload · 필드 버튼의 비활성, ComboBox · DatePicker · DateRangePicker · NumberField 의 읽기 전용, NumberField 의 범위 끝. 필드 플래그는 상속값 (frame · page) 까지 읽는다.
+- DOM 은 읽기 전용 · 범위 끝을 prop 으로 넘기지 않는다 (`_racDisabled`) — RAC 가 방문자의 값 변경을 따라 다시 정한다. 넘기면 최댓값에서 내려도 증가 버튼이 비활성으로 남는다 (원복 RED 확인).
+- 일반 Group 은 `isInvalid` · `isReadOnly` 를 RAC prop 으로 받는다.
+- 시험: `tests/adr359/states.test.ts` (버튼 Canvas = DOM, 편집 · frame 전환, 방문자 조작). 기준 파일 `field-buttons` · `group-states` 를 §5.2 의 기대값으로 다시 적었다.
+
+Builder 확인 (구현자, Playwright Chrome, 5174): NumberField 값 100 에서 증가 버튼이 Canvas record · Preview 모두 비활성, Preview 에서 ↓ 로 99 가 되면 활성, End 로 다시 비활성. 값 50 읽기 전용은 두 버튼, 읽기 전용 ComboBox 는 여는 버튼이 양쪽 비활성. Group 오류는 Preview 요소에 `data-invalid`. 콘솔 오류 0.
+
+남은 것: 표로 옮기지 않은 파생 (Select 여는 버튼 `pickerPart`, 항목 그룹, 도움말 부품), §5.3 나머지 행의 화면 대조 (Checkbox/Radio 항목의 내부 버튼 · Slider 손잡이 · 필드 안 DateInput 은 속성 대조만으로는 판정하지 못했다), G7 · G8, `gate:g3-ratchet`, evaluator · 판독.
+
+### 19.6 판독 · 독립 확인 (2027-01-02)
+
+게이트 · evaluator · 판독을 선택자 분리와 합쳐 한 번 돌렸다.
+
+- 고친 것: 시각 비교 게이트의 SideNav 18건 (`sideNav.ts` `rowParts` 가 연결한 표를 중립 이름으로 찾았다). 상태값의 글자색 · 상속 글자값이 안쪽 Text · Icon 에 닿지 않음 (판독 HIGH = evaluator FAIL — `catalogStateInherited`). 상태 글자 크기의 줄바꿈 높이 (측정 경로가 `drawnInputs` 를 읽는다). 상태 `borderWidth` 가 rest 의 변별 두께를 덮지 않음. 수리 검증에서 나온 HIGH: 상태를 켜고 끌 때 안쪽 글자 상자가 다시 배치되지 않음 (`sendStateParts` — 상태 행이 있는 record 의 하위를 엔진에 다시 보낸다).
+- 확인: 판독자의 증분 probe 전 경우가 새로 연 결과와 같다. 시각 비교 게이트 1,314 실패 0. ADR-359 51 · shared 5,253 · parity `adr359StateRows` 통과. 실제 Builder 에서 선택한 ToggleButton 의 빨간 대문자 · 자간이 Canvas 와 CSS 에서 같다.
+- 기존 문제 (고치지 않음): SearchField 읽기 전용의 지우기 버튼이 Canvas 에서 활성, 비활성 라벨은 작성한 상태색을 두 쪽 다 반영하지 않음.

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { installThemeMaps } from "../../runtime/themeMaps";
+import { connectSelector } from "../../connection/webSelectors";
 import { catalogToggleIndicatorSelector } from "../../runtime/rulePaint";
 import {
   deriveRuleCopies,
@@ -52,7 +53,7 @@ describe("ADR-348 derived copies — where they stand", () => {
   it("the toggle part selectors are the paint reader's", () => {
     for (const type of ["Checkbox", "Radio", "Switch"])
       expect(toggleCopyParts(type).indicator).toBe(
-        catalogToggleIndicatorSelector(type),
+        connectSelector(catalogToggleIndicatorSelector(type)),
       );
   });
 

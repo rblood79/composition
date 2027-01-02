@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { STEP_RULE } from "../stepList";
+import { STEP_RULE as STEP_RULE_NEUTRAL } from "../stepList";
+import { connectRules } from "../../connection/webSelectors";
+
+const STEP_RULE = connectRules(STEP_RULE_NEUTRAL);
 
 /**
  * ADR-335 Phase 1 (user answer 7(b) — forced colors close the family): a step's visual · track are

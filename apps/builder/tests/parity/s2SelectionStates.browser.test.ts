@@ -17,7 +17,7 @@ import { installThemeMaps } from "../../../../packages/shared/src/catalog/runtim
 import { DEFAULT_BASE_TYPOGRAPHY } from "../../../../packages/shared/src/catalog/runtime/fontDefaults";
 import { createThemeDefinition } from "@composition/shared";
 import { resolveToken, type TokenRef } from "@composition/rendering";
-import { COMPONENT_RULES_TABLE } from "../../../../packages/shared/src/catalog/generated/componentRulesTable";
+import { NEUTRAL_RULES_TABLE } from "../../../../packages/shared/src/catalog/generated/componentRulesTable";
 import { initEngineWasm } from "@/builder/workspace/canvas/wasm-bindings/engineWasm";
 import { createLayoutEngine } from "@/builder/workspace/canvas/wasm-bindings/layoutBridge";
 import { renderCatalogDom } from "@/builder/catalogRuntime/domBinding";
@@ -308,7 +308,7 @@ it.each(cases)(
           const node = h.field();
           const input = {
             type,
-            rule: COMPONENT_RULES_TABLE[type],
+            rule: NEUTRAL_RULES_TABLE[type],
             node: {
               ...node,
               props: {
@@ -462,7 +462,7 @@ it.each(["Checkbox", "Radio", "Switch"] as const)(
         const field = h.field();
         const shape = catalogRuleShapes({
           type,
-          rule: COMPONENT_RULES_TABLE[type],
+          rule: NEUTRAL_RULES_TABLE[type],
           node: {
             ...field,
             props: { ...field.props, ...field.derivedProps },
@@ -484,7 +484,7 @@ it.each(["Checkbox", "Radio", "Switch"] as const)(
         );
         const data = catalogRuleNodeData({
           type,
-          rule: COMPONENT_RULES_TABLE[type],
+          rule: NEUTRAL_RULES_TABLE[type],
           node: h.field(),
           rect: { width: 16, height: 16 },
           theme: "light",
@@ -572,7 +572,7 @@ it.each(groupCases)(
           const props = { ...node.props, ...node.derivedProps };
           const input = {
             type,
-            rule: COMPONENT_RULES_TABLE[type],
+            rule: NEUTRAL_RULES_TABLE[type],
             node: { ...node, props },
             rect: { width: 16, height: 16 },
             authoredVisual: {},

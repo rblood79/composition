@@ -12,6 +12,8 @@
  * under one scope is never read back under another. The whole library's key is the set's alone.
  */
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
+import { registeredNeutralRules } from "../connection/neutralRegistry";
+import { neutralRules } from "../connection/webSelectors";
 import { SPECTRUM2_DESIGN_SYSTEM } from "./spectrum2";
 import type { ActiveDesignSystem } from "./types";
 
@@ -75,6 +77,19 @@ export function activeDesignSystem(): ActiveDesignSystem {
 export function activeComponentRulesTable(): Readonly<ComponentRulesTable> {
   return active.table;
 }
+
+/** The active set's rules in the neutral spelling — what reads a part, state or slot by name. */
+export function activeNeutralRulesTable(): Readonly<ComponentRulesTable> {
+  return registeredNeutralRules(active.table) ?? respelled();
+}
+/** The neutral rows a table was spelled from, when it was built from them. */
+export function neutralRulesOf(
+  table: Readonly<ComponentRulesTable>,
+): Readonly<ComponentRulesTable> {
+  return registeredNeutralRules(table) ?? neutralRules(table);
+}
+/** A table made any other way is read back from its spelling. */
+const respelled = derivedFromActiveSet((table) => neutralRules(table));
 
 /** Cache key of everything derived from the active set: `<id>@<revision>`, with `|<scope>` under a scope. */
 export function activeDesignSystemKey(): string {

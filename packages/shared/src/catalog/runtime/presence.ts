@@ -222,7 +222,7 @@ import {
 } from "./sideNav";
 import { CATALOG_INHERITED_RECEIVERS } from "./providerContexts";
 import { RAC_SLOT_PROVIDERS } from "../generated/racSlotProviders";
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import type { ComponentRule } from "../../types/catalog-style.types";
 import { catalogBoxModel } from "./boxModel";
 import { CATALOG_PICKER_SPINNER } from "./pickerSpinnerBox";
@@ -303,6 +303,7 @@ import {
   CATALOG_LABEL_NODE_FIELDS,
   catalogComposedFieldLabel,
 } from "./fieldValueRead";
+import { catalogPartDisabled } from "./partStateDerivation";
 export {
   catalogSliderRange,
   catalogLabelNecessityText,
@@ -760,7 +761,7 @@ function catalogCardSpacing(
 ): { px: number; ref?: string } | undefined {
   const density = String(card.props.density ?? "regular");
   const size = String(card.props.size ?? "M");
-  const sizes = activeComponentRulesTable().Card.sizes;
+  const sizes = activeNeutralRulesTable().Card.sizes;
   const block = sizes[size] ?? sizes.M;
   const dense =
     density === "compact" || density === "spacious"
@@ -784,7 +785,7 @@ function catalogCardSpacing(
 function catalogCardPresetSpacing(
   card: CatalogConsumerNode,
 ): { px: number; ref?: string } | undefined {
-  const fixed = activeComponentRulesTable().Card.presetSpacing;
+  const fixed = activeNeutralRulesTable().Card.presetSpacing;
   return typeof fixed === "number" ? { px: fixed } : catalogCardSpacing(card);
 }
 
@@ -828,7 +829,7 @@ export function catalogCardSection(
     // (S2 quiet: the card does not clip — the preview takes the card's corner, its size's radius.)
     if (card.props.variant === "quiet") {
       const radius = (
-        (activeComponentRulesTable() as Record<string, ComponentRule>).Card
+        (activeNeutralRulesTable() as Record<string, ComponentRule>).Card
           ?.sizes as Record<string, { borderRadius?: unknown }> | undefined
       )?.[String(card.props.size ?? "M")]?.borderRadius;
       const name = /^\{radius\.([a-z]+)\}$/.exec(String(radius))?.[1];
@@ -940,13 +941,13 @@ function catalogCardThumbnailSize(card: CatalogConsumerNode): {
   ref?: string;
 } {
   const composition = (
-    activeComponentRulesTable() as Record<string, ComponentRule>
+    activeNeutralRulesTable() as Record<string, ComponentRule>
   ).Card?.structure?.composition as
     | { sizeSelectors?: Record<string, Record<string, Record<string, string>>> }
     | undefined;
   const side =
     composition?.sizeSelectors?.[String(card.props.size ?? "M")]?.[
-      '> .react-aria-Image[slot="thumbnail"]'
+      "> @Image{slot=thumbnail}"
     ]?.height ?? "";
   // (A length ref — S2 ProductCard's thumbnail `size` — reads as its desktop number.)
   if (/^\{length\.[^{}]+\}$/.test(side)) {
@@ -2309,7 +2310,7 @@ export function catalogSwitchThumbBaseline(
   let owner = catalogPartParent(node, get, typeOf);
   while (owner && typeOf(owner) !== "Switch")
     owner = catalogPartParent(owner, get, typeOf);
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)
     .Switch;
   const height = parseFloat(String(trackHeight));
   if (!owner || !rule || !Number.isFinite(height)) return undefined;
@@ -2459,7 +2460,7 @@ export function catalogTreeChevronBox(level: number): {
 const treeChevronIcon = (): number =>
   Number(
     resolveToken(
-      activeComponentRulesTable().Button!.sizes.S!
+      activeNeutralRulesTable().Button!.sizes.S!
         .iconSize as unknown as TokenRef,
     ),
   );
@@ -3650,19 +3651,12 @@ function derivedPropsBeforeSkeleton(
         };
   // (A selection checkbox is disabled while its item cannot be selected — RAC's context value.)
   const checkboxItem = catalogSelectionCheckboxItem(node, get, typeOf);
-  // (A Button in a disabled ButtonGroup — S2 `isDisabled`: "all the Buttons are disabled".)
+  // (A disabled ButtonGroup's · ActionButtonGroup's · Toolbar's · FileUpload's parts —
+  //  `PART_STATE_ROWS`.)
   const disabled =
     (!!checkboxItem &&
       catalogSelectionCheckboxDisabled(checkboxItem, get, typeOf)) ||
-    (["Button", "LinkButton"].includes(typeOf(node)) &&
-      catalogButtonGroupOf(node, get, typeOf)?.props.isDisabled === true) ||
-    (typeOf(node) === "ActionButton" &&
-      node.props.isDisabled !== false &&
-      catalogActionButtonGroupOf(node, get, typeOf)?.props.isDisabled ===
-        true) ||
-    // (A disabled FileUpload's DropZone and FileTrigger Button — ADR-201 D2 `isDisabled`, 2026-11-23.)
-    (FILE_UPLOAD_INPUT_TYPES.has(typeOf(node)) &&
-      catalogFileUploadOf(node, get, typeOf)?.props.isDisabled === true) ||
+    catalogGroupPartDisabled(node, get, typeOf) ||
     contextDisabledButton(node, get, typeOf, locale) ||
     catalogItemKeyDisabled(node, get, typeOf) ||
     // (ADR-326 Phase 4: a Cascader row whose key repeats — the DOM Menu's `disabledKeys`.)
@@ -3867,13 +3861,9 @@ function derivedPropsBeforeSkeleton(
     ...stuck,
     ...(triggerOpen !== undefined ? { _overlayOpen: triggerOpen } : {}),
     ...(fieldButton ? { fieldButton } : {}),
-    // (A disabled field disables its own buttons — RAC's field context; S2 paints them with the
-    //  disabled color, `NumberField` stepButton · Picker · ComboBox button. The Canvas paint reads
-    //  the same state the DOM gets from RAC's `data-disabled`.)
-    ...(fieldButton &&
-    catalogFieldButtonOwner(node, get, typeOf)?.props.isDisabled === true
-      ? { isDisabled: true }
-      : {}),
+    // (A field's own buttons follow its disabled · read-only state and its range —
+    //  `PART_STATE_ROWS`. The Canvas paint reads what the DOM gets from RAC's `data-disabled`.)
+    ...(fieldButton ? catalogFieldButtonState(node, get, typeOf, locale) : {}),
     ...pickerPart,
     ...(comboLoading
       ? { _pickerSpinner: CATALOG_PICKER_SPINNER.diameter }
@@ -4055,6 +4045,67 @@ export function catalogFieldButtonSize(
         (id) => partSource(id) === FIELD_BUTTON_ORIGIN_ROOT,
       ),
   );
+}
+
+/** Whether the group · upload above a Button disables it (`PART_STATE_ROWS`). */
+function catalogGroupPartDisabled(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+): boolean {
+  const type = typeOf(node);
+  return [
+    ["Button", "LinkButton"].includes(type)
+      ? catalogButtonGroupOf(node, get, typeOf)
+      : undefined,
+    type === "ActionButton"
+      ? catalogActionButtonGroupOf(node, get, typeOf)
+      : undefined,
+    FILE_UPLOAD_INPUT_TYPES.has(type)
+      ? catalogFileUploadOf(node, get, typeOf)
+      : undefined,
+  ].some(
+    (owner) =>
+      !!owner &&
+      catalogPartDisabled("button", { node, owner, get, typeOf }).disabled,
+  );
+}
+
+/** A field button's disabled state from its field (`PART_STATE_ROWS`). */
+function catalogFieldButtonState(
+  node: CatalogConsumerNode,
+  get: CatalogRecordLookup,
+  typeOf: CatalogTypeOf,
+  locale: string | undefined,
+): { isDisabled?: true; _racDisabled?: true } {
+  const owner = catalogFieldButtonOwner(node, get, typeOf);
+  if (!owner) return {};
+  const slot = node.props.slot;
+  const number = () => {
+    const resolved = catalogTypographyLocale(owner, get, typeOf, locale);
+    const own = owner.props.locale;
+    return {
+      text: catalogNumberFieldText(owner, resolved),
+      locale:
+        (typeof own === "string" && own) ||
+        resolved ||
+        globalThis.navigator?.language ||
+        "en-US",
+    };
+  };
+  const state = catalogPartDisabled(
+    slot === "increment" || slot === "decrement" ? slot : "trigger",
+    {
+      node,
+      owner,
+      get,
+      typeOf,
+      ...(typeOf(owner) === "NumberField" ? { number } : {}),
+    },
+  );
+  return state.disabled
+    ? { isDisabled: true, ...(state.rac ? { _racDisabled: true } : {}) }
+    : {};
 }
 
 /** The field a field button (`catalogFieldButtonSize`) belongs to. */
@@ -6381,9 +6432,9 @@ export function catalogFieldLabelRowColor(
   //  `FieldLabel isDisabled` — keeps it: `catalogToggleButtonGlyphOwner`, 2026-11-18.)
   if (catalogToggleButtonGlyphOwner(node, get, typeOf)) return undefined;
   const color = (
-    activeComponentRulesTable().FieldLabel?.structure?.composition as
+    activeNeutralRulesTable().FieldLabel?.structure?.composition as
       { staticSelectors?: Record<string, Record<string, string>> } | undefined
-  )?.staticSelectors?.[".react-aria-Label"]?.color;
+  )?.staticSelectors?.["@Label"]?.color;
   return color ? (cssVarToTokenRef(color) ?? color) : undefined;
 }
 
@@ -6400,7 +6451,7 @@ export function catalogListBoxDescriptionColor(
   disabled = false,
 ): string | undefined {
   const scopes = (
-    activeComponentRulesTable().ListBox?.structure?.composition as
+    activeNeutralRulesTable().ListBox?.structure?.composition as
       | {
           rootSelectors?: Record<
             string,
@@ -6410,23 +6461,20 @@ export function catalogListBoxDescriptionColor(
       | undefined
   )?.rootSelectors;
   const disabledColor = disabled
-    ? scopes?.[
-        inPopover
-          ? "&:is(.react-aria-Popover *)"
-          : "&:not(.react-aria-Popover *)"
-      ]?.nested?.['.react-aria-ListBoxItem[data-disabled] [slot="description"]']
-        ?.color
+    ? scopes?.[inPopover ? "&:is(@Popover *)" : "&:not(@Popover *)"]?.nested?.[
+        "@ListBoxItem{disabled} {slot=description}"
+      ]?.color
     : undefined;
   const color = disabledColor
     ? disabledColor
     : inPopover
-      ? scopes?.["&:is(.react-aria-Popover *)"]?.nested?.[
-          '.react-aria-ListBoxItem [slot="description"]'
+      ? scopes?.["&:is(@Popover *)"]?.nested?.[
+          "@ListBoxItem {slot=description}"
         ]?.color
       : selected
         ? undefined
-        : scopes?.["&:not(.react-aria-Popover *)"]?.nested?.[
-            '.react-aria-ListBoxItem:not([data-selected]) [slot="description"]'
+        : scopes?.["&:not(@Popover *)"]?.nested?.[
+            "@ListBoxItem:not({selected}) {slot=description}"
           ]?.color;
   return color && color !== "inherit"
     ? (cssVarToTokenRef(color) ?? color)

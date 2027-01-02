@@ -89,14 +89,15 @@ export function Group({
       {...props}
       role={role}
       isDisabled={isDisabled}
+      // (RAC's own states — `data-invalid` · `data-readonly` and the render props inside. Left out
+      //  when unset, so a surrounding `GroupContext` is not overridden.)
+      isInvalid={isInvalid || undefined}
+      isReadOnly={isReadOnly || undefined}
       className={composeRenderProps(className, (cls) => {
         return cls ? `react-aria-Group ${cls}` : "react-aria-Group";
       })}
       style={style}
       data-group-label={label}
-      data-disabled={isDisabled || undefined}
-      data-invalid={isInvalid || undefined}
-      data-readonly={isReadOnly || undefined}
     >
       {children}
     </AriaGroup>

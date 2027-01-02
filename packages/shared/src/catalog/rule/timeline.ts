@@ -377,8 +377,8 @@ const itemBox = {
  * 없는 글자 값은 만들지 않는다; 크기 단계는 size 전파의 몫).
  */
 const SECONDARY_TEXTS = [
-  '.react-aria-Text[slot="date"]',
-  '.react-aria-Text[slot="description"]',
+  "@Text{slot=date}",
+  "@Text{slot=description}",
 ] as const;
 
 export const TIMELINE_ITEM_RULE: ComponentRule = {
@@ -409,7 +409,7 @@ export const TIMELINE_ITEM_RULE: ComponentRule = {
         "&": {
           styles: { position: "relative", "list-style": "none", margin: "0" },
         },
-        "& > .timeline-marker": {
+        "& > @.timeline-marker": {
           styles: {
             position: "absolute",
             "box-sizing": "border-box",
@@ -426,20 +426,20 @@ export const TIMELINE_ITEM_RULE: ComponentRule = {
               "var(--border-width-thick, 2px) solid CanvasText !important",
           },
         },
-        '&[data-status]:not([data-status="upcoming"]) > .timeline-marker': {
+        "&{status}:not({status=upcoming}) > @.timeline-marker": {
           forcedColors: {
             background: "Highlight !important",
             "border-color": "Highlight !important",
           },
         },
-        "& > .timeline-connector": {
+        "& > @.timeline-connector": {
           styles: { position: "absolute", "pointer-events": "none" },
           forcedColors: {
             "forced-color-adjust": "none",
             background: "CanvasText !important",
           },
         },
-        '&[data-status="completed"] > .timeline-connector': {
+        "&{status=completed} > @.timeline-connector": {
           forcedColors: { background: "Highlight !important" },
         },
       },

@@ -6,6 +6,7 @@ import {
   tableHighlightWashCss,
 } from "@composition/rendering/primitives/tableSelection";
 import { catalogCssFontFamily } from "../runtime/fontDefaults";
+import { connectRules } from "../connection/webSelectors";
 import {
   GRID_LIST_ITEM_DROP_OVERLAY,
   GRID_LIST_ITEM_LEADING_CHILDREN,
@@ -37,7 +38,7 @@ import {
   catalogFieldButtonFamilyKind,
   type FieldButtonFamily,
 } from "../document/derivedVariantProps";
-import { deriveTableCopies } from "../rule/ruleCopies";
+import { deriveTableCopies, NEUTRAL_SPELLING } from "../rule/ruleCopies";
 import {
   AVATAR_SIZE_PRESETS,
   AVATAR_GROUP_SIZES,
@@ -143,9 +144,8 @@ const COLLECTION_ITEM_BACKGROUND = {
  * text — 4 · 5 · 6 · 7 · 8 px at XS … XL), the input's text size. One block per field rule — the
  * generated sheet and the Canvas part rules (through the Group) read it.
  */
-const PREFIX =
-  ':is(.react-aria-Text[slot="prefix"], .react-aria-Icon[slot="prefix"])';
-const PREFIX_TEXT = '.react-aria-Text[slot="prefix"]';
+const PREFIX = ":is(@Text{slot=prefix}, @Icon{slot=prefix})";
+const PREFIX_TEXT = "@Text{slot=prefix}";
 const FIELD_PREFIX_STATIC = {
   [PREFIX]: {
     color: "var(--field-placeholder)",
@@ -279,7 +279,7 @@ const fieldButtonBlock = (
     ...(glyph && {
       nested: [
         {
-          selector: ".react-aria-Icon svg",
+          selector: "@Icon svg",
           styles: {
             width: glyph,
             height: glyph,
@@ -351,12 +351,12 @@ const togglePerSize = (
   );
 const CHECKBOX_INDICATOR_SELECTORS = togglePerSize(
   (size): Record<string, Record<string, string>> => ({
-    [`&[data-size="${size}"] .react-aria-CheckboxButton .checkbox`]: {
+    [`&{size=${size}} @CheckboxButton @.checkbox`]: {
       width: toggleBox(size),
       height: toggleBox(size),
       "border-radius": controlRadiusVar(size, "sm"),
     },
-    [`&[data-size="${size}"] .react-aria-CheckboxButton .checkbox svg`]: {
+    [`&{size=${size}} @CheckboxButton @.checkbox svg`]: {
       width: toggleBox(size),
       height: toggleBox(size),
     },
@@ -364,40 +364,38 @@ const CHECKBOX_INDICATOR_SELECTORS = togglePerSize(
 );
 const RADIO_INDICATOR_SELECTORS = togglePerSize(
   (size): Record<string, Record<string, string>> => ({
-    [`&[data-size="${size}"] .react-aria-RadioButton .indicator`]: {
+    [`&{size=${size}} @RadioButton @.indicator`]: {
       width: toggleBox(size),
       height: toggleBox(size),
       "border-radius": "var(--radius-full)",
     },
-    [`&[data-size="${size}"][data-selected] .react-aria-RadioButton .indicator`]:
-      {
-        "border-width": `calc((${toggleBox(size)} - ${RADIO_DOT}px) / 2)`,
-      },
+    [`&{size=${size}}{selected} @RadioButton @.indicator`]: {
+      "border-width": `calc((${toggleBox(size)} - ${RADIO_DOT}px) / 2)`,
+    },
   }),
 );
 const switchTrackWidth = (size: ToggleSize) =>
   `calc(var(--catalog-token-${TOGGLE_FONT[size]}) * 26 / 14)`;
 const SWITCH_INDICATOR_SELECTORS = togglePerSize(
   (size): Record<string, Record<string, string>> => ({
-    [`&[data-size="${size}"] .react-aria-SwitchButton .indicator`]: {
+    [`&{size=${size}} @SwitchButton @.indicator`]: {
       width: switchTrackWidth(size),
       height: toggleBox(size),
       "border-radius": "var(--radius-full)",
     },
     // (The track's border is 2 — the thumb's start margin is its inset less the border.)
-    [`&[data-size="${size}"] .react-aria-SwitchButton .indicator::before`]: {
+    [`&{size=${size}} @SwitchButton @.indicator::before`]: {
       width: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET * 2}px)`,
       height: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET * 2}px)`,
       "border-radius": "var(--radius-full)",
       margin: `0 ${SWITCH_THUMB_INSET - 2}px`,
     },
     // Selected: the thumb grows to height − 6 and its end sits 3 from the track's end.
-    [`&[data-size="${size}"][data-selected] .react-aria-SwitchButton .indicator::before`]:
-      {
-        width: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET_SELECTED * 2}px)`,
-        height: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET_SELECTED * 2}px)`,
-        translate: `calc(${switchTrackWidth(size)} - ${toggleBox(size)} - ${SWITCH_THUMB_INSET - SWITCH_THUMB_INSET_SELECTED}px) 0`,
-      },
+    [`&{size=${size}}{selected} @SwitchButton @.indicator::before`]: {
+      width: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET_SELECTED * 2}px)`,
+      height: `calc(${toggleBox(size)} - ${SWITCH_THUMB_INSET_SELECTED * 2}px)`,
+      translate: `calc(${switchTrackWidth(size)} - ${toggleBox(size)} - ${SWITCH_THUMB_INSET - SWITCH_THUMB_INSET_SELECTED}px) 0`,
+    },
   }),
 );
 
@@ -659,7 +657,7 @@ const RANGE_CALENDAR_CELL_STATE = {
  * RangeCalendar 의 기간 띠 (S2 `selectionBackgroundStyles` · `selectionBorderStyles` — td 의 `::before`, 옛 수동
  * `RangeCalendar.css`): 선택된 날짜 칸 (`td:has(> cell%)`) 마다, 하루만 고른 기간 (시작 = 끝) 은 띠 없이.
  */
-const RANGE_BAND = `& .react-aria-CalendarGridBody td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))`;
+const RANGE_BAND = `& @CalendarGridBody td:has(> @CalendarCell%):not(:has(> {selection-start}{selection-end}))`;
 const RANGE_BAND_STATE = {
   content: { isSelected: '""' },
   position: { isSelected: "absolute" },
@@ -1418,7 +1416,7 @@ const ACTION_GROUP_BUTTON_COMPOSITION = {
   delegation: [],
   // S2 ActionButton / ToggleButton TextContext의 truncate 기본값.
   staticSelectors: {
-    ".react-aria-Text": {
+    "@Text": {
       "min-width": "0px",
       "white-space": "nowrap",
       "text-overflow": "ellipsis",
@@ -1426,32 +1424,32 @@ const ACTION_GROUP_BUTTON_COMPOSITION = {
     },
   },
   rootSelectors: {
-    "&[data-in-group]": { styles: { "flex-shrink": "0" } },
-    "&[data-justified]": {
+    "&{in-group}": { styles: { "flex-shrink": "0" } },
+    "&{justified}": {
       styles: { "flex-grow": "1", "flex-basis": "0" },
     },
     // (S2 `btnStyles`: the group's width at the control height — an icon-only button is not
     //  square here, 2026-12-04.)
-    '&[data-in-group][data-orientation="vertical"]': {
+    "&{in-group}{orientation=vertical}": {
       styles: { width: "100%", "aspect-ratio": "auto" },
     },
-    '&[data-density="compact"]': { styles: { "border-radius": "0" } },
-    '&[data-density="compact"]:first-child': {
+    "&{density=compact}": { styles: { "border-radius": "0" } },
+    "&{density=compact}:first-child": {
       styles: { "border-start-start-radius": "var(--action-corner)" },
     },
-    '&[data-density="compact"]:last-child': {
+    "&{density=compact}:last-child": {
       styles: { "border-end-end-radius": "var(--action-corner)" },
     },
-    '&[data-density="compact"][data-orientation="horizontal"]:first-child': {
+    "&{density=compact}{orientation=horizontal}:first-child": {
       styles: { "border-end-start-radius": "var(--action-corner)" },
     },
-    '&[data-density="compact"][data-orientation="vertical"]:last-child': {
+    "&{density=compact}{orientation=vertical}:last-child": {
       styles: { "border-end-start-radius": "var(--action-corner)" },
     },
-    '&[data-density="compact"][data-orientation="horizontal"]:last-child': {
+    "&{density=compact}{orientation=horizontal}:last-child": {
       styles: { "border-start-end-radius": "var(--action-corner)" },
     },
-    '&[data-density="compact"][data-orientation="vertical"]:first-child': {
+    "&{density=compact}{orientation=vertical}:first-child": {
       styles: { "border-start-end-radius": "var(--action-corner)" },
     },
     ...Object.fromEntries(
@@ -1459,7 +1457,7 @@ const ACTION_GROUP_BUTTON_COMPOSITION = {
         ...FIELD_BUTTON_CORNERS,
         XS: controlRadiusVar("XS"),
       }).map(([size, corner]) => [
-        `&[data-size="${size}"]`,
+        `&{size=${size}}`,
         { styles: { "--action-corner": corner } },
       ]),
     ),
@@ -2138,7 +2136,7 @@ const PICKER_POPOVER_BOX = {
  */
 const CASCADER_POPOVER_STYLES = [
   {
-    selector: '.react-aria-Popover[data-trigger="Cascader"]',
+    selector: "@Popover{trigger=Cascader}",
     styles: {
       // (ADR-326 Phase 5 G5 — no 300 cap on the box: its list box scrolls at 300 under the search
       //  field, and RAC's inline `max-height` (the viewport's room) bounds the DOM's box — the
@@ -2151,28 +2149,27 @@ const CASCADER_POPOVER_STYLES = [
     },
     nested: [
       {
-        selector: ".react-aria-Dialog",
+        selector: "@Dialog",
         styles: { display: "contents" },
       },
       // (A `tree` · `drill` row's pointer hover — RAC Tree · GridList rows hover without focus; a
       //  Menu row's hover is its focus. An authored Hover paint goes over it, `!important`.)
       {
-        selector:
-          ".react-aria-CascaderItem:where([data-hovered]:not([data-disabled]))",
+        selector: "@CascaderItem:where({hovered}:not({disabled}))",
         styles: { background: "var(--collection-item-focus)" },
       },
       // (A `tree` row: its level's indent (RAC's `--tree-item-level`) — in the open box, over the
       //  size block's padding — and the expand button holding the item's chevron Icon, turned while
       //  expanded, after the check mark.)
       {
-        selector: ".react-aria-CascaderItem[data-level]",
+        selector: "@CascaderItem{level}",
         styles: {
           "padding-inline-start":
             "calc((var(--tree-item-level, 1) - 1) * var(--spacing-md) + var(--spacing-sm))",
         },
       },
       {
-        selector: '.react-aria-CascaderItem .react-aria-Button[slot="chevron"]',
+        selector: "@CascaderItem @Button{slot=chevron}",
         styles: {
           display: "inline-flex",
           "align-items": "center",
@@ -2192,8 +2189,7 @@ const CASCADER_POPOVER_STYLES = [
         },
       },
       {
-        selector:
-          '.react-aria-CascaderItem[data-expanded] .react-aria-Button[slot="chevron"] .react-aria-Icon',
+        selector: "@CascaderItem{expanded} @Button{slot=chevron} @Icon",
         styles: { transform: "rotate(90deg)" },
       },
       // (사용자 결정 2026-11-29 — the reference's head row: 「Back」 stands before the search box
@@ -2201,22 +2197,21 @@ const CASCADER_POPOVER_STYLES = [
       //  not by a disabled state the document may write); the Canvas does not draw it —
       //  `catalogCascaderBackHidden`.)
       {
-        selector: '[slot="back"][data-cascader-top]',
+        selector: "{slot=back}{cascader-top}",
         // (Over the node's own inline layout — as the searching state below.)
         styles: { display: "none !important" },
       },
       // (ADR-326 Phase 5 — a leaf row keeps its expand button's room, undrawn: S2
       //  `ExpandableRowChevron` `isHidden` — the label lines up by its level.)
       {
-        selector:
-          '.react-aria-CascaderItem:not([data-has-child-items]) .react-aria-Button[slot="chevron"]',
+        selector: "@CascaderItem:not({has-child-items}) @Button{slot=chevron}",
         styles: { visibility: "hidden" },
       },
     ],
   },
   {
     selector:
-      '.react-aria-Popover[data-trigger="Cascader"]:has([data-cascader-results]) :is(.react-aria-Breadcrumbs, [slot="back"])',
+      "@Popover{trigger=Cascader}:has({cascader-results}) :is(@Breadcrumbs, {slot=back})",
     // (The flat results of a search under the level or over every level take the levels' place — the
     //  results Menu's mark; a search of the level shown keeps its trail (사용자 결정 2026-11-29).
     //  Over the nodes' own inline layout — as the disabled paint is.)
@@ -2224,7 +2219,7 @@ const CASCADER_POPOVER_STYLES = [
   },
   // (A row's label takes the row's color — `MANUAL_ITEM_LABEL_COLORS.CascaderItem`, every level.)
   {
-    selector: '.react-aria-CascaderItem .react-aria-Text[slot="label"]',
+    selector: "@CascaderItem @Text{slot=label}",
     styles: { color: "inherit" },
   },
 ];
@@ -2311,7 +2306,7 @@ const SELECT_RULE: ComponentRule = {
             //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
             nested: [
               {
-                selector: "> .react-aria-Label",
+                selector: "> @Label",
                 styles: {
                   "grid-column": "1",
                   width: "var(--form-label-width)",
@@ -2321,21 +2316,20 @@ const SELECT_RULE: ComponentRule = {
                 },
               },
               {
-                selector:
-                  '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                selector: "> :not(@Label, @FieldError, {slot=description})",
                 styles: {
                   "grid-column": "2",
                   "min-width": "0",
                 },
               },
               {
-                selector: "> .react-aria-FieldError",
+                selector: "> @FieldError",
                 styles: {
                   "grid-column": "2",
                 },
               },
               {
-                selector: '> [slot="description"]',
+                selector: "> {slot=description}",
                 styles: {
                   "grid-column": "2",
                 },
@@ -2357,16 +2351,15 @@ const SELECT_RULE: ComponentRule = {
           //   `padding: 0` · S2 `<Popover padding="none">`): the list's padding is the inset. It
           //   beats the Popover size's padding (`[data-size]`); (The Builder document no longer
           //   loads this sheet — ADR-305; `[data-catalog-id]` scopes it to document nodes.)
-          selector:
-            '.react-aria-Popover[data-trigger="Select"][data-catalog-id]',
+          selector: "@Popover{trigger=Select}{catalog-id}",
           styles: { padding: "0" },
         },
         {
-          selector: '.react-aria-Popover[data-trigger="Select"]',
+          selector: "@Popover{trigger=Select}",
           styles: { ...PICKER_POPOVER_BOX, overflow: "auto" },
           nested: [
             {
-              selector: ".react-aria-ListBox",
+              selector: "@ListBox",
               styles: {
                 border: "none",
                 background: "transparent",
@@ -2382,7 +2375,7 @@ const SELECT_RULE: ComponentRule = {
         //   and states are the Button rule's. The field only places it: full width, and a
         //   smaller end padding beside the glyph.
         {
-          childSelector: ".react-aria-Button",
+          childSelector: "@Button",
           prefix: "select-btn",
           // ADR-295 Phase 3c-3: the start padding is S2 Picker's `edge-to-text` (the field height × 3/8 —
           //   7.5 · 9 · 12 · 15 · 18), not the Button's `pill` (height / 2): S2's picker trigger is a field
@@ -2431,7 +2424,7 @@ const SELECT_RULE: ComponentRule = {
         },
         // The value (RAC `SelectValue` — the field's own sub-part) fills the trigger and clips.
         {
-          childSelector: ".react-aria-SelectValue",
+          childSelector: "@SelectValue",
           prefix: "select-value",
           variables: {
             XS: {
@@ -2463,7 +2456,7 @@ const SELECT_RULE: ComponentRule = {
             overflow: "hidden",
           },
           states: {
-            "[data-placeholder]": {
+            "{placeholder}": {
               "font-style": "normal",
               color: "inherit",
               opacity: "1",
@@ -2471,7 +2464,7 @@ const SELECT_RULE: ComponentRule = {
           },
         },
         {
-          childSelector: '.react-aria-SelectValue [slot="description"]',
+          childSelector: "@SelectValue {slot=description}",
           bridges: {
             display: "none",
           },
@@ -2531,7 +2524,7 @@ const TAB_INDICATOR_BOX = {
   vertical: { top: "0px", left: "-12px", width: "2px", height: "100%" },
 } as const;
 
-export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
+export const NEUTRAL_RULES_TABLE: ComponentRulesTable = {
   ActionBar: ACTION_BAR_RULE,
   SelectBoxGroup: SELECT_BOX_GROUP_RULE,
   SelectBox: SELECT_BOX_RULE,
@@ -2663,11 +2656,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   styles: { padding: `0 0 0 ${size / 64}rem` },
                   nested: [
                     {
-                      selector: "> .react-aria-Avatar",
+                      selector: "> @Avatar",
                       styles: { "margin-inline-start": `${-size / 64}rem` },
                     },
                     {
-                      selector: "> .react-aria-Text",
+                      selector: "> @Text",
                       styles: {
                         "font-size": `${[11, 12, 14, 16, 18, 20, 22][index] / 16}rem`,
                         "line-height": `${[14, 16, 18, 20, 22, 24, 26][index] / 16}rem`,
@@ -2681,7 +2674,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { padding: "0 0 0 6px" },
               nested: [
                 {
-                  selector: "> .react-aria-Avatar",
+                  selector: "> @Avatar",
                   styles: { "margin-inline-start": "-6px" },
                 },
               ],
@@ -2690,7 +2683,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { padding: "0 0 0 7px" },
               nested: [
                 {
-                  selector: "> .react-aria-Avatar",
+                  selector: "> @Avatar",
                   styles: { "margin-inline-start": "-7px" },
                 },
               ],
@@ -2699,7 +2692,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { padding: "0 0 0 8px" },
               nested: [
                 {
-                  selector: "> .react-aria-Avatar",
+                  selector: "> @Avatar",
                   styles: { "margin-inline-start": "-8px" },
                 },
               ],
@@ -2708,7 +2701,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { padding: "0 0 0 10px" },
               nested: [
                 {
-                  selector: "> .react-aria-Avatar",
+                  selector: "> @Avatar",
                   styles: { "margin-inline-start": "-10px" },
                 },
               ],
@@ -2717,7 +2710,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { padding: "0 0 0 12px" },
               nested: [
                 {
-                  selector: "> .react-aria-Avatar",
+                  selector: "> @Avatar",
                   styles: { "margin-inline-start": "-12px" },
                 },
               ],
@@ -3430,32 +3423,32 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         rootSelectors: {
-          "&[data-badge]:not([data-dot])": {
+          "&{badge}:not({dot})": {
             styles: { transition: "all 200ms" },
           },
-          "&[data-badge] > .badge-text": {
+          "&{badge} > @.badge-text": {
             styles: {
               overflow: "hidden",
               "text-overflow": "ellipsis",
               "text-align": "center",
             },
           },
-          '&[data-badge][data-overflow-mode="wrap"]': {
+          "&{badge}{overflow-mode=wrap}": {
             styles: {
               "white-space": BADGE_OVERFLOW_MODE.wrap.styles["white-space"],
             },
           },
-          '&[data-badge][data-overflow-mode="truncate"]': {
+          "&{badge}{overflow-mode=truncate}": {
             styles: {
               "white-space": BADGE_OVERFLOW_MODE.truncate.styles["white-space"],
             },
           },
-          "&[data-badge][data-dot]": {
+          "&{badge}{dot}": {
             styles: { padding: "0", "border-radius": "var(--radius-full)" },
           },
           ...Object.fromEntries(
             Object.entries(BADGE_DOT_SIDE).map(([size, side]) => [
-              `&[data-badge][data-dot][data-size="${size}"]`,
+              `&{badge}{dot}{size=${size}}`,
               {
                 styles: {
                   width: side,
@@ -3466,18 +3459,18 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
             ]),
           ),
-          "&[data-badge][data-pulsing]": {
+          "&{badge}{pulsing}": {
             styles: {
               animation: "badge-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
             },
           },
           // forced colors turn the fill into the page's Canvas — the border keeps the badge visible
-          "&[data-badge]": {
+          "&{badge}": {
             forcedColors: {
               border: "var(--border-width-thin) solid CanvasText",
             },
           },
-          '&[data-badge][data-fill-style="outline"]': {
+          "&{badge}{fill-style=outline}": {
             forcedColors: {
               border: "var(--border-width-thick) solid CanvasText",
             },
@@ -3630,11 +3623,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   `focus-ring` color) around its `sm` corner, and it underlines (`textDecoration.isFocusVisible`)
     //   (2026-11-13 S2 구조 — 전에는 accent `::after` 테두리).
     partStateStyles: {
-      "& .breadcrumb-link%": BREADCRUMBS_LINK_STATE_STYLES,
+      "& @.breadcrumb-link%": BREADCRUMBS_LINK_STATE_STYLES,
       // (an authored Link node standing as the crumb's link — the same states)
       //   Its disabled look is the color alone (S2 `linkStyles`), not the Link sheet's opacity: RAC marks the
       //   current crumb's Link disabled too, and that one is `neutral`.
-      "& .react-aria-Breadcrumb > .react-aria-Link%": {
+      "& @Breadcrumb > @Link%": {
         ...BREADCRUMBS_LINK_STATE_STYLES,
         opacity: { isDisabled: 1 },
       },
@@ -3718,7 +3711,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   (`TreeView.tsx:797` · `SideNav.tsx:579`) and the drag handle (`dnd-utils.tsx:120`). Those slots are
     //   excluded here, in one place.
     partStateStyles: {
-      "&:not([slot='chevron'], [slot='drag'], [slot='trigger'])%": {
+      "&:not({slot='chevron'}, {slot='drag'}, {slot='trigger'})%": {
         willChange: CATALOG_PRESS_WILL_CHANGE,
         transform: { isPressed: catalogPressTransform() },
       },
@@ -3866,10 +3859,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     },
     // ADR-297 Phase 3g — the day cells' selected · focus (옛 수동 `Calendar.css` · `CalendarCommon.css`).
     partStateStyles: {
-      "& .react-aria-CalendarCell%": CALENDAR_CELL_STATE,
-      "& .react-aria-CalendarCell%::before": CALENDAR_CELL_UNAVAILABLE,
+      "& @CalendarCell%": CALENDAR_CELL_STATE,
+      "& @CalendarCell%::before": CALENDAR_CELL_UNAVAILABLE,
       // ADR-344 — the today mark on a selected cell takes that cell's text role (on a negative face: `on-negative`).
-      "& .react-aria-CalendarCell%::after": {
+      "& @CalendarCell%::after": {
         background: {
           isToday: {
             isSelected: {
@@ -4027,7 +4020,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     presetSpacing: 16,
     // S2 quiet Card: 「Only the preview in quiet cards scales」 (`Card.tsx:510-514` · `:614`).
     partStateStyles: {
-      "&% .react-aria-CardPreview": {
+      "&% @CardPreview": {
         willChange: { variant: { quiet: CATALOG_PRESS_WILL_CHANGE } },
         transform: {
           variant: { quiet: { isPressed: catalogPressTransform() } },
@@ -4227,14 +4220,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         staticSelectors: {
           // (Its own sections only — `>`: a Content deeper in the Card (an InlineAlert's) keeps its
           //   own arrangement, as the Canvas part rules reach the Card's children only. 판독 M1.)
-          "> .react-aria-Content": {
+          "> @Content": {
             display: "flex",
             "flex-direction": "column",
             "align-items": "stretch",
             // User 2026-12-13: Content gap is fixed across all card sizes (spacing sm = 8).
             gap: "var(--spacing-sm)",
           },
-          "> .react-aria-Footer": {
+          "> @Footer": {
             display: "flex",
             "flex-direction": "row",
             "align-items": "center",
@@ -4242,60 +4235,60 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             // S2 `Card.tsx:368` footer `gap: 8`.
             gap: "var(--spacing-sm)",
           },
-          '.react-aria-Text[slot="title"]': { "font-weight": "700" },
+          "@Text{slot=title}": { "font-weight": "700" },
           // S2 체크리스트 §9.3 (6-7): S2 ProductCard's thumbnail (`Image slot="thumbnail"` — `Card.tsx`
           //   `ProductCard` ImageContext): its corner, square at the card's size (below — S2 `size` 24 · 36 ·
           //   40 · 44 · 56, sizing numbers: touch × 1.25). Over the
           //   preview it moves up half its height (`catalogCardSection`).
-          '> .react-aria-Image[slot="thumbnail"]': {
+          "> @Image{slot=thumbnail}": {
             "border-radius": "var(--radius-md)",
           },
-          '.react-aria-Text[slot="description"]': { "font-weight": "400" },
+          "@Text{slot=description}": { "font-weight": "400" },
         },
         sizeSelectors: {
           XS: {
-            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
-            '.react-aria-Text[slot="title"]': { "font-size": "12px" },
-            '.react-aria-Text[slot="description"]': { "font-size": "11px" },
-            '> .react-aria-Image[slot="thumbnail"]': {
+            "> @Footer": { gap: "var(--spacing-sm)" },
+            "@Text{slot=title}": { "font-size": "12px" },
+            "@Text{slot=description}": { "font-size": "11px" },
+            "> @Image{slot=thumbnail}": {
               width: scaledLengthRef(24),
               height: scaledLengthRef(24),
               "border-radius": "var(--radius-sm)",
             },
           },
           S: {
-            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
-            '.react-aria-Text[slot="title"]': { "font-size": "12px" },
-            '.react-aria-Text[slot="description"]': { "font-size": "11px" },
-            '> .react-aria-Image[slot="thumbnail"]': {
+            "> @Footer": { gap: "var(--spacing-sm)" },
+            "@Text{slot=title}": { "font-size": "12px" },
+            "@Text{slot=description}": { "font-size": "11px" },
+            "> @Image{slot=thumbnail}": {
               width: scaledLengthRef(36),
               height: scaledLengthRef(36),
               "border-radius": "var(--radius-sm)",
             },
           },
           M: {
-            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
-            '.react-aria-Text[slot="title"]': { "font-size": "14px" },
-            '.react-aria-Text[slot="description"]': { "font-size": "12px" },
-            '> .react-aria-Image[slot="thumbnail"]': {
+            "> @Footer": { gap: "var(--spacing-sm)" },
+            "@Text{slot=title}": { "font-size": "14px" },
+            "@Text{slot=description}": { "font-size": "12px" },
+            "> @Image{slot=thumbnail}": {
               width: scaledLengthRef(40),
               height: scaledLengthRef(40),
             },
           },
           L: {
-            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
-            '.react-aria-Text[slot="title"]': { "font-size": "16px" },
-            '.react-aria-Text[slot="description"]': { "font-size": "14px" },
-            '> .react-aria-Image[slot="thumbnail"]': {
+            "> @Footer": { gap: "var(--spacing-sm)" },
+            "@Text{slot=title}": { "font-size": "16px" },
+            "@Text{slot=description}": { "font-size": "14px" },
+            "> @Image{slot=thumbnail}": {
               width: scaledLengthRef(44),
               height: scaledLengthRef(44),
             },
           },
           XL: {
-            "> .react-aria-Footer": { gap: "var(--spacing-sm)" },
-            '.react-aria-Text[slot="title"]': { "font-size": "18px" },
-            '.react-aria-Text[slot="description"]': { "font-size": "16px" },
-            '> .react-aria-Image[slot="thumbnail"]': {
+            "> @Footer": { gap: "var(--spacing-sm)" },
+            "@Text{slot=title}": { "font-size": "18px" },
+            "@Text{slot=description}": { "font-size": "16px" },
+            "> @Image{slot=thumbnail}": {
               width: scaledLengthRef(56),
               height: scaledLengthRef(56),
             },
@@ -4562,38 +4555,38 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           density: {
             compact: {
               nested: [
-                { selector: '&[data-size="XS"]', styles: { gap: "6px" } },
+                { selector: "&{size=XS}", styles: { gap: "6px" } },
                 {
-                  selector: '&[data-size="S"]',
+                  selector: "&{size=S}",
                   styles: { gap: "var(--spacing-sm)" },
                 },
                 {
-                  selector: '&[data-size="M"]',
+                  selector: "&{size=M}",
                   styles: { gap: "var(--spacing-md)" },
                 },
                 {
-                  selector: '&[data-size="L"]',
+                  selector: "&{size=L}",
                   styles: { gap: "var(--spacing-lg)" },
                 },
-                { selector: '&[data-size="XL"]', styles: { gap: "20px" } },
+                { selector: "&{size=XL}", styles: { gap: "20px" } },
               ],
             },
             spacious: {
               nested: [
                 {
-                  selector: '&[data-size="XS"]',
+                  selector: "&{size=XS}",
                   styles: { gap: "var(--spacing-md)" },
                 },
                 {
-                  selector: '&[data-size="S"]',
+                  selector: "&{size=S}",
                   styles: { gap: "var(--spacing-lg)" },
                 },
-                { selector: '&[data-size="M"]', styles: { gap: "20px" } },
+                { selector: "&{size=M}", styles: { gap: "20px" } },
                 {
-                  selector: '&[data-size="L"]',
+                  selector: "&{size=L}",
                   styles: { gap: "var(--spacing-xl)" },
                 },
-                { selector: '&[data-size="XL"]', styles: { gap: "28px" } },
+                { selector: "&{size=XL}", styles: { gap: "28px" } },
               ],
             },
           },
@@ -4607,9 +4600,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   selected < invalid < disabled < pressed < selected·pressed < invalid·pressed). RAC 는 상태를 CheckboxButton
     //   (`label`) 에 싣는다. 선택 색은 root 의 `--selected-color` (emphasized 가 정한다 — 수동 sheet).
     partStateStyles: {
-      "& .react-aria-CheckboxButton% .checkbox":
-        toggleBoxPart(CHECKBOX_BOX_STATE),
-      "& .react-aria-CheckboxButton% .checkbox svg": {
+      "& @CheckboxButton% @.checkbox": toggleBoxPart(CHECKBOX_BOX_STATE),
+      "& @CheckboxButton% @.checkbox svg": {
         strokeDashoffset: { isSelected: 44, isIndeterminate: 44 },
         visibility: {
           default: "hidden",
@@ -4733,7 +4725,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         staticSelectors: {
           // (S2 `alignItems: baseline` + `CenterBaseline` — the indicator on the first line: rows from the
           //  top, the indicator's top margin in `toggleFieldLayout`, 2026-11-15.)
-          ".react-aria-CheckboxButton": {
+          "@CheckboxButton": {
             display: "inline-flex",
             "align-items": "flex-start",
             gap: "var(--cb-button-gap)",
@@ -4747,7 +4739,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "&": {
             styles: { position: "relative", "white-space": "nowrap" },
           },
-          "& .react-aria-CheckboxButton .checkbox": {
+          "& @CheckboxButton @.checkbox": {
             styles: {
               display: "flex",
               "align-items": "center",
@@ -4758,7 +4750,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               transition: "all 0.2s ease",
             },
           },
-          "& .react-aria-CheckboxButton .checkbox svg": {
+          "& @CheckboxButton @.checkbox svg": {
             styles: {
               fill: "none",
               stroke: "var(--checkmark-color)",
@@ -4769,13 +4761,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [
           {
             // 행 gap — 크기별 gap 을 root 에 `--cb-button-gap` 으로 (sizes 파생, `variables: "auto"`).
-            childSelector: ".react-aria-CheckboxButton",
+            childSelector: "@CheckboxButton",
             prefix: "cb-button",
             variables: "auto",
             autoKeys: ["gap"],
           },
           // (S2 field grid — help text start · distance, indicator on the first line: `toggleLayout.ts`.)
-          ...toggleFieldLayout("cb", ".checkbox", "field", {
+          ...toggleFieldLayout("cb", "@.checkbox", "field", {
             groupItem: true,
           }),
         ],
@@ -4841,25 +4833,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //  items' text step. DOM only — the Canvas reads each item's own size.)
         sizeSelectors: {
           S: {
-            ".react-aria-Checkbox": {
+            "@Checkbox": {
               "font-size": "var(--catalog-token-text-sm)",
               "line-height": "var(--catalog-token-text-xs--line-height)",
             },
           },
           M: {
-            ".react-aria-Checkbox": {
+            "@Checkbox": {
               "font-size": "var(--catalog-token-text-base)",
               "line-height": "var(--catalog-token-text-sm--line-height)",
             },
           },
           L: {
-            ".react-aria-Checkbox": {
+            "@Checkbox": {
               "font-size": "var(--catalog-token-text-lg)",
               "line-height": "var(--catalog-token-text-base--line-height)",
             },
           },
           XL: {
-            ".react-aria-Checkbox": {
+            "@Checkbox": {
               "font-size": "var(--catalog-token-text-xl)",
               "line-height": "var(--catalog-token-text-lg--line-height)",
             },
@@ -4889,7 +4881,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -4898,21 +4890,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -4933,7 +4924,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             vertical: {
               nested: [
                 {
-                  selector: ".checkbox-items",
+                  selector: "@.checkbox-items",
                   styles: {
                     display: "flex",
                     "flex-direction": "column",
@@ -4945,7 +4936,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             horizontal: {
               nested: [
                 {
-                  selector: ".checkbox-items",
+                  selector: "@.checkbox-items",
                   styles: {
                     display: "flex",
                     "flex-direction": "row",
@@ -5089,7 +5080,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "touch-action": "none",
         },
         rootSelectors: {
-          "&[data-disabled] .react-aria-ColorThumb": {
+          "&{disabled} @ColorThumb": {
             styles: {
               background: "var(--bg-disabled) !important",
               "border-color": "var(--border-disabled)",
@@ -5190,7 +5181,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -5200,21 +5191,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -5312,9 +5302,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           contain: "layout style",
         },
         staticSelectors: {
-          ".react-aria-Label": { "grid-area": "label" },
-          ".react-aria-SliderOutput": { "grid-area": "output" },
-          ".react-aria-SliderTrack": { "grid-area": "track" },
+          "@Label": { "grid-area": "label" },
+          "@SliderOutput": { "grid-area": "output" },
+          "@SliderTrack": { "grid-area": "track" },
         },
         // (`[data-orientation]` on both: the track's own sheet sizes it per `data-size` — these
         //  win by the attribute.) S2 `ColorSlider.tsx`: 가로 폭 · 세로 높이 192, 트랙 두께 24 — 모두 `size()`
@@ -5325,7 +5315,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             horizontal: {
               nested: [
                 {
-                  selector: ".react-aria-SliderTrack",
+                  selector: "@SliderTrack",
                   styles: {
                     width: "100%",
                     height: scaledLengthRef(24),
@@ -5343,15 +5333,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
               nested: [
                 {
-                  selector: ".react-aria-Label",
+                  selector: "@Label",
                   styles: { display: "none" },
                 },
                 {
-                  selector: ".react-aria-SliderOutput",
+                  selector: "@SliderOutput",
                   styles: { display: "none" },
                 },
                 {
-                  selector: ".react-aria-SliderTrack",
+                  selector: "@SliderTrack",
                   styles: {
                     width: scaledLengthRef(24),
                     height: "100%",
@@ -5364,21 +5354,21 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         // The thumb sits on the track's middle across it (RAC places it along); the disabled paint.
         rootSelectors: {
-          '&[data-orientation="horizontal"] .react-aria-ColorThumb': {
+          "&{orientation=horizontal} @ColorThumb": {
             styles: { top: "50%" },
           },
-          '&[data-orientation="vertical"] .react-aria-ColorThumb': {
+          "&{orientation=vertical} @ColorThumb": {
             styles: { left: "50%" },
           },
           // (S2 ColorSlider: the track is the 'disabled' color, not dimmed — over the SliderTrack rule's
           //  0.38 for a Slider.)
-          "&[data-disabled] .react-aria-SliderTrack": {
+          "&{disabled} @SliderTrack": {
             styles: {
               background: "var(--bg-disabled) !important",
               opacity: "1",
             },
           },
-          "&[data-disabled] .react-aria-ColorThumb": {
+          "&{disabled} @ColorThumb": {
             styles: {
               background: "var(--bg-disabled) !important",
               "border-color": "var(--border-disabled)",
@@ -5470,8 +5460,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [],
         externalStyles: [
           {
-            selector:
-              ".react-aria-ColorSwatchPicker > .react-aria-ColorSwatchPickerItem",
+            selector: "@ColorSwatchPicker > @ColorSwatchPickerItem",
             styles: { display: "flex" },
           },
         ],
@@ -5510,7 +5499,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   (2026-11-18 — was this rule's `::after`): `delegatedDom` `swatchSelectionRing` · Canvas
     //   `color_swatch`, values `colorHandle.ts`.
     partStateStyles: {
-      "& .react-aria-ColorSwatchPickerItem%": {
+      "& @ColorSwatchPickerItem%": {
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
@@ -5630,17 +5619,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // (The box is the diameter square — `domBinding` inline · `styleOf`.)
         containerStyles: {},
         rootSelectors: {
-          "&[data-disabled] .react-aria-ColorWheelTrack": {
+          "&{disabled} @ColorWheelTrack": {
             styles: { background: "var(--bg-disabled) !important" },
           },
-          "&[data-disabled] .react-aria-ColorThumb": {
+          "&{disabled} @ColorThumb": {
             styles: {
               background: "var(--bg-disabled) !important",
               "border-color": "var(--border-disabled)",
             },
           },
           // S2 ColorWheel's inner border `div` (`outlineStyle.isDisabled: none`).
-          "&[data-disabled] .color-wheel-inner-ring": {
+          "&{disabled} @.color-wheel-inner-ring": {
             styles: { display: "none" },
           },
         },
@@ -5710,7 +5699,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -5720,21 +5709,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -5756,12 +5744,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             //   `padding: 0` · S2 `<Popover padding="none">`): the list's padding is the inset. It
             //   beats the Popover size's padding (`[data-size]`); (The Builder document no longer
             //   loads this sheet — ADR-305; `[data-catalog-id]` scopes it to document nodes.)
-            selector:
-              '.react-aria-Popover[data-trigger="ComboBox"][data-catalog-id]',
+            selector: "@Popover{trigger=ComboBox}{catalog-id}",
             styles: { padding: "0" },
           },
           {
-            selector: '.react-aria-Popover[data-trigger="ComboBox"]',
+            selector: "@Popover{trigger=ComboBox}",
             styles: {
               width: "var(--trigger-width)",
               "max-width": "none",
@@ -5772,7 +5759,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             nested: [
               {
-                selector: ".react-aria-ListBox",
+                selector: "@ListBox",
                 styles: {
                   border: "none",
                   background: "transparent",
@@ -5792,7 +5779,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   — the Input has no end padding (사용자 2026-11-13), not a margin.
         delegation: [
           {
-            childSelector: ".react-aria-Button",
+            childSelector: "@Button",
             prefix: "combo-btn",
             bridges: {
               flex: "0 0 auto",
@@ -5886,7 +5873,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -5896,21 +5883,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -5932,7 +5918,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   `.react-aria-FieldBox`, `edge-to-text` both sides), the DateInput in it lays its box down
           //   (`CATALOG_FIELD_BOX_INPUT_STYLE`). The field places the box: its width and per-size minimum.
           {
-            childSelector: ".react-aria-Group",
+            childSelector: "@Group",
             prefix: "df-input",
             variables: {
               XS: {
@@ -6064,7 +6050,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //  span 이라 위아래 padding 이 focus 바탕만 키우고 줄 자리는 그대로다 — 여기 조각은 inline-flex 의
           //  flex item 이라 `margin-block` 음수로 같은 자리를 둔다. Canvas 는 가로 여백만 읽는다.)
           {
-            childSelector: ".react-aria-DateSegment",
+            childSelector: "@DateSegment",
             bridges: {
               padding: "2px 2px",
               "margin-block": "-2px",
@@ -6078,10 +6064,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               transition: "all 150ms ease",
             },
             states: {
-              '[data-type="literal"]': {
+              "{type=literal}": {
                 padding: "2px 0",
               },
-              "[data-placeholder]": {
+              "{placeholder}": {
                 color: "var(--fg-muted)",
                 opacity: "0.6",
               },
@@ -6096,7 +6082,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               // (2026-11-23: the DateInput rule's `isDisabled` text — `{color.disabled-content}`, the
               //  Canvas's color; a `color-mix` of `--fg` drew it darker on the DOM only — 174 vs 198.)
               // (After `[data-placeholder]`: an empty segment keeps the disabled color whole, S2.)
-              "[data-disabled]": {
+              "{disabled}": {
                 color: "var(--fg-disabled)",
                 opacity: "1",
                 cursor: "not-allowed",
@@ -6176,7 +6162,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -6186,21 +6172,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -6218,7 +6203,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         externalStyles: [
           {
-            selector: '.react-aria-Popover[data-trigger="DatePicker"]',
+            selector: "@Popover{trigger=DatePicker}",
             styles: {
               width: "fit-content",
               "max-width": "unset",
@@ -6228,7 +6213,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 // The picker's Popover holds its calendar in a Dialog (S2 1.8.2 `CalendarPopover`, 2026-11-18
                 //   — the Popover unpadded, the Dialog's 24 · 16 are template values): the Popover is the
                 //   frame, the calendar's own box stays off.
-                selector: ".react-aria-Calendar",
+                selector: "@Calendar",
                 styles: {
                   background: "transparent",
                   border: "none",
@@ -6238,7 +6223,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             ],
           },
           {
-            selector: ".react-aria-DatePicker-time-field",
+            selector: "@DatePicker-time-field",
             styles: {
               width: "100%",
             },
@@ -6253,25 +6238,24 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   FieldButton instance inside the box — no margins: the box's gap is the room before it (the
           //   input has no end padding — 사용자 2026-11-13).
           {
-            childSelector: ".react-aria-Group",
+            childSelector: "@Group",
             // (S2 `FieldGroup` `shouldTurnOffFocusRing`: while the calendar Button has focus the box is
             //   neither focus-within (dark border) nor focus-visible (ring) — the Button rings itself. The
             //   Input sheet's `FieldBox` state blocks draw the rest; these restore its rest look.)
             states: {
-              "[data-focus-within]:has(.react-aria-Button[data-focused])": {
+              "{focus-within}:has(@Button{focused})": {
                 "border-color": "var(--neutral-outline)",
               },
-              "[data-focus-within][data-invalid]:has(.react-aria-Button[data-focused])":
-                {
-                  "border-color": "var(--selection-negative)",
-                },
-              "[data-focus-visible]:has(.react-aria-Button[data-focused])": {
+              "{focus-within}{invalid}:has(@Button{focused})": {
+                "border-color": "var(--selection-negative)",
+              },
+              "{focus-visible}:has(@Button{focused})": {
                 outline: "none",
               },
             },
           },
           {
-            childSelector: ".react-aria-Button",
+            childSelector: "@Button",
             prefix: "dp-btn",
             bridges: {
               flex: "0 0 auto",
@@ -6350,7 +6334,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -6360,21 +6344,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -6392,7 +6375,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         externalStyles: [
           {
-            selector: '.react-aria-Popover[data-trigger="DateRangePicker"]',
+            selector: "@Popover{trigger=DateRangePicker}",
             styles: {
               width: "fit-content",
               "max-width": "unset",
@@ -6402,7 +6385,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 // The picker's Popover holds its calendar in a Dialog (S2 1.8.2 `CalendarPopover`, 2026-11-18
                 //   — the Popover unpadded, the Dialog's 24 · 16 are template values): the Popover is the
                 //   frame, the calendar's own box stays off.
-                selector: ".react-aria-RangeCalendar",
+                selector: "@RangeCalendar",
                 styles: {
                   background: "transparent",
                   border: "none",
@@ -6412,13 +6395,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             ],
           },
           {
-            selector: ".react-aria-DateRangePicker-start-time",
+            selector: "@DateRangePicker-start-time",
             styles: {
               width: "100%",
             },
           },
           {
-            selector: ".react-aria-DateRangePicker-end-time",
+            selector: "@DateRangePicker-end-time",
             styles: {
               width: "100%",
             },
@@ -6432,26 +6415,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   content width, the end one fills the row), the button a FieldButton instance inside the box —
           //   no margins: the room between the parts is the box's gap (the inputs have no end padding).
           {
-            childSelector: ".react-aria-Group",
+            childSelector: "@Group",
             // (S2 `FieldGroup` `shouldTurnOffFocusRing`: while the calendar Button has focus the box is
             //   neither focus-within (dark border) nor focus-visible (ring) — the Button rings itself. The
             //   Input sheet's `FieldBox` state blocks draw the rest; these restore its rest look.)
             states: {
-              "[data-focus-within]:has(.react-aria-Button[data-focused])": {
+              "{focus-within}:has(@Button{focused})": {
                 "border-color": "var(--neutral-outline)",
               },
-              "[data-focus-within][data-invalid]:has(.react-aria-Button[data-focused])":
-                {
-                  "border-color": "var(--selection-negative)",
-                },
-              "[data-focus-visible]:has(.react-aria-Button[data-focused])": {
+              "{focus-within}{invalid}:has(@Button{focused})": {
+                "border-color": "var(--selection-negative)",
+              },
+              "{focus-visible}:has(@Button{focused})": {
                 outline: "none",
               },
             },
           },
           // start 와 end 사이의 구분자 (Text 노드 — 색은 template 자리가 적는다). 글자 크기는 field 크기의 것.
           {
-            childSelector: ".react-aria-Group > .react-aria-Text",
+            childSelector: "@Group > @Text",
             prefix: "drp-dash",
             variables: {
               XS: { "--drp-dash-font-size": "var(--text-2xs)" },
@@ -6470,7 +6452,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // 버튼은 FieldButton 원본의 instance — Group 의 끝에 놓인다 (크기별 정사각형).
           {
-            childSelector: ".react-aria-Button",
+            childSelector: "@Button",
             prefix: "drp-btn",
             bridges: {
               flex: "0 0 auto",
@@ -6546,7 +6528,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [],
         rootSelectors: {
           "&": { styles: { transition: "opacity 130ms" } },
-          "&[data-exiting]": { styles: { opacity: "0" } },
+          "&{exiting}": { styles: { opacity: "0" } },
         },
       },
       containerStyles: {
@@ -6575,7 +6557,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [],
         rootSelectors: {
           "&": { styles: { transition: "opacity 250ms" } },
-          "&[data-entering]": { styles: { opacity: "0" } },
+          "&{entering}": { styles: { opacity: "0" } },
         },
       },
       containerStyles: {
@@ -6672,7 +6654,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         staticSelectors: {
-          "> .react-aria-ButtonGroup": {
+          "> @ButtonGroup": {
             "margin-left": "auto",
             "margin-top": "var(--spacing-lg)",
           },
@@ -6830,7 +6812,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   its header row; a dismissible Dialog hides it). It stands at the end by its own margin
         //   (S2 `buttonGroup` — `marginStart: auto`), not by aligning its buttons.
         staticSelectors: {
-          "> .react-aria-ButtonGroup": {
+          "> @ButtonGroup": {
             "margin-top": "var(--spacing-lg)",
             "margin-left": "auto",
           },
@@ -6843,7 +6825,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         rootSelectors: {
           ...DIALOG_ROOT_SELECTORS,
-          "& > .dialog-close-button": {
+          "& > @.dialog-close-button": {
             styles: {
               position: "absolute",
               top: "12px",
@@ -6863,17 +6845,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "will-change": CATALOG_PRESS_WILL_CHANGE,
             },
           },
-          "& > .dialog-close-button[data-pressed]": {
+          "& > @.dialog-close-button{pressed}": {
             styles: { transform: catalogPressTransform() },
           },
-          "& > .dialog-close-button svg": {
+          "& > @.dialog-close-button svg": {
             styles: { width: "12px", height: "12px" },
           },
-          "& > .dialog-close-button:is([data-hovered], [data-pressed], [data-focus-visible])":
+          "& > @.dialog-close-button:is({hovered}, {pressed}, {focus-visible})":
             {
               styles: { background: "var(--neutral-surface-hover)" },
             },
-          "& > .dialog-close-button[data-focus-visible]": {
+          "& > @.dialog-close-button{focus-visible}": {
             styles: {
               outline: "var(--focus-ring-width) solid var(--focus-ring)",
               "outline-offset": "var(--focus-ring-offset)",
@@ -6958,7 +6940,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           // S2 `panelStyles`: the panel's height eases between closed and open (RAC writes
           //   `--disclosure-panel-height` while it moves); none with reduced motion. (Canvas draws
           //   the settled state — no part reads this selector.)
-          "& .react-aria-DisclosurePanel": {
+          "& @DisclosurePanel": {
             styles: {
               height: "var(--disclosure-panel-height, auto)",
               overflow: "clip",
@@ -7000,7 +6982,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             compact: {
               nested: [
                 {
-                  selector: ".react-aria-Button[slot='trigger']",
+                  selector: "@Button{slot='trigger'}",
                   styles: {
                     "min-height": "var(--disclosure-trigger-h-compact)",
                     "padding-left":
@@ -7017,7 +6999,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             spacious: {
               nested: [
                 {
-                  selector: ".react-aria-Button[slot='trigger']",
+                  selector: "@Button{slot='trigger'}",
                   styles: {
                     "min-height": "var(--disclosure-trigger-h-spacious)",
                     "padding-left":
@@ -7036,7 +7018,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             true: {
               nested: [
                 {
-                  selector: ".react-aria-Button[slot='trigger']",
+                  selector: "@Button{slot='trigger'}",
                   styles: {
                     "border-radius": "var(--radius-md)",
                   },
@@ -7050,38 +7032,38 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   title-xl (= the Disclosure's size font) · `lineHeight: 'ui'` (`.claude/rules/text-font.md`).
         sizeSelectors: {
           S: {
-            ".react-aria-Button[slot='trigger']": {
+            "@Button{slot='trigger'}": {
               "font-size": "var(--text-sm)",
               "line-height": "var(--text-sm--line-height)",
             },
-            ".react-aria-DisclosurePanel > div": {
+            "@DisclosurePanel > div": {
               "padding-left": "8px",
               "padding-right": "8px",
             },
           },
           M: {
-            ".react-aria-Button[slot='trigger']": {
+            "@Button{slot='trigger'}": {
               "font-size": "var(--text-base)",
               "line-height": "var(--text-base--line-height)",
             },
           },
           L: {
-            ".react-aria-Button[slot='trigger']": {
+            "@Button{slot='trigger'}": {
               "font-size": "var(--text-lg)",
               "line-height": "var(--text-lg--line-height)",
             },
 
-            ".react-aria-DisclosurePanel > div": {
+            "@DisclosurePanel > div": {
               "padding-left": "12px",
               "padding-right": "12px",
             },
           },
           XL: {
-            ".react-aria-Button[slot='trigger']": {
+            "@Button{slot='trigger'}": {
               "font-size": "var(--text-xl)",
               "line-height": "var(--text-xl--line-height)",
             },
-            ".react-aria-DisclosurePanel > div": {
+            "@DisclosurePanel > div": {
               "padding-left": "15px",
               "padding-right": "15px",
             },
@@ -7092,10 +7074,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         staticSelectors: {
           // 2026-11-18 S2: the title row (`DisclosureHeader`) passes the Disclosure's size font on to
           //   its Heading (its own sheet's size font would stop it — the Heading inherits).
-          ".react-aria-DisclosureHeader": {
+          "@DisclosureHeader": {
             "font-size": "inherit",
           },
-          ".react-aria-Heading": {
+          "@Heading": {
             margin: "0",
             // S2 `headingStyle`: the Heading fills its row (`flexGrow: 1 · minWidth: 0`).
             "flex-grow": "1",
@@ -7105,7 +7087,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // 헤더 trigger 버튼 — starter `.disclosure-button` 정합 (flex + font-weight 600 + hover bg).
           //   composition <Disclosure> 는 <Heading><Button slot="trigger"> 구조라 RAC 기본 .react-aria-Button.
-          ".react-aria-Button[slot='trigger']": {
+          "@Button{slot='trigger'}": {
             background: "none",
             border: "none",
             "box-shadow": "none",
@@ -7145,46 +7127,46 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   font-size · line-height · color 선언을 풀어 trigger 의 글꼴 · 색 (hover 포함) 을 잇는다.
           //   weight 는 Text 가 선언하지 않아 trigger 의 600 을 상속한다. 폭은 Text 의 100% 그대로 — flex
           //   행에서 chevron 뒤 남은 폭으로 줄어든다 (Canvas 도 같은 값).
-          ".react-aria-Button[slot='trigger'] > .react-aria-Text": {
+          "@Button{slot='trigger'} > @Text": {
             "font-size": "inherit",
             "line-height": "inherit",
             color: "inherit",
           },
-          ".react-aria-Button[slot='trigger'][data-hovered]": {
+          "@Button{slot='trigger'}{hovered}": {
             background: "var(--bg-muted)",
             color: "var(--fg-emphasis)",
           },
-          ".react-aria-Button[slot='trigger'][data-pressed]": {
+          "@Button{slot='trigger'}{pressed}": {
             background: "var(--bg-muted)",
           },
-          ".react-aria-Button[slot='trigger'][data-focus-visible]": {
+          "@Button{slot='trigger'}{focus-visible}": {
             outline: "var(--focus-ring-width) solid var(--focus-ring)",
             "border-radius": "var(--radius-md)",
           },
           // S2 `buttonStyles` `color.isDisabled` — its own Disclosure's or its Accordion's `isDisabled` (the
           //   Canvas: the Button rule's disabled content, `presence.ts` `contextDisabledButton`).
-          ".react-aria-Button[slot='trigger'][data-disabled]": {
+          "@Button{slot='trigger'}{disabled}": {
             color: "var(--fg-disabled)",
           },
           // chevron — ADR-256 Phase 8c: the trigger's Icon node (the reference `<ChevronRight />`):
           //   a fixed box in the flex row; its glyph turns with the expansion (below).
-          ".react-aria-Button[slot='trigger'] > .react-aria-Icon": {
+          "@Button{slot='trigger'} > @Icon": {
             "flex-shrink": "0",
           },
-          ".react-aria-Button[slot='trigger'] .react-aria-Icon svg": {
+          "@Button{slot='trigger'} @Icon svg": {
             rotate: "0deg",
             transition: "rotate 200ms",
           },
           // The expanded trigger (RAC's `aria-expanded` on the trigger itself — any depth below the
           //   Disclosure, a nested Disclosure keeps its own) turns the chevron glyph; the Canvas
           //   draws the turned glyph (`chevron-down`), so only `chevron-right` turns (Phase 8 판독 M1 · M3).
-          ".react-aria-Button[slot='trigger'][aria-expanded='true'] .react-aria-Icon[data-icon='chevron-right'] svg":
+          "@Button{slot='trigger'}{!aria-expanded='true'} @Icon{icon='chevron-right'} svg":
             {
               rotate: "90deg",
             },
           // 패널 콘텐츠 div — S2 `panelInner`: 위 8 · 아래 16 (좌우는 size 별 `sizeSelectors`), 글자는
           //   S2 `body` (16 — Disclosure size 와 무관, 2026-11-24 S2 대조).
-          ".react-aria-DisclosurePanel > div": {
+          "@DisclosurePanel > div": {
             padding: "8px 9px 16px",
             color: "var(--fg)",
             "font-size": "var(--text-base)",
@@ -7192,7 +7174,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // ADR-256 Phase 8c: the panel's content Text takes the Disclosure's size font and the
           //   panel color, as the old content div did (`.react-aria-Text` declares its own).
-          ".react-aria-DisclosurePanel > div > .react-aria-Text": {
+          "@DisclosurePanel > div > @Text": {
             "font-size": "inherit",
             "line-height": "inherit",
             color: "inherit",
@@ -7412,7 +7394,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // S2 1.8.0 isFilled · replaceMessage (2026-10-10): 채워진 영역 위로 끌 때의 교체 배너.
           //   배너 요소는 DropZone.tsx 가 isFilled 일 때 상주시키고, 여기서 drag 상태에만 보인다.
-          "& .dropzone-replace": {
+          "& @.dropzone-replace": {
             styles: {
               display: "none",
             },
@@ -7420,12 +7402,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           // S2 마이그레이션 (2026-11-18): S2 IllustratedMessage in a DropZone — its picture is accent
           //   while a drag is over the zone (`--iconPrimary` · `isDropTarget`; rest = the Icon sheet's
           //   `--fg`, the Canvas's neutral). DOM-only state, as the banner.
-          "&[data-drop-target] .react-aria-Illustration": {
+          "&{drop-target} @Illustration": {
             styles: {
               color: "var(--accent-content)",
             },
           },
-          "&[data-drop-target] .dropzone-replace": {
+          "&{drop-target} @.dropzone-replace": {
             styles: {
               display: "flex",
               position: "absolute",
@@ -7482,7 +7464,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         staticSelectors: {
-          ".react-aria-Label": { color: "var(--fg-muted)" },
+          "@Label": { color: "var(--fg-muted)" },
         },
       },
       stateStyles: {
@@ -7538,12 +7520,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         staticSelectors: {
-          "> .react-aria-ImageCropper-preview": {
+          "> @ImageCropper-preview": {
             "max-width": "100%",
             height: "auto",
           },
-          "> .react-aria-Slider": { width: "100%" },
-          "> .react-aria-ImageCropper-actions": {
+          "> @Slider": { width: "100%" },
+          "> @ImageCropper-actions": {
             display: "flex",
             "flex-wrap": "wrap",
             gap: "var(--spacing-sm)",
@@ -7587,33 +7569,33 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // Runtime-only — the Canvas draws the sample rows (the template's ProgressBars).
         delegation: [],
         staticSelectors: {
-          "> .react-aria-FileUpload-list": {
+          "> @FileUpload-list": {
             display: "flex",
             "flex-direction": "column",
             gap: "var(--spacing-md)",
             width: "100%",
           },
-          ".react-aria-FileUpload-item": {
+          "@FileUpload-item": {
             display: "flex",
             "flex-direction": "column",
             gap: "var(--spacing-sm)",
             "border-radius": "var(--catalog-token-radius-sm)",
             outline: "none",
           },
-          ".react-aria-FileUpload-item[data-focus-visible]": {
+          "@FileUpload-item{focus-visible}": {
             outline: "var(--focus-ring-width) solid var(--focus-ring)",
             "outline-offset": "var(--focus-ring-offset)",
           },
-          ".react-aria-FileUpload-row": {
+          "@FileUpload-row": {
             display: "flex",
             "align-items": "center",
             gap: "var(--spacing-md)",
           },
-          ".react-aria-FileUpload-row > .react-aria-ProgressBar": {
+          "@FileUpload-row > @ProgressBar": {
             flex: "1 1 0",
             "min-width": "0px",
           },
-          ".react-aria-FileUpload-thumb": {
+          "@FileUpload-thumb": {
             width: "40px",
             height: "40px",
             "flex-shrink": "0",
@@ -7764,16 +7746,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         outlineOffset: { isDropTarget: "-1px" },
       },
       // Sections: each a column of the same rows, its header across.
-      "& > .react-aria-GridListSection%": {
+      "& > @GridListSection%": {
         display: { default: "grid" },
         gap: { default: "0" },
         width: { default: "100%" },
         gridTemplateColumns: { default: "minmax(0, 1fr)" },
       },
-      "& > .react-aria-GridListSection > .react-aria-GridListHeader%": {
+      "& > @GridListSection > @GridListHeader%": {
         gridColumn: { default: "1 / -1" },
       },
-      "& .react-aria-GridListHeader%": {
+      "& @GridListHeader%": {
         position: { default: "sticky" },
         zIndex: { default: "2" },
         top: { default: "calc(var(--spacing-sm) * -1)" },
@@ -7787,7 +7769,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         userSelect: { default: "none" },
       },
       // A drop indicator: hidden until it is the target.
-      "& .react-aria-DropIndicator%": {
+      "& @DropIndicator%": {
         display: { default: "none", isDropTarget: "block" },
         outline: {
           isDropTarget: "var(--focus-ring-width) solid var(--focus-ring)",
@@ -7840,7 +7822,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     partStateStyles: {
       // (the row's drop-target overlay — the sheet's `&[data-drop-target]::before`)
       "&%::before": GRID_LIST_ITEM_DROP_OVERLAY,
-      '& .react-aria-Button[slot="drag"]%': {
+      "& @Button{slot=drag}%": {
         // (S2 `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`.)
         borderRadius: { isFocusVisible: "var(--radius-sm)" },
         outline: {
@@ -7860,7 +7842,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         truncate: {
           nested: [
             {
-              selector: "> .react-aria-Text",
+              selector: "> @Text",
               styles: {
                 overflow: "hidden",
                 "white-space": "nowrap",
@@ -7872,7 +7854,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         wrap: {
           nested: [
             {
-              selector: "> .react-aria-Text",
+              selector: "> @Text",
               styles: { "white-space": "normal" },
             },
           ],
@@ -8179,14 +8161,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         delegation: [],
         staticSelectors: {
-          ".react-aria-Heading": {
+          "@Heading": {
             margin: "0",
             "font-size": "var(--text-sm)",
             "line-height": "var(--text-sm--line-height)",
             "font-weight": "700",
             color: "var(--fg)",
           },
-          '.react-aria-Text[slot="description"]': {
+          "@Text{slot=description}": {
             "font-size": "var(--text-xs)",
             "line-height": "var(--text-xs--line-height)",
             "font-weight": "400",
@@ -8363,13 +8345,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
               nested: [
                 {
-                  selector: "> .react-aria-Illustration",
+                  selector: "> @Illustration",
                   styles: {
                     "margin-bottom": "var(--im-illustration-gap)",
                   },
                 },
                 {
-                  selector: "> .react-aria-Heading",
+                  selector: "> @Heading",
                   styles: {
                     "margin-bottom": scaledLengthRef(4),
                     "text-align": "center",
@@ -8377,7 +8359,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 },
                 {
                   // (S2 Content holds the words: they sit centred in it — a Text is fit-content.)
-                  selector: "> .react-aria-Content",
+                  selector: "> @Content",
                   styles: {
                     "align-items": "center",
                     "text-align": "center",
@@ -8398,7 +8380,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
               nested: [
                 {
-                  selector: "> .react-aria-Illustration",
+                  selector: "> @Illustration",
                   styles: {
                     "grid-column": "1",
                     "grid-row": "1 / 3",
@@ -8406,7 +8388,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector: "> .react-aria-Heading",
+                  selector: "> @Heading",
                   styles: {
                     "grid-column": "2",
                     "grid-row": "1",
@@ -8415,7 +8397,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector: "> .react-aria-Content",
+                  selector: "> @Content",
                   styles: {
                     "grid-column": "2",
                     "grid-row": "2",
@@ -8722,7 +8704,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             informative: {
               nested: [
                 {
-                  selector: "> .react-aria-Heading",
+                  selector: "> @Heading",
                   styles: {
                     width: "auto",
                     "align-self": "stretch",
@@ -8734,7 +8716,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             positive: {
               nested: [
                 {
-                  selector: "> .react-aria-Heading",
+                  selector: "> @Heading",
                   styles: {
                     width: "auto",
                     "align-self": "stretch",
@@ -8746,7 +8728,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             notice: {
               nested: [
                 {
-                  selector: "> .react-aria-Heading",
+                  selector: "> @Heading",
                   styles: {
                     width: "auto",
                     "align-self": "stretch",
@@ -8758,7 +8740,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             negative: {
               nested: [
                 {
-                  selector: "> .react-aria-Heading",
+                  selector: "> @Heading",
                   styles: {
                     width: "auto",
                     "align-self": "stretch",
@@ -8878,7 +8860,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               opacity: "1",
             },
           },
-          "&[data-authored-color]::placeholder": {
+          "&{authored-color}::placeholder": {
             styles: { color: "inherit" },
           },
           "&": {
@@ -9136,25 +9118,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // 실제 자식의 inline display와 Icon baseline을 양쪽 renderer가 함께 읽는다.
       composition: {
         staticSelectors: {
-          '.react-aria-Text[slot="label-content"]': {
+          "@Text{slot=label-content}": {
             display: "inline",
             width: "fit-content",
             color: "{color.neutral-subdued}",
           },
-          '.react-aria-Text[slot="necessity-label"]': {
+          "@Text{slot=necessity-label}": {
             display: "inline",
             width: "fit-content",
             "white-space": "nowrap",
             "flex-shrink": "0",
             color: "{color.neutral-subdued}",
           },
-          '.react-aria-Text[slot="necessity-space"]': {
+          "@Text{slot=necessity-space}": {
             display: "inline",
             width: "fit-content",
             "flex-shrink": "0",
             color: "{color.neutral-subdued}",
           },
-          '.react-aria-Icon[slot="necessity-icon"]': {
+          "@Icon{slot=necessity-icon}": {
             display: "inline-flex",
             "vertical-align": "baseline",
             color: "{color.neutral-subdued}",
@@ -9506,27 +9488,27 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   height × 3/8 at the sides): the Separator a section brings (「+ Section」 — the Menu's way).
         //   XS (not in S2) at its own height 20.
         sizeSelectors: {
-          XS: { ".react-aria-Separator": { margin: "5px 7.5px" } },
-          S: { ".react-aria-Separator": { margin: "5px 9px" } },
-          M: { ".react-aria-Separator": { margin: "5px 12px" } },
-          L: { ".react-aria-Separator": { margin: "5px 15px" } },
-          XL: { ".react-aria-Separator": { margin: "5px 18px" } },
+          XS: { "@Separator": { margin: "5px 7.5px" } },
+          S: { "@Separator": { margin: "5px 9px" } },
+          M: { "@Separator": { margin: "5px 12px" } },
+          L: { "@Separator": { margin: "5px 15px" } },
+          XL: { "@Separator": { margin: "5px 18px" } },
         },
         rootSelectors: {
           ...LISTBOX_ROOT_SELECTORS,
-          "&:not(.react-aria-Popover *)": {
+          "&:not(@Popover *)": {
             nested: {
               // (`flex-shrink: 0`: with the reference's min-height — 32, the item's
               //   `sizes.M.minHeight` — a column list of a fixed height would squeeze a
               //   two-line item to 32, the 2026-07-22 note; it scrolls instead.)
-              ".react-aria-ListBoxItem": {
+              "@ListBoxItem": {
                 "flex-shrink": "0",
                 "--listbox-separator": "var(--border)",
               },
               // (Both sides stated, 2026-12-24: a width alone left the start to the item's static
               //  position — the padding edge in a column item, the border edge in a grid one, an
               //  item with an icon — and the line began 12 early and ended 24 short.)
-              ".react-aria-ListBoxItem:not(:last-child)::after": {
+              "@ListBoxItem:not(:last-child)::after": {
                 content: "''",
                 display: "block",
                 position: "absolute",
@@ -9535,57 +9517,56 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "border-bottom":
                   "var(--border-width-hairline) solid var(--listbox-separator)",
               },
-              ".react-aria-ListBoxItem[data-selected]": {
+              "@ListBoxItem{selected}": {
                 "--listbox-separator": "transparent",
               },
               // (Two selected items that touch: the Canvas draws the same line and square
               //  corners — `catalogListItemEdges` `_joinPrevious` · `_joinNext`, `listbox_item`.)
-              ".react-aria-ListBoxItem[data-selected]:has(+ [data-selected])": {
+              "@ListBoxItem{selected}:has(+ {selected})": {
                 "--listbox-separator": LISTBOX_JOINED_SELECTION_LINE_CSS,
                 "border-end-start-radius": "0",
                 "border-end-end-radius": "0",
               },
-              ".react-aria-ListBoxItem[data-selected] + [data-selected]": {
+              "@ListBoxItem{selected} + {selected}": {
                 "border-start-start-radius": "0",
                 "border-start-end-radius": "0",
               },
-              ".react-aria-ListBoxItem[data-focus-visible]": {
+              "@ListBoxItem{focus-visible}": {
                 outline: "var(--focus-ring-width) solid var(--focus-ring)",
                 "outline-offset": "var(--focus-ring-inset-offset)",
                 "z-index": "2",
               },
-              ".react-aria-ListBoxItem[data-selected][data-focus-visible]": {
+              "@ListBoxItem{selected}{focus-visible}": {
                 "outline-color": "var(--fg-on-accent)",
                 "outline-offset": "-4px",
               },
-              ".react-aria-ListBoxItem[data-selected][data-pressed]": {
+              "@ListBoxItem{selected}{pressed}": {
                 background: "var(--accent-pressed)",
               },
               // (The label is the item's text — its color the item's (the selected white); its size the
               //   item's step, the ListBoxItem rule's `sizeSelectors`.)
-              '.react-aria-ListBoxItem [slot="label"]': {
+              "@ListBoxItem {slot=label}": {
                 "font-weight": "500",
                 color: "inherit",
               },
               // (Its text step is the item's size — the ListBoxItem rule's `sizeSelectors`.)
-              '.react-aria-ListBoxItem [slot="description"]': {
+              "@ListBoxItem {slot=description}": {
                 color: "inherit",
               },
               // S2 체크리스트 §4.1 (2026-11-22): S2 `description` `neutral-subdued` — a selected item keeps
               //   its on-accent text (the list's selection fill stays, 사용자 결정 2026-11-14). The Canvas
               //   reads this value (`catalogListBoxDescriptionColor`).
-              '.react-aria-ListBoxItem:not([data-selected]) [slot="description"]':
-                {
-                  color: "var(--fg-muted)",
-                },
+              "@ListBoxItem:not({selected}) {slot=description}": {
+                color: "var(--fg-muted)",
+              },
               // (2026-11-24 S2 대조 — S2 `listboxItem` · `description` `isDisabled: 'disabled'`: a disabled
               //   item's words are the disabled color, the row not faded.)
-              '.react-aria-ListBoxItem[data-disabled] [slot="description"]': {
+              "@ListBoxItem{disabled} {slot=description}": {
                 color: "var(--fg-disabled)",
               },
               // (No lines of its own since 2026-11-22 — S2's Divider after a section separates them,
               //   the ListBox rule's `.react-aria-Separator` place.)
-              ".react-aria-ListBoxSection .react-aria-Header": {
+              "@ListBoxSection @Header": {
                 display: "block",
                 position: "sticky",
                 top: "calc(-1 * var(--border-width-hairline))",
@@ -9608,17 +9589,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   the picker size's control height (the list's `data-size`), `centerPadding()` above and
           //   below, `edgeToText` (height × 3/8) at the sides, S2 `sectionHeading` text (ui bold),
           //   no surface or lines.
-          "&[data-catalog-id]:is(.react-aria-Popover *)": {
+          "&{catalog-id}:is(@Popover *)": {
             nested: {
               // ADR-295 후속: S2 `listboxItem` — the item's minimum height is the picker size's control
               //   height, its label centred in it (`(height − line) / 2`; the item's own line from its
               //   size block). Actual selection parts use the item's own size-based side padding.
-              ".react-aria-ListBoxItem": {
+              "@ListBoxItem": {
                 "min-height": "var(--lb-control-h)",
                 "padding-top": "calc((var(--lb-control-h) - 1lh) / 2)",
                 "padding-bottom": "calc((var(--lb-control-h) - 1lh) / 2)",
               },
-              ".react-aria-Header": {
+              "@Header": {
                 "box-sizing": "border-box",
                 "min-height": "var(--lb-control-h)",
                 padding:
@@ -9631,42 +9612,41 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
             },
           },
-          "&:is(.react-aria-Popover *)": {
+          "&:is(@Popover *)": {
             nested: {
-              ".react-aria-ListBoxItem": { "font-weight": "500" },
-              ".react-aria-ListBoxItem:not([data-selection-mark])": {
+              "@ListBoxItem": { "font-weight": "500" },
+              "@ListBoxItem:not({selection-mark})": {
                 padding:
                   "calc((var(--spacing-2xl) - 1lh) / 2) var(--spacing-md) calc((var(--spacing-2xl) - 1lh) / 2) var(--spacing-xl)",
               },
-              ".react-aria-ListBoxItem[data-selected]:not([data-selection-mark])::before":
-                {
-                  content: "''",
-                  position: "absolute",
-                  top: "50%",
-                  left: "var(--spacing-xs)",
-                  translate: "0 -50%",
-                  width: "var(--spacing-lg)",
-                  height: "var(--spacing-lg)",
-                  background: "currentColor",
-                  mask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\") center / contain no-repeat",
-                },
+              "@ListBoxItem{selected}:not({selection-mark})::before": {
+                content: "''",
+                position: "absolute",
+                top: "50%",
+                left: "var(--spacing-xs)",
+                translate: "0 -50%",
+                width: "var(--spacing-lg)",
+                height: "var(--spacing-lg)",
+                background: "currentColor",
+                mask: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E\") center / contain no-repeat",
+              },
               // (No place for an Icon of no slot here: the option's check is its own part, placed by its Layout
               //   (`Icon[slot="selection"]`), and an Icon the author adds stands in the option's row, as the
               //   Canvas lays it out. Until 2026-12-29 the old slotless check's box put it over the check.)
-              '.react-aria-ListBoxItem [slot="label"]': {
+              "@ListBoxItem {slot=label}": {
                 "font-weight": "500",
                 color: "inherit",
               },
               // (Its text step is the item's size — the ListBoxItem rule's `sizeSelectors`; S2 `description`
               //   `neutral-subdued` — a picker's list draws no selection fill, so always.)
-              '.react-aria-ListBoxItem [slot="description"]': {
+              "@ListBoxItem {slot=description}": {
                 color: "var(--fg-muted)",
               },
-              '.react-aria-ListBoxItem[data-disabled] [slot="description"]': {
+              "@ListBoxItem{disabled} {slot=description}": {
                 color: "var(--fg-disabled)",
               },
               // (An item's icon sits in its grid after the check's 24 — the item's start padding; `ListBox.css`.)
-              ".react-aria-Header": {
+              "@Header": {
                 display: "block",
                 margin: "0",
                 "font-size": "var(--text-xs)",
@@ -9880,101 +9860,101 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       composition: {
         sizeSelectors: {
           XS: {
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               width: "16px",
               height: "16px",
               "font-size": "16px",
             },
             // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-inline-end": ICON_TEXT_TO_VISUAL,
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-2xs)",
               "line-height": "var(--text-2xs--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-2xs)",
               "line-height": "var(--text-2xs--line-height)",
             },
           },
           S: {
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               width: "16px",
               height: "16px",
               "font-size": "16px",
             },
             // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-inline-end": ICON_TEXT_TO_VISUAL,
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-xs)",
               "line-height": "var(--text-xs--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-2xs)",
               "line-height": "var(--text-2xs--line-height)",
             },
           },
           M: {
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               width: "16px",
               height: "16px",
               "font-size": "16px",
             },
             // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-inline-end": ICON_TEXT_TO_VISUAL,
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-sm)",
               "line-height": "var(--text-sm--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-xs)",
               "line-height": "var(--text-xs--line-height)",
             },
           },
           L: {
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               width: "19.2px",
               height: "19.2px",
               "font-size": "19.2px",
             },
             // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-inline-end": ICON_TEXT_TO_VISUAL,
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-base)",
               "line-height": "var(--text-base--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-sm)",
               "line-height": "var(--text-sm--line-height)",
             },
           },
           XL: {
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               width: "22.4px",
               height: "22.4px",
               "font-size": "22.4px",
             },
             // S2 `listboxItem` icon: `marginEnd: 'text-to-visual'` (6/14 em of the item's font, touch 8/17).
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-inline-end": ICON_TEXT_TO_VISUAL,
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-lg)",
               "line-height": "var(--text-lg--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-base)",
               "line-height": "var(--text-base--line-height)",
             },
@@ -10060,15 +10040,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // 2026-11-18 S2 Menu `Divider` (`dividerPlacement` — `gridColumn 2 / -2` · `marginY: size(5)`):
         //   between the items' `edge-to-text` columns (the item height × 3/8), 5 above and below.
         sizeSelectors: {
-          S: { ".react-aria-Separator": { margin: "5px 9px" } },
-          M: { ".react-aria-Separator": { margin: "5px 12px" } },
-          L: { ".react-aria-Separator": { margin: "5px 15px" } },
-          XL: { ".react-aria-Separator": { margin: "5px 18px" } },
+          S: { "@Separator": { margin: "5px 9px" } },
+          M: { "@Separator": { margin: "5px 12px" } },
+          L: { "@Separator": { margin: "5px 15px" } },
+          XL: { "@Separator": { margin: "5px 18px" } },
         },
         externalStyles: [
           {
-            selector:
-              '.react-aria-Popover[data-trigger="MenuTrigger"][data-size]',
+            selector: "@Popover{trigger=MenuTrigger}{size}",
             styles: {
               padding: "0",
               width: "fit-content",
@@ -10078,7 +10057,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             nested: [
               {
-                selector: "> .react-aria-Menu",
+                selector: "> @Menu",
                 styles: {
                   background: "transparent",
                   border: "none",
@@ -10092,8 +10071,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             ],
           },
           {
-            selector:
-              '.react-aria-Popover[data-trigger="SubmenuTrigger"][data-size]',
+            selector: "@Popover{trigger=SubmenuTrigger}{size}",
             styles: {
               padding: "0",
               width: "fit-content",
@@ -10103,7 +10081,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             nested: [
               {
-                selector: "> .react-aria-Menu",
+                selector: "> @Menu",
                 styles: {
                   background: "transparent",
                   border: "none",
@@ -10126,18 +10104,18 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // ADR-345 — what `Menu.css` held for a catalog item: the selection column of a selectable menu. An empty
       //   column is reserved whether or not the item is selected (so choosing one does not move its label —
       //   the starter's `check` grid column); the glyph below fills it. Its width is `1em` of the item's size font.
-      '&[data-selection-mode="single"]::before': SELECTION_COLUMN,
-      '&[data-selection-mode="multiple"]::before': SELECTION_COLUMN,
-      '&[data-selection-mode="multiple"]%::before': {
+      "&{selection-mode=single}::before": SELECTION_COLUMN,
+      "&{selection-mode=multiple}::before": SELECTION_COLUMN,
+      "&{selection-mode=multiple}%::before": {
         content: { isSelected: '"✓" / ""' },
       },
-      '&[data-selection-mode="single"]%::before': {
+      "&{selection-mode=single}%::before": {
         content: { isSelected: '"●" / ""' },
       },
       // an authored selection mark node (a reference Check · Dot — `data-selection-mark`) is the mark: the
       //   glyph column steps aside so the two do not overlap (a Cascader row's check node too, the item rule
       //   being the MenuItem's)
-      "&[data-selection-mark][data-selection-mode]::before": {
+      "&{selection-mark}{selection-mode}::before": {
         display: "none",
       },
     },
@@ -10230,84 +10208,84 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         sizeSelectors: {
           S: {
             // S2 checkmark · checkbox `marginEnd: text-to-control`, icon `marginEnd: text-to-visual`.
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               "margin-right": "{length.typography.text-xs*10/14}",
             },
-            '.react-aria-Checkbox[slot="selection"]': {
+            "@Checkbox{slot=selection}": {
               "margin-right": "{length.typography.text-xs*10/14}",
             },
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-right": "{length.typography.text-xs*6/14~8/17}",
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-xs)",
               "line-height": "var(--text-xs--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-2xs)",
               "line-height": "var(--text-2xs--line-height)",
             },
           },
           M: {
             // S2 checkmark · checkbox `marginEnd: text-to-control`, icon `marginEnd: text-to-visual`.
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               "margin-right": "{length.typography.text-sm*10/14}",
             },
-            '.react-aria-Checkbox[slot="selection"]': {
+            "@Checkbox{slot=selection}": {
               "margin-right": "{length.typography.text-sm*10/14}",
             },
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-right": "{length.typography.text-sm*6/14~8/17}",
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-sm)",
               "line-height": "var(--text-sm--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-xs)",
               "line-height": "var(--text-xs--line-height)",
             },
           },
           L: {
             // S2 checkmark · checkbox `marginEnd: text-to-control`, icon `marginEnd: text-to-visual`.
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               "margin-right": "{length.typography.text-base*10/14}",
             },
-            '.react-aria-Checkbox[slot="selection"]': {
+            "@Checkbox{slot=selection}": {
               "margin-right": "{length.typography.text-base*10/14}",
             },
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-right": "{length.typography.text-base*6/14~8/17}",
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-base)",
               "line-height": "var(--text-base--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-sm)",
               "line-height": "var(--text-sm--line-height)",
             },
           },
           XL: {
             // S2 checkmark · checkbox `marginEnd: text-to-control`, icon `marginEnd: text-to-visual`.
-            '.react-aria-Icon[slot="selection"]': {
+            "@Icon{slot=selection}": {
               "margin-right": "{length.typography.text-lg*10/14}",
             },
-            '.react-aria-Checkbox[slot="selection"]': {
+            "@Checkbox{slot=selection}": {
               "margin-right": "{length.typography.text-lg*10/14}",
             },
-            '.react-aria-Icon[slot="icon"]': {
+            "@Icon{slot=icon}": {
               "margin-right": "{length.typography.text-lg*6/14~8/17}",
             },
-            '.react-aria-Text[slot="label"]': {
+            "@Text{slot=label}": {
               "font-size": "var(--text-lg)",
               "line-height": "var(--text-lg--line-height)",
               "font-weight": "500",
             },
-            '.react-aria-Text[slot="description"]': {
+            "@Text{slot=description}": {
               "font-size": "var(--text-base)",
               "line-height": "var(--text-base--line-height)",
             },
@@ -10317,32 +10295,32 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   label over its description, the keyboard shortcut and the submenu chevron (S2 `descriptor`,
         //   `marginStart: 8` as the keyboard's).
         staticSelectors: {
-          '.react-aria-Icon[slot="selection"]': {
+          "@Icon{slot=selection}": {
             "grid-column": "1",
             "grid-row": "1",
           },
-          '.react-aria-Checkbox[slot="selection"]': {
+          "@Checkbox{slot=selection}": {
             "grid-column": "1",
             "grid-row": "1",
           },
-          '.react-aria-Icon[slot="icon"]': {
+          "@Icon{slot=icon}": {
             "grid-column": "2",
             "grid-row": "1",
           },
-          '.react-aria-Text[slot="label"]': {
+          "@Text{slot=label}": {
             "grid-column": "3",
             "grid-row": "1",
           },
-          '.react-aria-Text[slot="description"]': {
+          "@Text{slot=description}": {
             "grid-column": "3",
             "grid-row": "2",
           },
-          ".react-aria-Keyboard": {
+          "@Keyboard": {
             "grid-column": "4",
             "grid-row": "1",
             "margin-left": "var(--spacing-sm)",
           },
-          '.react-aria-Icon[slot="descriptor"]': {
+          "@Icon{slot=descriptor}": {
             "grid-column": "5",
             "grid-row": "1",
             "margin-left": "var(--spacing-sm)",
@@ -10573,17 +10551,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "--fill-color": "var(--informative-visual)",
         },
         staticSelectors: {
-          ".react-aria-Label": {
+          "@Label": {
             "grid-area": "label",
             "white-space": "nowrap",
           },
-          ".value": {
+          "@.value": {
             "grid-area": "value",
             "font-size": "var(--text-sm)",
             color: "var(--fg-muted)",
             "white-space": "nowrap",
           },
-          ".bar": {
+          "@.bar": {
             "grid-area": "bar",
             "box-shadow": "var(--inset-shadow-xs)",
             "forced-color-adjust": "none",
@@ -10593,7 +10571,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             // (사용자 판정 2026-10-09: Meter track 은 회색 — MeterTrack rule 의 neutral-subtle 과 같은 값.)
             background: "var(--bg-muted)",
           },
-          ".fill": {
+          "@.fill": {
             background: "var(--fill-color)",
             height: "100%",
             transition: "width 200ms ease-out",
@@ -10612,8 +10590,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "align-items": "center",
               },
               nested: [
-                { selector: ".bar", styles: { order: "1", flex: "1" } },
-                { selector: ".value", styles: { order: "2" } },
+                { selector: "@.bar", styles: { order: "1", flex: "1" } },
+                { selector: "@.value", styles: { order: "2" } },
               ],
             },
           },
@@ -10654,28 +10632,28 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   `-900`, label · value = the static color. The Canvas draws the same from `staticAlpha` and the
         //   children's derived `staticColor`.
         rootSelectors: {
-          '&[data-static-color="white"]': {
+          "&{static-color=white}": {
             styles: {
               "--fill-color": "var(--static-white-900)",
               color: "var(--color-white)",
             },
           },
-          '&[data-static-color="white"] .bar': {
+          "&{static-color=white} @.bar": {
             styles: { background: "var(--static-white-300)" },
           },
-          '&[data-static-color="white"] :is(.react-aria-Label, .value)': {
+          "&{static-color=white} :is(@Label, @.value)": {
             styles: { color: "var(--color-white)" },
           },
-          '&[data-static-color="black"]': {
+          "&{static-color=black}": {
             styles: {
               "--fill-color": "var(--static-black-900)",
               color: "var(--color-black)",
             },
           },
-          '&[data-static-color="black"] .bar': {
+          "&{static-color=black} @.bar": {
             styles: { background: "var(--static-black-300)" },
           },
-          '&[data-static-color="black"] :is(.react-aria-Label, .value)': {
+          "&{static-color=black} :is(@Label, @.value)": {
             styles: { color: "var(--color-black)" },
           },
         },
@@ -10683,38 +10661,38 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   ADR-295 Phase 3c-3c). S2 는 터치에서 × 1.25 (sizing) — 여기는 desktop 값.
         sizeSelectors: {
           S: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(4),
               "border-radius": "var(--radius-sm)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-xs)",
             },
           },
           M: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(6),
               "border-radius": "var(--radius-sm)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-sm)",
             },
           },
           L: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(8),
               "border-radius": "var(--radius-lg)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-base)",
             },
           },
           XL: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(10),
               "border-radius": "var(--radius-lg)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-lg)",
             },
           },
@@ -11313,7 +11291,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                   nested: [
                     {
-                      selector: "> .react-aria-Dialog",
+                      selector: "> @Dialog",
                       styles: { width: "100%" },
                     },
                   ],
@@ -11329,7 +11307,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
               nested: [
                 {
-                  selector: "> .react-aria-Dialog",
+                  selector: "> @Dialog",
                   styles: { width: "100%", height: "100%" },
                 },
               ],
@@ -11344,7 +11322,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
               nested: [
                 {
-                  selector: "> .react-aria-Dialog",
+                  selector: "> @Dialog",
                   styles: {
                     width: "100%",
                     height: "100%",
@@ -11521,7 +11499,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -11531,21 +11509,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -11574,7 +11551,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [
           {
             // A stepper: the S2 field-button square, centred in the box's row (the box's height).
-            childSelector: ".react-aria-Button",
+            childSelector: "@Button",
             prefix: "nf-btn",
             bridges: {
               flex: "0 0 auto",
@@ -11796,7 +11773,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   `editableCell.components.tsx`). Runtime chrome — not nodes (S2 draws them itself).
           // (S2's padding 8 on the popover's body: `&` keys carry no styles — the root's are its
           //  containerStyles · state tree, ADR-297 G3 (e).)
-          "& > .catalog-edit-cell-body": {
+          "& > @.catalog-edit-cell-body": {
             styles: {
               padding: "8px",
               "box-sizing": "border-box",
@@ -11806,13 +11783,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               width: "100%",
             },
           },
-          "& > .catalog-edit-cell-body > .react-aria-Form": {
+          "& > @.catalog-edit-cell-body > @Form": {
             styles: { flex: "1 1 auto", "min-width": "0" },
           },
-          "& .catalog-edit-cell-actions": {
+          "& @.catalog-edit-cell-actions": {
             styles: { display: "flex", "flex-shrink": "0" },
           },
-          "& .catalog-edit-cell-button": {
+          "& @.catalog-edit-cell-button": {
             styles: {
               display: "inline-flex",
               "align-items": "center",
@@ -11827,9 +11804,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               outline: "none",
             },
           },
-          "& .catalog-edit-cell-button:is([data-hovered], [data-pressed], [data-focus-visible])":
+          "& @.catalog-edit-cell-button:is({hovered}, {pressed}, {focus-visible})":
             { styles: { background: "var(--neutral-surface-hover)" } },
-          "& .catalog-edit-cell-button[data-focus-visible]": {
+          "& @.catalog-edit-cell-button{focus-visible}": {
             styles: {
               outline: "var(--focus-ring-width) solid var(--focus-ring)",
               "outline-offset": "var(--focus-ring-offset)",
@@ -11950,17 +11927,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           "--track-color": "var(--accent-subtle)",
         },
         staticSelectors: {
-          ".react-aria-Label": {
+          "@Label": {
             "grid-area": "label",
             "white-space": "nowrap",
           },
-          ".value": {
+          "@.value": {
             "grid-area": "value",
             "font-size": "var(--text-sm)",
             color: "var(--fg-muted)",
             "white-space": "nowrap",
           },
-          ".bar": {
+          "@.bar": {
             "grid-area": "bar",
             "box-shadow": "var(--inset-shadow-xs)",
             "forced-color-adjust": "none",
@@ -11970,7 +11947,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             "will-change": "transform",
             background: "var(--track-color)",
           },
-          ".fill": {
+          "@.fill": {
             "border-radius": "var(--radius-sm)",
             background: "var(--fill-color)",
             height: "100%",
@@ -11989,8 +11966,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 "align-items": "center",
               },
               nested: [
-                { selector: ".bar", styles: { order: "1", flex: "1" } },
-                { selector: ".value", styles: { order: "2" } },
+                { selector: "@.bar", styles: { order: "1", flex: "1" } },
+                { selector: "@.value", styles: { order: "2" } },
               ],
             },
           },
@@ -12001,7 +11978,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   // ADR-256 G5 (example 14): the reference's indeterminate fill keeps its box (the
                   //   whole track) and moves only its paint — the Canvas lays out the same box
                   //   (`catalogProgressFillLayout`) and draws it still.
-                  selector: ".fill",
+                  selector: "@.fill",
                   styles: {
                     width: "100%",
                     "border-radius": "inherit",
@@ -12027,24 +12004,24 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   `-900`, label · value = the static color. The Canvas draws the same from `staticAlpha` and the
         //   children's derived `staticColor`.
         rootSelectors: {
-          '&[data-static-color="white"]': {
+          "&{static-color=white}": {
             styles: {
               "--fill-color": "var(--static-white-900)",
               "--track-color": "var(--static-white-300)",
               color: "var(--color-white)",
             },
           },
-          '&[data-static-color="white"] :is(.react-aria-Label, .value)': {
+          "&{static-color=white} :is(@Label, @.value)": {
             styles: { color: "var(--color-white)" },
           },
-          '&[data-static-color="black"]': {
+          "&{static-color=black}": {
             styles: {
               "--fill-color": "var(--static-black-900)",
               "--track-color": "var(--static-black-300)",
               color: "var(--color-black)",
             },
           },
-          '&[data-static-color="black"] :is(.react-aria-Label, .value)': {
+          "&{static-color=black} :is(@Label, @.value)": {
             styles: { color: "var(--color-black)" },
           },
         },
@@ -12052,50 +12029,50 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   ADR-295 Phase 3c-3c). S2 는 터치에서 × 1.25 (sizing) — 여기는 desktop 값.
         sizeSelectors: {
           S: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(4),
               "border-radius": "var(--radius-sm)",
             },
-            ".fill": {
+            "@.fill": {
               "border-radius": "var(--radius-sm)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-xs)",
             },
           },
           M: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(6),
               "border-radius": "var(--radius-sm)",
             },
-            ".fill": {
+            "@.fill": {
               "border-radius": "var(--radius-sm)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-sm)",
             },
           },
           L: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(8),
               "border-radius": "var(--radius-lg)",
             },
-            ".fill": {
+            "@.fill": {
               "border-radius": "var(--radius-md)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-base)",
             },
           },
           XL: {
-            ".bar": {
+            "@.bar": {
               height: scaledLengthRef(10),
               "border-radius": "var(--radius-lg)",
             },
-            ".fill": {
+            "@.fill": {
               "border-radius": "var(--radius-lg)",
             },
-            ".value": {
+            "@.value": {
               "font-size": "var(--text-lg)",
             },
           },
@@ -12357,7 +12334,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     contrastFace: "container",
     // ADR-297 Phase 3g — the ring's states (옛 수동 `Radio.css`); 선택 고리 두께는 위 size 선택자.
     partStateStyles: {
-      "& .react-aria-RadioButton% .indicator": toggleBoxPart(RADIO_RING_STATE),
+      "& @RadioButton% @.indicator": toggleBoxPart(RADIO_RING_STATE),
     },
     defaultVariant: "default",
     defaultSize: "M",
@@ -12451,7 +12428,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         staticSelectors: {
           // (S2 `alignItems: baseline` + `CenterBaseline` — the indicator on the first line: rows from the
           //  top, the indicator's top margin in `toggleFieldLayout`, 2026-11-15.)
-          ".react-aria-RadioButton": {
+          "@RadioButton": {
             display: "inline-flex",
             "align-items": "flex-start",
             gap: "var(--radio-button-gap)",
@@ -12468,7 +12445,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "line-height": "var(--catalog-token-text-base--line-height)",
             },
           },
-          "& .react-aria-RadioButton .indicator": {
+          "& @RadioButton @.indicator": {
             styles: {
               display: "block",
               "flex-shrink": "0",
@@ -12482,13 +12459,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [
           {
             // 행 gap — 크기별 gap 을 root 에 `--radio-button-gap` 으로 (sizes 파생, `variables: "auto"`).
-            childSelector: ".react-aria-RadioButton",
+            childSelector: "@RadioButton",
             prefix: "radio-button",
             variables: "auto",
             autoKeys: ["gap"],
           },
           // (S2 field grid — help text start · distance, indicator on the first line: `toggleLayout.ts`.)
-          ...toggleFieldLayout("radio", ".indicator", "item"),
+          ...toggleFieldLayout("radio", "@.indicator", "item"),
         ],
       },
     },
@@ -12549,25 +12526,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //  items' text step. DOM only — the Canvas reads each item's own size.)
         sizeSelectors: {
           S: {
-            ".react-aria-Radio": {
+            "@Radio": {
               "font-size": "var(--catalog-token-text-sm)",
               "line-height": "var(--catalog-token-text-sm--line-height)",
             },
           },
           M: {
-            ".react-aria-Radio": {
+            "@Radio": {
               "font-size": "var(--catalog-token-text-base)",
               "line-height": "var(--catalog-token-text-base--line-height)",
             },
           },
           L: {
-            ".react-aria-Radio": {
+            "@Radio": {
               "font-size": "var(--catalog-token-text-lg)",
               "line-height": "var(--catalog-token-text-lg--line-height)",
             },
           },
           XL: {
-            ".react-aria-Radio": {
+            "@Radio": {
               "font-size": "var(--catalog-token-text-xl)",
               "line-height": "var(--catalog-token-text-xl--line-height)",
             },
@@ -12597,7 +12574,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -12606,21 +12583,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -12641,7 +12617,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             vertical: {
               nested: [
                 {
-                  selector: ".radio-items",
+                  selector: "@.radio-items",
                   styles: {
                     display: "flex",
                     "flex-direction": "column",
@@ -12653,7 +12629,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             horizontal: {
               nested: [
                 {
-                  selector: ".radio-items",
+                  selector: "@.radio-items",
                   styles: {
                     display: "flex",
                     "flex-direction": "row",
@@ -12688,17 +12664,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     partStateStyles: {
       [RANGE_BAND]: { position: { isSelected: "relative" } },
       [`${RANGE_BAND}::before`]: RANGE_BAND_STATE,
-      [`${RANGE_BAND}:has(> [data-selection-start])::before`]: RANGE_BAND_START,
+      [`${RANGE_BAND}:has(> {selection-start})::before`]: RANGE_BAND_START,
       [`${RANGE_BAND}:first-child::before`]: RANGE_BAND_START,
-      [`& .react-aria-CalendarGridBody td:has(> [data-outside-month]) + td:has(> .react-aria-CalendarCell%):not(:has(> [data-selection-start][data-selection-end]))::before`]:
+      [`& @CalendarGridBody td:has(> {outside-month}) + td:has(> @CalendarCell%):not(:has(> {selection-start}{selection-end}))::before`]:
         RANGE_BAND_START,
-      [`${RANGE_BAND}:has(> [data-selection-end])::before`]: RANGE_BAND_END,
+      [`${RANGE_BAND}:has(> {selection-end})::before`]: RANGE_BAND_END,
       [`${RANGE_BAND}:last-child::before`]: RANGE_BAND_END,
-      [`${RANGE_BAND}:has(+ td > [data-outside-month])::before`]:
-        RANGE_BAND_END,
-      "& .react-aria-CalendarCell%": RANGE_CALENDAR_CELL_STATE,
-      "& .react-aria-CalendarCell%::before": CALENDAR_CELL_UNAVAILABLE,
-      "& .react-aria-CalendarCell%::after": {
+      [`${RANGE_BAND}:has(+ td > {outside-month})::before`]: RANGE_BAND_END,
+      "& @CalendarCell%": RANGE_CALENDAR_CELL_STATE,
+      "& @CalendarCell%::before": CALENDAR_CELL_UNAVAILABLE,
+      "& @CalendarCell%::after": {
         background: {
           isToday: {
             isSelected: {
@@ -12817,7 +12792,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               // side 라벨 열: S2 `field()` grid — 라벨 1열 (글자 폭), 상자 · 도움말 · 오류 문구 2열 (NumberField 와 같다).
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -12827,21 +12802,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -12864,7 +12838,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { "--sf-no-clear": "1" },
               nested: [
                 {
-                  selector: ".react-aria-Group > .react-aria-Button",
+                  selector: "@Group > @Button",
                   styles: { display: "none" },
                 },
               ],
@@ -12875,7 +12849,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { "--sf-no-clear": "1" },
               nested: [
                 {
-                  selector: ".react-aria-Group > .react-aria-Button",
+                  selector: "@Group > @Button",
                   styles: { display: "none" },
                 },
               ],
@@ -12893,14 +12867,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             // The browser's own clear button of `<input type="search">` — S2 hides it (`SearchField.tsx`
             //   `&::-webkit-search-cancel-button { display: none }`): the field's clear button is the Button
             //   (사용자 2026-11-13 「입력 시 기본 x 와 중복되어 x 가 두 개」).
-            childSelector: ".react-aria-Input::-webkit-search-cancel-button",
+            childSelector: "@Input::-webkit-search-cancel-button",
             bridges: {
               display: "none",
             },
           },
           {
             // The search glyph: S2 `size: '1lh'` — the field text's line height.
-            childSelector: ".react-aria-Group > .react-aria-Icon",
+            childSelector: "@Group > @Icon",
             prefix: "sf-icon",
             variables: {
               XS: {
@@ -12930,7 +12904,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           {
-            childSelector: ".react-aria-Group > .react-aria-Icon svg",
+            childSelector: "@Group > @Icon svg",
             bridges: {
               width: "var(--sf-icon-size)",
               height: "var(--sf-icon-size)",
@@ -12938,7 +12912,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           {
             // S2 ClearButton: the control height wide (`controlSize()`), the box's inner height tall.
-            childSelector: ".react-aria-Group > .react-aria-Button",
+            childSelector: "@Group > @Button",
             prefix: "sf-btn",
             variables: {
               XS: {
@@ -13177,7 +13151,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     //   `isPressed: isDragging`) on top of its own `translate(-50%, -50%)` — RAC writes that inline
     //   (`useSliderThumb` style), so the pressed value repeats it and wins with `!important`.
     partStateStyles: {
-      "& .react-aria-SliderThumb%": {
+      "& @SliderThumb%": {
         // RAC marks the thumb that owns the focused input, including each RangeSlider handle.
         ...CONTROL_FOCUS,
         willChange: CATALOG_PRESS_WILL_CHANGE,
@@ -13263,34 +13237,34 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // (The track row — S2 `track` 24 · 32 · 40 · 48 — is the SliderTrack rule's height, 2026-11-18.)
         sizeSelectors: {
           S: {
-            ".react-aria-Label": {
+            "@Label": {
               "font-size": "var(--text-xs)",
             },
-            ".react-aria-SliderOutput": {
+            "@SliderOutput": {
               "font-size": "var(--text-xs)",
             },
           },
           M: {
-            ".react-aria-Label": {
+            "@Label": {
               "font-size": "var(--text-sm)",
             },
-            ".react-aria-SliderOutput": {
+            "@SliderOutput": {
               "font-size": "var(--text-sm)",
             },
           },
           L: {
-            ".react-aria-Label": {
+            "@Label": {
               "font-size": "var(--text-base)",
             },
-            ".react-aria-SliderOutput": {
+            "@SliderOutput": {
               "font-size": "var(--text-base)",
             },
           },
           XL: {
-            ".react-aria-Label": {
+            "@Label": {
               "font-size": "var(--text-lg)",
             },
-            ".react-aria-SliderOutput": {
+            "@SliderOutput": {
               "font-size": "var(--text-lg)",
             },
           },
@@ -13308,7 +13282,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
               nested: [
                 {
-                  selector: ".react-aria-SliderLabelContainer",
+                  selector: "@SliderLabelContainer",
                   styles: {
                     display: "flex",
                     "justify-content": "var(--form-label-align, start)",
@@ -13402,7 +13376,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "outline-offset": "-0.5px",
             },
           },
-          "&[data-disabled]": { forcedColors: { "outline-color": "GrayText" } },
+          "&{disabled}": { forcedColors: { "outline-color": "GrayText" } },
         },
       },
     },
@@ -13622,7 +13596,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "outline-offset": "-0.5px",
             },
           },
-          "&[data-disabled]": { forcedColors: { "outline-color": "GrayText" } },
+          "&{disabled}": { forcedColors: { "outline-color": "GrayText" } },
         },
       },
     },
@@ -13722,7 +13696,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [],
         externalStyles: [
           {
-            selector: ".react-aria-Slot > .react-aria-Slot-placeholder",
+            selector: "@Slot > @Slot-placeholder",
             styles: {
               display: "flex",
               "align-items": "center",
@@ -13731,7 +13705,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           {
-            selector: ".react-aria-Slot .react-aria-Slot-icon",
+            selector: "@Slot @Slot-icon",
             styles: {
               display: "flex",
               flex: "none",
@@ -13739,7 +13713,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           {
-            selector: ".react-aria-Slot .react-aria-Slot-info",
+            selector: "@Slot @Slot-info",
             styles: {
               display: "flex",
               "flex-direction": "column",
@@ -14040,9 +14014,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
     contrastFace: "container",
     // ADR-297 Phase 3g — the track's and thumb's states (옛 수동 `Switch.css`); 선택 thumb 자리는 위 size 선택자.
     partStateStyles: {
-      "& .react-aria-SwitchButton% .indicator":
-        toggleBoxPart(SWITCH_TRACK_STATE),
-      "& .react-aria-SwitchButton% .indicator::before": SWITCH_THUMB_STATE,
+      "& @SwitchButton% @.indicator": toggleBoxPart(SWITCH_TRACK_STATE),
+      "& @SwitchButton% @.indicator::before": SWITCH_THUMB_STATE,
     },
     defaultVariant: "default",
     defaultSize: "M",
@@ -14167,7 +14140,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         staticSelectors: {
           // (S2 `alignItems: baseline` + `CenterBaseline` — the indicator on the first line: rows from the
           //  top, the indicator's top margin in `toggleFieldLayout`, 2026-11-15.)
-          ".react-aria-SwitchButton": {
+          "@SwitchButton": {
             display: "inline-flex",
             "align-items": "flex-start",
             gap: "var(--sw-button-gap)",
@@ -14177,7 +14150,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           ...SWITCH_INDICATOR_SELECTORS,
           // (2e-2 — what `Switch.css` gave a catalog Switch's track and thumb: the track's row · solid edge ·
           //  200ms transition, and the thumb's pseudo box. Their sizes are the entries above.)
-          "& .react-aria-SwitchButton .indicator": {
+          "& @SwitchButton @.indicator": {
             styles: {
               display: "flex",
               "align-items": "center",
@@ -14186,7 +14159,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               transition: "all 200ms",
             },
           },
-          "& .react-aria-SwitchButton .indicator::before": {
+          "& @SwitchButton @.indicator::before": {
             styles: {
               content: '""',
               display: "block",
@@ -14197,13 +14170,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         delegation: [
           {
             // 행 gap — 크기별 gap 을 root 에 `--sw-button-gap` 으로 (sizes 파생, `variables: "auto"`).
-            childSelector: ".react-aria-SwitchButton",
+            childSelector: "@SwitchButton",
             prefix: "sw-button",
             variables: "auto",
             autoKeys: ["gap"],
           },
           // (S2 field grid — help text start · distance, indicator on the first line: `toggleLayout.ts`.)
-          ...toggleFieldLayout("sw", ".indicator", "field"),
+          ...toggleFieldLayout("sw", "@.indicator", "field"),
         ],
       },
     },
@@ -14325,7 +14298,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { height: "auto", "min-height": scaledLengthRef(48) },
               nested: [
                 {
-                  selector: '&[data-density="compact"]',
+                  selector: "&{density=compact}",
                   styles: { "min-height": scaledLengthRef(32) },
                 },
               ],
@@ -14335,9 +14308,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             hide: {
               // (S2 `paddingX: { labelBehavior: { hide: size(6) } }`.)
               styles: { "padding-inline": scaledLengthRef(6) },
-              nested: [
-                { selector: "> .react-aria-Text", styles: { display: "none" } },
-              ],
+              nested: [{ selector: "> @Text", styles: { display: "none" } }],
             },
           },
         },
@@ -14352,7 +14323,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           // ADR-345 2e-2 — what `TabsIndicator.css` held for a catalog Tab (DOM; the Canvas reads the bar's
           //   box from `TAB_INDICATOR_BOX` through the same entries). The selectors keep the sheet's specificity
           //   class for class: `.react-aria-Tab .react-aria-SelectionIndicator`.
-          "& .react-aria-SelectionIndicator": {
+          "& @SelectionIndicator": {
             styles: { ...TAB_INDICATOR_BOX.base },
             forcedColors: {
               "forced-color-adjust": "none",
@@ -14360,12 +14331,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
             reducedMotion: { transition: "none" },
           },
-          "&[data-disabled] .react-aria-SelectionIndicator": {
+          "&{disabled} @SelectionIndicator": {
             forcedColors: { background: "GrayText" },
           },
           // ADR-234 Phase 3c — the label Text takes the Tab's own font and color (`.react-aria-Text` declares
           //   its own, which cuts the inheritance); the doubled class beats `.react-aria-Text[data-size]`.
-          "& .react-aria-Text.react-aria-Text": {
+          "& @Text@Text": {
             styles: {
               "font-size": "inherit",
               "font-weight": "inherit",
@@ -14427,7 +14398,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               styles: { gap: "var(--spacing-xl)" },
               nested: [
                 {
-                  selector: '&[data-density="compact"]',
+                  selector: "&{density=compact}",
                   styles: { gap: "var(--spacing-lg)" },
                 },
               ],
@@ -14447,10 +14418,12 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         // ADR-345 2e-2 — the bar's box by the list's orientation (`TabsIndicator.css`: the TabList carries
         //   `data-orientation`, a RAC Tab does not). The Canvas reads these entries (`catalogTabIndicatorStyles`).
         rootSelectors: {
-          '&[data-orientation="horizontal"] .react-aria-Tab .react-aria-SelectionIndicator':
-            { styles: { ...TAB_INDICATOR_BOX.horizontal } },
-          '&[data-orientation="vertical"] .react-aria-Tab .react-aria-SelectionIndicator':
-            { styles: { ...TAB_INDICATOR_BOX.vertical } },
+          "&{orientation=horizontal} @Tab @SelectionIndicator": {
+            styles: { ...TAB_INDICATOR_BOX.horizontal },
+          },
+          "&{orientation=vertical} @Tab @SelectionIndicator": {
+            styles: { ...TAB_INDICATOR_BOX.vertical },
+          },
         },
         delegation: [],
       },
@@ -14969,7 +14942,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           styles: { "text-align": "center" },
           nested: [
             {
-              selector: "> .react-aria-Text",
+              selector: "> @Text",
               styles: { "text-align": "center" },
             },
           ],
@@ -14978,7 +14951,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           styles: { "text-align": "right" },
           nested: [
             {
-              selector: "> .react-aria-Text",
+              selector: "> @Text",
               styles: { "text-align": "right" },
             },
           ],
@@ -15026,7 +14999,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           // (S2 `cellContent` `truncate` — the Cell's Text, S2 TableView 2026-11-19.)
           nested: [
             {
-              selector: "> .react-aria-Text",
+              selector: "> @Text",
               styles: {
                 overflow: "hidden",
                 "white-space": "nowrap",
@@ -15043,7 +15016,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           nested: [
             {
-              selector: "> .react-aria-Text",
+              selector: "> @Text",
               styles: { "white-space": "normal" },
             },
           ],
@@ -15076,19 +15049,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   paint (an edit mark · a selected cell) is over the row. A merged run's Cell takes the run's
       //   first row's (`data-stripe`) while its row shows no state. Canvas: the Row · Cell rules'
       //   derived `striped` · `stripe` blocks, the same colors.
-      "& .react-aria-Row:where([data-striped])%": {
+      "& @Row:where({striped})%": {
         background: { default: STRIPE_PAINT },
       },
       // ADR-352 Phase 3 — the row a Chart of its 「Sync Group」 points at (`tableChartSync.ts`): the row's own hover
       //   colour, under its states. Run state of Preview · Publish — the Canvas has no pointer.
-      "& .react-aria-Row:where([data-sync-active])%": {
+      "& @Row:where({sync-active})%": {
         background: { default: "var(--bg-muted)" },
       },
-      '& :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe="on"])%':
+      "& :where(@Row:not({hovered}, {pressed}, {selected}, {drop-target})) @Cell:where({stripe=on})%":
         { background: { default: STRIPE_PAINT } },
-      '& :where(.react-aria-Row:not([data-hovered], [data-pressed], [data-selected], [data-drop-target])) .react-aria-Cell:where([data-stripe="off"])%':
+      "& :where(@Row:not({hovered}, {pressed}, {selected}, {drop-target})) @Cell:where({stripe=off})%":
         { background: { default: STRIPE_BASE } },
-      "& .react-aria-Row%": {
+      "& @Row%": {
         // A selected row recolors its cells' words: their inline color reads this first (the Text · Icon
         //   nodes carry their resting color — `domBinding`).
         "--catalog-row-text": {
@@ -15115,30 +15088,29 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       },
       // (A Gantt's rows hovered · pressed — see-through: `GANTT_ROW_STATE`. The Canvas draws neither
       //  state. A selected row keeps the Table's accent, as the Canvas's Row rule paints it.)
-      "&[data-gantt-body] .react-aria-Row:where(:not([data-selected]))%": {
+      "&{gantt-body} @Row:where(:not({selected}))%": {
         background: {
           isHovered: GANTT_ROW_STATE.rest,
           isPressed: GANTT_ROW_STATE.active,
         },
       },
-      "& .react-aria-Row[data-selected] .react-aria-Cell%": {
+      "& @Row{selected} @Cell%": {
         outlineColor: { isFocusVisible: "var(--focus-ring)" },
         outlineOffset: { isFocusVisible: "-4px" },
       },
-      "& .react-aria-Row%:has(+ [data-selected])": {
+      "& @Row%:has(+ {selected})": {
         "--radius-bottom": { isSelected: "0px" },
       },
-      "& .react-aria-Row%:has(+ .react-aria-DropIndicator + [data-selected])": {
+      "& @Row%:has(+ @DropIndicator + {selected})": {
         "--radius-bottom": { isSelected: "0px" },
       },
-      "& .react-aria-Row[data-selected] + .react-aria-Row%": {
+      "& @Row{selected} + @Row%": {
         "--radius-top": { isSelected: "0px" },
       },
-      "& .react-aria-Row[data-selected] + .react-aria-DropIndicator + .react-aria-Row%":
-        {
-          "--radius-top": { isSelected: "0px" },
-        },
-      "& .react-aria-Row% .react-aria-Checkbox": {
+      "& @Row{selected} + @DropIndicator + @Row%": {
+        "--radius-top": { isSelected: "0px" },
+      },
+      "& @Row% @Checkbox": {
         "--selected-color": { isSelected: "var(--tbl-cb-selected-on)" },
         "--checkmark-color": { isSelected: "var(--tbl-cb-checkmark-on)" },
       },
@@ -15150,44 +15122,45 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   popover could not give it back, and the Table's keys went nowhere (2026-12-30). Not drawn it
       //   takes no press: a tap has no hover before it. The Canvas draws its box, not its glyph
       //   (`_editButtonHidden`).
-      '& .react-aria-Row:not(:hover, :focus-within) .react-aria-Cell:not([data-editing]) [slot="edit"]%':
-        { opacity: { default: "0" }, pointerEvents: { default: "none" } },
-      "& .react-aria-Cell%": {
+      "& @Row:not(:hover, :focus-within) @Cell:not({editing}) {slot=edit}%": {
+        opacity: { default: "0" },
+        pointerEvents: { default: "none" },
+      },
+      "& @Cell%": {
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
-      "& .react-aria-Column%": {
+      "& @Column%": {
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
         outlineOffset: { isFocusVisible: "var(--focus-ring-inset-offset)" },
       },
-      '& .react-aria-Row [slot="drag"]%': {
+      "& @Row {slot=drag}%": {
         // (S2 `dnd-utils.tsx` `dragButton` `borderRadius: 'sm'`.)
         borderRadius: { isFocusVisible: "var(--radius-sm)" },
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
       },
-      "&[data-node-table] .react-aria-Cell[data-drag-cell] > .catalog-drag-handle%":
-        {
-          outline: {
-            isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
-          },
+      "&{node-table} @Cell{drag-cell} > @.catalog-drag-handle%": {
+        outline: {
+          isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
-      "& .react-aria-ColumnResizer%": {
+      },
+      "& @ColumnResizer%": {
         display: { isFocusVisible: "block" },
       },
-      "& .react-aria-ColumnResizer%::before": {
+      "& @ColumnResizer%::before": {
         width: { isFocusVisible: "2px" },
         background: { isFocusVisible: "var(--informative)" },
       },
       // (The Canvas paints the same row — `TABLE_HIGHLIGHT_ROW`: the wash, the neutral words, the
       //  thin accent line around the rows that touch; `presence.ts` `_selectionHighlight` ·
       //  `_joinPrevious` · `_joinNext` are its `[data-selected]` neighbours. 2026-12-24.)
-      '&[data-selection-style="highlight"] .react-aria-Row%': {
+      "&{selection-style=highlight} @Row%": {
         "--row-highlight-top": {
           isSelected: `inset 0 ${TABLE_HIGHLIGHT_LINE_CSS} var(--accent)`,
         },
@@ -15206,28 +15179,25 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           isSelected: `inset ${TABLE_HIGHLIGHT_LINE_CSS} 0 var(--accent), inset calc(-1 * ${TABLE_HIGHLIGHT_LINE_CSS}) 0 var(--accent), var(--row-highlight-top), var(--row-highlight-bottom)`,
         },
       },
-      '&[data-selection-style="highlight"] .react-aria-Row%:has(+ [data-selected])':
-        {
-          "--row-highlight-bottom": { isSelected: "0 0 transparent" },
-        },
-      '&[data-selection-style="highlight"] .react-aria-Row[data-selected] + .react-aria-Row%':
-        {
-          "--row-highlight-top": { isSelected: "0 0 transparent" },
-        },
+      "&{selection-style=highlight} @Row%:has(+ {selected})": {
+        "--row-highlight-bottom": { isSelected: "0 0 transparent" },
+      },
+      "&{selection-style=highlight} @Row{selected} + @Row%": {
+        "--row-highlight-top": { isSelected: "0 0 transparent" },
+      },
       // ADR-317 Phase 4 — a Table 「Edit marks」 (the Preview session's edits not saved yet): the
       //   row's first data cell draws a line at the row's start edge — new row positive, changed
       //   row notice — and says the status (a hidden text, never only a color); a changed cell has
       //   a notice wash. Before the cell selection's wash (a selected cell shows its selection). No
       //   S2 row status — Preview runtime state, the Canvas draws none.
       // (ADR-324 — a create waiting for its server row (`unlinked`) draws the new row's line.)
-      '& .react-aria-Cell:is([data-row-edit="new"], [data-row-edit="unlinked"])%':
-        {
-          boxShadow: { default: "inset 3px 0 var(--positive-visual)" },
-        },
-      '& .react-aria-Cell[data-row-edit="dirty"]%': {
+      "& @Cell:is({row-edit=new}, {row-edit=unlinked})%": {
+        boxShadow: { default: "inset 3px 0 var(--positive-visual)" },
+      },
+      "& @Cell{row-edit=dirty}%": {
         boxShadow: { default: "inset 3px 0 var(--notice-visual)" },
       },
-      "& .react-aria-Cell[data-edited]%": {
+      "& @Cell{edited}%": {
         background: {
           default: "color-mix(in srgb, var(--notice-visual) 14%, transparent)",
         },
@@ -15237,21 +15207,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   negative wash. The words under the first cell (`data-edit-note` — the server's values,
       //   the fields' messages) are shown, a smaller line in the negative color. Same values share
       //   one rule (`:is`) — the Preview initial CSS. Preview runtime state — the Canvas draws none.
-      '& .react-aria-Cell:is([data-row-edit="conflict"], [data-row-edit="failed"])%':
-        {
-          boxShadow: { default: "inset 3px 0 var(--negative-visual)" },
-        },
-      '& .react-aria-Cell[data-row-edit="pending"]%': {
+      "& @Cell:is({row-edit=conflict}, {row-edit=failed})%": {
+        boxShadow: { default: "inset 3px 0 var(--negative-visual)" },
+      },
+      "& @Cell{row-edit=pending}%": {
         boxShadow: { default: "inset 3px 0 var(--informative-visual)" },
       },
-      '& .react-aria-Row:is([data-edit-status="conflict"], [data-edit-status="failed"]) .react-aria-Cell[data-edited]%':
+      "& @Row:is({edit-status=conflict}, {edit-status=failed}) @Cell{edited}%":
         {
           background: {
             default:
               "color-mix(in srgb, var(--negative-visual) 14%, transparent)",
           },
         },
-      "& .react-aria-Cell [data-edit-note]%": {
+      "& @Cell {edit-note}%": {
         display: { default: "block" },
         fontSize: { default: "var(--text-xs)" },
         color: { default: "var(--negative)" },
@@ -15260,10 +15229,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   a selected cell is the highlight wash of a selected row (S2 `highlight` — there is no S2
       //   cell selection); a drag over the cells selects them, not their text. Preview runtime
       //   state — the Canvas draws none.
-      "&[data-cell-selection]%": {
+      "&{cell-selection}%": {
         userSelect: { default: "none" },
       },
-      "&[data-cell-selection] .react-aria-Cell%": {
+      "&{cell-selection} @Cell%": {
         background: {
           isSelected: "color-mix(in srgb, var(--accent) 10%, var(--bg))",
         },
@@ -15272,10 +15241,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       //   bottom-right cell — `data-fill-corner`): a small accent square at the cell's corner, a
       //   crosshair; the cells a drag reaches are outlined (`data-fill-target`). No S2 handle —
       //   ReUI's `cellFillHandle` is the reference. Preview runtime state — the Canvas draws none.
-      "&[data-cell-selection] .react-aria-Cell[data-fill-corner]%": {
+      "&{cell-selection} @Cell{fill-corner}%": {
         position: { default: "relative" },
       },
-      "&[data-cell-selection] .table-fill-handle%": {
+      "&{cell-selection} @.table-fill-handle%": {
         position: { default: "absolute" },
         insetInlineEnd: { default: "0" },
         insetBlockEnd: { default: "0" },
@@ -15287,7 +15256,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         touchAction: { default: "none" },
         zIndex: { default: "1" },
       },
-      "&[data-cell-selection] .react-aria-Cell[data-fill-target]%": {
+      "&{cell-selection} @Cell{fill-target}%": {
         outline: { default: "1px dashed var(--accent)" },
         outlineOffset: { default: "-1px" },
       },
@@ -15850,7 +15819,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // ADR-345 2e-2 — the manual `TagGroup.css`'s declarations (chip · list · mirror · slots), before the state blocks
       //   below so those keep winning by source order (`rule/tagGroupDom.ts`).
       ...tagGroupDomStyles(),
-      "& .react-aria-Tag%": {
+      "& @Tag%": {
         // (the chip's own hover · disabled — the manual sheet's `[data-hovered]` · `[data-disabled]`)
         "border-color": {
           isHovered: "var(--border-hover)",
@@ -15872,10 +15841,10 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         scale: { isPressed: "none" },
         ...PRESS_STATE,
       },
-      "& .react-aria-Tag% .tag-remove-btn": {
+      "& @Tag% @.tag-remove-btn": {
         color: { isSelected: "inherit" },
       },
-      "& .react-aria-Tag .tag-remove-btn%": {
+      "& @Tag @.tag-remove-btn%": {
         outline: {
           isFocusVisible: "var(--focus-ring-width) solid var(--focus-ring)",
         },
@@ -15888,15 +15857,15 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
       // (The catalog's Tag draws its remove button as the template's `Button[slot=remove]` — S2 `TagGroup.tsx`
       //  `ClearButton`, `outlineOffset: -4` (`ClearButton.tsx:50`). The `.tag-remove-btn` keys above are the
       //  old shared component's — 2026-12-06.)
-      "& .react-aria-Tag .react-aria-Button[slot=remove]%": {
+      "& @Tag @Button{slot=~remove}%": {
         outlineOffset: { isFocusVisible: "-4px" },
       },
-      "&[data-emphasized] .react-aria-Tag%": {
+      "&{emphasized} @Tag%": {
         "--tag-color": { isSelected: "var(--accent)" },
         "--tag-text": { isSelected: "var(--fg-on-accent)" },
         "--tag-border": { isSelected: "var(--accent)" },
       },
-      "& .tag-show-all-btn:focus-visible": {
+      "& @.tag-show-all-btn:focus-visible": {
         outline: "var(--focus-ring-width) solid var(--focus-ring)",
         outlineOffset: "var(--focus-ring-offset)",
       },
@@ -16004,17 +15973,17 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           styles: TAG_GROUP_SIDE.root,
           nested: [
             // S2 labelAlign (2026-10-10): the side label's text at `--form-label-align` (the fields' block).
-            { selector: "> .react-aria-Label", styles: TAG_GROUP_SIDE.label },
+            { selector: "> @Label", styles: TAG_GROUP_SIDE.label },
             {
-              selector: "> .react-aria-TagList",
+              selector: "> @TagList",
               styles: TAG_GROUP_SIDE.content,
             },
             {
-              selector: '> [slot="description"]',
+              selector: "> {slot=description}",
               styles: TAG_GROUP_SIDE.content,
             },
             {
-              selector: "> .react-aria-FieldError",
+              selector: "> @FieldError",
               styles: TAG_GROUP_SIDE.content,
             },
           ],
@@ -16236,7 +16205,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -16372,7 +16341,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               },
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -16383,29 +16352,27 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 },
                 {
                   // (the label at the TokenInput's first line, not its middle — a TextArea's)
-                  selector:
-                    "> .react-aria-Label:has(~ .react-aria-FieldBox > .react-aria-TokenInput)",
+                  selector: "> @Label:has(~ @FieldBox > @TokenInput)",
                   styles: {
                     "align-self": "start",
                     "margin-top": "var(--tf-side-label-offset)",
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -16482,7 +16449,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             content: "attr(data-placeholder)",
             opacity: "0.5",
           },
-          "& .react-aria-Token[data-selected]": {
+          "& @Token{selected}": {
             "text-decoration": "underline",
           },
         },
@@ -16706,7 +16673,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -16718,28 +16685,27 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                 {
                   // (a TextArea: the label at the textarea's first line, not its middle)
                   selector:
-                    "> .react-aria-Label:has(~ .react-aria-TextArea, ~ .react-aria-FieldBox > .react-aria-TextArea)",
+                    "> @Label:has(~ @TextArea, ~ @FieldBox > @TextArea)",
                   styles: {
                     "align-self": "start",
                     "margin-top": "var(--tf-side-label-offset)",
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -16761,7 +16727,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   inside it — the S2 `inputButton` square (`{size.field-button.<S>}`), no margins (the box's
           //   gap is the room before it). DatePicker's button · glyph delegation.
           {
-            childSelector: ".react-aria-Button",
+            childSelector: "@Button",
             prefix: "tf-btn",
             bridges: {
               flex: "0 0 auto",
@@ -16852,7 +16818,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               //   자식 결합자(`>`)로 한정 — DatePicker popover 안 Calendar 라벨까지 매칭 방지.
               nested: [
                 {
-                  selector: "> .react-aria-Label",
+                  selector: "> @Label",
                   styles: {
                     "grid-column": "1",
                     width: "var(--form-label-width)",
@@ -16862,21 +16828,20 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
                   },
                 },
                 {
-                  selector:
-                    '> :not(.react-aria-Label, .react-aria-FieldError, [slot="description"])',
+                  selector: "> :not(@Label, @FieldError, {slot=description})",
                   styles: {
                     "grid-column": "2",
                     "min-width": "0",
                   },
                 },
                 {
-                  selector: "> .react-aria-FieldError",
+                  selector: "> @FieldError",
                   styles: {
                     "grid-column": "2",
                   },
                 },
                 {
-                  selector: '> [slot="description"]',
+                  selector: "> {slot=description}",
                   styles: {
                     "grid-column": "2",
                   },
@@ -16898,7 +16863,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           //   `.react-aria-FieldBox`, `edge-to-text` both sides), the DateInput in it lays its box down
           //   (`CATALOG_FIELD_BOX_INPUT_STYLE`). The field places the box: its width and per-size minimum.
           {
-            childSelector: ".react-aria-Group",
+            childSelector: "@Group",
             prefix: "time-field-input",
             variables: {
               XS: {
@@ -17096,7 +17061,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             },
           },
           // S2 CenterBaseline 아이콘 — 시작 여백 16 안, 세로 가운데 (`toast-variant-icon`, aria-hidden).
-          "& > .toast-variant-icon": {
+          "& > @.toast-variant-icon": {
             styles: {
               position: "absolute",
               left: "16px",
@@ -17107,14 +17072,14 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "pointer-events": "none",
             },
           },
-          "& > .toast-variant-icon svg": {
+          "& > @.toast-variant-icon svg": {
             styles: {
               width: "var(--catalog-token-size-icon-M)",
               height: "var(--catalog-token-size-icon-M)",
             },
           },
           // S2 CloseButton staticColor="white" — control M, 끝 여백 8 안, 투명 · hover 흰 10%.
-          "& > .toast-close-button": {
+          "& > @.toast-close-button": {
             styles: {
               position: "absolute",
               right: "8px",
@@ -17136,19 +17101,19 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "will-change": CATALOG_PRESS_WILL_CHANGE,
             },
           },
-          "& > .toast-close-button[data-pressed]": {
+          "& > @.toast-close-button{pressed}": {
             styles: { transform: catalogPressTransform("translateY(-50%)") },
           },
-          "& > .toast-close-button svg": {
+          "& > @.toast-close-button svg": {
             styles: { width: "12px", height: "12px" },
           },
           // (S2 `CloseButton.tsx` static color: `transparent-overlay-200` on hover · keyboard focus · press —
           //  2026-12-06, was white 10% on hover · press.)
-          "& > .toast-close-button:is([data-hovered], [data-pressed], [data-focus-visible])":
+          "& > @.toast-close-button:is({hovered}, {pressed}, {focus-visible})":
             {
               styles: { background: "var(--static-white-200)" },
             },
-          "& > .toast-close-button[data-focus-visible]": {
+          "& > @.toast-close-button{focus-visible}": {
             styles: {
               outline: "var(--focus-ring-width) solid white",
               "outline-offset": "var(--focus-ring-offset)",
@@ -17332,7 +17297,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         delegation: [
           {
-            childSelector: ".react-aria-ToggleButton",
+            childSelector: "@ToggleButton",
             // --btn-border-radius: SelectionIndicator pill + segmented 코너 radius 공용.
             //   값은 ToggleButton.css 의 size별 border-radius 와 일치(xs→sm, S 7 · M 8 · L 9 ·
             //   XL 10px — 2026-10-30 사용자 결정) — segmented containerVariants 의 first/last-child 코너가 이 변수를
@@ -17374,13 +17339,13 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         },
         // S2 ToggleButtonGroup은 버튼 전체가 눌린다. 내부 press는 custom indicator만 사용한다.
         staticSelectors: {
-          '&[data-indicator="true"] .react-aria-ToggleButton': {
+          "&{indicator=true} @ToggleButton": {
             "will-change": "auto",
           },
-          '&[data-indicator="true"] .react-aria-ToggleButton[data-pressed]': {
+          "&{indicator=true} @ToggleButton{pressed}": {
             transform: "none",
           },
-          ".react-aria-ToggleButton > span": {
+          "@ToggleButton > span": {
             display: "inherit",
             "min-width": "0px",
             "align-items": "center",
@@ -17389,10 +17354,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
             transition: CATALOG_PRESS_TRANSITION,
             "will-change": CATALOG_PRESS_WILL_CHANGE,
           },
-          '&[data-indicator="true"] .react-aria-ToggleButton[data-pressed] > span':
-            {
-              transform: catalogPressTransform(),
-            },
+          "&{indicator=true} @ToggleButton{pressed} > span": {
+            transform: catalogPressTransform(),
+          },
         },
       },
       // button-base utility 착용 (usesButtonBaseUtility 소비) — 칠은 variant 트리 (ADR-297).
@@ -17455,7 +17419,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           density: { compact: { styles: { gap: "var(--spacing-2xs)" } } },
         },
         staticSelectors: {
-          ".react-aria-Group": {
+          "@Group": {
             display: "contents",
           },
         },
@@ -17760,21 +17724,21 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
   SideNavPanel: {
     partStateStyles: {
       // S2 `treeContent` · `expandButton` · `SideNavHeader`: `display: none` in a collapsed panel.
-      "& .react-aria-SideNavItem .react-aria-Text%": {
+      "& @SideNavItem @Text%": {
         display: { isCollapsed: "none" },
       },
-      '& .react-aria-SideNavItem .react-aria-Button[slot="chevron"]%': {
+      "& @SideNavItem @Button{slot=chevron}%": {
         display: { isCollapsed: "none" },
       },
-      "& .react-aria-SideNavHeader%": {
+      "& @SideNavHeader%": {
         display: { isCollapsed: "none" },
       },
       // S2 `treeCellGrid` `paddingEnd: { default: 4, isCollapsed: 0 }` (the DOM row is the cell — RAC's
       //   gridcell is `display: contents`) · `treeIcon` `marginEnd: { isCollapsed: 0 }`.
-      "& .react-aria-SideNavItem%": {
+      "& @SideNavItem%": {
         paddingInlineEnd: { isCollapsed: "0px" },
       },
-      "& .react-aria-SideNavItem .react-aria-Icon%": {
+      "& @SideNavItem @Icon%": {
         marginInlineEnd: { isCollapsed: "0px" },
       },
     },
@@ -17822,7 +17786,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         //   start) — the origin's frames hold those boxes, and these reach the nav through them.
         staticSelectors: {
           // S2 panel: the nav grows, its 160 minimum is unset inside a panel (`isInSideNavPanel`).
-          ".react-aria-SideNav": {
+          "@SideNav": {
             "flex-grow": "1",
             "flex-shrink": "1",
             "min-width": "0px",
@@ -17915,9 +17879,9 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         ],
         staticSelectors: {
           // RAC draws every row as a sibling (`role=row`): S2 `marginTop: space(6)`, the first 0.
-          ".react-aria-SideNavItem:not(:first-child)": { "margin-top": "6px" },
+          "@SideNavItem:not(:first-child)": { "margin-top": "6px" },
           // S2 `SideNavSection`: `marginTop: 24` from the second on.
-          ".react-aria-SideNavSection:not(:first-child)": {
+          "@SideNavSection:not(:first-child)": {
             "margin-top": "24px",
           },
         },
@@ -18025,7 +17989,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           // The row's nodes (S2 `treeIcon` · `treeContent` · `expandButton`) — RAC's gridcell is
           //   `display: contents`, so they are the row's flex items (the Canvas's SideNavItemContent row).
           // (S2 `treeIcon` `marginEnd: text-to-visual` — the row's `ui` font × 6/14, touch 8/17.)
-          "& > [role=gridcell] > .react-aria-Icon": {
+          "& > {!role=~gridcell} > @Icon": {
             styles: {
               "flex-shrink": "0",
               "margin-inline-end": SIDE_NAV_ICON_GAP,
@@ -18033,7 +17997,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
           // (Its label takes the row's type and color — S2 `treeCellGrid` · `font: ui`; the Text sheet's
           //   own color · size would win over the inheritance.)
-          "& .react-aria-Text": {
+          "& @Text": {
             styles: {
               color: "inherit",
               "font-size": "inherit",
@@ -18041,16 +18005,16 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               "line-height": "inherit",
             },
           },
-          "& > [role=gridcell] > .react-aria-SideNavItemLink": {
+          "& > {!role=~gridcell} > @SideNavItemLink": {
             styles: { "flex-grow": "1", "min-width": "0px" },
           },
-          "& > [role=gridcell] > .react-aria-Text": {
+          "& > {!role=~gridcell} > @Text": {
             styles: { "flex-grow": "1", "min-width": "0px" },
           },
           // S2 `expandButton`: 32 × 32, no button paint (the Tree chevron's `all: unset`), the glyph in
           //   the row's color; hidden on an item without child items (its box stays — S2
           //   `visibility: hidden`), turned 90° on an expanded item.
-          '& > [role=gridcell] > .react-aria-Button[slot="chevron"]': {
+          "& > {!role=~gridcell} > @Button{slot=chevron}": {
             styles: {
               all: "unset",
               display: "flex",
@@ -18063,10 +18027,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
               cursor: "default",
             },
           },
-          '&:not([data-has-child-items]) > [role=gridcell] > .react-aria-Button[slot="chevron"]':
+          "&:not({has-child-items}) > {!role=~gridcell} > @Button{slot=chevron}":
             { styles: { visibility: "hidden" } },
-          '&[data-expanded] > [role=gridcell] > .react-aria-Button[slot="chevron"] .react-aria-Icon':
-            { styles: { transform: "rotate(90deg)" } },
+          "&{expanded} > {!role=~gridcell} > @Button{slot=chevron} @Icon": {
+            styles: { transform: "rotate(90deg)" },
+          },
         },
       },
     },
@@ -18126,11 +18091,11 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
           },
         },
         staticSelectors: {
-          "> .react-aria-Icon": {
+          "> @Icon": {
             "flex-shrink": "0",
             "margin-inline-end": SIDE_NAV_ICON_GAP,
           },
-          "> .react-aria-Text": { "flex-grow": "1", "min-width": "0px" },
+          "> @Text": { "flex-grow": "1", "min-width": "0px" },
         },
       },
     },
@@ -18188,7 +18153,7 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
         rootSelectors: {
           "&": { styles: { position: "relative" } },
           // (Its text is its Text child — S2's header type and color.)
-          "& .react-aria-Text": {
+          "& @Text": {
             styles: {
               color: "inherit",
               "font-size": "inherit",
@@ -18207,8 +18172,8 @@ export const COMPONENT_RULES_TABLE: ComponentRulesTable = {
 //   from Phase 4.
 //   사용자 결정 2026-11-29 — plus the reference's branch count: a `Text[slot="count"]` part in the
 //   keyboard shortcut's place (S2 `menuitem` area `keyboard` — column 4, 8 after the label).
-COMPONENT_RULES_TABLE.CascaderItem = (() => {
-  const menuItem = COMPONENT_RULES_TABLE.MenuItem!;
+NEUTRAL_RULES_TABLE.CascaderItem = (() => {
+  const menuItem = NEUTRAL_RULES_TABLE.MenuItem!;
   const composition = menuItem.structure!.composition!;
   return {
     ...menuItem,
@@ -18218,7 +18183,7 @@ COMPONENT_RULES_TABLE.CascaderItem = (() => {
         ...composition,
         staticSelectors: {
           ...(composition.staticSelectors as Record<string, object>),
-          '.react-aria-Text[slot="count"]': {
+          "@Text{slot=count}": {
             "grid-column": "4",
             "grid-row": "1",
             "margin-left": "var(--spacing-sm)",
@@ -18230,16 +18195,16 @@ COMPONENT_RULES_TABLE.CascaderItem = (() => {
 })();
 
 // S2 LabeledValue uses field() grid and field label typography.
-COMPONENT_RULES_TABLE.LabeledValue = {
-  ...COMPONENT_RULES_TABLE.TextField,
+NEUTRAL_RULES_TABLE.LabeledValue = {
+  ...NEUTRAL_RULES_TABLE.TextField,
   sizes: Object.fromEntries(
-    Object.entries(COMPONENT_RULES_TABLE.TextField.sizes)
+    Object.entries(NEUTRAL_RULES_TABLE.TextField.sizes)
       .filter(([size]) => size !== "XS")
       .map(([size, values]) => [
         size,
         {
           fontSize: values.fontSize,
-          lineHeight: COMPONENT_RULES_TABLE.Label.sizes[size].lineHeight,
+          lineHeight: NEUTRAL_RULES_TABLE.Label.sizes[size].lineHeight,
           gap: 0,
           height: 0,
         },
@@ -18257,7 +18222,7 @@ COMPONENT_RULES_TABLE.LabeledValue = {
     composition: {
       delegation: [],
       rootSelectors: {
-        "& > .react-aria-Text": {
+        "& > @Text": {
           styles: { "font-size": "inherit", "line-height": "inherit" },
         },
       },
@@ -18272,7 +18237,7 @@ COMPONENT_RULES_TABLE.LabeledValue = {
           ([size, width]) => [
             size,
             {
-              '> .react-aria-Text[slot="value"]': {
+              "> @Text{slot=value}": {
                 contain: "inline-size",
                 // (A sizing number — touch × 1.25.)
                 "contain-intrinsic-width": scaledLengthRef(width),
@@ -18298,7 +18263,7 @@ COMPONENT_RULES_TABLE.LabeledValue = {
 
 // LinkButton uses the same editable Button visual contract, rendered as a RAC Link.
 // Preserve every shared Button selector when resetting the native anchor decoration.
-const buttonStructure = COMPONENT_RULES_TABLE.Button.structure!;
+const buttonStructure = NEUTRAL_RULES_TABLE.Button.structure!;
 const linkButtonSelectors = buttonStructure.composition?.rootSelectors;
 const sharedButtonSelectors =
   linkButtonSelectors && typeof linkButtonSelectors === "object"
@@ -18320,14 +18285,14 @@ const { borderStyle: _buttonBorderStyle, ...linkButtonStateStyles } =
   buttonStructure.stateStyles!;
 const { isPressed: _buttonPressed, ...linkButtonBoxShadow } =
   linkButtonStateStyles.boxShadow as Record<string, unknown>;
-COMPONENT_RULES_TABLE.LinkButton = {
-  ...COMPONENT_RULES_TABLE.Button,
+NEUTRAL_RULES_TABLE.LinkButton = {
+  ...NEUTRAL_RULES_TABLE.Button,
   structure: {
-    ...COMPONENT_RULES_TABLE.Button.structure!,
+    ...NEUTRAL_RULES_TABLE.Button.structure!,
     element: "a",
     stateStyles: { ...linkButtonStateStyles, boxShadow: linkButtonBoxShadow },
     composition: {
-      ...COMPONENT_RULES_TABLE.Button.structure?.composition,
+      ...NEUTRAL_RULES_TABLE.Button.structure?.composition,
       rootSelectors: {
         ...sharedButtonSelectors,
         "&": {
@@ -18340,8 +18305,8 @@ COMPONENT_RULES_TABLE.LinkButton = {
 };
 
 // S2 RangeSlider shares all Slider visual axes; only its two-thumb state differs.
-COMPONENT_RULES_TABLE.RangeSlider = { ...COMPONENT_RULES_TABLE.Slider };
-COMPONENT_RULES_TABLE.SegmentedControl = {
+NEUTRAL_RULES_TABLE.RangeSlider = { ...NEUTRAL_RULES_TABLE.Slider };
+NEUTRAL_RULES_TABLE.SegmentedControl = {
   defaultSize: "M",
   defaultVariant: "default",
   containerStyles: SEGMENTED_GROUP_CONTAINER,
@@ -18366,7 +18331,7 @@ COMPONENT_RULES_TABLE.SegmentedControl = {
       rootPaint: "variant",
       delegation: [],
       rootSelectors: {
-        "&[data-justified] > .react-aria-SegmentedControlItem": {
+        "&{justified} > @SegmentedControlItem": {
           styles: { "flex-grow": 1, "flex-basis": 0 },
         },
       },
@@ -18379,7 +18344,7 @@ COMPONENT_RULES_TABLE.SegmentedControl = {
     },
   },
 };
-COMPONENT_RULES_TABLE.SegmentedControlItem = {
+NEUTRAL_RULES_TABLE.SegmentedControlItem = {
   originSpacing: {
     "component-segmentedcontrolitem__content": {
       gap: 6,
@@ -18387,10 +18352,10 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
   },
   defaultSize: "M",
   defaultVariant: "default",
-  localeTypography: COMPONENT_RULES_TABLE.Label.localeTypography,
+  localeTypography: NEUTRAL_RULES_TABLE.Label.localeTypography,
   containerStyles: SEGMENTED_ITEM_CONTAINER,
   partStateStyles: {
-    "&% .react-aria-SelectionIndicator": {
+    "&% @SelectionIndicator": {
       "border-color": SEGMENTED_INDICATOR_BORDER,
     },
   },
@@ -18408,7 +18373,7 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
   },
   sizes: {
     M: {
-      ...COMPONENT_RULES_TABLE.ActionButton.sizes.M,
+      ...NEUTRAL_RULES_TABLE.ActionButton.sizes.M,
       minHeight: undefined,
       height: scaled(32),
       minWidth: "{size.height.M}",
@@ -18429,7 +18394,7 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
     composition: {
       delegation: [],
       staticSelectors: {
-        ".react-aria-Text": {
+        "@Text": {
           "min-width": "0px",
           "white-space": "nowrap",
           "text-overflow": "ellipsis",
@@ -18438,18 +18403,18 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
       },
       rootSelectors: {
         "&": { styles: { "z-index": "1" } },
-        "&[data-selected]": { styles: { "z-index": "0" } },
-        "& > div:not(.react-aria-SelectionIndicator)": {
+        "&{selected}": { styles: { "z-index": "0" } },
+        "& > div:not(@SelectionIndicator)": {
           styles: {
             "will-change": CATALOG_PRESS_WILL_CHANGE,
             transition: CATALOG_PRESS_TRANSITION,
           },
           reducedMotion: { transition: "none" },
         },
-        "&[data-pressed] > div:not(.react-aria-SelectionIndicator)": {
+        "&{pressed} > div:not(@SelectionIndicator)": {
           styles: { transform: catalogPressTransform() },
         },
-        "& .react-aria-Text": {
+        "& @Text": {
           styles: {
             position: "relative",
             "z-index": 1,
@@ -18459,7 +18424,7 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
             color: "inherit",
           },
         },
-        "& .react-aria-SelectionIndicator": {
+        "& @SelectionIndicator": {
           styles: {
             ...SEGMENTED_INDICATOR_MOTION,
             position: "absolute",
@@ -18481,7 +18446,14 @@ COMPONENT_RULES_TABLE.SegmentedControlItem = {
 };
 
 // ADR-295 Phase 3c-3: the size blocks' relative forms (`ofHeight` · `em`) → numbers in the installed maps.
-defineRuleLengthForms(COMPONENT_RULES_TABLE, (ref) => resolveToken(ref));
+defineRuleLengthForms(NEUTRAL_RULES_TABLE, (ref) => resolveToken(ref));
 // ADR-348 — the copies of a value another value already says (toggle part paint · button border · field button
 //   corner · centring padding): built here from their sources, not written in the rules above.
-deriveTableCopies(COMPONENT_RULES_TABLE);
+deriveTableCopies(NEUTRAL_RULES_TABLE, NEUTRAL_SPELLING);
+
+/**
+ * ADR-359 §3.1 — the rules as the installed implementation spells their parts and states: what the
+ * generated CSS and the DOM consumer read. The document's side reads `NEUTRAL_RULES_TABLE`.
+ */
+export const COMPONENT_RULES_TABLE: ComponentRulesTable =
+  connectRules(NEUTRAL_RULES_TABLE);

@@ -22,14 +22,20 @@ import {
   S2_SPACING_TOKENS,
   TYPOGRAPHY_STEPS,
 } from "@composition/rendering";
-import { DEFAULT_RULE_TABLE } from "./defaultRuleTableSource";
+import {
+  DEFAULT_NEUTRAL_RULE_TABLE,
+  DEFAULT_RULE_TABLE,
+} from "./defaultRuleTableSource";
 import type { ActiveDesignSystem, DesignSystemTokens } from "./types";
+import { registerNeutralRules } from "../connection/neutralRegistry";
 
 import { DEFAULT_DESIGN_SYSTEM_ID } from "./defaultId";
 export { DEFAULT_DESIGN_SYSTEM_ID };
 
 const frozen = <T extends object>(value: T): Readonly<T> =>
   Object.freeze({ ...value });
+
+registerNeutralRules(DEFAULT_RULE_TABLE, DEFAULT_NEUTRAL_RULE_TABLE);
 
 const SPECTRUM2_TOKENS: DesignSystemTokens = Object.freeze({
   radius: frozen(S2_RADIUS_TOKENS as unknown as Record<string, number>),

@@ -1,4 +1,5 @@
 import { catalogEngineLengthText } from "./engineLength";
+import { connectSelector, neutralSelector } from "../connection/webSelectors";
 import { catalogSizeRuleValue } from "./avatarSizeValue";
 /**
  * ADR-248 Phase 3 — typed part rules compiled from a rule's child-selector declarations
@@ -23,7 +24,7 @@ import {
   spacing as SPACING_TOKENS,
   type TokenRef,
 } from "@composition/rendering";
-import { activeComponentRulesTable } from "../designSystem/active";
+import { activeNeutralRulesTable } from "../designSystem/active";
 import {
   catalogTextAreaInputHeight,
   resolveCatalogRuleCanvasBox,
@@ -67,76 +68,73 @@ export interface CompiledPartRule {
 const SUBPART_TOKENS: Readonly<
   Record<string, Readonly<Record<string, readonly string[]>>>
 > = {
-  Label: { Icon: ['.react-aria-Icon[slot="necessity-icon"]'] },
+  Label: { Icon: ["@Icon{slot=necessity-icon}"] },
   // A Button's glyph: the `field-button` blocks' nested `.react-aria-Icon svg` (`containerVariantPartRules`).
-  Button: { Icon: [".react-aria-Icon svg"] },
+  Button: { Icon: ["@Icon svg"] },
   // ADR-253: the trigger is a Button instance (its own class token) holding the value and an Icon.
-  Select: { SelectValue: [".react-aria-SelectValue"] },
+  Select: { SelectValue: ["@SelectValue"] },
   // ADR-322: a Cascader's open Button holds the same value element (`CascaderValue` — `components/Cascader.tsx`).
-  Cascader: { SelectValue: [".react-aria-SelectValue"] },
+  Cascader: { SelectValue: ["@SelectValue"] },
   // S2 TableView: a Column's content wrapper (`ColumnContents` `div` — a frame node).
   Column: { frame: ["div"] },
   // ADR-253: the container holds an Input instance and a FieldButton instance (their own tokens).
-  ComboBox: { Group: [".combobox-container"] },
+  ComboBox: { Group: ["@.combobox-container"] },
   // ADR-253: the Group holds an Input instance and two Button instances (their own class tokens).
-  NumberField: { Group: [".react-aria-Group"] },
+  NumberField: { Group: ["@Group"] },
   // 2026-11-13 (S2): the control Group (the box) holds the search glyph (an Icon — the Group's own
   // child: `.react-aria-Group > .react-aria-Icon`, not the clear button's glyph), an Input instance and
   // a Button instance (was ADR-256 G5 example 5's flat parts).
   SearchField: {
-    Group: [".react-aria-Group"],
-    Icon: [
-      ".react-aria-Group > .react-aria-Icon",
-      ".react-aria-Group > .react-aria-Icon svg",
-    ],
-    Button: [".react-aria-Group > .react-aria-Button"],
+    Group: ["@Group"],
+    Icon: ["@Group > @Icon", "@Group > @Icon svg"],
+    Button: ["@Group > @Button"],
   },
   // ADR-253: the Group holds a DateInput instance and a FieldButton instance (their own tokens).
-  DatePicker: { Group: [".react-aria-Group"] },
+  DatePicker: { Group: ["@Group"] },
   // ADR-253: the Group (the box) holds the pair's DateInput instances around the separator (a Text
   // node — a whole selector: the Group's own child) and a FieldButton instance.
   DateRangePicker: {
-    Group: [".react-aria-Group"],
-    Text: [".react-aria-Group > .react-aria-Text"],
+    Group: ["@Group"],
+    Text: ["@Group > @Text"],
   },
-  ProgressBar: { ProgressBarValue: [".value"], ProgressBarTrack: [".bar"] },
-  Meter: { MeterValue: [".value"], MeterTrack: [".bar"] },
+  ProgressBar: { ProgressBarValue: ["@.value"], ProgressBarTrack: ["@.bar"] },
+  Meter: { MeterValue: ["@.value"], MeterTrack: ["@.bar"] },
   // ADR-251: the group's items wrapper (`RadioGroup.tsx` `div.radio-items`) is the typed
   // RadioItems / CheckboxItems node — the rule's `orientation` nested block lays it out.
-  RadioGroup: { RadioItems: [".radio-items"] },
-  CheckboxGroup: { CheckboxItems: [".checkbox-items"] },
+  RadioGroup: { RadioItems: ["@.radio-items"] },
+  CheckboxGroup: { CheckboxItems: ["@.checkbox-items"] },
   // A toggle's indicator node (2026-10-04): the indicator element. ADR-256 Phase 3: the Radio's is
   // `div.indicator` in its RAC RadioButton (was `.react-aria-Radio::before`).
   Radio: {
-    RadioButton: [".react-aria-RadioButton"],
-    RadioIndicator: [".indicator"],
+    RadioButton: ["@RadioButton"],
+    RadioIndicator: ["@.indicator"],
   },
   // ADR-256 Phase 3: the catalog Checkbox is RAC `CheckboxField` around a `CheckboxButton` (the row
   // the indicator sits in — reached `via` it, `TOGGLE_BUTTONS`).
   Checkbox: {
-    CheckboxButton: [".react-aria-CheckboxButton"],
-    CheckboxIndicator: [".checkbox"],
+    CheckboxButton: ["@CheckboxButton"],
+    CheckboxIndicator: ["@.checkbox"],
   },
   Switch: {
-    SwitchButton: [".react-aria-SwitchButton"],
-    SwitchIndicator: [".indicator"],
+    SwitchButton: ["@SwitchButton"],
+    SwitchIndicator: ["@.indicator"],
   },
   // (type=password 의 보기 · 숨기기 버튼은 control Group 안 FieldButton 인스턴스 — DatePicker 처럼 Group 을 건넌다.)
-  TextField: { Input: [".react-aria-Input"], Group: [".react-aria-Group"] },
-  TextArea: { Input: [".react-aria-TextArea", ".react-aria-Input"] },
-  ColorField: { Input: [".react-aria-Input"] },
+  TextField: { Input: ["@Input"], Group: ["@Group"] },
+  TextArea: { Input: ["@TextArea", "@Input"] },
+  ColorField: { Input: ["@Input"] },
   // The chips' frame — the FilterBar's only `div` child (`> div`, the leading `>` dropped).
   FilterBar: { frame: ["div"] },
   // The summary frame (clear · count) — the bar's `div` that is not its ActionButtonGroup. A frame's
   // element has no class of its own.
-  ActionBar: { frame: ["div:not(.react-aria-ActionButtonGroup)"] },
+  ActionBar: { frame: ["div:not(@ActionButtonGroup)"] },
   // Whole selectors (matched as written): the header Heading, its trigger Button and the panel's
   // content box (ADR-256 Phase 8c — the reference `Heading > Button[slot=trigger]` +
   // `DisclosurePanel > div`).
   Disclosure: {
-    Heading: [".react-aria-Heading"],
-    Button: [".react-aria-Button[slot='trigger']"],
-    DisclosurePanel: [".react-aria-DisclosurePanel > div"],
+    Heading: ["@Heading"],
+    Button: ["@Button{slot='trigger'}"],
+    DisclosurePanel: ["@DisclosurePanel > div"],
   },
 };
 /** DOM selectors of a typed child inside an owner's self-composed DOM (`SUBPART_TOKENS`). */
@@ -149,8 +147,8 @@ export function catalogSubpartDomSelectors(
     Object.entries(SHARED_TOKENS)
       .filter(([, type]) => type === childType)
       .map(([token]) => token)
-      .concat(`.react-aria-${childType}`)
-  );
+      .concat(`@${childType}`)
+  ).map((token) => connectSelector(token));
 }
 /**
  * Owner sub-part tokens that address one of several same-type children: the typed child's props
@@ -160,18 +158,18 @@ const SUBPART_CHILD_PROPS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, Scalar>>>>>
 > = {
   Label: {
-    '.react-aria-Icon[slot="necessity-icon"]': { slot: "necessity-icon" },
+    "@Icon{slot=necessity-icon}": { slot: "necessity-icon" },
   },
   // ADR-256 Phase 8c: the Disclosure's trigger is the Button in RAC's `trigger` slot.
-  Disclosure: { ".react-aria-Button[slot='trigger']": { slot: "trigger" } },
+  Disclosure: { "@Button{slot='trigger'}": { slot: "trigger" } },
 };
 /**
  * `… svg` tokens size the glyph (`iconSize`). `box`: the glyph's wrapper has no size of its own
  * (`.search-icon` flex span), so the svg size is also the child's box.
  */
 const GLYPH_TOKENS: Readonly<Record<string, { box: boolean }>> = {
-  ".react-aria-Icon svg": { box: true },
-  ".react-aria-Group > .react-aria-Icon svg": { box: true },
+  "@Icon svg": { box: true },
+  "@Group > @Icon svg": { box: true },
 };
 /**
  * A `… svg` selector's width is the glyph's size (`iconSize`, and the box too where `box`): a fixed
@@ -264,14 +262,14 @@ const WRAPPED_BY_TRIGGER: ReadonlySet<string> = new Set([
   "Text",
 ]);
 const SHARED_TOKENS: Readonly<Record<string, string>> = {
-  '[slot="description"]': "Description",
+  "{slot=description}": "Description",
 };
 
-/** DOM attribute → typed prop of the matched child. */
+/** Condition name in a rule → typed prop of the matched child. */
 const ATTRIBUTE_PROPS: Readonly<Record<string, string>> = {
-  "aria-orientation": "orientation",
+  "!aria-orientation": "orientation",
   // (2026-11-14) a notification Badge's digits (`catalogPartConditionProps` — `Badge.tsx` writes it).
-  "data-notification": "notification",
+  notification: "notification",
   // RAC's named slot of one of an owner's same-type parts (a range picker's `start` · `end`).
   slot: "slot",
 };
@@ -297,13 +295,13 @@ interface SimpleSelector {
 /** `.react-aria-X[a="v"]:not([b="w"])` / `[slot="description"]`; anything else → undefined. */
 function parseSimple(selector: string): SimpleSelector | undefined {
   const match =
-    /^(\.[\w-]+|\[slot="[\w-]+"\])((?:\[[\w-]+=["'][^"']*["']\]|:not\(\[[\w-]+=["'][^"']*["']\]\))*)$/.exec(
+    /^(@\.?[\w-]+|\{slot=[\w-]+\})((?:\{!?[\w-]+='?[^'{}~]*'?\}|:not\(\{!?[\w-]+='?[^'{}~]*'?\}\))*)$/.exec(
       selector.trim(),
     );
   if (!match) return undefined;
   const conditions: Condition[] = [];
   for (const part of match[2].matchAll(
-    /(:not\()?\[([\w-]+)=["']([^"']*)["']\]\)?/g,
+    /(:not\()?\{(!?[\w-]+)='?([^'{}~]*)'?\}\)?/g,
   ))
     conditions.push({
       prop: part[2],
@@ -332,8 +330,8 @@ function childTypeOf(
   for (const [childType, tokens] of Object.entries(own))
     if (tokens.includes(token)) return reached(childType);
   if (SHARED_TOKENS[token]) return { childType: SHARED_TOKENS[token] };
-  const rac = /^\.react-aria-([A-Z]\w*)$/.exec(token)?.[1];
-  if (!rac || !(rac in activeComponentRulesTable())) return undefined;
+  const rac = /^@([A-Z]\w*)$/.exec(token)?.[1];
+  if (!rac || !(rac in activeNeutralRulesTable())) return undefined;
   // A token the owner maps to another child is not this type's own element.
   if (Object.values(own).some((tokens) => tokens.includes(token)))
     return undefined;
@@ -880,7 +878,7 @@ function withPartRadius(
  * takes the property. Lower precedence than the delegation blocks (a direct declaration wins).
  */
 function ownerVariablePartRules(parentType: string): CompiledPartRule[] {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(parentType)
   ];
   const composition = rule?.structure?.composition as
@@ -935,7 +933,7 @@ export const CATALOG_PARTS_STYLED_BY: Readonly<Record<string, string>> = {
 
 function domStyleRuleType(type: string): string {
   const source = CATALOG_PARTS_STYLED_BY[type];
-  const table = activeComponentRulesTable() as Record<string, ComponentRule>;
+  const table = activeNeutralRulesTable() as Record<string, ComponentRule>;
   return source && table[source]?.structure ? source : type;
 }
 
@@ -945,7 +943,7 @@ function domStyleRuleType(type: string): string {
  * The typed thumb sits under the SliderTrack sub-part (`via`).
  */
 function sliderThumbPartRules(parentType: string): CompiledPartRule[] {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   if (
@@ -990,7 +988,7 @@ export function catalogListItemFlexShrink(
   itemType: string,
 ): number | undefined {
   const composition = (
-    activeComponentRulesTable() as Record<
+    activeNeutralRulesTable() as Record<
       string,
       { structure?: { composition?: unknown } }
     >
@@ -1003,8 +1001,8 @@ export function catalogListItemFlexShrink(
       }
     | undefined;
   const shrink =
-    composition?.rootSelectors?.["&:not(.react-aria-Popover *)"]?.nested?.[
-      `.react-aria-${itemType}`
+    composition?.rootSelectors?.["&:not(@Popover *)"]?.nested?.[
+      `@${itemType}`
     ]?.["flex-shrink"];
   return shrink === undefined ? undefined : Number(shrink);
 }
@@ -1026,7 +1024,7 @@ export function catalogListSectionHeaderSticky():
     }
   | undefined {
   const composition = (
-    activeComponentRulesTable() as Record<
+    activeNeutralRulesTable() as Record<
       string,
       { structure?: { composition?: unknown } }
     >
@@ -1039,8 +1037,8 @@ export function catalogListSectionHeaderSticky():
       }
     | undefined;
   const block =
-    composition?.rootSelectors?.["&:not(.react-aria-Popover *)"]?.nested?.[
-      ".react-aria-ListBoxSection .react-aria-Header"
+    composition?.rootSelectors?.["&:not(@Popover *)"]?.nested?.[
+      "@ListBoxSection @Header"
     ];
   if (block?.position !== "sticky") return undefined;
   const out: Partial<
@@ -1076,7 +1074,7 @@ export function catalogListSectionHeaderSticky():
  * carry it on both sides, literals do not (`[data-type="literal"] { padding: 0 }`).
  */
 export function catalogDateSegmentPaddingX(): number {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)
     .DateInput;
   const delegation = (
     rule?.structure?.composition as
@@ -1089,7 +1087,7 @@ export function catalogDateSegmentPaddingX(): number {
       | undefined
   )?.delegation;
   const padding = delegation?.find(
-    (entry) => entry.childSelector === ".react-aria-DateSegment",
+    (entry) => entry.childSelector === "@DateSegment",
   )?.bridges?.padding;
   if (typeof padding !== "string") return 0;
   const values = padding.trim().split(/\s+/);
@@ -1107,7 +1105,7 @@ export function catalogDateSegmentPlaceholderPaint(isDisabled = false): {
   opacity?: number;
   fontStyle?: string;
 } {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)
     .DateInput;
   const delegation = (
     rule?.structure?.composition as
@@ -1120,12 +1118,11 @@ export function catalogDateSegmentPlaceholderPaint(isDisabled = false): {
       | undefined
   )?.delegation;
   const states = delegation?.find(
-    (entry) => entry.childSelector === ".react-aria-DateSegment",
+    (entry) => entry.childSelector === "@DateSegment",
   )?.states;
   const state: Record<string, string> = Object.fromEntries(
     Object.entries(states ?? {}).flatMap(([selector, styles]) =>
-      selector === "[data-placeholder]" ||
-      (isDisabled && selector === "[data-disabled]")
+      selector === "{placeholder}" || (isDisabled && selector === "{disabled}")
         ? Object.entries(styles)
         : [],
     ),
@@ -1152,7 +1149,7 @@ export function catalogDateSegmentPlaceholderPaint(isDisabled = false): {
 export function catalogSelectPlaceholderColor(
   mode: "light" | "dark",
 ): string | undefined {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)
     .Select;
   const state = (
     rule?.structure?.composition as
@@ -1163,9 +1160,8 @@ export function catalogSelectPlaceholderColor(
           }>;
         }
       | undefined
-  )?.delegation?.find(
-    (entry) => entry.childSelector === ".react-aria-SelectValue",
-  )?.states?.["[data-placeholder]"];
+  )?.delegation?.find((entry) => entry.childSelector === "@SelectValue")
+    ?.states?.["{placeholder}"];
   if (
     typeof state?.color !== "string" ||
     state.color === "inherit" ||
@@ -1196,7 +1192,7 @@ export function catalogToggleIndicatorBox(
   type: string,
   sizeName: string | undefined,
 ): { width: number; height: number } | undefined {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     type
   ];
   if (rule?.structure?.archetype !== "toggle-indicator") return undefined;
@@ -1278,7 +1274,7 @@ export function catalogToggleIndicatorMetrics(
 }
 
 function toggleIndicatorPartRules(parentType: string): CompiledPartRule[] {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   if (rule?.structure?.archetype !== "toggle-indicator") return [];
@@ -1327,7 +1323,7 @@ const TEXT_AREA_TEXT_FLOW = {
 } as const;
 function textAreaPartRules(parentType: string): CompiledPartRule[] {
   if (parentType !== "TextArea") return [];
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   return sizeNames(rule).flatMap((size) =>
@@ -1424,10 +1420,10 @@ function tokenRuleBasePartRules(parentType: string): CompiledPartRule[] {
   return Object.entries(SUBPART_TOKENS[parentType] ?? {}).flatMap(
     ([childType, tokens]): CompiledPartRule[] =>
       tokens.flatMap((token): CompiledPartRule[] => {
-        const other = /^\.react-aria-([A-Z]\w*)$/.exec(token)?.[1];
+        const other = /^@([A-Z]\w*)$/.exec(token)?.[1];
         if (!other || other === childType) return [];
         const rule = (
-          activeComponentRulesTable() as Record<string, ComponentRule>
+          activeNeutralRulesTable() as Record<string, ComponentRule>
         )[other];
         if (!rule?.structure) return [];
         const size = rule.defaultSize
@@ -1473,7 +1469,7 @@ const PANEL_LINE = "{typography.text-base--line-height}";
 
 function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
   if (parentType !== "Disclosure") return [];
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   // (The panel cuts what passes it — S2 `Disclosure.tsx` `overflow: 'clip'`, the sheet's block on RAC's
@@ -1484,7 +1480,7 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
           rootSelectors?: Record<string, { styles?: Record<string, string> }>;
         }
       | undefined
-  )?.rootSelectors?.["& .react-aria-DisclosurePanel"]?.styles?.overflow;
+  )?.rootSelectors?.["& @DisclosurePanel"]?.styles?.overflow;
   const panel: CompiledPartRule[] = panelOverflow
     ? [
         {
@@ -1504,9 +1500,9 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
           >;
         }
       | undefined
-  )?.staticSelectors?.[".react-aria-Button[slot='trigger']"];
+  )?.staticSelectors?.["@Button{slot='trigger'}"];
   if (!trigger) return panel;
-  const button = (activeComponentRulesTable() as Record<string, ComponentRule>)
+  const button = (activeNeutralRulesTable() as Record<string, ComponentRule>)
     .Button;
   const buttonSize = button?.defaultSize
     ? button.sizes[button.defaultSize]
@@ -1537,13 +1533,10 @@ function disclosureChevronPartRules(parentType: string): CompiledPartRule[] {
     )?.sizeSelectors?.[size];
     const sizeTrigger = {
       ...trigger,
-      ...selectors?.[".react-aria-Button[slot='trigger']"],
+      ...selectors?.["@Button{slot='trigger'}"],
     };
     const icon =
-      px(
-        selectors?.[".react-aria-Button[slot='trigger'] .react-aria-Icon svg"]
-          ?.width,
-      ) ??
+      px(selectors?.["@Button{slot='trigger'} @Icon svg"]?.width) ??
       buttonIcon ??
       rule.sizes[size]?.iconSize;
     // (A `var(--text-*)` · `var(--text-*--line-height)` of the sheet is its typography token — the
@@ -1662,7 +1655,7 @@ const FIELD_PREFIX_RULE_TYPES: ReadonlySet<string> = new Set([
 ]);
 function fieldPrefixPartRules(parentType: string): CompiledPartRule[] {
   if (!FIELD_PREFIX_RULE_TYPES.has(parentType)) return [];
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   const composition = rule?.structure?.composition as
@@ -1671,7 +1664,7 @@ function fieldPrefixPartRules(parentType: string): CompiledPartRule[] {
         sizeSelectors?: Record<string, Record<string, Record<string, string>>>;
       }
     | undefined;
-  const isPrefix = (selector: string) => selector.includes('[slot="prefix"]');
+  const isPrefix = (selector: string) => selector.includes("{slot=prefix}");
   const colorCss = Object.entries(composition?.staticSelectors ?? {}).find(
     ([selector, block]) => isPrefix(selector) && block.color,
   )?.[1].color;
@@ -1733,7 +1726,8 @@ function archetypeChildBlocks(
   if (!lines) return [];
   const text = lines.join("\n");
   return [...text.matchAll(/([^{};]+)\{([^{}]*)\}/g)].map((block) => ({
-    selector: block[1].trim(),
+    // (The archetype CSS is stylesheet text, written in the contract's spelling.)
+    selector: neutralSelector(block[1].trim()),
     declarations: Object.fromEntries(
       block[2]
         .split(";")
@@ -1887,10 +1881,10 @@ function compositionVariables(
  * first line, not its middle (2026-10-10).
  */
 const SIBLING_CONTROL_TYPES: Readonly<Record<string, string>> = {
-  ".react-aria-TextArea": "TextArea",
-  ".react-aria-FieldBox > .react-aria-TextArea": "TextArea",
+  "@TextArea": "TextArea",
+  "@FieldBox > @TextArea": "TextArea",
   // (a TokenField's TokenInput in its box — the same first-line label, 2026-11-23)
-  ".react-aria-FieldBox > .react-aria-TokenInput": "TokenField",
+  "@FieldBox > @TokenInput": "TokenField",
 };
 /** The side label column's alignment axis: its blocks only declare `--form-label-align`. */
 const LABEL_ALIGN_AXIS = {
@@ -1993,7 +1987,7 @@ export function catalogContainerVariantRootRules(type: string): Array<{
   visual: Record<string, Scalar>;
   layoutRefs?: Record<string, string>;
 }> {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(type)
   ];
   const variants = rule ? containerVariantsOf(rule) : undefined;
@@ -2060,11 +2054,11 @@ function compoundRootWhen(
   type: string,
   selector: string,
 ): Record<string, string> | undefined {
-  if (!/^&(\[data-[a-z-]+="[^"]+"\])+$/.test(selector)) return undefined;
+  if (!/^&(\{(?!slot=)[a-z-]+=[^'{}~]+\})+$/.test(selector)) return undefined;
   const axes = containerVariantAxes(type);
   const when: Record<string, string> = {};
   for (const [, attribute, value] of selector.matchAll(
-    /\[data-([a-z-]+)="([^"]+)"\]/g,
+    /\{([a-z-]+)=([^'{}~]+)\}/g,
   )) {
     const prop = attribute === "size" ? "size" : axes[attribute!];
     if (!prop) return undefined;
@@ -2082,7 +2076,7 @@ function compoundRootWhen(
  * from its nearest Form at any depth (the variable's inheritance — `formOwnerOf`).
  */
 function formFieldLabelPartRules(parentType: string): CompiledPartRule[] {
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(parentType)
   ];
   const variants = rule ? containerVariantsOf(rule) : undefined;
@@ -2097,7 +2091,7 @@ function formFieldLabelPartRules(parentType: string): CompiledPartRule[] {
       if (!names.length) continue;
       for (const fieldType of CATALOG_FORM_FIELDS) {
         const fieldRule = (
-          activeComponentRulesTable() as Record<string, ComponentRule>
+          activeNeutralRulesTable() as Record<string, ComponentRule>
         )[domStyleRuleType(fieldType)];
         const fieldVariants = fieldRule
           ? containerVariantsOf(fieldRule)
@@ -2109,10 +2103,7 @@ function formFieldLabelPartRules(parentType: string): CompiledPartRule[] {
             fieldVariants?.[fieldAttribute] ?? {},
           ))
             for (const entry of fieldBlock.nested ?? []) {
-              if (
-                entry.selector.trim().replace(/^>\s*/, "") !==
-                ".react-aria-Label"
-              )
+              if (entry.selector.trim().replace(/^>\s*/, "") !== "@Label")
                 continue;
               const declarations = Object.fromEntries(
                 Object.entries(entry.styles ?? {}).filter(([, declared]) =>
@@ -2197,7 +2188,7 @@ function containerVariantPartRules(
             ]
               .filter((childType) => {
                 const tokens = SUBPART_TOKENS[parentType]?.[childType] ?? [
-                  `.react-aria-${childType}`,
+                  `@${childType}`,
                 ];
                 const skip = excluded.split(",").map((token) => token.trim());
                 return !tokens.some((token) => skip.includes(token));
@@ -2310,7 +2301,7 @@ function containerVariantPartRules(
  */
 /** Portal의 externalStyles도 같은 catalog tree의 자식·손자 part 규칙으로 소비한다. */
 function overlayExternalPartRules(parentType: string): CompiledPartRule[] {
-  const table = activeComponentRulesTable() as Record<string, ComponentRule>;
+  const table = activeNeutralRulesTable() as Record<string, ComponentRule>;
   const source = ["MenuTrigger", "SubmenuTrigger"].includes(parentType)
     ? "Menu"
     : parentType;
@@ -2351,16 +2342,16 @@ function overlayExternalPartRules(parentType: string): CompiledPartRule[] {
   };
   // (A block of the Popover box itself — its trigger, then attribute conditions only: a block for
   //  something inside it (a Cascader's `:has(…) :is(…)` while searching) is not the box's.)
-  const box = `.react-aria-Popover[data-trigger="${parentType}"]`;
+  const box = `@Popover{trigger=${parentType}}`;
   for (const block of blocks) {
     if (
       !block.selector.startsWith(box) ||
-      !/^(?:\[[^\]]+\])*$/.test(block.selector.slice(box.length))
+      !/^(?:\{[^{}]+\})*$/.test(block.selector.slice(box.length))
     )
       continue;
     compile("Popover", block.styles as Record<string, string>);
     for (const nested of block.nested ?? []) {
-      const match = /^(?:> )?\.react-aria-(\w+)$/.exec(nested.selector);
+      const match = /^(?:> )?@(\w+)$/.exec(nested.selector);
       if (match)
         compile(match[1], nested.styles as Record<string, string>, "Popover");
     }
@@ -2387,18 +2378,18 @@ export function catalogSelectBoxContentBlocks(orientation: string): Array<{
   target?: string;
   styles: Readonly<Record<string, string>>;
 }> {
-  const block = containerVariantsOf(activeComponentRulesTable().SelectBox)
+  const block = containerVariantsOf(activeNeutralRulesTable().SelectBox)
     ?.orientation?.[orientation];
   return (block?.nested ?? []).flatMap((entry) => {
     const match =
-      /^&((?::not\(:has\(\[slot="[\w-]+"\]\)\)|:has\(\[slot="[\w-]+"\]\))+)(?:\s*>\s*\[slot="([\w-]+)"\])?$/.exec(
+      /^&((?::not\(:has\(\{slot=[\w-]+\}\)\)|:has\(\{slot=[\w-]+\}\))+)(?:\s*>\s*\{slot=([\w-]+)\})?$/.exec(
         entry.selector.trim(),
       );
     if (!match) return [];
     const present: string[] = [];
     const absent: string[] = [];
     for (const [, not, slot] of match[1]!.matchAll(
-      /(:not\()?:has\(\[slot="([\w-]+)"\]\)\)?/g,
+      /(:not\()?:has\(\{slot=([\w-]+)\}\)\)?/g,
     ))
       (not ? absent : present).push(slot!);
     return [
@@ -2416,7 +2407,7 @@ export function catalogSelectBoxOrientationStyles(
   orientation: string,
 ): Readonly<Record<string, string>> {
   return (
-    containerVariantsOf(activeComponentRulesTable().SelectBox)?.orientation?.[
+    containerVariantsOf(activeNeutralRulesTable().SelectBox)?.orientation?.[
       orientation
     ]?.styles ?? {}
   );
@@ -2428,7 +2419,7 @@ export function catalogSelectBoxOrientationStyles(
  */
 function selectBoxPartRules(parentType: string): CompiledPartRule[] {
   if (parentType !== "SelectBoxGroup") return [];
-  const variants = containerVariantsOf(activeComponentRulesTable().SelectBox);
+  const variants = containerVariantsOf(activeNeutralRulesTable().SelectBox);
   return Object.entries(variants?.orientation ?? {}).flatMap(
     ([orientation, block]): CompiledPartRule[] => [
       {
@@ -2437,9 +2428,7 @@ function selectBoxPartRules(parentType: string): CompiledPartRule[] {
         ...compileDeclarations("SelectBox", block.styles ?? {}, {}, undefined),
       },
       ...(block.nested ?? []).flatMap((entry): CompiledPartRule[] => {
-        const slot = /^>\s*\[slot="([\w-]+)"\]$/.exec(
-          entry.selector.trim(),
-        )?.[1];
+        const slot = /^>\s*\{slot=([\w-]+)\}$/.exec(entry.selector.trim())?.[1];
         const childType = slot ? SELECT_BOX_SLOT_TYPES[slot] : undefined;
         if (!slot || !childType) return [];
         const compiled = compileDeclarations(
@@ -2470,7 +2459,7 @@ export function compileRulePartRules(
   choicesOf: (childType: string, prop: string) => readonly string[] | undefined,
 ): CompiledPartRule[] {
   // Selectors come from the rule whose generated sheet styles the DOM element.
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     domStyleRuleType(parentType)
   ];
   const composition = rule?.structure?.composition as
@@ -2572,7 +2561,7 @@ export function compileRulePartRules(
     ...menuEmptyStatePartRules(parentType),
     ...selectBoxPartRules(parentType),
     ...(parentType === "LabeledValue"
-      ? Object.entries(activeComponentRulesTable().LabeledValue.sizes).flatMap(
+      ? Object.entries(activeNeutralRulesTable().LabeledValue.sizes).flatMap(
           ([size, values]): CompiledPartRule[] => [
             {
               childType: "Text",
@@ -2600,7 +2589,7 @@ export function compileRulePartRules(
               layout: {},
               visual: {
                 minWidth:
-                  activeComponentRulesTable().Input.sizes[size].height ?? 0,
+                  activeNeutralRulesTable().Input.sizes[size].height ?? 0,
               },
             },
             {
@@ -2611,7 +2600,7 @@ export function compileRulePartRules(
               layout: { contain: "inline-size" },
               visual: {
                 paddingBottom:
-                  activeComponentRulesTable().TextField.sizes[size].gap ?? 0,
+                  activeNeutralRulesTable().TextField.sizes[size].gap ?? 0,
               },
             },
             {
@@ -2799,8 +2788,8 @@ const LABEL_TEXT_VISUAL: ReadonlySet<string> = new Set([
 const ITEMS_WRAPPERS: Readonly<
   Record<string, { token: string; childType: string }>
 > = {
-  CheckboxGroup: { token: ".checkbox-items", childType: "CheckboxItems" },
-  RadioGroup: { token: ".radio-items", childType: "RadioItems" },
+  CheckboxGroup: { token: "@.checkbox-items", childType: "CheckboxItems" },
+  RadioGroup: { token: "@.radio-items", childType: "RadioItems" },
 };
 
 /**
@@ -2811,7 +2800,7 @@ const ITEMS_WRAPPERS: Readonly<
  */
 function itemsWrapperPartRules(parentType: string): CompiledPartRule[] {
   const wrapper = ITEMS_WRAPPERS[parentType];
-  const rule = (activeComponentRulesTable() as Record<string, ComponentRule>)[
+  const rule = (activeNeutralRulesTable() as Record<string, ComponentRule>)[
     parentType
   ];
   if (!wrapper || !rule) return [];

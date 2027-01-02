@@ -13,9 +13,9 @@ interface Entry {
 }
 
 const CELL = "var(--calendar-cell, 30px)";
-const NAV = "& header > .month > .react-aria-Button";
+const NAV = "& header > @.month > @Button";
 
-export const CALENDAR_ERROR_SELECTOR = "& > .react-aria-FieldError";
+export const CALENDAR_ERROR_SELECTOR = "& > @FieldError";
 
 /** Calendar · RangeCalendar: the header row, its heading groups and the day cells' base look. */
 export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
@@ -39,7 +39,7 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
       gap: "4px",
     },
   },
-  "& header .react-aria-Select": {
+  "& header @Select": {
     styles: {
       flex: "1 1 0%",
       width: "auto",
@@ -47,10 +47,10 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
       contain: "inline-size",
     },
   },
-  "& header .react-aria-Select .react-aria-Button": {
+  "& header @Select @Button": {
     styles: { "padding-left": "8px" },
   },
-  "& header :is(.react-aria-Heading, .react-aria-CalendarHeading)": {
+  "& header :is(@Heading, @CalendarHeading)": {
     styles: {
       flex: "1",
       margin: "0",
@@ -79,14 +79,14 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
       cursor: "pointer",
     },
   },
-  [`${NAV}[data-hovered]`]: { styles: { background: "var(--bg-muted)" } },
-  [`${NAV}[data-pressed]`]: { styles: { background: "var(--bg-emphasis)" } },
+  [`${NAV}{hovered}`]: { styles: { background: "var(--bg-muted)" } },
+  [`${NAV}{pressed}`]: { styles: { background: "var(--bg-emphasis)" } },
   // (RAC: the calendar's `isDisabled`, or no month left that way inside Min · Max.)
-  [`${NAV}[data-disabled]`]: {
+  [`${NAV}{disabled}`]: {
     styles: { color: "var(--fg-disabled)", cursor: "not-allowed" },
   },
-  [`${NAV} > .react-aria-Icon`]: { styles: { height: "auto" } },
-  "& .react-aria-CalendarCell": {
+  [`${NAV} > @Icon`]: { styles: { height: "auto" } },
+  "& @CalendarCell": {
     styles: {
       position: "relative",
       "text-align": "center",
@@ -96,10 +96,10 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
       color: "var(--fg)",
     },
   },
-  "& .react-aria-CalendarCell:where([data-hovered])": {
+  "& @CalendarCell:where({hovered})": {
     styles: { background: "var(--bg-muted)", cursor: "pointer" },
   },
-  "& .react-aria-CalendarCell:where([data-today])::after": {
+  "& @CalendarCell:where({today})::after": {
     styles: {
       content: '""',
       position: "absolute",
@@ -112,10 +112,10 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
       background: "var(--accent)",
     },
   },
-  "& .react-aria-CalendarCell[data-outside-month]": {
+  "& @CalendarCell{outside-month}": {
     styles: { display: "none" },
   },
-  "& .react-aria-CalendarCell:where([data-pressed])": {
+  "& @CalendarCell:where({pressed})": {
     styles: { background: "color-mix(in srgb, var(--bg-muted) 75%, black)" },
   },
   // The error text (a FieldError part): the calendar's width, never its own — S2 `helpTextStyles`
@@ -126,8 +126,8 @@ export const CALENDAR_ROOT_SELECTORS: Record<string, Entry> = {
 };
 
 /** A catalog grid only (the schedule's RAC grid is not one) — `:where` keeps the sheet's specificity. */
-const GRID = "&:where([data-catalog-id])";
-const BODY_CELL = `${GRID} :where(.react-aria-CalendarGridBody) td`;
+const GRID = "&:where({catalog-id})";
+const BODY_CELL = `${GRID} :where(@CalendarGridBody) td`;
 
 /** CalendarGrid: the table (7 cells of the cell side and the tds' padding), its weekday row and cells. */
 export const CALENDAR_GRID_ROOT_SELECTORS: Record<string, Entry> = {
@@ -143,7 +143,7 @@ export const CALENDAR_GRID_ROOT_SELECTORS: Record<string, Entry> = {
       isolation: "isolate",
     },
   },
-  [`${GRID} .react-aria-CalendarGridHeader th`]: {
+  [`${GRID} @CalendarGridHeader th`]: {
     styles: {
       border: "0",
       background: "transparent",
@@ -159,7 +159,7 @@ export const CALENDAR_GRID_ROOT_SELECTORS: Record<string, Entry> = {
   },
   [BODY_CELL]: { styles: { padding: "var(--spacing-2xs)" } },
   // (A day's number never breaks — the calendar's `word-break` is for its heading: 「1 · 0」 on two lines.)
-  [`${BODY_CELL} .react-aria-CalendarCell`]: {
+  [`${BODY_CELL} @CalendarCell`]: {
     styles: {
       "aspect-ratio": "1",
       margin: "0px",

@@ -116,7 +116,7 @@ export const RESIZABLE_HANDLE_RULE: ComponentRule = {
             background: "CanvasText !important",
           },
         },
-        '&[aria-disabled="true"]': {
+        "&{!aria-disabled=true}": {
           forcedColors: { background: "GrayText !important" },
         },
         "&::after": {
@@ -124,29 +124,30 @@ export const RESIZABLE_HANDLE_RULE: ComponentRule = {
         },
         // (The axis cursor is the grab area's — a state of the Handle itself goes in the state tree,
         //  ADR-297; the grab area covers the line.)
-        '&[data-orientation="horizontal"]::after': {
+        "&{orientation=horizontal}::after": {
           styles: { inset: "0 -4px", cursor: "col-resize" },
         },
-        '&[data-orientation="vertical"]::after': {
+        "&{orientation=vertical}::after": {
           styles: { inset: "-4px 0", cursor: "row-resize" },
         },
-        '&[aria-disabled="true"]::after': { styles: { cursor: "default" } },
+        "&{!aria-disabled=true}::after": { styles: { cursor: "default" } },
         // (A nested Group's Handle meets its outer Handle at a T: there the outer line wins — the
         //  inner grab area goes one layer down. G2 live 2026-11-26: the outer line's centre took the
         //  inner Handle's drag.)
-        "&[data-nested]::after": { styles: { "z-index": "0" } },
+        "&{nested}::after": { styles: { "z-index": "0" } },
         ...RESIZABLE_CHROME_SELECTORS,
         // (The pill is the line's `::before` — the same: the text color at rest, the selection color
         //  while pressed.)
-        '&[data-variant="pill"]::before': {
-          ...RESIZABLE_CHROME_SELECTORS['&[data-variant="pill"]::before'],
+        "&{variant=pill}::before": {
+          ...RESIZABLE_CHROME_SELECTORS["&{variant=pill}::before"],
           forcedColors: {
             "forced-color-adjust": "none",
             background: "CanvasText !important",
           },
         },
-        '&[data-variant="pill"][data-pressed]:not([aria-disabled="true"])::before':
-          { forcedColors: { background: "Highlight !important" } },
+        "&{variant=pill}{pressed}:not({!aria-disabled=true})::before": {
+          forcedColors: { background: "Highlight !important" },
+        },
       },
     },
   },

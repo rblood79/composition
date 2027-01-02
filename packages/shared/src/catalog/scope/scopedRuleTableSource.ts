@@ -17,12 +17,20 @@ import {
   type TokenRef,
 } from "@composition/rendering";
 import type { ComponentRulesTable } from "../../types/catalog-style.types";
+import { connectRules, neutralRules } from "../connection/webSelectors";
 import { restoreStoredRule } from "../designSystem/storedRule";
-import { deriveRuleCopies } from "../rule/ruleCopies";
+import { deriveRuleCopies, NEUTRAL_SPELLING } from "../rule/ruleCopies";
 
 export const DEFAULT_RULE_TABLE = {} as ComponentRulesTable;
 
+/** The same rows in the neutral spelling (`ActiveDesignSystem.neutralTable`). */
+export const DEFAULT_NEUTRAL_RULE_TABLE = {} as ComponentRulesTable;
+
 const table = DEFAULT_RULE_TABLE as unknown as Record<string, unknown>;
+const neutral = DEFAULT_NEUTRAL_RULE_TABLE as unknown as Record<
+  string,
+  unknown
+>;
 const installed = new Set<string>();
 let wholeInstalled = false;
 let epoch = 0;
@@ -51,14 +59,15 @@ export function setRuleRowMissHandler(
 export function declareRuleRows(names: readonly string[]): void {
   for (const name of names) {
     if (installed.has(name) || Object.hasOwn(table, name)) continue;
-    Object.defineProperty(table, name, {
-      enumerable: false,
-      configurable: true,
-      get() {
-        onMiss?.(name);
-        throw new CatalogRuleNotInstalledError(name);
-      },
-    });
+    for (const rows of [table, neutral])
+      Object.defineProperty(rows, name, {
+        enumerable: false,
+        configurable: true,
+        get() {
+          onMiss?.(name);
+          throw new CatalogRuleNotInstalledError(name);
+        },
+      });
   }
 }
 
@@ -69,17 +78,24 @@ export function installStoredRuleRows(
   const rows: Record<string, Record<string, unknown>> = {};
   for (const [name, row] of Object.entries(stored))
     if (!installed.has(name))
-      rows[name] = restoreStoredRule(row, true) as Record<string, unknown>;
+      rows[name] = restoreStoredRule(neutralRules(row), true) as Record<
+        string,
+        unknown
+      >;
   // (the getters read the installed maps — the active set's tokens after the theme install)
   defineRuleLengthForms(rows, (ref: TokenRef) => resolveToken(ref));
   for (const [name, row] of Object.entries(rows)) {
-    deriveRuleCopies(name, row);
-    Object.defineProperty(table, name, {
-      enumerable: true,
-      configurable: true,
-      writable: true,
-      value: row,
-    });
+    deriveRuleCopies(name, row, NEUTRAL_SPELLING);
+    for (const [into, value] of [
+      [neutral, row],
+      [table, connectRules(row)],
+    ] as const)
+      Object.defineProperty(into, name, {
+        enumerable: true,
+        configurable: true,
+        writable: true,
+        value,
+      });
     installed.add(name);
   }
   epoch += 1;
@@ -93,8 +109,17 @@ export function installWholeRuleTable(
   whole: Readonly<ComponentRulesTable>,
 ): void {
   const source = whole as unknown as Record<string, unknown>;
-  for (const name of Object.keys(table)) delete table[name];
+  for (const name of Object.keys(table)) {
+    delete table[name];
+    delete neutral[name];
+  }
   for (const name of Object.keys(source)) {
+    delete neutral[name];
+    Object.defineProperty(neutral, name, {
+      enumerable: true,
+      configurable: true,
+      get: () => neutralOf(source[name] as object),
+    });
     delete table[name];
     Object.defineProperty(
       table,
@@ -105,6 +130,13 @@ export function installWholeRuleTable(
   }
   wholeInstalled = true;
   epoch += 1;
+}
+
+const neutralRows = new WeakMap<object, unknown>();
+function neutralOf(row: object): unknown {
+  let held = neutralRows.get(row);
+  if (!held) neutralRows.set(row, (held = neutralRules(row)));
+  return held;
 }
 
 /** Changes with every install: a memo made by walking the table is made again (`validate.ts`). */
@@ -129,7 +161,8 @@ export function ruleRowInstalled(name: string): boolean {
 
 /** Empty again — a test installs one scope after another in one module graph. */
 export function resetScopedRuleTableForTest(): void {
-  for (const name of Reflect.ownKeys(table)) delete table[name as string];
+  for (const rows of [table, neutral])
+    for (const name of Reflect.ownKeys(rows)) delete rows[name as string];
   installed.clear();
   wholeInstalled = false;
   epoch += 1;

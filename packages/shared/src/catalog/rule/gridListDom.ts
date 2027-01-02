@@ -26,19 +26,18 @@ export const GRID_LIST_ITEM_COLUMN = {
 
 /** The leading parts, each in its column, across both rows. */
 const LEADING_SELECTORS = {
-  "& .react-aria-Image": GRID_LIST_ITEM_COLUMN.visual,
-  "& .react-aria-Icon": GRID_LIST_ITEM_COLUMN.visual,
-  '& .react-aria-CheckboxField[slot="selection"]':
-    GRID_LIST_ITEM_COLUMN.selection,
-  '& .react-aria-Checkbox[slot="selection"]': GRID_LIST_ITEM_COLUMN.selection,
+  "& @Image": GRID_LIST_ITEM_COLUMN.visual,
+  "& @Icon": GRID_LIST_ITEM_COLUMN.visual,
+  "& @CheckboxField{slot=selection}": GRID_LIST_ITEM_COLUMN.selection,
+  "& @Checkbox{slot=selection}": GRID_LIST_ITEM_COLUMN.selection,
 } as const;
 
 /** The child selectors of the leading visual as the size blocks state them (no `&`). */
 export const GRID_LIST_ITEM_LEADING_CHILDREN = [
-  ".react-aria-Image",
-  ".react-aria-Icon",
-  '.react-aria-CheckboxField[slot="selection"]',
-  '.react-aria-Checkbox[slot="selection"]',
+  "@Image",
+  "@Icon",
+  "@CheckboxField{slot=selection}",
+  "@Checkbox{slot=selection}",
 ] as const;
 
 /**
@@ -59,9 +58,9 @@ export const GRID_LIST_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
     },
   },
   // (a dragged row — the state vocabulary has no `isDragging`, so it stays a selector: componentRulesTable.static.test.ts)
-  "&[data-dragging]": { styles: { opacity: "0.6" } },
+  "&{dragging}": { styles: { opacity: "0.6" } },
   // (a link row — RAC's `data-href` on the row `div`, not an `[href]` the state vocabulary's `isLink` reads)
-  "&[data-href]": { styles: { cursor: "pointer" } },
+  "&{href}": { styles: { cursor: "pointer" } },
   ...Object.fromEntries(
     Object.entries(LEADING_SELECTORS).map(
       ([selector, column]): [string, Entry] => [
@@ -71,7 +70,7 @@ export const GRID_LIST_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
     ),
   ),
   // (an Image with no source shows the Image rule's placeholder fill — the generated Image sheet is not loaded)
-  "& .react-aria-Image": {
+  "& @Image": {
     styles: {
       "grid-column": GRID_LIST_ITEM_COLUMN.visual,
       "grid-row": "1 / 3",
@@ -86,7 +85,7 @@ export const GRID_LIST_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
   },
   // The texts: the label over its description (12), both in the row's colour. (Their one line · wrap is S2
   // ListView `overflowMode` — the item rule's block.)
-  "& .react-aria-Text": {
+  "& @Text": {
     styles: {
       "grid-column": GRID_LIST_ITEM_COLUMN.text,
       color: "inherit",
@@ -94,14 +93,14 @@ export const GRID_LIST_ITEM_ROOT_SELECTORS: Record<string, Entry> = {
       "line-height": "inherit",
     },
   },
-  '& .react-aria-Text[slot="description"]': {
+  "& @Text{slot=description}": {
     styles: {
       "grid-row": "2",
       "font-size": "var(--text-xs)",
       "line-height": "var(--text-xs--line-height)",
     },
   },
-  '& .react-aria-Button[slot="drag"]': {
+  "& @Button{slot=drag}": {
     styles: {
       all: "unset",
       display: "inline-flex",
