@@ -107,7 +107,7 @@ it("FAILS NOW (Phase 4, G2) — a selected ToggleButton's own state color: in th
   }
 });
 
-it("FAILS NOW (Phase 4, G2) — types whose element never gets a state value the document states", async () => {
+it("types whose element gets a state value the document states (`lost` is not judged type by type yet)", async () => {
   const now: Record<string, string[]> = {
     reaches: [],
     lost: [],
@@ -130,7 +130,10 @@ it("FAILS NOW (Phase 4, G2) — types whose element never gets a state value the
         ],
       }));
       const host = markupOf(h, id);
-      const verdict = host.querySelector('[data-catalog-hover~="opacity"]')
+      // (A hidden file input draws nothing — FileTrigger's box is its Button, another node.)
+      const verdict = host.querySelector(
+        '[data-catalog-hover~="opacity"]:not(input[type="file"])',
+      )
         ? "reaches"
         : host.firstElementChild
           ? "lost"

@@ -378,6 +378,11 @@ import {
   catalogTagGroupActionLabel,
 } from "./presence";
 import {
+  catalogDrawnRecord,
+  catalogDrawnRecords,
+  catalogEffectiveState,
+} from "./drawnState";
+import {
   CATALOG_EMPTY_DROP_SPOT_STYLE,
   catalogEmptyDropSpot,
 } from "./elementless";
@@ -520,6 +525,8 @@ export interface CatalogConsumerNode {
   readonly showWhen?: ResolvedCatalogNode["showWhen"];
   /** The values each state gives the drawn root (`ResolvedCatalogNode.stateVisual`). */
   readonly stateVisual?: ResolvedCatalogNode["stateVisual"];
+  /** On a drawn record (`drawnRecord`): what its matched state rows write over its rest values. */
+  readonly stateWrites?: ResolvedCatalogNode["visual"];
   /**
    * Values the owning RAC component gives this sub-part (`catalogDerivedProps` — a progress
    * track's fill): the Canvas paints them over the resolved props; the DOM owner renders its own.
@@ -3299,6 +3306,27 @@ export class CatalogCompositionRoot {
   }
   get canvasInputs(): ReadonlyMap<string, CatalogConsumerNode> {
     return this.records;
+  }
+  /**
+   * `record` as the Canvas draws it: its authored state values over its rest values for the states
+   * that are on (ADR-359 §4).
+   */
+  readonly drawnRecord = (record: CatalogConsumerNode): CatalogConsumerNode =>
+    catalogDrawnRecord(record, () =>
+      catalogEffectiveState(
+        record,
+        (id) => this.records.get(id),
+        this.typeOf,
+        this.state,
+      ),
+    );
+  private drawnView?: ReadonlyMap<string, CatalogConsumerNode>;
+  /** `canvasInputs` as drawn — what the Canvas lays out and paints. */
+  get drawnInputs(): ReadonlyMap<string, CatalogConsumerNode> {
+    return (this.drawnView ??= catalogDrawnRecords(
+      this.records,
+      this.drawnRecord,
+    ));
   }
   get domInputs(): ReadonlyMap<string, CatalogConsumerNode> {
     return this.records;
@@ -7303,6 +7331,16 @@ export class CatalogCompositionRoot {
      */
     withoutAddedRoom = false,
   ): Record<string, unknown> {
+    // (A root the browser lays out states them with the state sheet instead — a virtual list reads
+    // this style there.)
+    if (!this.drawsDomOnly) {
+      record = this.drawnRecord(record);
+      const rest = get;
+      get = (id) => {
+        const held = rest(id);
+        return held && this.drawnRecord(held);
+      };
+    }
     // (A tag past its group's `maxRows` rows leaves the flow — `settleTagRows`.)
     if (this.tagRows.get(record.parentId)?.hidden.includes(record.id))
       return { display: "none" };

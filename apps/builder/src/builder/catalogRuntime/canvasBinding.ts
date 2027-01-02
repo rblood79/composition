@@ -754,9 +754,9 @@ function tokenInputChips(
     return undefined;
   const tokens = catalogTokenRanges(node.props.children);
   if (tokens.length === 0) return undefined;
-  let field = root.canvasInputs.get(node.parentId);
+  let field = root.drawnInputs.get(node.parentId);
   while (field && root.typeOf(field) !== "TokenField")
-    field = root.canvasInputs.get(field.parentId);
+    field = root.drawnInputs.get(field.parentId);
   const chip = catalogTokenChip(
     node.props.size,
     {
@@ -1095,7 +1095,7 @@ function ownerDrawnPart(
     depth: number,
   ): { readonly id: string; readonly primitive: string } | undefined => {
     for (const id of ids) {
-      const child = root.canvasInputs.get(id);
+      const child = root.drawnInputs.get(id);
       if (!child) continue;
       const childType = root.typeOf(child);
       if (OWNER_DRAWN_PART_OWNERS[childType] === type)
@@ -1129,7 +1129,7 @@ function ownerDrawnPartNodeData(
   // (Through the owner's RAC button — `OWNER_DRAWN_PART_HOSTS` — and the layout frames around the
   // part or the button: `catalogPartParent`.)
   const partParent = (record: CatalogConsumerNode) =>
-    catalogPartParent(record, (id) => root.canvasInputs.get(id), root.typeOf);
+    catalogPartParent(record, (id) => root.drawnInputs.get(id), root.typeOf);
   const parent = partParent(node);
   const owner =
     parent && OWNER_DRAWN_PART_HOSTS[root.typeOf(parent)]
@@ -1163,7 +1163,7 @@ function ganttBodyPlace(
 ): { bodyY: number; bodyHeight: number } | undefined {
   let y = 0;
   for (let at: CatalogConsumerNode | undefined = node; at;) {
-    const parent = root.canvasInputs.get(at.parentId);
+    const parent = root.drawnInputs.get(at.parentId);
     const box = root.getGeometry([at.id]).get(at.id);
     if (!parent || !box) return undefined;
     y += box.y;
@@ -1198,20 +1198,20 @@ function ganttHandlePlace(
     return undefined;
   const left = (id: string): number | undefined => {
     let x = 0;
-    for (let at = root.canvasInputs.get(id); at;) {
+    for (let at = root.drawnInputs.get(id); at;) {
       const box = root.getGeometry([at.id]).get(at.id);
       if (!box) return undefined;
       x += box.x;
       if (at.id === table.id) return x;
-      at = root.canvasInputs.get(at.parentId);
+      at = root.drawnInputs.get(at.parentId);
     }
     return undefined;
   };
   const header = table.children
-    .map((id) => root.canvasInputs.get(id))
+    .map((id) => root.drawnInputs.get(id))
     .find((child) => child && root.typeOf(child) === "TableHeader");
   const column = header?.children
-    .map((id) => root.canvasInputs.get(id))
+    .map((id) => root.drawnInputs.get(id))
     .find(
       (child) =>
         child &&
@@ -1254,11 +1254,7 @@ function ruleShapeInput(
   // content's `Button[slot=chevron]`, or to none.)
   const childPrimitive =
     ownerDrawnPart(root, node)?.primitive ??
-    (catalogTreeItemContent(
-      node,
-      (id) => root.canvasInputs.get(id),
-      root.typeOf,
-    )
+    (catalogTreeItemContent(node, (id) => root.drawnInputs.get(id), root.typeOf)
       ? "leading_icon"
       : undefined);
   // A TokenInput draws its own placeholder over its tag children: shown childless so its rule is
@@ -1276,7 +1272,7 @@ function ruleShapeInput(
     ...(flexWords ? { paintProps: { _flexWords: flexWords } } : {}),
     ...(isGanttPart(node.props)
       ? (() => {
-          const table = timelineOwner(node, (id) => root.canvasInputs.get(id));
+          const table = timelineOwner(node, (id) => root.drawnInputs.get(id));
           const body = ganttBodyPlace(root, node);
           return {
             paintProps: {
@@ -1347,7 +1343,7 @@ function inputTruncates(
   if (root.typeOf(node) !== "Input") return false;
   const field = catalogFieldOfInput(
     node,
-    (id) => root.canvasInputs.get(id),
+    (id) => root.drawnInputs.get(id),
     root.typeOf,
   );
   if (field && root.typeOf(field) === "TextArea") return false;
@@ -1370,7 +1366,7 @@ function inputClips(
   if (root.typeOf(node) !== "Input") return false;
   const field = catalogFieldOfInput(
     node,
-    (id) => root.canvasInputs.get(id),
+    (id) => root.drawnInputs.get(id),
     root.typeOf,
   );
   if (!field || root.typeOf(field) !== "TextArea") return false;
@@ -1392,7 +1388,7 @@ function fieldBoxShapeInput(
   node: CatalogConsumerNode,
   rect: Rect,
 ): CatalogRuleShapeInput {
-  const get = (id: string) => root.canvasInputs.get(id);
+  const get = (id: string) => root.drawnInputs.get(id);
   const box = catalogFieldBox(node, get, root.typeOf);
   if (box) {
     const rule = root.runtime.graph.library.rules.get("Input" as never);
@@ -1602,7 +1598,7 @@ function rulePartNodeData(
   // the value from its rule (71922bd0f), a trigger · value lineHeight edit reached the DOM only.
   const metrics =
     type === "SelectValue"
-      ? catalogTextMetrics(original, root.canvasInputs.get(original.parentId))
+      ? catalogTextMetrics(original, root.drawnInputs.get(original.parentId))
       : undefined;
   const lineHeight =
     metrics?.lineHeight !== undefined
@@ -1662,7 +1658,7 @@ function paintedNodeData(
     return hiddenNode(input, rect);
   // A tree item's paint is its row's (`catalogItemRowContent`): the column draws nothing — its
   //   opacity · transform would take the child rows along — and the row content draws the item's.
-  const get = (id: string) => root.canvasInputs.get(id);
+  const get = (id: string) => root.drawnInputs.get(id);
   if (catalogItemRowContent(input, get, root.typeOf))
     return {
       type: "container",
@@ -1710,7 +1706,7 @@ function itemRowNodeData(
       item,
       rect,
       itemBinding ? bindings[itemBinding] : undefined,
-      root.canvasInputs.get(item.parentId),
+      root.drawnInputs.get(item.parentId),
     ),
   );
   return {
@@ -1738,7 +1734,7 @@ export function catalogItemRowHeight(
   const parts: string[] = [];
   let holdsItems = false;
   for (const id of node.children) {
-    const child = root.canvasInputs.get(id);
+    const child = root.drawnInputs.get(id);
     if (!child) continue;
     if (root.typeOf(child) === type) holdsItems = true;
     else parts.push(id);
@@ -1827,7 +1823,7 @@ function paintedRestNode(
             //  box — no Button paint; its glyph draws itself.)
             catalogSideNavChevronItem(
                 node,
-                (id) => root.canvasInputs.get(id),
+                (id) => root.drawnInputs.get(id),
                 root.typeOf,
               )
             ? container(node, rect)
@@ -1835,7 +1831,7 @@ function paintedRestNode(
                 // (ADR-259 Phase 2: a prefix box Group draws the Input rule's box — not a Group's.)
                 !catalogFieldBox(
                   node,
-                  (id) => root.canvasInputs.get(id),
+                  (id) => root.drawnInputs.get(id),
                   root.typeOf,
                 )
               ? ruleDrawnPart(node)
@@ -1948,7 +1944,7 @@ function textColorOf(
   for (
     let at: CatalogConsumerNode | undefined = node;
     at;
-    at = root.canvasInputs.get(at.parentId)
+    at = root.drawnInputs.get(at.parentId)
   ) {
     const color = ownTextColor(at);
     if (typeof color === "string" && color !== "inherit")
@@ -1964,7 +1960,7 @@ function inheritedColorShadows(
 ): string[] {
   const found: string[] = [];
   const visit = (id: string) => {
-    const child = root.canvasInputs.get(id);
+    const child = root.drawnInputs.get(id);
     if (!child || ownTextColor(child) !== undefined) return;
     if (shadowsReadTextColor(child.visual)) found.push(id);
     child.children.forEach(visit);
@@ -2107,9 +2103,9 @@ function ownerPartShadow(
   const type = root.typeOf(node);
   if (!catalogOwnerPartShadowTypes(rules).has(type)) return undefined;
   for (
-    let up = root.canvasInputs.get(node.parentId);
+    let up = root.drawnInputs.get(node.parentId);
     up;
-    up = root.canvasInputs.get(up.parentId)
+    up = root.drawnInputs.get(up.parentId)
   ) {
     const owner = up.ruleId ? rules.get(up.ruleId) : undefined;
     const tree = owner && catalogOwnerPartShadowTree(owner, type);
@@ -2133,7 +2129,7 @@ function ownerPartShadowParts(
   if (!types.length) return [];
   const parts: string[] = [];
   const visit = (id: string) => {
-    const child = root.canvasInputs.get(id);
+    const child = root.drawnInputs.get(id);
     if (!child) return;
     if (types.includes(root.typeOf(child))) parts.push(child.id);
     child.children.forEach(visit);
@@ -2150,7 +2146,7 @@ function subtreeInputs(
   const inputs = new Map<string, CatalogConsumerNode>();
   const visit = (id: string) => {
     if (inputs.has(id)) return;
-    const node = root.canvasInputs.get(id);
+    const node = root.drawnInputs.get(id);
     if (!node) throw new Error(`CATALOG_CANVAS_ROOT_REQUIRED:${id}`);
     inputs.set(id, node);
     node.children.forEach(visit);
@@ -2319,7 +2315,7 @@ function catalogSceneChildIds(
   return [
     row,
     ...node.children.filter((id) => {
-      const child = root.canvasInputs.get(id);
+      const child = root.drawnInputs.get(id);
       return !!child && root.typeOf(child) === "CascaderItem";
     }),
   ];
@@ -2331,7 +2327,7 @@ function cascaderRowParts(
   node: CatalogConsumerNode,
 ): readonly string[] {
   return node.children.filter((id) => {
-    const child = root.canvasInputs.get(id);
+    const child = root.drawnInputs.get(id);
     return !!child && root.typeOf(child) !== "CascaderItem";
   });
 }
@@ -2342,7 +2338,7 @@ function cascaderRowParent(
   node: CatalogConsumerNode,
 ): string | undefined {
   if (root.typeOf(node) === "CascaderItem") return undefined;
-  const item = root.canvasInputs.get(node.parentId);
+  const item = root.drawnInputs.get(node.parentId);
   return item ? cascaderRowOf(item) : undefined;
 }
 
@@ -2377,7 +2373,7 @@ export function catalogCascaderRowData(
     item,
     { ...rect, width: box.width, height: box.height },
     bindingId ? bindings[bindingId] : undefined,
-    root.canvasInputs.get(item.parentId),
+    root.drawnInputs.get(item.parentId),
   );
   return {
     type: "box",
@@ -2403,7 +2399,7 @@ function catalogCanvasHidden(
   for (
     let cursor: CatalogConsumerNode | undefined = node;
     cursor;
-    cursor = root.canvasInputs.get(cursor.parentId)
+    cursor = root.drawnInputs.get(cursor.parentId)
   ) {
     const cached = memo.get(cursor.id);
     if (cached !== undefined) {
@@ -2441,7 +2437,7 @@ export function catalogCanvasNodeData(
   root: CatalogCompositionRoot,
   id: string,
 ): SkiaNodeData {
-  const node = root.canvasInputs.get(id);
+  const node = root.drawnInputs.get(id);
   const rect = root.getGeometry([id]).get(id);
   if (!node || !rect) throw new Error(`CATALOG_CANVAS_LAYOUT_REQUIRED:${id}`);
   if (catalogCanvasHidden(root, node)) return hiddenNode(node, rect);
@@ -2454,7 +2450,7 @@ export function catalogCanvasNodeData(
         node,
         rect,
         bindingId ? bindings[bindingId] : undefined,
-        root.canvasInputs.get(node.parentId),
+        root.drawnInputs.get(node.parentId),
       ),
     ),
   );
@@ -2716,7 +2712,7 @@ function sortMarkData(
   const { arrow, orderGap, orderFont: size } = CATALOG_SORT_MARK;
   // (The DOM's arrow is `currentColor` — the header's color, the one its name Text paints in.)
   const name = wrapper.children
-    .map((child) => root.canvasInputs.get(child))
+    .map((child) => root.drawnInputs.get(child))
     .find((child) => child?.bindingId === "text");
   const color = rgba(
     wrapper.visual.color ??
@@ -3008,7 +3004,7 @@ function collectCatalogScene(
       });
     const rect = geometry.get(node.id);
     if (!rect) throw new Error(`CATALOG_CANVAS_LAYOUT_REQUIRED:${node.id}`);
-    const parent = root.canvasInputs.get(node.parentId);
+    const parent = root.drawnInputs.get(node.parentId);
     // renderCommands consumes these scene fields and registry data; its
     // required legacy source pointer is never read in that module.
     sceneNodes.set(node.id, {
@@ -3358,14 +3354,14 @@ function bindInColorMode(
     allRoots.length === rootIds.length &&
     allRoots.every((id) => drawnRootIds.has(id));
   const boundInputs = fullDocument
-    ? root.canvasInputs
+    ? root.drawnInputs
     : subtreeInputs(root, rootIds);
   const belongsToScene = (id: string): boolean => {
     if (fullDocument) return true;
     for (
       let cursor: string | undefined = id;
       cursor;
-      cursor = root.canvasInputs.get(cursor)?.parentId
+      cursor = root.drawnInputs.get(cursor)?.parentId
     )
       if (drawnRootIds.has(cursor)) return true;
     return false;
@@ -3414,7 +3410,7 @@ function bindInColorMode(
   const unpainted: Array<{ id: string; reason: string }> = [];
   const resolvedBindingIds = new Set<string>();
   // This root owns one live Map for its lifetime; a replacement root creates a new binding.
-  const overflowInputs = root.canvasInputs;
+  const overflowInputs = root.drawnInputs;
   const tree: CatalogOverflowTree = {
     overflowOf: (id) => overflowInputs.get(id)?.visual.overflow,
     childrenOf: (id) => overflowInputs.get(id)?.children ?? [],
@@ -3681,7 +3677,7 @@ function bindInColorMode(
             showAll.id,
             showAll.text,
             root.getGeometry([showAll.id]).get(showAll.id),
-            root.canvasInputs
+            root.drawnInputs
               .get(showAll.listId)
               ?.children.filter((id) => root.tagRowCollapsed(id)),
           ]),
@@ -3691,7 +3687,7 @@ function bindInColorMode(
           .map((menu) => [
             menu,
             root.getGeometry([menu.id]).get(menu.id),
-            root.canvasInputs
+            root.drawnInputs
               .get(menu.listId)
               ?.children.filter((id) => root.breadcrumbCollapsed(id)),
           ]),
@@ -3721,7 +3717,7 @@ function bindInColorMode(
           cursor && !onPath.has(cursor);
           cursor = top.has(cursor)
             ? undefined
-            : root.canvasInputs.get(cursor)?.parentId
+            : root.drawnInputs.get(cursor)?.parentId
         )
           onPath.add(cursor);
 
@@ -3788,7 +3784,7 @@ function bindInColorMode(
     /** Derive a record's Skia data from its bound rect and register it. */
     /** `moved`: the page grid moved it (same box and content) — its picture follows (ADR-266 Phase 4). */
     const registerNode = (id: string, moved = false) => {
-      const node = root.canvasInputs.get(id)!;
+      const node = root.drawnInputs.get(id)!;
       const binding = bindings[bindingKey(node)!];
       const rect = layoutMap.get(id)!;
       registerOwned(
@@ -3807,7 +3803,7 @@ function bindInColorMode(
                       node,
                       rect,
                       binding,
-                      root.canvasInputs.get(node.parentId),
+                      root.drawnInputs.get(node.parentId),
                     ),
                   ),
                   (n) => layoutMap.get(n),
@@ -3968,7 +3964,7 @@ function bindInColorMode(
       });
       if (tagRowsState() !== boundTagRows)
         return rebind("tag-rows", "tag-rows");
-      const input = (id: string) => root.canvasInputs.get(id);
+      const input = (id: string) => root.drawnInputs.get(id);
       // A part node paints from its owner (`ownerDrawnPartNodeData`): it repaints with it, though
       // its own record is unchanged.
       for (const id of [...dirty]) {
@@ -4788,7 +4784,7 @@ function bindInColorMode(
         // A copy: registering a record again rewrites its entries.
         for (const id of [...(imageOwners.get(url) ?? [])]) {
           // A record removed in the same frame goes with its parent's structure change.
-          if (!bound.has(id) || !root.canvasInputs.has(id) || dirty.has(id))
+          if (!bound.has(id) || !root.drawnInputs.has(id) || dirty.has(id))
             continue;
           dirty.add(id);
           seeded += 1;
@@ -4805,7 +4801,7 @@ function bindInColorMode(
     ): number => {
       let seeded = 0;
       for (const [id, node] of bound) {
-        if (dirty.has(id) || !root.canvasInputs.has(id)) continue;
+        if (dirty.has(id) || !root.drawnInputs.has(id)) continue;
         if (
           root.typeOf(node) !== type &&
           !(type === "EventCalendarView" && isGanttPart(node.props))

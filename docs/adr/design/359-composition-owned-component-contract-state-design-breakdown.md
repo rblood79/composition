@@ -1478,3 +1478,24 @@ Phase 1 의 제품 코드는 판독 수정뿐이라 이 판을 최소 복귀판�
 - Duplicate · Detach · 복사 · 잘라내기 뒤 붙여넣기 12가지에서 안내가 없었다.
 - 조건부 Text 를 가진 Button 을 Frame 으로 옮겨도 Preview 의 상태 표시가 유지되고 Menu 의 슬롯 채움이 남는다.
 - 확인하지 않은 것: 이동 뒤의 Canvas 시각 판정 (캡처의 Canvas 쪽이 비어 판정 불가), Select 의 trigger 삭제 거절 (자동화에서 Delete 키가 닿지 않음 — 이 검사 코드는 바꾸지 않았다), CPU 4배 · 실기기.
+
+## 19. Phase 4 기록 (진행 중 · 2027-01-02)
+
+사용자 결정 4 — **지금 DOM 의 표 순서** (상태 행이 인스턴스·원본 범위보다 먼저다).
+
+### 19.1 바뀐 것 (상태 쪽)
+
+- 상태 표 `document/stateTable.ts` — 행 순서 · 막는 상태 · 행을 겹칠 때 축약이 앞 개별 속성을 덮는 규칙. 선택자 · DOM 속성은 `runtime/stateStyles.ts` 에만 있다 (생성 시트 바이트 동일 58,561).
+- `runtime/drawnState.ts` + `CompositionRoot.drawnRecord` · `drawnInputs` — Canvas 는 유효 상태 (prop · 파생 · `displayState`) 에 맞는 작성 상태값을 기본값 위에 겹쳐 그린다. `record.visual` 은 그대로다 (DOM inline · 패널). `canvasBinding.ts` 와 배치 (`recordStyle`) 가 쓴다.
+- `catalogForwardHandlers` 가 상태값 속성·변수도 안쪽 요소로 넘긴다 — ToggleButton (단독 · 그룹) · ActionBar · Disclosure 의 DOM 에 작성 상태값이 닿는다.
+
+### 19.2 확인
+
+- `adr359DrawnState.test.ts` (unit) · `tests/parity/adr359StateRows.browser.test.ts` (Chromium: 여섯 상태 조합의 글자색 · 배경 · 글자 크기 · 위 테두리 · 높이) · `test:adr359`.
+- 기존 문제: 작성 `borderWidth` 는 DOM 상자를 키우고 Canvas 상자는 키우지 않는다 (ToggleButton 36 / 32, 상태값 없이도 같다).
+
+### 19.3 남은 것
+
+- 선택자 분리 (§12 순서 1·5) · G2 판정. `rulePaint` · `quietStyles` 의 조건 입력은 아직 상태 이름이다.
+- 실제 엔진에서 상태값의 글자 크기 · 여백이 켜고 끌 때 배치에 돌아오는지 (`computedFontSize` 상속 포함) 는 높이만 봤다.
+- 상태값이 닿지 않는 type 의 개별 판정, Slider 손잡이의 Canvas 포커스 링, 37건 분류, 자식 상태 파생 (G3), 실제 Builder 확인 · 판독.

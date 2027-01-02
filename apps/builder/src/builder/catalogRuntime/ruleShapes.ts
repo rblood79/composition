@@ -285,7 +285,7 @@ function invalidBorder(input: CatalogRuleShapeInput, shapes: Shape[]): Shape[] {
     input.state,
   );
   if (!color) return shapes;
-  const state = input.state ? input.node.stateVisual?.[input.state] : undefined;
+  const state = input.node.stateWrites;
   if (
     state?.borderColor !== undefined ||
     input.authoredVisual.borderColor !== undefined
@@ -383,7 +383,7 @@ export function catalogRuleShapes(input: CatalogRuleShapeInput): Shape[] {
   );
   if (!border) throw new Error("CATALOG_QUIET_BORDER_UNSUPPORTED");
   const theme = input.theme ?? "light";
-  const state = input.state ? input.node.stateVisual?.[input.state] : undefined;
+  const state = input.node.stateWrites;
   // Quiet releases rest box paint in both consumers. A document's explicit state write still
   // wins, just as the DOM state sheet wins over the quiet selector.
   const fill = state?.backgroundColor ?? state?.fill ?? quiet.background;

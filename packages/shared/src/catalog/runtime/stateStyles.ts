@@ -6,21 +6,40 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import {
+  AUTHORED_STATE_ROWS,
+  STATE_BLOCKED_BY,
+  type StateKey,
+} from "../document/stateTable";
 import type { StateName } from "../document/types";
 import { CATALOG_PRESS_PROPERTY_CSS } from "../rule/pressScale";
 
-/** DOM state predicates, independent of component type. RAC owns its data attributes. */
-const STATES: Readonly<Record<StateName, string>> = {
-  hover: ":is([data-hovered], :hover):not([data-disabled]):not(:disabled)",
+/**
+ * The web connection of each state (ADR-359 §3.1 B): what RAC and the browser mark an element with.
+ * Which states a row needs and what blocks them is the document's (`document/stateTable.ts`).
+ */
+const SIGNALS: Readonly<Record<StateKey, string>> = {
+  hovered: ":is([data-hovered], :hover)",
+  pressed: ":is([data-pressed], :active)",
   focusVisible: ":is([data-focus-visible], :focus-visible)",
-  pressed: ":is([data-pressed], :active):not([data-disabled]):not(:disabled)",
   selected: "[data-selected]",
-  selectedHover:
-    "[data-selected]:is([data-hovered], :hover):not([data-disabled]):not(:disabled)",
-  selectedPressed:
-    "[data-selected]:is([data-pressed], :active):not([data-disabled]):not(:disabled)",
   disabled: ":is([data-disabled], :disabled)",
 };
+const UNBLOCKED: Readonly<Partial<Record<StateKey, string>>> = {
+  disabled: ":not([data-disabled]):not(:disabled)",
+};
+
+function predicateOf(when: readonly StateKey[]): string {
+  const blockers = new Set(when.flatMap((key) => STATE_BLOCKED_BY[key] ?? []));
+  return [
+    ...when.map((key) => SIGNALS[key]),
+    ...[...blockers].map((key) => {
+      const off = UNBLOCKED[key];
+      if (!off) throw new Error(`CATALOG_STATE_BLOCKER_UNCONNECTED:${key}`);
+      return off;
+    }),
+  ].join("");
+}
 
 // CSS output capabilities, not visual defaults. Explicit state writes use the same CSS
 // conversion as authored rest values; the sheet only selects which write is active.
@@ -89,17 +108,16 @@ const SUPPORTED = new Set<string>(PROPERTIES);
 export function catalogStateStylesheet(): string {
   return (
     "/* Generated from catalog/runtime/stateStyles.ts. Do not edit. */\n" +
-    Object.entries(STATES)
-      .flatMap(([stateName, predicate]) =>
-        PROPERTIES.map((key) => {
-          const state = cssName(stateName);
-          const property = cssName(key);
-          // Authored state wins over authored rest inline styles. No declaration is emitted for
-          // an absent key, so rest/theme paint and child inheritance remain untouched.
-          return `[data-catalog-${state}~="${property}"]:where(${predicate}) { ${property}: var(--catalog-${state}-${property}) !important; }`;
-        }),
-      )
-      .join("\n") +
+    AUTHORED_STATE_ROWS.flatMap(({ name: stateName, when }) => {
+      const predicate = predicateOf(when);
+      return PROPERTIES.map((key) => {
+        const state = cssName(stateName);
+        const property = cssName(key);
+        // Authored state wins over authored rest inline styles. No declaration is emitted for
+        // an absent key, so rest/theme paint and child inheritance remain untouched.
+        return `[data-catalog-${state}~="${property}"]:where(${predicate}) { ${property}: var(--catalog-${state}-${property}) !important; }`;
+      });
+    }).join("\n") +
     "\n" +
     // S2 press size variables (`rule/pressScale.ts`) — registered once, outside any layer.
     CATALOG_PRESS_PROPERTY_CSS +
