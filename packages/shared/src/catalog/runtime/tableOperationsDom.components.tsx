@@ -29,6 +29,7 @@ import type {
 } from "./tableColumnMenu";
 import { catalogLocalized } from "./localizedStrings";
 import { CATALOG_GLYPH_1EM, catalogLucideGlyph } from "./lucideGlyph";
+import type { Forwarded } from "./forwarded";
 
 /**
  * Inside a Column of a resizable Table: writes RAC's column widths (in collection order — the
@@ -408,7 +409,7 @@ export function CatalogColumnMenuButton({
           ...props,
           className: "catalog-column-menu-button",
           style: { ...style, ...MENU_BUTTON_STYLE },
-        },
+        } satisfies Forwarded<"Button">,
         children,
       )}
       <CatalogColumnMenuItems
@@ -461,7 +462,7 @@ export function CatalogRowPinMenu({ pin }: { pin: CatalogRowPin }): ReactNode {
         className: "table-row-pin-button",
         "aria-label": strings.menu,
         ...({ "data-pinned-side": pin.side } as object),
-      },
+      } satisfies Forwarded<"Button">,
       catalogLucideGlyph(
         pin.side === "none" ? "ellipsis" : "pin",
         CATALOG_GLYPH_1EM,

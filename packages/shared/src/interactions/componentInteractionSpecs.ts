@@ -1,76 +1,15 @@
-import {
-  actionBarSelection,
-  type S2ActionBarSelectionProps,
-} from "./concepts/actionBarSelection";
+import { actionBarSelection } from "./concepts/actionBarSelection";
 /**
  * @fileoverview ADR-280 Phase 1 — the registry's only hand input: which RAC concepts each catalog
  * type has, who owns them, and which capabilities the Preview does not deliver yet.
  *
  * `deriveRegistry` turns this and the concept files into `CAPABILITY_REGISTRY`. Every name a
- * concept brings must exist on the type's installed RAC props — `RacPropsOf` below makes a
- * missing callback or prop a compile error (Decision 1: the installed RAC is the authority).
+ * concept brings must exist on the type's installed RAC props — `RacPropsOf` in `catalog/runtime/receivers.ts`
+ * makes a missing callback or prop a compile error (Decision 1: the installed RAC is the authority).
  *
  * @see docs/adr/completed/280-interactions-rac-surface-registry-controlled-runtime.md
  * @see docs/adr/design/280-interactions-rac-surface-registry-controlled-runtime-breakdown.md §1e-1 · §2
  */
-import type {
-  AutocompleteProps,
-  BreadcrumbsProps,
-  ButtonProps,
-  CalendarProps,
-  CheckboxGroupProps,
-  CheckboxProps,
-  ColorAreaProps,
-  ColumnProps,
-  ColorFieldProps,
-  ColorSliderProps,
-  ColorSwatchPickerProps,
-  ColorWheelProps,
-  ComboBoxProps,
-  DateFieldProps,
-  DatePickerProps,
-  DateRangePickerProps,
-  DialogTriggerProps,
-  DisclosureGroupProps,
-  DisclosureProps,
-  DropZoneProps,
-  FileTriggerProps,
-  FormProps,
-  GridListItemProps,
-  GridListProps,
-  LinkProps,
-  ListBoxItemProps,
-  ListBoxProps,
-  MenuItemProps,
-  MenuProps,
-  NavigationTreeProps,
-  MenuTriggerProps,
-  ModalOverlayProps,
-  NumberFieldProps,
-  PopoverProps,
-  RadioGroupProps,
-  RadioProps,
-  RangeCalendarProps,
-  RowProps,
-  SearchFieldProps,
-  SelectProps,
-  SliderProps,
-  SwitchProps,
-  TabProps,
-  TableProps,
-  TabsProps,
-  TagGroupProps,
-  TagProps,
-  TextFieldProps,
-  TimeFieldProps,
-  ToggleButtonGroupProps,
-  ToggleButtonProps,
-  TooltipProps,
-  TooltipTriggerComponentProps,
-  TreeItemProps,
-  TreeProps,
-} from "react-aria-components";
-import type { DragAndDropOptions } from "react-aria-components/useDragAndDrop";
 import { action, itemAction, menuClose, rowAction } from "./concepts/action";
 import {
   chartActive,
@@ -81,15 +20,10 @@ import {
 } from "./concepts/chart";
 import {
   sidePanelCollapse,
-  type S2SideNavPanelCollapseProps,
   resizablePanelCollapse,
   resizablePanelSize,
-  type ResizablePanelCollapseProps,
 } from "./concepts/collapse";
-import {
-  groupAction,
-  type S2TagGroupActionProps,
-} from "./concepts/groupAction";
+import { groupAction } from "./concepts/groupAction";
 import { collectionDragDrop } from "./concepts/collectionDragDrop";
 import { expansionKeys, expansionOne } from "./concepts/expansion";
 import { dragDrop, fileSelect } from "./concepts/files";
@@ -127,24 +61,15 @@ import {
   singleSelectionValue,
 } from "./concepts/singleSelection";
 import { sort } from "./concepts/sort";
-import {
-  stepCompletion,
-  stepSelection,
-  type StepListStateProps,
-} from "./concepts/stepList";
+import { stepCompletion, stepSelection } from "./concepts/stepList";
 import {
   scheduleView,
   schedulePeriod,
   scheduleTaskChange,
   ganttScale,
-  type GanttScaleProps,
-  type ScheduleStateProps,
 } from "./concepts/schedule";
-import { cascaderValue, type CascaderStateProps } from "./concepts/cascader";
-import {
-  filterConditions,
-  type FilterBarStateProps,
-} from "./concepts/filterBar";
+import { cascaderValue } from "./concepts/cascader";
+import { filterConditions } from "./concepts/filterBar";
 import { toggle } from "./concepts/toggle";
 import {
   valueColor,
@@ -489,190 +414,3 @@ export const COMPONENT_INTERACTION_SPECS = {
     ],
   },
 } as const satisfies Record<string, ComponentInteractionSpec>;
-
-// ── compile-time check: every derived name exists on the type's installed RAC props ──────
-
-/**
- * The installed RAC props of each spec'd type. S2-only types read the RAC component S2 builds on
- * (CardView → GridList · ContextualHelp → DialogTrigger · TextArea → TextField). A collection that
- * drags and drops takes `useDragAndDrop`'s options through its `dragAndDropHooks` (ADR-284 Phase 5).
- */
-/**
- * ADR-281 — a page root's · frame's props: RAC context props they pass down and S2 `Provider`'s
- * `locale` · `colorScheme` (S2 is not a dependency of this package — its `ColorScheme` is
- * `'light' | 'dark'`, `Provider.d.ts:5`).
- */
-type PageRootProps = Pick<ButtonProps, "isDisabled"> &
-  Pick<TextFieldProps, "isReadOnly" | "isRequired"> & {
-    locale?: string;
-    colorScheme?: "light" | "dark";
-  };
-
-/**
- * ADR-315 Phase 4 — the Table state's column slices as props a Do writes (composition extensions —
- * RAC's Table has none, `concepts/tableColumns.ts`).
- */
-interface TableColumnStateProps {
-  visibleColumns?: Iterable<string>;
-  /** ADR-317 Phase 4 — the viewer's several-cell write (`concepts/tableEditing.ts`). */
-  onCellsChange?: (event: {
-    keys: readonly string[];
-    items: readonly unknown[];
-    cells: readonly { key: string; field: string }[];
-  }) => void;
-}
-/** ADR-315 Phase 5 증분 5f — a Table row's pinned side (`concepts/tableColumns.ts` `rowPinning`). */
-interface RowStateProps {
-  pinned?: "none" | "top" | "bottom";
-}
-interface ColumnStateProps {
-  pinned?: "none" | "start" | "end";
-  filterValue?: string;
-}
-
-interface RacPropsOf {
-  ActionBar: S2ActionBarSelectionProps;
-  SelectBoxGroup: ListBoxProps<object>;
-  SelectBox: ListBoxItemProps;
-  Button: ButtonProps;
-  ActionButton: ButtonProps;
-  Link: LinkProps;
-  LinkButton: LinkProps;
-  FileTrigger: FileTriggerProps;
-  DropZone: DropZoneProps;
-  Checkbox: CheckboxProps;
-  ToggleButton: ToggleButtonProps;
-  Switch: SwitchProps;
-  CheckboxGroup: CheckboxGroupProps;
-  ToggleButtonGroup: ToggleButtonGroupProps;
-  RadioGroup: RadioGroupProps;
-  TextField: TextFieldProps;
-  TextArea: TextFieldProps;
-  SearchField: SearchFieldProps;
-  NumberField: NumberFieldProps;
-  ColorField: ColorFieldProps;
-  Slider: SliderProps;
-  Rating: SliderProps;
-  RangeSlider: SliderProps;
-  SegmentedControl: TabsProps;
-  SegmentedControlItem: ToggleButtonProps;
-  ColorArea: ColorAreaProps;
-  ColorSlider: ColorSliderProps;
-  ColorWheel: ColorWheelProps;
-  ColorSwatchPicker: ColorSwatchPickerProps;
-  Select: SelectProps<object>;
-  ComboBox: ComboBoxProps<object>;
-  Autocomplete: AutocompleteProps;
-  ListBox: ListBoxProps<object> & DragAndDropOptions;
-  GridList: GridListProps<object> & DragAndDropOptions;
-  CardView: GridListProps<object>;
-  Chart: ChartSelectionProps & ChartLegendStateProps;
-  body: PageRootProps;
-  frame: Omit<PageRootProps, "colorScheme">;
-  Table: TableProps & DragAndDropOptions & TableColumnStateProps;
-  Gantt: Pick<
-    ScheduleStateProps,
-    "onEventChange" | "referenceDate" | "defaultDate" | "onPeriodChange"
-  > &
-    GanttScaleProps;
-  Column: ColumnProps & ColumnStateProps;
-  Tree: TreeProps<object> & DragAndDropOptions;
-  SideNav: NavigationTreeProps<object>;
-  SideNavPanel: S2SideNavPanelCollapseProps;
-  ResizablePanel: ResizablePanelCollapseProps;
-  TagGroup: TagGroupProps & S2TagGroupActionProps;
-  Menu: MenuProps<object>;
-  Breadcrumbs: BreadcrumbsProps<object>;
-  Tabs: TabsProps;
-  StepList: StepListStateProps;
-  EventCalendar: ScheduleStateProps;
-  Cascader: CascaderStateProps;
-  FilterBar: FilterBarStateProps;
-  Disclosure: DisclosureProps;
-  Accordion: DisclosureGroupProps;
-  MenuTrigger: MenuTriggerProps;
-  DialogTrigger: DialogTriggerProps;
-  TooltipTrigger: TooltipTriggerComponentProps;
-  ContextualHelp: DialogTriggerProps;
-  Modal: ModalOverlayProps;
-  Tooltip: TooltipProps;
-  Popover: PopoverProps;
-  DateField: DateFieldProps<never>;
-  TimeField: TimeFieldProps<never>;
-  DatePicker: DatePickerProps<never>;
-  DateRangePicker: DateRangePickerProps<never>;
-  Calendar: CalendarProps<never>;
-  RangeCalendar: RangeCalendarProps<never>;
-  Form: FormProps;
-  ListBoxItem: ListBoxItemProps;
-  GridListItem: GridListItemProps;
-  TreeItem: TreeItemProps;
-  Row: RowProps<object> & RowStateProps;
-  Tag: TagProps;
-  MenuItem: MenuItemProps;
-  Tab: TabProps;
-  Radio: RadioProps;
-}
-
-/**
- * ADR-327 Phase 3 — Chart 의 선택 · 실행 표면. RAC 에 Chart 가 없어 설치본 ListBox 의 이름 · 타입을 그대로 고른다 (사용자
- * 결정 4 — 그림 영역 = listbox, 표식 = option).
- */
-export type ChartSelectionProps = Pick<
-  ListBoxProps<object>,
-  | "selectionMode"
-  | "selectedKeys"
-  | "defaultSelectedKeys"
-  | "onSelectionChange"
-  | "disallowEmptySelection"
-  | "onAction"
->;
-
-/**
- * ADR-327 Phase 4 — a Chart's legend state (React Spectrum Charts `hiddenSeries`; `onHiddenSeriesChange` is a
- * composition extension) and its highlight (`concepts/chart.ts`).
- */
-interface ChartLegendStateProps {
-  hiddenSeries?: readonly string[];
-  defaultHiddenSeries?: readonly string[];
-  onHiddenSeriesChange?: (keys: string[]) => void;
-  highlight?: readonly string[];
-  /** ADR-352 Phase 3 — observed states (nothing writes them). */
-  activeValue?: Readonly<Record<string, unknown>>;
-  onActiveChange?: (value: Readonly<Record<string, unknown>>) => void;
-  visibleRange?: Readonly<Record<string, unknown>>;
-  onVisibleRangeChange?: (value: Readonly<Record<string, unknown>>) => void;
-  /** ADR-352 G7 — the chosen marks' field values (observed). */
-  selectedValues?: readonly unknown[];
-  onSelectedValuesChange?: (values: readonly unknown[]) => void;
-}
-
-type Specs = typeof COMPONENT_INTERACTION_SPECS;
-type NamesOfConcept<C> = C extends {
-  events: readonly (infer E)[];
-}
-  ? | E
-    | (C extends { hiddenEvents: readonly (infer H)[] } ? H : never)
-    | (C extends { state: { prop: infer P; callback: infer B } }
-        ? P | Exclude<B, "">
-        : never)
-    | (C extends { state: { defaultProp: infer D } } ? D : never)
-  : never;
-type NamesOfSpec<S> = S extends { concepts: readonly (infer U)[] }
-  ? U extends { concept: infer C }
-    ? NamesOfConcept<C>
-    : never
-  : never;
-/** Per type: the derived names its RAC props lack (must be `never`). */
-type MissingOnRac = {
-  [K in keyof Specs]: K extends keyof RacPropsOf
-    ? Exclude<NamesOfSpec<Specs[K]>, keyof RacPropsOf[K]>
-    : "no RacPropsOf entry";
-};
-/**
- * A type in the specs without its RAC props, or a name RAC does not declare, fails here — the
- * error names the type (property) and the missing names.
- */
-export const RAC_SURFACE_CHECK = null as unknown as MissingOnRac satisfies {
-  [K in keyof Specs]: never;
-};

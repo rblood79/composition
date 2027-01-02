@@ -3,12 +3,9 @@
     "shows": true
   },
   "unnamed": {
-    "shows": false,
-    "move": "STATE_OWNER_UNLINKED",
-    "document": "kept"
-  },
-  "again": {
+    "shows": true,
     "move": "moved",
-    "shows": true
+    "shownAfter": true,
+    "reported": ["state:ActionButton", "state:Button"]
   }
 }

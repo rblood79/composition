@@ -18,11 +18,17 @@ export function catalogStateChildren(
   children: () => ReactNode[],
   /** Composition state keys over RAC's render props (an unavailable MenuItem's — S2 §9.3). */
   extra?: Readonly<Record<string, unknown>>,
-): (values: Readonly<Record<string, unknown>>) => ReactElement {
+): <V extends object>(values: V) => ReactElement {
+  // (RAC's render props are an interface — the frame reads them by key.)
   return (values) =>
     createElement(
       CatalogStateFrame,
-      { ownerId, values: extra ? { ...values, ...extra } : values },
+      {
+        ownerId,
+        values: (extra ? { ...values, ...extra } : values) as Readonly<
+          Record<string, unknown>
+        >,
+      },
       ...children(),
     );
 }

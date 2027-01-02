@@ -11,6 +11,7 @@ import {
   type CalendarDate,
   type DateValue,
 } from "@internationalized/date";
+import type { TimeValue } from "react-aria-components/TimeField";
 import { parseDateValue } from "../../state/dateValue";
 
 const TIME_GRANULARITIES: ReadonlySet<string> = new Set([
@@ -50,12 +51,15 @@ export function catalogDateValue(
     : date;
 }
 
+const isTimeObject = (value: unknown): value is TimeValue =>
+  !!value && typeof value === "object" && "hour" in value;
+
 /**
  * A TimeField prop's ISO text as RAC's `TimeValue`: a time (`10:30`), or the time of a date and
  * time · a zoned value (RAC takes those as they are — `TimeValue`). A date-only text is none.
  */
-export function catalogTimeValue(value: unknown): unknown {
-  if (value && typeof value === "object" && "hour" in value) return value;
+export function catalogTimeValue(value: unknown): TimeValue | undefined {
+  if (isTimeObject(value)) return value;
   if (typeof value !== "string") return undefined;
   const parsed = parseDateValue(value);
   return parsed && parsed.kind !== "date" ? parsed.value : undefined;

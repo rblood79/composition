@@ -9,10 +9,9 @@
     "judged": 4,
     "unlisted": {
       "refused:NESTING_NOT_ALLOWED": 21,
-      "refused:PROP_CHOICE_MISMATCH": 4,
-      "refused:PROP_COMBINATION_MISMATCH": 3,
-      "refused:PROP_TYPE_MISMATCH": 3,
-      "saved": 316
+      "refused:PROP_TYPE_MISMATCH": 2,
+      "refused:VALUE_NOT_LISTED": 310,
+      "saved": 14
     }
   },
   "rows": [
@@ -22,7 +21,7 @@
       "list": "closed",
       "values": ["fill", "outline"],
       "judged": ["fill", "outline"],
-      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Button",
@@ -30,7 +29,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Button",
@@ -38,7 +37,7 @@
       "list": "closed",
       "values": ["button", "submit", "reset"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "LinkButton",
@@ -46,7 +45,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "LinkButton",
@@ -62,7 +61,7 @@
       "list": "closed",
       "values": ["fill", "outline"],
       "judged": ["fill", "outline"],
-      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ActionButton",
@@ -70,7 +69,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ActionButtonGroup",
@@ -78,7 +77,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ActionButtonGroup",
@@ -86,7 +85,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ActionButtonGroup",
@@ -94,7 +93,7 @@
       "list": "closed",
       "values": ["regular", "compact"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ToggleButton",
@@ -102,7 +101,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ToggleButtonGroup",
@@ -110,7 +109,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ToggleButtonGroup",
@@ -118,7 +117,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ToggleButtonGroup",
@@ -126,7 +125,7 @@
       "list": "closed",
       "values": ["compact", "regular"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ToggleButtonGroup",
@@ -134,7 +133,7 @@
       "list": "closed",
       "values": ["single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ButtonGroup",
@@ -142,7 +141,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ButtonGroup",
@@ -150,7 +149,7 @@
       "list": "closed",
       "values": ["start", "center", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Toolbar",
@@ -158,7 +157,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Toolbar",
@@ -166,7 +165,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Toolbar",
@@ -174,7 +173,7 @@
       "list": "closed",
       "values": ["regular", "compact"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Link",
@@ -182,7 +181,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Link",
@@ -198,7 +197,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Separator",
@@ -206,7 +205,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Badge",
@@ -214,7 +213,7 @@
       "list": "closed",
       "values": ["bold", "subtle", "outline"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Badge",
@@ -222,7 +221,7 @@
       "list": "closed",
       "values": ["wrap", "truncate"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Text",
@@ -230,7 +229,7 @@
       "list": "closed",
       "values": ["span", "p", "h1", "h2", "h3", "h4", "h5", "h6"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Input",
@@ -246,7 +245,7 @@
       "list": "closed",
       "values": ["user", "environment"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ImageCropper",
@@ -286,7 +285,7 @@
       "list": "closed",
       "values": ["default", "simple", "iconsOnly"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Disclosure",
@@ -294,7 +293,7 @@
       "list": "closed",
       "values": ["compact", "regular", "spacious"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Carousel",
@@ -302,7 +301,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Carousel",
@@ -310,7 +309,7 @@
       "list": "closed",
       "values": ["start", "center", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Accordion",
@@ -318,7 +317,7 @@
       "list": "closed",
       "values": ["compact", "regular", "spacious"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "InlineAlert",
@@ -326,7 +325,7 @@
       "list": "closed",
       "values": ["border", "subtleFill", "boldFill"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "IllustratedMessage",
@@ -334,7 +333,7 @@
       "list": "closed",
       "values": ["vertical", "horizontal"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "LabeledValue",
@@ -342,7 +341,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "LabeledValue",
@@ -350,7 +349,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "StatusLight",
@@ -358,7 +357,7 @@
       "list": "closed",
       "values": ["status"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Avatar",
@@ -389,7 +388,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CalendarMonthPicker",
@@ -405,7 +404,7 @@
       "list": "closed",
       "values": ["compact", "regular", "spacious"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Card",
@@ -421,7 +420,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ResizablePanelGroup",
@@ -429,7 +428,7 @@
       "list": "closed",
       "values": ["line", "pill"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "AvatarGroup",
@@ -445,7 +444,7 @@
       "list": "closed",
       "values": ["compact", "regular", "spacious"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CardView",
@@ -453,7 +452,7 @@
       "list": "closed",
       "values": ["grid", "waterfall"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CardView",
@@ -461,7 +460,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CardView",
@@ -469,7 +468,7 @@
       "list": "closed",
       "values": ["checkbox", "highlight"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -495,7 +494,7 @@
         "layered"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -503,7 +502,7 @@
       "list": "closed",
       "values": ["full", "thin", "medium", "thick", "custom"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -511,7 +510,7 @@
       "list": "closed",
       "values": ["none", "rising", "falling"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -519,7 +518,7 @@
       "list": "closed",
       "values": ["none", "descending", "ascending"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -527,7 +526,7 @@
       "list": "closed",
       "values": ["previous", "first"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -535,7 +534,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -543,7 +542,7 @@
       "list": "closed",
       "values": ["top", "middle", "bottom", "split", "center"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -551,7 +550,7 @@
       "list": "closed",
       "values": ["wiggle", "silhouette"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -559,7 +558,7 @@
       "list": "closed",
       "values": ["front", "all", "none"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -567,7 +566,7 @@
       "list": "closed",
       "values": ["label", "strip", "none"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -575,7 +574,7 @@
       "list": "closed",
       "values": ["year", "month"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -583,7 +582,7 @@
       "list": "closed",
       "values": ["justify", "left", "center", "right"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -591,7 +590,7 @@
       "list": "closed",
       "values": ["mercator", "naturalEarth"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -599,7 +598,7 @@
       "list": "closed",
       "values": ["auto", "input", "value"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -607,7 +606,7 @@
       "list": "closed",
       "values": ["outside", "inside"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -615,7 +614,7 @@
       "list": "closed",
       "values": ["start", "middle", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -623,7 +622,7 @@
       "list": "closed",
       "values": ["top", "bottom"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -631,7 +630,7 @@
       "list": "closed",
       "values": ["count", "percent"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -639,7 +638,7 @@
       "list": "closed",
       "values": ["top", "start", "end", "bottom", "none"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -647,7 +646,7 @@
       "list": "closed",
       "values": ["start", "end", "bottom"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -655,7 +654,7 @@
       "list": "closed",
       "values": ["top", "center", "bottom"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -663,7 +662,7 @@
       "list": "closed",
       "values": ["size", "fixed"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -671,7 +670,7 @@
       "list": "closed",
       "values": ["value", "sets"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -679,7 +678,7 @@
       "list": "closed",
       "values": ["all", "first", "last", "ends"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -687,7 +686,7 @@
       "list": "closed",
       "values": ["none", "lines", "dots"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -705,7 +704,7 @@
         "dashes"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -713,7 +712,7 @@
       "list": "closed",
       "values": ["none", "start", "end", "both"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -721,7 +720,7 @@
       "list": "closed",
       "values": ["none", "linear"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -729,7 +728,7 @@
       "list": "closed",
       "values": ["start", "forecast"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -737,7 +736,7 @@
       "list": "closed",
       "values": ["none", "select", "zoom"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -745,7 +744,7 @@
       "list": "closed",
       "values": ["none", "detail", "overview"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -753,7 +752,7 @@
       "list": "closed",
       "values": ["none", "latest", "history"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -761,7 +760,7 @@
       "list": "closed",
       "values": ["none", "svg", "png", "both"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -769,7 +768,7 @@
       "list": "closed",
       "values": ["count", "sum", "mean"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -777,7 +776,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical", "radial"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -794,7 +793,7 @@
         "oceania"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -802,7 +801,7 @@
       "list": "closed",
       "values": ["none", "10", "20", "30"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -810,7 +809,7 @@
       "list": "closed",
       "values": ["circle", "pin", "square", "diamond", "triangle", "auto"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -818,7 +817,7 @@
       "list": "closed",
       "values": ["plain", "geographic"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -826,7 +825,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -834,7 +833,7 @@
       "list": "closed",
       "values": ["vertical", "horizontal"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -842,7 +841,7 @@
       "list": "closed",
       "values": ["dodged", "stacked", "expand", "centered"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -850,7 +849,7 @@
       "list": "closed",
       "values": ["linear", "monotone", "step"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -858,7 +857,7 @@
       "list": "closed",
       "values": ["value", "category"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -866,7 +865,7 @@
       "list": "closed",
       "values": ["categorical", "mono"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -874,7 +873,7 @@
       "list": "closed",
       "values": ["series", "category"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -882,7 +881,7 @@
       "list": "closed",
       "values": ["polygon", "circle"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -890,7 +889,7 @@
       "list": "closed",
       "values": ["default", "spotlight", "grow"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -898,7 +897,7 @@
       "list": "closed",
       "values": ["pointer", "top"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -906,7 +905,7 @@
       "list": "closed",
       "values": ["auto", "none", "solid", "plain", "dashed", "point"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -914,7 +913,7 @@
       "list": "closed",
       "values": ["auto", "none", "dot", "ring"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -922,7 +921,7 @@
       "list": "closed",
       "values": ["auto", "none", "category", "value", "both"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -930,7 +929,7 @@
       "list": "closed",
       "values": ["none", "previous", "previousDay"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -938,7 +937,7 @@
       "list": "closed",
       "values": ["instant", "eased", "spring"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -946,7 +945,7 @@
       "list": "closed",
       "values": ["total", "active", "share"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -954,7 +953,7 @@
       "list": "closed",
       "values": ["none", "dashed", "solid"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -962,7 +961,7 @@
       "list": "closed",
       "values": ["both", "x", "y"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -970,7 +969,7 @@
       "list": "closed",
       "values": ["end", "start", "center"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -978,7 +977,7 @@
       "list": "closed",
       "values": ["start", "end", "center"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -986,7 +985,7 @@
       "list": "closed",
       "values": ["auto", "none", "30", "45", "60", "90"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -994,7 +993,7 @@
       "list": "closed",
       "values": ["none", "x", "y", "both"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1002,7 +1001,7 @@
       "list": "closed",
       "values": ["auto", "few"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1010,7 +1009,7 @@
       "list": "closed",
       "values": ["all", "x", "y"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1018,7 +1017,7 @@
       "list": "closed",
       "values": ["bottom", "top", "left", "right"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1026,7 +1025,7 @@
       "list": "closed",
       "values": ["none", "value", "share", "both"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1034,7 +1033,7 @@
       "list": "closed",
       "values": ["end", "both"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1042,7 +1041,7 @@
       "list": "closed",
       "values": ["full", "half"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1050,7 +1049,7 @@
       "list": "closed",
       "values": ["all", "auto"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1058,7 +1057,7 @@
       "list": "closed",
       "values": ["solid", "blocks"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1066,7 +1065,7 @@
       "list": "closed",
       "values": ["fields", "bollinger", "confidence"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1074,7 +1073,7 @@
       "list": "closed",
       "values": ["area", "whiskers"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1082,7 +1081,7 @@
       "list": "closed",
       "values": ["solid", "gradient", "stripes"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1090,7 +1089,7 @@
       "list": "closed",
       "values": ["none", "solid", "dashed", "dotted"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1098,7 +1097,7 @@
       "list": "closed",
       "values": ["none", "solid", "dashed", "dotted"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1106,7 +1105,7 @@
       "list": "closed",
       "values": ["none", "solid", "dashed", "dotted"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1114,7 +1113,7 @@
       "list": "closed",
       "values": ["rows", "columns"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1122,7 +1121,7 @@
       "list": "closed",
       "values": ["descending", "ascending"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1130,7 +1129,7 @@
       "list": "closed",
       "values": ["higher", "lower"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1138,7 +1137,7 @@
       "list": "closed",
       "values": ["none", "line", "gradient", "triangle", "polygon"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1146,7 +1145,7 @@
       "list": "closed",
       "values": ["inner", "outer", "edge"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1154,7 +1153,7 @@
       "list": "closed",
       "values": ["none", "inside", "outside"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1162,7 +1161,7 @@
       "list": "closed",
       "values": ["none", "ends", "all"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1170,7 +1169,7 @@
       "list": "closed",
       "values": ["none", "conic", "radial", "stripes"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1188,7 +1187,7 @@
         "dashes"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1196,7 +1195,7 @@
       "list": "closed",
       "values": ["none", "gap", "solid", "dashed"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1204,7 +1203,7 @@
       "list": "closed",
       "values": ["short", "narrow", "none"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1212,7 +1211,7 @@
       "list": "closed",
       "values": ["steps", "gradient"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1220,7 +1219,7 @@
       "list": "closed",
       "values": ["gradient", "source", "target", "single"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1228,7 +1227,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1236,7 +1235,7 @@
       "list": "closed",
       "values": ["squarify", "binary", "slice"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1244,7 +1243,7 @@
       "list": "closed",
       "values": ["square", "circle"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Chart",
@@ -1252,7 +1251,7 @@
       "list": "closed",
       "values": ["linear", "ease", "ease-in", "ease-out", "ease-in-out"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Column",
@@ -1345,7 +1344,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TokenField",
@@ -1353,7 +1352,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TokenField",
@@ -1361,7 +1360,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TextField",
@@ -1369,7 +1368,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TextField",
@@ -1377,7 +1376,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TextField",
@@ -1385,7 +1384,7 @@
       "list": "closed",
       "values": ["text", "email", "password", "search", "tel", "url"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TextField",
@@ -1393,7 +1392,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "OtpInput",
@@ -1401,7 +1400,7 @@
       "list": "closed",
       "values": ["digits", "letters", "alphanumeric", "custom"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "OtpInput",
@@ -1409,7 +1408,7 @@
       "list": "closed",
       "values": ["decimal", "none", "numeric", "tel", "text"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "OtpInput",
@@ -1417,7 +1416,7 @@
       "list": "closed",
       "values": ["start", "center", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TextArea",
@@ -1425,7 +1424,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TextArea",
@@ -1433,7 +1432,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TextArea",
@@ -1441,7 +1440,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "NumberField",
@@ -1449,7 +1448,7 @@
       "list": "closed",
       "values": ["snap", "validate"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "NumberField",
@@ -1457,7 +1456,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "NumberField",
@@ -1465,7 +1464,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "NumberField",
@@ -1473,7 +1472,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "NumberField",
@@ -1527,7 +1526,7 @@
       "list": "closed",
       "values": ["search", "text", "url", "tel", "email", "password"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SearchField",
@@ -1535,7 +1534,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SearchField",
@@ -1543,7 +1542,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SearchField",
@@ -1551,7 +1550,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateField",
@@ -1559,7 +1558,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateField",
@@ -1567,7 +1566,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateField",
@@ -1575,7 +1574,7 @@
       "list": "closed",
       "values": ["day", "hour", "minute", "second"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateField",
@@ -1583,7 +1582,7 @@
       "list": "closed",
       "values": ["12", "24"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateField",
@@ -1591,7 +1590,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateField",
@@ -1660,7 +1659,7 @@
         "roc"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TimeField",
@@ -1668,7 +1667,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TimeField",
@@ -1676,7 +1675,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TimeField",
@@ -1684,7 +1683,7 @@
       "list": "closed",
       "values": ["12", "24"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TimeField",
@@ -1692,7 +1691,7 @@
       "list": "closed",
       "values": ["hour", "minute", "second"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TimeField",
@@ -1700,7 +1699,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TimeField",
@@ -1754,7 +1753,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorField",
@@ -1762,7 +1761,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorField",
@@ -1779,7 +1778,7 @@
         "alpha"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorField",
@@ -1787,7 +1786,7 @@
       "list": "closed",
       "values": ["rgb", "hsl", "hsb"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorField",
@@ -1795,7 +1794,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Form",
@@ -1803,7 +1802,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Form",
@@ -1811,7 +1810,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Form",
@@ -1819,7 +1818,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Form",
@@ -1827,7 +1826,7 @@
       "list": "closed",
       "values": ["native", "aria"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Field",
@@ -1843,7 +1842,7 @@
         "image"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CheckboxGroup",
@@ -1851,7 +1850,7 @@
       "list": "closed",
       "values": ["vertical", "horizontal"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CheckboxGroup",
@@ -1859,7 +1858,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CheckboxGroup",
@@ -1867,7 +1866,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "CheckboxGroup",
@@ -1875,7 +1874,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeSlider",
@@ -1883,7 +1882,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeSlider",
@@ -1891,7 +1890,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeSlider",
@@ -1899,7 +1898,7 @@
       "list": "closed",
       "values": ["thin", "thick"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeSlider",
@@ -1907,7 +1906,7 @@
       "list": "closed",
       "values": ["default", "precise"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SegmentedControl",
@@ -1915,7 +1914,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RadioGroup",
@@ -1923,7 +1922,7 @@
       "list": "closed",
       "values": ["vertical", "horizontal"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RadioGroup",
@@ -1931,7 +1930,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RadioGroup",
@@ -1939,7 +1938,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RadioGroup",
@@ -1947,7 +1946,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Slider",
@@ -1955,7 +1954,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Slider",
@@ -1963,7 +1962,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Slider",
@@ -1971,7 +1970,7 @@
       "list": "closed",
       "values": ["thin", "thick"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Slider",
@@ -1979,7 +1978,7 @@
       "list": "closed",
       "values": ["default", "precise"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ProgressBar",
@@ -1987,7 +1986,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ProgressBar",
@@ -1995,7 +1994,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Meter",
@@ -2003,7 +2002,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Meter",
@@ -2011,7 +2010,7 @@
       "list": "closed",
       "values": ["", "auto", "white", "black"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SelectBoxGroup",
@@ -2019,7 +2018,7 @@
       "list": "closed",
       "values": ["vertical", "horizontal"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SelectBoxGroup",
@@ -2027,7 +2026,7 @@
       "list": "closed",
       "values": ["single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ListBox",
@@ -2035,7 +2034,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ListBoxItem",
@@ -2059,7 +2058,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Select",
@@ -2067,7 +2066,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Select",
@@ -2075,7 +2074,7 @@
       "list": "closed",
       "values": ["single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Select",
@@ -2083,7 +2082,7 @@
       "list": "closed",
       "values": ["bottom", "top"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Select",
@@ -2091,7 +2090,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Select",
@@ -2099,7 +2098,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2107,7 +2106,7 @@
       "list": "closed",
       "values": ["key", "text"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2115,7 +2114,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2123,7 +2122,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2131,7 +2130,7 @@
       "list": "closed",
       "values": ["bottom", "top"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2139,7 +2138,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2147,7 +2146,7 @@
       "list": "closed",
       "values": ["contains", "startsWith"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2155,7 +2154,7 @@
       "list": "closed",
       "values": ["input", "focus", "manual"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ComboBox",
@@ -2163,7 +2162,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Cascader",
@@ -2171,7 +2170,7 @@
       "list": "closed",
       "values": ["drill", "columns", "tree"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Cascader",
@@ -2179,7 +2178,7 @@
       "list": "closed",
       "values": ["level", "deep", "global"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Cascader",
@@ -2187,7 +2186,7 @@
       "list": "closed",
       "values": ["single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Cascader",
@@ -2195,7 +2194,7 @@
       "list": "closed",
       "values": ["path", "leaf"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Cascader",
@@ -2203,7 +2202,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Cascader",
@@ -2211,7 +2210,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Cascader",
@@ -2219,7 +2218,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tabs",
@@ -2227,7 +2226,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tabs",
@@ -2235,7 +2234,7 @@
       "list": "closed",
       "values": ["compact", "regular"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tabs",
@@ -2243,7 +2242,7 @@
       "list": "closed",
       "values": ["show", "hide"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tabs",
@@ -2251,7 +2250,7 @@
       "list": "closed",
       "values": ["automatic", "manual"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tab",
@@ -2267,7 +2266,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TagGroup",
@@ -2275,7 +2274,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TagGroup",
@@ -2283,7 +2282,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TagGroup",
@@ -2291,7 +2290,7 @@
       "list": "closed",
       "values": ["toggle", "replace"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tag",
@@ -2307,7 +2306,7 @@
       "list": "closed",
       "values": ["stack", "grid", "waterfall"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "GridList",
@@ -2315,7 +2314,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "GridList",
@@ -2323,7 +2322,7 @@
       "list": "closed",
       "values": ["checkbox", "highlight"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "GridList",
@@ -2331,7 +2330,7 @@
       "list": "closed",
       "values": ["truncate", "wrap"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "GridListItem",
@@ -2462,7 +2461,7 @@
         "roc"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "EventCalendar",
@@ -2470,7 +2469,7 @@
       "list": "closed",
       "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2478,7 +2477,7 @@
       "list": "closed",
       "values": ["day", "week", "month", "quarter", "year"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2540,7 +2539,7 @@
       "list": "closed",
       "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2548,7 +2547,7 @@
       "list": "closed",
       "values": ["single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2556,7 +2555,7 @@
       "list": "closed",
       "values": ["allow", "clamp", "reject"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2564,7 +2563,7 @@
       "list": "closed",
       "values": ["inside", "outside", "auto"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2572,7 +2571,7 @@
       "list": "closed",
       "values": ["vertical", "both", "none"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2597,7 +2596,7 @@
         "infinite"
       ],
       "judged": null,
-      "unlisted": "refused:PROP_TYPE_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2605,7 +2604,7 @@
       "list": "closed",
       "values": ["line", "pill"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Gantt",
@@ -2613,7 +2612,7 @@
       "list": "closed",
       "values": ["compact", "regular", "spacious"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Timeline",
@@ -2621,7 +2620,7 @@
       "list": "closed",
       "values": ["vertical", "horizontal"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Timeline",
@@ -2629,7 +2628,7 @@
       "list": "closed",
       "values": ["end", "start", "alternate"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TimelineItem",
@@ -2645,7 +2644,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Menu",
@@ -2653,7 +2652,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "MenuTrigger",
@@ -2661,7 +2660,7 @@
       "list": "closed",
       "values": ["press", "longPress", "contextMenu"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "MenuTrigger",
@@ -2669,7 +2668,7 @@
       "list": "closed",
       "values": ["bottom", "top", "left", "right", "start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "MenuTrigger",
@@ -2677,7 +2676,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "FilterBar",
@@ -2685,7 +2684,7 @@
       "list": "closed",
       "values": ["chips", "builder"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "FilterBar",
@@ -2693,7 +2692,7 @@
       "list": "closed",
       "values": ["S", "M", "L"],
       "judged": ["S", "M", "L"],
-      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tree",
@@ -2701,7 +2700,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Tree",
@@ -2709,7 +2708,7 @@
       "list": "closed",
       "values": ["checkbox", "highlight"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TreeItem",
@@ -2725,7 +2724,7 @@
       "list": "closed",
       "values": ["group", "region", "presentation"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SideNavItem",
@@ -2741,7 +2740,7 @@
       "list": "closed",
       "values": ["compact", "regular", "spacious"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Table",
@@ -2749,7 +2748,7 @@
       "list": "closed",
       "values": ["none", "single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Table",
@@ -2757,7 +2756,7 @@
       "list": "closed",
       "values": ["contains", "fuzzy"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Table",
@@ -2765,7 +2764,7 @@
       "list": "closed",
       "values": ["checkbox", "highlight"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Table",
@@ -2773,7 +2772,7 @@
       "list": "closed",
       "values": ["truncate", "wrap"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Table",
@@ -2781,7 +2780,7 @@
       "list": "closed",
       "values": ["leaves", "top", "all"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SheetOverlay",
@@ -2789,7 +2788,7 @@
       "list": "closed",
       "values": ["bottom", "top", "left", "right", "start", "end", "center"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "SheetOverlay",
@@ -2806,7 +2805,7 @@
         "horizontal"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Dialog",
@@ -2814,7 +2813,7 @@
       "list": "closed",
       "values": ["default", "none"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Dialog",
@@ -2822,7 +2821,7 @@
       "list": "closed",
       "values": ["dialog", "alertdialog"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Modal",
@@ -2830,7 +2829,7 @@
       "list": "closed",
       "values": ["S", "M", "L", "XL", "fullscreen", "fullscreenTakeover"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Popover",
@@ -2861,7 +2860,7 @@
         "end bottom"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ContextualHelp",
@@ -2888,7 +2887,7 @@
         "end bottom"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ContextualHelp",
@@ -2896,7 +2895,7 @@
       "list": "closed",
       "values": ["help", "info"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ContextualHelp",
@@ -2904,7 +2903,7 @@
       "list": "closed",
       "values": ["XS", "S"],
       "judged": ["XS", "S"],
-      "unlisted": "refused:PROP_CHOICE_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TooltipTrigger",
@@ -2912,7 +2911,7 @@
       "list": "closed",
       "values": ["hover", "focus"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "TooltipTrigger",
@@ -2920,7 +2919,7 @@
       "list": "closed",
       "values": ["top", "bottom", "left", "right", "start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Calendar",
@@ -2928,7 +2927,7 @@
       "list": "closed",
       "values": ["start", "center", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Calendar",
@@ -2936,7 +2935,7 @@
       "list": "closed",
       "values": ["single", "multiple"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Calendar",
@@ -2944,7 +2943,7 @@
       "list": "closed",
       "values": ["visible", "single"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Calendar",
@@ -3013,7 +3012,7 @@
         "roc"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "Calendar",
@@ -3021,7 +3020,7 @@
       "list": "closed",
       "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeCalendar",
@@ -3029,7 +3028,7 @@
       "list": "closed",
       "values": ["start", "center", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeCalendar",
@@ -3037,7 +3036,7 @@
       "list": "closed",
       "values": ["visible", "single"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeCalendar",
@@ -3106,7 +3105,7 @@
         "roc"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "RangeCalendar",
@@ -3114,7 +3113,7 @@
       "list": "closed",
       "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3122,7 +3121,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3130,7 +3129,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3138,7 +3137,7 @@
       "list": "closed",
       "values": ["day", "hour", "minute", "second"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3146,7 +3145,7 @@
       "list": "closed",
       "values": ["12", "24"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3154,7 +3153,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3162,7 +3161,7 @@
       "list": "closed",
       "values": ["visible", "single"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3231,7 +3230,7 @@
         "roc"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DatePicker",
@@ -3239,7 +3238,7 @@
       "list": "closed",
       "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3247,7 +3246,7 @@
       "list": "closed",
       "values": ["top", "side"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3255,7 +3254,7 @@
       "list": "closed",
       "values": ["start", "end"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3263,7 +3262,7 @@
       "list": "closed",
       "values": ["day", "hour", "minute", "second"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3271,7 +3270,7 @@
       "list": "closed",
       "values": ["icon", "label"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3279,7 +3278,7 @@
       "list": "closed",
       "values": ["12", "24"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3287,7 +3286,7 @@
       "list": "closed",
       "values": ["visible", "single"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3356,7 +3355,7 @@
         "roc"
       ],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "DateRangePicker",
@@ -3364,7 +3363,7 @@
       "list": "closed",
       "values": ["", "sun", "mon", "tue", "wed", "thu", "fri", "sat"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorSwatch",
@@ -3372,7 +3371,7 @@
       "list": "closed",
       "values": ["default", "none", "full"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorArea",
@@ -3380,7 +3379,7 @@
       "list": "closed",
       "values": ["rgb", "hsl", "hsb"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorArea",
@@ -3396,7 +3395,7 @@
         "blue"
       ],
       "judged": null,
-      "unlisted": "refused:PROP_COMBINATION_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorArea",
@@ -3412,7 +3411,7 @@
         "blue"
       ],
       "judged": null,
-      "unlisted": "refused:PROP_COMBINATION_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorSlider",
@@ -3429,7 +3428,7 @@
         "alpha"
       ],
       "judged": null,
-      "unlisted": "refused:PROP_COMBINATION_MISMATCH"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorSlider",
@@ -3437,7 +3436,7 @@
       "list": "closed",
       "values": ["rgb", "hsl", "hsb"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorSlider",
@@ -3445,7 +3444,7 @@
       "list": "closed",
       "values": ["horizontal", "vertical"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorSwatchPicker",
@@ -3453,7 +3452,7 @@
       "list": "closed",
       "values": ["compact", "regular", "spacious"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorSwatchPicker",
@@ -3461,7 +3460,7 @@
       "list": "closed",
       "values": ["none", "default", "full"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     },
     {
       "type": "ColorSwatchPicker",
@@ -3469,7 +3468,7 @@
       "list": "closed",
       "values": ["grid", "stack"],
       "judged": null,
-      "unlisted": "saved"
+      "unlisted": "refused:VALUE_NOT_LISTED"
     }
   ]
 }

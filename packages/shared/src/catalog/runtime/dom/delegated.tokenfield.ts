@@ -22,6 +22,7 @@ import {
   opt,
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const DELEGATED_TOKENFIELD: Record<string, DelegatedDomBinding> = {
   tokenfield: {
@@ -98,6 +99,6 @@ export const DELEGATED_TOKENFIELD: Record<string, DelegatedDomBinding> = {
         ...chrome(input, "Token"),
         style: input.style,
         children: str(input.node.props.children),
-      }),
+      } satisfies Forwarded<"Token">),
   },
 };

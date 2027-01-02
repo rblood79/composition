@@ -6,6 +6,7 @@ import { createElement, type ElementType } from "react";
 import * as RAC from "react-aria-components";
 import { CATALOG_TREE_ISSUE_PROP } from "../tableTreeCell";
 import { type DomBinding } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const BINDINGS_TREE: Readonly<Record<string, DomBinding>> = {
   // ADR-256 Phase 5h: RAC `TreeItemContent` — no element of its own; its children are the row's
@@ -13,7 +14,7 @@ export const BINDINGS_TREE: Readonly<Record<string, DomBinding>> = {
   treeitemcontent: (node, _style, children) =>
     createElement(
       RAC.TreeItemContent as ElementType,
-      { key: node.id },
+      { key: node.id } satisfies Forwarded<"TreeItemContent">,
       ...children,
       node.props[CATALOG_TREE_ISSUE_PROP]
         ? createElement(TreeIssue, {

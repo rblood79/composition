@@ -18,6 +18,7 @@ paths:
 
 ## 1. D2 (Props/API) — 정본 순서 · 게이트 · 마이그레이션 기준
 
+- **역할로 나눈 기준 (ADR-359 결정 1, 2027-01-01)**: 값을 그대로 넘기는 새 동작 속성은 설치된 RAC 수신 부품의 키 · 타입을 먼저 따른다 (ADR-063 표 · AGENTS.md 와 같다). 아래 정본 순서는 디자인 · 콘텐츠 · 조립 · 변환 속성의 이름에 적용한다. 게이트는 type 이 아니라 **키마다** 판정한다 — S2 타입, 수신 부품의 타입, `d2Provenance.ts` 중 하나. S2 타입에 없는 선택지 값 (규칙의 크기 · 변형 축 포함) 은 `CATALOG_D2_VALUE_EXTENSIONS` 에 적는다. 새 쓰기 검사는 `catalogRuntime/newValueCheck.ts` 한 곳이다.
 - **정본 순서 (2026-10-09 사용자 결정 — 「S2 1.8.0 고정 우선」, 1.8.0 은 당시 판 · 지금 고정 판은 아래 1번)**: prop 이름 · 값은 위에서부터 처음 답하는 곳을 따른다.
   1. **S2 `@react-spectrum/s2` 1.8.2** (버전 고정 = `apps/builder/package.json` 의 설치 버전 — 올릴 때는 이 줄과 oracle fixture (`adr295-s2-oracle.json` · `adr259-s2-oracle.json`, 생성기로만 갱신) 를 같이 고친다. Why: rule-why/ssot-hierarchy.md §D2). S2 는 RAC 위에 Spectrum 2 를 얹은 구현이라, 동작 · 상태 · 데이터 prop 은 RAC 이름 그대로이고 (`isSelected` · `selectedKeys` · `orientation` …) 시각 prop 은 Spectrum 축이다 (`variant` · `size` · `isEmphasized` · `fillStyle` · `staticColor` · `isQuiet` · `density`). 이 표면을 그대로 가져오면 D1 과 이름이 충돌하지 않는다. 읽기용 문서는 `react-spectrum` skill (`.claude/skills/react-spectrum/references/components/` — 공식 Agent Skill 스냅샷, 타입과 다르면 설치본).
   2. S2 에 없는 컴포넌트 · 축: **spectrum-design-data** (Spectrum 디자인 정본의 컴포넌트 스키마 — design-data MCP).

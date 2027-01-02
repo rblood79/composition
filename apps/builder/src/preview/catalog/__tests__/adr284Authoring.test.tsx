@@ -1324,7 +1324,7 @@ describe("ADR-352 G7 — a Chart's range filters a list", () => {
     setProps(h, chart, {
       chartType: "bar",
       brush: "zoom",
-      sort: "value-desc",
+      sort: "descending",
     });
     const made = h.add("Chart:range", JOINED, { nodeId: chart });
     expect(catalogFilterConnections(h.graph(), h.list)[0]).toMatchObject({
@@ -1393,15 +1393,15 @@ describe("ADR-352 G7 — a Chart's range filters a list", () => {
       );
     };
     expect(condition()).toMatchObject(span);
-    edit("value-desc");
+    edit("descending");
     expect(condition()).toMatchObject(picked);
     // (One step: the undo takes the sort and the condition back together.)
     h.workspace.undo();
     expect(condition()).toMatchObject(span);
     expect((h.graph().getEntry(chart) as NodeEntry).props.sort).not.toBe(
-      "value-desc",
+      "descending",
     );
-    edit("value-desc");
+    edit("descending");
     h.add("Chart:range", NAME, { nodeId: chart });
     edit("none");
     expect(condition()).toMatchObject(span);

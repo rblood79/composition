@@ -2,6 +2,7 @@ import {
   onBuilderDesignSystemPrepared,
   preparedBuilderDesignSystems,
 } from "./designSystem";
+import { catalogCheckedValues } from "./newValueCheck";
 import { CATALOG_ROW_ITEM_TYPES } from "../../../../../packages/shared/src/catalog/document/collectionItems";
 import { newCatalogEntryId } from "../../../../../packages/shared/src/catalog/document/entryId";
 import { docCounters } from "./docCounters";
@@ -1214,21 +1215,25 @@ export class CatalogWorkspace {
     // Each element the action creates gets its author DOM id (the old `customId`) in this step.
     // What stands directly in a preset's layout takes its place among the slots, in this step.
     // Rows 「자동」 grids close the rows the step left empty (Figma), in the same step.
+    // New values of closed lists are judged here (ADR-359) — the one way an edit comes in; undo,
+    // redo and the Preview replica do not pass.
     const executed = this.root.execute(
-      catalogAutoHtmlIds(
-        this.runtime.graph,
-        catalogGridAutoRows(
-          catalogLooseContentPlaces(
-            isComponentsView(view)
-              ? catalogOriginEditCommand(
-                  this.runtime.graph,
-                  command,
-                  this.newId,
-                  // (A locked Library: its copies take no edit — ADR-282.)
-                  !this.libraryUnlocked,
-                )
-              : command,
-            this.newId,
+      catalogCheckedValues(command, (asked) =>
+        catalogAutoHtmlIds(
+          this.runtime.graph,
+          catalogGridAutoRows(
+            catalogLooseContentPlaces(
+              isComponentsView(view)
+                ? catalogOriginEditCommand(
+                    this.runtime.graph,
+                    asked,
+                    this.newId,
+                    // (A locked Library: its copies take no edit — ADR-282.)
+                    !this.libraryUnlocked,
+                  )
+                : asked,
+              this.newId,
+            ),
           ),
         ),
       ),

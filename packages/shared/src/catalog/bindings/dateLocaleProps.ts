@@ -69,6 +69,7 @@ const BROWSER = { value: "", label: "Browser default" };
 
 export const DATE_LOCALE_PROP: PropContract = {
   kind: "enum",
+  allowsOtherValues: true,
   label: "Locale",
   section: "locale",
   options: [
@@ -143,6 +144,7 @@ const TIME_ZONES: readonly string[] = [
 
 export const TIME_ZONE_PROP: PropContract = {
   kind: "enum",
+  allowsOtherValues: true,
   label: "Time zone",
   section: "locale",
   options: [

@@ -31,6 +31,7 @@ import {
   runtimeState,
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
+import type { Forwarded } from "../forwarded";
 
 /** An Accordion's Disclosures (any depth — RAC context) over the DOM inputs. */
 const groupDisclosures = (
@@ -82,7 +83,7 @@ export const DELEGATED_DISCLOSURE: Record<string, DelegatedDomBinding> = {
                   isDisabled: bool(props.isDisabled),
                   isExpanded: expanded,
                   onExpandedChange,
-                },
+                } satisfies Forwarded<"Disclosure">,
                 ...renderAll(input, children(input)),
               ),
             ),
@@ -145,7 +146,7 @@ export const DELEGATED_DISCLOSURE: Record<string, DelegatedDomBinding> = {
                       runtime(input.node.id, { isExpanded: next }),
                   }
                 : { defaultExpanded: expanded }),
-          },
+          } satisfies Forwarded<"Disclosure">,
           ...renderAll(input, children(input)),
         ),
       );
@@ -192,7 +193,7 @@ export const DELEGATED_DISCLOSURE: Record<string, DelegatedDomBinding> = {
                   }),
               }
             : { defaultExpandedKeys: keys }),
-        },
+        } satisfies Forwarded<"DisclosureGroup">,
         ...renderAll(input, list),
       );
     },

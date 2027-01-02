@@ -58,6 +58,14 @@ export interface CatalogStateProp {
 }
 
 /**
+ * What a state prop hands RAC — only its three names: the value under the controlled or default one,
+ * and the change callback (ADR-359 Phase 3: a spread of it is seen by the adapter's `satisfies`).
+ */
+export type CatalogControlled<N extends CatalogStateProp, V> = {
+  [K in N["prop"] | N["defaultProp"]]?: V;
+} & { [K in N["callback"]]?: (next: unknown) => void };
+
+/**
  * ADR-280 Decision 4 — a state prop for RAC. In a running Preview (`setRuntimeProps`) it is
  * controlled from the first render: the value is always defined (the caller passes the concept's
  * empty value, never `undefined` — react-stately reads `value !== undefined`), RAC's change goes
@@ -65,72 +73,74 @@ export interface CatalogStateProp {
  * element keeps one `key` (no remount). A static render (no running Preview) gives RAC the default.
  * Never both — with `selectedKeys` RAC ignores `defaultSelectedKeys` even as the start value.
  */
-export function catalogControlledProps(
+export function catalogControlledProps<N extends CatalogStateProp, V>(
   recordId: string,
   setRuntimeProps:
     | ((id: string, patch: Readonly<Record<string, unknown>>) => void)
     | undefined,
-  names: CatalogStateProp,
-  value: unknown,
+  names: N,
+  value: V,
   toOverride: (next: unknown) => unknown = (next) => next,
-): Record<string, unknown> {
-  if (!setRuntimeProps) return { [names.defaultProp]: value };
+): CatalogControlled<N, V> {
+  // (A computed key has no type of its own — the names are `N`'s.)
+  if (!setRuntimeProps)
+    return { [names.defaultProp]: value } as CatalogControlled<N, V>;
   return {
     [names.prop]: value,
     [names.callback]: (next: unknown) =>
       setRuntimeProps(recordId, { [names.prop]: toOverride(next) }),
-  };
+  } as CatalogControlled<N, V>;
 }
 
-export const SELECTED_KEYS: CatalogStateProp = {
+export const SELECTED_KEYS = {
   prop: "selectedKeys",
   defaultProp: "defaultSelectedKeys",
   callback: "onSelectionChange",
-};
-export const SELECTED_KEY: CatalogStateProp = {
+} as const satisfies CatalogStateProp;
+export const SELECTED_KEY = {
   prop: "selectedKey",
   defaultProp: "defaultSelectedKey",
   callback: "onSelectionChange",
-};
-export const VALUE: CatalogStateProp = {
+} as const satisfies CatalogStateProp;
+export const VALUE = {
   prop: "value",
   defaultProp: "defaultValue",
   callback: "onChange",
-};
-export const IS_SELECTED: CatalogStateProp = {
+} as const satisfies CatalogStateProp;
+export const IS_SELECTED = {
   prop: "isSelected",
   defaultProp: "defaultSelected",
   callback: "onChange",
-};
-export const IS_OPEN: CatalogStateProp = {
+} as const satisfies CatalogStateProp;
+export const IS_OPEN = {
   prop: "isOpen",
   defaultProp: "defaultOpen",
   callback: "onOpenChange",
-};
-export const EXPANDED_KEYS: CatalogStateProp = {
+} as const satisfies CatalogStateProp;
+export const EXPANDED_KEYS = {
   prop: "expandedKeys",
   defaultProp: "defaultExpandedKeys",
   callback: "onExpandedChange",
-};
-export const FOCUSED_VALUE: CatalogStateProp = {
+} as const satisfies CatalogStateProp;
+export const FOCUSED_VALUE = {
   prop: "focusedValue",
   defaultProp: "defaultFocusedValue",
   callback: "onFocusChange",
-};
+} as const satisfies CatalogStateProp;
 /**
  * ADR-327 Phase 4 — a Chart's hidden legend items (React Spectrum Charts `hiddenSeries`; the change callback is a
  * composition extension — `d2Provenance`).
  */
-export const HIDDEN_SERIES: CatalogStateProp = {
+export const HIDDEN_SERIES = {
   prop: "hiddenSeries",
   defaultProp: "defaultHiddenSeries",
   callback: "onHiddenSeriesChange",
-};
-export const INPUT_VALUE: CatalogStateProp = {
+} as const satisfies CatalogStateProp;
+export const INPUT_VALUE = {
   prop: "inputValue",
   defaultProp: "defaultInputValue",
   callback: "onInputChange",
-};
+} as const satisfies CatalogStateProp;
 
 /**
  * ADR-280 Decision 3 (Phase 0 probe P1) — the nodes whose RAC component owns an overlay's open

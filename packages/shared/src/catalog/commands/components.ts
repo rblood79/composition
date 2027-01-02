@@ -1,4 +1,5 @@
 import { copyRootRestore } from "../document/originRootDefaults";
+import { movingValues } from "./compose";
 import type {
   AuthoredValue,
   CatalogCapabilityTarget,
@@ -53,7 +54,7 @@ import {
  * component, and dissolve one.
  */
 
-export const detachInstances =
+const planDetachInstances =
   (input: {
     ids: readonly NodeId[];
     newId: NewId;
@@ -475,7 +476,7 @@ function templateOwnerOf(
  * (layer by layer). Inside another component's template, the addresses through the node follow
  * it (Decision 8). Selects the instance.
  */
-export const createComponent =
+const planCreateComponent =
   (input: {
     id: NodeId;
     name: string;
@@ -555,7 +556,7 @@ export const createComponent =
  * Dissolve a project component (ADR-279 Decision 6 — Framer Unlink): every instance is detached
  * (it keeps what it showed, as owned nodes), then the definition and its template go. One step.
  */
-export const dissolveComponent =
+const planDissolveComponent =
   (input: {
     definitionId: EntryId<"definition">;
     newId: NewId;
@@ -588,7 +589,7 @@ export const dissolveComponent =
  * 「{name} copy」, listed right after it. Its properties drive the copied nodes. Selects the copy's
  * template root (the Local page card).
  */
-export const duplicateDefinition =
+const planDuplicateDefinition =
   (input: {
     definitionId: EntryId<"definition">;
     newId: NewId;
@@ -647,3 +648,23 @@ export const duplicateDefinition =
   };
 
 export { componentOriginOf } from "../document/componentOrigin";
+
+/** ADR-359: it writes the document's own values (`movesValues`). */
+export const detachInstances = (
+  input: Parameters<typeof planDetachInstances>[0],
+): CatalogCommand => movingValues(planDetachInstances(input));
+
+/** ADR-359: it writes the document's own values (`movesValues`). */
+export const createComponent = (
+  input: Parameters<typeof planCreateComponent>[0],
+): CatalogCommand => movingValues(planCreateComponent(input));
+
+/** ADR-359: it writes the document's own values (`movesValues`). */
+export const duplicateDefinition = (
+  input: Parameters<typeof planDuplicateDefinition>[0],
+): CatalogCommand => movingValues(planDuplicateDefinition(input));
+
+/** ADR-359: it writes the document's own values (`movesValues`). */
+export const dissolveComponent = (
+  input: Parameters<typeof planDissolveComponent>[0],
+): CatalogCommand => movingValues(planDissolveComponent(input));

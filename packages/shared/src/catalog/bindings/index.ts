@@ -1,4 +1,4 @@
-import { catalogHasSlotContract } from "../racSlotContract";
+import { catalogHasSlotContract } from "../document/slotTypes";
 import { RAC_SLOT_PROP } from "./accessibilityProps";
 import type { PrimitiveBinding } from "../types";
 import {

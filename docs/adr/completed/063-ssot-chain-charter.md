@@ -10,11 +10,11 @@ Accepted — 2026-04-21. 세 영역의 구분은 유지한다. [ADR-142](142-sta
 
 ## Decision
 
-| 구분 | 무엇을 결정하나                        | 코드에서 확인할 곳                                                                                                                                         |
-| ---- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1   | DOM 구조, 접근성, 키보드와 포커스 동작 | 설치된 `react-aria-components`와 [허용된 예외](../../../.claude/rules/ssot-d1-exceptions.md)                                                               |
-| D2   | 속성의 이름, 타입과 허용값             | Spectrum S2 1.8.2, design-data, Spectrum v3, 프로젝트 확장 순서와 [속성별 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts)             |
-| D3   | 크기, 색, 타이포그래피와 상태별 모양   | [시각 규칙 표](../../../packages/shared/src/catalog/generated/componentRulesTable.ts)와 [테마·디자인 시스템](345-design-system-set-d3-values-and-shape.md) |
+| 구분 | 무엇을 결정하나                        | 코드에서 확인할 곳                                                                                                                                                                    |
+| ---- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1   | DOM 구조, 접근성, 키보드와 포커스 동작 | 설치된 `react-aria-components`와 [허용된 예외](../../../.claude/rules/ssot-d1-exceptions.md)                                                                                          |
+| D2   | 속성의 이름, 타입과 허용값             | Composition 소유 (ADR-359) — 동작은 RAC 수신 부품의 이름, 그 밖은 S2 1.8.2, design-data, v3, 확장 순서와 [속성별 출처](../../../packages/shared/src/catalog/document/d2Provenance.ts) |
+| D3   | 크기, 색, 타이포그래피와 상태별 모양   | [시각 규칙 표](../../../packages/shared/src/catalog/generated/componentRulesTable.ts)와 [테마·디자인 시스템](345-design-system-set-d3-values-and-shape.md)                            |
 
 Canvas와 DOM은 같은 시각 규칙을 읽는다. 둘이 다르면 동일한 문서에서 해석된 값과 각 소비자의 출력을 대조한다. Frame, Group, Slot에도 이 기준이 적용된다.
 

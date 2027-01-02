@@ -54,6 +54,7 @@ import {
 } from "../stateFrames";
 import { GroupToggleFrame, SelfToggleButton } from "../delegatedDom.components";
 import {
+  type CatalogFieldControl,
   bool,
   catalogDomPartParent,
   catalogTypeName,
@@ -77,6 +78,7 @@ import {
   stateKey,
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
+import type { Forwarded } from "../forwarded";
 
 /**
  * RAC 1.22 splits a toggle into `CheckboxField` · `SwitchField` (the toggle's props) and its
@@ -204,12 +206,10 @@ const domToggleGroupOf = (
 /** A Checkbox · Switch an editor drives (`fieldOf`): its value · change · read-only · disabled. */
 const toggleFieldProps = (
   props: Readonly<Record<string, unknown>>,
-  field: {
-    value?: unknown;
-    onChange?: unknown;
-    isReadOnly?: boolean;
-    isDisabled?: boolean;
-  },
+  field: Pick<
+    CatalogFieldControl,
+    "value" | "onChange" | "isReadOnly" | "isDisabled"
+  >,
 ) => ({
   defaultSelected: undefined,
   isSelected: !!field.value,
@@ -267,7 +267,7 @@ export const DELEGATED_TOGGLE: Record<string, DelegatedDomBinding> = {
         ...(field && toggleFieldProps(props, field)),
         // (Its render props are the state frame of the `showWhen` nodes inside — Decision 7.)
         children: catalogStateChildren(input.node.id, () => renderAll(input)),
-      });
+      } satisfies Forwarded<"SwitchField">);
     },
   },
   // ADR-256 Phase 3: the Radio is RAC `RadioField` — its children in order (the RadioButton, a
@@ -289,7 +289,7 @@ export const DELEGATED_TOGGLE: Record<string, DelegatedDomBinding> = {
         autoFocus: bool(props.autoFocus),
         // (Its render props are the state frame of the `showWhen` nodes inside — Decision 7.)
         children: catalogStateChildren(input.node.id, () => renderAll(input)),
-      });
+      } satisfies Forwarded<"RadioField">);
       for (
         let parent = input.root.domInputs.get(input.node.parentId);
         parent;
@@ -304,7 +304,7 @@ export const DELEGATED_TOGGLE: Record<string, DelegatedDomBinding> = {
           "aria-label": "Radio sample",
           value: props.isSelected === true ? str(props.value) : null,
           style: { display: "contents" },
-        },
+        } satisfies Forwarded<"RadioGroup">,
         element,
       );
     },
@@ -432,7 +432,7 @@ export const DELEGATED_TOGGLE: Record<string, DelegatedDomBinding> = {
             children: catalogStateChildren(input.node.id, () =>
               renderAll(input),
             ),
-          }),
+          } satisfies Forwarded<"CheckboxField">),
       });
     },
   },
@@ -490,7 +490,7 @@ export const DELEGATED_TOGGLE: Record<string, DelegatedDomBinding> = {
           isReadOnly: bool(props.isReadOnly),
           isRequired: bool(props.isRequired),
           name: opt(props.name),
-        },
+        } satisfies Forwarded<"CheckboxGroup">,
         ...renderAll(input),
       );
     },
@@ -549,7 +549,8 @@ export const DELEGATED_TOGGLE: Record<string, DelegatedDomBinding> = {
           isReadOnly: bool(props.isReadOnly),
           isRequired: bool(props.isRequired),
           name: opt(props.name),
-        },
+          // (Unchecked: the document's value reaches RAC as it is.)
+        } satisfies Forwarded<"RadioGroup", "orientation">,
         ...renderAll(input),
       );
     },

@@ -6,6 +6,7 @@ import type {
   CatalogConsumerNode,
 } from "./compositionRoot";
 import { resolveStaticItemKey } from "../slotRoles";
+import type { Forwarded } from "./forwarded";
 
 export function catalogCommandOwner(
   root: CatalogCompositionRoot,
@@ -62,5 +63,5 @@ export function CatalogCommandMenu({
           trigger.close();
         }
       : onClose,
-  });
+  } satisfies Forwarded<"Menu">);
 }

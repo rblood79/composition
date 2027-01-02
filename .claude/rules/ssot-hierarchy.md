@@ -11,7 +11,7 @@ composition 아키텍처는 **3개의 독립 domain**으로 구성된다. 각 do
 | Domain              | 권위                                                                          | 내용                                                      | catalog 개입                      |
 | ------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------- |
 | **D1. DOM/접근성**  | **설치된 `react-aria-components` (절대)**                                     | HTML 구조, ARIA 속성, 키보드 동작, 포커스 관리, 접근성    | **금지 — 관찰·소비만**            |
-| **D2. Props/API**   | **S2 `@react-spectrum/s2` 1.8.2 (고정) → design-data → v3 → custom 확장**     | prop 이름 · 값 (isEmphasized, variant, staticColor 등)    | 타입 선언만, 구현은 RAC + custom  |
+| **D2. Props/API**   | **Composition 소유 — 동작은 RAC 수신 부품, 그 밖은 S2 1.8.2 → … → 확장**      | prop 이름 · 값 (isEmphasized, variant, staticColor 등)    | 타입 선언만, 구현은 RAC + custom  |
 | **D3. 시각 스타일** | **catalog rule + theme/tokens — 테마가 가리키는 한 벌 (SSOT · S2 고정 아님)** | 화면에 보여지는 style 전부 — 색상/크기/폰트/레이아웃/형태 | **Frame/Group/Slot 포함 catalog** |
 
 ### D1 (DOM/접근성)
@@ -29,7 +29,8 @@ composition 아키텍처는 **3개의 독립 domain**으로 구성된다. 각 do
 
 ### D2 (Props/API)
 
-- **정본 순서 (2026-10-09 사용자 결정)**: prop 이름 · 값은 앞에서부터 처음 답하는 곳을 따른다 — 1. S2 `@react-spectrum/s2` 1.8.2 (고정) → 2. spectrum-design-data → 3. v3 `@adobe/react-spectrum` → 4. composition 확장 (`d2Provenance.ts` 에 type · key · 출처). 단계별 판정 · 버전 올리는 절차 · 대조 게이트 (`d2S2Alignment.static.test.ts`) · 마이그레이션 기준 (RAC + custom 구현으로 가능한 범위는 채택) 은 [ssot-hierarchy-d2-d3.md](ssot-hierarchy-d2-d3.md) (binding · rule · ADR 작업 시 자동 로드).
+- **Composition 소유 (ADR-359)**: 새 동작 속성은 RAC 수신 부품의 키 이름. 상세 d2-d3 §1.
+- **정본 순서 (2026-10-09 — 그 밖의 속성)**: prop 이름 · 값은 앞에서부터 처음 답하는 곳을 따른다 — 1. S2 `@react-spectrum/s2` 1.8.2 (고정) → 2. spectrum-design-data → 3. v3 `@adobe/react-spectrum` → 4. composition 확장 (`d2Provenance.ts` 에 type · key · 출처). 단계별 판정 · 버전 올리는 절차 · 대조 게이트 (`d2S2Alignment.static.test.ts`) · 마이그레이션 기준 (RAC + custom 구현으로 가능한 범위는 채택) 은 [ssot-hierarchy-d2-d3.md](ssot-hierarchy-d2-d3.md) (binding · rule · ADR 작업 시 자동 로드).
 - S2 의 스타일은 쓰지 않는다 — 시각 값은 D3 (catalog) 가 정본이다. (Why: rule-why/ssot-hierarchy.md §D2)
 - **금지 사항**:
   - 위 정본 순서에 없는 커스텀 prop 임의 도입 (디자인 일관성 훼손) — 확장은 4번으로 명시한다

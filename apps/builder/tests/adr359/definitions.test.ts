@@ -11,23 +11,34 @@ type Json = Record<string, unknown>;
 /** The catalog modules from nothing, so no cached reading of the unchanged table is left. */
 async function catalog() {
   vi.resetModules();
-  const [library, active, components, slots, bindings] = await Promise.all([
-    import("../../../../packages/shared/src/catalog/document/codeCatalogLibrary"),
-    import("../../../../packages/shared/src/catalog/designSystem/active"),
-    import("../../../../packages/shared/src/catalog/componentCatalog"),
-    import("../../../../packages/shared/src/catalog/racSlotContract"),
-    import("../../../../packages/shared/src/catalog/bindings/primitiveBindingSource"),
-  ]);
-  return { ...library, ...active, ...components, ...slots, ...bindings };
+  const [library, active, components, slots, bindings, build] =
+    await Promise.all([
+      import("../../../../packages/shared/src/catalog/document/codeCatalogLibrary"),
+      import("../../../../packages/shared/src/catalog/designSystem/active"),
+      import("../../../../packages/shared/src/catalog/componentCatalog"),
+      import("../../../../packages/shared/src/catalog/racSlotContract"),
+      import("../../../../packages/shared/src/catalog/bindings/primitiveBindingSource"),
+      import("../../../../packages/shared/src/catalog/runtime/executionConformance"),
+    ]);
+  return {
+    ...library,
+    ...active,
+    ...components,
+    ...slots,
+    ...bindings,
+    ...build,
+  };
 }
 
 afterEach(() => vi.resetModules());
 
-it("FAILS NOW (Phase 3, G11) — an implementation's name decides 10 definitions", async () => {
+it("an implementation's name decides no definition, and the build says which differs (G11)", async () => {
   const c = await catalog();
   const before = c.codeCatalogLibraryInputs().sourceDefinitions;
   const rows: Record<string, unknown>[] = [];
+  const reported: Record<string, string[]> = {};
   const types = c.primitiveRegistrationTypes();
+  expect(c.catalogExecutionIssues()).toEqual([]);
   for (const type of types) {
     const binding = c.primitiveRegistration(type)!
       .binding as unknown as Json & { source: Json };
@@ -41,32 +52,23 @@ it("FAILS NOW (Phase 3, G11) — an implementation's name decides 10 definitions
     try {
       holder[key] = `Independent${String(own)}`;
       const after = c.codeCatalogLibraryInputs().sourceDefinitions;
-      const changed = after.filter(
-        (definition, index) => !same(definition, before[index]),
-      );
-      for (const definition of changed) {
-        const was = before.find((item) => item.id === definition.id)!;
-        rows.push({
-          type,
-          key,
-          definition: definition.id,
-          partRules: [was.partRules?.length, definition.partRules?.length],
-        });
-      }
+      if (!same(after, before)) rows.push({ type, key });
+      const issues = c.catalogExecutionIssues();
+      if (issues.length) reported[type] = issues;
     } catch (error) {
       rows.push({ type, key, refused: (error as Error).message.slice(0, 160) });
     } finally {
       holder[key] = own;
     }
   }
-  expect({
-    types: types.length,
-    refused: rows.filter((row) => row.refused).length,
-  }).toEqual({ types: 201, refused: 10 });
-  expectFrozen("implementation-names", rows);
+  expect(types.length).toBe(201);
+  expect(rows).toEqual([]);
+  // (Every one of the 201 renamed names is reported by the build check.)
+  expect(Object.keys(reported)).toHaveLength(201);
+  expectFrozen("implementation-names", reported);
 });
 
-it("FAILS NOW (Phase 3, G11) — a receiver's row in the slot table decides who takes a slot", async () => {
+it("the slot table of the installed side decides no definition (G11)", async () => {
   const taken = async (without: "none" | "Menu" | "all") => {
     vi.resetModules();
     const slots =
@@ -80,29 +82,28 @@ it("FAILS NOW (Phase 3, G11) — a receiver's row in the slot table decides who 
     }
     const library =
       await import("../../../../packages/shared/src/catalog/document/codeCatalogLibrary");
-    try {
-      const inputs = library.codeCatalogLibraryInputs();
-      const counts = {
-        definitions: inputs.sourceDefinitions.filter((d) => d.accepts.slot)
-          .length,
-        templates: inputs.templates.filter((t) => t.props?.slot !== undefined)
-          .length,
-      };
-      try {
-        await library.buildCodeCatalogLibrary();
-        return { ...counts, built: "ok" };
-      } catch (error) {
-        return { ...counts, built: (error as Error).message.slice(0, 160) };
-      }
-    } catch (error) {
-      return { built: (error as Error).message.slice(0, 160) };
-    }
+    const build =
+      await import("../../../../packages/shared/src/catalog/runtime/executionConformance");
+    const inputs = library.codeCatalogLibraryInputs();
+    await library.buildCodeCatalogLibrary();
+    return {
+      definitions: inputs.sourceDefinitions.filter((d) => d.accepts.slot)
+        .length,
+      templates: inputs.templates.filter((t) => t.props?.slot !== undefined)
+        .length,
+      reported: build
+        .catalogExecutionIssues()
+        .filter((issue) => issue.startsWith("slot:")).length,
+    };
   };
-  expectFrozen("slot-receivers", {
-    now: await taken("none"),
-    withoutMenu: await taken("Menu"),
-    withoutAny: await taken("all"),
-  });
+  const now = await taken("none");
+  const withoutMenu = await taken("Menu");
+  const withoutAny = await taken("all");
+  expect([withoutMenu, withoutAny]).toMatchObject([
+    { definitions: now.definitions, templates: now.templates },
+    { definitions: now.definitions, templates: now.templates },
+  ]);
+  expectFrozen("slot-receivers", { now, withoutMenu, withoutAny });
 });
 
 /** The same value with every string — keys too — put through `change`; getters and lengths are kept. */

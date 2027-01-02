@@ -303,7 +303,7 @@ it("FAILS NOW (Phase 5, G12) — a watched selection keeps an old value, or join
       loose((id: string, patch: never) =>
         interactions.setRuntimeProps(id, patch),
       ),
-      loose(keys ? SELECTED_KEYS : VALUE),
+      keys ? SELECTED_KEYS : VALUE,
       loose([]),
       loose(keys ? catalogSelectionValue : undefined),
     );

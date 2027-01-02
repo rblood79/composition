@@ -104,7 +104,3 @@ export const CATALOG_NATIVE_SLOT_CONTEXT_NAMES = Object.fromEntries(
       key === "Checkbox" ? "CheckboxFieldContext" : `${key}Context`,
     ]),
 ) as Readonly<Record<string, string>>;
-
-export function catalogHasSlotContract(type: string): boolean {
-  return type in CATALOG_RAC_SLOT_CONSUMERS || CATALOG_DOM_SLOT_TYPES.has(type);
-}

@@ -20,7 +20,7 @@
 
 #### [359](359-composition-owned-component-contract-state-design.md) — 컴포넌트 계약의 소유와 상태 디자인
 
-- **상태** In Progress (2027-01-01). Phase 1 에서 문서를 읽고 쓰는 길을 고쳐 G9 를 통과했다 ([기록](design/359-composition-owned-component-contract-state-design-breakdown.md#16-phase-1-기록-2027-01-01)). Phase 2 에서 원본 기본값의 상속 · 직접 지정 · 초기화를 맞춰 G10 을 통과했다 ([기록](design/359-composition-owned-component-contract-state-design-breakdown.md#17-phase-2-기록-2027-01-02)). 다음은 Phase 3 이다. Phase 0 은 집계 · 실패 표본 · 성능과 실제 Builder 의 기준을 고정했다 ([기록](design/359-composition-owned-component-contract-state-design-breakdown.md#15-phase-0-기록-2027-01-01)). 사용자 결정 1 · 5 · 7 을 확정해 G0 을 닫았다.
+- **상태** In Progress (2027-01-01). Phase 1 에서 문서를 읽고 쓰는 길을 고쳐 G9 를 통과했다 ([기록](design/359-composition-owned-component-contract-state-design-breakdown.md#16-phase-1-기록-2027-01-01)). Phase 2 에서 원본 기본값의 상속 · 직접 지정 · 초기화를 맞춰 G10 을 통과했다 ([기록](design/359-composition-owned-component-contract-state-design-breakdown.md#17-phase-2-기록-2027-01-02)). 다음은 Phase 3 이다. Phase 0 은 집계 · 실패 표본 · 성능과 실제 Builder 의 기준을 고정했다 ([기록](design/359-composition-owned-component-contract-state-design-breakdown.md#15-phase-0-기록-2027-01-01)). 사용자 결정 1 · 5 · 7 을 확정해 G0 을 닫았다. Phase 3 (2027-01-02) 에서 정의를 설치본 이름에서 분리하고 닫힌 선택지의 새 쓰기를 검사해 G1 · G11 을 통과했다.
 - **범위** [상세 설계](design/359-composition-owned-component-contract-state-design-breakdown.md#12-phase)는 9단계다. 문서 판독·상속을 먼저 보호하고 정의·슬롯·상태·이벤트를 실행 구현과 분리한다. Phase 5가 끝나면 한 번 멈출 수 있다. 이어 Library 상태 편집, 갱신 최적화, Properties·AI 공통 조회를 검증한다.
 
 #### [358](358-builder-agent-api-one-contract.md) — Builder Agent API 한 벌
@@ -62,17 +62,17 @@
 
 사용자가 2027-01-01 에 정한 순서다. 출시가 급하지 않아 컴포넌트 계약 (359) 을 먼저 고친다. 나머지 대부분이 그 계약을 읽기 때문이다. 311 은 Phase 1 까지 끝났고 나머지는 359 의 Phase 4 뒤에 잇는다. [제품 정의](../PRODUCT.md#첫-출시)의 첫 출시 조건에 드는 것은 없다.
 
-| 순위 | ADR                                                                         | 착수 전에 확인할 사항                                                                                                                              |
-| ---- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | [359](359-composition-owned-component-contract-state-design.md) Phase 0 ~ 5 | 설계 리뷰는 Round 4 에서 끝났다. Phase 0 · 1 · 2 는 끝났다 (G0 · G9 · G10 통과). 사용자 결정 4 는 Phase 4 에서 정한다. Phase 5 뒤에서 한 번 멈춘다 |
-| 2    | [357](357-ai-panel-tool-contract-execution-honesty.md)                      | 359 와 편집 계약 · 명령 파일이 겹쳐 그 뒤에 한다. Phase 0 기준선과 임시 문서를 먼저 확인한다                                                       |
-| 3    | [358](358-builder-agent-api-one-contract.md) Phase 0 ~ 2 (읽는 면)          | 357 과 나란히 시작할 수 있다. 359 의 Phase 8 보다 먼저 해야 359 의 G6 이 두 조회를 대조할 수 있다                                                  |
-| 4    | [329](329-component-blocks-recipe-insert.md)                                | 개정안 리뷰의 미해결 항목과 남은 사용자 결정. 357 · 358 과 병행할 수 있다                                                                          |
-| 5    | [311](311-catalog-anatomy-svg-asset-previews.md) Phase 2 ~ 6                | 359 의 Phase 4 가 같은 그리기 파일을 고친 뒤에 잇는다. Phase 2 는 구조 가이드 · 치수 · 상태 쌍이다. 357 · 358 과 병행할 수 있다                    |
-| 6    | [359](359-composition-owned-component-contract-state-design.md) Phase 6 ~ 8 | 사용자 결정 3 은 Phase 6 앞에서 정한다                                                                                                             |
-| 7    | [358](358-builder-agent-api-one-contract.md) Phase 3 ~ 6 (쓰는 면)          | 357 의 G1 · G2 · G3 뒤다                                                                                                                           |
-| 8    | [346](346-one-source-three-targets-platform-adapter.md)                     | Phase 0 조사와 대상별 권한 및 저장 방식                                                                                                            |
-| 9    | [333](333-figma-import-catalog-conversion.md)                               | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                                                                                             |
+| 순위 | ADR                                                                         | 착수 전에 확인할 사항                                                                                                                                     |
+| ---- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | [359](359-composition-owned-component-contract-state-design.md) Phase 0 ~ 5 | 설계 리뷰는 Round 4 에서 끝났다. Phase 0 ~ 3 은 끝났다 (G0 · G9 · G10 · G1 · G11 통과). 사용자 결정 4 는 Phase 4 에서 정한다. Phase 5 뒤에서 한 번 멈춘다 |
+| 2    | [357](357-ai-panel-tool-contract-execution-honesty.md)                      | 359 와 편집 계약 · 명령 파일이 겹쳐 그 뒤에 한다. Phase 0 기준선과 임시 문서를 먼저 확인한다                                                              |
+| 3    | [358](358-builder-agent-api-one-contract.md) Phase 0 ~ 2 (읽는 면)          | 357 과 나란히 시작할 수 있다. 359 의 Phase 8 보다 먼저 해야 359 의 G6 이 두 조회를 대조할 수 있다                                                         |
+| 4    | [329](329-component-blocks-recipe-insert.md)                                | 개정안 리뷰의 미해결 항목과 남은 사용자 결정. 357 · 358 과 병행할 수 있다                                                                                 |
+| 5    | [311](311-catalog-anatomy-svg-asset-previews.md) Phase 2 ~ 6                | 359 의 Phase 4 가 같은 그리기 파일을 고친 뒤에 잇는다. Phase 2 는 구조 가이드 · 치수 · 상태 쌍이다. 357 · 358 과 병행할 수 있다                           |
+| 6    | [359](359-composition-owned-component-contract-state-design.md) Phase 6 ~ 8 | 사용자 결정 3 은 Phase 6 앞에서 정한다                                                                                                                    |
+| 7    | [358](358-builder-agent-api-one-contract.md) Phase 3 ~ 6 (쓰는 면)          | 357 의 G1 · G2 · G3 뒤다                                                                                                                                  |
+| 8    | [346](346-one-source-three-targets-platform-adapter.md)                     | Phase 0 조사와 대상별 권한 및 저장 방식                                                                                                                   |
+| 9    | [333](333-figma-import-catalog-conversion.md)                               | 해독기 출처, 가져오기 위치, 테마 기본값, 플러그인 배포                                                                                                    |
 
 ### 부분 완료와 보류
 

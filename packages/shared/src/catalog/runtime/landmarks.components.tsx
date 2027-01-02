@@ -10,6 +10,7 @@ import { mergeRefs } from "react-aria/mergeRefs";
 import { useObjectRef } from "react-aria/useObjectRef";
 import { useLandmark } from "react-aria/useLandmark";
 import type { CatalogLandmark } from "./landmarks";
+import type { Forwarded } from "./forwarded";
 
 /**
  * ADR-340 Decision 7 — the D1 exception for a layout's regions (`ssot-d1-exceptions.md`): a landmark
@@ -81,7 +82,7 @@ export function CatalogSkipLink(): ReactElement {
         );
       },
       style: ({ isFocused }) => (isFocused ? SKIP_SHOWN : SKIP_HIDDEN),
-    },
+    } satisfies Forwarded<"Link">,
     SKIP_TEXT[locale.startsWith("ko") ? "ko" : "en"],
   );
 }

@@ -31,6 +31,7 @@ import {
   type DomBinding,
   withoutRacPlacement,
 } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 /**
  * S2 `trackStyle: thick` on a Slider's bar · fill (the derived `trackStyle`): the S2 sm corner, and
@@ -164,7 +165,7 @@ export const BINDINGS_RANGE: Readonly<Record<string, DomBinding>> = {
         "data-size": String(node.props.size ?? "M"),
         "data-variant": "default",
         style: sliderValueStyle(node, style),
-      },
+      } satisfies Forwarded<"SliderOutput">,
       ...(catalogRacOwnsText(node) || node.derivedProps?._fieldComposed === true
         ? []
         : [String(node.props.children ?? "")]),
@@ -198,7 +199,7 @@ export const BINDINGS_RANGE: Readonly<Record<string, DomBinding>> = {
           }
         : {}),
       children: catalogStateChildren(node.id, () => children),
-    }),
+    } satisfies Forwarded<"SliderTrack">),
   // S2 `upperTrack` (2026-11-18): the bar in the track row, holding the fill (`SliderTrackBar` — its
   // disabled look is the Slider's RAC state). A thick bar is 16 with the S2 sm corner (the Canvas
   // reads the same values: `CATALOG_SLIDER_THICK_TRACK` in `styleOf`, the rule's `track-style` block).
@@ -249,7 +250,7 @@ export const BINDINGS_RANGE: Readonly<Record<string, DomBinding>> = {
         ...withoutRacPlacement(sliderThickTrack(node, style, false).style),
         ...defaultStyle,
       }),
-    }),
+    } satisfies Forwarded<"SliderFill">),
   // (A thumb's `index` is its place among its track's thumbs — `renderNode` gives it.)
   sliderthumb: (node, style) => {
     // S2 `thumbStyle: precise` — a narrow bar (width 6, size + 2 tall; the Canvas layout's values).

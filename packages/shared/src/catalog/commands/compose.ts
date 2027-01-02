@@ -16,8 +16,18 @@ export interface CatalogCommandPlan {
   ops: readonly CatalogOperation[];
   /** Nodes to select after the commit (a created or moved node, a duplicate). */
   selectAfter?: readonly NodeId[];
+  /**
+   * ADR-359: every value the step writes is the document's own — moved, copied or resolved from it
+   * (duplicate, detach, in-project paste …). A closed list does not judge them as new writes.
+   */
+  movesValues?: boolean;
 }
 export type CatalogCommand = (reader: CatalogReader) => CatalogCommandPlan;
+
+/** The command's writes are the document's own values (`CatalogCommandPlan.movesValues`). */
+export const movingValues =
+  (command: CatalogCommand): CatalogCommand =>
+  (reader) => ({ ...command(reader), movesValues: true });
 
 /**
  * Several commands as one transaction (a multi-selection edit, a batch): each command plans
@@ -32,13 +42,20 @@ export function composeCommands(
   const stage = new CatalogStage(graph);
   const ops: CatalogOperation[] = [];
   const selectAfter: NodeId[] = [];
+  let movesValues = commands.length > 0;
   for (const command of commands) {
     const plan = command(stage);
+    movesValues &&= !!plan.movesValues;
     stage.apply(plan.ops);
     ops.push(...plan.ops);
     if (plan.selectAfter) selectAfter.push(...plan.selectAfter);
   }
-  return { label, ops, ...(selectAfter.length ? { selectAfter } : {}) };
+  return {
+    label,
+    ops,
+    ...(selectAfter.length ? { selectAfter } : {}),
+    ...(movesValues ? { movesValues } : {}),
+  };
 }
 
 /**
@@ -55,13 +72,20 @@ export function composeOver(
   const stage = stageOver(reader);
   const ops: CatalogOperation[] = [];
   const selectAfter: NodeId[] = [];
+  let movesValues = commands.length > 0;
   for (const command of commands) {
     const plan = command(stage);
+    movesValues &&= !!plan.movesValues;
     stage.apply(plan.ops);
     ops.push(...plan.ops);
     if (plan.selectAfter) selectAfter.push(...plan.selectAfter);
   }
-  return { label, ops, ...(selectAfter.length ? { selectAfter } : {}) };
+  return {
+    label,
+    ops,
+    ...(selectAfter.length ? { selectAfter } : {}),
+    ...(movesValues ? { movesValues } : {}),
+  };
 }
 
 export function stageOver(reader: CatalogReader): CatalogStage {

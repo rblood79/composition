@@ -1075,6 +1075,7 @@ const catalog: TranslationKeys = {
       "On an origin, only its outer element's props and styles change",
     libraryLocked: "The Library is locked — unlock it in the Navigator to edit",
     ungroupInstance: "An instance can't be ungrouped — detach it first",
+    valueNotListed: '"{value}" is not one of the choices for {field}',
     variableNameConflict:
       "A variable of that name is already visible here — choose another name",
     immediateSaveRule:
@@ -5796,6 +5797,8 @@ const formattedMessages: Record<
     `'${String(args?.label ?? "")}' override cleared`,
   "componentAction.swapped": (args) =>
     `Swapped to ${String(args?.name ?? "")} — kept ${String(args?.kept ?? 0)} · dropped ${String(args?.dropped ?? 0)} · moved out ${String(args?.movedOut ?? 0)} · no target ${String(args?.targetsUnset ?? 0)}`,
+  "operation.valueNotListed": (args) =>
+    `"${String(args?.value ?? "")}" is not one of the choices for ${String(args?.field ?? "")}`,
   "componentAction.pushed": (args) => `Pushed to ${String(args?.name ?? "")}`,
   "propertiesPanel.componentPropertyLayers": (args) =>
     Number(args?.count ?? 0) === 1

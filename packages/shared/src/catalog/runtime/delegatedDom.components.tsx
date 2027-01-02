@@ -94,6 +94,7 @@ import {
   ToggleIndicatorContext,
 } from "./delegatedDom.base";
 import { catalogBindValueText } from "./valueBindings";
+import type { Forwarded } from "./forwarded";
 
 export function ToggleIndicatorPart({
   type,
@@ -263,7 +264,7 @@ export function CalendarPickerList({
           textValue: entry.formatted,
           "data-catalog-id": itemId,
           className: "react-aria-ListBoxItem",
-        },
+        } satisfies Forwarded<"ListBoxItem">,
         ...(() => {
           const kids = renderItemChildren();
           // (Its own text with RAC's `formatted` bound — the reference's plain item text.)
@@ -287,7 +288,8 @@ export function CalendarPickerList({
             : kids;
         })(),
       ),
-  });
+    // (Unchecked: RAC's item type is its own generic — these are the picker's items.)
+  } satisfies Forwarded<"ListBox", "items" | "children">);
 }
 
 export function TagGroupRun({
@@ -384,7 +386,8 @@ export function TagGroupRun({
               )
           : undefined,
         ...authored,
-      },
+        // (Unchecked: the document's value reaches RAC as it is.)
+      } satisfies Forwarded<"TagGroup", "selectionMode" | "selectionBehavior">,
       ...renderAll(input),
     ),
   );
@@ -429,7 +432,7 @@ export function TagListRun({
         "data-quiet": true,
         style: { flexShrink: 0, whiteSpace: "nowrap" },
         onPress,
-      },
+      } satisfies Forwarded<"Button">,
       label,
     );
   const showAll = showCollapsed && visibleTagCount < tags.length;
@@ -479,7 +482,10 @@ export function TagListRun({
     createElement(
       AriaTagList as ElementType,
       // (Its IllustratedMessage child while it has no tags — RAC `renderEmptyState`.)
-      { className: "react-aria-TagList", ...catalogEmptyState(input) },
+      {
+        className: "react-aria-TagList",
+        ...catalogEmptyState(input),
+      } satisfies Forwarded<"TagList">,
       ...shown.map((tag) => input.renderChild(tag.id)),
     ),
     // S2 `ActionGroup` (`TagGroup.tsx`): the show-all · show-less button and the group action
@@ -672,7 +678,7 @@ export function BreadcrumbsRun({
             CATALOG_BREADCRUMB_MENU.marginStart,
           ),
         },
-      },
+      } satisfies Forwarded<"Breadcrumb">,
       // (A trail's folder Menu stays off its field's search — `CascaderViewValue.isolate`.)
       within(
         createElement(
@@ -696,7 +702,8 @@ export function BreadcrumbsRun({
                 width: catalogDeviceScaledCss(CATALOG_BREADCRUMB_MENU.button),
                 height: catalogDeviceScaledCss(CATALOG_BREADCRUMB_MENU.button),
               },
-            },
+              // (Unchecked: a style literal whose text values are widened to `string`.)
+            } satisfies Forwarded<"Button", "style">,
             createElement(Icon, {
               // (The Breadcrumbs' `menuIcon` — S2's FolderBreadcrumb by default.)
               iconName: glyphs.icon,
@@ -710,7 +717,8 @@ export function BreadcrumbsRun({
               className: "react-aria-Popover",
               placement: "bottom start",
               "data-size": "M",
-            },
+              // (Unchecked: the caller's `placement` is text.)
+            } satisfies Forwarded<"Popover", "placement">,
             createElement(
               AriaMenu as ElementType,
               {
@@ -720,7 +728,7 @@ export function BreadcrumbsRun({
                 onAction: trail
                   ? (key: Key) => drill!.enter(String(key) || null)
                   : onAction,
-              },
+              } satisfies Forwarded<"Menu">,
               ...(collapse?.hidden ?? []).map(({ key, text, href }) => {
                 return createElement(
                   AriaMenuItem as ElementType,
@@ -731,7 +739,7 @@ export function BreadcrumbsRun({
                     textValue: text,
                     className: "react-aria-MenuItem",
                     "data-size": "M",
-                  },
+                  } satisfies Forwarded<"MenuItem">,
                   text,
                 );
               }),

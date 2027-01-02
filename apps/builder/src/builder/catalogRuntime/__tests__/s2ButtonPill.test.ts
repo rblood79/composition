@@ -55,7 +55,9 @@ async function open(
       autosaveSchedule: () => {},
     },
   );
-  workspace.execute(
+  // (S2 Menu has no XS: a stored document may — written past the new-value check, as a file has it.)
+  const seed = type === "Menu" && size === "XS" ? workspace.root : workspace;
+  seed.execute(
     insertNodes({
       parent: { kind: "node", id: "project:node:home-body" as NodeId },
       entries: [

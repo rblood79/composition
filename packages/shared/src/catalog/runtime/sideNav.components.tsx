@@ -42,6 +42,7 @@ import {
 } from "react-aria-components/NavigationTree";
 import { CatalogCurrentRouteContext } from "./sideNavRoute";
 import { catalogLocalized } from "./localizedStrings";
+import type { Forwarded } from "./forwarded";
 
 /** S2 `ANIMATION_DURATION` — the panel's width transition (the rule's `transition` 200 ms). */
 const PANEL_ANIMATION_MS = 200;
@@ -316,7 +317,7 @@ export function CatalogSideNav({
         selectedRoute: selectedRoute ?? shownRoute ?? null,
         expandedKeys: visible,
         onExpandedChange,
-      } as never,
+      } satisfies Forwarded<"NavigationTree"> as never,
       ...entries.map((entry) =>
         entry.kind === "item"
           ? itemElement(entry, !reduceMotion)
@@ -345,13 +346,13 @@ function itemElement(
       className: "react-aria-SideNavItem",
       style: entry.style,
       // S2 `SideNavItem` — the row in its view transition.
-      render: (domProps: Record<string, unknown>) =>
+      render: (domProps) =>
         createElement(
           ViewTransition,
           { default: motion ? ITEM_TRANSITION : "none" },
           createElement("div", domProps),
         ),
-    } as never,
+    } satisfies Forwarded<"NavigationTreeItem"> as never,
     ...entry.content,
     ...entry.childItems.map((child) => itemElement(child, motion)),
   );
@@ -369,7 +370,7 @@ function sectionElement(
       className: "react-aria-SideNavSection",
       style: entry.style,
       ...(entry.label ? { "aria-label": entry.label } : {}),
-    } as never,
+    } satisfies Forwarded<"NavigationTreeSection"> as never,
     ...entry.header,
     ...entry.items.map((item) => itemElement(item, motion)),
   );
@@ -382,7 +383,7 @@ export function catalogSideNavItemContent(
 ): ReactElement {
   return createElement(
     NavigationTreeItemContent,
-    { key: id } as never,
+    { key: id } satisfies Forwarded<"NavigationTreeItemContent"> as never,
     ...children,
   );
 }
@@ -400,7 +401,7 @@ export function catalogSideNavItemLink(
       "data-catalog-id": id,
       className: "react-aria-SideNavItemLink",
       style,
-    } as never,
+    } satisfies Forwarded<"Link"> as never,
     ...children,
   );
 }
@@ -428,7 +429,7 @@ function SideNavHeaderPart({
             viewTransitionClass: HEADER_CLASS,
           }
         : style,
-    } as never,
+    } satisfies Forwarded<"NavigationTreeHeader"> as never,
     ...children,
   );
 }

@@ -17,6 +17,7 @@ import {
   renderAll,
 } from "../delegatedDom.base";
 import { type DelegatedDomBinding } from "../delegatedDom.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const DELEGATED_BREADCRUMBS: Record<string, DelegatedDomBinding> = {
   breadcrumbs: {
@@ -57,7 +58,7 @@ export const DELEGATED_BREADCRUMBS: Record<string, DelegatedDomBinding> = {
         className: "react-aria-Breadcrumb",
         children: authoredLink
           ? catalogStateChildren(input.node.id, () => renderAll(input))
-          : (values: Readonly<Record<string, unknown>>) =>
+          : (values) =>
               catalogStateChildren(input.node.id, () => [
                 values.isCurrent
                   ? createElement(
@@ -67,12 +68,16 @@ export const DELEGATED_BREADCRUMBS: Record<string, DelegatedDomBinding> = {
                     )
                   : createElement(
                       AriaLink as ElementType,
-                      { key: "link", className: "breadcrumb-link", href },
+                      {
+                        key: "link",
+                        className: "breadcrumb-link",
+                        href,
+                      } satisfies Forwarded<"Link">,
                       ...renderAll(input, content),
                     ),
                 ...renderAll(input, separators),
               ])(values),
-      });
+      } satisfies Forwarded<"Breadcrumb">);
       const parent = input.root.domInputs.get(input.node.parentId);
       if (parent && catalogTypeName(input.root, parent) === "Breadcrumbs")
         return element;
@@ -82,7 +87,7 @@ export const DELEGATED_BREADCRUMBS: Record<string, DelegatedDomBinding> = {
           key: `host:${input.node.id}`,
           "aria-label": "Breadcrumb sample",
           style: { display: "contents" },
-        },
+        } satisfies Forwarded<"Breadcrumbs">,
         element,
         ...(input.node.displayState !== "current"
           ? [
@@ -90,7 +95,7 @@ export const DELEGATED_BREADCRUMBS: Record<string, DelegatedDomBinding> = {
                 key: "__orphan-next",
                 id: "__orphan-next",
                 style: { display: "none" },
-              }),
+              } satisfies Forwarded<"Breadcrumb">),
             ]
           : []),
       );

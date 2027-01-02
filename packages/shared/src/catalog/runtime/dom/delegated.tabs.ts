@@ -26,6 +26,7 @@ import {
   stateKey,
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
+import type { Forwarded } from "../forwarded";
 
 /** The Tabs a part sits in (through the frames and free content around it). */
 function tabsAncestor(
@@ -121,7 +122,10 @@ export const DELEGATED_TABS: Record<string, DelegatedDomBinding> = {
     render: (input) =>
       createElement(
         AriaTabPanels as ElementType,
-        { ...marker(input), style: input.style },
+        {
+          ...marker(input),
+          style: input.style,
+        } satisfies Forwarded<"TabPanels">,
         ...renderAll(input),
       ),
   },

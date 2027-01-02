@@ -53,6 +53,7 @@ import {
 } from "./tableOperationsDom.components";
 import { watchCatalogTablePendingCell } from "./tablePendingCell";
 import { watchCatalogTableCover } from "./tableScrollCover";
+import type { Forwarded } from "./forwarded";
 
 /** A Table's default name by language (S2 intl style — English otherwise). */
 const TABLE_NAME = { en: "Table", ko: "표" } as const;
@@ -313,7 +314,8 @@ export function CatalogTable({
     style: tableResizable ? RESIZABLE_TABLE_STYLE : boxStyle,
     "data-node-table": "",
     ref,
-  });
+    // (Unchecked: `ref` is the box or the table element.)
+  } satisfies Forwarded<"Table", "ref">);
   const provided = cellSelection
     ? createElement(
         CatalogCellSelectionContext.Provider,
@@ -358,7 +360,7 @@ export function CatalogTable({
                   ),
               }
             : {}),
-        },
+        } satisfies Forwarded<"ResizableTableContainer">,
         provided,
       )
     : provided;
@@ -370,7 +372,7 @@ export function CatalogKeyboard(
   return createElement(Keyboard, {
     className: "react-aria-Keyboard",
     ...props,
-  });
+  } satisfies Forwarded<"Keyboard">);
 }
 
 /**
@@ -494,7 +496,10 @@ export function CatalogTableCell({
             cell.hasChildItems
               ? createElement(
                   RacButton,
-                  { slot: "chevron", className: "table-tree-chevron" },
+                  {
+                    slot: "chevron",
+                    className: "table-tree-chevron",
+                  } satisfies Forwarded<"Button">,
                   catalogLucideGlyph("chevron-right", CATALOG_GLYPH_1EM),
                 )
               : createElement("span", {
@@ -510,5 +515,5 @@ export function CatalogTableCell({
             ),
           )
         : children,
-  });
+  } satisfies Forwarded<"Cell">);
 }

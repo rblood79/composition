@@ -40,6 +40,7 @@ import {
   stateKey,
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
+import type { Forwarded } from "../forwarded";
 
 /** A ListBox's · Menu's RAC collection children (the traits table's `children` column). */
 const LISTBOX_CHILD_TYPES: ReadonlySet<string> = new Set(
@@ -98,7 +99,18 @@ export const DELEGATED_LISTBOX: Record<string, DelegatedDomBinding> = {
                 selected,
                 catalogSelectionValue,
               ),
-            },
+              // (Unchecked: the document's value reaches RAC as it is.)
+            } satisfies Forwarded<
+              "ListBox",
+              | "aria-label"
+              | "aria-labelledby"
+              | "aria-describedby"
+              | "aria-details"
+              | "autoFocus"
+              | "escapeKeyBehavior"
+              | "orientation"
+              | "selectionMode"
+            >,
             ...renderAll(input, items),
           ),
       });
@@ -123,7 +135,11 @@ export const DELEGATED_LISTBOX: Record<string, DelegatedDomBinding> = {
         "aria-label": input.node.props["aria-label"],
         isDisabled: input.node.props.isDisabled,
         children: catalogStateChildren(input.node.id, () => renderAll(input)),
-      }),
+        // (Unchecked: `slot` is `marker`'s DOM slot; the others are the document's value reaches RAC as it is.)
+      } satisfies Forwarded<
+        "ListBoxItem",
+        "slot" | "aria-label" | "isDisabled"
+      >),
   },
   listbox: {
     ownsChild: (child, _parent, root) =>

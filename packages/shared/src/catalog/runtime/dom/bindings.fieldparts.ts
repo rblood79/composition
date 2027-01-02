@@ -17,6 +17,7 @@ import {
   type CatalogDomNodeProps,
   type DomBinding,
 } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 const NECESSITY_PARTS: ReadonlySet<string> = new Set([
   "necessity-space",
@@ -70,7 +71,10 @@ export const BINDINGS_FIELDPARTS: Readonly<Record<string, DomBinding>> = {
         // (S2 LabeledValue: a `span` — `_labelElement`.)
         elementType: node.derivedProps?._labelElement,
         style,
-      } as Parameters<typeof Label>[0],
+        // (Unchecked: a derived value, `string | number | boolean`.)
+      } satisfies Forwarded<"Label", "elementType"> as Parameters<
+        typeof Label
+      >[0],
       // (A ColorSlider's Label without its own text shows the channel's name — RAC's, ADR-258.)
       ...(catalogRacOwnsText(node) || node.derivedProps?._fieldComposed === true
         ? []

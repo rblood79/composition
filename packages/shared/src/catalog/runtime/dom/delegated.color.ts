@@ -37,6 +37,7 @@ import {
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
 import { nodeTreeField } from "./delegated.shared.withI18n";
+import type { Forwarded } from "../forwarded";
 
 /**
  * `onInputChange={list.setFilterText}` beside a record's controlled text when its collection is
@@ -78,7 +79,7 @@ export const DELEGATED_COLOR: Record<string, DelegatedDomBinding> = {
           (input && sharedPickerColor(input)) ?? value,
         ),
         isWheelDisabled: bool(props.isWheelDisabled),
-      };
+      } satisfies Forwarded<"ColorField">;
     },
     undefined,
     "start",
@@ -175,7 +176,7 @@ export const DELEGATED_COLOR: Record<string, DelegatedDomBinding> = {
           ...renderAll(input),
           isSelected ? swatchSelectionRing() : null,
         ],
-      });
+      } satisfies Forwarded<"ColorSwatchPickerItem">);
       // (Outside a picker RAC needs its collection: a host with no box.)
       return picker &&
         catalogTypeName(input.root, picker) === "ColorSwatchPicker"

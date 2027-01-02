@@ -1,15 +1,22 @@
 {
-  "command": "saved",
-  "ai": "saved",
+  "command": "refused:VALUE_NOT_LISTED",
+  "ai": "refused",
   "code": {
     "answer": {
-      "applied": true,
-      "count": 1,
-      "rejected": []
+      "applied": false,
+      "count": 0,
+      "rejected": [
+        {
+          "line": 1,
+          "reason": "commandRefused",
+          "text": "",
+          "detail": "VALUE_NOT_LISTED: lib:definition:origin-component-button.size=XXL"
+        }
+      ]
     },
     "holds": {
       "kind": "set",
-      "value": "XXL"
+      "value": "L"
     }
   },
   "file": {

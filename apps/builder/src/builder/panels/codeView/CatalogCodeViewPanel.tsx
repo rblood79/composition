@@ -205,6 +205,15 @@ function CodeViewContent() {
   const draft = path ? drafts.get(path) : undefined;
   const reasonText = useCallback(
     (line: CatalogCodeViewRejection) => {
+      // (ADR-359 — an unlisted value says which one, in the words the other ways in use.)
+      const unlisted = line.detail?.match(
+        /^VALUE_NOT_LISTED: \S+\.([\w-]+)=(.*)$/,
+      );
+      if (unlisted)
+        return t("operation.valueNotListed", {
+          field: unlisted[1]!,
+          value: unlisted[2]!,
+        });
       // (ADR-301 — a Library position's refusal names its origin: its name, not its id.)
       const detail =
         line.reason === "readOnlyPosition" && line.detail
@@ -212,7 +221,7 @@ function CodeViewContent() {
           : line.detail;
       return `${messages[line.reason].reason}${detail ? ` (${detail})` : ""} — ${messages[line.reason].alternative}`;
     },
-    [messages, graph],
+    [messages, graph, t],
   );
   const result = baseline;
   /** A page file's session (the snippets read one page). */

@@ -1,9 +1,9 @@
 import { render } from "@testing-library/react";
+import { catalogHasSlotContract } from "../../../../../../packages/shared/src/catalog/document/slotTypes";
 import { expect, it } from "vitest";
 import {
   CATALOG_DOM_SLOT_TYPES,
   CATALOG_RAC_SLOT_CONSUMERS,
-  catalogHasSlotContract,
 } from "../../../../../../packages/shared/src/catalog/racSlotContract";
 import { I18nProvider } from "../../../i18n";
 import { openAdr296 } from "../../../preview/catalog/__tests__/support/adr296Harness";

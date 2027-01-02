@@ -4,6 +4,7 @@
 import { createElement, type ElementType } from "react";
 import * as RAC from "react-aria-components";
 import { type DomBinding } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const BINDINGS_DISCLOSURE: Readonly<Record<string, DomBinding>> = {
   // 2026-11-18: S2 `DisclosureHeader` — the title Heading's row (a plain `div`; RAC's Disclosure
@@ -24,7 +25,10 @@ export const BINDINGS_DISCLOSURE: Readonly<Record<string, DomBinding>> = {
   disclosurepanel: (node, style, children) =>
     createElement(
       RAC.DisclosurePanel as ElementType,
-      { key: node.id, "data-catalog-id": node.id },
+      {
+        key: node.id,
+        "data-catalog-id": node.id,
+      } satisfies Forwarded<"DisclosurePanel">,
       createElement("div", { style }, ...children),
     ),
 };

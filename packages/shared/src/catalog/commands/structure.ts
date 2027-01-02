@@ -1,4 +1,5 @@
 import { catalogFixedPart } from "../document/originFork";
+import { movingValues } from "./compose";
 import { componentTypeSet } from "../../domain/componentTraits";
 import { catalogIsEmptyState } from "../nesting/nestingRules";
 import {
@@ -1637,7 +1638,7 @@ export interface DuplicateNodesInput {
   label?: string;
 }
 /** Duplicate each top-level node right after itself, with its owned records. */
-export const duplicateNodes =
+const planDuplicateNodes =
   (input: DuplicateNodesInput): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
@@ -1932,7 +1933,7 @@ export interface PasteNodesInput {
  * the panels of the list it is pasted into, paired by the copy's key; a list whose items have none
  * (a StepList outside a Stepper) leaves them.
  */
-export const pasteNodes =
+const planPasteNodes =
   (input: PasteNodesInput): CatalogCommand =>
   (reader) => {
     const { clipboard } = input;
@@ -2627,4 +2628,19 @@ export const markRowTemplates =
     }
     if (drop.length) run(removeTargets({ targets: drop }));
     return { label, ops };
+  };
+
+/** ADR-359: it writes the document's own values (`movesValues`). */
+export const duplicateNodes = (
+  input: Parameters<typeof planDuplicateNodes>[0],
+): CatalogCommand => movingValues(planDuplicateNodes(input));
+
+/** ADR-359: a paste of this project's own copy puts back what the document held. */
+export const pasteNodes =
+  (input: PasteNodesInput): CatalogCommand =>
+  (reader) => {
+    const plan = planPasteNodes(input)(reader);
+    return input.clipboard.sourceProjectId === reader.projectId
+      ? { ...plan, movesValues: true }
+      : plan;
   };

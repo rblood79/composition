@@ -1070,6 +1070,7 @@ const catalog: TranslationKeys = {
     libraryLocked:
       "Library 가 잠겨 있습니다 — Navigator 의 Library 잠금을 풀면 편집할 수 있습니다",
     ungroupInstance: "인스턴스는 그룹 해제할 수 없습니다 — 먼저 분리하세요",
+    valueNotListed: '"{value}" 은(는) {field} 에서 고를 수 있는 값이 아닙니다',
     variableNameConflict:
       "이미 같은 이름의 변수가 보이는 범위에 있습니다 — 다른 이름을 쓰세요",
     immediateSaveRule:
@@ -5767,6 +5768,8 @@ const formattedMessages: Record<
     `'${String(args?.label ?? "")}' override 해제됨`,
   "componentAction.swapped": (args) =>
     `${String(args?.name ?? "")} 으로 교체 — 유지 ${String(args?.kept ?? 0)} · 버림 ${String(args?.dropped ?? 0)} · 밖으로 ${String(args?.movedOut ?? 0)} · 대상 없음 ${String(args?.targetsUnset ?? 0)}`,
+  "operation.valueNotListed": (args) =>
+    `"${String(args?.value ?? "")}" 은(는) ${String(args?.field ?? "")} 에서 고를 수 있는 값이 아닙니다`,
   "componentAction.pushed": (args) =>
     `${String(args?.name ?? "")} 원본에 반영됨`,
   "propertiesPanel.componentPropertyLayers": (args) =>

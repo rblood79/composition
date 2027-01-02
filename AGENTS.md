@@ -58,7 +58,7 @@ pnpm gate:perf-ratchet                              # 성능 작업 때 수동 �
 
 ## SSOT 체인 · 프로젝트 고유 계약
 
-- **3-Domain 분할**: **D1 DOM/접근성** (설치된 `react-aria-components` 절대 권위) / **D2 Props/API** (S2 `@react-spectrum/s2` 1.8.2 고정 → design-data → v3 → composition 확장 — 타입만) / **D3 시각 스타일** (catalog rule + theme/tokens — 테마가 가리키는 디자인 시스템 한 벌, S2 고정 아님). Builder(Skia)와 Preview/Publish(DOM+CSS)는 D3의 **대등한 소비자(symmetric consumer)** 입니다. 정본: `.claude/rules/ssot-hierarchy.md`.
+- **3-Domain 분할**: **D1 DOM/접근성** (설치된 `react-aria-components` 절대 권위) / **D2 Props/API** (Composition 소유 — 동작은 RAC 수신 부품, 그 밖은 S2 `@react-spectrum/s2` 1.8.2 → design-data → v3 → 확장) / **D3 시각 스타일** (catalog rule + theme/tokens — 테마가 가리키는 디자인 시스템 한 벌, S2 고정 아님). Builder(Skia)와 Preview/Publish(DOM+CSS)는 D3의 **대등한 소비자(symmetric consumer)** 입니다. 정본: `.claude/rules/ssot-hierarchy.md`.
 - **문서 runtime SSOT & 상태 변경 파이프라인**: 정본은 `CatalogGraph`(`packages/shared/src/catalog/document/graph.ts`)입니다. 변경은 `명령 → workspace.execute → 검증·commit → Canvas·DOM consumer → 저장 대기열 → History → 구독자 → Autosave (microtask) → Preview delta` 순서를 보존하며 (ADR-248), derived view를 쓰기 원본으로 삼지 않습니다. 요소 순서는 `NodeEntry.children` · `PageEntry.children`이 SSOT이며 문서 노드에 `order_num`은 없습니다.
 - **프레임워크·스타일·격리**: TypeScript + React 19, 함수 컴포넌트·named export·2칸 들여쓰기가 기본입니다. Zustand 그룹 selector와 `useShallow`는 로컬 ESLint 금지 패턴입니다. Builder chrome 스타일은 `apps/builder/src/builder/styles`의 ITCSS/Tailwind 4 레이어와 token을 사용하고, 캔버스 스타일의 scope를 좁힙니다. Builder와 Preview iframe은 격리하며 origin을 검증하는 기존 `postMessage` 경로를 사용합니다.
 - **상태 무결성 디버깅**: 명령 → transaction commit → Canvas·DOM consumer → 저장 대기열 → `CatalogAutosave` (IndexedDB) → 로드 → session read model → UI 소비 경로에서 원인을 찾고 (`.claude/rules/state-management.md`) 인접 테스트로 고정합니다.

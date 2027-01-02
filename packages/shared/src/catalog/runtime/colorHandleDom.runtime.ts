@@ -20,6 +20,7 @@ import {
   lightShadows,
   parseShadow,
 } from "@composition/rendering";
+import type { Forwarded } from "./forwarded";
 
 /**
  * The Preview's S2 `ColorHandle` (`ColorHandle.tsx`) on RAC's ColorThumb — the box is the ColorThumb
@@ -58,7 +59,7 @@ export function CatalogColorHandle({
       color,
     }: {
       isDragging: boolean;
-      color: { toString: (format?: string) => string };
+      color: { toString: (format?: "css") => string };
     }) => [
       createElement("div", {
         key: "ring",
@@ -79,7 +80,7 @@ export function CatalogColorHandle({
         color: color.toString("css"),
       }),
     ],
-  });
+  } satisfies Forwarded<"ColorThumb">);
 }
 
 /** S2 `ColorLoupePortal`: the Loupe stays mounted through its exit animation. */

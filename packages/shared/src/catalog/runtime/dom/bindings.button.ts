@@ -22,6 +22,7 @@ import {
   quietStyle,
   type DomBinding,
 } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 /** A Button node's element (its RAC slot resolved in the parent's Button context). */
 /** S2 form · focus props of a Button · ActionButton (binding — editorHidden): the authored ones. */
@@ -66,7 +67,7 @@ function buttonElement(
         ...(buttonDisabled(node) ? { isDisabled: true } : {}),
         ...(node.props.autoFocus === true ? { autoFocus: true } : {}),
         style,
-      } as Parameters<typeof RacButton>[0],
+      } satisfies Forwarded<"Button"> as Parameters<typeof RacButton>[0],
       ...children,
       ...(node.props.children === undefined || node.props.children === ""
         ? []

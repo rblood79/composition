@@ -49,6 +49,7 @@ import {
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
 import { catalogWithActionBar } from "./delegated.shared.catalogWithActionBar";
+import type { Forwarded } from "../forwarded";
 
 /**
  * S2 Card's `TextContext` (`@react-spectrum/s2/src/Card.tsx`): the default slot and the `title` ·
@@ -201,7 +202,7 @@ export const DELEGATED_CARD: Record<string, DelegatedDomBinding> = {
             "data-density": str(props.density || "regular"),
             href: opt(props.href),
             target: opt(props.target),
-          },
+          } satisfies Forwarded<"GridListItem">,
           content,
         );
       return createElement(

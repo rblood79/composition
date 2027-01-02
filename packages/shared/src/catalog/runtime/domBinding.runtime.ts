@@ -481,6 +481,7 @@ import { Text } from "react-aria-components/Text";
 import { I18nProvider } from "react-aria-components/I18nProvider";
 import { Provider as RacProvider } from "react-aria-components/slots";
 import { Heading } from "react-aria-components/Heading";
+import type { Forwarded } from "./forwarded";
 export {
   CalendarMonthOffset,
   CalendarWeekday,
@@ -1787,7 +1788,10 @@ const bindings: Record<string, DomBinding> = {
                     ...props,
                     ...(element !== "span" ? { elementType: element } : {}),
                     ...racSlotProps(resolution),
-                  } as Parameters<typeof Text>[0],
+                    // (Unchecked: RAC's slot context also answers `null` (no slot).)
+                  } satisfies Forwarded<"Text", "slot"> as Parameters<
+                    typeof Text
+                  >[0],
                   words,
                 );
           },
@@ -1811,7 +1815,10 @@ const bindings: Record<string, DomBinding> = {
               ? { level: node.props.level }
               : {}),
             style,
-          } as Parameters<typeof Heading>[0],
+            // (Unchecked: RAC's slot context also answers `null` (no slot).)
+          } satisfies Forwarded<"Heading", "slot"> as Parameters<
+            typeof Heading
+          >[0],
           // (Its element children after its text — a Disclosure's header holds its trigger Button,
           // ADR-256 Phase 8c.)
           ...(node.props.slot === "title" &&
@@ -2259,7 +2266,7 @@ const tagGroupErrorBinding: DomBinding = (node, style) =>
       slot: "errorMessage",
       className: "react-aria-FieldError",
       style,
-    } as Parameters<typeof RAC.Text>[0],
+    } satisfies Forwarded<"Text"> as Parameters<typeof RAC.Text>[0],
     String(node.props.children ?? ""),
   );
 

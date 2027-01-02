@@ -23,6 +23,7 @@ import {
   CatalogTokenSuggestionInputContext,
   CatalogTokenSuggestions,
 } from "./tokenSuggestions.components";
+import type { Forwarded } from "./forwarded";
 
 class CatalogTokenFieldValue extends TokenFieldValue {
   createFieldValue(segments: TokenFieldSegment[]): this {
@@ -106,7 +107,7 @@ export function CatalogTokenField({
     value: field,
     onChange: updateField,
     children,
-  });
+  } satisfies Forwarded<"TokenField">);
   const hasSuggestions =
     !props.isDisabled &&
     !props.isReadOnly &&
@@ -176,7 +177,7 @@ export function CatalogTokenInput({
     ...props,
     ref: attachInput,
     children: (segment) => renderToken(segment.text),
-  });
+  } satisfies Forwarded<"TokenInput">);
 }
 
 /** RAC's Token (a TokenInput segment's chip — the rule's paint tree by `data-variant`). */

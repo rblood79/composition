@@ -19,6 +19,7 @@ import {
   type DomBinding,
   withoutRacPlacement,
 } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 /** Keys RAC writes on a ColorThumb · ColorWheelTrack from the control's state (`useColorWheel` · `ColorThumb`). */
 const RAC_COLOR_PART_KEYS = [
@@ -64,7 +65,7 @@ export const BINDINGS_COLOR: Readonly<Record<string, DomBinding>> = {
           ...withoutRacColorPart(style),
           ...(isDisabled ? {} : COLOR_FACE_OUTLINE),
         }),
-      }),
+      } satisfies Forwarded<"ColorWheelTrack">),
       // (Hidden while the wheel is disabled — the ColorWheel rule's `[data-disabled]` selector.)
       createElement("div", {
         "aria-hidden": true,

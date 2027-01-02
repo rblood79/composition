@@ -2,7 +2,7 @@ import { chartColumnsOfRows } from "@composition/rendering";
 import { peekChartFile } from "../../../../../packages/shared/src/components/chart/source/fileStore";
 import { chartDataFileCommand } from "./chartDataFile";
 import { REUSABLE_ORIGIN_DEFINITIONS } from "../../../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary";
-import { catalogHasSlotContract } from "../../../../../packages/shared/src/catalog/racSlotContract";
+import { catalogHasSlotContract } from "../../../../../packages/shared/src/catalog/document/slotTypes";
 import { RAC_SLOT_PROP } from "../../../../../packages/shared/src/catalog/bindings/accessibilityProps";
 import { deriveOptions } from "../../../../../packages/shared/src/catalog/outputs/editFields";
 import { readPropSource } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
@@ -68,7 +68,10 @@ const COMMAND_DEFINITION = "lib:definition:origin-component-command";
  * `defaultWhen` 의 rule 참조 (`RuleDefaultRef`) 를 활성 rule 의 값으로 바꾼 계약 — 숫자는 그대로, 토큰은 설치된 맵
  * (테마 · 기기 벌) 에서 px 로 (`chartMetricPx` — 그리는 쪽과 같은 함수). 참조가 없으면 같은 객체.
  */
-function withRuleDefaults(contract: PropContract, rule: unknown): PropContract {
+export function withRuleDefaults(
+  contract: PropContract,
+  rule: unknown,
+): PropContract {
   if (!contract.defaultWhen?.some((entry) => isRuleDefaultRef(entry.value)))
     return contract;
   return {

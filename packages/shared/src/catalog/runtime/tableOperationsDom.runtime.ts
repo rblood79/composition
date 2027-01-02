@@ -20,6 +20,7 @@ import {
   CatalogColumnSortContext,
   CatalogColumnMenuContext,
 } from "./tableOperationsDom.base";
+import type { Forwarded } from "./forwarded";
 export {
   CATALOG_RESIZED_TRACKS_VAR,
   type CatalogColumnSort,
@@ -156,7 +157,7 @@ export function catalogColumnChildren(
               createElement(ColumnResizer, {
                 ...({ "data-react-aria-prevent-focus": "true" } as object),
                 "aria-label": "Resize column",
-              }),
+              } satisfies Forwarded<"ColumnResizer">),
             );
             return options.resizerOutside
               ? createElement(CatalogResizerOutside, {

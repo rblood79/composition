@@ -139,6 +139,8 @@ export const formBinding: PrimitiveBinding = {
         editorHidden: true,
         kind: "enum",
         label: "Target",
+        // (A named window is a target too.)
+        allowsOtherValues: true,
         section: "state",
         options: [
           // Link 와 같은 라벨

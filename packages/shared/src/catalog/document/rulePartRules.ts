@@ -23,7 +23,6 @@ import {
   spacing as SPACING_TOKENS,
   type TokenRef,
 } from "@composition/rendering";
-import { primitiveRegistration } from "../componentCatalog";
 import { activeComponentRulesTable } from "../designSystem/active";
 import {
   catalogTextAreaInputHeight,
@@ -926,24 +925,18 @@ function ownerVariablePartRules(parentType: string): CompiledPartRule[] {
 }
 
 /**
- * Rule whose generated stylesheet styles `type`'s DOM element. A type rendered as another RAC
- * component (`binding.source.component`, e.g. TextArea → RAC `TextField`) carries that
- * component's class; the generator skips its own sheet on the same condition
- * (`packages/specs/scripts/generate-css.ts` "selector unmatchable"), so that rule's selectors apply.
+ * A type whose parts another type's rule styles: a TextArea is drawn inside a text field, and the
+ * generated stylesheet that reaches it is the TextField's. The document holds this pairing; that the
+ * installed side still draws it so is `runtime/executionConformance.ts`'s to check.
  */
+export const CATALOG_PARTS_STYLED_BY: Readonly<Record<string, string>> = {
+  TextArea: "TextField",
+};
+
 function domStyleRuleType(type: string): string {
-  const registration = primitiveRegistration(type);
-  const source =
-    registration?.kind === "primitive" &&
-    registration.binding.source.kind === "rac"
-      ? registration.binding.source.component
-      : undefined;
+  const source = CATALOG_PARTS_STYLED_BY[type];
   const table = activeComponentRulesTable() as Record<string, ComponentRule>;
-  return source &&
-    source.toLowerCase() !== type.toLowerCase() &&
-    table[source]?.structure
-    ? source
-    : type;
+  return source && table[source]?.structure ? source : type;
 }
 
 /**

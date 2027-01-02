@@ -22,6 +22,7 @@ import {
 } from "../delegatedDom.runtime";
 import { nodeTreeField } from "./delegated.shared.withI18n";
 import { markerWrap } from "./delegated.shared.markerWrap";
+import type { Forwarded } from "../forwarded";
 
 const inputHints = (props: CatalogConsumerNode["props"]) => ({
   autoComplete: opt(props.autoComplete),
@@ -31,13 +32,15 @@ const inputHints = (props: CatalogConsumerNode["props"]) => ({
   spellCheck: opt(props.spellCheck),
 });
 
-const textFieldInputProps = (props: CatalogConsumerNode["props"]) => ({
-  ...inputHints(props),
-  defaultValue: str(props.value),
-  maxLength: num(props.maxLength),
-  minLength: num(props.minLength),
-  pattern: opt(props.pattern),
-});
+const textFieldInputProps = (props: CatalogConsumerNode["props"]) =>
+  // (Unchecked: `inputMode` · `enterKeyHint` are text the document wrote.)
+  ({
+    ...inputHints(props),
+    defaultValue: str(props.value),
+    maxLength: num(props.maxLength),
+    minLength: num(props.minLength),
+    pattern: opt(props.pattern),
+  }) satisfies Forwarded<"TextField", "inputMode" | "enterKeyHint">;
 
 const plainTextField = nodeTreeField(
   AriaTextField,
@@ -73,38 +76,51 @@ export const DELEGATED_TEXTFIELD: Record<string, DelegatedDomBinding> = {
     textAlign: opt(props.textAlign),
     form: opt(props.form),
   })),
-  textarea: nodeTreeField(AriaTextField, "TextField", (props) => ({
-    ...inputHints(props),
-    defaultValue: str(props.value),
-    maxLength: num(props.maxLength),
-    minLength: num(props.minLength),
-  })),
+  textarea: nodeTreeField(
+    AriaTextField,
+    "TextField",
+    (props) =>
+      ({
+        ...inputHints(props),
+        defaultValue: str(props.value),
+        maxLength: num(props.maxLength),
+        minLength: num(props.minLength),
+        // (Unchecked: `inputMode` · `enterKeyHint` are text the document wrote.)
+      }) satisfies Forwarded<"TextField", "inputMode" | "enterKeyHint">,
+  ),
   // S2: no value is an empty input (RAC `NaN`) that shows the placeholder — not 0.
   numberfield: nodeTreeField(
     AriaNumberField,
     "NumberField",
-    (props) => ({
-      defaultValue: catalogNumberFieldValue(props.value),
-      minValue: num(props.minValue),
-      maxValue: num(props.maxValue),
-      step: num(props.step),
-      formatOptions: catalogNumberFormatOptions(props.formatOptions),
-      isWheelDisabled: bool(props.isWheelDisabled),
-    }),
+    (props) =>
+      ({
+        defaultValue: catalogNumberFieldValue(props.value),
+        minValue: num(props.minValue),
+        maxValue: num(props.maxValue),
+        step: num(props.step),
+        formatOptions: catalogNumberFormatOptions(props.formatOptions),
+        isWheelDisabled: bool(props.isWheelDisabled),
+      }) satisfies Forwarded<"NumberField">,
     (props) => [props.locale],
   ),
-  searchfield: nodeTreeField(AriaSearchField, "SearchField", (props) => ({
-    ...inputHints(props),
-    // S2 `type` — RAC's SearchField gives it to its input (unset = `search`).
-    type: opt(props.type),
-    defaultValue: str(props.value),
-    maxLength: num(props.maxLength),
-    minLength: num(props.minLength),
-    pattern: opt(props.pattern),
-    // (Its name with no visible label — an Autocomplete's search, S2 `aria-label`; RAC gives it to
-    //  its input.)
-    "aria-label": opt(props["aria-label"]),
-  })),
+  searchfield: nodeTreeField(
+    AriaSearchField,
+    "SearchField",
+    (props) =>
+      ({
+        ...inputHints(props),
+        // S2 `type` — RAC's SearchField gives it to its input (unset = `search`).
+        type: opt(props.type),
+        defaultValue: str(props.value),
+        maxLength: num(props.maxLength),
+        minLength: num(props.minLength),
+        pattern: opt(props.pattern),
+        // (Its name with no visible label — an Autocomplete's search, S2 `aria-label`; RAC gives it to
+        //  its input.)
+        "aria-label": opt(props["aria-label"]),
+        // (Unchecked: `inputMode` · `enterKeyHint` are text the document wrote.)
+      }) satisfies Forwarded<"SearchField", "inputMode" | "enterKeyHint">,
+  ),
   field: {
     render: (input) => {
       const props = input.node.props;

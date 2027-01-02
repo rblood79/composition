@@ -5,6 +5,7 @@ import { createElement, type ElementType } from "react";
 import * as RAC from "react-aria-components";
 import { type TokenRef, tokenToCSSVar } from "@composition/rendering";
 import { type DomBinding } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const BINDINGS_OVERLAY: Readonly<Record<string, DomBinding>> = {
   // ADR-256 Phase 8a: RAC `OverlayArrow` with the reference starter's svg (its overlay's size —
@@ -22,7 +23,11 @@ export const BINDINGS_OVERLAY: Readonly<Record<string, DomBinding>> = {
     const stroke = color(node.derivedProps?._arrowStroke);
     return createElement(
       RAC.OverlayArrow as ElementType,
-      { key: node.id, "data-catalog-id": node.id, style },
+      {
+        key: node.id,
+        "data-catalog-id": node.id,
+        style,
+      } satisfies Forwarded<"OverlayArrow">,
       createElement(
         "svg",
         {

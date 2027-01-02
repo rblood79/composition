@@ -37,7 +37,7 @@ interface Handed {
   file: string;
   to: string;
   key: string;
-  why: "not declared" | "another type";
+  why: "not declared" | "another type" | "against a type parameter";
 }
 
 it("values handed to React Aria that its types would refuse", () => {
@@ -53,6 +53,7 @@ it("values handed to React Aria that its types would refuse", () => {
   const checker = program.getTypeChecker();
   const found: Handed[] = [];
   let calls = 0;
+  let jsx = 0;
   let open = 0;
 
   /** The props of a component that React Aria exports, or undefined. */
@@ -73,14 +74,24 @@ it("values handed to React Aria that its types would refuse", () => {
       ?.getParameters()[0];
     return parameter && checker.getTypeOfSymbolAtLocation(parameter, node);
   };
+  // (A `data-${string}` pattern is not open: only any key — a string index — forgets what is spread.)
   const isOpen = (type: ts.Type): boolean =>
     type.isUnion()
       ? type.types.some(isOpen)
       : !!(type.flags & ts.TypeFlags.Any) ||
-        checker.getIndexInfosOfType(type).length > 0;
+        !!checker.getIndexTypeOfType(type, ts.IndexKind.String);
+  /** `X as ElementType` is still X at run time — the cast only stops the compiler from judging. */
+  const uncast = (node: ts.Expression): ts.Expression =>
+    ts.isAsExpression(node) || ts.isParenthesizedExpression(node)
+      ? uncast(node.expression)
+      : node;
   /** A `Record<string, …>` is spread in: the object's type forgets it, so its keys are not judged. */
   const untyped = (at: ts.Node): boolean => {
-    let found_ = isOpen(checker.getTypeAtLocation(at));
+    // (A JSX opening tag has no type of its own — TypeScript answers `any`: only its spreads count.)
+    let found_ =
+      !ts.isJsxOpeningElement(at) &&
+      !ts.isJsxSelfClosingElement(at) &&
+      isOpen(checker.getTypeAtLocation(at));
     const visit = (node: ts.Node): void => {
       if (
         (ts.isSpreadAssignment(node) || ts.isJsxSpreadAttribute(node)) &&
@@ -111,15 +122,25 @@ it("values handed to React Aria that its types would refuse", () => {
         found.push({ file, to, key, why: "not declared" });
         continue;
       }
+      const wanted = checker.getTypeOfSymbolAtLocation(declared, at);
       if (
         !checker.isTypeAssignableTo(
           checker.getNonNullableType(
             checker.getTypeOfSymbolAtLocation(property, at),
           ),
-          checker.getTypeOfSymbolAtLocation(declared, at),
+          wanted,
         )
       )
-        found.push({ file, to, key, why: "another type" });
+        found.push({
+          file,
+          to,
+          key,
+          // (A generic part's own type parameter is not instantiated here — this test cannot tell;
+          //  the adapter's `satisfies` judges it against the constraint.)
+          why: /\b[TOMV]\b/.test(checker.typeToString(wanted))
+            ? "against a type parameter"
+            : "another type",
+        });
     }
   };
   for (const name of files) {
@@ -130,11 +151,11 @@ it("values handed to React Aria that its types would refuse", () => {
         const callee = node.expression.getText(source);
         const [component, second, third] = node.arguments;
         if (callee === "createElement" && component && second) {
-          const props = racProps(component);
+          const props = racProps(uncast(component));
           if (props)
             judge(
               file,
-              component.getText(source),
+              uncast(component).getText(source),
               props,
               checker.getTypeAtLocation(
                 ts.isAsExpression(second) ? second.expression : second,
@@ -165,14 +186,12 @@ it("values handed to React Aria that its types would refuse", () => {
       }
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const props = racProps(node.tagName as ts.Expression);
-        if (props)
-          judge(
-            file,
-            node.tagName.getText(source),
-            props,
-            checker.getTypeAtLocation(node.attributes),
-            node,
-          );
+        // A JSX attribute is judged by the compiler itself (`codex:typecheck`) — counted, and only
+        // whether a spread forgets its keys is looked at here.
+        if (props) {
+          jsx += 1;
+          if (untyped(node)) open += 1;
+        }
       }
       ts.forEachChild(node, visit);
     };
@@ -181,6 +200,7 @@ it("values handed to React Aria that its types would refuse", () => {
   found.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   expectFrozen("handed-to-react-aria", {
     calls,
+    jsx,
     withAnUntypedSpread: open,
     counts: countBy(found, (row) => row.why),
     files: new Set(found.map((row) => row.file)).size,

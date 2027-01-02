@@ -144,6 +144,8 @@ export const linkBinding: PrimitiveBinding = {
       target: {
         kind: "enum",
         label: "Target",
+        // (A named window is a target too.)
+        allowsOtherValues: true,
         section: "content",
         options: [
           { value: "_self", label: "Same Window" },

@@ -332,11 +332,13 @@ it("FAILS NOW (Phase 4, G3) — a field's buttons: disabled in the DOM and not o
   expectFrozen("field-buttons", now);
 });
 
-it("FAILS NOW (Phase 3, G11) — the condition's owner is lost with the installed state's name", async () => {
+it("a condition keeps its owner whatever the installed state is named (G11)", async () => {
   const { RAC_STATE_KEYS } =
     await import("../../../../packages/shared/src/catalog/generated/racStateKeys");
   const { moveNodes } =
     await import("../../../../packages/shared/src/catalog/commands");
+  const { catalogExecutionIssues } =
+    await import("../../../../packages/shared/src/catalog/runtime/executionConformance");
   const keys = RAC_STATE_KEYS as unknown as Record<string, readonly string[]>;
   const h = await openAdr296();
   const own = keys.Button!;
@@ -371,21 +373,17 @@ it("FAILS NOW (Phase 3, G11) — the condition's owner is lost with the installe
         return (error as { code?: string }).code;
       }
     };
-    const before = JSON.stringify(h.graph().exportDocument());
-    const now = { named: { shows: shows() }, unnamed: {}, again: {} };
+    const named = { shows: shows() };
     keys.Button = own.filter((key) => key !== "isDisabled");
-    now.unnamed = {
-      shows: shows(),
-      move: move(),
-      document:
-        JSON.stringify(h.graph().exportDocument()) === before
-          ? "kept"
-          : "changed",
-    };
-    keys.Button = own;
-    now.again = { move: move(), shows: shows() };
-    expect(now.again).toEqual({ move: "moved", shows: true });
-    expectFrozen("state-owner", now);
+    expectFrozen("state-owner", {
+      named,
+      unnamed: {
+        shows: shows(),
+        move: move(),
+        shownAfter: shows(),
+        reported: catalogExecutionIssues(),
+      },
+    });
   } finally {
     keys.Button = own;
     h.workspace.dispose();

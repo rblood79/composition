@@ -1,5 +1,5 @@
 {
-  "files": 352,
+  "files": 354,
   "packages": [
     "bindings/Chart.binding.ts -> @composition/rendering",
     "document/buttonPending.ts -> @composition/rendering",

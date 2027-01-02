@@ -54,6 +54,7 @@ import {
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
 import { catalogWithActionBar } from "./delegated.shared.catalogWithActionBar";
+import type { Forwarded } from "../forwarded";
 
 /** Every TreeItem record a Tree draws (nested items included). */
 function treeItemIds(
@@ -131,7 +132,7 @@ function treeItemElement(
           textValue: "",
           isDisabled: true,
           style: { display: "none" },
-        },
+        } satisfies Forwarded<"TreeItem">,
         createElement(AriaTreeItemContent as ElementType, null, ""),
       );
     const kids = childrenOf(input.root, item);
@@ -177,7 +178,7 @@ function treeItemElement(
           ),
           // (The item's own rules — its `onAction` · press · hover.)
           ...input.handlersOf?.(item.id),
-        },
+        } satisfies Forwarded<"TreeItem">,
         ...others.map((kid) => input.renderChild(kid.id)),
         ...treeItemElements(input, childItems),
       );

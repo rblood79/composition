@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { catalogFrameElementType } from "../../../../../../packages/shared/src/catalog/document/frameElementType";
 import type {
   EntryId,
   NodeId,
@@ -36,8 +37,13 @@ it("a frame is drawn as the HTML element its elementType names", async () => {
       expect(h.element(id)?.hasAttribute("role")).toBe(false);
       expect(h.element(id)?.hasAttribute("elementtype")).toBe(false);
     }
-    h.declare(id, { elementType: "script" });
-    expect(tag()).toBe("DIV");
+    // A new write outside the list is refused (ADR-359); a stored one still draws a plain element (below).
+    expect(() => h.declare(id, { elementType: "script" })).toThrow(
+      /VALUE_NOT_LISTED/,
+    );
+    expect(tag()).toBe("ASIDE");
+    // (A stored value outside the list draws a plain element.)
+    expect(catalogFrameElementType({ elementType: "script" })).toBe("div");
     h.declare(id, { elementType: "div" });
     expect(tag()).toBe("DIV");
   } finally {
@@ -61,7 +67,9 @@ it("the code view writes a frame as its element — no elementType attribute, no
     const written = code();
     expect(written).toMatch(/<nav[\s/>]/);
     expect(written).not.toContain("elementType");
-    expect(written).not.toMatch(/import \{[^}]*\bnav\b[^}]*\} from 'react-aria-components'/);
+    expect(written).not.toMatch(
+      /import \{[^}]*\bnav\b[^}]*\} from 'react-aria-components'/,
+    );
   } finally {
     h.view.unmount();
     h.workspace.dispose();

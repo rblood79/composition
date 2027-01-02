@@ -263,6 +263,9 @@ export const bool = (value: unknown) => Boolean(value);
 
 // (An item's RAC id is its key — `resolveStaticItemKey`: a new id remounts the item, RAC refuses an
 // item whose id changes in place — G5 example 8.)
+// (ADR-359 Phase 3 exception — `slot` is the node's DOM slot, marked on the element whatever it is: a
+// part that declares no `slot` (Breadcrumb · GridListItem · ColorSwatchPickerItem · DisclosureGroup ·
+// ListBoxItem · TabPanels · Token) is handed it too.)
 export const marker = (input: DelegatedDomInput) => {
   const itemKey = resolveStaticItemKey(
     input.node.props as Record<string, unknown>,

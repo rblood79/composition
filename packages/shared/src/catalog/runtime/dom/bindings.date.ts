@@ -19,6 +19,7 @@ import {
 } from "../domBinding.components";
 import { CalendarMonthOffset } from "../domBinding.base";
 import { CatalogCalendarGrid, type DomBinding } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const BINDINGS_DATE: Readonly<Record<string, DomBinding>> = {
   // ADR-256 Phase 9 · S2 1.8.2 `Calendar.tsx` (2026-11-18): a calendar's parts — `header > div (one
@@ -88,7 +89,7 @@ export const BINDINGS_DATE: Readonly<Record<string, DomBinding>> = {
           { value: { ownerId: node.id, aria } },
           ...children,
         ),
-    }),
+    } satisfies Forwarded<"CalendarMonthPicker">),
   calendaryearpicker: (node, _style, children) =>
     createElement(RAC.CalendarYearPicker as ElementType, {
       key: node.id,
@@ -99,5 +100,5 @@ export const BINDINGS_DATE: Readonly<Record<string, DomBinding>> = {
           { value: { ownerId: node.id, aria } },
           ...children,
         ),
-    }),
+    } satisfies Forwarded<"CalendarYearPicker">),
 };

@@ -1,4 +1,5 @@
 import { normalizeThemeRgbHex } from "../runtime/oklchToHex";
+import { movingValues } from "./compose";
 import { catalogPageRecordForRoute } from "../document/pageRecord";
 import { mapBindingViewVariables } from "../document/viewRefs";
 import { mapCatalogActionsDeep } from "../document/interactionActions";
@@ -231,7 +232,7 @@ export const removePage =
   };
 
 /** Copy a page after itself: new page, node copies and copies of its owned records. */
-export const duplicatePage =
+const planDuplicatePage =
   (input: {
     id: EntryId<"page">;
     route: string;
@@ -1260,3 +1261,8 @@ export const setNodeInteractions =
     removeWithReferrers(draft, stale);
     return { label: input.label ?? "Edit interactions", ops: draft.ops() };
   };
+
+/** ADR-359: it writes the document's own values (`movesValues`). */
+export const duplicatePage = (
+  input: Parameters<typeof planDuplicatePage>[0],
+): CatalogCommand => movingValues(planDuplicatePage(input));

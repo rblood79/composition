@@ -10,6 +10,7 @@ import {
 import * as RAC from "react-aria-components";
 import { CatalogImageCoordinator } from "../imageCoordinator.components";
 import { type DomBinding } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 /**
  * ADR-259 Phase 1 — S2's link-out glyph (`ui-icons/LinkOut`, here the Lucide `external-link`): a
@@ -64,7 +65,9 @@ export const BINDINGS_CARD: Readonly<Record<string, DomBinding>> = {
           "data-variant": "default",
           "data-disabled": node.derivedProps?.isDisabled === true || undefined,
           style,
-        } as Parameters<typeof RAC.SelectionIndicator>[0]),
+        } satisfies Forwarded<"SelectionIndicator"> as Parameters<
+          typeof RAC.SelectionIndicator
+        >[0]),
   // S2 체크리스트 부록 D.2 (2026-11-24): S2 `ImageCoordinator` — no element; the Images in it are
   //   revealed together (`imageCoordinator.components.tsx`).
   imagecoordinator: (node, _style, children) =>

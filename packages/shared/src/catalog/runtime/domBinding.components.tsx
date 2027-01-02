@@ -18,6 +18,7 @@ import {
   CalendarWeekday,
   DateSegmentPart,
 } from "./domBinding.base";
+import type { Forwarded } from "./forwarded";
 
 /** RAC `CalendarHeading` at its month block's offset (RAC writes the month · the day range). */
 export function CatalogCalendarHeading({
@@ -52,7 +53,7 @@ export function CatalogCalendarHeading({
         className: "react-aria-CalendarHeading",
         level: 2,
         style,
-      } as RAC.HeadingProps,
+      } satisfies Forwarded<"Heading"> as RAC.HeadingProps,
       typeof period === "string"
         ? period
         : // (Before the root's slot gives its live period — its lazy controller — the start
@@ -67,7 +68,7 @@ export function CatalogCalendarHeading({
     "data-catalog-id": node.id,
     ...(offset ? { offset: { months: offset } } : {}),
     style,
-  } as RAC.CalendarHeadingProps);
+  } satisfies Forwarded<"CalendarHeading"> as RAC.CalendarHeadingProps);
 }
 
 /** RAC `CalendarHeaderCell` for the weekday its grid draws it for (RAC's day name, or its children). */
@@ -84,7 +85,10 @@ export function CatalogCalendarHeaderCell({
   if (day === null) return null;
   return createElement(
     RAC.CalendarHeaderCell as ElementType,
-    { "data-catalog-id": node.id, style },
+    {
+      "data-catalog-id": node.id,
+      style,
+    } satisfies Forwarded<"CalendarHeaderCell">,
     ...(cellChildren.length ? cellChildren : [day]),
   );
 }
@@ -103,7 +107,7 @@ export function CatalogDateSegment({
     "data-catalog-id": node.id,
     segment,
     style,
-  });
+  } satisfies Forwarded<"DateSegment">);
 }
 
 /** RAC `CalendarCell` for the date its grid draws it for; its children (if any) in RAC's frame. */
@@ -126,7 +130,7 @@ export function CatalogCalendarCell({
     ...(cellChildren.length
       ? { children: catalogStateChildren(node.id, () => cellChildren) }
       : {}),
-  } as RAC.CalendarCellProps);
+  } satisfies Forwarded<"CalendarCell"> as RAC.CalendarCellProps);
 }
 
 /**

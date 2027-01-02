@@ -26,6 +26,8 @@ import {
 
 const REASON_KEY: Record<string, string> = {
   UNGROUP_INSTANCE: "operation.ungroupInstance",
+  // ADR-359: a value outside a closed list (the panel offers the listed ones).
+  VALUE_NOT_LISTED: "operation.valueNotListed",
   // An origin's own root (Local page · Layout page · an unlocked Library ◆ — ADR-282).
   TEMPLATE_ROOT_FIXED: "operation.originRootFixed",
   REPLACEMENT_NOT_MOVABLE: "operation.templateAnchorLocked",

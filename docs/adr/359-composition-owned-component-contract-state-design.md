@@ -13,6 +13,8 @@ In Progress — Phase 0 · 1 (2027-01-01) · 2 (2027-01-02) 실행. 같은 날 P
 > **Phase 1 (2027-01-01)** — 기존 문서를 읽고 쓰는 길을 고쳤다 ([breakdown §16](design/359-composition-owned-component-contract-state-design-breakdown.md#16-phase-1-기록-2027-01-01)). ColorPicker 원본에 쓴 색이 열 때 사라지지 않고, 열기가 호출자의 문서를 바꾸지 않는다. 저장된 디자인 시스템은 계약 121 에 고정한 규약으로 읽는다. 실행판의 이름이나 구조가 달라져도 파일은 열리고, 이 판이 그리지 못하는 한 벌은 적용과 게시만 막는다. G7 · G8 시험을 pre-push 에 연결하고 최소 복귀판의 양방향 확인을 실제 Builder 에서 통과했다.
 
 > **Phase 2 (2027-01-02)** — 원본 기본값 · 배치의 작성값 · 초기화를 한 규칙으로 맞췄다 ([breakdown §17](design/359-composition-owned-component-contract-state-design-breakdown.md#17-phase-2-기록-2027-01-02)). 프로젝트가 바꾼 원본 값은 고르지 않은 배치에 전달되고, 직접 고른 값은 원본과 같아도 남으며 「기본값으로」 만 지운다. G10 통과.
+>
+> **Phase 3 (2027-01-02)** — 컴포넌트 정의를 설치본의 이름에서 분리하고, 닫힌 선택지의 새 쓰기를 한 곳에서 검사하고, RAC 전달을 수신 타입에 묶고, D2 게이트를 키 단위로 바꿨다 ([breakdown §18](design/359-composition-owned-component-contract-state-design-breakdown.md#18-phase-3-기록-2027-01-02)). G1 · G11 통과.
 
 - 사용자 요청: /create-adr (2027-01-01) — 붙여 준 설계 요청서 「Composition 독립 컴포넌트 API 및 상태 디자인 아키텍처」. 방향을 정한 원문은 넷이다.
   - 「Composition은 React 컴포넌트 라이브러리를 편집하는 도구에 한정되지 않는 독립적인 노코드 웹 빌더를 지향한다.」

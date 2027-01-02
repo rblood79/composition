@@ -36,11 +36,33 @@ export const CATALOG_D2_COMMON_PROVENANCE: Readonly<
   iconName: "composition",
 };
 
+/**
+ * Choices the installed S2 type of a prop does not allow (`Type.key` → values) — composition's
+ * extensions of an axis, most from the active design system's sizes · variants (ADR-359).
+ */
+export const CATALOG_D2_VALUE_EXTENSIONS: Readonly<
+  Record<string, readonly string[]>
+> = {
+  "Button.size": ["XS"],
+  "LinkButton.size": ["XS"],
+  "ButtonGroup.size": ["XS"],
+  "Badge.size": ["XS"],
+  "TextField.size": ["XS"],
+  "NumberField.size": ["XS"],
+  "ColorField.size": ["XS"],
+  "Select.size": ["XS"],
+  "ComboBox.size": ["XS"],
+  "Dialog.size": ["XS"],
+  "DatePicker.size": ["XS"],
+  "DateRangePicker.size": ["XS"],
+  "Breadcrumbs.size": ["S"],
+};
+
 /** Types with no S2 · RAC counterpart at all — every prop is composition's. */
 export const CATALOG_D2_COMPOSITION_TYPES: ReadonlySet<string> = new Set([
   // (ADR-327 Phase 3: its mark selection takes RAC ListBox's names — `selectionMode` ·
   //  `selectedKeys` · `defaultSelectedKeys` · `disallowEmptySelection` · `onSelectionChange` ·
-  //  `onAction`, the type `ChartSelectionProps` of `componentInteractionSpecs.ts`; Phase 4's hidden
+  //  `onAction`, the type `ChartSelectionProps` of `catalog/runtime/receivers.ts`; Phase 4's hidden
   //  legend items · legend toggle are React Spectrum Charts' `hiddenSeries` · `Legend isToggleable`
   //  (`legendToggle`), the callback `onHiddenSeriesChange` · `defaultHiddenSeries` composition's
   //  controlled-state pair; the rest is React Spectrum Charts' (ADR-194) — a type with no S2 · RAC

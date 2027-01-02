@@ -21,6 +21,7 @@ import {
   type CatalogTableDeviceColumns,
   type CatalogVirtualListReaders,
 } from "./virtualListLayout";
+import type { Forwarded } from "./forwarded";
 type GridInput = {
   type: string;
   props: Readonly<Record<string, unknown>>;
@@ -628,7 +629,7 @@ function virtualized(
         options: readers.gridOptions,
       },
       children: element,
-    } as never);
+    } satisfies Forwarded<"Virtualizer"> as never);
   return createElement(
     CatalogRowWindowMode.Provider,
     { value: "virtual" },
@@ -645,6 +646,6 @@ function virtualized(
             }
           : layout.options,
       children: element,
-    } as never),
+    } satisfies Forwarded<"Virtualizer"> as never),
   );
 }

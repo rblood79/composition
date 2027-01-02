@@ -15,7 +15,7 @@ import {
   GANTT_TABLE_DEFINITION,
 } from "./ganttOrigins";
 import { manualBoxRule } from "./manualBoxRules";
-import { catalogHasSlotContract } from "../racSlotContract";
+import { catalogHasSlotContract } from "./slotTypes";
 import { selectionItemTemplates } from "./selectionItemTemplates";
 import { withOriginSpacing } from "./originSpacing";
 import { LIBRARY_CONTRACT_VERSION } from "./types";
@@ -206,8 +206,6 @@ function textDefinition(
     .sort()
     .join(",");
   if (
-    registration.binding.source.kind !== "internal" ||
-    registration.binding.source.renderer !== type.toLowerCase() ||
     Object.keys(props).sort().join(",") !== keys ||
     props.children.kind !== "string" ||
     props.size.kind !== "size" ||
@@ -239,7 +237,7 @@ function textDefinition(
     id: catalogTypeDefinitionId(type),
     name: type,
     mode: "primitive",
-    bindingId: registration.binding.source.renderer,
+    bindingId: type.toLowerCase(),
     accepts: {
       children: props.children.kind,
       size: "string",
@@ -283,13 +281,8 @@ function buttonDefinition(
   type: "Button" | "LinkButton" = "Button",
 ): LibraryDefinition {
   const registration = primitiveRegistration(type);
-  if (
-    registration?.kind !== "primitive" ||
-    (type === "Button" &&
-      (registration.binding.source.kind !== "rac" ||
-        registration.binding.source.component !== "Button"))
-  )
-    throw new Error("CODE_CATALOG_BUTTON_BINDING_UNSUPPORTED");
+  if (registration?.kind !== "primitive")
+    throw new Error(`CODE_CATALOG_REGISTRATION_MISSING:${type}`);
   const rule = activeComponentRulesTable()[type];
   const accepts: Record<string, ValueType> = {};
   for (const [key, contract] of Object.entries(
@@ -598,13 +591,8 @@ function glyphDefinition(
   tokens: Map<LibraryTokenId, LibraryToken>,
 ): LibraryDefinition {
   const registration = primitiveRegistration(type);
-  if (
-    registration?.kind !== "primitive" ||
-    registration.binding.source.kind !== "internal" ||
-    registration.binding.source.renderer !== type.toLowerCase() ||
-    registration.binding.skiaPrimitive !== "icon_font"
-  )
-    throw new Error(`CODE_CATALOG_GLYPH_BINDING_UNSUPPORTED:${type}`);
+  if (registration?.kind !== "primitive")
+    throw new Error(`CODE_CATALOG_REGISTRATION_MISSING:${type}`);
   const rule = activeComponentRulesTable()[type];
   const color = paintAt(rule.variants.default?.paint.color);
   if (!color) throw new Error(`CODE_CATALOG_GLYPH_COLOR_MISSING:${type}`);
@@ -651,12 +639,8 @@ function selectValueDefinition(
   tokens: Map<LibraryTokenId, LibraryToken>,
 ): LibraryDefinition {
   const registration = primitiveRegistration("SelectValue");
-  if (
-    registration?.kind !== "primitive" ||
-    registration.binding.source.kind !== "internal" ||
-    registration.binding.source.renderer !== "selectvalue"
-  )
-    throw new Error("CODE_CATALOG_SELECT_VALUE_BINDING_UNSUPPORTED");
+  if (registration?.kind !== "primitive")
+    throw new Error("CODE_CATALOG_REGISTRATION_MISSING:SelectValue");
   const rule = activeComponentRulesTable().SelectValue;
   const text = paintAt(rule.variants.default?.paint.color);
   if (!text) throw new Error("CODE_CATALOG_SELECT_VALUE_COLOR_MISSING");

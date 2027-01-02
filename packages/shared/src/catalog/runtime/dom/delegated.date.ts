@@ -60,6 +60,7 @@ import {
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
 import { nodeTreeField, withI18n } from "./delegated.shared.withI18n";
+import type { Forwarded } from "../forwarded";
 
 /** A TimeField node's picker and place in a DatePicker's · DateRangePicker's Popover Dialog. */
 function pickerTimeFieldOf(input: DelegatedDomInput) {
@@ -155,19 +156,23 @@ const dateRangeToOverride = (next: unknown) => {
   return start && end ? { start: String(start), end: String(end) } : null;
 };
 
+const GRANULARITIES = ["day", "hour", "minute", "second"] as const;
+
+const isGranularity = (
+  value: unknown,
+): value is (typeof GRANULARITIES)[number] =>
+  (GRANULARITIES as readonly string[]).includes(String(value));
+
 /** A DatePicker's · DateRangePicker's own RAC props (the parts take theirs from its context). */
 const datePickerProps = (props: CatalogConsumerNode["props"]) => ({
-  granularity: ["day", "hour", "minute", "second"].includes(
-    String(props.granularity),
-  )
-    ? props.granularity
-    : "day",
+  granularity: isGranularity(props.granularity) ? props.granularity : "day",
   minValue: dateValue(props.minValue),
   maxValue: dateValue(props.maxValue),
   hideTimeZone: props.hideTimeZone === true,
   shouldForceLeadingZeros: props.shouldForceLeadingZeros !== false,
   shouldCloseOnSelect: props.shouldCloseOnSelect !== false,
-  pageBehavior: props.pageBehavior === "single" ? "single" : undefined,
+  pageBehavior:
+    props.pageBehavior === "single" ? ("single" as const) : undefined,
   // (RAC hands it to the picker's calendar — `calendarProps`.)
   firstDayOfWeek: firstDayOfWeek(props.firstDayOfWeek),
   // S2 `isDateUnavailable` from data (S2 체크리스트 부록 D.3 2단계): its calendar's too.
@@ -182,7 +187,7 @@ const datePickerProps = (props: CatalogConsumerNode["props"]) => ({
  * (`10:30`), or the time of a date and time (RAC's `TimeValue` takes it as it is — the old
  * `HH:MM` split read `2026-11-12T10:30` as hour 2026).
  */
-const timeValue = (value: unknown): unknown => catalogTimeValue(value);
+const timeValue = (value: unknown) => catalogTimeValue(value);
 
 /**
  * A Calendar's · RangeCalendar's RAC element. In a DatePicker · DateRangePicker
@@ -222,7 +227,7 @@ function calendarElement(
 ): ReactElement {
   const props = input.node.props;
   const picker = catalogCalendarPicker(input.root, input.node);
-  const own = (value: unknown) => (picker ? undefined : value);
+  const own = <T>(value: T) => (picker ? undefined : value);
   const element = createElement(
     Component,
     {
@@ -258,7 +263,8 @@ function calendarElement(
         : undefined,
       weeksInMonth: wholeCount(props.weeksInMonth),
       ...extra,
-    },
+      // (Unchecked: `style` carries a CSS variable; `selectionAlignment` is the document's text.)
+    } satisfies Forwarded<"Calendar", "style" | "selectionAlignment">,
     ...renderAll(input),
   );
   return withI18n(element, props.locale, props.calendarSystem);
@@ -272,14 +278,16 @@ export const DELEGATED_DATE: Record<string, DelegatedDomBinding> = {
   datepicker: nodeTreeField(
     AriaDatePicker,
     "DatePicker",
-    (props) => ({
-      ...datePickerProps(props),
-      // (ADR-309 Decision 1 — the start value: `value`, else `defaultValue`, at the granularity.)
-      defaultValue:
-        dateValue(catalogDateStartValue(props), props.granularity) ?? null,
-      hourCycle: num(props.hourCycle),
-      "aria-label": str(props.label).trim() ? undefined : "Date Picker",
-    }),
+    (props) =>
+      ({
+        ...datePickerProps(props),
+        // (ADR-309 Decision 1 — the start value: `value`, else `defaultValue`, at the granularity.)
+        defaultValue:
+          dateValue(catalogDateStartValue(props), props.granularity) ?? null,
+        hourCycle: num(props.hourCycle),
+        "aria-label": str(props.label).trim() ? undefined : "Date Picker",
+        // (Unchecked: a number not narrowed to 12 | 24, and the document's value reaches RAC as it is.)
+      }) satisfies Forwarded<"DatePicker", "hourCycle" | "validationBehavior">,
     (props) => [props.locale, props.calendarSystem],
     undefined,
     dateToOverride,
@@ -288,18 +296,23 @@ export const DELEGATED_DATE: Record<string, DelegatedDomBinding> = {
   daterangepicker: nodeTreeField(
     AriaDateRangePicker,
     "DateRangePicker",
-    (props) => ({
-      ...datePickerProps(props),
-      defaultValue: dateRangeValue(
-        catalogDateStartValue(props),
-        props.granularity,
-      ),
-      hourCycle: num(props.hourCycle),
-      allowsNonContiguousRanges: bool(props.allowsNonContiguousRanges),
-      startName: opt(props.startName),
-      endName: opt(props.endName),
-      "aria-label": str(props.label).trim() ? undefined : "Date Range",
-    }),
+    (props) =>
+      ({
+        ...datePickerProps(props),
+        defaultValue: dateRangeValue(
+          catalogDateStartValue(props),
+          props.granularity,
+        ),
+        hourCycle: num(props.hourCycle),
+        allowsNonContiguousRanges: bool(props.allowsNonContiguousRanges),
+        startName: opt(props.startName),
+        endName: opt(props.endName),
+        "aria-label": str(props.label).trim() ? undefined : "Date Range",
+        // (Unchecked: a number not narrowed to 12 | 24, and the document's value reaches RAC as it is.)
+      }) satisfies Forwarded<
+        "DateRangePicker",
+        "hourCycle" | "validationBehavior"
+      >,
     (props) => [props.locale, props.calendarSystem],
     undefined,
     dateRangeToOverride,
@@ -308,27 +321,27 @@ export const DELEGATED_DATE: Record<string, DelegatedDomBinding> = {
   datefield: nodeTreeField(
     AriaDateField,
     "DateField",
-    (props) => ({
-      defaultValue:
-        dateValue(catalogDateStartValue(props), props.granularity) ?? null,
-      hideTimeZone: props.hideTimeZone === true,
-      shouldForceLeadingZeros: props.shouldForceLeadingZeros !== false,
-      minValue: dateValue(props.minValue),
-      maxValue: dateValue(props.maxValue),
-      // S2 `isDateUnavailable` from data — an unavailable date typed in is invalid (RAC).
-      isDateUnavailable: catalogUnavailableDateTest(props),
-      // No value of its own: the empty segments (RAC · RSP — the Canvas draws the same).
-      placeholderValue: placeholderDate(
-        props.placeholderValue,
-        props.granularity,
-      ),
-      granularity: ["day", "hour", "minute", "second"].includes(
-        String(props.granularity),
-      )
-        ? props.granularity
-        : "day",
-      hourCycle: num(props.hourCycle),
-    }),
+    (props) =>
+      ({
+        defaultValue:
+          dateValue(catalogDateStartValue(props), props.granularity) ?? null,
+        hideTimeZone: props.hideTimeZone === true,
+        shouldForceLeadingZeros: props.shouldForceLeadingZeros !== false,
+        minValue: dateValue(props.minValue),
+        maxValue: dateValue(props.maxValue),
+        // S2 `isDateUnavailable` from data — an unavailable date typed in is invalid (RAC).
+        isDateUnavailable: catalogUnavailableDateTest(props),
+        // No value of its own: the empty segments (RAC · RSP — the Canvas draws the same).
+        placeholderValue: placeholderDate(
+          props.placeholderValue,
+          props.granularity,
+        ),
+        granularity: isGranularity(props.granularity)
+          ? props.granularity
+          : "day",
+        hourCycle: num(props.hourCycle),
+        // (Unchecked: a number, not narrowed to 12 | 24 — the document's value reaches RAC as it is.)
+      }) satisfies Forwarded<"DateField", "hourCycle">,
     (props) => [props.locale, props.calendarSystem],
     undefined,
     dateToOverride,
@@ -356,7 +369,8 @@ export const DELEGATED_DATE: Record<string, DelegatedDomBinding> = {
             hideTimeZone: own.hideTimeZone === true,
             shouldForceLeadingZeros: own.shouldForceLeadingZeros !== false,
             granularity: catalogPickerTimeGranularity(picker) ?? "minute",
-          };
+            // (Unchecked: the picker's `hourCycle`, a number not narrowed to 12 | 24.)
+          } satisfies Forwarded<"TimeField", "hourCycle">;
         }
         return {
           defaultValue: timeValue(catalogDateStartValue(props)) ?? null,
@@ -366,12 +380,12 @@ export const DELEGATED_DATE: Record<string, DelegatedDomBinding> = {
           maxValue: timeValue(props.maxValue),
           hideTimeZone: props.hideTimeZone === true,
           shouldForceLeadingZeros: props.shouldForceLeadingZeros !== false,
-          granularity: ["hour", "minute", "second"].includes(
-            String(props.granularity),
-          )
-            ? props.granularity
-            : "minute",
-        };
+          granularity:
+            isGranularity(props.granularity) && props.granularity !== "day"
+              ? props.granularity
+              : "minute",
+          // (Unchecked: a number not narrowed to 12 | 24.)
+        } satisfies Forwarded<"TimeField", "hourCycle">;
       },
       (props) => [props.locale],
       undefined,

@@ -47,6 +47,7 @@ import {
   catalogControlledProps,
   catalogRuntimeStateOf,
   IS_OPEN,
+  type CatalogControlled,
   type CatalogStateProp,
 } from "./runtimeStateProps";
 
@@ -394,10 +395,10 @@ export const runtimeState = (input: DelegatedDomInput, prop: string): unknown =>
   );
 
 /** ADR-280 Decision 4 — the state prop to RAC: controlled in a running Preview, else its default. */
-export const controlled = (
+export const controlled = <N extends CatalogStateProp, V>(
   input: DelegatedDomInput,
-  names: CatalogStateProp,
-  value: unknown,
+  names: N,
+  value: V,
   toOverride?: (next: unknown) => unknown,
 ) =>
   catalogControlledProps(
@@ -453,7 +454,9 @@ export const inAutocomplete = (input: DelegatedDomInput) => {
 };
 
 /** ADR-280 — a picker's open state: controlled in a running Preview (RAC's own otherwise). */
-export const openState = (input: DelegatedDomInput): Record<string, unknown> =>
+export const openState = (
+  input: DelegatedDomInput,
+): CatalogControlled<typeof IS_OPEN, boolean> | { defaultOpen?: unknown } =>
   input.setRuntimeProps
     ? controlled(input, IS_OPEN, runtimeState(input, "isOpen") === true)
     : { defaultOpen: input.node.props.isOpen ?? input.node.props.defaultOpen };
@@ -767,7 +770,11 @@ export function catalogDomValidationWatched(
     : [];
 }
 
-/** A record's authored S2 §9 hidden props (binding `editorHidden` — `s2RacProps.ts`), for RAC. */
+/**
+ * A record's authored S2 §9 hidden props (binding `editorHidden` — `s2RacProps.ts`), for RAC.
+ * (ADR-359 Phase 3 exception — open: which keys, and their document values, are the record's; the
+ * compiler does not judge a spread of it. The binding contract judges them when written.)
+ */
 export function hiddenRacProps(
   input: DelegatedDomInput,
 ): Record<string, unknown> {

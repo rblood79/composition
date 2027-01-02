@@ -10,6 +10,7 @@ import { createElement, type ElementType, Fragment } from "react";
 import * as RAC from "react-aria-components";
 import { CatalogAutocomplete } from "../domBinding.components";
 import { type DomBinding } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const BINDINGS_MENU: Readonly<Record<string, DomBinding>> = {
   // ADR-256 Phase 5g: RAC `SubmenuTrigger` — no element of its own; it reads its item (the first
@@ -19,7 +20,7 @@ export const BINDINGS_MENU: Readonly<Record<string, DomBinding>> = {
       ? createElement(Fragment, { key: node.id }, ...children)
       : createElement(
           RAC.SubmenuTrigger as ElementType,
-          { key: node.id },
+          { key: node.id } satisfies Forwarded<"SubmenuTrigger">,
           ...children,
         ),
   // S2 체크리스트 §9.3: S2 `UnavailableMenuItemTrigger` (`Menu.tsx:1074-1091`) — unavailable, RAC's
@@ -30,7 +31,7 @@ export const BINDINGS_MENU: Readonly<Record<string, DomBinding>> = {
       ? createElement(Fragment, { key: node.id }, children[0])
       : createElement(
           RAC.SubmenuTrigger as ElementType,
-          { key: node.id },
+          { key: node.id } satisfies Forwarded<"SubmenuTrigger">,
           ...children,
         ),
   autocomplete: (node, _style, children, context, root) => {

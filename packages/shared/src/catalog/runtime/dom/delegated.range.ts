@@ -29,6 +29,7 @@ import {
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
 import { withI18n } from "./delegated.shared.withI18n";
+import type { Forwarded } from "../forwarded";
 
 export const DELEGATED_RANGE: Record<string, DelegatedDomBinding> = {
   // ADR-256 Phase 7c: the Slider is RAC's, its children in order — the reference `Label` +
@@ -75,7 +76,16 @@ export const DELEGATED_RANGE: Record<string, DelegatedDomBinding> = {
               children: catalogStateChildren(input.node.id, () =>
                 renderAll(input),
               ),
-            }),
+              // (Unchecked: the document's value — and the running `value` — reach RAC as they are.)
+            } satisfies Forwarded<
+              "Slider",
+              | "value"
+              | "defaultValue"
+              | "aria-label"
+              | "aria-labelledby"
+              | "aria-describedby"
+              | "aria-details"
+            >),
         }),
         props.locale,
       );
@@ -175,7 +185,8 @@ export const DELEGATED_RANGE: Record<string, DelegatedDomBinding> = {
             ? undefined
             : "Progress"),
         children: catalogStateChildren(input.node.id, () => renderAll(input)),
-      });
+        // (Unchecked: the document's value reaches RAC as it is.)
+      } satisfies Forwarded<"ProgressBar", "aria-label">);
       return withI18n(
         carouselProgress
           ? createElement(CatalogCarouselProgress, { element })
@@ -211,7 +222,7 @@ export const DELEGATED_RANGE: Record<string, DelegatedDomBinding> = {
           // (No visible label: RAC needs a name — the type's own.)
           "aria-label": str(props.label).trim() ? undefined : "Meter",
           children: catalogStateChildren(input.node.id, () => renderAll(input)),
-        }),
+        } satisfies Forwarded<"Meter">),
         props.locale,
       );
     },

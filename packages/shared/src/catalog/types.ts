@@ -281,6 +281,8 @@ export interface PropContract {
     /** 저장값의 자기 항목이 숨었을 때 이 항목이 대신 선택으로 보이는 값들 (저장값은 바꾸지 않는다). */
     aliases?: readonly string[];
   }>;
+  /** 새로 쓰는 값이 `options` 밖이어도 되는 열린 목록 (ADR-359 — 창 이름 · 언어 · 시간대). */
+  allowsOtherValues?: boolean;
   /** number 전용 — min · max 가 둘 다 있으면 패널이 슬라이더로 편집한다. */
   min?: number;
   max?: number;

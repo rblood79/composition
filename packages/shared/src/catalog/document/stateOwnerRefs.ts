@@ -1,4 +1,4 @@
-import { RAC_STATE_KEYS } from "../generated/racStateKeys";
+import { CATALOG_STATE_PROVIDERS } from "./stateProviders";
 import type {
   CatalogNodeRef,
   CatalogShowWhen,
@@ -13,39 +13,9 @@ import type {
  * document level (commands · clone · detach): which keys a type gives, and the stored addresses.
  */
 
-/** The RAC part a catalog type renders, where the names differ (its render props are that part's). */
-const RAC_PART_OF_TYPE: Readonly<Record<string, string>> = {
-  // ADR-256 Phase 3: the toggle roots are RAC's `*Field` (state, no interaction keys).
-  Checkbox: "CheckboxField",
-  Switch: "SwitchField",
-  Radio: "RadioField",
-  TextArea: "TextField",
-  ActionButton: "Button",
-  Accordion: "DisclosureGroup",
-  RangeSlider: "Slider",
-  SegmentedControl: "ToggleButtonGroup",
-  SegmentedControlItem: "ToggleButton",
-  // (2026-11-18) A Card is RAC's GridListItem in its CardView (S2 CardView — its SelectionIndicator
-  //   reads the item's `isSelected`).
-  Card: "GridListItem",
-};
-
-/**
- * State keys of composition parts outside RAC's structure (ADR-256 Phase 9): a calendar month
- * block's place among the shown months — the reference starter's `i === 0` · `i === months - 1`
- * around its previous · next Buttons.
- */
-const COMPOSITION_STATE_KEYS: Readonly<Record<string, readonly string[]>> = {
-  CalendarMonth: ["isFirstMonth", "isLastMonth"],
-  // (S2 체크리스트 §9.3: an item its S2 UnavailableMenuItemTrigger marks unavailable.)
-  MenuItem: ["isUnavailable"],
-};
-
-/** The state keys a type gives its children (`RAC_STATE_KEYS` — the installed RAC's run). */
+/** The state keys a type gives its children (`CATALOG_STATE_PROVIDERS`). */
 export function catalogStateKeysOf(type: string): readonly string[] {
-  const composition = COMPOSITION_STATE_KEYS[type] ?? [];
-  const rac = RAC_STATE_KEYS[RAC_PART_OF_TYPE[type] ?? type] ?? [];
-  return composition.length ? [...rac, ...composition] : rac;
+  return CATALOG_STATE_PROVIDERS[type] ?? [];
 }
 
 /** Each condition's key and the owner reference it uses (its own `from`, else the whole `from`). */

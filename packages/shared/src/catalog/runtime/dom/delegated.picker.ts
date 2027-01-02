@@ -22,6 +22,7 @@ import {
   type DelegatedDomBinding,
 } from "../delegatedDom.runtime";
 import { nodeTreeField } from "./delegated.shared.withI18n";
+import type { Forwarded } from "../forwarded";
 
 function serverFiltered(
   input: DelegatedDomInput,
@@ -69,16 +70,17 @@ export const DELEGATED_PICKER: Record<string, DelegatedDomBinding> = {
     nodeTreeField(
       AriaSelect,
       "Select",
-      (props) => ({
-        placeholder: opt(props.placeholder),
-        // Single (RAC's default) or Multiple — its ListBox and SelectValue follow RAC's state.
-        selectionMode:
-          props.selectionMode === "multiple" ? "multiple" : undefined,
-        ...disabledKeysProp(props),
-        "aria-label": str(props.label).trim()
-          ? undefined
-          : (opt(props.placeholder) ?? "Select an option"),
-      }),
+      (props) =>
+        ({
+          placeholder: opt(props.placeholder),
+          // Single (RAC's default) or Multiple — its ListBox and SelectValue follow RAC's state.
+          selectionMode:
+            props.selectionMode === "multiple" ? "multiple" : undefined,
+          ...disabledKeysProp(props),
+          "aria-label": str(props.label).trim()
+            ? undefined
+            : (opt(props.placeholder) ?? "Select an option"),
+        }) satisfies Forwarded<"Select">,
       undefined,
       undefined,
       undefined,

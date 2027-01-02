@@ -8,9 +8,12 @@ import {
   CATALOG_D2_COMMON_PROVENANCE,
   CATALOG_D2_COMPOSITION_TYPES,
   CATALOG_D2_PROVENANCE,
+  CATALOG_D2_VALUE_EXTENSIONS,
 } from "../../../../../../packages/shared/src/catalog/document/d2Provenance";
 import { catalogChildKind } from "../../../../../../packages/shared/src/catalog/nesting/nestingRules";
 import type { PropContract } from "../../../../../../packages/shared/src/catalog/types";
+import { resolveComponentRule } from "../../../../../../packages/shared/src/catalog/resolvers/resolveComponentRule";
+import { RECEIVERS } from "../../../../../../packages/shared/src/catalog/runtime/receivers";
 
 /**
  * D2 gate (2026-10-14): a binding's visible `accepts` keys and option values are the installed S2's
@@ -210,6 +213,22 @@ function rows(): Row[] {
 
 const ROWS = rows();
 
+/** The installed RAC parts that take a type's values (ADR-359 — a forwarded key is named by them). */
+const receiverTakes = (type: string, key: string) =>
+  (RECEIVERS as Readonly<Record<string, readonly string[]>>)[type]?.some(
+    (part) => rac.get(part)?.keys.has(key),
+  ) ?? false;
+
+/** The choices the builder offers for a prop: the binding's own, else the rule's size · variant axis. */
+function offered(type: string, contract: PropContract): string[] {
+  const options = contract.options?.map((option) => option.value);
+  if (options) return options;
+  const rule = resolveComponentRule(type);
+  if (contract.kind === "size") return Object.keys(rule?.sizes ?? {});
+  if (contract.kind === "variant") return Object.keys(rule?.variants ?? {});
+  return [];
+}
+
 describe("D2 — binding accepts vs the installed S2 types", () => {
   it("the oracle resolved S2's inherited RAC props (Checkbox has isDisabled)", () => {
     expect(s2.get("Checkbox")?.keys.has("isDisabled")).toBe(true);
@@ -217,12 +236,12 @@ describe("D2 — binding accepts vs the installed S2 types", () => {
     expect(s2.size).toBeGreaterThan(150);
   });
 
-  it("every visible prop key is S2's, or declared in d2Provenance with its source", () => {
+  it("every visible prop key is S2's, its receiver's, or declared with its source", () => {
     const drift: string[] = [];
     for (const row of ROWS) {
       if (CATALOG_D2_COMPOSITION_TYPES.has(row.type)) continue;
       for (const [key] of row.accepts) {
-        if (row.oracle?.keys.has(key)) continue;
+        if (row.oracle?.keys.has(key) || receiverTakes(row.type, key)) continue;
         if (CATALOG_D2_COMMON_PROVENANCE[key]) continue;
         if (CATALOG_D2_PROVENANCE[row.type]?.[key]) continue;
         drift.push(`${row.type}.${key} (oracle: ${row.s2Name ?? "RAC"})`);
@@ -231,22 +250,45 @@ describe("D2 — binding accepts vs the installed S2 types", () => {
     expect(drift).toEqual([]);
   });
 
-  it("no option value a prop's S2 type does not allow", () => {
+  it("every offered value is one the prop's S2 type allows, or a declared extension", () => {
     const drift: string[] = [];
     for (const row of ROWS) {
       if (!row.s2Name || !row.oracle) continue;
       for (const [key, contract] of row.accepts) {
         const allowed = row.oracle.literals.get(key);
-        if (!allowed || !contract.options) continue;
-        for (const option of contract.options) {
-          const value = typeof option === "string" ? option : option.value;
+        if (!allowed) continue;
+        for (const value of offered(row.type, contract)) {
           // (An empty option is "unset" — the locale's · RAC's default, not a value.)
-          if (typeof value === "string" && value !== "" && !allowed.has(value))
-            drift.push(`${row.type}.${key} = "${value}"`);
+          if (value === "" || allowed.has(value)) continue;
+          if (
+            CATALOG_D2_VALUE_EXTENSIONS[`${row.type}.${key}`]?.includes(value)
+          )
+            continue;
+          drift.push(`${row.type}.${key} = "${value}"`);
         }
       }
     }
     expect(drift).toEqual([]);
+  });
+
+  it("every declared value extension is offered and not S2's (none stale)", () => {
+    const stale = Object.entries(CATALOG_D2_VALUE_EXTENSIONS).flatMap(
+      ([name, values]) => {
+        const [type, key] = name.split(".") as [string, string];
+        const row = ROWS.find((candidate) => candidate.type === type);
+        const contract = row?.accepts.find(([own]) => own === key)?.[1];
+        const allowed = row?.oracle?.literals.get(key);
+        return values
+          .filter(
+            (value) =>
+              !contract ||
+              !offered(type, contract).includes(value) ||
+              allowed?.has(value),
+          )
+          .map((value) => `${name} = "${value}"`);
+      },
+    );
+    expect(stale).toEqual([]);
   });
 
   it("d2Provenance names no key S2 declares (stale) and no key the binding lacks (dead)", () => {

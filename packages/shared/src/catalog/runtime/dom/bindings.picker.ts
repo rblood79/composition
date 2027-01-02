@@ -7,11 +7,17 @@ import {
   PICKER_INVALID_ICON,
   pickerInvalidGlyph,
 } from "../../document/pickerTrigger";
-import { createElement, Fragment, type ReactNode } from "react";
+import {
+  createElement,
+  Fragment,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import * as RAC from "react-aria-components";
 import { Icon } from "../../../components/Icon";
 import { CatalogSelectValueShape } from "../selectValueTemplate.components";
 import { type DomBinding } from "../domBinding.runtime";
+import type { Forwarded } from "../forwarded";
 
 export const BINDINGS_PICKER: Readonly<Record<string, DomBinding>> = {
   // RAC `SelectValue` inside a Select's trigger Button (ADR-253): RAC writes the selected item's
@@ -39,7 +45,7 @@ export const BINDINGS_PICKER: Readonly<Record<string, DomBinding>> = {
           },
         })
       : null;
-    const valueStyle = {
+    const valueStyle: CSSProperties = {
       ...style,
       ...(node.derivedProps?.color !== undefined ? { color: "inherit" } : {}),
       ...(invalid ? { position: "relative" } : {}),
@@ -102,6 +108,8 @@ export const BINDINGS_PICKER: Readonly<Record<string, DomBinding>> = {
               ),
           invalidGlyph,
         ),
-    } as Parameters<typeof RAC.SelectValue>[0]);
+    } satisfies Forwarded<"SelectValue"> as Parameters<
+      typeof RAC.SelectValue
+    >[0]);
   },
 };

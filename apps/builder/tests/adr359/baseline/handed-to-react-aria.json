@@ -1,40 +1,78 @@
 {
-  "calls": 474,
-  "withAnUntypedSpread": 389,
+  "calls": 98,
+  "jsx": 426,
+  "withAnUntypedSpread": 24,
   "counts": {
-    "another type": 31,
-    "not declared": 1
+    "against a type parameter": 18,
+    "another type": 30,
+    "not declared": 7
   },
-  "files": 11,
+  "files": 18,
   "rows": [
     {
       "file": "catalog/runtime/catalogVirtualizer.components.tsx",
       "to": "Virtualizer",
       "key": "layout",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/catalogVirtualizer.components.tsx",
       "to": "Virtualizer",
       "key": "layout",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/catalogVirtualizer.components.tsx",
       "to": "Virtualizer",
       "key": "layoutOptions",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/catalogVirtualizer.components.tsx",
       "to": "Virtualizer",
       "key": "layoutOptions",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/commandMenu.components.tsx",
       "to": "Menu",
       "key": "items",
+      "why": "against a type parameter"
+    },
+    {
+      "file": "catalog/runtime/delegatedDom.components.tsx",
+      "to": "AriaButton",
+      "key": "style",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/delegatedDom.components.tsx",
+      "to": "AriaListBox",
+      "key": "children",
+      "why": "against a type parameter"
+    },
+    {
+      "file": "catalog/runtime/delegatedDom.components.tsx",
+      "to": "AriaListBox",
+      "key": "items",
+      "why": "against a type parameter"
+    },
+    {
+      "file": "catalog/runtime/delegatedDom.components.tsx",
+      "to": "AriaPopover",
+      "key": "placement",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/delegatedDom.components.tsx",
+      "to": "AriaTagGroup",
+      "key": "selectionBehavior",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/delegatedDom.components.tsx",
+      "to": "AriaTagGroup",
+      "key": "selectionMode",
       "why": "another type"
     },
     {
@@ -44,22 +82,28 @@
       "why": "another type"
     },
     {
-      "file": "catalog/runtime/dom/bindings.picker.ts",
-      "to": "RAC.SelectValue",
-      "key": "style",
-      "why": "another type"
+      "file": "catalog/runtime/dom/delegated.breadcrumbs.ts",
+      "to": "AriaBreadcrumb",
+      "key": "slot",
+      "why": "not declared"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.card.ts",
+      "to": "AriaGridListItem",
+      "key": "slot",
+      "why": "not declared"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.color.ts",
+      "to": "AriaColorSwatchPickerItem",
+      "key": "slot",
+      "why": "not declared"
     },
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
       "to": "AriaDateField",
       "key": "defaultValue",
-      "why": "another type"
-    },
-    {
-      "file": "catalog/runtime/dom/delegated.date.ts",
-      "to": "AriaDateField",
-      "key": "granularity",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
@@ -71,19 +115,13 @@
       "file": "catalog/runtime/dom/delegated.date.ts",
       "to": "AriaDateField",
       "key": "placeholderValue",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
       "to": "AriaDatePicker",
       "key": "defaultValue",
-      "why": "another type"
-    },
-    {
-      "file": "catalog/runtime/dom/delegated.date.ts",
-      "to": "AriaDatePicker",
-      "key": "granularity",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
@@ -94,14 +132,8 @@
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
       "to": "AriaDatePicker",
-      "key": "pageBehavior",
-      "why": "another type"
-    },
-    {
-      "file": "catalog/runtime/dom/delegated.date.ts",
-      "to": "AriaDatePicker",
       "key": "placeholderValue",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
@@ -113,13 +145,7 @@
       "file": "catalog/runtime/dom/delegated.date.ts",
       "to": "AriaDateRangePicker",
       "key": "defaultValue",
-      "why": "another type"
-    },
-    {
-      "file": "catalog/runtime/dom/delegated.date.ts",
-      "to": "AriaDateRangePicker",
-      "key": "granularity",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
@@ -130,26 +156,140 @@
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
       "to": "AriaDateRangePicker",
-      "key": "pageBehavior",
-      "why": "another type"
-    },
-    {
-      "file": "catalog/runtime/dom/delegated.date.ts",
-      "to": "AriaDateRangePicker",
       "key": "placeholderValue",
-      "why": "another type"
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/dom/delegated.date.ts",
       "to": "AriaDateRangePicker",
       "key": "validationBehavior",
       "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.disclosure.ts",
+      "to": "RacDisclosureGroup",
+      "key": "slot",
+      "why": "not declared"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "aria-describedby",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "aria-details",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "aria-label",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "aria-labelledby",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "autoFocus",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "escapeKeyBehavior",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "orientation",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaListBox",
+      "key": "selectionMode",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaSelectBoxItem",
+      "key": "aria-label",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaSelectBoxItem",
+      "key": "isDisabled",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.listbox.ts",
+      "to": "AriaSelectBoxItem",
+      "key": "slot",
+      "why": "not declared"
     },
     {
       "file": "catalog/runtime/dom/delegated.picker.ts",
       "to": "AriaSelect",
       "key": "selectionMode",
+      "why": "against a type parameter"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.range.ts",
+      "to": "AriaProgressBar",
+      "key": "aria-label",
       "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.range.ts",
+      "to": "AriaSlider",
+      "key": "aria-describedby",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.range.ts",
+      "to": "AriaSlider",
+      "key": "aria-details",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.range.ts",
+      "to": "AriaSlider",
+      "key": "aria-label",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.range.ts",
+      "to": "AriaSlider",
+      "key": "aria-labelledby",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.range.ts",
+      "to": "AriaSlider",
+      "key": "defaultValue",
+      "why": "against a type parameter"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.range.ts",
+      "to": "AriaSlider",
+      "key": "value",
+      "why": "against a type parameter"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.tabs.ts",
+      "to": "AriaTabPanels",
+      "key": "slot",
+      "why": "not declared"
     },
     {
       "file": "catalog/runtime/dom/delegated.textfield.ts",
@@ -173,6 +313,12 @@
       "file": "catalog/runtime/dom/delegated.textfield.ts",
       "to": "AriaTextField",
       "key": "inputMode",
+      "why": "another type"
+    },
+    {
+      "file": "catalog/runtime/dom/delegated.toggle.ts",
+      "to": "AriaRadioGroup",
+      "key": "orientation",
       "why": "another type"
     },
     {
@@ -182,22 +328,16 @@
       "why": "not declared"
     },
     {
-      "file": "catalog/runtime/domBinding.components.tsx",
-      "to": "RAC.CalendarCell",
-      "key": "children",
-      "why": "another type"
-    },
-    {
-      "file": "catalog/runtime/sideNav.components.tsx",
-      "to": "NavigationTreeItem",
-      "key": "render",
-      "why": "another type"
+      "file": "catalog/runtime/domBinding.runtime.ts",
+      "to": "RacProvider",
+      "key": "values",
+      "why": "against a type parameter"
     },
     {
       "file": "catalog/runtime/tokenField.components.tsx",
       "to": "TokenField",
       "key": "value",
-      "why": "another type"
+      "why": "against a type parameter"
     }
   ]
 }

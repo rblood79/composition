@@ -543,7 +543,7 @@ it("a shared ColorPicker's own color stays on load (Phase 1, G9)", async () => {
   }
 });
 
-it("FAILS NOW (Phase 3, G1) — an unlisted size is saved by every way in", async () => {
+it("an unlisted size is refused by every way in, and a file that holds it keeps it (G1)", async () => {
   const h = await openAdr296();
   try {
     const host = createCatalogAiWriteHost(h.workspace);
@@ -562,15 +562,17 @@ it("FAILS NOW (Phase 3, G1) — an unlisted size is saved by every way in", asyn
     } as never)) as unknown as { ok: boolean };
     const button = h.add("Button", { size: "L" });
     const command = answer(() => h.declare(button, { size: "XXL" }));
-    h.declare(button, { size: "L" });
     const code = h.code();
     expect(code).toContain('size="L"');
     const applied = h.apply(edit(code, 'size="L"', 'size="XXL"')) as unknown;
     const byCode = h.node(button).props.size;
-    h.declare(button, { size: "XXL" });
-    const file = h.graph().exportDocument();
-    const opened = createCatalogGraph(json(file), h.library);
-    const again = reopened(h);
+    // (A stored file keeps what it holds: written here into the saved text, as an old file has it.)
+    const file = json(h.graph().exportDocument()) as {
+      entries: Record<string, { props: Record<string, unknown> }>;
+    };
+    file.entries[button]!.props.size = set("XXL");
+    const opened = createCatalogGraph(json(file as never), h.library);
+    const again = reopened({ ...h, graph: () => opened } as typeof h);
     try {
       again.execute(
         setFields({

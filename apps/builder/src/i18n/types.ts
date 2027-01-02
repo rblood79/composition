@@ -257,6 +257,7 @@ export interface TranslationKeys {
     originRootOnly: string;
     libraryLocked: string;
     ungroupInstance: string;
+    valueNotListed: string;
     variableNameConflict: string;
     variableNameShadows: string;
     immediateSaveRule: string;

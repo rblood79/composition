@@ -1,4 +1,5 @@
 import { copyRootRestore } from "../document/originRootDefaults";
+import { movingValues } from "./compose";
 import {
   componentPropertiesOf,
   componentPropertyWrites,
@@ -375,7 +376,7 @@ function removeRules(draft: CommandDraft, ids: readonly string[]): void {
  * Push an instance's overrides onto its component's origin (one history step). Refused on a node
  * that is not a composite instance (`NOT_AN_INSTANCE`).
  */
-export const pushInstanceOverrides =
+const planPushInstanceOverrides =
   (input: { id: NodeId; newId: NewId; label?: string }): CatalogCommand =>
   (reader) => {
     const draft = new CommandDraft(reader);
@@ -762,3 +763,8 @@ export const resetOverrideField =
     draft.write({ ...owner, descendantOverrides: overrides });
     return { label, ops: draft.ops() };
   };
+
+/** ADR-359: it writes the document's own values (`movesValues`). */
+export const pushInstanceOverrides = (
+  input: Parameters<typeof planPushInstanceOverrides>[0],
+): CatalogCommand => movingValues(planPushInstanceOverrides(input));
