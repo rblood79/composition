@@ -2,7 +2,7 @@
 
 ## Status
 
-In Progress — Phase 0 · 1 (2027-01-01) 실행. 같은 날 Proposed → Accepted (사용자 착수 요청 「359 Phase 0 시작」 · 설계 리뷰 종결: Round 4 에서 Round 3 의 HIGH 4 · MEDIUM 2 반영 확인, 미결 0). 사용자 결정 1 · 2 · 5 · 7 확정. 다음은 결정 10 과 Phase 2
+In Progress — Phase 0 · 1 (2027-01-01) · 2 (2027-01-02) 실행. 같은 날 Proposed → Accepted (사용자 착수 요청 「359 Phase 0 시작」 · 설계 리뷰 종결: Round 4 에서 Round 3 의 HIGH 4 · MEDIUM 2 반영 확인, 미결 0). 사용자 결정 1 · 2 · 5 · 7 · 10 확정. 다음은 Phase 3
 
 > [설계 검토 및 보완 확인](reviews/359.md)에서 지적한 판독 범위, 실행 전후 비교, DOM 연결 책임을 HC10과 G7에 반영했다. 구현 및 호환성 시험은 각 Phase에서 수행한다.
 >
@@ -11,6 +11,8 @@ In Progress — Phase 0 · 1 (2027-01-01) 실행. 같은 날 Proposed → Accept
 > **Phase 0 (2027-01-01)** — 제품 코드 변경 0. 집계와 실패 표본 48건, 성능 · 실제 Builder 기준을 `apps/builder/tests/adr359/` 에 고정했다 ([breakdown §15](design/359-composition-owned-component-contract-state-design-breakdown.md#15-phase-0-기록-2027-01-01)). 조사 수치는 대부분 그대로 재현됐다. 달라진 사실은 셋이다 — 홀로 놓은 ToggleButton 의 작성 상태값은 DOM 에도 닿지 않는다 (아래 문제 4 의 「DOM 은 둘 다 적용한다」 는 시트의 순서이고 이 type 의 실제 DOM 은 아니다), 열린 목록은 `locale` 8건이 아니라 20건이다, RAC 에 넘기는 474곳 중 389곳은 타입 없는 값을 펼쳐 넣는다.
 
 > **Phase 1 (2027-01-01)** — 기존 문서를 읽고 쓰는 길을 고쳤다 ([breakdown §16](design/359-composition-owned-component-contract-state-design-breakdown.md#16-phase-1-기록-2027-01-01)). ColorPicker 원본에 쓴 색이 열 때 사라지지 않고, 열기가 호출자의 문서를 바꾸지 않는다. 저장된 디자인 시스템은 계약 121 에 고정한 규약으로 읽는다. 실행판의 이름이나 구조가 달라져도 파일은 열리고, 이 판이 그리지 못하는 한 벌은 적용과 게시만 막는다. G7 · G8 시험을 pre-push 에 연결하고 최소 복귀판의 양방향 확인을 실제 Builder 에서 통과했다.
+
+> **Phase 2 (2027-01-02)** — 원본 기본값 · 배치의 작성값 · 초기화를 한 규칙으로 맞췄다 ([breakdown §17](design/359-composition-owned-component-contract-state-design-breakdown.md#17-phase-2-기록-2027-01-02)). 프로젝트가 바꾼 원본 값은 고르지 않은 배치에 전달되고, 직접 고른 값은 원본과 같아도 남으며 「기본값으로」 만 지운다. G10 통과.
 
 - 사용자 요청: /create-adr (2027-01-01) — 붙여 준 설계 요청서 「Composition 독립 컴포넌트 API 및 상태 디자인 아키텍처」. 방향을 정한 원문은 넷이다.
   - 「Composition은 React 컴포넌트 라이브러리를 편집하는 도구에 한정되지 않는 독립적인 노코드 웹 빌더를 지향한다.」
@@ -269,14 +271,15 @@ flowchart TB
 - 상태 미리보기는 이미 있는 길 (`previewRecord` — 문서 · History · 저장 · DOM 에 닿지 않는 Canvas 전용 미리보기) 의 좁은 판이다. 조사에서 칠만 계산한 실험은 레이아웃 호출 0 · 0.031 ms 였다.
 - 상태값을 쓰는 저장 형식과 명령은 이미 있다. 새 형식이 없어 되돌려도 문서가 유효하다.
 
-### 사용자 결정 10건 (1 · 2 · 5 · 7 확정 · 나머지 열림)
+### 사용자 결정 10건 (1 · 2 · 5 · 7 · 10 확정 · 나머지 열림)
 
-확정 (2027-01-01, 결정 카드 — 넷 모두 권장안):
+확정 (2027-01-01, 결정 카드 — 다섯 모두 권장안. 10 은 Phase 2 앞에서):
 
 - **1** 새 속성의 이름은 역할로 나눈다. 값을 그대로 넘기는 동작은 RAC 수신 부품의 이름, 그 밖은 지금 순서를 따른다. 규칙 파일과 게이트는 Phase 3 이 고친다.
 - **2** React Aria 는 검증한 판으로 고정한다 (`react-aria-components` 1.22.1 · `react-aria` 3.53.1 · `react-stately` 3.51.0). 올릴 때는 patch 와 함께 G3 · G7 · G8 을 통과시킨다.
 - **5** 선택지 347건 중 `target` · `locale` · `timeZone` 20건을 빼고 327건은 목록에 있는 값만 새로 쓸 수 있다. 기존 값과 옛 ActionButtonGroup 메뉴 키는 판독으로 보존한다.
 - **7** 지원하지 않는 버전은 지금처럼 거절하고 원본을 건드리지 않는다. 지원 종료는 그때 따로 승인받는다.
+- **10** 직접 고른 값을 지킨다. 패널 · AI · 명령에서 고른 값은 원본과 같아도 저장하고 「기본값으로」 만 지운다. 고르지 않은 값은 저장하지 않아 원본을 따른다. 기존 문서에는 소급하지 않는다.
 
 execute-adr 가 해당 Phase 에 닿을 때 묻는다. 권장안은 [breakdown §10](design/359-composition-owned-component-contract-state-design-breakdown.md#10-사용자-결정-10건) 에 근거와 함께 있다.
 
@@ -349,7 +352,7 @@ execute-adr 가 해당 Phase 에 닿을 때 묻는다. 권장안은 [breakdown �
 
 ### Live Exercise
 
-(Implemented 승격 시 기재)
+(Implemented 승격 시 기재. Phase 별 확인은 breakdown §16.4 · §17.4)
 
 ## Consequences
 

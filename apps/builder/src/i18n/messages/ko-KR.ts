@@ -2356,6 +2356,8 @@ const catalog: TranslationKeys = {
       "`get_editor_state` 로 기존 요소를 보고 props 를 유추하거나, 목록의 이름을 그대로 쓰세요.",
     allHeading: "### 전체 목록 (카테고리: type)",
     detailHeading: "### 이번 요청에 관련된 컴포넌트 상세",
+    detailDefaults:
+      "`기본` 은 그 키를 빼고 만들면 갖는 값이니 적지 않는다. 둘러싼 Form · 그룹이 다른 값을 줄 수 있다.",
   },
   aiTemplate: {
     dashboardWhen: "대시보드 / 관리 화면 / 현황판",

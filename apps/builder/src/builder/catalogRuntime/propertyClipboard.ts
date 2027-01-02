@@ -56,6 +56,6 @@ export function catalogPastePropertiesCommand(
   return catalogSemanticPatchCommand(
     targets,
     patch,
-    (key) => readModel.propSource(first, key).value,
+    (target, key) => readModel.propSource(target, key).own,
   );
 }

@@ -1,3 +1,4 @@
+import { projectOverrideOf } from "../document/originRootDefaults";
 import { isLibrarySampleSlot } from "../runtime/originViewNode";
 import { catalogOriginKeepsChild } from "../document/originKeptChildren";
 import { tableHasEditingForm } from "./tableEditorPresence";
@@ -372,9 +373,17 @@ export function presentWithGiven(
   const definition = definitionId.startsWith("lib:")
     ? reader.library.definitions.get(definitionId as `lib:definition:${string}`)
     : undefined;
+  // (The project's defaults for the origin over the definition's, as the resolver binds them.)
+  const defaults = projectOverrideOf(reader, definitionId)?.defaults;
   const read = (name: string) => {
     const own = canvasStateValue(reader, owner.id, unwrap(props[name]));
-    return own !== undefined ? own : definition?.defaults[name];
+    if (own !== undefined) return own;
+    const project = defaults?.[name];
+    return project
+      ? project.kind === "set"
+        ? project.value
+        : undefined
+      : definition?.defaults[name];
   };
   // (A key another prop's value picks — `bindingMaps`, as the resolver's template bindings.)
   const map = definition?.bindingMaps?.[key];

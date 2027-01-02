@@ -196,7 +196,16 @@ describe("ADR-248 Phase 4c prop sources", () => {
       const found = resolved.get(position.identity);
       if (!found) continue;
       let record: ResolvedCatalogNode = found;
-      compare(position.target, record);
+      // (ADR-359 Phase 2: a key the composite takes and its root holds is the root's value — what
+      //  the element draws, compared below.)
+      const collapsed = found.children.find(
+        (child) => child.sourceId === rootOf(found.definitionId),
+      );
+      compare(
+        position.target,
+        record,
+        (key) => !(collapsed && key in collapsed.props),
+      );
       // The element a composite position stands for: its collapsed root (and a root's root).
       const owner =
         position.target.kind === "node"
@@ -226,11 +235,7 @@ describe("ADR-248 Phase 4c prop sources", () => {
         record = root;
         instances = [...instances, rootId];
         // The row itself reads the element's values (the Inspector's selection is the row).
-        const schema = library.definitions.get(
-          (resolved.get(position.identity) as ResolvedCatalogNode)
-            .definitionId as never,
-        )?.accepts;
-        compare(position.target, root, (key) => !(schema && key in schema));
+        compare(position.target, root);
       }
     }
     expect(compared).toBeGreaterThan(500);

@@ -1,3 +1,4 @@
+import { originRootDefaults } from "../document/originRootDefaults";
 import type {
   CatalogTextLink,
   CatalogTextLinks,
@@ -1243,6 +1244,30 @@ function libraryDefaultsOf(draft: CommandDraft, definitionId: string) {
   return undefined;
 }
 
+/** A template node as it is stored: a library template's values, a project node's writes. */
+function templateRecordOf(draft: CommandDraft, id: string) {
+  const template = id.startsWith("lib:")
+    ? draft.reader.library.templates.get(id as LibraryTemplateId)
+    : draft.read(id);
+  return template && "props" in template
+    ? (template as { props: Readonly<Record<string, unknown>> })
+    : { props: {} };
+}
+
+/** The project's defaults that stand in for an origin root's own values. */
+function originRootDefaultsOf(
+  draft: CommandDraft,
+  definitionId: string,
+  root: { readonly props: Readonly<Record<string, unknown>> },
+): PropWrites | undefined {
+  for (const id of draft.project().overrideIds) {
+    const entry = draft.read(id);
+    if (entry?.kind === "definitionOverride" && entry.targetId === definitionId)
+      return originRootDefaults(draft.reader.library, entry, root);
+  }
+  return undefined;
+}
+
 /**
  * The values an instance gives its template's `{key}` placeholders (detach's bindings): its own
  * value, else the composite's default.
@@ -1373,6 +1398,8 @@ function positionBindings(
     template.definitionId as `lib:definition:${string}`,
   );
   const patch = overrideAt(draft.node(ownerId), address);
+  // (The project's defaults for it, as the resolver binds them.)
+  const defaults = libraryDefaultsOf(draft, template.definitionId);
   const scalar = (value: unknown) => scalarValue(draft, value);
   const bindings: Record<string, Scalar> = {};
   const inItem = inCollectionItem(draft.reader, ownerId);
@@ -1385,7 +1412,11 @@ function positionBindings(
         ? scalar(patched.value)
         : own?.kind === "set"
           ? scalar(own.value)
-          : scalar(definition?.defaults[key]));
+          : defaults?.[key]
+            ? defaults[key].kind === "set"
+              ? scalar(defaults[key].value)
+              : undefined
+            : scalar(definition?.defaults[key]));
     if (value !== undefined) bindings[key] = value;
   }
   return bindings;
@@ -1675,11 +1706,17 @@ export function detachInto(
     bindings,
     instanceBindingTexts(draft, id),
   );
+  const rootRecord = templateRecordOf(draft, definition.templateRootId!);
   materializer.node([definition.templateRootId!], id);
   const root = draft.node(id);
   const rootAccepts = definitionOf(draft.reader, root.definitionId).accepts;
   // The instance's authored values are its root's (the resolver's instance root layer).
   const props = { ...root.props };
+  // (The project's defaults for the origin stand in for its root's own values — ADR-359 Phase 2.)
+  for (const [key, write] of Object.entries(
+    originRootDefaultsOf(draft, instance.definitionId, rootRecord) ?? {},
+  ))
+    if (key in rootAccepts) props[key] = write;
   for (const [key, write] of Object.entries(instance.props))
     if (key in rootAccepts) props[key] = write;
   const {

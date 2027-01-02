@@ -139,4 +139,32 @@ describe("GenericFieldRenderer — 행 reset 액션", () => {
     expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith("variant", "primary");
   });
+
+  // ADR-359 결정 10 — 기준값과 같은 값을 직접 적으면 계약의 `isStated` 만 바뀐다 (값 · 기준값은 그대로).
+  it("기준값과 같은 값을 직접 적으면 액션이 서고, 누르면 지운다", async () => {
+    await seed({ variant: "primary" });
+    const reset = vi.fn();
+    const update = vi.fn();
+    const view = (isStated: boolean) => (
+      <GenericFieldRenderer
+        fields={[field("variant", "Variant", "primary", { isStated })]}
+        onSemanticUpdate={update}
+        onSemanticReset={reset}
+        onStyleUpdate={vi.fn()}
+        elementId={fixture.recordOf("btn")}
+      />
+    );
+    const { rerender, container } = render(view(false), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <I18nProvider>{fixture.wrapper({ children })}</I18nProvider>
+      ),
+    });
+    expect(container.querySelector(".actions-reset")).toBeNull();
+    rerender(view(true));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset Variant to default" }),
+    );
+    expect(reset).toHaveBeenCalledWith("variant", "primary");
+    expect(update).not.toHaveBeenCalled();
+  });
 });

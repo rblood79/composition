@@ -3,6 +3,7 @@
  * and what the two consumers' records get, through the workspace's own commands.
  */
 import "fake-indexeddb/auto";
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
   edit,
@@ -233,22 +234,29 @@ function reopened(h: Adr296Harness) {
   );
 }
 
-it("FAILS NOW (Phase 2, G10) — an instance that states nothing keeps its origin's old default", async () => {
-  const cases = (await inheritanceRows()).filter(
-    (row) => row.result === "statement only",
-  );
+it("an instance that states nothing follows its origin's new default (Phase 2, G10)", async () => {
+  // The pairs Phase 0 found frozen at the origin's old default (62, and ColorPicker's shared color
+  // once Phase 1 let it be written) — the file names them and holds what they show now.
+  const cases = (
+    JSON.parse(
+      readFileSync(
+        "tests/adr359/baseline/origin-default-not-followed.json",
+        "utf8",
+      ),
+    ) as { rows: { type: string; key: string; origin: AuthoredValue }[] }
+  ).rows;
   expect({
     pairs: cases.length,
     types: new Set(cases.map((row) => row.type)).size,
-    // (62 in Phase 0. ColorPicker's shared color can be written since Phase 1, so it is asked here too.)
   }).toEqual({ pairs: 63, types: 18 });
   const rows: Record<string, unknown>[] = [];
-  for (const { type, key, origin, value } of cases) {
+  for (const { type, key, origin: value } of cases) {
     const h = await openAdr296();
     try {
+      const origin = catalogPaletteDefinitionId(h.library, type);
       const placed = h.add(type);
       clear(h, placed, key);
-      setDefault(h, origin, key, value!);
+      setDefault(h, origin, key, value);
       const plan = catalogPaletteInsertPlan(
         {
           graph: h.graph(),
@@ -265,14 +273,18 @@ it("FAILS NOW (Phase 2, G10) — an instance that states nothing keeps its origi
       try {
         const before = read(again, placed, key);
         const after = read(again, plan.id, key);
+        for (const shown of [before, after]) {
+          expect(shown.stated).toBeNull();
+          expect(shown.panel).toEqual(value);
+          for (const side of [shown.canvas, shown.dom])
+            if (side !== undefined) expect(side).toEqual(value);
+        }
         rows.push({
           type,
           key,
           origin: value,
           placedBefore: before,
           placedAfter: after,
-          // (Every row's panel says what its records do not, or the new node states the old default.)
-          newNode: after.stated ? "states the old default" : "differs",
         });
       } finally {
         again.dispose();
@@ -281,13 +293,10 @@ it("FAILS NOW (Phase 2, G10) — an instance that states nothing keeps its origi
       h.workspace.dispose();
     }
   }
-  expectFrozen("origin-default-not-followed", {
-    counts: countBy(rows, (row) => String(row.newNode)),
-    rows,
-  });
+  expectFrozen("origin-default-not-followed", { rows });
 });
 
-it("FAILS NOW (Phase 2, G10) — what creation is told a key rests at is not what it gets", async () => {
+it("what creation is told a key rests at is what it gets (Phase 2, G10)", async () => {
   const rows: Record<string, unknown>[] = [];
   for (const type of paletteTypes()) {
     const h = await openAdr296();
@@ -307,7 +316,12 @@ it("FAILS NOW (Phase 2, G10) — what creation is told a key rests at is not wha
       for (const field of creationFields(type)) {
         const now = read(h.workspace, id, field.key);
         if (field.baseValue === undefined || now.panel === undefined) continue;
-        if (!same(field.baseValue, now.panel))
+        // (The panel and what each consumer draws — Phase 0 compared the panel alone.)
+        if (
+          [now.panel, now.canvas, now.dom].some(
+            (shown) => shown !== undefined && !same(field.baseValue, shown),
+          )
+        )
           rows.push({
             type,
             key: field.key,
@@ -326,15 +340,11 @@ it("FAILS NOW (Phase 2, G10) — what creation is told a key rests at is not wha
       h.workspace.dispose();
     }
   }
-  // (Nine state nothing: the told value is wrong. Two labels are stated by the creation itself.)
-  expect(countBy(rows, (row) => (row.stated ? "stated" : "omitted"))).toEqual({
-    omitted: 9,
-    stated: 2,
-  });
+  expect(rows).toEqual([]);
   expectFrozen("creation-told-and-made", rows);
 });
 
-it("FAILS NOW (Phase 2, decision 10) — a value stated as the origin's own is dropped on two of four ways in", async () => {
+it("a value stated as the origin's own stays on every way in (Phase 2, decision 10)", async () => {
   const rows: Record<string, unknown>[] = [];
   for (const [key, base, other] of [
     ["size", "M", "L"],
@@ -361,7 +371,7 @@ it("FAILS NOW (Phase 2, decision 10) — a value stated as the origin's own is d
       const command = catalogSemanticPatchCommand(
         [target],
         { [key]: base },
-        (name) => h.workspace.readModel.propSource(target, name).value,
+        (at, name) => h.workspace.readModel.propSource(at, name).own,
         (at, name) => catalogPropBaseValue(h.graph(), at, name),
       );
       if (command) h.run(command);
@@ -394,6 +404,13 @@ it("FAILS NOW (Phase 2, decision 10) — a value stated as the origin's own is d
       h.workspace.dispose();
     }
   }
+  for (const row of rows)
+    expect(row.stated).toEqual({
+      byAi: true,
+      byPanel: true,
+      byCommand: true,
+      omitted: false,
+    });
   expectFrozen("stated-as-the-origin", rows);
 });
 

@@ -420,7 +420,7 @@ const CatalogFields = memo(function CatalogFields({
     [contract],
   );
   const handlePatch = useCallback(
-    (patch: Record<string, unknown>) => {
+    (patch: Record<string, unknown>, reset?: ReadonlySet<string>) => {
       const first = targets[0];
       if (!first) return;
       if (
@@ -445,8 +445,9 @@ const CatalogFields = memo(function CatalogFields({
         }
       }
       // ADR-308 — a group field writes the group's prop (its controlled twin dropped).
+      // (「기본값으로」 removes the group's own value — the group row's write would put one back.)
       const groupKey =
-        targets.length === 1 && Object.keys(patch).length === 1
+        !reset && targets.length === 1 && Object.keys(patch).length === 1
           ? groupFields.find((field) => field.key in patch)?.key
           : undefined;
       if (groupKey) {
@@ -474,6 +475,7 @@ const CatalogFields = memo(function CatalogFields({
           workspace.newId,
           (target, changed) =>
             workspace.readModel.propSource(target, changed).value,
+          reset,
         );
       // A funnel's Shape write keeps the direction each chart is drawn in (`pinFunnelOrientation`) —
       // read per target: a multi-selection would otherwise give every chart the first one's direction.
@@ -557,6 +559,11 @@ const CatalogFields = memo(function CatalogFields({
   );
   const handleSemanticUpdate = useCallback(
     (key: string, value: unknown) => handlePatch({ [key]: value }),
+    [handlePatch],
+  );
+  const handleSemanticReset = useCallback(
+    (key: string, baseValue: unknown) =>
+      handlePatch({ [key]: baseValue }, new Set([key])),
     [handlePatch],
   );
   // Style fields are the Styles panel's (4e-4d); the Properties view shows semantic ones only.
@@ -770,6 +777,7 @@ const CatalogFields = memo(function CatalogFields({
           <GenericFieldRenderer
             fields={extras.fields}
             onSemanticUpdate={handleSemanticUpdate}
+            onSemanticReset={handleSemanticReset}
             onStyleUpdate={handleStyleUpdate}
             elementId={elementId}
             contentExtras={extras.contentExtras}

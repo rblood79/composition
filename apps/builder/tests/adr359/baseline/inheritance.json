@@ -1,9 +1,7 @@
 {
   "counts": {
-    "neither": 12,
-    "origin": 104,
-    "origin and statement": 93,
-    "statement only": 63
+    "neither": 11,
+    "origin": 261
   },
   "rows": [
     {
@@ -67,14 +65,14 @@
       "key": "label",
       "origin": "lib:definition:origin-component-progressbar",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Meter",
       "key": "label",
       "origin": "lib:definition:origin-component-meter",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Skeleton",
@@ -109,14 +107,14 @@
       "key": "label",
       "origin": "lib:definition:origin-component-labeledvalue",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "LabeledValue",
       "key": "value",
       "origin": "lib:definition:origin-component-labeledvalue",
       "value": "trial",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LabeledValue",
@@ -125,91 +123,91 @@
       "value": {
         "style": "percent"
       },
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LabeledValue",
       "key": "size",
       "origin": "lib:definition:origin-component-labeledvalue",
       "value": "S",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "LabeledValue",
       "key": "labelPosition",
       "origin": "lib:definition:origin-component-labeledvalue",
       "value": "side",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LabeledValue",
       "key": "labelAlign",
       "origin": "lib:definition:origin-component-labeledvalue",
       "value": "end",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionBar",
       "key": "selectedItemCount",
       "origin": "lib:definition:origin-component-actionbar",
       "value": 2,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionBar",
       "key": "isEmphasized",
       "origin": "lib:definition:origin-component-actionbar",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "SelectBoxGroup",
       "key": "defaultSelectedKeys",
       "origin": "lib:definition:origin-component-selectboxgroup",
       "value": ["two"],
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "SelectBoxGroup",
       "key": "disabledKeys",
       "origin": "lib:definition:origin-component-selectboxgroup",
       "value": ["two"],
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "SelectBoxGroup",
       "key": "autoFocus",
       "origin": "lib:definition:origin-component-selectboxgroup",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "SelectBoxGroup",
       "key": "orientation",
       "origin": "lib:definition:origin-component-selectboxgroup",
       "value": "horizontal",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "SelectBoxGroup",
       "key": "selectionMode",
       "origin": "lib:definition:origin-component-selectboxgroup",
       "value": "multiple",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "SelectBoxGroup",
       "key": "isDisabled",
       "origin": "lib:definition:origin-component-selectboxgroup",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "SelectBoxGroup",
       "key": "disallowEmptySelection",
       "origin": "lib:definition:origin-component-selectboxgroup",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "InlineAlert",
@@ -229,15 +227,15 @@
       "type": "InlineAlert",
       "key": "variant",
       "origin": "lib:definition:origin-component-inline-alert",
-      "value": "neutral",
-      "result": "neither"
+      "value": "informative",
+      "result": "origin"
     },
     {
       "type": "InlineAlert",
       "key": "fillStyle",
       "origin": "lib:definition:origin-component-inline-alert",
       "value": "subtleFill",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Image",
@@ -279,84 +277,84 @@
       "key": "variant",
       "origin": "lib:definition:origin-component-card",
       "value": "secondary",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Card",
       "key": "size",
       "origin": "lib:definition:origin-component-card",
       "value": "L",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Card",
       "key": "density",
       "origin": "lib:definition:origin-component-card",
       "value": "compact",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "AssetCard",
       "key": "variant",
       "origin": "lib:definition:origin-component-assetcard",
       "value": "secondary",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "AssetCard",
       "key": "size",
       "origin": "lib:definition:origin-component-assetcard",
       "value": "L",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "UserCard",
       "key": "variant",
       "origin": "lib:definition:origin-component-usercard",
       "value": "secondary",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "UserCard",
       "key": "size",
       "origin": "lib:definition:origin-component-usercard",
       "value": "L",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ProductCard",
       "key": "variant",
       "origin": "lib:definition:origin-component-productcard",
       "value": "secondary",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ProductCard",
       "key": "size",
       "origin": "lib:definition:origin-component-productcard",
       "value": "L",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "CollectionCard",
       "key": "variant",
       "origin": "lib:definition:origin-component-collectioncard",
       "value": "secondary",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "CollectionCard",
       "key": "size",
       "origin": "lib:definition:origin-component-collectioncard",
       "value": "L",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "CollectionCard",
       "key": "density",
       "origin": "lib:definition:origin-component-collectioncard",
       "value": "compact",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "frame",
@@ -482,21 +480,21 @@
       "key": "controls",
       "origin": "lib:definition:origin-component-pagination",
       "value": "simple",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Pagination",
       "key": "showRowsPerPage",
       "origin": "lib:definition:origin-component-pagination",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Pagination",
       "key": "pageRange",
       "origin": "lib:definition:origin-component-pagination",
       "value": 3,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Menu",
@@ -517,28 +515,28 @@
       "key": "showIndicators",
       "origin": "lib:definition:origin-component-carousel",
       "value": true,
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Carousel",
       "key": "showProgress",
       "origin": "lib:definition:origin-component-carousel",
       "value": true,
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Carousel",
       "key": "defaultPlaying",
       "origin": "lib:definition:origin-component-carousel",
       "value": true,
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Disclosure",
       "key": "title",
       "origin": "lib:definition:origin-component-disclosure",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Button",
@@ -559,49 +557,49 @@
       "key": "variant",
       "origin": "lib:definition:origin-component-button",
       "value": "accent",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Button",
       "key": "size",
       "origin": "lib:definition:origin-component-button",
       "value": "XS",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Button",
       "key": "fillStyle",
       "origin": "lib:definition:origin-component-button",
       "value": "outline",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Button",
       "key": "staticColor",
       "origin": "lib:definition:origin-component-button",
       "value": "white",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Button",
       "key": "type",
       "origin": "lib:definition:origin-component-button",
       "value": "submit",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Button",
       "key": "isPending",
       "origin": "lib:definition:origin-component-button",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Button",
       "key": "isDisabled",
       "origin": "lib:definition:origin-component-button",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
@@ -622,56 +620,56 @@
       "key": "variant",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": "accent",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
       "key": "size",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": "XS",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
       "key": "staticColor",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": "white",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
       "key": "href",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": "https://example.org/",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
       "key": "target",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": "_blank",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
       "key": "rel",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": "noopener",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
       "key": "isDisabled",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "LinkButton",
       "key": "fillStyle",
       "origin": "lib:definition:origin-component-linkbutton",
       "value": "outline",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionButton",
@@ -706,35 +704,35 @@
       "key": "size",
       "origin": "lib:definition:origin-component-actionbutton",
       "value": "XS",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionButton",
       "key": "staticColor",
       "origin": "lib:definition:origin-component-actionbutton",
       "value": "white",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionButton",
       "key": "isPending",
       "origin": "lib:definition:origin-component-actionbutton",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionButton",
       "key": "isDisabled",
       "origin": "lib:definition:origin-component-actionbutton",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionButton",
       "key": "isQuiet",
       "origin": "lib:definition:origin-component-actionbutton",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ActionMenu",
@@ -776,147 +774,147 @@
       "key": "size",
       "origin": "lib:definition:origin-component-togglebutton",
       "value": "XS",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ToggleButton",
       "key": "isEmphasized",
       "origin": "lib:definition:origin-component-togglebutton",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ToggleButton",
       "key": "isQuiet",
       "origin": "lib:definition:origin-component-togglebutton",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ToggleButton",
       "key": "staticColor",
       "origin": "lib:definition:origin-component-togglebutton",
       "value": "white",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ToggleButton",
       "key": "isDisabled",
       "origin": "lib:definition:origin-component-togglebutton",
       "value": true,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "TextField",
       "key": "label",
       "origin": "lib:definition:origin-component-textfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TextField",
       "key": "description",
       "origin": "lib:definition:origin-component-textfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TextField",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-textfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TextField",
       "key": "type",
       "origin": "lib:definition:origin-component-textfield",
       "value": "email",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TextField",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-textfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "OtpInput",
       "key": "label",
       "origin": "lib:definition:origin-component-otpinput",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "OtpInput",
       "key": "description",
       "origin": "lib:definition:origin-component-otpinput",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "OtpInput",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-otpinput",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "OtpInput",
       "key": "name",
       "origin": "lib:definition:origin-component-otpinput",
       "value": "field",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "OtpInput",
       "key": "value",
       "origin": "lib:definition:origin-component-otpinput",
       "value": "123456",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "TextArea",
       "key": "label",
       "origin": "lib:definition:origin-component-textarea",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TextArea",
       "key": "description",
       "origin": "lib:definition:origin-component-textarea",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TextArea",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-textarea",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TextArea",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-textarea",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TokenField",
       "key": "label",
       "origin": "lib:definition:origin-component-tokenfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TokenField",
       "key": "description",
       "origin": "lib:definition:origin-component-tokenfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TokenField",
@@ -930,84 +928,84 @@
       "key": "mentionSuggestions",
       "origin": "lib:definition:origin-component-tokenfield",
       "value": ["trial"],
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "TokenField",
       "key": "tagSuggestions",
       "origin": "lib:definition:origin-component-tokenfield",
       "value": ["trial"],
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "TokenField",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-tokenfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TokenField",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-tokenfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "NumberField",
       "key": "label",
       "origin": "lib:definition:origin-component-numberfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "NumberField",
       "key": "description",
       "origin": "lib:definition:origin-component-numberfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "NumberField",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-numberfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "NumberField",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-numberfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "SearchField",
       "key": "label",
       "origin": "lib:definition:origin-component-searchfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "SearchField",
       "key": "description",
       "origin": "lib:definition:origin-component-searchfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "SearchField",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-searchfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "SearchField",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-searchfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Autocomplete",
@@ -1021,238 +1019,238 @@
       "key": "label",
       "origin": "lib:definition:origin-component-colorfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ColorField",
       "key": "description",
       "origin": "lib:definition:origin-component-colorfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ColorField",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-colorfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ColorField",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-colorfield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ColorSlider",
       "key": "label",
       "origin": "lib:definition:origin-component-colorslider",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ColorPicker",
       "key": "sharesColor",
       "origin": "lib:definition:origin-component-colorpicker--shared",
       "value": false,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "ColorPicker",
       "key": "defaultValue",
       "origin": "lib:definition:origin-component-colorpicker--shared",
       "value": "#1247bb",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Checkbox",
       "key": "children",
       "origin": "lib:definition:origin-component-checkbox",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Checkbox",
       "key": "description",
       "origin": "lib:definition:origin-component-checkbox",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Checkbox",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-checkbox",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "CheckboxGroup",
       "key": "label",
       "origin": "lib:definition:origin-component-checkboxgroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "CheckboxGroup",
       "key": "description",
       "origin": "lib:definition:origin-component-checkboxgroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "CheckboxGroup",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-checkboxgroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "RadioGroup",
       "key": "label",
       "origin": "lib:definition:origin-component-radiogroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "RadioGroup",
       "key": "description",
       "origin": "lib:definition:origin-component-radiogroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "RadioGroup",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-radiogroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Select",
       "key": "label",
       "origin": "lib:definition:origin-component-select",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Select",
       "key": "description",
       "origin": "lib:definition:origin-component-select",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Select",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-select",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Select",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-select",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ComboBox",
       "key": "label",
       "origin": "lib:definition:origin-component-combobox",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ComboBox",
       "key": "description",
       "origin": "lib:definition:origin-component-combobox",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ComboBox",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-combobox",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ComboBox",
       "key": "iconName",
       "origin": "lib:definition:origin-component-combobox",
       "value": "star",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ComboBox",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-combobox",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Cascader",
       "key": "label",
       "origin": "lib:definition:origin-component-cascader",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Cascader",
       "key": "description",
       "origin": "lib:definition:origin-component-cascader",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Cascader",
       "key": "placeholder",
       "origin": "lib:definition:origin-component-cascader",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Cascader",
       "key": "mode",
       "origin": "lib:definition:origin-component-cascader",
       "value": "columns",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Cascader",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-cascader",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Switch",
       "key": "children",
       "origin": "lib:definition:origin-component-switch",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Switch",
       "key": "description",
       "origin": "lib:definition:origin-component-switch",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Switch",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-switch",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Slider",
       "key": "label",
       "origin": "lib:definition:origin-component-slider",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Rating",
@@ -1325,14 +1323,14 @@
       "key": "label",
       "origin": "lib:definition:origin-component-dropzone",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DropZone",
       "key": "description",
       "origin": "lib:definition:origin-component-dropzone",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ImageCropper",
@@ -1426,7 +1424,7 @@
           }
         }
       ],
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "FilterBar",
@@ -1440,28 +1438,28 @@
       "key": "label",
       "origin": "lib:definition:origin-component-taggroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TagGroup",
       "key": "description",
       "origin": "lib:definition:origin-component-taggroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TagGroup",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-taggroup",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Calendar",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-calendar",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "Calendar",
@@ -1482,105 +1480,105 @@
       "key": "label",
       "origin": "lib:definition:origin-component-datepicker",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DatePicker",
       "key": "description",
       "origin": "lib:definition:origin-component-datepicker",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DatePicker",
       "key": "iconName",
       "origin": "lib:definition:origin-component-datepicker",
       "value": "star",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DatePicker",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-datepicker",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DateRangePicker",
       "key": "label",
       "origin": "lib:definition:origin-component-daterangepicker",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DateRangePicker",
       "key": "description",
       "origin": "lib:definition:origin-component-daterangepicker",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DateRangePicker",
       "key": "iconName",
       "origin": "lib:definition:origin-component-daterangepicker",
       "value": "star",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DateRangePicker",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-daterangepicker",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DateField",
       "key": "label",
       "origin": "lib:definition:origin-component-datefield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DateField",
       "key": "description",
       "origin": "lib:definition:origin-component-datefield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "DateField",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-datefield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TimeField",
       "key": "label",
       "origin": "lib:definition:origin-component-timefield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TimeField",
       "key": "description",
       "origin": "lib:definition:origin-component-timefield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "TimeField",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-timefield",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "RangeCalendar",
       "key": "errorMessage",
       "origin": "lib:definition:origin-component-rangecalendar",
       "value": "trial",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "RangeCalendar",
@@ -1846,35 +1844,35 @@
       "key": "placement",
       "origin": "lib:definition:origin-component-contextualhelp",
       "value": "bottom",
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ContextualHelp",
       "key": "offset",
       "origin": "lib:definition:origin-component-contextualhelp",
       "value": 3,
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ContextualHelp",
       "key": "crossOffset",
       "origin": "lib:definition:origin-component-contextualhelp",
       "value": 3,
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ContextualHelp",
       "key": "containerPadding",
       "origin": "lib:definition:origin-component-contextualhelp",
       "value": 3,
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ContextualHelp",
       "key": "shouldFlip",
       "origin": "lib:definition:origin-component-contextualhelp",
       "value": false,
-      "result": "origin and statement"
+      "result": "origin"
     },
     {
       "type": "ContextualHelp",
@@ -1902,35 +1900,35 @@
       "key": "placement",
       "origin": "lib:definition:origin-component-tooltip",
       "value": "bottom",
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Tooltip",
       "key": "offset",
       "origin": "lib:definition:origin-component-tooltip",
       "value": 3,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Tooltip",
       "key": "crossOffset",
       "origin": "lib:definition:origin-component-tooltip",
       "value": 3,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Tooltip",
       "key": "shouldFlip",
       "origin": "lib:definition:origin-component-tooltip",
       "value": false,
-      "result": "statement only"
+      "result": "origin"
     },
     {
       "type": "Tooltip",
       "key": "containerPadding",
       "origin": "lib:definition:origin-component-tooltip",
       "value": 3,
-      "result": "statement only"
+      "result": "origin"
     }
   ]
 }

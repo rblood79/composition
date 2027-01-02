@@ -1,3 +1,4 @@
+import { copyRootRestore } from "../document/originRootDefaults";
 import type {
   AuthoredValue,
   CatalogCapabilityTarget,
@@ -111,10 +112,34 @@ export const setLibraryDefault =
         overrideIds: [...project.overrideIds, overrideId],
       });
     }
+    // (An unlocked origin's copy root that holds another value of its own would hide the default:
+    //  the value written last is the one that shows — ADR-359 Phase 2.)
+    const override = draft.read(overrideId);
+    const rootId =
+      override?.kind === "definitionOverride"
+        ? override.templateRootId
+        : undefined;
+    const copy = rootId && draft.read(rootId);
+    const restore =
+      input.scope === "defaults" &&
+      override?.kind === "definitionOverride" &&
+      copy?.kind === "node"
+        ? copyRootRestore(reader.library, override, copy, input.key)
+        : undefined;
     return {
       label: input.label ?? "Edit component default",
       ops: [
         ...draft.ops(),
+        ...(restore
+          ? [
+              {
+                kind: "patchNodeProp" as const,
+                id: rootId!,
+                key: input.key,
+                write: restore,
+              },
+            ]
+          : []),
         {
           kind: "patchDefinitionOverride",
           id: overrideId,

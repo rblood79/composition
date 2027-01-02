@@ -55,7 +55,7 @@ import { NumberRangeField } from "./NumberRangeField";
 import { ValidationRulesField } from "./ValidationRulesField";
 import {
   booleanWrite,
-  differs,
+  canReset,
   FieldRowActions,
   HeaderToggleAction,
   isResettable,
@@ -157,6 +157,11 @@ export interface GenericFieldRouting {
   onSemanticUpdate: (key: string, value: unknown) => void;
   /** origin:"style" → node.props.style[key] = value (override-only). */
   onStyleUpdate: (key: string, value: unknown) => void;
+  /**
+   * 「기본값으로」 — 직접 적은 값을 지운다 (`baseValue` = 돌아갈 값). 없으면 기준값을 쓴다. 값을 쓰는 것과
+   * 다르다: 기준값과 같은 값을 쓰면 그 값이 남아 원본을 따르지 않는다 (ADR-359 결정 10).
+   */
+  onSemanticReset?: (key: string, baseValue: unknown) => void;
   /** `kind:"items-manager"`(ItemsManager) 가 store action(addItem/removeItem)에 필요. */
   elementId?: string;
 }
@@ -169,6 +174,19 @@ function writeField(
 ): void {
   if (field.origin === "style") routing.onStyleUpdate(field.key, value);
   else routing.onSemanticUpdate(field.key, value);
+}
+
+/** 필드 한 개를 기준값으로 되돌린다. */
+function resetField(
+  routing: Pick<
+    GenericFieldRouting,
+    "onSemanticUpdate" | "onStyleUpdate" | "onSemanticReset"
+  >,
+  field: Pick<ResolvedField, "origin" | "key" | "baseValue">,
+): void {
+  if (field.origin === "semantic" && routing.onSemanticReset)
+    routing.onSemanticReset(field.key, field.baseValue);
+  else writeField(routing, field, field.baseValue);
 }
 
 /**
@@ -311,6 +329,7 @@ function areGenericFieldPropsEqual(
     a.section === b.section &&
     a.origin === b.origin &&
     Object.is(a.baseValue, b.baseValue) &&
+    a.isStated === b.isStated &&
     a.min === b.min &&
     a.max === b.max &&
     a.step === b.step &&
@@ -739,7 +758,7 @@ const ResetIcon = ACTION_ICONS.reset;
 /**
  * 행 끝 28 열의 「기본값으로」 액션 (2026-09-16 사용자 지시 — 옵션 편의성). 행의 필드 중
  * catalog 기본값 (`baseValue`) 이 있고 현재 값이 그와 다른 것이 하나라도 있으면 서고, 누르면
- * 그 필드들을 기본값으로 되돌린다 (쓰기는 다른 편집과 같은 `onSemanticUpdate`/`onStyleUpdate`).
+ * 그 필드들을 기본값으로 되돌린다 (`resetField`). 기본값과 같은 값을 직접 적은 인스턴스도 대상이다 (`isStated`).
  * 기본값이 없는 필드 (`children` · `name` 처럼 계약에 default 가 없는 것) 는 되돌릴 기준이
  * 없으므로 대상이 아니다 — 새 요소의 행마다 아이콘이 서는 잡음을 막는다. boolean 은 칩 묶음이라
  * 행이 없고, binding · items 는 값이 구조라 여기 두지 않는다.
@@ -751,13 +770,11 @@ const ResetIcon = ACTION_ICONS.reset;
 const FieldRowResetAction = memo(function FieldRowResetAction({
   row,
   elementId,
-  onSemanticUpdate,
-  onStyleUpdate,
+  onReset,
 }: {
   row: readonly ResolvedField[];
   elementId: string | undefined;
-  onSemanticUpdate: GenericFieldRouting["onSemanticUpdate"];
-  onStyleUpdate: GenericFieldRouting["onStyleUpdate"];
+  onReset: (field: ResolvedField) => void;
 }) {
   const { t } = useI18n();
   const first = row[0]!;
@@ -770,16 +787,12 @@ const FieldRowResetAction = memo(function FieldRowResetAction({
     second.baseValue,
   );
   const values = [v0, row[1] ? v1 : undefined];
-  const dirty = row.filter(
-    (field, i) => isResettable(field) && differs(values[i], field.baseValue),
-  );
+  const dirty = row.filter((field, i) => canReset(field, values[i]));
   if (dirty.length === 0) return null;
   const labels = dirty.map((f) => f.label).join(" · ");
   const label = t("propertiesPanel.resetField", { labels });
   const reset = () => {
-    for (const field of dirty) {
-      writeField({ onSemanticUpdate, onStyleUpdate }, field, field.baseValue);
-    }
+    for (const field of dirty) onReset(field);
   };
   return (
     <div className="fieldset-actions actions-reset">
@@ -1878,6 +1891,7 @@ function layoutSignature(fields: readonly ResolvedField[]): string {
       field.section,
       field.origin,
       field.baseValue,
+      field.isStated,
       field.min,
       field.max,
       field.step,
@@ -2065,6 +2079,7 @@ function layoutSetSection(
 export const GenericFieldRenderer = memo(function GenericFieldRenderer({
   fields: allFields,
   onSemanticUpdate,
+  onSemanticReset,
   onStyleUpdate,
   elementId,
   contentExtras,
@@ -2196,6 +2211,12 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
     field: Pick<ResolvedField, "origin" | "key">,
     value: unknown,
   ) => writeField({ onSemanticUpdate, onStyleUpdate }, field, value);
+  // (행의 memo 가 읽는 참조 — 그릴 때마다 새로 만들지 않는다.)
+  const resetAction = useCallback(
+    (field: ResolvedField) =>
+      resetField({ onSemanticUpdate, onStyleUpdate, onSemanticReset }, field),
+    [onSemanticReset, onSemanticUpdate, onStyleUpdate],
+  );
   // 구획 머리줄: 새 테이블 (Data) · 켜짐 · 꺼짐 (Popup 의 열림) · 호출자가 단 액션 — 있는 것만, 이 순서로.
   const headerActions = (layout: SectionLayout, section: string) => {
     const create =
@@ -2233,13 +2254,13 @@ export const GenericFieldRenderer = memo(function GenericFieldRenderer({
         actions={actions}
         elementId={elementId}
         write={writeAction}
+        reset={resetAction}
       />
     ) : (
       <FieldRowResetAction
         row={row}
         elementId={elementId}
-        onSemanticUpdate={onSemanticUpdate}
-        onStyleUpdate={onStyleUpdate}
+        onReset={resetAction}
       />
     );
   };

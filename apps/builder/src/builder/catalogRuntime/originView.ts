@@ -6,7 +6,10 @@ import {
 import { definitionTypeName } from "../../../../../packages/shared/src/catalog/commands/context";
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
-import { boundLabelOrigin } from "../../../../../packages/shared/src/catalog/document/originFork";
+import {
+  originKeyOfCopyRoot,
+  projectOverrideOf,
+} from "../../../../../packages/shared/src/catalog/document/originRootDefaults";
 import type {
   CatalogReader,
   LibraryDefinitionId,
@@ -195,27 +198,53 @@ export function catalogOriginEditCommand(
 ): CatalogCommand {
   return (reader) => {
     const planned = command(reader);
+    // (A default write puts an unlocked origin's copy root back to the library's value itself —
+    //  `copyRootRestore`, ADR-359 Phase 2: that op is part of the default, not an edit of the copy.
+    //  Read as one it wrote the old value back over the default the user just wrote.)
+    const defaults = new Set(
+      planned.ops.flatMap((op) =>
+        op.kind === "patchDefinitionOverride" && op.scope === "defaults"
+          ? [`${op.id} ${op.key}`]
+          : [],
+      ),
+    );
+    const restores = (op: CatalogOperation) => {
+      if (op.kind !== "patchNodeProp" || !defaults.size) return false;
+      const fork = reader.definitionOfTemplateRoot(op.id);
+      const override = fork && projectOverrideOf(reader, fork);
+      return !!override && defaults.has(`${override.id} ${op.key}`);
+    };
     if (
       libraryLocked &&
       planned.ops.some(
         (op) =>
-          forkNodeOf(reader, op) ||
-          pageNodeOf(graph, op) ||
-          libraryPageNodeOf(reader, op),
+          !restores(op) &&
+          (forkNodeOf(reader, op) ||
+            pageNodeOf(graph, op) ||
+            libraryPageNodeOf(reader, op)),
       )
     )
       throw new CatalogOriginEditError("LIBRARY_LOCKED");
     const writes: CatalogCommand[] = [];
     const rest: CatalogOperation[] = [];
     for (const op of planned.ops) {
+      if (restores(op)) {
+        rest.push(op);
+        continue;
+      }
       const pageNode = pageNodeOf(graph, op);
+      // (An unlocked origin's copy root: a key the origin takes is the origin's default, so the root
+      //  and every part bound to it read the one value — ADR-359 Phase 2. The copy's own fields
+      //  stay the template's.)
       const fork =
-        op.kind === "patchNodeProp" && op.key === "label"
+        op.kind === "patchNodeProp"
           ? reader.definitionOfTemplateRoot(op.id)
           : undefined;
-      const definitionId = boundLabelOrigin(reader.library, fork)
-        ? fork
-        : originOfEditableSample(pageNode);
+      const definitionId =
+        op.kind === "patchNodeProp" &&
+        originKeyOfCopyRoot(reader.library, fork, op.key)
+          ? fork
+          : originOfEditableSample(pageNode);
       if (!pageNode && !definitionId) {
         rest.push(op);
         continue;

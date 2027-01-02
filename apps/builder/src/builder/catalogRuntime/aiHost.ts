@@ -1,3 +1,4 @@
+import { catalogCreationEditFields } from "./creationContract";
 import { projectInstancesOf } from "../../../../../packages/shared/src/catalog/document/componentPages";
 import {
   catalogNewSlotRole,
@@ -275,6 +276,8 @@ export function createCatalogAiReadHost(
         return [];
       }
     },
+    creationFields: (type) =>
+      catalogCreationEditFields(type, workspace.runtime.graph),
     creationParentId: () => creationParent(workspace)?.identity ?? null,
     pages() {
       const graph = workspace.runtime.graph;
@@ -405,7 +408,7 @@ function writeCommands(
       catalogSemanticPatchCommand(
         targets,
         props,
-        (key) => workspace.readModel.propSource(first, key).value,
+        (target, key) => workspace.readModel.propSource(target, key).own,
       ));
   if (propCommand) commands.push(propCommand);
   const styles = Object.fromEntries(
@@ -596,6 +599,7 @@ export function createCatalogAiWriteHost(
                   definitionId,
                   input.type,
                   props,
+                  new Set(Object.keys(given)),
                 ),
               },
             ],

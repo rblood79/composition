@@ -18,6 +18,10 @@ import type {
 } from "../../../../../packages/shared/src/catalog/document/types";
 import { ownedChildren } from "../../../../../packages/shared/src/catalog/document/graph";
 import { GANTT_SAMPLE_START } from "../../../../../packages/shared/src/catalog/document/ganttOrigins";
+import {
+  copyRootWrites,
+  projectOverrideOf,
+} from "../../../../../packages/shared/src/catalog/document/originRootDefaults";
 import { readDefinitionProp } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import { getDefaultProps } from "../../types/builder/unified.types";
 import type { CatalogConsumerNode } from "./compositionRoot";
@@ -65,18 +69,24 @@ export function catalogPaletteItemDefinition(
 }
 
 /**
- * The own props a new node of a palette type starts with: the type's creation defaults (the old
- * palette's `getDefaultProps` — a Text's text, an Icon's glyph …) and the item's initial props,
- * kept where the definition accepts the key and the value differs from what a new node of it shows
- * (`readDefinitionProp` — a composite origin's template root values included), so editing
- * the definition still reaches the node and a placed instance lists no Overrides it did not make
- * (2026-11-16: every palette Chart listed ~30 — the Chart origin's values are its template's).
+ * The own props a new node of a palette type starts with (ADR-359 decision 10 — what the user gave is
+ * stated, what a placement supplies is not):
+ *
+ * - `stated` keys of `initialProps` — the user named the value (the AI's props): always written, so
+ *   it stays when the origin changes.
+ * - the rest of `initialProps` — the palette item's or a command's own (a Chart's kind · shape):
+ *   written where it differs from what a new node shows (`readDefinitionProp` — a composite origin's
+ *   template root values included), so a placed instance lists no Overrides it did not make
+ *   (2026-11-16: every palette Chart listed ~30 — the Chart origin's values are its template's).
+ * - the type's creation defaults (`getDefaultProps` — a Text's text, an Icon's glyph …): the same,
+ *   but never over a value the project gave the origin: that one is the new node's.
  */
 export function catalogCreationProps(
   reader: CatalogReader,
   definitionId: LibraryDefinitionId,
   type: string,
   initialProps?: Readonly<Record<string, unknown>>,
+  stated?: ReadonlySet<string>,
 ): Record<string, PropWrites[string]> {
   const definition = reader.library.definitions.get(definitionId) as
     { accepts?: Readonly<Record<string, unknown>> } | undefined;
@@ -93,13 +103,33 @@ export function catalogCreationProps(
     if (value === undefined || key === "style") continue;
     const initial = initialProps !== undefined && key in initialProps;
     if (!(key in accepts) && !initial) continue;
+    if (!initial && projectWroteOrigin(reader, definitionId, key)) continue;
     if (
+      stated?.has(key) ||
       JSON.stringify(readDefinitionProp(reader, definitionId, key)) !==
-      JSON.stringify(value)
+        JSON.stringify(value)
     )
       props[key] = { kind: "set", value } as PropWrites[string];
   }
   return props;
+}
+
+/** Whether the project gave an origin its own value of a key (its default, or its unlocked copy's). */
+function projectWroteOrigin(
+  reader: CatalogReader,
+  definitionId: LibraryDefinitionId,
+  key: string,
+): boolean {
+  const override = projectOverrideOf(reader, definitionId);
+  if (!override) return false;
+  if (override.defaults[key]) return true;
+  const copy =
+    override.templateRootId && reader.getEntry(override.templateRootId);
+  return (
+    !!copy &&
+    copy.kind === "node" &&
+    copyRootWrites(reader.library, definitionId, copy, key)
+  );
 }
 
 /**
@@ -113,6 +143,17 @@ export function catalogPlacementProps(
 ): Record<string, unknown> | undefined {
   if (type !== "Gantt") return undefined;
   return { defaultDate: localIsoDay(now) };
+}
+
+/**
+ * A key whose value is decided at the moment of placing, not by the origin — no default can be told
+ * for it: a new Icon's glyph is picked from a list, a Gantt starts on the day it is placed.
+ */
+export function catalogPlacementDecides(type: string, key: string): boolean {
+  return (
+    (type === "Icon" && key === "iconName") ||
+    (type === "Gantt" && key === "defaultDate")
+  );
 }
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;

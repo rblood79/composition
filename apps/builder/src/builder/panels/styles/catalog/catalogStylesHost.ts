@@ -791,7 +791,7 @@ export function createCatalogStylesHost(
         const command = catalogSemanticPatchCommand(
           targets,
           patch,
-          (key) => workspace.readModel.propSource(targets[0]!, key).value,
+          (target, key) => workspace.readModel.propSource(target, key).own,
         );
         if (command) commands.push(command);
       };
@@ -939,12 +939,11 @@ export function createCatalogStylesHost(
         orientationOwnerTargetOf(workspace, item.identity) ?? item.target;
       targets.set(JSON.stringify(target), target);
     }
-    const first = [...targets.values()][0];
     return (
       catalogSemanticPatchCommand(
         [...targets.values()],
         patch,
-        (key) => workspace.readModel.propSource(first, key).value,
+        (target, key) => workspace.readModel.propSource(target, key).own,
       ) ?? undefined
     );
   };
@@ -1316,7 +1315,7 @@ export function createCatalogStylesHost(
             catalogSemanticPatchCommand(
               targets,
               { [prop]: value },
-              (key) => workspace.readModel.propSource(targets[0]!, key).value,
+              (target, key) => workspace.readModel.propSource(target, key).own,
             ) ?? undefined
           );
         };

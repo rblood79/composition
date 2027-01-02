@@ -25,6 +25,7 @@ export interface AiCatalogProp {
   section: string;
   /** enum / variant / size / fillStyle 의 허용 값 (SSOT 파생). 그 외 undefined. */
   values?: readonly string[];
+  /** 적지 않고 만들면 갖는 값 — 놓을 때 정해지는 값이면 없다. Form · 그룹 안에서는 그 값이 먼저다. */
   default?: unknown;
 }
 
@@ -130,6 +131,14 @@ export function getAiComponentCatalog(): readonly AiCatalogEntry[] {
 
 export function getAiCatalogEntry(type: string): AiCatalogEntry | undefined {
   return getAiComponentCatalog().find((e) => e.type === type);
+}
+
+/** 열린 프로젝트의 원본이 주는 기본값을 실은 항목 — `getAiCatalogEntry` 의 기본값은 기준 라이브러리의 것이다. */
+export function withCreationFields(
+  entry: AiCatalogEntry,
+  fields: readonly ResolvedField[] | undefined,
+): AiCatalogEntry {
+  return fields ? { ...entry, props: fields.map(toProp) } : entry;
 }
 
 /** 컨테이너로 쓸 수 있는가 — 배치 계획을 세울 때 모델이 필요한 사실. */

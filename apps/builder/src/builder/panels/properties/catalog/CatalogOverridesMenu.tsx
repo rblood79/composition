@@ -220,8 +220,11 @@ function OverridesMenuBody({
                   graph,
                   [target],
                   { [key]: undefined },
-                  () => true,
+                  () => undefined,
                   new Set(),
+                  undefined,
+                  undefined,
+                  new Set([key]),
                 )
               : setFields({
                   targets: [target],

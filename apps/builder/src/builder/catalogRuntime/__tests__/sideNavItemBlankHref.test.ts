@@ -79,7 +79,7 @@ describe("a cleared URL is an empty value", () => {
     const command = catalogSemanticPatchCommand(
       [target],
       { href: undefined },
-      () => base(target, "href"),
+      () => undefined,
       base,
     );
     expect(command).toBeDefined();
@@ -92,7 +92,7 @@ describe("a cleared URL is an empty value", () => {
     const command = catalogSemanticPatchCommand(
       [{ kind: "node", id: "project:node:x" as NodeId }],
       { textValue: undefined },
-      () => "Item",
+      () => ({ kind: "set", value: "Mine" }),
       () => "Item",
     );
     expect(command).toBeDefined();

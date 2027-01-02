@@ -1,4 +1,8 @@
-import { getReusableOriginId, resolveComponentRule } from "@composition/shared";
+import {
+  getReusableOriginId,
+  resolveComponentRule,
+  type PropContract,
+} from "@composition/shared";
 import {
   CODE_CATALOG_SUPPORTED_TYPES,
   catalogTypeDefinition,
@@ -9,13 +13,21 @@ import {
   REUSABLE_ORIGIN_DEFINITIONS,
   REUSABLE_ORIGIN_TEMPLATES,
 } from "../../../../../packages/shared/src/catalog/document/generated/reusableOriginLibrary";
-import type { LibraryDefinition } from "../../../../../packages/shared/src/catalog/document/types";
+import type {
+  CatalogReader,
+  LibraryDefinition,
+} from "../../../../../packages/shared/src/catalog/document/types";
+import { readDefinitionProp } from "../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import {
   deriveOptions,
   UNIVERSAL_STYLE_CONTRACTS,
   type ResolvedField,
 } from "../../../../../packages/shared/src/catalog/outputs/editFields";
-import { catalogSemanticContracts } from "./editContract";
+import {
+  catalogContractDefault,
+  catalogSemanticContracts,
+} from "./editContract";
+import { catalogCreationProps, catalogPlacementDecides } from "./paletteInsert";
 
 const definitions = new Map<string, LibraryDefinition>(
   REUSABLE_ORIGIN_DEFINITIONS.map((definition) => [definition.id, definition]),
@@ -90,8 +102,33 @@ export function catalogPalettePlacesType(type: string): boolean {
   return !rootDefinition || rootDefinition.name === type;
 }
 
-/** 생성 시점의 편집 계약. 실제 instance validator와 동일한 library 정의·template 계약을 읽는다. */
-export function catalogCreationEditFields(type: string): ResolvedField[] {
+/** The library alone — an origin's values before a project changes them. */
+export const CATALOG_LIBRARY_ORIGINS = {
+  projectId: "project:project:none",
+  revision: 0,
+  library: {
+    definitions: { get: definitionOf },
+    templates: { get: (id: string) => templates.get(id) },
+  },
+  getEntry: () => undefined,
+  ownerOf: () => undefined,
+  referrersOf: () => new Set<string>(),
+  instancesOf: () => new Set<string>(),
+  definitionOfTemplateRoot: () => undefined,
+} as unknown as CatalogReader;
+
+/**
+ * 생성 시점의 편집 계약. 실제 instance validator와 동일한 library 정의·template 계약을 읽는다.
+ *
+ * 각 칸의 기준값은 그 키를 적지 않고 만든 요소가 갖는 값이다 (ADR-359 Phase 2) — 생성이 적는 초기값, 원본이 주는
+ * 값 (`readDefinitionProp`), 계약의 기본값 순서. `reader` 가 열린 프로젝트면 그 프로젝트가 바꾼 원본의 값이고,
+ * 없으면 기준 라이브러리의 값이다. 놓을 때 정해지는 값 (`catalogPlacementDecides`) 은 기준값이 없다. 놓는 자리가
+ * 주는 값 (Form · 그룹 안) 은 여기서 알 수 없다.
+ */
+export function catalogCreationEditFields(
+  type: string,
+  reader: CatalogReader = CATALOG_LIBRARY_ORIGINS,
+): ResolvedField[] {
   const reusableId = getReusableOriginId(type);
   const definition =
     (reusableId && definitions.get(`lib:definition:origin-${reusableId}`)) ||
@@ -101,13 +138,36 @@ export function catalogCreationEditFields(type: string): ResolvedField[] {
   );
   const rule = resolveComponentRule(type);
   const contracts = catalogSemanticContracts(definition.id, type);
+  const known = reader.library.definitions.get(definition.id) !== undefined;
+  const written = known
+    ? catalogCreationProps(reader, definition.id, type)
+    : {};
+  const origin = (key: string): unknown => {
+    const write = written[key];
+    if (write?.kind === "set") return write.value;
+    return known
+      ? readDefinitionProp(reader, definition.id, key)
+      : definition.defaults[key];
+  };
+  const resting = (key: string, contract: PropContract): unknown => {
+    if (contract.kind === "binding" || catalogPlacementDecides(type, key))
+      return undefined;
+    return (
+      origin(key) ??
+      catalogContractDefault(
+        contract,
+        rule,
+        (sibling) => origin(sibling) ?? contracts[sibling]?.default,
+      )
+    );
+  };
   const fields: ResolvedField[] = Object.entries(contracts)
     .filter(
       ([key, contract]) =>
         contract.kind === "binding" || key in accepted.accepts,
     )
     .map(([key, contract]) => {
-      const value = definition.defaults[key] ?? contract.default;
+      const value = resting(key, contract);
       const choices = accepted.propChoices?.[key];
       return {
         ...contract,

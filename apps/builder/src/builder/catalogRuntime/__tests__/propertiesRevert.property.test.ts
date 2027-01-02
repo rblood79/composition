@@ -1,10 +1,8 @@
 /**
- * 고친 버그를 속성으로 — Properties 값을 처음 값으로 되돌리면 재정의가 남지 않는다.
+ * Properties 값 고르기 · 「기본값으로」 를 속성으로 (ADR-359 결정 10).
  *
- * - b2e4789fe: Properties 커밋이 새 값을 지금 보이는 값과만 비교해, 처음 값으로 되돌려도
- *   「내 값 = 처음 값」 을 문서에 써서 Overrides 행 · Reset 이 남았다.
- *   → 어떤 편집 순서든, 바꾼 칸을 모두 기본값 (`baseValue`) 으로 되돌리면 노드의 자기 prop 은
- *     처음과 같다. 그리고 기본값과 같은 값을 쓴 칸은 그 순간 자기 prop 이 아니다.
+ * - 고른 값은 기본값과 같아도 그 요소의 값이 된다 — 원본이 바뀌어도 남는다 (그 전에는 b2e4789fe 대로 지웠다).
+ * - 「기본값으로」 는 남기지 않는다: 어떤 편집 순서 뒤에도 바꾼 칸을 모두 되돌리면 노드의 자기 prop 은 처음과 같다.
  *
  * 한 입력의 정답표는 `phase4eProperties.test.ts` 「a value set back to its base …」.
  */
@@ -89,13 +87,19 @@ function open(origin: string) {
       .fields;
   const own = () =>
     Object.keys(workspace.readModel.ownFields(target).props).sort();
-  const edit = (values: Record<string, unknown>) => {
+  const edit = (
+    values: Record<string, unknown>,
+    reset?: ReadonlySet<string>,
+  ) => {
     const command = catalogPropertiesPatchCommand(
       workspace.runtime.graph,
       [target],
       values,
       (key) => workspace.readModel.propSource(target, key).value,
       new Set(),
+      undefined,
+      undefined,
+      reset,
     );
     if (command) workspace.execute(command);
   };
@@ -117,9 +121,9 @@ const choosable = (field: {
   ((Array.isArray(field.options) && field.options.length > 1) ||
     typeof field.baseValue === "boolean");
 
-describe("Properties — a value set back leaves no override (b2e4789fe)", () => {
+describe("Properties — a chosen value is the element's own; a reset leaves none", () => {
   for (const origin of ORIGINS) {
-    it(`${origin}: any edits, then every edited field back to its base`, () => {
+    it(`${origin}: any edits, then every edited field reset`, () => {
       const probe = open(origin);
       const candidates = probe
         .fields()
@@ -147,8 +151,7 @@ describe("Properties — a value set back leaves no override (b2e4789fe)", () =>
               const value = field.values[v % field.values.length];
               scene.edit({ [field.key]: value });
               touched.add(field.key);
-              if (JSON.stringify(value) === JSON.stringify(field.base))
-                expect(scene.own()).not.toContain(field.key);
+              expect(scene.own()).toContain(field.key);
             }
             scene.edit(
               Object.fromEntries(
@@ -157,6 +160,7 @@ describe("Properties — a value set back leaves no override (b2e4789fe)", () =>
                   candidates.find((c) => c.key === key)!.base,
                 ]),
               ),
+              touched,
             );
             expect(scene.own()).toEqual(before);
           },

@@ -4,19 +4,19 @@
     "base": "M",
     "other": "L",
     "stated": {
-      "byAi": false,
-      "byPanel": false,
+      "byAi": true,
+      "byPanel": true,
       "byCommand": true,
       "omitted": false
     },
     "after": {
       "byAi": {
-        "panel": "L",
+        "panel": "M",
         "canvas": "M",
         "dom": "M"
       },
       "byPanel": {
-        "panel": "L",
+        "panel": "M",
         "canvas": "M",
         "dom": "M"
       },
@@ -27,8 +27,8 @@
       },
       "omitted": {
         "panel": "L",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "L",
+        "dom": "L"
       }
     }
   },
@@ -37,17 +37,17 @@
     "base": "Button",
     "other": "Changed",
     "stated": {
-      "byAi": false,
-      "byPanel": false,
+      "byAi": true,
+      "byPanel": true,
       "byCommand": true,
       "omitted": false
     },
     "after": {
       "byAi": {
-        "panel": "Changed"
+        "panel": "Button"
       },
       "byPanel": {
-        "panel": "Changed"
+        "panel": "Button"
       },
       "byCommand": {
         "panel": "Button"
@@ -62,19 +62,19 @@
     "base": false,
     "other": true,
     "stated": {
-      "byAi": false,
-      "byPanel": false,
+      "byAi": true,
+      "byPanel": true,
       "byCommand": true,
       "omitted": false
     },
     "after": {
       "byAi": {
-        "panel": true,
+        "panel": false,
         "canvas": false,
         "dom": false
       },
       "byPanel": {
-        "panel": true,
+        "panel": false,
         "canvas": false,
         "dom": false
       },
@@ -85,8 +85,8 @@
       },
       "omitted": {
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       }
     }
   },
@@ -95,19 +95,19 @@
     "base": "primary",
     "other": "secondary",
     "stated": {
-      "byAi": false,
-      "byPanel": false,
+      "byAi": true,
+      "byPanel": true,
       "byCommand": true,
       "omitted": false
     },
     "after": {
       "byAi": {
-        "panel": "secondary",
+        "panel": "primary",
         "canvas": "primary",
         "dom": "primary"
       },
       "byPanel": {
-        "panel": "secondary",
+        "panel": "primary",
         "canvas": "primary",
         "dom": "primary"
       },
@@ -118,8 +118,8 @@
       },
       "omitted": {
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "secondary",
+        "dom": "secondary"
       }
     }
   },
@@ -128,19 +128,19 @@
     "base": "fill",
     "other": "outline",
     "stated": {
-      "byAi": false,
-      "byPanel": false,
+      "byAi": true,
+      "byPanel": true,
       "byCommand": true,
       "omitted": false
     },
     "after": {
       "byAi": {
-        "panel": "outline",
+        "panel": "fill",
         "canvas": "fill",
         "dom": "fill"
       },
       "byPanel": {
-        "panel": "outline",
+        "panel": "fill",
         "canvas": "fill",
         "dom": "fill"
       },
@@ -151,8 +151,8 @@
       },
       "omitted": {
         "panel": "outline",
-        "canvas": "fill",
-        "dom": "fill"
+        "canvas": "outline",
+        "dom": "outline"
       }
     }
   },
@@ -161,19 +161,19 @@
     "base": "button",
     "other": "submit",
     "stated": {
-      "byAi": false,
-      "byPanel": false,
+      "byAi": true,
+      "byPanel": true,
       "byCommand": true,
       "omitted": false
     },
     "after": {
       "byAi": {
-        "panel": "submit",
+        "panel": "button",
         "canvas": "button",
         "dom": "button"
       },
       "byPanel": {
-        "panel": "submit",
+        "panel": "button",
         "canvas": "button",
         "dom": "button"
       },
@@ -184,8 +184,8 @@
       },
       "omitted": {
         "panel": "submit",
-        "canvas": "button",
-        "dom": "button"
+        "canvas": "submit",
+        "dom": "submit"
       }
     }
   }

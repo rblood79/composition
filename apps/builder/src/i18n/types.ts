@@ -1604,6 +1604,7 @@ export interface TranslationKeys {
     intro2: string;
     allHeading: string;
     detailHeading: string;
+    detailDefaults: string;
   };
   aiTemplate: {
     dashboardWhen: string;

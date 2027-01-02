@@ -82,7 +82,7 @@ async function open() {
     catalogSemanticPatchCommand(
       targets,
       values,
-      (key) => workspace.readModel.propSource(targets[0], key).value,
+      (target, key) => workspace.readModel.propSource(target, key).own,
     );
   return { workspace, contract, field, patch };
 }
@@ -219,18 +219,25 @@ describe("ADR-248 Phase 4e-4 Properties", () => {
     });
   });
 
-  // 2026-10-12 (사용자 「값 변경후 다시 초기 값으로 돌아가더라도 overrides 에는 … reset 이 활성화」): a value set
-  // back to what shows without the own write (inherited, else the contract default) removes the own
-  // write — the Component section's Overrides list (the own keys) drops the row.
-  it("a value set back to its base removes the own write (Overrides drops the row)", async () => {
+  // ADR-359 decision 10 (2027-01-01, over the 2026-10-12 request): a value the user chooses stays
+  // the element's own, also one equal to its base; 「reset」 removes the own write — the Component
+  // section's Overrides list (the own keys) drops the row.
+  it("a value set back to its base stays; a reset removes the own write", async () => {
     const { workspace, field } = await open();
-    const edit = (targets: EditTarget[], values: Record<string, unknown>) =>
+    const edit = (
+      targets: EditTarget[],
+      values: Record<string, unknown>,
+      reset?: ReadonlySet<string>,
+    ) =>
       catalogPropertiesPatchCommand(
         workspace.runtime.graph,
         targets,
         values,
-        (key) => workspace.readModel.propSource(targets[0], key).value,
+        (key) => workspace.readModel.propSource(targets[0]!, key).value,
         new Set(),
+        undefined,
+        undefined,
+        reset,
       );
     const own = (name: string) =>
       Object.keys(workspace.readModel.ownFields(on(name)).props);
@@ -252,15 +259,32 @@ describe("ADR-248 Phase 4e-4 Properties", () => {
         isDisabled: disabled.baseValue,
       })!,
     );
+    expect(own("icon")).toEqual(
+      expect.arrayContaining(["variant", "isDisabled"]),
+    );
+    expect(field(on("icon"), "variant")).toMatchObject({
+      isOverridden: true,
+      isStated: true,
+      currentValue: variant.baseValue,
+    });
+    workspace.execute(
+      edit(
+        [on("icon")],
+        { variant: variant.baseValue, isDisabled: disabled.baseValue },
+        new Set(["variant", "isDisabled"]),
+      )!,
+    );
     expect(own("icon")).toEqual(["label"]);
     expect(field(on("icon"), "variant")).toMatchObject({
       isOverridden: false,
       currentValue: variant.baseValue,
     });
-    // A text node with no inherited `children`: setting the default back clears the write too.
+    // A text node with no inherited `children`: a reset clears the write too.
     const text = field(on("a"), "children");
     workspace.execute(edit([on("a")], { children: "Hi" })!);
-    workspace.execute(edit([on("a")], { children: text.baseValue })!);
+    workspace.execute(
+      edit([on("a")], { children: text.baseValue }, new Set(["children"]))!,
+    );
     expect(field(on("a"), "children").isOverridden).toBe(false);
   });
 });

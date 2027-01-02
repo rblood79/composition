@@ -12,10 +12,12 @@
  * 3. 현재 선택된 요소의 type — 수정 요청은 대부분 여기에 걸린다
  * 4. 그래도 비면 core set — 첫 요청에서 가장 자주 쓰이는 컴포넌트
  */
+import { getAiReadHost } from "../aiReadHost";
 import {
   formatCatalogEntries,
   formatCatalogIndex,
   getAiCatalogEntry,
+  withCreationFields,
   getAiComponentCatalog,
   getCatalogByCategory,
   type AiCatalogEntry,
@@ -232,7 +234,10 @@ export function selectCatalogEntries(
 
   const selected = order
     .map((type) => getAiCatalogEntry(type))
-    .filter((e): e is AiCatalogEntry => Boolean(e));
+    .filter((e): e is AiCatalogEntry => Boolean(e))
+    .map((entry) =>
+      withCreationFields(entry, getAiReadHost()?.creationFields?.(entry.type)),
+    );
 
   return { selected, reasons, text: formatCatalogEntries(selected, t) };
 }
@@ -260,7 +265,11 @@ export function buildCatalogDetailSection(
   t: PromptTranslate = (key) => key,
 ): string {
   const { text } = selectCatalogEntries(t, context);
-  return [t("aiCatalog.detailHeading"), text].join("\n");
+  return [
+    t("aiCatalog.detailHeading"),
+    t("aiCatalog.detailDefaults"),
+    text,
+  ].join("\n");
 }
 
 /**

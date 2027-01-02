@@ -2363,6 +2363,8 @@ const catalog: TranslationKeys = {
       "read an existing element with `get_editor_state` to infer its props, or use the listed name as-is.",
     allHeading: "### Full list (category: type)",
     detailHeading: "### Detail for components relevant to this request",
+    detailDefaults:
+      "`default` is the value a new element gets when you leave the key out — do not state it. A Form or a group around it can give its own.",
   },
   aiTemplate: {
     dashboardWhen: "Dashboard / admin screen / status board",

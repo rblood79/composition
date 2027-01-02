@@ -52,6 +52,8 @@ const OTHER_THINGS: readonly string[] = [
   "apps/builder/src/builder/panels/ai/localSuggestions.ts",
   "apps/builder/src/services/ai/compiler/builderHost.ts",
   "apps/builder/src/services/ai/catalog/componentCatalog.ts",
+  // An exported picture's length unit (ADR-311).
+  "packages/rendering/src/illustrations/exportSvg.ts",
   // A filter's relative-date unit (`@today` + n unit).
   "packages/shared/src/catalog/runtime/filterAddress.ts",
   // The sample world's things (ADR-355): a part's unit, a place's role, an industry's lists.

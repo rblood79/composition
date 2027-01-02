@@ -43,6 +43,7 @@ import {
   CatalogInstanceVariableRows,
 } from "./CatalogInstancePropertiesSection";
 import { catalogOriginOverride } from "../../../catalogRuntime/originView";
+import { readDefinitionProp } from "../../../../../../../packages/shared/src/catalog/resolution/fieldSource";
 import { boundLabelOrigin } from "../../../../../../../packages/shared/src/catalog/document/originFork";
 import { setLibraryDefault } from "../../../../../../../packages/shared/src/catalog/commands";
 
@@ -376,7 +377,6 @@ function CatalogOriginDefaultsRows({
   const graph = workspace.runtime.graph;
   const fields = useCatalogStepReading(workspace, (): [string, string][] => {
     const definition = graph.library.definitions.get(definitionId);
-    const written = catalogOriginOverride(graph, definitionId)?.defaults ?? {};
     return Object.entries(definition?.accepts ?? {})
       .filter(
         ([prop, type]) =>
@@ -384,9 +384,7 @@ function CatalogOriginDefaultsRows({
           !(prop === "label" && boundLabelOrigin(graph.library, definitionId)),
       )
       .map(([prop]): [string, string] => {
-        const write = written[prop];
-        const value =
-          write?.kind === "set" ? write.value : definition?.defaults[prop];
+        const value = readDefinitionProp(graph, definitionId, prop);
         return [prop, typeof value === "string" ? value : ""];
       });
   });

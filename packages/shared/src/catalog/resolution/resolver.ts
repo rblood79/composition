@@ -60,6 +60,7 @@ import {
   catalogSiteLanguage,
   catalogTemplateProps,
 } from "../document/templateLocalizedProps";
+import { originRootDefaults } from "../document/originRootDefaults";
 import { catalogLabeledValueFits } from "../document/labeledValue";
 import { isRichText } from "../document/textRuns";
 import {
@@ -4738,6 +4739,16 @@ export function resolveCatalogNode(
         ? rowPropsOf(node, ownedRow, sampleOwner, true)
         : nodeProps,
     );
+    // (An unlocked origin's own copy shows the project's defaults as its instances do.)
+    const copiedOrigin =
+      ownedForkBindings && graph.definitionOfTemplateRoot(node.id);
+    const copyDefaults =
+      copiedOrigin &&
+      originRootDefaults(library, findOverride(copiedOrigin), node);
+    if (copyDefaults)
+      for (const key of Object.keys(copyDefaults))
+        if (key in definition.accepts || definition.mode === "composite")
+          applyWrites(props, { [key]: copyDefaults[key]! });
     if (ownedForkBindings) {
       for (const key of Object.keys(node.props))
         if (key in props)
@@ -5109,6 +5120,7 @@ export function resolveCatalogNode(
               // (Its unwritten library texts too — shown in the site's language, 사용자 결정
               //  2026-12-07.)
               ...Object.keys(nodeProps),
+              ...Object.keys(copyDefaults ?? {}),
               ...(ownedRowing?.rowStart ? ["id"] : []),
               // (The collection's load reaches the template root — the Table record.)
               ...(props.loadingState !== undefined ? ["loadingState"] : []),
@@ -6116,8 +6128,27 @@ export function resolveCatalogNode(
     if (propertyWrite?.props) Object.assign(props, propertyWrite.props);
     // The origin this root belongs to (ADR-253): its project override is the origin's own style,
     // so every instance draws it — over the root's template values, under the instance's.
-    // (Its prop defaults are the origin's accepted keys: they reach the template as bindings.)
     const originOverride = root?.origin ? findOverride(root.origin) : undefined;
+    // (Its prop defaults: a key the root binds came with the bindings, any other stands in for the
+    //  root's own value — ADR-359 Phase 2. A library patch at the root is another origin's word for
+    //  this place. A data row's item takes its content from the row, as its bindings do.)
+    const originDefaults = originRootDefaults(
+      library,
+      originOverride,
+      template,
+    );
+    if (originDefaults)
+      for (const key of Object.keys(originDefaults))
+        if (
+          (key in definition.accepts || definition.mode === "composite") &&
+          !(libraryPatch?.props && key in libraryPatch.props) &&
+          !(
+            row &&
+            rowing?.rowStart &&
+            (ROW_TEMPLATE_BINDABLE_PROP_KEYS as readonly string[]).includes(key)
+          )
+        )
+          applyWrites(props, { [key]: originDefaults[key]! });
     // (A composite position takes them all: its instance contract is its accepts plus its template
     // root's — `instanceContract` — and they go on to that root, as an owned instance's do.)
     if (root)
@@ -6780,6 +6811,9 @@ export function resolveCatalogNode(
                       ? catalogCopyProps(library, template, siteLanguage)
                       : template.props,
                   ),
+                  ...Object.keys(originDefaults ?? {}),
+                  // (What the origin around it wrote for this place — a Form's Save is its submit.)
+                  ...Object.keys(libraryPatch?.props ?? {}),
                   ...Object.keys(patch?.props ?? {}),
                   // What the instance above authored for this root goes on to the root it
                   // collapses into, as its visual does (ADR-260 follow-up — a RadioGroup

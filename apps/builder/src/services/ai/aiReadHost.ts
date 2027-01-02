@@ -34,6 +34,8 @@ export interface AiReadHost {
   selectedIds(): readonly string[];
   /** The Properties fields of an element (its edit contract with current values). */
   fields(id: string): readonly ResolvedField[];
+  /** The fields a new element of a type is made with, their defaults as the project's origin gives them. */
+  creationFields?(type: string): readonly ResolvedField[];
   /** Where a new element goes now (the selection or its nearest container, else the page body). */
   creationParentId(): string | null;
   /** The project's pages (id · title). */

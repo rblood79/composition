@@ -258,7 +258,7 @@ it.each([
       const command = catalogSemanticPatchCommand(
         [position.target],
         { slot: false },
-        () => slot,
+        () => undefined,
       )!;
       h.run(command);
       expect(h.workspace.root.domInputs.get(record.id)?.props.slot).toBe(false);

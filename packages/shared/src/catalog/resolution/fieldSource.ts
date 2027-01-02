@@ -14,6 +14,13 @@ import type {
 import { descendantPatchOf } from "../document/types";
 import { boundLabelOrigin } from "../document/originFork";
 import {
+  copyRootWrites,
+  originDefaultReachesRoot,
+  originKeyOfCopyRoot,
+  projectOverrideOf,
+  readsOriginKey,
+} from "../document/originRootDefaults";
+import {
   catalogCopyLibraryTexts,
   catalogCopyProps,
   catalogDefinitionDefaults,
@@ -147,21 +154,11 @@ function defaultLayers(
   key: string,
 ): PropLayer[] {
   const layers: PropLayer[] = [];
-  const project = reader.getEntry(reader.projectId);
-  if (project?.kind === "project" && definitionId.startsWith("lib:"))
-    for (const id of project.overrideIds) {
-      const override = reader.getEntry(id);
-      if (
-        override?.kind === "definitionOverride" &&
-        override.targetId === definitionId
-      ) {
-        const write = override.defaults[key];
-        if (write?.kind === "set")
-          layers.push({ source: "project-default", value: write.value });
-        else if (write?.kind === "mask")
-          layers.push({ source: "project-default", value: undefined });
-      }
-    }
+  const write = projectOverrideOf(reader, definitionId)?.defaults[key];
+  if (write?.kind === "set")
+    layers.push({ source: "project-default", value: write.value });
+  else if (write?.kind === "mask")
+    layers.push({ source: "project-default", value: undefined });
   // (A library origin's defaults in the site's language — `catalogDefinitionDefaults`.)
   const own = catalogDefinitionDefaults(
     reader.library,
@@ -192,6 +189,8 @@ function templateChain(
   ancestors: Ancestors = NO_ANCESTORS,
   context?: PropLayer,
   binder?: TemplateBinder,
+  /** The composite whose root this template is, where it takes `key` itself. */
+  origin?: DefinitionId,
 ): PropLayer[] {
   const template = readTemplate(reader, templateId);
   const state = ownedSelection(
@@ -201,7 +200,8 @@ function templateChain(
     ancestors,
   );
   const layers: PropLayer[] = [];
-  const own = templateLayer(templatePropsOf(reader, template)[key]);
+  const props = templatePropsOf(reader, template);
+  const own = Object.hasOwn(props, key) ? templateLayer(props[key]) : ABSENT;
   // The state sets the node's own accepted boolean props (a composite accepts its schema; its
   // root's props take the state below its instance values).
   const forced =
@@ -213,13 +213,14 @@ function templateChain(
   // (The Form context: under the authored values and the display state, over the template's.)
   if (context) layers.push(context);
   if (libraryPatch) layers.push(libraryPatch);
-  if (own !== ABSENT)
-    layers.push({
-      source: "template",
-      value: own,
-      ...(binder ? { binder } : {}),
-    });
+  const written: PropLayer[] =
+    own === ABSENT
+      ? []
+      : [{ source: "template", value: own, ...(binder ? { binder } : {}) }];
   layers.push(
+    ...(origin
+      ? originRootLayers(reader, origin, template, key, written)
+      : written),
     ...definitionChain(
       reader,
       template.definitionId,
@@ -231,7 +232,42 @@ function templateChain(
   );
   return layers;
 }
-/** A definition's defaults; a composite continues into its root template for other keys. */
+/**
+ * The values a composite gives its own root for a key it accepts, in the resolver's order (ADR-359
+ * Phase 2): the project's default stands in for the root's own value, which stands over the value
+ * the origin was declared with. A root that binds the key (`size: "{size}"`) has no value of its
+ * own: the defaults are what it reads. An unlocked origin's copy that wrote another value keeps it.
+ */
+function originRootLayers(
+  reader: CatalogReader,
+  origin: DefinitionId,
+  root: TemplateRecord,
+  key: string,
+  written: readonly PropLayer[],
+): PropLayer[] {
+  const definition = readDefinition(reader, origin);
+  const defaults = defaultLayers(reader, origin, key);
+  const value = written[0]?.value;
+  if (readsOriginKey(definition, value)) {
+    const name = WHOLE_TEMPLATE_BINDING.exec(value as string)?.[1];
+    // (Bound to another of its keys: that key's value, read through the binding.)
+    return name && name !== key && Object.hasOwn(definition.accepts, name)
+      ? [...written, ...defaults]
+      : defaults;
+  }
+  const override = projectOverrideOf(reader, origin);
+  if (
+    !override ||
+    !originDefaultReachesRoot(reader.library, override, root, key)
+  )
+    return [...written, ...defaults];
+  return [
+    ...defaults.filter((layer) => layer.source === "project-default"),
+    ...written,
+    ...defaults.filter((layer) => layer.source !== "project-default"),
+  ];
+}
+/** A definition's defaults; a composite's stand around its root template's value of the key. */
 function definitionChain(
   reader: CatalogReader,
   definitionId: DefinitionId,
@@ -246,28 +282,27 @@ function definitionChain(
     definition.mode === "composite" && definition.templateRootId
       ? definition.templateRootId
       : undefined;
-  // A composite's own defaults are its schema's (template bindings); other keys are its root's.
-  const layers = [
-    ...(context && !composite ? [context] : []),
-    ...(!composite || key in definition.accepts
-      ? defaultLayers(reader, definitionId, key)
-      : []),
-  ];
-  if (composite && !seen.has(definitionId))
-    layers.push(
-      ...templateChain(
-        reader,
-        composite,
-        key,
-        undefined,
-        new Set([...seen, definitionId]),
-        outerState,
-        ancestors,
-        context,
-        { definitionId, at: "self" },
-      ),
-    );
-  return layers;
+  // A composite's own defaults are its schema's; its root's value of the key stands between them
+  // (`originRootLayers`). Other keys are its root's.
+  if (!composite || seen.has(definitionId))
+    return [
+      ...(context && !composite ? [context] : []),
+      ...(!composite || key in definition.accepts
+        ? defaultLayers(reader, definitionId, key)
+        : []),
+    ];
+  return templateChain(
+    reader,
+    composite,
+    key,
+    undefined,
+    new Set([...seen, definitionId]),
+    outerState,
+    ancestors,
+    context,
+    { definitionId, at: "self" },
+    Object.hasOwn(definition.accepts, key) ? definitionId : undefined,
+  );
 }
 
 function overrideAt(
@@ -428,6 +463,62 @@ function followTemplateBinding(
   ];
 }
 
+/** The enclosing library template's patch at a position (a nested library instance). */
+function libraryPatchLayer(
+  reader: CatalogReader,
+  { instances, templatePath }: InstanceAddress,
+  key: string,
+): PropLayer | undefined {
+  const step = instances[instances.length - 1];
+  if (instances.length < 2 || !step.startsWith("lib:")) return undefined;
+  const value = readTemplate(
+    reader,
+    step as TemplateId,
+  ).descendantPatches?.find((item) => sameIds(item.templatePath, templatePath))
+    ?.props?.[key];
+  return value === undefined
+    ? undefined
+    : { source: "library-patch", value: value as AuthoredValue };
+}
+
+/**
+ * An unlocked library origin's copy root shows what its instances do (ADR-359 Phase 2): a key the
+ * origin takes is the project's default for it — the copy's own where it holds another value than
+ * the library's. `undefined` = not such a key: the node's own layers.
+ */
+function copyRootLayers(
+  reader: CatalogReader,
+  node: NodeEntry,
+  key: string,
+): PropLayer[] | undefined {
+  // (By its owner: the index read would make every prop reading depend on every step.)
+  const ownerId = reader.ownerOf(node.id);
+  const owner = ownerId?.startsWith("project:definitionOverride:")
+    ? reader.getEntry(ownerId)
+    : undefined;
+  const origin =
+    owner?.kind === "definitionOverride" && owner.templateRootId === node.id
+      ? owner.targetId
+      : undefined;
+  if (!originKeyOfCopyRoot(reader.library, origin, key)) return undefined;
+  const own = node.props[key];
+  const value = own?.kind === "set" ? own.value : undefined;
+  const bound =
+    readsOriginKey(readDefinition(reader, origin), value) &&
+    WHOLE_TEMPLATE_BINDING.exec(value as string)?.[1];
+  const name = bound || key;
+  const defaults = defaultLayers(reader, origin, name).map((layer) =>
+    layer.source === "project-default"
+      ? { ...layer, source: "own" as const }
+      : layer,
+  );
+  if (bound) return defaults;
+  return defaults[0]?.source === "own" &&
+    !copyRootWrites(reader.library, origin, node, key)
+    ? defaults
+    : undefined;
+}
+
 function propLayers(
   reader: CatalogReader,
   target: EditTarget,
@@ -447,6 +538,8 @@ function propLayers(
             : layer,
         );
     }
+    const copied = copyRootLayers(reader, node, key);
+    if (copied) return copied;
     const own = node.props[key];
     // (An owned copy of an origin position · an unlocked origin's copy node leaves its library texts
     // unwritten: they are its template's value, in the site's language — not the user's — and what
@@ -528,29 +621,13 @@ function propLayers(
       const value =
         write?.kind === "set"
           ? write.value
-          : templateLayer(templatePropsOf(reader, position)[key]);
+          : (libraryPatchLayer(reader, enclosing, key)?.value ??
+            templateLayer(templatePropsOf(reader, position)[key]));
       if (value !== ABSENT && value !== undefined)
         layers.push({ source: "instance", value });
     }
   }
-  // The enclosing library template's patch at this path (a nested library instance).
-  let libraryPatch: PropLayer | undefined;
-  if (instances.length > 1) {
-    const step = instances[instances.length - 1];
-    if (step.startsWith("lib:")) {
-      const value = readTemplate(
-        reader,
-        step as TemplateId,
-      ).descendantPatches?.find((item) =>
-        sameIds(item.templatePath, templatePath),
-      )?.props?.[key];
-      if (value !== undefined)
-        libraryPatch = {
-          source: "library-patch",
-          value: value as AuthoredValue,
-        };
-    }
-  }
+  const libraryPatch = libraryPatchLayer(reader, target.address, key);
   // The position's own template tree: its `{name}` bindings read the enclosing instance.
   const enclosingDefinition =
     instances.length === 1
@@ -574,6 +651,10 @@ function propLayers(
         key,
       ),
       { definitionId: enclosingDefinition, at: "enclosing" },
+      templatePath.length === 1 &&
+        Object.hasOwn(readDefinition(reader, enclosingDefinition).accepts, key)
+        ? enclosingDefinition
+        : undefined,
     ),
   );
   return followTemplateBinding(reader, target, layers, following);

@@ -11647,6 +11647,17 @@ export class CatalogCompositionRoot {
           "Carousel")
     );
   }
+  /**
+   * ADR-359 Phase 2 — a write of a project default for an origin. An instance's value plan
+   * resolves its own record: the parts bound to the key (`{label}`), the positions the key shows
+   * and the rows it reads stayed as they were until a reload — the roots resolve again.
+   */
+  private writesOriginDefault(op: CatalogOperation): boolean {
+    return (
+      (op.kind === "patchDefinitionOverride" && op.scope === "defaults") ||
+      (op.kind === "put" && op.entry.kind === "definitionOverride")
+    );
+  }
   /** The props whose value decides which of a composite's template positions stand. */
   private presentWithKeysOf(definitionId: string): ReadonlySet<string> {
     const definition = this.runtime.graph.getDefinition(
@@ -11807,25 +11818,26 @@ export class CatalogCompositionRoot {
     if (ownedStructure) return ownedStructure;
     const valueOnly = result.forward.every(
       (op) =>
+        !this.writesOriginDefault(op) &&
         // Per-breakpoint display decides which records exist (a presence change).
-        (op.kind === "setNodeField" && op.field !== "visibility") ||
-        // (ADR-261 Decision 4: a component property's value draws on the instance's driven
-        // positions — their text, or whether they exist — not on the instance's own record.)
-        (op.kind === "patchNodeProp" &&
-          !this.writesComponentProperty(op) &&
-          !this.writesPresentWith(op) &&
-          !this.writesGanttRoot(op) &&
-          !this.writesFilterChips(op) &&
-          !this.writesCascaderRows(op)) ||
-        [
-          "patchNodeVisual",
-          "patchNodeSizing",
-          "patchNodeLayout",
-          "patchDefinitionOverride",
-        ].includes(op.kind) ||
-        (op.kind === "put" &&
-          (op.entry.kind === "token" ||
-            op.entry.kind === "definitionOverride")),
+        ((op.kind === "setNodeField" && op.field !== "visibility") ||
+          // (ADR-261 Decision 4: a component property's value draws on the instance's driven
+          // positions — their text, or whether they exist — not on the instance's own record.)
+          (op.kind === "patchNodeProp" &&
+            !this.writesComponentProperty(op) &&
+            !this.writesPresentWith(op) &&
+            !this.writesGanttRoot(op) &&
+            !this.writesFilterChips(op) &&
+            !this.writesCascaderRows(op)) ||
+          [
+            "patchNodeVisual",
+            "patchNodeSizing",
+            "patchNodeLayout",
+            "patchDefinitionOverride",
+          ].includes(op.kind) ||
+          (op.kind === "put" &&
+            (op.entry.kind === "token" ||
+              op.entry.kind === "definitionOverride"))),
     );
     // The Components page redraws its root on every step (below).
     const projection = valueOnly

@@ -1,3 +1,4 @@
+import { copyRootRestore } from "../document/originRootDefaults";
 import {
   componentPropertiesOf,
   componentPropertyWrites,
@@ -572,6 +573,25 @@ function pushLibraryDefaults(
     });
   }
   const writes: CatalogOperation[] = [];
+  // (An unlocked origin's copy root gives up a value of its own — `setLibraryDefault`.)
+  const override = draft.read(overrideId);
+  const copy =
+    override?.kind === "definitionOverride" &&
+    override.templateRootId &&
+    draft.read(override.templateRootId);
+  for (const key of Object.keys(instance.props)) {
+    const restore =
+      override?.kind === "definitionOverride" && copy && copy.kind === "node"
+        ? copyRootRestore(draft.reader.library, override, copy, key)
+        : undefined;
+    if (restore && copy && copy.kind === "node")
+      writes.push({
+        kind: "patchNodeProp",
+        id: copy.id,
+        key,
+        write: restore,
+      });
+  }
   for (const [key, write] of Object.entries(instance.props))
     writes.push({
       kind: "patchDefinitionOverride",

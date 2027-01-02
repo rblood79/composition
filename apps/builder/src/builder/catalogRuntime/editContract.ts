@@ -24,6 +24,7 @@ import {
 import type { NewId } from "../../../../../packages/shared/src/catalog/commands/materialize";
 import {
   composeCommands,
+  composeOver,
   type CatalogCommand,
 } from "../../../../../packages/shared/src/catalog/commands/compose";
 import {
@@ -37,6 +38,7 @@ import type {
   DefinitionId,
   EditTarget,
   PropWrites,
+  WriteValue,
 } from "../../../../../packages/shared/src/catalog/document/types";
 import type { CatalogGraph } from "../../../../../packages/shared/src/catalog/document/graph";
 import { normalizeColorControlPatch } from "../../../../../packages/shared/src/catalog/document/colorValue";
@@ -169,6 +171,28 @@ export function catalogDefinitionPropKeys(
 }
 
 /**
+ * 계약이 정한 기본값 — `defaultWhen` 조건이 읽는 형제 prop 값은 `sibling` 이 준다 (저장값, 없으면 그 키의
+ * default). `rule` 을 주면 rule 참조 기준값을 활성 rule 의 값으로 푼 뒤 읽는다.
+ */
+export function catalogContractDefault(
+  authored: PropContract,
+  rule: unknown,
+  sibling: (key: string) => unknown,
+): unknown {
+  const contract = rule ? withRuleDefaults(authored, rule) : authored;
+  if (!contract.defaultWhen) return contract.default;
+  const values: Record<string, unknown> = {};
+  const visit = (condition: VisibilityCondition) => {
+    if (condition.key && !(condition.key in values))
+      values[condition.key] = sibling(condition.key);
+    condition.all?.forEach(visit);
+    condition.any?.forEach(visit);
+  };
+  contract.defaultWhen.forEach((entry) => visit(entry.when));
+  return contractDefault(contract, values);
+}
+
+/**
  * ADR-248 Phase 4e-4: the Properties panel's edit contract of a catalog edit target — the semantic
  * fields of the definition it shows, each with its value source from the read model (`own` = the
  * target's own write; the base value is what shows without it). Same field shape as the old
@@ -190,20 +214,7 @@ export function catalogEditContract(
   const commandItem =
     (type === "MenuItem" || type === "ListBoxItem") &&
     reusableOwner(graph, target, COMMAND_DEFINITION);
-  // `defaultWhen` 조건이 읽는 형제 prop 값 (저장값, 없으면 그 키의 default).
-  const conditionProps = (contract: PropContract): Record<string, unknown> => {
-    const values: Record<string, unknown> = {};
-    const visit = (condition: VisibilityCondition) => {
-      if (condition.key && !(condition.key in values))
-        values[condition.key] =
-          readModel.propSource(target, condition.key).value ??
-          contracts[condition.key]?.default;
-      condition.all?.forEach(visit);
-      condition.any?.forEach(visit);
-    };
-    contract.defaultWhen?.forEach((entry) => visit(entry.when));
-    return values;
-  };
+  const stands = followsOrigin(graph, target, definitionId);
   const fields: ResolvedField[] = Object.entries(contracts).map(
     ([key, authored]) => {
       // rule 참조 기준값 (`RuleDefaultRef`) 은 여기서 활성 rule 의 값으로 — 아래 기준값 계산 · `defaultOf` 가 푼 값을 읽는다.
@@ -232,9 +243,13 @@ export function catalogEditContract(
         (isNavigationLinkClose
           ? readModel.propSource(navigationMenu, key).value !== false
           : undefined) ??
-        (contract.defaultWhen
-          ? contractDefault(contract, conditionProps(contract))
-          : contract.default);
+        catalogContractDefault(
+          contract,
+          undefined,
+          (sibling) =>
+            readModel.propSource(target, sibling).value ??
+            contracts[sibling]?.default,
+        );
       const part = ownedContent.get(key);
       const value = part
         ? readPropSource(graph, part.target, part.key).value
@@ -249,6 +264,7 @@ export function catalogEditContract(
         section: contract.section ?? "content",
         origin: "semantic",
         isOverridden,
+        ...(stands && reading.own?.kind === "set" ? { isStated: true } : {}),
         baseValue,
         currentValue: isOverridden ? value : baseValue,
         min: contract.min,
@@ -282,6 +298,27 @@ export function catalogEditContract(
       catalogComponentPropertyDependencies(graph, definitionId),
     );
   return contract;
+}
+
+/**
+ * Whether a target stands on an origin it can go back to: an instance of a component, or a position
+ * of one's template. An unlocked origin's copy root and a plain element hold values of their own.
+ */
+function followsOrigin(
+  graph: CatalogReader,
+  target: EditTarget,
+  definitionId: DefinitionId,
+): boolean {
+  if (target.kind !== "node") return true;
+  const definition = definitionId.startsWith("lib:")
+    ? graph.library.definitions.get(definitionId as never)
+    : graph.getEntry(definitionId);
+  return (
+    !!definition &&
+    "mode" in definition &&
+    definition.mode === "composite" &&
+    !graph.ownerOf(target.id)?.startsWith("project:definition")
+  );
 }
 
 /** ADR-261 Decision 4: what a contract's property fields read besides the target (by contract). */
@@ -433,43 +470,64 @@ export function catalogPropBaseValue(
 /** Props whose clearing is the empty value, not 「back to the inherited value」. */
 const BLANKABLE_KEYS: ReadonlySet<string> = new Set(["href"]);
 
+/** What a target writes itself for a key (`PropReading.own`). */
+type OwnWrite = (
+  target: EditTarget,
+  key: string,
+) => WriteValue<AuthoredValue> | undefined;
+
 /**
- * A Properties patch as one command: each changed key is set on the targets (`undefined` removes
- * the own write, back to the inherited value). Unchanged keys are left out; `undefined` = nothing
- * changes. With `base`, a value equal to every target's base (`catalogPropBaseValue`) removes the
- * own write too — a value set back leaves no override.
+ * A Properties patch as one command (ADR-359 decision 10): a value the user gives is set — also one
+ * equal to what the target inherits, so it stays when the origin changes. `undefined` and the keys in
+ * `reset` remove the own write, back to the inherited value. Each target is judged by its own
+ * write: one that already holds the value is left alone. `undefined` = nothing changes.
  */
 export function catalogSemanticPatchCommand(
   targets: readonly EditTarget[],
   patch: Readonly<Record<string, unknown>>,
-  current: (key: string) => unknown,
+  own: OwnWrite,
   base?: (target: EditTarget, key: string) => unknown,
+  reset?: ReadonlySet<string>,
 ): CatalogCommand | undefined {
   const same = (a: unknown, b: unknown) =>
     JSON.stringify(a) === JSON.stringify(b);
-  const props: Record<string, PropWrites[string]> = {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (same(current(key), value)) continue;
-    // A cleared URL is a real value when the target would otherwise show one: removing the own
-    // write brings the origin's value back (a sample row's `/settings`), so a parent row could
-    // never lose its link (and stay a row that opens and closes, RAC `NavigationTreeItem`).
-    const blank =
-      value === undefined &&
-      BLANKABLE_KEYS.has(key) &&
-      !!base &&
-      targets.some((target) => {
-        const inherited = base(target, key);
-        return typeof inherited === "string" && inherited !== "";
-      });
-    props[key] = blank
-      ? { kind: "set", value: "" }
-      : value === undefined ||
-          (base && targets.every((target) => same(base(target, key), value)))
-        ? { kind: "remove" }
-        : { kind: "set", value: value as AuthoredValue };
+  // (The writes of targets that change the same way go as one.)
+  const groups = new Map<
+    string,
+    { targets: EditTarget[]; props: Record<string, PropWrites[string]> }
+  >();
+  for (const target of targets) {
+    const props: Record<string, PropWrites[string]> = {};
+    for (const [key, value] of Object.entries(patch)) {
+      const removes = value === undefined || reset?.has(key);
+      // A cleared URL is a real value when the target would otherwise show one: removing the own
+      // write brings the origin's value back (a sample row's `/settings`), so a parent row could
+      // never lose its link (and stay a row that opens and closes, RAC `NavigationTreeItem`).
+      const inherited =
+        removes && !reset?.has(key) && BLANKABLE_KEYS.has(key)
+          ? base?.(target, key)
+          : undefined;
+      const write: PropWrites[string] =
+        typeof inherited === "string" && inherited !== ""
+          ? { kind: "set", value: "" }
+          : removes
+            ? { kind: "remove" }
+            : { kind: "set", value: value as AuthoredValue };
+      const before = own(target, key);
+      if (write.kind === "remove" ? !before : same(before, write)) continue;
+      props[key] = write;
+    }
+    if (!Object.keys(props).length) continue;
+    const id = JSON.stringify(props);
+    const group = groups.get(id);
+    if (group) group.targets.push(target);
+    else groups.set(id, { targets: [target], props });
   }
-  if (!Object.keys(props).length || !targets.length) return undefined;
-  return setFields({ targets, props, label: "Edit properties" });
+  const commands = [...groups.values()].map((group) =>
+    setFields({ ...group, label: "Edit properties" }),
+  );
+  if (commands.length < 2) return commands[0];
+  return (reader) => composeOver(reader, "Edit properties", commands);
 }
 
 /**
@@ -556,6 +614,7 @@ export function catalogColorControlPatchCommand(
   targets: readonly EditTarget[],
   patch: Readonly<Record<string, unknown>>,
   currentOf: (target: EditTarget, key: string) => unknown,
+  reset?: ReadonlySet<string>,
 ): CatalogCommand | undefined {
   if (!COLOR_CONTROL_KEYS.some((key) => key in patch)) return undefined;
   const types = targets.map((target) => {
@@ -579,6 +638,13 @@ export function catalogColorControlPatchCommand(
       COLOR_CONTROL_KEYS.map((key) => [key, currentOf(target, key)]),
     );
     const widened = normalizeColorControlPatch(types[index]!, props, patch);
+    // (Only the keys the user gave are stated; one added here to fit them is written when it differs.)
+    for (const [key, value] of Object.entries(widened))
+      if (
+        !(key in patch) &&
+        JSON.stringify(value) === JSON.stringify(props[key])
+      )
+        delete widened[key];
     const id = JSON.stringify(
       Object.entries(widened).map(([key, value]) => [key, value ?? null]),
     );
@@ -587,12 +653,12 @@ export function catalogColorControlPatchCommand(
     groups.set(id, group);
   });
   const commands = [...groups.values()].flatMap((group) => {
-    const first = group.targets[0]!;
     const command = catalogSemanticPatchCommand(
       group.targets,
       group.patch,
-      (key) => currentOf(first, key),
+      (target, key) => readPropSource(graph, target, key).own,
       (target, key) => catalogPropBaseValue(graph, target, key),
+      reset,
     );
     return command ? [command] : [];
   });
@@ -616,6 +682,8 @@ export function catalogPropertiesPatchCommand(
   /** Each target's own effective prop (ADR-258 Decision 8 — the color patch is widened per target). */
   currentOf: (target: EditTarget, key: string) => unknown = (_, key) =>
     current(key),
+  /** Keys whose value is the base the field goes back to: their own write is removed. */
+  reset?: ReadonlySet<string>,
 ): CatalogCommand | undefined {
   // ADR-352 Phase 4: a Chart's data file is its whole source — its own command.
   if ("dataAsset" in patch && !("dataBinding" in patch)) {
@@ -659,9 +727,13 @@ export function catalogPropertiesPatchCommand(
     );
   }
   const propCommand =
-    catalogColorControlPatchCommand(graph, targets, props, currentOf) ??
-    catalogSemanticPatchCommand(targets, props, current, (target, key) =>
-      catalogPropBaseValue(graph, target, key),
+    catalogColorControlPatchCommand(graph, targets, props, currentOf, reset) ??
+    catalogSemanticPatchCommand(
+      targets,
+      props,
+      (target, key) => readPropSource(graph, target, key).own,
+      (target, key) => catalogPropBaseValue(graph, target, key),
+      reset,
     );
   if (propCommand) commands.push(propCommand);
   // Prefix/wrapper edits materialize the template parts. Keep this panel's semantic edit atomic

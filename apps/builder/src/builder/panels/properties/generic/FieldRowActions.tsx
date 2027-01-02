@@ -96,6 +96,14 @@ export function isResettable(field: ResolvedField): boolean {
   return field.baseValue !== undefined && !NON_RESETTABLE_KINDS.has(field.kind);
 }
 
+/** 「기본값으로」 가 설 칸인가 — 값이 기준값과 다르거나, 같은 값을 직접 적어 원본을 따르지 않는다. */
+export function canReset(field: ResolvedField, value: unknown): boolean {
+  return (
+    isResettable(field) &&
+    (field.isStated === true || differs(value, field.baseValue))
+  );
+}
+
 export function differs(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return false;
   if (typeof a === "object" && typeof b === "object" && a && b) {
@@ -170,11 +178,14 @@ export function FieldRowActions({
   actions,
   elementId,
   write,
+  reset,
 }: {
   row: readonly ResolvedField[];
   actions: readonly ResolvedField[];
   elementId: string | undefined;
   write: Write;
+  /** 직접 적은 값을 지워 기준값으로 돌아간다. */
+  reset: (field: ResolvedField) => void;
 }) {
   const { t } = useI18n();
   const first = row[0]!;
@@ -195,9 +206,7 @@ export function FieldRowActions({
     action.baseValue,
   );
   const values = [v0, row[1] ? v1 : undefined];
-  const dirty = row.filter(
-    (field, i) => isResettable(field) && differs(values[i], field.baseValue),
-  );
+  const dirty = row.filter((field, i) => canReset(field, values[i]));
   const local = useSemanticLabel();
   const name = def.labelKey
     ? translateKey(t, def.labelKey, action.label)
@@ -208,8 +217,8 @@ export function FieldRowActions({
   const resetLabel = t("propertiesPanel.resetField", {
     labels: dirty.map((f) => f.label).join(" · "),
   });
-  const reset = () => {
-    for (const field of dirty) write(field, field.baseValue);
+  const resetAll = () => {
+    for (const field of dirty) reset(field);
   };
   const flip = () => write(action, nextValue(def, action, !on));
 
@@ -230,7 +239,7 @@ export function FieldRowActions({
             : choices
         }
         onAction={(id) => {
-          if (id === "reset") reset();
+          if (id === "reset") resetAll();
           else write(action, id.slice("choice:".length));
         }}
       />
@@ -245,7 +254,7 @@ export function FieldRowActions({
             ? [{ id: "reset", label: resetLabel, icon: ResetIcon }]
             : []),
         ]}
-        onAction={(id) => (id === "reset" ? reset() : flip())}
+        onAction={(id) => (id === "reset" ? resetAll() : flip())}
       />
     );
   } else {

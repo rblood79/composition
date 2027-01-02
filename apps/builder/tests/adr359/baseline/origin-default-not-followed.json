@@ -1,8 +1,4 @@
 {
-  "counts": {
-    "differs": 50,
-    "states the old default": 13
-  },
   "rows": [
     {
       "type": "LabeledValue",
@@ -11,16 +7,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "trial",
-        "canvas": "Value",
-        "dom": "Value"
+        "canvas": "trial",
+        "dom": "trial"
       },
       "placedAfter": {
         "stated": null,
         "panel": "trial",
-        "canvas": "Value",
-        "dom": "Value"
-      },
-      "newNode": "differs"
+        "canvas": "trial",
+        "dom": "trial"
+      }
     },
     {
       "type": "LabeledValue",
@@ -32,15 +27,26 @@
         "stated": null,
         "panel": {
           "style": "percent"
+        },
+        "canvas": {
+          "style": "percent"
+        },
+        "dom": {
+          "style": "percent"
         }
       },
       "placedAfter": {
         "stated": null,
         "panel": {
           "style": "percent"
+        },
+        "canvas": {
+          "style": "percent"
+        },
+        "dom": {
+          "style": "percent"
         }
-      },
-      "newNode": "differs"
+      }
     },
     {
       "type": "LabeledValue",
@@ -49,16 +55,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "side",
-        "canvas": "top",
-        "dom": "top"
+        "canvas": "side",
+        "dom": "side"
       },
       "placedAfter": {
         "stated": null,
         "panel": "side",
-        "canvas": "top",
-        "dom": "top"
-      },
-      "newNode": "differs"
+        "canvas": "side",
+        "dom": "side"
+      }
     },
     {
       "type": "LabeledValue",
@@ -67,16 +72,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "end",
-        "canvas": "start",
-        "dom": "start"
+        "canvas": "end",
+        "dom": "end"
       },
       "placedAfter": {
         "stated": null,
         "panel": "end",
-        "canvas": "start",
-        "dom": "start"
-      },
-      "newNode": "differs"
+        "canvas": "end",
+        "dom": "end"
+      }
     },
     {
       "type": "ActionBar",
@@ -85,16 +89,15 @@
       "placedBefore": {
         "stated": null,
         "panel": 2,
-        "canvas": 1,
-        "dom": 1
+        "canvas": 2,
+        "dom": 2
       },
       "placedAfter": {
         "stated": null,
         "panel": 2,
-        "canvas": 1,
-        "dom": 1
-      },
-      "newNode": "differs"
+        "canvas": 2,
+        "dom": 2
+      }
     },
     {
       "type": "ActionBar",
@@ -102,13 +105,16 @@
       "origin": true,
       "placedBefore": {
         "stated": null,
-        "panel": true
+        "panel": true,
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
-        "panel": true
-      },
-      "newNode": "differs"
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "SelectBoxGroup",
@@ -117,16 +123,15 @@
       "placedBefore": {
         "stated": null,
         "panel": ["two"],
-        "canvas": ["one"],
-        "dom": ["one"]
+        "canvas": ["two"],
+        "dom": ["two"]
       },
       "placedAfter": {
         "stated": null,
         "panel": ["two"],
-        "canvas": ["one"],
-        "dom": ["one"]
-      },
-      "newNode": "differs"
+        "canvas": ["two"],
+        "dom": ["two"]
+      }
     },
     {
       "type": "SelectBoxGroup",
@@ -134,13 +139,16 @@
       "origin": ["two"],
       "placedBefore": {
         "stated": null,
-        "panel": ["two"]
+        "panel": ["two"],
+        "canvas": ["two"],
+        "dom": ["two"]
       },
       "placedAfter": {
         "stated": null,
-        "panel": ["two"]
-      },
-      "newNode": "differs"
+        "panel": ["two"],
+        "canvas": ["two"],
+        "dom": ["two"]
+      }
     },
     {
       "type": "SelectBoxGroup",
@@ -148,13 +156,16 @@
       "origin": true,
       "placedBefore": {
         "stated": null,
-        "panel": true
+        "panel": true,
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
-        "panel": true
-      },
-      "newNode": "differs"
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "SelectBoxGroup",
@@ -163,16 +174,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "horizontal",
-        "canvas": "vertical",
-        "dom": "vertical"
+        "canvas": "horizontal",
+        "dom": "horizontal"
       },
       "placedAfter": {
         "stated": null,
         "panel": "horizontal",
-        "canvas": "vertical",
-        "dom": "vertical"
-      },
-      "newNode": "differs"
+        "canvas": "horizontal",
+        "dom": "horizontal"
+      }
     },
     {
       "type": "SelectBoxGroup",
@@ -181,16 +191,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "multiple",
-        "canvas": "single",
-        "dom": "single"
+        "canvas": "multiple",
+        "dom": "multiple"
       },
       "placedAfter": {
         "stated": null,
         "panel": "multiple",
-        "canvas": "single",
-        "dom": "single"
-      },
-      "newNode": "differs"
+        "canvas": "multiple",
+        "dom": "multiple"
+      }
     },
     {
       "type": "SelectBoxGroup",
@@ -198,13 +207,16 @@
       "origin": true,
       "placedBefore": {
         "stated": null,
-        "panel": true
+        "panel": true,
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
-        "panel": true
-      },
-      "newNode": "differs"
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "SelectBoxGroup",
@@ -212,13 +224,16 @@
       "origin": true,
       "placedBefore": {
         "stated": null,
-        "panel": true
+        "panel": true,
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
-        "panel": true
-      },
-      "newNode": "differs"
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "InlineAlert",
@@ -227,16 +242,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "subtleFill",
-        "canvas": "border",
-        "dom": "border"
+        "canvas": "subtleFill",
+        "dom": "subtleFill"
       },
       "placedAfter": {
         "stated": null,
         "panel": "subtleFill",
-        "canvas": "border",
-        "dom": "border"
-      },
-      "newNode": "differs"
+        "canvas": "subtleFill",
+        "dom": "subtleFill"
+      }
     },
     {
       "type": "Card",
@@ -245,19 +259,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "secondary",
+        "dom": "secondary"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "primary"
-        },
-        "panel": "primary",
-        "canvas": "primary",
-        "dom": "primary"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "secondary",
+        "canvas": "secondary",
+        "dom": "secondary"
+      }
     },
     {
       "type": "Card",
@@ -266,19 +276,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "L",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "L",
+        "dom": "L"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "M"
-        },
-        "panel": "M",
-        "canvas": "M",
-        "dom": "M"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "L",
+        "canvas": "L",
+        "dom": "L"
+      }
     },
     {
       "type": "Card",
@@ -287,16 +293,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "compact",
-        "canvas": "regular",
-        "dom": "regular"
+        "canvas": "compact",
+        "dom": "compact"
       },
       "placedAfter": {
         "stated": null,
         "panel": "compact",
-        "canvas": "regular",
-        "dom": "regular"
-      },
-      "newNode": "differs"
+        "canvas": "compact",
+        "dom": "compact"
+      }
     },
     {
       "type": "AssetCard",
@@ -305,16 +310,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "secondary",
+        "dom": "secondary"
       },
       "placedAfter": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
-      },
-      "newNode": "differs"
+        "canvas": "secondary",
+        "dom": "secondary"
+      }
     },
     {
       "type": "UserCard",
@@ -323,16 +327,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "secondary",
+        "dom": "secondary"
       },
       "placedAfter": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
-      },
-      "newNode": "differs"
+        "canvas": "secondary",
+        "dom": "secondary"
+      }
     },
     {
       "type": "UserCard",
@@ -341,16 +344,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "L",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "L",
+        "dom": "L"
       },
       "placedAfter": {
         "stated": null,
         "panel": "L",
-        "canvas": "M",
-        "dom": "M"
-      },
-      "newNode": "differs"
+        "canvas": "L",
+        "dom": "L"
+      }
     },
     {
       "type": "ProductCard",
@@ -359,16 +361,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "secondary",
+        "dom": "secondary"
       },
       "placedAfter": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
-      },
-      "newNode": "differs"
+        "canvas": "secondary",
+        "dom": "secondary"
+      }
     },
     {
       "type": "CollectionCard",
@@ -377,16 +378,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "secondary",
+        "dom": "secondary"
       },
       "placedAfter": {
         "stated": null,
         "panel": "secondary",
-        "canvas": "primary",
-        "dom": "primary"
-      },
-      "newNode": "differs"
+        "canvas": "secondary",
+        "dom": "secondary"
+      }
     },
     {
       "type": "CollectionCard",
@@ -395,16 +395,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "L",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "L",
+        "dom": "L"
       },
       "placedAfter": {
         "stated": null,
         "panel": "L",
-        "canvas": "M",
-        "dom": "M"
-      },
-      "newNode": "differs"
+        "canvas": "L",
+        "dom": "L"
+      }
     },
     {
       "type": "CollectionCard",
@@ -413,16 +412,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "compact",
-        "canvas": "regular",
-        "dom": "regular"
+        "canvas": "compact",
+        "dom": "compact"
       },
       "placedAfter": {
         "stated": null,
         "panel": "compact",
-        "canvas": "regular",
-        "dom": "regular"
-      },
-      "newNode": "differs"
+        "canvas": "compact",
+        "dom": "compact"
+      }
     },
     {
       "type": "Pagination",
@@ -431,16 +429,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "simple",
-        "canvas": "default",
-        "dom": "default"
+        "canvas": "simple",
+        "dom": "simple"
       },
       "placedAfter": {
         "stated": null,
         "panel": "simple",
-        "canvas": "default",
-        "dom": "default"
-      },
-      "newNode": "differs"
+        "canvas": "simple",
+        "dom": "simple"
+      }
     },
     {
       "type": "Pagination",
@@ -449,16 +446,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "differs"
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "Pagination",
@@ -467,16 +463,15 @@
       "placedBefore": {
         "stated": null,
         "panel": 3,
-        "canvas": 5,
-        "dom": 5
+        "canvas": 3,
+        "dom": 3
       },
       "placedAfter": {
         "stated": null,
         "panel": 3,
-        "canvas": 5,
-        "dom": 5
-      },
-      "newNode": "differs"
+        "canvas": 3,
+        "dom": 3
+      }
     },
     {
       "type": "Button",
@@ -485,19 +480,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "accent",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "accent",
+        "dom": "accent"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "primary"
-        },
-        "panel": "primary",
-        "canvas": "primary",
-        "dom": "primary"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "accent",
+        "canvas": "accent",
+        "dom": "accent"
+      }
     },
     {
       "type": "Button",
@@ -506,19 +497,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "XS",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "XS",
+        "dom": "XS"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "M"
-        },
-        "panel": "M",
-        "canvas": "M",
-        "dom": "M"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "XS",
+        "canvas": "XS",
+        "dom": "XS"
+      }
     },
     {
       "type": "Button",
@@ -527,19 +514,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "outline",
-        "canvas": "fill",
-        "dom": "fill"
+        "canvas": "outline",
+        "dom": "outline"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "fill"
-        },
-        "panel": "fill",
-        "canvas": "fill",
-        "dom": "fill"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "outline",
+        "canvas": "outline",
+        "dom": "outline"
+      }
     },
     {
       "type": "Button",
@@ -547,13 +530,16 @@
       "origin": "white",
       "placedBefore": {
         "stated": null,
-        "panel": "white"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "white"
-      },
-      "newNode": "differs"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
+      }
     },
     {
       "type": "Button",
@@ -562,19 +548,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "submit",
-        "canvas": "button",
-        "dom": "button"
+        "canvas": "submit",
+        "dom": "submit"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "button"
-        },
-        "panel": "button",
-        "canvas": "button",
-        "dom": "button"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "submit",
+        "canvas": "submit",
+        "dom": "submit"
+      }
     },
     {
       "type": "Button",
@@ -583,19 +565,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": false
-        },
-        "panel": false,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "Button",
@@ -604,19 +582,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": false
-        },
-        "panel": false,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "LinkButton",
@@ -625,16 +599,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "accent",
-        "canvas": "primary",
-        "dom": "primary"
+        "canvas": "accent",
+        "dom": "accent"
       },
       "placedAfter": {
         "stated": null,
         "panel": "accent",
-        "canvas": "primary",
-        "dom": "primary"
-      },
-      "newNode": "differs"
+        "canvas": "accent",
+        "dom": "accent"
+      }
     },
     {
       "type": "LinkButton",
@@ -643,16 +616,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "XS",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "XS",
+        "dom": "XS"
       },
       "placedAfter": {
         "stated": null,
         "panel": "XS",
-        "canvas": "M",
-        "dom": "M"
-      },
-      "newNode": "differs"
+        "canvas": "XS",
+        "dom": "XS"
+      }
     },
     {
       "type": "LinkButton",
@@ -660,13 +632,16 @@
       "origin": "white",
       "placedBefore": {
         "stated": null,
-        "panel": "white"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "white"
-      },
-      "newNode": "differs"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
+      }
     },
     {
       "type": "LinkButton",
@@ -675,16 +650,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "https://example.org/",
-        "canvas": "#",
-        "dom": "#"
+        "canvas": "https://example.org/",
+        "dom": "https://example.org/"
       },
       "placedAfter": {
         "stated": null,
         "panel": "https://example.org/",
-        "canvas": "#",
-        "dom": "#"
-      },
-      "newNode": "differs"
+        "canvas": "https://example.org/",
+        "dom": "https://example.org/"
+      }
     },
     {
       "type": "LinkButton",
@@ -692,13 +666,16 @@
       "origin": "_blank",
       "placedBefore": {
         "stated": null,
-        "panel": "_blank"
+        "panel": "_blank",
+        "canvas": "_blank",
+        "dom": "_blank"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "_blank"
-      },
-      "newNode": "differs"
+        "panel": "_blank",
+        "canvas": "_blank",
+        "dom": "_blank"
+      }
     },
     {
       "type": "LinkButton",
@@ -706,13 +683,16 @@
       "origin": "noopener",
       "placedBefore": {
         "stated": null,
-        "panel": "noopener"
+        "panel": "noopener",
+        "canvas": "noopener",
+        "dom": "noopener"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "noopener"
-      },
-      "newNode": "differs"
+        "panel": "noopener",
+        "canvas": "noopener",
+        "dom": "noopener"
+      }
     },
     {
       "type": "LinkButton",
@@ -721,16 +701,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "differs"
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "LinkButton",
@@ -739,16 +718,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "outline",
-        "canvas": "fill",
-        "dom": "fill"
+        "canvas": "outline",
+        "dom": "outline"
       },
       "placedAfter": {
         "stated": null,
         "panel": "outline",
-        "canvas": "fill",
-        "dom": "fill"
-      },
-      "newNode": "differs"
+        "canvas": "outline",
+        "dom": "outline"
+      }
     },
     {
       "type": "ActionButton",
@@ -757,19 +735,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "XS",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "XS",
+        "dom": "XS"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "M"
-        },
-        "panel": "M",
-        "canvas": "M",
-        "dom": "M"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "XS",
+        "canvas": "XS",
+        "dom": "XS"
+      }
     },
     {
       "type": "ActionButton",
@@ -777,13 +751,16 @@
       "origin": "white",
       "placedBefore": {
         "stated": null,
-        "panel": "white"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "white"
-      },
-      "newNode": "differs"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
+      }
     },
     {
       "type": "ActionButton",
@@ -792,16 +769,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "differs"
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "ActionButton",
@@ -809,13 +785,16 @@
       "origin": true,
       "placedBefore": {
         "stated": null,
-        "panel": true
+        "panel": true,
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
-        "panel": true
-      },
-      "newNode": "differs"
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "ActionButton",
@@ -824,16 +803,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "differs"
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "ToggleButton",
@@ -842,19 +820,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "XS",
-        "canvas": "M",
-        "dom": "M"
+        "canvas": "XS",
+        "dom": "XS"
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": "M"
-        },
-        "panel": "M",
-        "canvas": "M",
-        "dom": "M"
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": "XS",
+        "canvas": "XS",
+        "dom": "XS"
+      }
     },
     {
       "type": "ToggleButton",
@@ -863,19 +837,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": false
-        },
-        "panel": false,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "ToggleButton",
@@ -884,19 +854,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": false
-        },
-        "panel": false,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "ToggleButton",
@@ -904,13 +870,16 @@
       "origin": "white",
       "placedBefore": {
         "stated": null,
-        "panel": "white"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "white"
-      },
-      "newNode": "differs"
+        "panel": "white",
+        "canvas": "white",
+        "dom": "white"
+      }
     },
     {
       "type": "ToggleButton",
@@ -919,19 +888,15 @@
       "placedBefore": {
         "stated": null,
         "panel": true,
-        "canvas": false,
-        "dom": false
+        "canvas": true,
+        "dom": true
       },
       "placedAfter": {
-        "stated": {
-          "kind": "set",
-          "value": false
-        },
-        "panel": false,
-        "canvas": false,
-        "dom": false
-      },
-      "newNode": "states the old default"
+        "stated": null,
+        "panel": true,
+        "canvas": true,
+        "dom": true
+      }
     },
     {
       "type": "OtpInput",
@@ -939,13 +904,16 @@
       "origin": "field",
       "placedBefore": {
         "stated": null,
-        "panel": "field"
+        "panel": "field",
+        "canvas": "field",
+        "dom": "field"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "field"
-      },
-      "newNode": "differs"
+        "panel": "field",
+        "canvas": "field",
+        "dom": "field"
+      }
     },
     {
       "type": "OtpInput",
@@ -953,13 +921,16 @@
       "origin": "123456",
       "placedBefore": {
         "stated": null,
-        "panel": "123456"
+        "panel": "123456",
+        "canvas": "123456",
+        "dom": "123456"
       },
       "placedAfter": {
         "stated": null,
-        "panel": "123456"
-      },
-      "newNode": "differs"
+        "panel": "123456",
+        "canvas": "123456",
+        "dom": "123456"
+      }
     },
     {
       "type": "TokenField",
@@ -967,13 +938,16 @@
       "origin": ["trial"],
       "placedBefore": {
         "stated": null,
-        "panel": ["trial"]
+        "panel": ["trial"],
+        "canvas": ["trial"],
+        "dom": ["trial"]
       },
       "placedAfter": {
         "stated": null,
-        "panel": ["trial"]
-      },
-      "newNode": "differs"
+        "panel": ["trial"],
+        "canvas": ["trial"],
+        "dom": ["trial"]
+      }
     },
     {
       "type": "TokenField",
@@ -981,13 +955,16 @@
       "origin": ["trial"],
       "placedBefore": {
         "stated": null,
-        "panel": ["trial"]
+        "panel": ["trial"],
+        "canvas": ["trial"],
+        "dom": ["trial"]
       },
       "placedAfter": {
         "stated": null,
-        "panel": ["trial"]
-      },
-      "newNode": "differs"
+        "panel": ["trial"],
+        "canvas": ["trial"],
+        "dom": ["trial"]
+      }
     },
     {
       "type": "ColorPicker",
@@ -996,16 +973,15 @@
       "placedBefore": {
         "stated": null,
         "panel": false,
-        "canvas": true,
-        "dom": true
+        "canvas": false,
+        "dom": false
       },
       "placedAfter": {
         "stated": null,
         "panel": false,
-        "canvas": true,
-        "dom": true
-      },
-      "newNode": "differs"
+        "canvas": false,
+        "dom": false
+      }
     },
     {
       "type": "ColorPicker",
@@ -1014,16 +990,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "#1247bb",
-        "canvas": "#3b82f6",
-        "dom": "#3b82f6"
+        "canvas": "#1247bb",
+        "dom": "#1247bb"
       },
       "placedAfter": {
         "stated": null,
         "panel": "#1247bb",
-        "canvas": "#3b82f6",
-        "dom": "#3b82f6"
-      },
-      "newNode": "differs"
+        "canvas": "#1247bb",
+        "dom": "#1247bb"
+      }
     },
     {
       "type": "Tooltip",
@@ -1032,16 +1007,15 @@
       "placedBefore": {
         "stated": null,
         "panel": "bottom",
-        "canvas": "top",
-        "dom": "top"
+        "canvas": "bottom",
+        "dom": "bottom"
       },
       "placedAfter": {
         "stated": null,
         "panel": "bottom",
-        "canvas": "top",
-        "dom": "top"
-      },
-      "newNode": "differs"
+        "canvas": "bottom",
+        "dom": "bottom"
+      }
     },
     {
       "type": "Tooltip",
@@ -1050,16 +1024,15 @@
       "placedBefore": {
         "stated": null,
         "panel": 3,
-        "canvas": 0,
-        "dom": 0
+        "canvas": 3,
+        "dom": 3
       },
       "placedAfter": {
         "stated": null,
         "panel": 3,
-        "canvas": 0,
-        "dom": 0
-      },
-      "newNode": "differs"
+        "canvas": 3,
+        "dom": 3
+      }
     },
     {
       "type": "Tooltip",
@@ -1068,16 +1041,15 @@
       "placedBefore": {
         "stated": null,
         "panel": 3,
-        "canvas": 0,
-        "dom": 0
+        "canvas": 3,
+        "dom": 3
       },
       "placedAfter": {
         "stated": null,
         "panel": 3,
-        "canvas": 0,
-        "dom": 0
-      },
-      "newNode": "differs"
+        "canvas": 3,
+        "dom": 3
+      }
     },
     {
       "type": "Tooltip",
@@ -1086,16 +1058,15 @@
       "placedBefore": {
         "stated": null,
         "panel": false,
-        "canvas": true,
-        "dom": true
+        "canvas": false,
+        "dom": false
       },
       "placedAfter": {
         "stated": null,
         "panel": false,
-        "canvas": true,
-        "dom": true
-      },
-      "newNode": "differs"
+        "canvas": false,
+        "dom": false
+      }
     },
     {
       "type": "Tooltip",
@@ -1104,16 +1075,15 @@
       "placedBefore": {
         "stated": null,
         "panel": 3,
-        "canvas": 12,
-        "dom": 12
+        "canvas": 3,
+        "dom": 3
       },
       "placedAfter": {
         "stated": null,
         "panel": 3,
-        "canvas": 12,
-        "dom": 12
-      },
-      "newNode": "differs"
+        "canvas": 3,
+        "dom": 3
+      }
     }
   ]
 }

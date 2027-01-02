@@ -39,6 +39,11 @@ export interface ResolvedField {
   origin: FieldOrigin;
   /** 현재 노드에 명시값이 있는가 (style: props.style[k] 존재 / semantic: props[k] 존재). */
   isOverridden: boolean;
+  /**
+   * 컴포넌트 인스턴스가 직접 적은 값인가 — 기준값과 같아도 원본을 따르지 않으므로 「기본값으로」 가 선다
+   * (ADR-359 결정 10). 원본이 아닌 요소의 값은 싣지 않는다.
+   */
+  isStated?: boolean;
   /** 미오버라이드 시의 기준값 (style: theme rule base TokenRef 미해소 / semantic: contract.default). */
   baseValue: unknown;
   /** 표시/편집값 = override ?? base. */
