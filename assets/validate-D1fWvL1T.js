@@ -1,0 +1,1 @@
+export{n as validateDesignSystem}from"./validate-CHRSYFQ5.js";
